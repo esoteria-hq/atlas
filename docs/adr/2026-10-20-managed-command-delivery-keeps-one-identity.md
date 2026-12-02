@@ -1,0 +1,3 @@
+# Managed command delivery keeps one identity
+
+An interrupted managed-start reply paused a real workbook inspection even though managed identities are persisted before execution and repeated requests return their existing receipt. Treat transport loss and terminal HTTP server failures as unconfirmed outcomes, and redeliver the exact managed-start request once within one command-and-transport deadline, preserving its command identity, owner, epoch and Project scope. An explicitly unknown receipt remains unknown, Stop/deletion fences still apply, and unmanaged commands or ordinary UI actions never gain this redelivery.

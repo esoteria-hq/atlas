@@ -1,0 +1,61 @@
+{
+  "name": "customer-service",
+  "adaptation": "Atlas Stacked workflow; selected methodology paraphrased and adapted; no upstream execution infrastructure or unreviewed helper imported.",
+  "sources": [
+    {
+      "repo": "anthropic",
+      "path": "customer-support/skills/customer-research/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/customer-support/skills/customer-research/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "customer-support/skills/draft-response/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/customer-support/skills/draft-response/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "customer-support/skills/ticket-triage/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/customer-support/skills/ticket-triage/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "customer-support/skills/customer-escalation/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/customer-support/skills/customer-escalation/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "customer-support/skills/kb-article/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/customer-support/skills/kb-article/SKILL.md"
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "sell-bot",
+      "share_id": "znrhzY4AYMg4v3QTfU0IJ",
+      "creator": "Shub Gaur",
+      "skill": "support-desk",
+      "category": "Sales",
+      "appearances": [
+        "sell-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/sell-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/billing-trace.md"
+      ],
+      "sha256": {
+        "SKILL.md": "85e16d5021b7a91df74c66ccdc083fc9223d8a44fccfd0914f33c2ba91cfbb9b",
+        "references/billing-trace.md": "85e16d5021b7a91df74c66ccdc083fc9223d8a44fccfd0914f33c2ba91cfbb9b"
+      },
+      "merged": true
+    }
+  ],
+  "shipped_support": "Only authored Atlas references and explicitly reviewed helper assets. Upstream supporting files are not automatically shipped."
+}

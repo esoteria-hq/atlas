@@ -1,0 +1,20 @@
+{
+  "name": "no-connector-fallback",
+  "adaptation": "Grok Bot's no-connector-fallback skill, copied as captured with only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-bot",
+      "product": "Grok Bot 1.2.3",
+      "skill": "no-connector-fallback (managed)",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/updates-2026-11-19/live/skills-all/no-connector-fallback.md",
+      "blob": "591688f49a6c8ab4a96ae5eec671c8207c3725da",
+      "captured": "2026-11-19",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ]
+    }
+  ]
+}

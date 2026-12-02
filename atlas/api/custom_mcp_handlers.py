@@ -1,0 +1,175 @@
+"""Authenticated hosted MCP JSON-RPC handlers in the existing engine transport."""
+
+from typing import Any
+
+import httpx
+from jsonschema.exceptions import SchemaError
+
+from atlas.api.contracts.custom_mcp import (
+    McpAttemptParams,
+    McpCatalogResult,
+    McpConnectionParams,
+    McpConnectionResult,
+    McpConnectParams,
+    McpEmpty,
+    McpListResult,
+    McpPresetView,
+    McpStartParams,
+    McpStartResult,
+    McpUpdateParams,
+)
+from atlas.api.contracts.registry_custom_mcp import (
+    MCP_CANCEL,
+    MCP_CATALOG,
+    MCP_CONNECT,
+    MCP_LIST,
+    MCP_REFRESH,
+    MCP_REMOVE,
+    MCP_START,
+    MCP_STATUS,
+    MCP_UPDATE,
+)
+from atlas.api.contracts.rpc import RpcErrorCode
+from atlas.api.custom_mcp import HostedMcp, view
+from atlas.api.method_answers import answered_by
+from atlas.api.rpc_errors import RpcError
+from atlas.connections import custom_mcp as live
+from atlas.hosted_mcp_catalog import presets, problem
+from atlas.integrations.errors import ProviderError
+from atlas.integrations.oauth import OAuthError
+from atlas.store import custom_mcp
+
+
+def _service(connection: Any) -> HostedMcp:
+    service: HostedMcp | None = connection.accounts.custom_mcp
+    if service is None:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Custom MCP connections are unavailable.")
+    return service
+
+
+async def start(connection: Any, params: McpStartParams) -> McpStartResult:
+    try:
+        return await _service(connection).start(
+            params, connection.accounts.clock().timestamp(), connection.public_url
+        )
+    except (ValueError, SchemaError) as error:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            str(error)
+            if isinstance(error, ValueError)
+            else "The server returned an unsupported tool schema.",
+        ) from error
+    except OAuthError as error:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            "This server requires sign-in setup Atlas cannot complete automatically. "
+            "Use a supported Bearer token or a compatible OAuth server.",
+        ) from error
+    except ProviderError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+    except (httpx.HTTPError, TimeoutError) as error:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            "The MCP server could not be connected. "
+            "Check its address and authentication requirements.",
+        ) from error
+
+
+async def status(connection: Any, params: McpAttemptParams) -> McpStartResult:
+    try:
+        return _service(connection).status(
+            params.attempt_id, connection.accounts.clock().timestamp()
+        )
+    except ValueError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+
+
+async def connect(connection: Any, params: McpConnectParams) -> McpConnectionResult:
+    try:
+        return McpConnectionResult(
+            connection=_service(connection).connect(params, connection.accounts.clock().timestamp())
+        )
+    except ValueError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+
+
+async def cancel(connection: Any, params: McpAttemptParams) -> McpEmpty:
+    _service(connection).cancel(params.attempt_id)
+    return McpEmpty()
+
+
+async def listing(connection: Any, _: McpEmpty) -> McpListResult:
+    return McpListResult(connections=[view(c) for c in custom_mcp.listing(connection.database)])
+
+
+async def catalog(connection: Any, _: McpEmpty) -> McpCatalogResult:
+    return McpCatalogResult(
+        presets=[
+            McpPresetView.model_validate(
+                {
+                    **p.model_dump(exclude={"source", "starts_on", "meeting_notes"}),
+                    "offered": problem(p) is None,
+                    "problem": problem(p),
+                    "checks_meeting_notes": bool(p.meeting_notes),
+                }
+            )
+            for p in presets()
+        ]
+    )
+
+
+async def update(connection: Any, params: McpUpdateParams) -> McpConnectionResult:
+    try:
+        name = params.name.strip() if params.name is not None else None
+        if name == "":
+            raise ValueError("Name this connection first.")
+        current = custom_mcp.get(connection.database, params.connection_id)
+        if params.selected_tools is not None and params.expected_revision != current.revision:
+            raise ValueError(
+                "Tools changed. Refresh and review their current definitions before saving."
+            )
+        saved = custom_mcp.update(
+            connection.database, params.connection_id, name=name, selected=params.selected_tools
+        )
+        return McpConnectionResult(connection=view(saved))
+    except ValueError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+
+
+async def refresh(connection: Any, params: McpConnectionParams) -> McpConnectionResult:
+    try:
+        saved = await live.refresh(
+            connection.database,
+            _service(connection).providers,
+            params.connection_id,
+            connection.accounts.clock().timestamp(),
+        )
+        return McpConnectionResult(connection=view(saved))
+    except ValueError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+    except (ProviderError, httpx.HTTPError, SchemaError) as error:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            "Tools could not be refreshed. Check connection access and try again.",
+        ) from error
+
+
+async def remove(connection: Any, params: McpConnectionParams) -> McpEmpty:
+    try:
+        await _service(connection).remove(params.connection_id)
+        return McpEmpty()
+    except ValueError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+
+
+MCP_ANSWERS = (
+    answered_by(MCP_CATALOG, catalog),
+    answered_by(MCP_START, start),
+    answered_by(MCP_STATUS, status),
+    answered_by(MCP_CONNECT, connect),
+    answered_by(MCP_CANCEL, cancel),
+    answered_by(MCP_LIST, listing),
+    answered_by(MCP_UPDATE, update),
+    answered_by(MCP_REFRESH, refresh),
+    answered_by(MCP_REMOVE, remove),
+)

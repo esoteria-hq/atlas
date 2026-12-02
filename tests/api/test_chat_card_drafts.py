@@ -1,0 +1,231 @@
+"""No double drafts: an email waiting on its card is never also saved to the mailbox's Drafts; the
+card's Save to Drafts puts it there (`.scratch/chat-cards/issues/14-no-double-drafts.md`)."""
+
+import json
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from atlas.api.app import create_app
+from atlas.connections import mail
+from atlas.connections.reach import Reach
+from atlas.integrations.errors import ProviderError
+from atlas.integrations.mail_types import DraftInMail, Outgoing
+from tests.api.google_accounts import connect_google, connect_microsoft
+from tests.api.rep_client import rep_client
+from tests.api.rpc import Rpc, RpcError
+from tests.fakes.fake_google import FakeGoogle
+from tests.fakes.fake_microsoft import FakeMicrosoft
+from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation
+
+type Json = dict[str, Any]
+
+ACCOUNT = "sam@acmecloud.com"
+TO_PRIYA = {"to": ["priya@northwind.io"], "subject": "Q1 pricing", "body": "Thursday?"}
+
+
+@pytest.fixture(autouse=True)
+def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Sam Patel")
+
+
+def _output(fake_openai: FakeOpenAI, call_id: str) -> Json:
+    return json.loads(
+        next(
+            item["output"]
+            for request in fake_openai.requests
+            for item in conversation(request)
+            if item.get("call_id") == call_id and item["type"] == "function_call_output"
+        )
+    )
+
+
+def test_an_email_waiting_on_its_card_is_never_also_saved_to_drafts(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    fake_openai.reply(ToolCall("email_send", TO_PRIYA, call_id="call-1"))
+    fake_openai.reply(ToolCall("SaveEmailDraft", TO_PRIYA, call_id="call-2"))
+    fake_openai.reply("Here's the email.")
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Draft Priya the Q1 pricing.")
+
+    refused = _output(fake_openai, "call-2")
+    assert "waits on its card" in refused["error"]
+    assert fake_google.drafts(ACCOUNT) == []
+
+
+@pytest.mark.parametrize("edits", [{}, {"subject": "Updated pricing", "body": "Friday?"}])
+def test_save_to_drafts_on_the_card_puts_it_in_the_mailbox_and_settles_the_card(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle, edits: Json
+) -> None:
+    fake_openai.reply(ToolCall("email_send", TO_PRIYA, call_id="call-1"))
+    fake_openai.reply("Here's the email.")
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Draft Priya the Q1 pricing.")
+    card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+
+    saved = rpc.call(
+        "approval.decide", {"approval_id": card["id"], "decision": "save_draft", "edits": edits}
+    )
+
+    [draft] = fake_google.drafts(ACCOUNT)
+    assert draft.message["To"] == "priya@northwind.io"
+    assert draft.message["Subject"] == edits.get("subject", "Q1 pricing")
+    bodies: list[str] = []
+    for part in draft.message.walk():
+        payload = part.get_payload(decode=True)
+        if isinstance(payload, bytes):
+            bodies.append(payload.decode())
+    assert edits.get("body", "Thursday?") in "\n".join(bodies)
+    assert saved["card"]["status"] == "dismissed"
+    assert saved["card"]["problem"] == "Saved to your Gmail Drafts."
+    assert fake_google.sent(ACCOUNT) == []
+
+
+def test_a_draft_saved_to_outlook_says_outlook(
+    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_microsoft: FakeMicrosoft
+) -> None:
+    outlook = "sam@northwind.onmicrosoft.com"
+    connect_microsoft(rpc, browser, fake_microsoft, outlook)
+    fake_openai.reply(ToolCall("email_send", {**TO_PRIYA, "account": outlook}, call_id="call-1"))
+    fake_openai.reply("Here's the email.")
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Draft Priya the Q1 pricing from my Outlook.")
+    card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+
+    saved = rpc.call("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
+
+    assert [draft.body["subject"] for draft in fake_microsoft.mailbox(outlook).saved] == [
+        "Q1 pricing"
+    ]
+    assert saved["card"]["problem"] == "Saved to your Outlook Drafts."
+    assert saved["card"]["outcome"]["state"] == "saved"
+    assert saved["card"]["outcome"]["reason"] == {"kind": "saved_to_drafts", "mailbox": "Outlook"}
+    assert saved["card"]["outcome"]["detail"] == "In your Outlook Drafts."
+
+
+def test_a_restart_during_a_mailbox_save_keeps_it_unknown_without_sending(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_google: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_openai.reply(ToolCall("email_send", TO_PRIYA, call_id="call-1"))
+    fake_openai.reply("Here's the email.")
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Draft Priya the Q1 pricing.")
+    card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+    hold, save = Hold(), mail.save_draft
+
+    async def held_save(
+        reach: Reach, email: Outgoing, *, replacing: DraftInMail | None = None
+    ) -> DraftInMail:
+        await hold.reach()
+        return await save(reach, email, replacing=replacing)
+
+    monkeypatch.setattr(mail, "save_draft", held_save)
+    pending = rpc.send("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
+    hold.wait_reached()
+    try:
+        second = create_app(openai=fake_openai.client(), learn_your_voice=False, run_briefs=False)
+        with rep_client(second) as client, client.websocket_connect("/ws") as socket:
+            other = Rpc(socket)
+            [unknown] = [
+                c
+                for c in other.call("approval.list", {"include_recent": True})["cards"]
+                if c["id"] == card["id"]
+            ]
+            assert unknown["status"] == "unknown"
+            assert "Check your mailbox's Drafts" in unknown["problem"]
+            with pytest.raises(RpcError):
+                other.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
+    finally:
+        hold.release()
+        result = rpc.answer(pending)
+    assert result["card"]["status"] == "unknown"
+    assert len(fake_google.drafts(ACCOUNT)) == 1
+    assert fake_google.sent(ACCOUNT) == []
+
+
+@pytest.mark.parametrize("uncertain", [False, True])
+def test_a_refused_save_can_be_retried_but_an_uncertain_save_cannot(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_google: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+    uncertain: bool,
+) -> None:
+    fake_openai.reply(ToolCall("email_send", TO_PRIYA, call_id="call-1"))
+    fake_openai.reply("Here's the email.")
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Draft Priya the Q1 pricing.")
+    card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+    save = mail.save_draft
+
+    async def refused_save(
+        reach: Reach, email: Outgoing, *, replacing: DraftInMail | None = None
+    ) -> DraftInMail:
+        if uncertain:
+            await save(reach, email, replacing=replacing)
+        raise ProviderError("failed", "Mailbox refused", uncertain=uncertain)
+
+    monkeypatch.setattr(mail, "save_draft", refused_save)
+    result = rpc.call("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
+    assert result["card"]["status"] == ("unknown" if uncertain else "pending")
+    monkeypatch.setattr(mail, "save_draft", save)
+    if uncertain:
+        assert "Check your mailbox's Drafts" in result["card"]["problem"]
+        with pytest.raises(RpcError):
+            rpc.call("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
+        with pytest.raises(RpcError):
+            rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
+    else:
+        rpc.call("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
+    assert len(fake_google.drafts(ACCOUNT)) == 1
+    assert fake_google.sent(ACCOUNT) == []
+
+
+@pytest.mark.parametrize("decision", ["save_draft", "approve", "dismiss"])
+def test_saving_to_drafts_claims_the_card_before_the_mailbox_answers(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    client: TestClient,
+    fake_google: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+    decision: str,
+) -> None:
+    fake_openai.reply(ToolCall("email_send", TO_PRIYA, call_id="call-1"))
+    fake_openai.reply("Here's the email.")
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Draft Priya the Q1 pricing.")
+    card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+    hold, save = Hold(), mail.save_draft
+
+    async def held_save(
+        reach: Reach, email: Outgoing, *, replacing: DraftInMail | None = None
+    ) -> DraftInMail:
+        await hold.reach()
+        return await save(reach, email, replacing=replacing)
+
+    monkeypatch.setattr(mail, "save_draft", held_save)
+    pending = rpc.send("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
+    hold.wait_reached()
+    try:
+        with client.websocket_connect("/ws") as socket:
+            other = Rpc(socket)
+            [saving] = [
+                c
+                for c in other.call("approval.list", {"include_recent": True})["cards"]
+                if c["id"] == card["id"]
+            ]
+            assert saving["status"] == "sending"
+            with pytest.raises(RpcError):
+                other.call("approval.decide", {"approval_id": card["id"], "decision": decision})
+    finally:
+        hold.release()
+        saved = rpc.answer(pending)
+    assert saved["card"]["status"] == "dismissed"
+    assert len(fake_google.drafts(ACCOUNT)) == 1
+    assert fake_google.sent(ACCOUNT) == []

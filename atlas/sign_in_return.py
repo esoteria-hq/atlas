@@ -1,0 +1,134 @@
+"""A sign-in's return from a provider: the address it comes back to, the routing state it
+carries, and the page the rep's browser shows; and the admin link, the other path that reaches a
+profile without a rep token.
+
+The return address is the server's public address (`public_url`: the host Caddy saw, the same for
+the engine naming it and the gateway describing it) followed by `PATH`.
+
+The state is `v1.<profile>.<64 hex random>`: the gateway reads the profile from it to forward
+the return, which carries no rep token, and that profile accepts it only if it handed out this
+exact state, once, in the last 10 minutes (`atlas.api.sign_ins`). Anything else, at the gateway
+or the profile, gets the same expired-link page, so the page tells nobody which profiles exist.
+(docs/adr/2026-10-09-the-gateway-forwards-sign-in-returns.md)
+
+An admin link is `/connect/<profile>.<64 hex random>`: the gateway forwards it to the profile it
+names, as it forwards a return, and that profile accepts it only if it made this exact link, in
+the last seven days, and no sign-in it started has connected yet (`atlas.api.admin_links`).
+"""
+
+import html
+import re
+import secrets
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from starlette.types import Scope
+
+PATH = "/oauth/callback"
+ADMIN_LINK_PREFIX = "/connect/"
+_STATE = re.compile(r"v1\.([a-z][a-z0-9-]{0,25})\.[0-9a-f]{64}")
+_ADMIN_LINK = re.compile(r"([a-z][a-z0-9-]{0,25})\.[0-9a-f]{64}")
+
+
+def public_url(headers: Mapping[str, str]) -> str | None:
+    """Where the rep's browser, and an app's sign-in server, reach this server: the host and scheme
+    Caddy saw (`X-Forwarded-Host`, `X-Forwarded-Proto`, the last hop of each; https when it names
+    no scheme). None where no proxy names a host (development). `headers` are a request's, their
+    names lowercase."""
+    host = _last_hop(headers.get("x-forwarded-host"))
+    if not host:
+        return None
+    return f"{_last_hop(headers.get('x-forwarded-proto')) or 'https'}://{host}"
+
+
+def _last_hop(value: str | None) -> str:
+    return value.split(",")[-1].strip() if value else ""
+
+
+def mint_state(profile: str) -> str:
+    """A fresh, unguessable state for a sign-in `profile` starts."""
+    return f"v1.{profile}.{secrets.token_hex(32)}"
+
+
+def profile_of(state: str) -> str | None:
+    """The profile a well-formed state names, or None."""
+    match = _STATE.fullmatch(state)
+    return match[1] if match else None
+
+
+def mint_admin_link(profile: str) -> str:
+    """A fresh, unguessable admin link's last part, `<profile>.<random>`, for `profile`."""
+    return f"{profile}.{secrets.token_hex(32)}"
+
+
+def admin_link_of(path: str) -> str | None:
+    """The admin link a request path carries (its last part), when it is well formed; else None."""
+    return _link_of(path, ADMIN_LINK_PREFIX)
+
+
+# A share's address (`atlas.api.shares`): `/shared/<profile>.<random>`, as an admin link's is.
+SHARE_PREFIX = "/shared/"
+
+
+def profile_of_share(path: str) -> str | None:
+    """The profile a share's address names, when it is well formed; else None."""
+    link = _link_of(path, SHARE_PREFIX)
+    return profile_of_admin_link(link) if link else None
+
+
+def is_share(scope: Scope) -> bool:
+    """A request for a share's page, which reaches its profile without a token."""
+    return (
+        scope["type"] == "http"
+        and scope["method"] == "GET"
+        and scope["path"].startswith(SHARE_PREFIX)
+    )
+
+
+def _link_of(path: str, prefix: str) -> str | None:
+    if not path.startswith(prefix):
+        return None
+    token = path.removeprefix(prefix)
+    return token if _ADMIN_LINK.fullmatch(token) else None
+
+
+def profile_of_admin_link(token: str) -> str | None:
+    """The profile a well-formed admin link names, or None."""
+    match = _ADMIN_LINK.fullmatch(token)
+    return match[1] if match else None
+
+
+@dataclass(frozen=True)
+class Page:
+    """What the rep's browser shows when a sign-in comes back, with a link to pass on when
+    there is one (an IT admin's approval page)."""
+
+    status: int
+    heading: str
+    text: str
+    link: str | None = None
+
+    def html(self) -> str:
+        heading, text = html.escape(self.heading, quote=False), html.escape(self.text, quote=False)
+        link = (
+            f"<p><a href='{html.escape(self.link)}'>{html.escape(self.link, quote=False)}</a></p>"
+            if self.link
+            else ""
+        )
+        return (
+            "<!doctype html><html><head><meta charset='utf-8'><title>Atlas</title>"
+            "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+            "<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;"
+            "padding:0 1rem;color:#1a1a1a;overflow-wrap:anywhere}</style></head>"
+            f"<body><h1>{heading}</h1><p>{text}</p>{link}</body></html>"
+        )
+
+
+EXPIRED = Page(
+    400, "Not connected", "This link expired or was already used. Start again from Atlas."
+)
+APPROVED = Page(
+    200,
+    "Approved",
+    "Atlas is approved for your company. Your colleague can connect from Atlas now.",
+)

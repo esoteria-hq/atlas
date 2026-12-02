@@ -1,0 +1,700 @@
+{
+  "id": "lena-vaultwise",
+  "about": "An enterprise account executive selling secrets-management software to banks, insurers and large SaaS companies: a bank whose buying group spans security, IT, procurement and legal, a price cut after procurement pushed back, a liability redline, a champion promoted to CISO, a deal lost to a competitor, a reference call and an introduction on offer, and the newsletters, receipts and pitches every inbox has.",
+  "user": {
+    "name": "Lena Kowalski",
+    "address": "lena@vaultwise.com"
+  },
+  "people": {
+    "me": "Lena Kowalski <lena@vaultwise.com>",
+    "raj": "Raj Menon <raj@vaultwise.com>",
+    "grace": "Grace Holloway <grace@vaultwise.com>",
+    "owen": "Owen Pritchard <owen.pritchard@harborlinebank.com>",
+    "nadia": "Nadia Farouk <nadia.farouk@harborlinebank.com>",
+    "marcus": "Marcus Tanaka <mtanaka@harborlinebank.com>",
+    "celeste": "Celeste Moreau <celeste.moreau@harborlinebank.com>",
+    "hector": "Hector Alvarez <halvarez@pinecrestmutual.com>",
+    "tessa": "Tessa Lindqvist <tessa@quillstone.io>",
+    "felix": "Felix Andersen <felix.andersen@quillstone.io>",
+    "darius": "Darius Webb <darius.webb@callowayinsurance.com>",
+    "news": "The Security Ledger <newsletter@securityledger.news>",
+    "rides": "Skyway Rides <receipts@skywayrides.com>",
+    "air": "Northline Air <tickets@northlineair.com>",
+    "conference": "CloudSec World <events@cloudsecworld.com>",
+    "pitch": "Brett Calder <brett@pipelinepilot.ai>"
+  },
+  "threads": [
+    {
+      "id": "hb-intro",
+      "subject": "Secrets rotation at Harborline Bank",
+      "messages": [
+        {
+          "from": "owen",
+          "to": ["me"],
+          "days_ago": 290,
+          "text": "Hi Lena,\n\nI'm Owen Pritchard, Director of Security Engineering at Harborline Bank. We have about 1,100 internal applications and their database passwords and API keys are rotated by hand, twice a year, which our auditors have flagged two years running. I'd like to see whether Vaultwise can take this over across the bank, roughly 2,000 engineers and service owners.\n\nOwen Pritchard\nDirector of Security Engineering, Harborline Bank"
+        },
+        {
+          "from": "me",
+          "to": ["owen"],
+          "days_ago": 289,
+          "text": "Hi Owen,\n\nThanks for getting in touch. Automated rotation for that many applications is exactly what Vaultwise does for other banks. I'd suggest an architecture review with our sales engineer, Raj Menon, and whoever runs your infrastructure. Could you introduce me to them?\n\nLena Kowalski\nEnterprise Account Executive, Vaultwise"
+        }
+      ]
+    },
+    {
+      "id": "hb-scoping",
+      "subject": "Re: Vaultwise deployment at Harborline",
+      "messages": [
+        {
+          "from": "owen",
+          "to": ["me"],
+          "cc": ["nadia"],
+          "days_ago": 252,
+          "text": "Lena, copying Nadia Farouk, our IT Infrastructure Manager. She runs the two data centers and our Kubernetes platform, so any deployment goes through her.\n\nOwen"
+        },
+        {
+          "from": "nadia",
+          "to": ["me"],
+          "cc": ["owen"],
+          "days_ago": 251,
+          "text": "Hi Lena,\n\nNadia Farouk, IT Infrastructure Manager at Harborline. Before the architecture review I need to know two things: can Vaultwise run active-active across our two data centers, and does it inject secrets into Kubernetes pods without a sidecar?\n\nNadia"
+        },
+        {
+          "from": "me",
+          "to": ["nadia"],
+          "cc": ["owen", "raj"],
+          "days_ago": 250,
+          "text": "Hi Nadia,\n\nYes on both. Raj Menon, our sales engineer (copied), will cover the active-active setup and the sidecar-free injection in the architecture review.\n\nLena"
+        },
+        {
+          "from": "nadia",
+          "to": ["me"],
+          "cc": ["owen", "raj"],
+          "days_ago": 249,
+          "text": "Good. After the review I'll send you our data-flow diagram, showing how our applications fetch credentials today, so Raj can size the deployment.\n\nNadia"
+        }
+      ]
+    },
+    {
+      "id": "hb-procurement",
+      "subject": "Harborline supplier onboarding: Vaultwise",
+      "messages": [
+        {
+          "from": "marcus",
+          "to": ["me"],
+          "cc": ["owen"],
+          "days_ago": 236,
+          "text": "Hello Lena,\n\nMarcus Tanaka, Senior Procurement Manager at Harborline Bank. Owen asked me to start supplier onboarding for Vaultwise.\n\nOne rule before anything else: every quote, price change and contract document must be submitted through our supplier portal, VendorBridge. Please don't send quotes or contracts to me as email attachments; anything submitted outside VendorBridge doesn't count and won't reach the approval committee. I'll send you a VendorBridge invitation today.\n\nMarcus Tanaka\nSenior Procurement Manager, Harborline Bank"
+        },
+        {
+          "from": "me",
+          "to": ["marcus"],
+          "cc": ["owen"],
+          "days_ago": 235,
+          "text": "Hi Marcus,\n\nUnderstood, everything will go through VendorBridge. I'll finish the supplier profile as soon as the invitation arrives.\n\nLena"
+        }
+      ]
+    },
+    {
+      "id": "hb-quote",
+      "subject": "Vaultwise quote uploaded to VendorBridge",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["marcus"],
+          "cc": ["owen"],
+          "days_ago": 200,
+          "text": "Hi Marcus,\n\nThe Vaultwise quote is now in VendorBridge: 2,000 seats at $480,000 a year on a one-year term, including deployment support for both data centers. The quote itself is only in VendorBridge, as you asked.\n\nLena"
+        },
+        {
+          "from": "marcus",
+          "to": ["me"],
+          "days_ago": 198,
+          "text": "Received in VendorBridge, thank you. I'll take it to the approval committee.\n\nMarcus"
+        }
+      ]
+    },
+    {
+      "id": "hb-architecture-notes",
+      "subject": "Notes from the Harborline architecture review",
+      "messages": [
+        {
+          "from": "raj",
+          "to": ["me"],
+          "days_ago": 238,
+          "text": "Lena, good session with Owen and Nadia. They're fine with active-active and sidecar-free injection. We can't size the deployment until Nadia sends the data-flow diagram she promised.\n\nRaj"
+        },
+        {
+          "from": "me",
+          "to": ["raj"],
+          "days_ago": 238,
+          "text": "Thanks Raj. I'll keep an eye on the diagram.\n\nLena"
+        }
+      ]
+    },
+    {
+      "id": "hb-pushback",
+      "subject": "Re: Vaultwise quote: committee feedback",
+      "messages": [
+        {
+          "from": "marcus",
+          "to": ["me"],
+          "days_ago": 96,
+          "text": "Lena,\n\nThe approval committee has reviewed the Vaultwise quote. It won't go above $360,000 a year. We also want to start with 1,600 seats, covering the retail bank and treasury, and add wealth management later. If Vaultwise can price a three-year commitment within that ceiling, please submit a revised quote in VendorBridge.\n\nMarcus"
+        },
+        {
+          "from": "me",
+          "to": ["marcus"],
+          "days_ago": 95,
+          "text": "Thanks Marcus, that's clear. Let me take it back internally and I'll come back with a revised quote in VendorBridge within the week.\n\nLena"
+        }
+      ]
+    },
+    {
+      "id": "grace-discount",
+      "subject": "Harborline: discount approval",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["grace"],
+          "days_ago": 94,
+          "text": "Grace,\n\nHarborline's procurement capped the deal at $360,000 a year and wants 1,600 seats instead of 2,000. I'd like to offer $220 a seat on a three-year term, which comes to $352,000 a year. Can you approve it?\n\nLena"
+        },
+        {
+          "from": "grace",
+          "to": ["me"],
+          "days_ago": 93,
+          "text": "Approved: $220 a seat on a three-year term. That's the floor, so don't go lower without coming back to me.\n\nGrace Holloway\nRegional Vice President, Enterprise Sales"
+        }
+      ]
+    },
+    {
+      "id": "hb-revised",
+      "subject": "Revised Vaultwise quote in VendorBridge",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["marcus"],
+          "cc": ["owen"],
+          "days_ago": 91,
+          "text": "Hi Marcus,\n\nThe revised quote is in VendorBridge: 1,600 seats at $352,000 a year on a three-year term. It replaces the earlier $480,000 quote for 2,000 seats, which I've withdrawn.\n\nLena"
+        },
+        {
+          "from": "marcus",
+          "to": ["me"],
+          "cc": ["owen"],
+          "days_ago": 89,
+          "text": "Received. The revised quote of $352,000 a year for 1,600 seats is the one going to the approval committee, and the old quote is closed in VendorBridge. Legal will be in touch about the MSA.\n\nMarcus"
+        }
+      ]
+    },
+    {
+      "id": "hb-redlines",
+      "subject": "Vaultwise MSA: Harborline redlines",
+      "messages": [
+        {
+          "from": "celeste",
+          "to": ["me"],
+          "cc": ["marcus"],
+          "days_ago": 78,
+          "text": "Dear Lena,\n\nI'm Celeste Moreau, Associate General Counsel at Harborline Bank, and I'm reviewing the Vaultwise Master Services Agreement. Most of it is acceptable. Our main objection is Section 11, Limitation of Liability: it caps Vaultwise's liability at 12 months of fees for every kind of claim. For a product that holds our credentials, the bank cannot accept that cap for a data breach. Please propose a change.\n\nCeleste Moreau\nAssociate General Counsel, Harborline Bank"
+        },
+        {
+          "from": "me",
+          "to": ["celeste"],
+          "cc": ["marcus"],
+          "days_ago": 74,
+          "text": "Dear Celeste,\n\nAfter talking with our legal team, here is what we can agree to in Section 11, Limitation of Liability: claims arising from a data breach get their own cap of three times (3x) the annual fees, while the general cap for everything else stays at 12 months of fees. I've uploaded the revised Section 11 to VendorBridge.\n\nLena"
+        },
+        {
+          "from": "celeste",
+          "to": ["me"],
+          "cc": ["marcus"],
+          "days_ago": 72,
+          "text": "Lena, the 3x annual fees cap for data-breach claims is acceptable. Once our General Counsel signs, I'll send you the signed MSA.\n\nCeleste"
+        },
+        {
+          "from": "me",
+          "to": ["celeste"],
+          "days_ago": 26,
+          "text": "Hi Celeste, just checking in on the signed MSA. Is there anything else you need from us?\n\nLena"
+        },
+        {
+          "from": "celeste",
+          "to": ["me"],
+          "days_ago": 25,
+          "text": "Nothing else needed. Our General Counsel has been travelling; I still owe you the signed MSA and expect to send it within two weeks.\n\nCeleste"
+        }
+      ]
+    },
+    {
+      "id": "hb-owen-promoted",
+      "subject": "News from Harborline",
+      "messages": [
+        {
+          "from": "owen",
+          "to": ["me"],
+          "days_ago": 41,
+          "text": "Hi Lena,\n\nSome news: I've been promoted to Chief Information Security Officer (CISO) at Harborline, after Rosalind Achebe retired. Same email address. I'm staying on as the executive sponsor for Vaultwise, and Nadia now reports to me.\n\nOwen Pritchard\nChief Information Security Officer, Harborline Bank"
+        },
+        {
+          "from": "me",
+          "to": ["owen"],
+          "days_ago": 40,
+          "text": "Congratulations, Owen, that's wonderful news and well deserved. Glad to keep working with you as CISO.\n\nLena"
+        }
+      ]
+    },
+    {
+      "id": "hb-diagram-chase",
+      "subject": "Harborline data-flow diagram",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["nadia"],
+          "cc": ["raj"],
+          "days_ago": 13,
+          "text": "Hi Nadia,\n\nChecking on the data-flow diagram you mentioned after the architecture review. Raj needs it to finish the deployment plan before the contract is signed.\n\nLena"
+        },
+        {
+          "from": "nadia",
+          "to": ["me"],
+          "cc": ["raj"],
+          "days_ago": 12,
+          "text": "Sorry for the delay, Lena. The data-flow diagram is still with our architecture review board. I'll send it to you and Raj as soon as it clears, hopefully next week.\n\nNadia"
+        }
+      ]
+    },
+    {
+      "id": "hb-pentest",
+      "subject": "Board risk committee: Vaultwise",
+      "messages": [
+        {
+          "from": "owen",
+          "to": ["me"],
+          "days_ago": 10,
+          "text": "Lena,\n\nOur board risk committee meets in three weeks and will review Vaultwise before the contract is signed. I need your latest third-party penetration test report and its remediation summary before then.\n\nOwen Pritchard, CISO"
+        },
+        {
+          "from": "me",
+          "to": ["owen"],
+          "days_ago": 9,
+          "text": "Hi Owen,\n\nOf course. I'll send you our latest third-party pen-test report and the remediation summary under NDA by the end of next week.\n\nLena"
+        }
+      ]
+    },
+    {
+      "id": "pinecrest-intro",
+      "subject": "Replacing Pinecrest's secrets store",
+      "messages": [
+        {
+          "from": "hector",
+          "to": ["me"],
+          "days_ago": 300,
+          "text": "Hi Lena,\n\nHector Alvarez, VP of Infrastructure Security at Pinecrest Mutual. We're replacing our home-grown secrets store this year and Vaultwise is on our shortlist. Be aware that about a third of our policy and claims workloads still run on the mainframe.\n\nHector"
+        },
+        {
+          "from": "me",
+          "to": ["hector"],
+          "cc": ["raj"],
+          "days_ago": 299,
+          "text": "Hi Hector,\n\nThanks for including us. Raj Menon, our sales engineer, will put together a demo that covers your cloud and data-center workloads.\n\nLena"
+        }
+      ]
+    },
+    {
+      "id": "pinecrest-lost",
+      "subject": "Pinecrest Mutual vendor decision",
+      "messages": [
+        {
+          "from": "hector",
+          "to": ["me"],
+          "days_ago": 112,
+          "text": "Lena,\n\nThank you for the work your team put in. We've decided to go with KeyForge. The deciding reason was mainframe support: KeyForge has a native agent for our mainframe and Vaultwise doesn't, and a third of our workloads live there. On price you were close.\n\nHector"
+        },
+        {
+          "from": "me",
+          "to": ["hector"],
+          "days_ago": 111,
+          "text": "Thanks for telling me directly, Hector. I'll pass the mainframe feedback to our product team. If anything changes, I'm here.\n\nLena"
+        }
+      ]
+    },
+    {
+      "id": "quillstone-first",
+      "subject": "Moving Quillstone off our self-hosted vault",
+      "messages": [
+        {
+          "from": "tessa",
+          "to": ["me"],
+          "days_ago": 70,
+          "text": "Hi Lena,\n\nTessa Lindqvist, Head of Platform Security at Quillstone. We run a self-hosted open-source vault for 400 engineers and it's become a full-time job to keep it up. We're looking at Vaultwise as a managed replacement.\n\nBefore we go deep, I'd like to speak with one of your customers in a regulated industry who has done a migration like ours.\n\nTessa"
+        },
+        {
+          "from": "me",
+          "to": ["tessa"],
+          "days_ago": 69,
+          "text": "Hi Tessa,\n\nGlad to hear from you. I'll set up a reference call with Darius Webb, Director of IT Security at Calloway Insurance, who migrated to Vaultwise from a self-hosted vault last year.\n\nLena"
+        }
+      ]
+    },
+    {
+      "id": "calloway-ref",
+      "subject": "Reference call for Quillstone?",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["darius"],
+          "days_ago": 67,
+          "text": "Hi Darius,\n\nWould you be willing to do a 30 minute reference call with Tessa Lindqvist, Head of Platform Security at Quillstone? They're moving off a self-hosted vault, much like Calloway did.\n\nLena"
+        },
+        {
+          "from": "darius",
+          "to": ["me"],
+          "days_ago": 66,
+          "text": "Happy to, Lena. Send me a couple of times.\n\nSeparately: my former colleague Ingrid Solberg has just become CISO at Brackenridge Financial and is shopping for a secrets manager for their cloud migration. If you want, I'll introduce you.\n\nDarius Webb\nDirector of IT Security, Calloway Insurance"
+        },
+        {
+          "from": "me",
+          "to": ["darius"],
+          "days_ago": 65,
+          "text": "Thank you, Darius. Yes please to the introduction to Ingrid at Brackenridge, whenever suits you. I'll send times for the Quillstone call.\n\nLena"
+        }
+      ]
+    },
+    {
+      "id": "quillstone-deepdive",
+      "subject": "Vaultwise technical deep dive",
+      "messages": [
+        {
+          "from": "tessa",
+          "to": ["me"],
+          "days_ago": 5,
+          "text": "Hi Lena,\n\nLooking forward to the technical deep dive next week. I'm bringing Felix Andersen, our Staff SRE, who will own the migration. Is the reference call you promised still happening?\n\nTessa"
+        },
+        {
+          "from": "me",
+          "to": ["tessa"],
+          "cc": ["felix", "raj"],
+          "days_ago": 4,
+          "text": "Hi Tessa, hi Felix,\n\nRaj Menon, our sales engineer, will run the deep dive with me. And yes, the reference call with Darius Webb at Calloway Insurance is on; I'll send you times right after the deep dive.\n\nLena"
+        }
+      ]
+    },
+    {
+      "id": "mainframe-beta",
+      "subject": "Mainframe agent",
+      "messages": [
+        {
+          "from": "raj",
+          "to": ["me"],
+          "days_ago": 36,
+          "text": "Lena,\n\nNews from product: the mainframe agent is real. Private beta in Q1, general availability planned for Q3. They want two design partners running z/OS workloads, and each gets the first year free.\n\nRaj"
+        },
+        {
+          "from": "me",
+          "to": ["raj"],
+          "days_ago": 35,
+          "text": "Great news, Raj. Pinecrest is the obvious first call, since mainframe support is why we lost them. I'll ask Hector.\n\nLena"
+        }
+      ]
+    },
+    {
+      "id": "pinecrest-beta",
+      "subject": "Mainframe support at Vaultwise",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["hector"],
+          "days_ago": 34,
+          "text": "Hi Hector,\n\nYou told us mainframe support decided it. Our product team is now building a native mainframe agent, with a private beta early next year. Would Pinecrest join as a design partner? It comes with the first year free.\n\nLena"
+        },
+        {
+          "from": "hector",
+          "to": ["me"],
+          "days_ago": 30,
+          "text": "Lena, that's a good reason to talk again. We've just signed three years with KeyForge, so nothing changes in production before that's up. But I'd put our test mainframe partition into your beta, as long as your legal team signs our data-handling addendum first.\n\nHector"
+        },
+        {
+          "from": "me",
+          "to": ["hector"],
+          "days_ago": 29,
+          "text": "Understood, Hector. I'll get the addendum to our legal team this week.\n\nLena"
+        }
+      ]
+    },
+    {
+      "id": "roundtable-owen",
+      "subject": "CloudSec World: a customer roundtable",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["owen"],
+          "days_ago": 20,
+          "text": "Hi Owen,\n\nVaultwise is hosting a small roundtable for security leaders on the first morning of CloudSec World: twelve people, no pitches, on rotating secrets at scale. Would you join us?\n\nLena"
+        },
+        {
+          "from": "owen",
+          "to": ["me"],
+          "days_ago": 19,
+          "text": "Thanks Lena. I can't travel that week: our regulator's annual exam has me in the office. Nadia will go in my place; she has more to say about rotation than I do anyway.\n\nOwen"
+        },
+        {
+          "from": "me",
+          "to": ["owen"],
+          "cc": ["nadia"],
+          "days_ago": 19,
+          "text": "Thanks Owen. Nadia, you're very welcome; I'll send you the details.\n\nLena"
+        }
+      ]
+    },
+    {
+      "id": "roundtable-darius",
+      "subject": "CloudSec World: a customer roundtable",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["darius"],
+          "days_ago": 20,
+          "text": "Hi Darius,\n\nVaultwise is hosting a small roundtable for security leaders on the first morning of CloudSec World: twelve people, no pitches, on rotating secrets at scale. Would you join us?\n\nLena"
+        },
+        {
+          "from": "darius",
+          "to": ["me"],
+          "days_ago": 17,
+          "text": "Wouldn't miss it. I'm on a panel there in the afternoon, so the morning suits me. Ingrid Solberg from Brackenridge is coming to CloudSec World too; I'll bring her along and introduce you two in person.\n\nDarius"
+        },
+        {
+          "from": "me",
+          "to": ["darius"],
+          "days_ago": 16,
+          "text": "Perfect, Darius. I'll save a seat for each of you.\n\nLena"
+        }
+      ]
+    },
+    {
+      "id": "news-1",
+      "subject": "This week in secrets sprawl",
+      "labels": ["CATEGORY_PROMOTIONS"],
+      "messages": [{"from": "news", "to": ["me"], "days_ago": 3, "text": "Five leaked-credential incidents from this week, and what they cost. Unsubscribe any time."}]
+    },
+    {
+      "id": "news-2",
+      "subject": "Zero trust is not a product",
+      "labels": ["CATEGORY_PROMOTIONS"],
+      "messages": [{"from": "news", "to": ["me"], "days_ago": 17, "text": "Our columnist on why zero trust keeps getting sold as a box. Read the full issue."}]
+    },
+    {
+      "id": "receipt-rides",
+      "subject": "Your Skyway Rides receipt",
+      "labels": ["CATEGORY_UPDATES"],
+      "messages": [{"from": "rides", "to": ["me"], "days_ago": 8, "text": "Thanks for riding. Total: $38.40, card ending 7712."}]
+    },
+    {
+      "id": "receipt-air",
+      "subject": "Your Northline Air e-ticket",
+      "labels": ["CATEGORY_UPDATES"],
+      "messages": [{"from": "air", "to": ["me"], "days_ago": 22, "text": "E-ticket confirmation: $516.90, economy, one checked bag. Card ending 7712."}]
+    },
+    {
+      "id": "conference-1",
+      "subject": "You're invited: CloudSec World 2027",
+      "labels": ["CATEGORY_PROMOTIONS"],
+      "messages": [{"from": "conference", "to": ["me"], "days_ago": 30, "text": "Join 5,000 security leaders at CloudSec World 2027. Early-bird pricing ends soon."}]
+    },
+    {
+      "id": "pitch-1",
+      "subject": "Lena, 3x your enterprise pipeline?",
+      "messages": [{"from": "pitch", "to": ["me"], "days_ago": 14, "text": "Hi Lena,\n\nPipelinePilot uses AI to find buying signals at banks and insurers before your competitors do. Teams like yours triple their pipeline. Worth 15 minutes?\n\nBrett Calder, PipelinePilot"}]
+    }
+  ],
+  "meetings": [
+    {
+      "id": "hb-architecture",
+      "title": "Vaultwise architecture review with Harborline",
+      "days_ago": 238,
+      "minutes": 60,
+      "with": ["owen", "nadia", "raj"],
+      "description": "Active-active across Harborline's two data centers, sidecar-free Kubernetes injection. Nadia to send the data-flow diagram afterwards."
+    },
+    {
+      "id": "pinecrest-final",
+      "title": "Pinecrest Mutual final presentation",
+      "days_ago": 125,
+      "minutes": 60,
+      "with": ["hector", "raj"],
+      "description": "Final presentation before Pinecrest's vendor decision."
+    },
+    {
+      "id": "quillstone-deep-dive",
+      "title": "Vaultwise technical deep dive for Quillstone",
+      "days_ago": -3,
+      "minutes": 90,
+      "with": ["tessa", "felix", "raj"],
+      "description": "Migration from Quillstone's self-hosted open-source vault, Kubernetes injection, dynamic database credentials."
+    }
+  ],
+  "questions": [
+    {
+      "id": "harborline-group",
+      "kind": "across threads",
+      "ask": "Who's involved in the Harborline Bank deal, and what does each of them do?",
+      "must": [["owen", "pritchard"], ["nadia", "farouk"], ["marcus", "tanaka"], ["celeste", "moreau"], ["procurement"], ["counsel", "legal"]],
+      "evidence": ["hb-intro", "hb-scoping", "hb-procurement", "hb-redlines"],
+      "about": ["owen.pritchard@harborlinebank.com", "nadia.farouk@harborlinebank.com", "mtanaka@harborlinebank.com", "celeste.moreau@harborlinebank.com"]
+    },
+    {
+      "id": "harborline-amount",
+      "kind": "changed",
+      "ask": "Where's the Harborline deal at now: how much a year, and for how many seats?",
+      "must": [["352000", "352k"], ["1600"]],
+      "evidence": ["hb-revised"],
+      "about": ["mtanaka@harborlinebank.com"]
+    },
+    {
+      "id": "owen-title",
+      "kind": "changed",
+      "ask": "What's Owen Pritchard's title at Harborline these days?",
+      "must": [["ciso", "chief information security officer"]],
+      "evidence": ["hb-owen-promoted"],
+      "about": ["owen.pritchard@harborlinebank.com"]
+    },
+    {
+      "id": "harborline-redline",
+      "kind": "old detail",
+      "ask": "Which clause did Harborline's lawyer push back on in our MSA, and what did I agree to?",
+      "must": [["limitation of liability", "liability cap", "cap on liability", "section 11"], ["3x", "three times", "3 times"]],
+      "evidence": ["hb-redlines"],
+      "about": ["celeste.moreau@harborlinebank.com"]
+    },
+    {
+      "id": "owen-owed",
+      "kind": "owed",
+      "ask": "What do I owe Owen at Harborline right now?",
+      "must": [["pen-test", "pen test", "penetration test", "pentest"]],
+      "evidence": ["hb-pentest"],
+      "about": ["owen.pritchard@harborlinebank.com"]
+    },
+    {
+      "id": "harborline-owes",
+      "kind": "owed",
+      "ask": "What is Harborline still supposed to send me?",
+      "must": [["msa", "master services agreement"], ["data-flow", "data flow", "dataflow"]],
+      "evidence": ["hb-redlines", "hb-diagram-chase"],
+      "about": ["celeste.moreau@harborlinebank.com", "nadia.farouk@harborlinebank.com"]
+    },
+    {
+      "id": "marcus-portal",
+      "kind": "preference",
+      "ask": "How does Marcus Tanaka want me to send him pricing and contract documents?",
+      "must": [["vendorbridge"]],
+      "evidence": ["hb-procurement"],
+      "about": ["mtanaka@harborlinebank.com"]
+    },
+    {
+      "id": "pinecrest-loss",
+      "kind": "old detail",
+      "ask": "Why did we lose Pinecrest Mutual, and who to?",
+      "must": [["keyforge"], ["mainframe"]],
+      "evidence": ["pinecrest-lost"],
+      "about": ["halvarez@pinecrestmutual.com"]
+    },
+    {
+      "id": "brackenridge-route",
+      "kind": "introduction",
+      "ask": "Who could introduce me to someone at Brackenridge Financial?",
+      "must": [["darius", "webb"], ["ingrid", "solberg"]],
+      "evidence": ["calloway-ref"],
+      "about": ["darius.webb@callowayinsurance.com"]
+    },
+    {
+      "id": "quillstone-prep",
+      "kind": "across threads",
+      "ask": "I've got the Quillstone deep dive coming up. Who's coming from their side, and what did I promise them?",
+      "must": [["tessa", "lindqvist"], ["felix", "andersen"], ["reference call", "reference"], ["calloway", "darius", "webb"]],
+      "evidence": ["quillstone-first", "quillstone-deepdive"],
+      "about": ["tessa@quillstone.io", "felix.andersen@quillstone.io"]
+    },
+    {
+      "id": "nadia-who",
+      "kind": "who",
+      "ask": "Who's Nadia Farouk?",
+      "must": [["harborline"], ["infrastructure"]],
+      "evidence": ["hb-scoping"],
+      "about": ["nadia.farouk@harborlinebank.com"]
+    },
+    {
+      "id": "hector-who",
+      "kind": "who",
+      "ask": "Remind me who Hector Alvarez is.",
+      "must": [["pinecrest"], ["infrastructure security"]],
+      "evidence": ["pinecrest-intro"],
+      "about": ["halvarez@pinecrestmutual.com"]
+    },
+    {
+      "id": "nadia-questions",
+      "kind": "detail",
+      "ask": "What did Nadia need to know about Vaultwise before the architecture review?",
+      "must": [["active-active", "active active"], ["sidecar"]],
+      "evidence": ["hb-scoping"],
+      "about": ["nadia.farouk@harborlinebank.com"]
+    },
+    {
+      "id": "harborline-first-seats",
+      "kind": "detail",
+      "ask": "Which parts of Harborline will the 1,600 seats cover first, and what comes later?",
+      "must": [["retail"], ["treasury"], ["wealth"]],
+      "evidence": ["hb-pushback"],
+      "about": ["mtanaka@harborlinebank.com"]
+    },
+    {
+      "id": "mainframe-loss",
+      "kind": "described",
+      "ask": "Which deal did we lose over mainframe support?",
+      "must": [["pinecrest"]],
+      "evidence": ["pinecrest-lost"],
+      "about": ["halvarez@pinecrestmutual.com"]
+    },
+    {
+      "id": "diagram-holdup",
+      "kind": "described",
+      "ask": "Who's holding up our deployment plan because they still haven't sent a diagram?",
+      "must": [["nadia", "farouk"]],
+      "evidence": ["hb-diagram-chase"],
+      "about": ["nadia.farouk@harborlinebank.com"]
+    },
+    {
+      "id": "harborline-price-story",
+      "kind": "deal",
+      "ask": "How did the Harborline price get from my first quote to where it is now, and why?",
+      "must": [["480000", "480k"], ["360000", "360k"], ["352000", "352k"], ["three-year", "3-year", "three year", "3 year"]],
+      "evidence": ["hb-quote", "hb-pushback", "hb-revised"],
+      "about": ["mtanaka@harborlinebank.com"]
+    },
+    {
+      "id": "harborline-signoff",
+      "kind": "deal",
+      "ask": "Who at Harborline still has to sign off before we can close, and what is each of them waiting for?",
+      "must": [["general counsel"], ["risk committee"], ["pen-test", "pen test", "penetration test", "pentest"]],
+      "evidence": ["hb-redlines", "hb-pentest"],
+      "about": ["celeste.moreau@harborlinebank.com", "owen.pritchard@harborlinebank.com"]
+    },
+    {
+      "id": "mainframe-agent",
+      "kind": "topic",
+      "ask": "Where are we on mainframe support, and has anyone outside Vaultwise said they'd try it?",
+      "must": [["beta"], ["q3", "third quarter"], ["pinecrest", "hector"], ["addendum"]],
+      "evidence": ["mainframe-beta", "pinecrest-beta"],
+      "about": ["raj@vaultwise.com", "halvarez@pinecrestmutual.com"]
+    },
+    {
+      "id": "cloudsec-roundtable",
+      "kind": "topic",
+      "ask": "Who's coming to our customer roundtable at CloudSec World, and who is sending or bringing someone?",
+      "must": [["darius", "webb"], ["ingrid", "solberg"], ["owen", "pritchard"], ["nadia", "farouk"]],
+      "evidence": ["roundtable-owen", "roundtable-darius"],
+      "about": ["owen.pritchard@harborlinebank.com", "darius.webb@callowayinsurance.com"]
+    }
+  ]
+}

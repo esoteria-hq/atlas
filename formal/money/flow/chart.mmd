@@ -1,0 +1,48 @@
+---
+title: "Buying something for you"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: waits on you
+    lg1: Atlas pays
+    lg2: paid
+    lg3: not known
+    lg4: not paid
+  }
+  class lg0 orange
+  class lg1 blue
+  class lg2 teal
+  class lg3 pink
+  class lg4 tan
+  s0: Waiting for you in Link
+  s1: Waiting for your Approve
+  s2: Allowed in Link
+  s3: Declined
+  s4: Paying on the site
+  s5: Not paid
+  s6: Can't tell if it went
+  s7: Paid
+  [*] --> s0
+  [*] --> s1
+  s0 --> s2: you allow it in Link
+  s0 --> s3: you decline, or it expires
+  s1 --> s3: you decline, or it expires
+  s2 --> s3: you decline, or it expires
+  s3 --> s1: you bring it back [Ramp Agent Card]
+  s1 --> s4: you approve with your passkey
+  s2 --> s4: Atlas pays with Link's one-time card
+  s0 --> s5: you deny it in Link, or it expires there
+  s4 --> s5: not paid, nothing charged
+  s4 --> s6: Atlas can't tell whether it went
+  s5 --> s4: you try again with your passkey [Ramp Agent Card]
+  s6 --> s5: you say it didn't go
+  s6 --> s7: you say it went
+  s4 --> s7: the site confirms the order
+  class s0 orange
+  class s1 orange
+  class s2 orange
+  class s3 tan
+  class s4 blue
+  class s5 tan
+  class s6 pink
+  class s7 teal

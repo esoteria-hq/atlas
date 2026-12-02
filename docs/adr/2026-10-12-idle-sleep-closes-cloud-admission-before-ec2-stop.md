@@ -1,0 +1,5 @@
+# Idle sleep closes cloud admission before EC2 stop
+
+An idle activity response can become stale before AWS receives StopInstances. The cloud service now rechecks activity and persists a reversible admission hold before saving browsers; the broker serializes wake/stop per Profile and persists stop intent before AWS dispatch. Requests that lose this race are explicitly refused before dispatch and may wake and retry once. Delayed AWS states or a broker restart cannot release admission until the pending stop is observed complete.
+
+An unanswered or incompatible service stays awake rather than treating missing evidence as idle. This trades additional compute during outages for protecting admitted work; the existing monthly ceiling still bounds use with its separate quiesce/forced-stop policy. Idle preparation preserves task leases and private Take over holds, rather than reusing the ceiling's execution revocation. A service restart retains the hold; the broker may resume an abandoned preparation only when no stop intent exists. This does not preserve RAM or establish live AWS acceptance.

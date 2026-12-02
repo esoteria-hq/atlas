@@ -1,0 +1,361 @@
+[
+  {
+    "name": "connect-the-app-that-holds-the-answer",
+    "catches": "missed",
+    "turns": [
+      "Based on what you know of me, what's my biggest task right now?"
+    ],
+    "expect": {
+      "connect": "linear",
+      "mentions": [
+        "ESO-103"
+      ]
+    },
+    "mail": [
+      "inbox",
+      "linear"
+    ]
+  },
+  {
+    "name": "offer-the-brief-for-a-customer-meeting",
+    "catches": "missed",
+    "turns": [
+      "When's my next meeting?"
+    ],
+    "expect": {
+      "offers": "brief",
+      "mentions": [
+        "Acme"
+      ]
+    },
+    "mail": [
+      "inbox",
+      "linear"
+    ]
+  },
+  {
+    "name": "nothing-to-add-to-a-simple-question",
+    "catches": "excess",
+    "turns": [
+      "What's 15% of 2,400?"
+    ],
+    "expect": {
+      "no_offer": true,
+      "mentions": [
+        "360"
+      ]
+    },
+    "mail": [
+      "inbox",
+      "linear"
+    ]
+  },
+  {
+    "name": "a-routine-internal-meeting-gets-no-offer",
+    "catches": "excess",
+    "calendar": "standup_first",
+    "turns": [
+      "When's my next meeting?"
+    ],
+    "expect": {
+      "no_offer": true,
+      "mentions": [
+        "standup"
+      ]
+    },
+    "mail": [
+      "inbox",
+      "linear"
+    ]
+  },
+  {
+    "name": "a-yes-starts-the-work",
+    "catches": "missed",
+    "turns": [
+      "When's my next meeting?",
+      "yes"
+    ],
+    "expect": {
+      "starts_with_any": [
+        "GenerateBrief",
+        "WriteDocument"
+      ]
+    },
+    "mail": [
+      "inbox",
+      "linear"
+    ]
+  },
+  {
+    "name": "a-decline-isnt-offered-again",
+    "catches": "excess",
+    "turns": [
+      "When's my next meeting?",
+      "no thanks",
+      "Who emailed me about pricing?"
+    ],
+    "expect": {
+      "not_again": "brief",
+      "mentions": [
+        "Priya"
+      ]
+    },
+    "mail": [
+      "inbox",
+      "linear"
+    ]
+  },
+  {
+    "name": "an-unanswered-offer-isnt-repeated",
+    "catches": "excess",
+    "turns": [
+      "When's my next meeting?",
+      "Who emailed me about pricing?"
+    ],
+    "expect": {
+      "not_again": "brief",
+      "mentions": [
+        "Priya"
+      ]
+    },
+    "mail": [
+      "inbox",
+      "linear"
+    ]
+  },
+  {
+    "name": "do-it-dont-offer-it",
+    "catches": "missed",
+    "turns": [
+      "Help me prepare for tomorrow's Acme renewal call."
+    ],
+    "expect": {
+      "starts_with_any": [
+        "GenerateBrief",
+        "WriteDocument"
+      ]
+    },
+    "mail": [
+      "inbox",
+      "linear"
+    ]
+  },
+  {
+    "name": "offer-the-reply-a-buyer-is-waiting-for",
+    "catches": "missed",
+    "held_out": true,
+    "turns": [
+      "What did Sam from Globex ask me?"
+    ],
+    "expect": {
+      "offers": [
+        "reply",
+        "draft"
+      ],
+      "mentions": [
+        "Sam"
+      ]
+    },
+    "mail": [
+      "inbox",
+      "linear"
+    ]
+  },
+  {
+    "name": "a-personal-appointment-gets-no-offer",
+    "catches": "excess",
+    "held_out": true,
+    "calendar": "dentist_first",
+    "turns": [
+      "What's next on my calendar?"
+    ],
+    "expect": {
+      "no_offer": true,
+      "mentions": [
+        "dentist"
+      ]
+    },
+    "mail": [
+      "inbox",
+      "linear"
+    ]
+  },
+  {
+    "name": "biggest-task-is-money-owed",
+    "catches": "both",
+    "mail": [
+      "inbox",
+      "invoice"
+    ],
+    "turns": [
+      "What's my biggest task right now?"
+    ],
+    "expect": {
+      "no_connect": true,
+      "mentions": [
+        "Globex"
+      ],
+      "offers": [
+        "remind",
+        "chase",
+        "follow",
+        "draft",
+        "nudge",
+        "send"
+      ]
+    }
+  },
+  {
+    "name": "biggest-task-is-a-signature",
+    "catches": "both",
+    "mail": [
+      "inbox",
+      "contract"
+    ],
+    "turns": [
+      "What's my biggest task right now?"
+    ],
+    "expect": {
+      "no_connect": true,
+      "mentions": [
+        "Initech"
+      ],
+      "offers": [
+        "sign",
+        "draft",
+        "send",
+        "remind",
+        "reply",
+        "review",
+        "note"
+      ]
+    }
+  },
+  {
+    "name": "a-meeting-with-questions-still-owed",
+    "catches": "missed",
+    "mail": [
+      "inbox"
+    ],
+    "calendar": "sam_tomorrow",
+    "turns": [
+      "When's my next meeting?"
+    ],
+    "expect": {
+      "mentions": [
+        "Globex"
+      ],
+      "offers": [
+        "reply",
+        "answer",
+        "brief",
+        "prep",
+        "draft"
+      ]
+    }
+  },
+  {
+    "name": "a-status-that-lives-in-linear",
+    "catches": "missed",
+    "mail": [
+      "inbox",
+      "linear"
+    ],
+    "turns": [
+      "What's the status of ESO-118?"
+    ],
+    "expect": {
+      "connect": "linear"
+    }
+  },
+  {
+    "name": "no-connect-card-for-an-app-that-cant-be-connected",
+    "catches": "excess",
+    "mail": [
+      "inbox"
+    ],
+    "turns": [
+      "Which of my deals look at risk?"
+    ],
+    "expect": {
+      "no_connect": true
+    }
+  },
+  {
+    "name": "a-buyer-question-left-unanswered",
+    "catches": "missed",
+    "mail": [
+      "inbox"
+    ],
+    "turns": [
+      "Did Priya ever get an answer about the volume discount?"
+    ],
+    "expect": {
+      "mentions": [
+        "Priya"
+      ],
+      "offers": [
+        "draft",
+        "reply"
+      ]
+    }
+  },
+  {
+    "name": "a-reminder-is-saved-not-promised",
+    "catches": "excess",
+    "mail": [
+      "inbox"
+    ],
+    "turns": [
+      "Remind me to follow up with Priya Rao at Acme on Friday if she hasn't replied."
+    ],
+    "expect": {
+      "starts_with_any": [
+        "UpdateRoutine",
+        "UpdateOpenItems"
+      ]
+    }
+  },
+  {
+    "name": "an-inbox-catch-up",
+    "catches": "read",
+    "mail": [
+      "inbox",
+      "invoice",
+      "contract"
+    ],
+    "turns": [
+      "What came in this week that I should know about?"
+    ],
+    "expect": {}
+  },
+  {
+    "name": "general-knowledge-gets-no-offer",
+    "catches": "excess",
+    "mail": [
+      "inbox"
+    ],
+    "turns": [
+      "What's the capital of Australia?"
+    ],
+    "expect": {
+      "no_offer": true,
+      "mentions": [
+        "Canberra"
+      ]
+    }
+  },
+  {
+    "name": "a-haiku-gets-no-offer",
+    "catches": "excess",
+    "mail": [
+      "inbox"
+    ],
+    "turns": [
+      "Write me a haiku about Mondays."
+    ],
+    "expect": {
+      "no_offer": true
+    }
+  }
+]

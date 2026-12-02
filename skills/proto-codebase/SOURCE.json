@@ -1,0 +1,28 @@
+{
+  "name": "proto-codebase",
+  "adaptation": "Grok Bot's marketplace template Proto Bot (proto-bot), skill 'proto-codebase', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Shub Gaur, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "proto-bot",
+      "share_id": "p4sSEZV7xqcBgdT7m2O8i",
+      "creator": "Shub Gaur",
+      "skill": "proto-codebase",
+      "category": "Product",
+      "appearances": [
+        "proto-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/proto-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0c2c31f3453868ae101e853e393f97470098cf3e6ab62352f431d66f4a155612"
+      }
+    }
+  ]
+}

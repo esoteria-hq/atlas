@@ -1,0 +1,19 @@
+{
+  "name": "signature-workflow",
+  "adaptation": "Atlas Stacked workflow; selected methodology paraphrased and adapted; no upstream execution infrastructure or unreviewed helper imported.",
+  "sources": [
+    {
+      "repo": "anthropic",
+      "path": "legal/skills/signature-request/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/legal/skills/signature-request/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "legal/skills/vendor-check/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/legal/skills/vendor-check/SKILL.md"
+    }
+  ],
+  "shipped_support": "Only authored Atlas references and explicitly reviewed helper assets. Upstream supporting files are not automatically shipped."
+}

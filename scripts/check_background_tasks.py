@@ -1,0 +1,176 @@
+"""Every task the engine starts and nobody awaits has one owner: a long-lived loop runs under
+`BackgroundLoops.start`, and a one-off task under `OneOffTasks.spawn`, so Forget everything's pause
+and the engine's stop reach each one. This fails a call in `atlas/` that starts a task any other
+way (`asyncio.create_task`, `loop.create_task`, `asyncio.ensure_future`,
+`asyncio.run_coroutine_threadsafe`, a `TaskGroup`), unless `EXCEPTIONS` lists the function it is
+in, with how many tasks it starts and why it needs no owner, so a further start in it fails too;
+an import that renames one of these, which would hide each call; and an exception whose call is
+gone (docs/adr/2026-11-09-engine-services-declare-what-they-need.md)."""
+
+from __future__ import annotations
+
+import ast
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ENGINE = "atlas"
+STARTS = {"create_task", "ensure_future", "run_coroutine_threadsafe", "TaskGroup"}
+
+# The owners themselves.
+OWNERS = {
+    "atlas/api/background_loops.py": "the loops' supervisor",
+    "atlas/one_off_tasks.py": "the one-off tasks' owner",
+}
+
+_AWAITED = "awaited by the code that starts it, so stopping that code stops it"
+_SOCKET = "a pump of one socket, ended with it"
+
+# Each function that starts tasks itself, by file and qualified name, with how many it starts and
+# why they need no owner.
+EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
+    # Races and fan-outs the caller awaits before it returns.
+    ("atlas/tools/on_the_mac.py", "_wait"): (2, _AWAITED),
+    ("atlas/tools/cloud_computer_asks.py", "or_stop"): (2, _AWAITED),
+    ("atlas/tools/atlas_lookup_gate.py", "_waited"): (2, _AWAITED),
+    ("atlas/tools/cloud_computer.py", "park_for_review"): (1, _AWAITED),
+    ("atlas/connections/reach.py", "Reach._wait_or_stop"): (2, _AWAITED),
+    ("atlas/harness/tool_call.py", "run_call"): (1, _AWAITED),
+    ("atlas/harness/tool_call.py", "_Waits.changed_or"): (1, _AWAITED),
+    ("atlas/harness/tool_batches.py", "together"): (1, _AWAITED),
+    ("atlas/harness/claude_turns.py", "_Turn.events"): (1, _AWAITED),
+    ("atlas/devices/devices.py", "_within"): (2, _AWAITED),
+    ("atlas/proactive/worker.py", "Worker._run_held"): (2, _AWAITED),
+    # Each cadence's page looks, a task group the page-change Loop concern awaits.
+    ("atlas/api/page_changes.py", "PageChanges.follow"): (2, _AWAITED),
+    # Awaited, shielded, by every run that needs it, so a second run joins it rather than
+    # starting it twice; Forget everything stops the runs.
+    ("atlas/tools/moving_in.py", "move_in_once"): (
+        1,
+        "a move into the cloud computer the runs share",
+    ),
+    # The pass that starts it hands it over (`part_of_pass`), so it stops with its loop.
+    ("atlas/api/task_recovery.py", "_take_up"): (1, "part of its loop's pass"),
+    # The lanes owed Stops and cleanups go out in, a task group the upkeep pass awaits.
+    ("atlas/api/task_cleanup.py", "_send_each"): (2, _AWAITED),
+    ("atlas/api/financial.py", "recover"): (1, "the loop's own, cancelled when its run ends"),
+    # One connection's pumps.
+    ("atlas/api/ws.py", "websocket_router.<locals>.websocket"): (1, _SOCKET),
+    ("atlas/api/screen_ws.py", "_pump"): (2, _SOCKET),
+    ("atlas/api/mac_route_ws.py", "MacRouteRelay.carry"): (4, _SOCKET),
+    ("atlas/voice/deepgram_stt.py", "DeepgramStream.__init__"): (
+        1,
+        "the reader of one speech stream",
+    ),
+    # A keyed request's own work, awaited (shielded) by the request and any repeat of its key so
+    # it ends even when the socket that asked closes; it waits for Forget everything before it
+    # begins (`RequestsGoing.forgetting`).
+    ("atlas/api/request_keys.py", "RequestsGoing.start"): (1, "a keyed request's work"),
+    # A chat's run forwarded to its clients; the session that holds it stops it.
+    ("atlas/api/live_sessions.py", "LiveSession.start_run"): (1, "the run its session forwards"),
+    # Owned by a client the engine closes (`own_work`'s `cloud_computer`); reads no user data.
+    ("atlas/integrations/cloud_computer_wake.py", "MachineWake.wake_soon"): (1, "a broker wake"),
+    ("atlas/integrations/cloud_computer_wake.py", "MachineWake._early"): (
+        1,
+        "the start an early wake set off, followed to ready",
+    ),
+    ("atlas/integrations/cloud_computer_screen.py", "HolderReads.ask"): (
+        1,
+        "a read of who holds a Screen, cancelled by its client's aclose",
+    ),
+    ("atlas/tools/cloud_computer.py", "_let_go_if_parked"): (1, "a parked page let go after Stop"),
+    # Started from a worker thread; Forget everything stops it itself (`YourVoice.aclose`).
+    ("atlas/your_voice/learn.py", "YourVoice._start"): (1, "Your voice's learning"),
+    # The machine broker's socket, a root process of its own: a request's answer, awaited by its
+    # connection, and the read that hears its asker hang up, awaited beside it.
+    ("atlas/machines/socket.py", "serve_broker.<locals>.serve"): (1, _AWAITED),
+    ("atlas/machines/socket.py", "_answered_first"): (1, _AWAITED),
+}
+
+FIX = (
+    "start it through its owner: a long-lived loop with `BackgroundLoops.start` (or a `Loop` "
+    "concern in `api/own_work.py`), a one-off task with `OneOffTasks.spawn(kind, work)`, a new "
+    "kind added to `one_off_tasks.OneOffKind`; or, when it needs no owner, add its function to "
+    "`EXCEPTIONS` in scripts/check_background_tasks.py with its count and why"
+)
+
+
+def starts(source: str) -> list[tuple[int, str, str]]:
+    """Each place in `source` that starts a task: its line, the enclosing function's qualified
+    name (`<module>` outside one) and what it calls; or that imports one of those under another
+    name (`create_task as begin`)."""
+    found: list[tuple[int, str, str]] = []
+
+    def walk(node: ast.AST, scope: str, in_class: bool) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+                # Python's own qualified names: `f.<locals>.g`, `C.method`.
+                joint = "." if in_class else ".<locals>."
+                named = child.name if scope == "<module>" else f"{scope}{joint}{child.name}"
+                walk(child, named, isinstance(child, ast.ClassDef))
+                continue
+            if isinstance(child, ast.Attribute | ast.Name) and (name := _started(child)):
+                found.append((child.lineno, scope, name))
+            if isinstance(child, ast.ImportFrom):
+                found.extend(
+                    (child.lineno, scope, f"{alias.name} as {alias.asname}")
+                    for alias in child.names
+                    if alias.name in STARTS and alias.asname not in (None, alias.name)
+                )
+            walk(child, scope, in_class)
+
+    walk(ast.parse(source), "<module>", False)
+    return found
+
+
+def _started(node: ast.Attribute | ast.Name) -> str | None:
+    name = node.attr if isinstance(node, ast.Attribute) else node.id
+    return name if name in STARTS else None
+
+
+def problems(root: Path = ROOT) -> list[str]:
+    found: list[str] = []
+    excused: dict[tuple[str, str], list[int]] = {}
+    for path in sorted((root / ENGINE).rglob("*.py")):
+        relative = path.relative_to(root).as_posix()
+        if relative in OWNERS:
+            continue
+        for line, scope, name in starts(path.read_text()):
+            if " as " in name:
+                found.append(
+                    f"{relative}:{line}: {scope} imports {name}: import it by its own name, so "
+                    "each task it starts is checked"
+                )
+            elif (relative, scope) in EXCEPTIONS:
+                excused.setdefault((relative, scope), []).append(line)
+            else:
+                found.append(f"{relative}:{line}: {scope} starts a task with {name}: {FIX}")
+    for (relative, scope), (count, why) in sorted(EXCEPTIONS.items()):
+        lines = excused.get((relative, scope), [])
+        if not lines:
+            found.append(
+                f"scripts/check_background_tasks.py: EXCEPTIONS lists {relative}'s {scope}, which "
+                "no longer starts a task: remove it"
+            )
+        elif len(lines) > count:
+            found.append(
+                f"{relative}:{lines[count]}: {scope} starts {len(lines)} tasks, and EXCEPTIONS "
+                f"excuses {count} ({why}): {FIX}"
+            )
+        elif len(lines) < count:
+            found.append(
+                f"scripts/check_background_tasks.py: EXCEPTIONS excuses {count} tasks in "
+                f"{relative}'s {scope}, which now starts {len(lines)}: lower its count"
+            )
+    return found
+
+
+def main() -> int:
+    found = problems()
+    for problem in found:
+        print(problem)
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

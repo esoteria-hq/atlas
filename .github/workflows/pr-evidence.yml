@@ -1,0 +1,134 @@
+name: evidence
+# A PR that changes what users see or what Atlas does names its verify-atlas run, or why nothing
+# could be driven, and a screen change shows its published before and after pictures, or why
+# nothing looks different (scripts/check_pr_evidence.py), and every PR's title names its Linear issue
+# (scripts/check_pr_issue.py). Editing the description or title checks them again, and moves the
+# picture uploads the description links (`move-uploads`, evidence-uploads.yml). The merge queue
+# requires `evidence` and `linear-issue`, so they run for a queued change too, reading the queued
+# PR from GitHub: the queue's event carries no PR, and its branch,
+# gh-readonly-queue/main/pr-<number>-<commit>, names it
+# (docs/adr/2026-11-21-main-takes-changes-only-through-a-merge-queue.md).
+on:
+  merge_group:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Whether our own CI machine takes this run's jobs (scripts/own_runners.py), as ci.yml's
+  # `changes` chooses for its own: the machine's runner label while it is up and OWN_RUNNERS is
+  # `on`, else empty, and each job runs on Blacksmith. Two vCPUs for a second's work.
+  where:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    # Reads ci.yml's runs, to see whether the machine is down though its runners show online.
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      machine: ${{ steps.route.outputs.machine }}
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          sparse-checkout: scripts/own_runners.py
+          sparse-checkout-cone-mode: false
+      - name: route the jobs to our machine
+        id: route
+        if: ${{ vars.OWN_RUNNERS == 'on' }}
+        continue-on-error: true
+        env:
+          SHARDS: "[]"
+          GH_TOKEN: ${{ github.token }}
+          RUNNERS_TOKEN: ${{ secrets.OWN_RUNNERS_TOKEN }}
+        run: python3 scripts/own_runners.py
+
+  evidence:
+    needs: where
+    # Even when `where` failed, so a required check is never skipped into passing.
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    runs-on: ${{ needs.where.outputs.machine || 'blacksmith-2vcpu-ubuntu-2404' }}
+    timeout-minutes: 5
+    permissions:
+      # A queued change's check reads its PR from GitHub.
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          # The merge commit and its first parent, the base branch the change is measured from.
+          fetch-depth: 2
+      # Only the markdown parser the check reads the description with (the `pr-checks` group).
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+      # The description reaches the script as data in the environment, never as shell text.
+      - if: github.event_name == 'pull_request'
+        run: uv run --frozen --only-group pr-checks python scripts/check_pr_evidence.py
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+      # The queued PR's description, written to a file the check reads, never as shell text.
+      - if: github.event_name == 'merge_group'
+        run: |
+          number="${QUEUED##*/pr-}"
+          gh pr view "${number%%-*}" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
+            > "$RUNNER_TEMP/pr-body.md"
+          uv run --frozen --only-group pr-checks python scripts/check_pr_evidence.py \
+            --body-file "$RUNNER_TEMP/pr-body.md"
+        env:
+          QUEUED: ${{ github.event.merge_group.head_ref }}
+          GH_TOKEN: ${{ github.token }}
+
+  # The pictures a cloud session uploaded through an `evidence-upload/` branch that this PR's
+  # description links move under refs/evidence/ now, not at evidence-uploads.yml's next run. Only
+  # this job may write, and only refs: the mover pushes nothing else.
+  move-uploads:
+    needs: where
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    runs-on: ${{ needs.where.outputs.machine || 'blacksmith-2vcpu-ubuntu-2404' }}
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: evidence-uploads
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+      - run: uv run --frozen --only-group pr-checks python scripts/move_evidence_uploads.py --linked
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+
+  # The title starts with its Linear issue, `ESO-155: …` (AGENTS.md, Issue tracker). Editing the
+  # title checks it again.
+  linear-issue:
+    needs: where
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    runs-on: ${{ needs.where.outputs.machine || 'blacksmith-2vcpu-ubuntu-2404' }}
+    timeout-minutes: 5
+    permissions:
+      # A queued change's check reads its PR from GitHub.
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - if: github.event_name == 'pull_request'
+        run: python3 scripts/check_pr_issue.py
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+      # The queued PR's title and author, passed as quoted arguments, never as shell text.
+      - if: github.event_name == 'merge_group'
+        run: |
+          number="${QUEUED##*/pr-}"
+          number="${number%%-*}"
+          python3 scripts/check_pr_issue.py \
+            --title "$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json title --jq .title)" \
+            --author "$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json author --jq .author.login)"
+        env:
+          QUEUED: ${{ github.event.merge_group.head_ref }}
+          GH_TOKEN: ${{ github.token }}

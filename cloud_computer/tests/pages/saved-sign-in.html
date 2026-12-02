@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Saved sign-in</title></head>
+<body>
+  <p id="cookie"></p>
+  <p id="token"></p>
+  <label>Note <input id="note"></label>
+  <button id="wait" onclick="hold()">Wait for the site</button>
+  <script>
+    // ?sign-in and ?sign-out change the site's cookie and local storage as the page loads;
+    // "Wait for the site" blocks the page on a request the test releases (?hold=, ?visit=).
+    const asked = new URLSearchParams(location.search);
+    if (asked.has("sign-in")) {
+      document.cookie = "saved_session=dana; max-age=86400; path=/";
+      localStorage.setItem("saved_token", "dana-token");
+    }
+    if (asked.has("sign-out")) {
+      document.cookie = "saved_session=; max-age=0; path=/";
+      localStorage.removeItem("saved_token");
+      if (asked.get("next")) location.replace(asked.get("next"));
+    }
+    document.getElementById("cookie").textContent = document.cookie.includes("saved_session=dana")
+      ? "Cookie: signed in as Dana" : "Cookie: signed out";
+    document.getElementById("token").textContent = localStorage.getItem("saved_token")
+      ? "Token: signed in as Dana" : "Token: signed out";
+    function hold() {
+      const request = new XMLHttpRequest();
+      request.open("GET", "/held-export?signal=" + asked.get("hold") + "&visit_signal=" + asked.get("visit"), false);
+      request.send();
+      document.getElementById("wait").textContent = "The site answered";
+    }
+  </script>
+</body>
+</html>

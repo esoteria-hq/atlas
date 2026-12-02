@@ -1,0 +1,115 @@
+// Times as Atlas says them (old Atlas apps/desktop/src/renderer/paper/format.ts).
+
+/** "10:31 am". */
+export function clockOf(at: number | Date): string {
+  const date = new Date(at);
+  const hour = date.getHours();
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${hour % 12 || 12}:${minutes} ${hour < 12 ? "am" : "pm"}`;
+}
+
+/** "today 9:58 am", "yesterday 4:10 pm", "Sep 18", or "Sep 18, 2025" in another year. */
+export function whenOf(at: number | Date, now: Date = new Date()): string {
+  const date = new Date(at);
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((day(now) - day(date)) / 86_400_000);
+  if (days === 0) return `today ${clockOf(date)}`;
+  if (days === 1) return `yesterday ${clockOf(date)}`;
+  const sameYear = date.getFullYear() === now.getFullYear();
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(sameYear ? {} : { year: "numeric" }),
+  });
+}
+
+/** "Tue". */
+export const weekdayOf = (at: number | Date): string =>
+  new Date(at).toLocaleDateString("en-US", { weekday: "short" });
+
+/** "Sep 18". */
+export const monthDayOf = (at: number | Date): string =>
+  new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+/** When something comes next: "today 6:00 am", "tomorrow 3:20 am", "Mon 7:00 am", "Oct 1, 9:00 am". */
+export function nextWhenOf(at: number | Date, now: Date = new Date()): string {
+  const date = new Date(at);
+  const ahead = daysFrom(date.getTime(), now.getTime());
+  if (ahead <= 0) return `today ${clockOf(date)}`;
+  if (ahead === 1) return `tomorrow ${clockOf(date)}`;
+  if (ahead < 7) return `${weekdayOf(date)} ${clockOf(date)}`;
+  return `${monthDayOf(date)}, ${clockOf(date)}`;
+}
+
+/** When something happened, with its time on any day: "today 9:58 am", "yesterday 4:10 pm",
+ * "Tue 9:05 am" within the week, "Oct 2, 9:05 am" before it, "Dec 30, 2025, 9:05 am" in another
+ * year. */
+export function pastWhenOf(at: number | Date, now: Date = new Date()): string {
+  const date = new Date(at);
+  const ago = -daysFrom(date.getTime(), now.getTime());
+  if (ago <= 0) return `today ${clockOf(date)}`;
+  if (ago === 1) return `yesterday ${clockOf(date)}`;
+  if (ago < 7) return `${weekdayOf(date)} ${clockOf(date)}`;
+  const year = date.getFullYear() === now.getFullYear() ? "" : `, ${date.getFullYear()}`;
+  return `${monthDayOf(date)}${year}, ${clockOf(date)}`;
+}
+
+/** Whole days from `now`'s day to `t`'s: 0 today, 1 tomorrow, -1 yesterday. */
+export function daysFrom(t: number, now: number): number {
+  const day = (at: number) => {
+    const d = new Date(at);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  };
+  return Math.round((day(t) - day(now)) / 86_400_000);
+}
+
+/** A day as YYYY-MM-DD on this computer's clock. */
+export function dayKeyOf(at: number | Date): string {
+  const date = new Date(at);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+/** "November 9, 2026". */
+export function fullDateOf(at: number | Date): string {
+  return new Date(at).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+/** "Mon Sep 28". */
+export function weekdayDateOf(at: number | Date): string {
+  return new Date(at)
+    .toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
+    .replace(",", "");
+}
+
+/** A day (YYYY-MM-DD) beside `today`: "Tomorrow", "Yesterday", else "Mon Sep 28". */
+export function dayLabelOf(day: string, today: string): string {
+  const [y, m, d] = today.split("-").map(Number);
+  const near = (offset: number) => dayKeyOf(new Date(y ?? 0, (m ?? 1) - 1, (d ?? 1) + offset));
+  if (day === near(1)) return "Tomorrow";
+  if (day === near(-1)) return "Yesterday";
+  const [dy, dm, dd] = day.split("-").map(Number);
+  return weekdayDateOf(new Date(dy ?? 0, (dm ?? 1) - 1, dd ?? 1));
+}
+
+/** "6:02 am" today, "Yesterday", else "Mon Sep 28": a clock only today, so a list never mixes
+ * "Yesterday 6:05 am" with "Sun Sep 27". */
+export function shortWhenOf(at: number | Date, now: Date = new Date()): string {
+  const day = dayKeyOf(at);
+  if (day === dayKeyOf(now)) return clockOf(at);
+  return dayLabelOf(day, dayKeyOf(now)) === "Yesterday" ? "Yesterday" : weekdayDateOf(at);
+}
+
+/** "5 minutes ago" or "2 hours ago" within a day of `now`, else as `whenOf` says it. */
+export function agoOf(at: number | Date, now: Date = new Date()): string {
+  const minutes = Math.floor((now.getTime() - new Date(at).getTime()) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  return whenOf(at, now);
+}

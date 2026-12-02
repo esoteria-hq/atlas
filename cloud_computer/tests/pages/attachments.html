@@ -1,0 +1,14 @@
+<!doctype html><title>Attachments</title>
+<label>Attachments <input id="attachments" type="file" multiple></label>
+<p id="chosen">No files selected</p><p id="contents"></p><p>Not submitted</p>
+<button onclick="readFiles()">Read selected files later</button>
+<script>
+async function readFiles() {
+ try { contents.textContent=(await Promise.all([...attachments.files].map(f=>f.text()))).join(' / '); }
+ catch(e) { contents.textContent=e.name; }
+}
+attachments.onchange = async () => {
+ chosen.textContent='Selected: '+[...attachments.files].map(f=>f.name).join(', ');
+ contents.textContent=(await Promise.all([...attachments.files].map(f=>f.text()))).join(' / ');
+};
+</script>

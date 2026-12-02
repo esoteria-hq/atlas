@@ -1,0 +1,12 @@
+[Unit]
+Description=Retry a failed trusted wake release check
+ConditionPathExists=/opt/cloud-computer/hibernation
+
+[Timer]
+OnBootSec=30
+OnUnitInactiveSec=5
+AccuracySec=1s
+Unit=cloud-computer-resume.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,43 @@
+"""Remembered credential values are masked in every form they travel in, however many there are."""
+
+import base64
+import secrets
+import time
+from urllib.parse import quote
+
+from atlas.credential_values import redact_values, remember
+
+
+def test_a_remembered_value_is_masked_in_each_form_it_travels_in() -> None:
+    token = "ya29.a0Af+H/kQ=secret"
+    remember(token)
+    encoded = base64.b64encode(token.encode()).decode()
+    text = f"plain {token}; url {quote(token, safe='')}; hex {token.encode().hex()}; b64 {encoded}"
+
+    assert redact_values(text) == (
+        "plain [REDACTED]; url [REDACTED]; hex [REDACTED]; b64 [REDACTED]"
+    )
+
+
+def test_a_value_inside_a_longer_remembered_one_masks_the_longer_whole() -> None:
+    remember("sk-live-abcdefgh")
+    remember("sk-live-abcdefgh-rotated")
+
+    assert redact_values("old sk-live-abcdefgh, new sk-live-abcdefgh-rotated.") == (
+        "old [REDACTED], new [REDACTED]."
+    )
+
+
+def test_masking_a_long_text_stays_quick_with_every_value_a_process_keeps_remembered() -> None:
+    tokens = [secrets.token_urlsafe(24) for _ in range(8192)]
+    for token in tokens:
+        remember(token)
+    text = "Renew 40 seats for Acme and send the quote by Friday. " * 2000 + tokens[-1]
+    masked = redact_values(text)  # Compiling the matcher is once per change, not per text.
+
+    start = time.perf_counter()
+    for _ in range(5):
+        redact_values(text)
+    # A flat alternation of 8192 values' forms took tens of seconds a text.
+    assert time.perf_counter() - start < 2
+    assert masked.endswith("Friday. [REDACTED]")

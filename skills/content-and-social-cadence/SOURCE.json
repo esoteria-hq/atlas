@@ -1,0 +1,28 @@
+{
+  "name": "content-and-social-cadence",
+  "adaptation": "Grok Bot's marketplace template Market Researcher (market-researcher), skill 'content-and-social-cadence', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Josh Kim, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "market-researcher",
+      "share_id": "xzkXiUbdYfPd7g30OhLGf",
+      "creator": "Josh Kim",
+      "skill": "content-and-social-cadence",
+      "category": "Marketing",
+      "appearances": [
+        "market-researcher"
+      ],
+      "path": ".scratch/template-skills/capture/templates/market-researcher.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4918890ec068392c2d3c757a7a3527c3255f06c1c2057e0ffb6d46d9793ebce8"
+      }
+    }
+  ]
+}

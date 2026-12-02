@@ -1,0 +1,28 @@
+{
+  "name": "score-an-event-request",
+  "adaptation": "Grok Bot's marketplace template Event Request Desk (event-request-desk), skill 'Score an event request', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Emma Weyrauch, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "event-request-desk",
+      "share_id": "hp7QlVUPuYUp09kc6IFAA",
+      "creator": "Emma Weyrauch",
+      "skill": "Score an event request",
+      "category": "Operations",
+      "appearances": [
+        "event-request-desk"
+      ],
+      "path": ".scratch/template-skills/capture/templates/event-request-desk.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "514e9652f08bdded0bb7e05a985a63966e74a5c104dafa59a39c54d276035fe0"
+      }
+    }
+  ]
+}

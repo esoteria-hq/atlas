@@ -1,0 +1,163 @@
+// A coding job's turn on this Mac, as `jobs.ts` and the two ways a turn runs share it: the user's
+// own coding agent (`own-agent-turns.ts`) and Atlas's coding agent (`atlas-agent-turns.ts`). What
+// the job keeps, what a turn is asked and told, the job while it works, and what a turn needs of
+// the job's folder and box.
+import type { ChildProcess } from "node:child_process";
+import { readFileSync } from "node:fs";
+import type {
+  CodingAttachment,
+  CodingJobOnTheMac,
+  CodingRelay,
+  MacCodingAgent,
+  MacReplyMode,
+} from "../../contract/generated";
+import type { OpenCodeServer, PromptFile } from "./opencode";
+import type { Line, Outcome, Shown } from "./programs";
+
+/** What a job keeps in its folder (`job.json`). */
+export interface Kept {
+  job_id: string;
+  agent: MacCodingAgent;
+  repo: string | null;
+  work_branch: string;
+  title: string;
+  draft: boolean;
+  brief: string;
+  /** Atlas's coding agent's model relay; its token is never kept (`Live`'s tokens). */
+  relay_url: string | null;
+  session: string | null;
+  /** Whether its session was taken, so a later process takes it up again; a job kept before this
+   * was recorded has taken it once it took a second turn. */
+  resumable?: boolean;
+  /** The model the user named for their own coding agent; none leaves it the agent's own. */
+  model?: string | null;
+  /** The commit it started from; none in a new repository. */
+  start: string | null;
+  /** Turns taken, each with its prompt in `turn-<n>.txt`. */
+  turns: number;
+  pr_url: string | null;
+  end: CodingJobOnTheMac | null;
+  told: boolean;
+}
+
+/** A turn's work as the engine sent it: what the coding agent is told, the files it's handed, and
+ * how a follow-up reaches a working job. */
+export interface Ask {
+  prompt: string;
+  attachments?: CodingAttachment[];
+  mode?: MacReplyMode;
+}
+
+/** A turn's prompt as it is told: its words, and the images among its files, for OpenCode and
+ * for the user's own coding agents. */
+export interface Said {
+  text: string;
+  files: PromptFile[];
+  shown: Shown[];
+}
+
+/** The user's own coding agent's live process: where its lines start in the job's events, the
+ * messages it was told, the requests of its own answered, and how it is told more. */
+export interface Session {
+  from: number;
+  told: number;
+  answered: Set<string>;
+  write(lines: Line[]): void;
+}
+
+/** What ends a job before its coding agent finished: the user's Stop, Atlas quitting, or its time
+ * limit. */
+export type Halt = "stopped" | "quit" | "overtime";
+
+export interface Live {
+  /** The job's record, the one copy changed while it works. */
+  kept: Kept;
+  child: ChildProcess | null;
+  /** Atlas's coding agent's server and session, once it answers. */
+  served: { server: OpenCodeServer; session: string } | null;
+  /** The user's own coding agent's process, once it runs. */
+  session: Session | null;
+  /** More work, told once the coding agent is idle (or, for Atlas's coding agent, queued in
+   * OpenCode once its server answers). */
+  pending: Ask[];
+  /** What is ending the job before its coding agent finished, once something is (`Halt`). */
+  halted: Halt | null;
+  /** Waiting its turn: this Mac already runs as many of its coding agent's jobs as it may. */
+  waiting: boolean;
+  interrupting: boolean;
+  /** Atlas's coding agent's turn settled and its server is about to stop: a follow-up waits in
+   * `pending` for the job's next turn rather than reach a server that won't run it. */
+  ending: boolean;
+  /** The follow-ups being told Atlas's coding agent's server now, settled or not. */
+  telling: Promise<void>;
+  done: Promise<void>;
+}
+
+/** A command line started in the box's shell inside the job's box, as a process group of its own:
+ * `added` in its environment, its standard input a pipe when it is `told` lines, what it prints
+ * added to `output` (dropped when null) and its errors to `log`. Those are files in the job's
+ * folder, which the box can't write by name: the app opens them, never through a link, and the
+ * process writes them only through what it was handed. */
+export interface Spawned {
+  kept: Kept;
+  command: string;
+  added: Record<string, string>;
+  told?: boolean;
+  output: string | null;
+  log: string;
+}
+
+/** What a turn needs of the job's folder and box, which `jobs.ts` owns. */
+export interface TurnPorts {
+  folderOf(jobId: string): string;
+  /** Writes the job's record. */
+  keep(kept: Kept): void;
+  /** Starts a command line in the box's shell inside the job's box (`Spawned`). */
+  spawnBoxed(spawned: Spawned): Promise<ChildProcess>;
+  /** The turn `kept.turns`'s prompt, written with its files put in the repository. */
+  take(kept: Kept, ask: Ask): Said;
+  /** Stops a turn's process group and everything it started. */
+  stop(pid: number): Promise<void>;
+  /** Atlas's coding skills as the app carries them (`skills.ts`). */
+  skills: string | undefined;
+  /** Atlas's coding agent's model relay, with the token only memory holds. */
+  relayOf(kept: Kept): CodingRelay | null;
+  /** The user's saved secrets the job's start or follow-up named, only in memory. */
+  secretsOf(jobId: string): Record<string, string> | undefined;
+  /** Keeps Atlas's coding agent's messages as the job's events, one a line; none keeps what was
+   * kept. */
+  keepMessages(jobId: string, messages: Record<string, unknown>[]): void;
+}
+
+// How much of what a coding agent wrote besides its output a failure it didn't explain carries.
+const LOG_TAIL = 600;
+
+/** A failure the coding agent didn't explain carries the end of what it wrote besides, from
+ * `logFrom` on. */
+export function explained(outcome: Outcome, log: string, logFrom: number): Outcome {
+  const wrote = readText(log).slice(logFrom).trim().slice(-LOG_TAIL);
+  const unexplained = outcome.trouble === null || outcome.trouble === "not_installed";
+  if (outcome.state !== "failed" || !unexplained || !wrote) return outcome;
+  return { ...outcome, error: `${outcome.error ?? "It failed."} It wrote: ${wrote}` };
+}
+
+export function readText(path: string): string {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return "";
+  }
+}
+
+/** Resolves once the process has ended (or never started). */
+export function closed(child: ChildProcess): Promise<void> {
+  return new Promise((resolve) => {
+    if (child.exitCode !== null || child.signalCode !== null) resolve();
+    child.on("error", () => resolve());
+    child.on("close", () => resolve());
+  });
+}
+
+export function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

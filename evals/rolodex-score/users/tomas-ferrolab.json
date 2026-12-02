@@ -1,0 +1,697 @@
+{
+  "id": "tomas-ferrolab",
+  "about": "A seed-stage founder selling AI quality inspection to metal fabrication plants while raising his round: a pilot that grew from two lines to four, a lead investor's term sheet that went up, an investor who passed and came back, an advisor's equity, a plant manager who moved and wants to bring Ferrolab along, and the newsletters, receipts and pitches every inbox has.",
+  "user": {
+    "name": "Tomás Ferreira",
+    "address": "tomas@ferrolab.ai"
+  },
+  "people": {
+    "me": "Tomás Ferreira <tomas@ferrolab.ai>",
+    "ines": "Ines Halvorsen <ines@ferrolab.ai>",
+    "gunnar": "Gunnar Lindqvist <glindqvist@kesslersteel.com>",
+    "dana": "Dana Whitcomb <dwhitcomb@kesslersteel.com>",
+    "owen": "Owen Castellano <ocastellano@harwickprecision.com>",
+    "rosa-old": "Rosa Delgado <rosa.delgado@brannockfab.com>",
+    "rosa": "Rosa Delgado <rosa@torvaldmetal.com>",
+    "celeste": "Celeste Arkwright <celeste@northbeam.vc>",
+    "marcus": "Marcus Oyelaran <marcus@quarrylane.vc>",
+    "helena": "Helena Brandt <helena@brandtholdings.net>",
+    "ray": "Raymond Kiel <ray@kielqualityadvisors.com>",
+    "news": "The Fabricator's Brief <digest@fabricatorsbrief.com>",
+    "vcnews": "Seed Signal <hello@seedsignal.news>",
+    "receipts": "Ledgerly <receipts@ledgerly.app>",
+    "gpu": "Gridcompute Billing <billing@gridcompute.cloud>",
+    "conference": "ForgeCon <events@forgecon.org>",
+    "pitch": "Brett Hollis <brett@pipelinepeak.agency>",
+    "luca": "Luca Romano <luca.romano@visionfit.io>",
+    "kalani": "Kalani Brooks <kalani@brookscommissioning.com>"
+  },
+  "threads": [
+    {
+      "id": "kessler-intro",
+      "subject": "Weld inspection at Kessler Toledo",
+      "messages": [
+        {
+          "from": "gunnar",
+          "to": ["me"],
+          "days_ago": 265,
+          "text": "Hi Tomás,\n\nGood to meet you at the booth last week. I'm the plant manager at Kessler Steelworks' Toledo plant. As I said, we scrap about 3.8% of our welded frame assemblies, and most of it is porosity in the weld seams that our inspectors only catch at the end of the line. If Ferrolab's cameras can catch that at the station, I'm interested.\n\nGunnar Lindqvist\nPlant Manager, Kessler Steelworks"
+        },
+        {
+          "from": "me",
+          "to": ["gunnar"],
+          "days_ago": 264,
+          "text": "Hi Gunnar,\n\nThanks for following up. Weld porosity is exactly what our model is trained on. Could I send my cofounder Ines to walk your weld cells and see where a camera would go?\n\nTomás"
+        },
+        {
+          "from": "gunnar",
+          "to": ["me"],
+          "days_ago": 262,
+          "text": "Sure, any weekday works for a plant walk. Just give us two days' notice for the safety induction.\n\nGunnar"
+        }
+      ]
+    },
+    {
+      "id": "kessler-pilot",
+      "subject": "Ferrolab pilot proposal for Kessler Toledo",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["gunnar"],
+          "days_ago": 150,
+          "text": "Hi Gunnar,\n\nHere is the pilot proposal we discussed: Ferrolab on 2 production lines (your two press-brake and weld lines in Bay 3) for 90 days, for $40,000, including the cameras and installation.\n\nTomás"
+        },
+        {
+          "from": "gunnar",
+          "to": ["me"],
+          "cc": ["dana"],
+          "days_ago": 147,
+          "text": "Thanks Tomás. The price is fine for two lines, but anything over $25k has to go through our capital review, which meets once a quarter. I'm copying Dana Whitcomb, our procurement manager, who will run the paperwork and the pilot agreement.\n\nGunnar"
+        },
+        {
+          "from": "dana",
+          "to": ["me"],
+          "cc": ["gunnar"],
+          "days_ago": 146,
+          "text": "Hi Tomás,\n\nDana Whitcomb, procurement manager at Kessler. Please send me your W-9 and a certificate of insurance and I'll set Ferrolab up as a vendor.\n\nDana"
+        },
+        {
+          "from": "me",
+          "to": ["dana"],
+          "cc": ["gunnar"],
+          "days_ago": 145,
+          "text": "Hi Dana, both attached. Thanks for getting us set up.\n\nTomás"
+        }
+      ]
+    },
+    {
+      "id": "kessler-expand",
+      "subject": "Kessler pilot: adding the welding lines",
+      "messages": [
+        {
+          "from": "gunnar",
+          "to": ["me"],
+          "days_ago": 56,
+          "text": "Tomás,\n\nCapital review approved the pilot. One change: plant leadership wants the two robotic welding lines in Bay 5 included as well, so the pilot would now cover 4 production lines instead of 2. Can you send me a new number?\n\nGunnar"
+        },
+        {
+          "from": "me",
+          "to": ["gunnar"],
+          "days_ago": 55,
+          "text": "Great news, Gunnar. For all 4 lines over the same 90 days, the pilot comes to $68,000, cameras and installation included. That replaces the $40,000 two-line proposal.\n\nTomás"
+        },
+        {
+          "from": "gunnar",
+          "to": ["me"],
+          "cc": ["dana"],
+          "days_ago": 53,
+          "text": "Approved at $68,000 for the 4 lines. Dana will send you the signed pilot agreement once legal has looked at it.\n\nGunnar"
+        }
+      ]
+    },
+    {
+      "id": "kessler-agreement",
+      "subject": "Re: Kessler pilot agreement",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["dana"],
+          "cc": ["gunnar"],
+          "days_ago": 18,
+          "text": "Hi Dana,\n\nChecking in on the signed pilot agreement for the 4-line pilot. We'd like to book the camera install as soon as we have it.\n\nTomás"
+        },
+        {
+          "from": "dana",
+          "to": ["me"],
+          "cc": ["gunnar"],
+          "days_ago": 16,
+          "text": "Hi Tomás,\n\nSorry for the wait. Our legal team had one redline on the data ownership clause, which I've now accepted on our side. You'll have the signed pilot agreement from me by the end of next week.\n\nDana"
+        }
+      ]
+    },
+    {
+      "id": "harwick-samples",
+      "subject": "Burr detection on Harwick's laser-cut brackets",
+      "messages": [
+        {
+          "from": "owen",
+          "to": ["me"],
+          "days_ago": 95,
+          "text": "Hi Tomás,\n\nOwen Castellano, Director of Quality at Harwick Precision. We laser-cut about 40,000 steel brackets a month and burrs on the edges are our biggest customer complaint. Can Ferrolab catch burrs, not just weld defects?\n\nOwen"
+        },
+        {
+          "from": "me",
+          "to": ["owen"],
+          "days_ago": 94,
+          "text": "Hi Owen,\n\nWe can, but our burr model needs to see your parts first. If you can ship us 200 sample brackets, about half of them with burrs your inspectors rejected, we'll come back with detection results in three weeks.\n\nTomás"
+        },
+        {
+          "from": "owen",
+          "to": ["me"],
+          "days_ago": 90,
+          "text": "Deal. I'll get 200 sample parts boxed up and shipped to your lab, half good and half rejects.\n\nOwen"
+        },
+        {
+          "from": "me",
+          "to": ["owen"],
+          "days_ago": 12,
+          "text": "Hi Owen, the 200 sample brackets haven't reached us yet. Did they ship?\n\nTomás"
+        },
+        {
+          "from": "owen",
+          "to": ["me"],
+          "days_ago": 10,
+          "text": "My fault, Tomás. They got stuck behind a customer audit. The 200 sample parts will go out to you next week.\n\nOwen"
+        }
+      ]
+    },
+    {
+      "id": "brannock-trial",
+      "subject": "Camera trial at Brannock",
+      "messages": [
+        {
+          "from": "rosa-old",
+          "to": ["me"],
+          "days_ago": 240,
+          "text": "Hi Tomás,\n\nRosa Delgado, plant manager at Brannock Fabrication. We'd like to try one Ferrolab camera on our tube-welding cell for a month before we talk about anything bigger.\n\nRosa"
+        },
+        {
+          "from": "me",
+          "to": ["rosa-old"],
+          "days_ago": 239,
+          "text": "Hi Rosa, happy to. Ines will install the camera next week and we'll share a weekly defect report.\n\nTomás"
+        },
+        {
+          "from": "rosa-old",
+          "to": ["me"],
+          "days_ago": 200,
+          "text": "The trial caught 31 bad welds our inspectors missed. I'm a fan. Budget here is tight this year, but I'll keep pushing for it.\n\nRosa"
+        }
+      ]
+    },
+    {
+      "id": "rosa-moved",
+      "subject": "New job, and bringing Ferrolab with me",
+      "messages": [
+        {
+          "from": "rosa",
+          "to": ["me"],
+          "days_ago": 30,
+          "text": "Hi Tomás,\n\nNews: I've left Brannock and joined Torvald Metalworks as VP of Operations, so this is my new address. Torvald runs three fabrication plants in Ohio, and I want to bring Ferrolab with me, starting with our Dayton plant, which has the worst weld rework numbers of the three.\n\nCan we set up a call with your team?\n\nRosa"
+        },
+        {
+          "from": "me",
+          "to": ["rosa"],
+          "days_ago": 29,
+          "text": "Congratulations, Rosa! We'd love to start at Dayton. I'll send an invite for an intro call with Ines and me.\n\nTomás"
+        }
+      ]
+    },
+    {
+      "id": "northbeam-first",
+      "subject": "Following up from Ferrolab's pitch",
+      "messages": [
+        {
+          "from": "celeste",
+          "to": ["me"],
+          "days_ago": 180,
+          "text": "Hi Tomás,\n\nThanks for the pitch today. I'm interested in Ferrolab but it's early. Keep me posted as the pilots come together.\n\nOne thing to know about how I work: I only read one-page memos. Anything longer gets skimmed and handed to an associate, so if you want me to read it, keep it to one page.\n\nCeleste Arkwright\nPartner, Northbeam Ventures"
+        },
+        {
+          "from": "me",
+          "to": ["celeste"],
+          "days_ago": 179,
+          "text": "Thanks Celeste, noted. I'll keep everything I send you to one page.\n\nTomás"
+        }
+      ]
+    },
+    {
+      "id": "northbeam-termsheet",
+      "subject": "Northbeam term sheet for Ferrolab",
+      "messages": [
+        {
+          "from": "celeste",
+          "to": ["me"],
+          "days_ago": 38,
+          "text": "Tomás,\n\nFollowing Monday's partner meeting, Northbeam would like to lead Ferrolab's seed round: a $3 million investment at a $15 million post-money valuation. Term sheet attached.\n\nCeleste"
+        },
+        {
+          "from": "me",
+          "to": ["celeste"],
+          "days_ago": 37,
+          "text": "Thank you Celeste, that's exciting. Ines and I will go through it with our lawyer and come back to you this week.\n\nTomás"
+        }
+      ]
+    },
+    {
+      "id": "northbeam-revised",
+      "subject": "Revised Northbeam term sheet",
+      "messages": [
+        {
+          "from": "celeste",
+          "to": ["me"],
+          "days_ago": 12,
+          "text": "Tomás,\n\nWith the Kessler pilot growing to four lines and Quarry Lane circling, the partnership has agreed to improve our offer. Revised term sheet attached: Northbeam will now invest $4 million at a $20 million post-money valuation. This replaces the earlier $3M at $15M.\n\nBefore we sign I'll need access to your data room.\n\nCeleste"
+        },
+        {
+          "from": "me",
+          "to": ["celeste"],
+          "days_ago": 11,
+          "text": "Celeste, thank you, we accept in principle. I'll send you data room access by Friday; Ines is finishing the customer folder.\n\nTomás"
+        }
+      ]
+    },
+    {
+      "id": "quarry-pass",
+      "subject": "Ferrolab seed round",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["marcus"],
+          "days_ago": 160,
+          "text": "Hi Marcus,\n\nFerrolab spots weld and cutting defects on fabrication lines with cameras and a model trained on real plant data. We're raising a seed round. Would Quarry Lane take a look?\n\nTomás"
+        },
+        {
+          "from": "marcus",
+          "to": ["me"],
+          "days_ago": 155,
+          "text": "Hi Tomás,\n\nThanks for thinking of us. We're going to pass for now: it's too early for Quarry Lane. We'd want to see at least two paid pilots before we invest. Do come back when you have them.\n\nMarcus Oyelaran\nPartner, Quarry Lane Capital"
+        },
+        {
+          "from": "me",
+          "to": ["marcus"],
+          "days_ago": 154,
+          "text": "Understood, Marcus. I'll come back when the pilots are paid.\n\nTomás"
+        }
+      ]
+    },
+    {
+      "id": "quarry-back",
+      "subject": "Coming back on Ferrolab",
+      "messages": [
+        {
+          "from": "marcus",
+          "to": ["me"],
+          "days_ago": 25,
+          "text": "Hi Tomás,\n\nI heard Kessler is expanding your pilot to four lines. We passed too early. If there's room in the seed round, Quarry Lane would like to put in $750,000.\n\nMarcus"
+        },
+        {
+          "from": "me",
+          "to": ["marcus"],
+          "days_ago": 24,
+          "text": "Good to hear from you, Marcus. Northbeam is leading; I'll check how much allocation is left and come back to you on the $750,000.\n\nTomás"
+        }
+      ]
+    },
+    {
+      "id": "helena-angel",
+      "subject": "Investing in Ferrolab",
+      "messages": [
+        {
+          "from": "helena",
+          "to": ["me"],
+          "days_ago": 220,
+          "text": "Tomás,\n\nI ran operations at a steel mill for twenty years and I've never seen weld inspection done well. I'm in for $150,000 on the SAFE.\n\nOne request: send me a short update on the 1st of every month. Bullet points, no decks.\n\nHelena Brandt"
+        },
+        {
+          "from": "me",
+          "to": ["helena"],
+          "days_ago": 219,
+          "text": "Helena, thank you, that means a lot. You'll get a bullet-point update from me on the 1st of every month.\n\nTomás"
+        }
+      ]
+    },
+    {
+      "id": "helena-update",
+      "subject": "Ferrolab monthly update",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["helena"],
+          "days_ago": 55,
+          "text": "Helena,\n\n- Kessler's capital review approved the pilot, and it's growing to 4 lines\n- Harwick Precision is sending sample parts for burr detection\n- Northbeam is close to a term sheet\n\nTomás"
+        },
+        {
+          "from": "helena",
+          "to": ["me"],
+          "days_ago": 54,
+          "text": "Lovely progress. You should be talking to Ardent Forge: they have the same weld problems Kessler does. Victor Saldana, their COO, is an old friend of mine. Happy to introduce you whenever you're ready.\n\nHelena"
+        },
+        {
+          "from": "me",
+          "to": ["helena"],
+          "days_ago": 53,
+          "text": "Yes please on Victor, once the Kessler pilot is signed. Thank you!\n\nTomás"
+        }
+      ]
+    },
+    {
+      "id": "advisor-equity",
+      "subject": "Advisor terms",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["ray"],
+          "cc": ["ines"],
+          "days_ago": 190,
+          "text": "Hi Ray,\n\nThanks again for agreeing to advise Ferrolab on selling to quality teams. As discussed: 0.5% equity, vesting monthly over two years with a 3-month cliff, for about two hours a week. Ines will send the advisor agreement.\n\nTomás"
+        },
+        {
+          "from": "ray",
+          "to": ["me"],
+          "cc": ["ines"],
+          "days_ago": 188,
+          "text": "Tomás, those terms work for me: 0.5% over two years with the 3-month cliff. Happy to sign whenever Ines sends it.\n\nRay Kiel\nformer VP of Quality, automotive supplier"
+        },
+        {
+          "from": "ines",
+          "to": ["ray"],
+          "cc": ["me"],
+          "days_ago": 186,
+          "text": "Hi Ray, advisor agreement attached for signature. Welcome aboard!\n\nInes"
+        }
+      ]
+    },
+    {
+      "id": "ines-internal",
+      "subject": "This week",
+      "messages": [
+        {
+          "from": "ines",
+          "to": ["me"],
+          "days_ago": 6,
+          "text": "Tomás, the data room customer folder is almost done. Also, the burr model is blocked until the Harwick parts arrive. Any news?\n\nI"
+        },
+        {
+          "from": "me",
+          "to": ["ines"],
+          "days_ago": 6,
+          "text": "Owen says they ship next week. And thanks for the folder; Celeste is waiting on it.\n\nT"
+        }
+      ]
+    },
+    {
+      "id": "torvald-dayton",
+      "subject": "Before our call: Dayton",
+      "messages": [
+        {
+          "from": "rosa",
+          "to": ["me"],
+          "days_ago": 22,
+          "text": "Hi Tomás,\n\nSome numbers before our call. Dayton has six weld cells, and rework there costs us about $40,000 a month. One thing to know: our CFO, Pieter Vos, signs anything over $50,000, and he'll want a payback inside a year. Could you send me a ballpark?\n\nRosa"
+        },
+        {
+          "from": "me",
+          "to": ["rosa"],
+          "days_ago": 20,
+          "text": "Hi Rosa,\n\nFor all six weld cells over 90 days, the pilot comes to $90,000, cameras and installation included. If it helps, we can start with three cells for $45,000 and add the rest later.\n\nTomás"
+        },
+        {
+          "from": "rosa",
+          "to": ["me"],
+          "days_ago": 18,
+          "text": "Let's start with three cells at $45,000: it stays under Pieter's $50,000 line, so I can sign it myself, and we add the other three once the numbers are in. We can settle the details on the call.\n\nRosa"
+        }
+      ]
+    },
+    {
+      "id": "hire-luca",
+      "subject": "Field engineer at Ferrolab",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["luca"],
+          "days_ago": 19,
+          "text": "Hi Luca,\n\nRay Kiel tells me you installed vision systems at his old plants. Ferrolab is hiring its first field engineer to install our cameras on fabrication lines: Kessler's four lines first, then Torvald. Would you talk to us?\n\nTomás"
+        },
+        {
+          "from": "luca",
+          "to": ["me"],
+          "days_ago": 17,
+          "text": "Hi Tomás,\n\nYes, I'd like that. I can start in six weeks, once my notice period is over. One thing: I'd need the role to stay under half-time travel; I have a young family.\n\nLuca"
+        },
+        {
+          "from": "me",
+          "to": ["luca"],
+          "cc": ["ines"],
+          "days_ago": 16,
+          "text": "That works for us, Luca. Ines, my cofounder (copied), will set up a technical interview.\n\nTomás"
+        }
+      ]
+    },
+    {
+      "id": "hire-kalani",
+      "subject": "Your application: field engineer",
+      "messages": [
+        {
+          "from": "kalani",
+          "to": ["me"],
+          "days_ago": 18,
+          "text": "Hi Tomás,\n\nI saw the field engineer role on your site. I spent four years commissioning robotic weld cells for an integrator, so live press-brake and weld lines are home ground.\n\nKalani"
+        },
+        {
+          "from": "me",
+          "to": ["kalani"],
+          "days_ago": 17,
+          "text": "Thanks Kalani, that's exactly the background we need. When could you start, and is heavy travel all right?\n\nTomás"
+        },
+        {
+          "from": "kalani",
+          "to": ["me"],
+          "days_ago": 15,
+          "text": "I could start in two weeks, and travel is fine. My one ask is a salary of $120,000.\n\nKalani"
+        },
+        {
+          "from": "me",
+          "to": ["kalani"],
+          "cc": ["ines"],
+          "days_ago": 14,
+          "text": "Thanks Kalani. Ines, my cofounder (copied), will be in touch about a technical interview.\n\nTomás"
+        }
+      ]
+    },
+    {
+      "id": "news-1",
+      "subject": "This week in fabrication: robotic welding",
+      "labels": ["CATEGORY_PROMOTIONS"],
+      "messages": [{"from": "news", "to": ["me"], "days_ago": 3, "text": "Five robotic welding cells worth a look this quarter. Unsubscribe any time."}]
+    },
+    {
+      "id": "news-2",
+      "subject": "Seed rounds are getting bigger",
+      "labels": ["CATEGORY_PROMOTIONS"],
+      "messages": [{"from": "vcnews", "to": ["me"], "days_ago": 9, "text": "Median seed rounds rose 12% this quarter. Read the full report."}]
+    },
+    {
+      "id": "receipt-1",
+      "subject": "Your Ledgerly receipt",
+      "labels": ["CATEGORY_UPDATES"],
+      "messages": [{"from": "receipts", "to": ["me"], "days_ago": 14, "text": "Receipt: $386.40, Skyway Air, card ending 7719."}]
+    },
+    {
+      "id": "receipt-2",
+      "subject": "Your Gridcompute invoice",
+      "labels": ["CATEGORY_UPDATES"],
+      "messages": [{"from": "gpu", "to": ["me"], "days_ago": 22, "text": "Invoice: $2,140.00 for GPU hours this month. Paid with card ending 7719."}]
+    },
+    {
+      "id": "conference-1",
+      "subject": "You're invited: ForgeCon 2027",
+      "labels": ["CATEGORY_PROMOTIONS"],
+      "messages": [{"from": "conference", "to": ["me"], "days_ago": 27, "text": "Join 5,000 metal fabrication leaders at ForgeCon 2027. Early bird pricing ends Friday."}]
+    },
+    {
+      "id": "pitch-1",
+      "subject": "20 qualified plant manager meetings a month",
+      "messages": [{"from": "pitch", "to": ["me"], "days_ago": 17, "text": "Hi Tomás, we book 20 qualified meetings a month with plant managers for AI startups. Worth a quick call?\n\nBrett, Pipeline Peak"}]
+    }
+  ],
+  "meetings": [
+    {
+      "id": "kessler-scoping",
+      "title": "Kessler pilot scoping: 4 lines",
+      "days_ago": 50,
+      "minutes": 45,
+      "with": ["gunnar", "dana", "ines"],
+      "description": "Camera placement on the Bay 3 and Bay 5 lines, install schedule, pilot agreement."
+    },
+    {
+      "id": "northbeam-partners",
+      "title": "Ferrolab at Northbeam partner meeting",
+      "days_ago": 40,
+      "minutes": 60,
+      "with": ["celeste"],
+      "description": "Seed round pitch to the Northbeam partnership."
+    },
+    {
+      "id": "torvald-intro",
+      "title": "Ferrolab for Torvald Metalworks",
+      "days_ago": -3,
+      "minutes": 45,
+      "with": ["rosa", "ines"],
+      "description": "Bringing Ferrolab to Torvald's Dayton plant first."
+    }
+  ],
+  "questions": [
+    {
+      "id": "dana-role",
+      "kind": "who",
+      "ask": "What does Dana Whitcomb do at Kessler?",
+      "must": [["procurement"]],
+      "evidence": ["kessler-pilot"],
+      "about": ["dwhitcomb@kesslersteel.com"]
+    },
+    {
+      "id": "kessler-pilot-now",
+      "kind": "changed",
+      "ask": "Where's the Kessler pilot landed now: how many production lines, and at what price?",
+      "must": [["68000", "68k"], ["4 lines", "four lines", "4 production lines", "four production lines", "4 robotic", "all 4", "all four", "lines: 4", "4-line", "four-line"]],
+      "evidence": ["kessler-expand"],
+      "about": ["glindqvist@kesslersteel.com"]
+    },
+    {
+      "id": "northbeam-terms",
+      "kind": "changed",
+      "ask": "What are Northbeam's term sheet terms now?",
+      "must": [["4m", "4 million", "4000000", "4.0m", "4.0 million"], ["20m", "20 million", "20000000", "20.0m"]],
+      "evidence": ["northbeam-revised"],
+      "about": ["celeste@northbeam.vc"]
+    },
+    {
+      "id": "rosa-now",
+      "kind": "changed",
+      "ask": "Where's Rosa Delgado working now, and what does she want to do with Ferrolab there?",
+      "must": [["torvald"], ["vp of operations", "vp operations", "vp, operations", "vice president of operations", "vice president, operations"], ["dayton"]],
+      "evidence": ["rosa-moved"],
+      "about": ["rosa@torvaldmetal.com", "rosa.delgado@brannockfab.com"]
+    },
+    {
+      "id": "kessler-owed",
+      "kind": "owed",
+      "ask": "What is Kessler still supposed to send me?",
+      "must": [["signed"], ["agreement"]],
+      "evidence": ["kessler-expand", "kessler-agreement"],
+      "about": ["dwhitcomb@kesslersteel.com", "glindqvist@kesslersteel.com"]
+    },
+    {
+      "id": "harwick-owed",
+      "kind": "owed",
+      "ask": "What does Harwick Precision still owe me?",
+      "must": [["200"], ["sample", "brackets", "parts"]],
+      "evidence": ["harwick-samples"],
+      "about": ["ocastellano@harwickprecision.com"]
+    },
+    {
+      "id": "investor-promises",
+      "kind": "across threads",
+      "ask": "What have I promised my investors that I need to keep up with?",
+      "must": [["data room"], ["monthly", "1st of", "first of every month", "first of the month", "every month"]],
+      "evidence": ["northbeam-revised", "helena-angel"],
+      "about": ["celeste@northbeam.vc", "helena@brandtholdings.net"]
+    },
+    {
+      "id": "celeste-memo",
+      "kind": "preference",
+      "ask": "I'm writing Celeste at Northbeam a memo on the Kessler expansion. Anything I should know about how she likes to get things?",
+      "must": [["one page", "one-page", "1-page", "1 page", "single page", "single-page"]],
+      "evidence": ["northbeam-first"],
+      "about": ["celeste@northbeam.vc"]
+    },
+    {
+      "id": "ray-equity",
+      "kind": "old detail",
+      "ask": "What equity terms did I agree with Ray Kiel for advising us?",
+      "must": [["0.5%", "0.5 percent", "half a percent", "half of one percent", "0.50%"], ["two years", "2 years", "24 months", "two-year", "2-year", "24-month"], ["cliff"]],
+      "evidence": ["advisor-equity"],
+      "about": ["ray@kielqualityadvisors.com"]
+    },
+    {
+      "id": "kessler-scrap",
+      "kind": "old detail",
+      "ask": "When Gunnar first got in touch, what scrap rate did he say Kessler had, and what was causing it?",
+      "must": [["3.8"], ["porosity"]],
+      "evidence": ["kessler-intro"],
+      "about": ["glindqvist@kesslersteel.com"]
+    },
+    {
+      "id": "quarry-story",
+      "kind": "across threads",
+      "ask": "What's the story with Quarry Lane? Are they in the round?",
+      "must": [["passed", "pass ", "pass,", "pass.", "said no", "turned us down", "declined"], ["750000", "750k", "0.75m", "0.75 million"]],
+      "evidence": ["quarry-pass", "quarry-back"],
+      "about": ["marcus@quarrylane.vc"]
+    },
+    {
+      "id": "ardent-route",
+      "kind": "introduction",
+      "ask": "Who could introduce me to someone at Ardent Forge?",
+      "must": [["helena", "brandt"], ["victor", "saldana"]],
+      "evidence": ["helena-update"],
+      "about": ["helena@brandtholdings.net"]
+    },
+    {
+      "id": "kessler-plant-walk",
+      "kind": "detail",
+      "ask": "What does Gunnar need from us before a plant walk at Kessler?",
+      "must": [["two days", "2 days", "48 hours", "two working days"], ["induction"]],
+      "evidence": ["kessler-intro"],
+      "about": ["glindqvist@kesslersteel.com"]
+    },
+    {
+      "id": "kessler-redline",
+      "kind": "detail",
+      "ask": "What did Kessler's legal team redline in the pilot agreement?",
+      "must": [["data ownership", "ownership of the data", "owns the data"]],
+      "evidence": ["kessler-agreement"],
+      "about": ["dwhitcomb@kesslersteel.com"]
+    },
+    {
+      "id": "came-back-investor",
+      "kind": "described",
+      "ask": "Which investor passed on us early and then came back wanting in, and for how much?",
+      "must": [["quarry", "oyelaran"], ["750000", "750k", "750 000", "$750"]],
+      "evidence": ["quarry-back"],
+      "about": ["marcus@quarrylane.vc"]
+    },
+    {
+      "id": "burr-prospect",
+      "kind": "described",
+      "ask": "Which prospect wants us to catch burrs on their parts, not just weld defects?",
+      "must": [["harwick", "castellano"]],
+      "evidence": ["harwick-samples"],
+      "about": ["ocastellano@harwickprecision.com"]
+    },
+    {
+      "id": "kessler-deal-story",
+      "kind": "deal",
+      "ask": "Why did the Kessler pilot need an approval, and how did its price change from my first proposal?",
+      "must": [["capital review"], ["25000", "25k"], ["40000", "40k"], ["68000", "68k"]],
+      "evidence": ["kessler-pilot", "kessler-expand"],
+      "about": ["glindqvist@kesslersteel.com"]
+    },
+    {
+      "id": "torvald-offer",
+      "kind": "deal",
+      "ask": "What did I offer Torvald for the Dayton plant, and why is Rosa starting smaller?",
+      "must": [["90000", "90k"], ["45000", "45k"], ["three cells", "3 cells", "three weld cells", "3 weld cells", "three of the six", "3 of the 6"], ["50000", "50k"]],
+      "evidence": ["torvald-dayton", "rosa-moved"],
+      "about": ["rosa@torvaldmetal.com"]
+    },
+    {
+      "id": "round-investors",
+      "kind": "topic",
+      "ask": "Which investors have put money into Ferrolab or offered to, and how much has each put in or offered?",
+      "must": [["northbeam", "arkwright"], ["4m", "4 million", "4000000", "4.0m"], ["quarry", "oyelaran"], ["750000", "750k", "0.75m", "0.75 million"], ["helena", "brandt"], ["150000", "150k"]],
+      "evidence": ["northbeam-revised", "quarry-back", "helena-angel"],
+      "about": ["celeste@northbeam.vc", "marcus@quarrylane.vc", "helena@brandtholdings.net"]
+    },
+    {
+      "id": "field-engineer-hire",
+      "kind": "topic",
+      "ask": "Where's the field engineer hire at? Who are the candidates, and what did each tell me?",
+      "must": [["luca", "romano"], ["six weeks", "6 weeks", "notice"], ["kalani", "brooks"], ["120000", "120k"]],
+      "evidence": ["hire-luca", "hire-kalani"],
+      "about": ["luca.romano@visionfit.io", "kalani@brookscommissioning.com"]
+    }
+  ]
+}

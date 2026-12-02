@@ -1,0 +1,245 @@
+// Settings › What Atlas brings you (.scratch/proactivity-lessons/spec.md, The page): six parts in
+// order, each control sending its change under a request key, and each empty part saying so in
+// plain words.
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { FakeEngine } from "./fake-engine";
+import { FakeSettings } from "./fake-settings";
+import { openMainWindow, settingsTo } from "./open-main-window";
+
+const CI = "The user leaves CI failure mail from GitHub alone.";
+const ACME = "The user answers Acme's procurement mail the same day.";
+
+function seeded(): FakeEngine {
+  const engine = new FakeEngine();
+  Object.assign(engine.bringing.page, {
+    standing_checks: ["Watch for any charge over $100"],
+    preferences: ["You want nothing about newsletters."],
+    lessons: [
+      {
+        section: "bring_less",
+        words: CI,
+        shown: "You leave CI failure mail from GitHub alone.",
+        record: "5 seen, 0 acted on, since Nov 3",
+        worded_by_user: false,
+      },
+      {
+        section: "keep_bringing",
+        words: ACME,
+        shown: "You answer Acme's procurement mail the same day.",
+        record: "4 seen, 4 acted on, since Nov 5",
+        worded_by_user: false,
+      },
+    ],
+    week: { brought: 12, seen: 9, acted_on: 4, dismissed: 0 },
+  });
+  return engine;
+}
+
+async function openBringing(engine: FakeEngine) {
+  const page = await openMainWindow({ engine, sources: new FakeSettings().sources });
+  const section = await settingsTo(page.user, "What Atlas brings you");
+  await within(section).findByRole("radiogroup", { name: "How much Atlas brings" });
+  return { ...page, section };
+}
+
+const part = (section: HTMLElement, name: string) => within(section).getByRole("region", { name });
+
+/** The request keys the page sent with `method`. */
+const keysOf = (engine: FakeEngine, method: string) =>
+  engine.requestKeys.sent.filter((each) => each.method === method).map((each) => each.key);
+
+describe("Settings › What Atlas brings you", () => {
+  it("shows its parts in order", async () => {
+    const { section } = await openBringing(seeded());
+
+    expect(
+      within(section)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      "How much Atlas brings",
+      "When Atlas may write to you",
+      "What Atlas watches for you",
+      "What you told Atlas",
+      "What Atlas noticed",
+      "This week",
+    ]);
+    expect(
+      within(part(section, "This week")).getByText(
+        "Atlas brought 12 cards; you saw 9 and acted on 4.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("choosing Quiet sends the level under a request key", async () => {
+    const engine = seeded();
+    const { user, section } = await openBringing(engine);
+
+    const quiet = within(section).getByRole("radio", { name: /^Quiet/ });
+    expect(within(section).getByRole("radio", { name: /^Balanced/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await user.click(quiet);
+
+    await waitFor(() => expect(quiet).toHaveAttribute("aria-checked", "true"));
+    expect(engine.bringing.changes).toEqual([
+      { method: "bringing.set_level", params: { level: "quiet" } },
+    ]);
+    expect(keysOf(engine, "bringing.set_level")).toHaveLength(1);
+  });
+
+  it("saves the hours and the number together", async () => {
+    const engine = seeded();
+    const { user, section } = await openBringing(engine);
+    const writing = part(section, "When Atlas may write to you");
+    // With none set the row says so; "Any hour now" read as "soon" (ESO-532).
+    expect(within(writing).getByText("No hours set")).toBeVisible();
+    expect(within(writing).queryByText("Any hour now")).toBeNull();
+
+    await user.type(within(writing).getByLabelText("From"), "09:00");
+    await user.type(within(writing).getByLabelText("Until"), "18:00");
+    const number = within(writing).getByRole("spinbutton", { name: "Notifications a day" });
+    await user.clear(number);
+    await user.type(number, "4");
+    await user.click(within(writing).getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(engine.bringing.changes).toEqual([
+        {
+          method: "bringing.set_writing_first",
+          params: { hours: { start: "09:00", end: "18:00" }, notifications_a_day: 4 },
+        },
+      ]),
+    );
+    expect(keysOf(engine, "bringing.set_writing_first")).toHaveLength(1);
+    expect(
+      await within(writing).findByText("Your number. Past it, cards arrive quietly."),
+    ).toBeVisible();
+  });
+
+  it("adds and removes a standing check", async () => {
+    const engine = seeded();
+    const { user, section } = await openBringing(engine);
+    const checks = part(section, "What Atlas watches for you");
+
+    await user.type(
+      within(checks).getByRole("textbox", { name: "Something to watch for" }),
+      "Tell me if Acme goes quiet",
+    );
+    await user.click(within(checks).getByRole("button", { name: "Add" }));
+    await within(checks).findByText("Tell me if Acme goes quiet");
+    await user.click(
+      within(checks).getByRole("button", { name: "Remove Watch for any charge over $100" }),
+    );
+
+    await waitFor(() =>
+      expect(within(checks).queryByText("Watch for any charge over $100")).toBeNull(),
+    );
+    expect(engine.bringing.changes).toEqual([
+      { method: "bringing.add_check", params: { check: "Tell me if Acme goes quiet" } },
+      { method: "bringing.remove_check", params: { check: "Watch for any charge over $100" } },
+    ]);
+    expect(keysOf(engine, "bringing.add_check")).toHaveLength(1);
+    expect(keysOf(engine, "bringing.remove_check")).toHaveLength(1);
+  });
+
+  it("shows what Atlas noticed with its record, and Correct sends the user's words", async () => {
+    const engine = seeded();
+    const { user, section } = await openBringing(engine);
+    const noticed = part(section, "What Atlas noticed");
+
+    expect(
+      within(noticed).getByText("Bring less or quietly (5 seen, 0 acted on, since Nov 3)"),
+    ).toBeVisible();
+    await user.click(
+      within(noticed).getByRole("button", {
+        name: "Correct You leave CI failure mail from GitHub alone.",
+      }),
+    );
+    const box = within(noticed).getByRole("textbox", {
+      name: "What Atlas noticed, in your words",
+    });
+    await user.clear(box);
+    await user.type(box, "You leave CI mail alone unless it blocks a deal.");
+    await user.click(within(noticed).getByRole("button", { name: "Save" }));
+
+    await within(noticed).findByText("You leave CI mail alone unless it blocks a deal.");
+    expect(engine.bringing.changes).toEqual([
+      {
+        method: "bringing.correct_lesson",
+        params: { line: CI, words: "You leave CI mail alone unless it blocks a deal." },
+      },
+    ]);
+    expect(keysOf(engine, "bringing.correct_lesson")).toHaveLength(1);
+  });
+
+  it("Remove takes a line out, and Undo in This week sends the change back", async () => {
+    const engine = seeded();
+    const { user, section } = await openBringing(engine);
+
+    await user.click(
+      within(part(section, "What Atlas noticed")).getByRole("button", {
+        name: "Remove You answer Acme's procurement mail the same day.",
+      }),
+    );
+    const week = part(section, "This week");
+    const undo = await within(week).findByRole("button", {
+      name: "Undo You answer Acme's procurement mail the same day.",
+    });
+    expect(within(week).getByText(/^You removed this/)).toBeVisible();
+    await user.click(undo);
+
+    await waitFor(() =>
+      expect(engine.bringing.changes.map((each) => each.method)).toEqual([
+        "bringing.remove_lesson",
+        "bringing.undo",
+      ]),
+    );
+    expect(engine.bringing.changes[0]?.params).toEqual({ line: ACME });
+    expect(keysOf(engine, "bringing.remove_lesson")).toHaveLength(1);
+    expect(keysOf(engine, "bringing.undo")).toHaveLength(1);
+  });
+
+  it("says each empty part in plain words", async () => {
+    const { section } = await openBringing(new FakeEngine());
+
+    expect(
+      within(part(section, "What Atlas noticed")).getByText(
+        "Atlas hasn't noticed anything yet. It looks once a week at what you do with its cards.",
+      ),
+    ).toBeVisible();
+    expect(
+      within(part(section, "What you told Atlas")).getByText(
+        "You haven't told Atlas what to bring or skip yet.",
+      ),
+    ).toBeVisible();
+    const checks = part(section, "What Atlas watches for you");
+    expect(within(checks).getByText("Nothing yet.")).toBeVisible();
+    expect(within(checks).getByText("Atlas looks for each one every hour")).toBeVisible();
+    const week = part(section, "This week");
+    expect(
+      within(week).getByText("Atlas brought you no cards of its own this week."),
+    ).toBeVisible();
+    expect(within(week).getByText("Nothing Atlas noticed changed this week.")).toBeVisible();
+    expect(
+      within(part(section, "When Atlas may write to you")).getByText(
+        "Atlas's default for your level. Past it, cards arrive quietly.",
+      ),
+    ).toBeVisible();
+    expect(section).not.toHaveTextContent(/LESSONS|HEARTBEAT|MEMORY\.md/);
+  });
+
+  it("links to What Atlas knows to change what the user told Atlas", async () => {
+    const { user, section } = await openBringing(seeded());
+
+    await user.click(
+      within(part(section, "What you told Atlas")).getByRole("button", {
+        name: "Change in What Atlas knows",
+      }),
+    );
+
+    expect(await screen.findByRole("heading", { name: "What Atlas knows" })).toBeVisible();
+  });
+});

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Formats the staged files, stages what that changed, and lints them (hk.pkl, pre-commit).
+exec "$(dirname "$0")/hk" pre-commit "$@"

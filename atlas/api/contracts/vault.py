@@ -1,0 +1,164 @@
+"""The Vault on the wire: Settings › Vault's methods (vault.list, vault.save, vault.update,
+vault.save_login, vault.update_login, vault.delete) and the arguments of the model's vault tools.
+The shapes are `atlas.vault_entries`'s, declared here so the desktop's types come from them; the
+tools check calls against the same models (.scratch/cloud-computer-grok/spec.md, The Vault). A
+login's password crosses the wire only into the engine (saving or changing it), never out of it:
+no answer holds one, as Grok Bot's Vault shows a saved password to nobody."""
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
+
+from atlas import vault_entries, vault_passwords
+from atlas.api.contracts.request_keys import Keyed
+
+type VaultKind = Literal["contact", "login"]
+
+
+class ContactDetails(vault_entries.ContactDetails):
+    """A contact entry: its label (Me, Home, Mom), and at least one of a name, an address, a phone
+    or an email; `hint` is its "When to use" line. Spaces are collapsed and blank list items
+    dropped as it is saved."""
+
+
+class ContactChange(vault_entries.ContactChange):
+    """Only what changes in a contact entry: a blank or missing field keeps the saved value."""
+
+
+class PasswordRules(vault_passwords.PasswordRules):
+    """A sign-up page's password rules, as the model reads them off the page."""
+
+
+class NewLogin(vault_entries.NewLogin):
+    """A sign-up's login whose password the Vault generates to the page's rules."""
+
+
+class NewPassword(vault_entries.NewPassword):
+    """A new generated password for a sign-up whose page rejected the first one."""
+
+
+class LoginChange(vault_entries.LoginChange):
+    """What the model may change in a login: its nickname and hint, a sign-up's progress, and a
+    Secure Form sign-in that worked."""
+
+
+class VaultListArguments(vault_entries.VaultListArguments):
+    """The `ListVaultEntries` tool's arguments: none."""
+
+
+class VaultSaveArguments(vault_entries.VaultSaveArguments):
+    """The `SaveVaultEntry` tool's arguments: a new contact entry, or a sign-up's generated
+    login."""
+
+
+class VaultUpdateArguments(vault_entries.VaultUpdateArguments):
+    """The `EditVaultEntry` tool's arguments: an entry's id and only what changes."""
+
+
+class VaultDeleteArguments(vault_entries.VaultDeleteArguments):
+    """The `DeleteVaultEntry` tool's arguments: an entry's id and its kind."""
+
+
+class LoginDetails(vault_entries.LoginDetails):
+    """A new login the user saves in Settings › Vault: its sites (each written as the user likes,
+    kept as its origin), username, password, nickname and "When to use" hint."""
+
+
+class LoginEdit(BaseModel):
+    """A login as the user edited it in Settings › Vault: the whole entry, replacing what is saved,
+    except a `password` left out (or null), which keeps the saved one."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sites: Annotated[list[str], Field(min_length=1, max_length=10)]
+    username: Annotated[str, Field(min_length=1, max_length=320)]
+    password: Annotated[SecretStr, Field(min_length=1, max_length=4096)] | None = None
+    nickname: Annotated[str, Field(max_length=80)] = ""
+    hint: Annotated[str, Field(max_length=300)] = ""
+
+
+class VaultLogin(BaseModel):
+    """A saved login as Settings › Vault lists it: everything but its password, which no answer
+    holds."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sites: list[str]
+    username: str
+    nickname: str
+    hint: str
+    created_by: vault_entries.LoginCreator
+
+
+class VaultEntry(BaseModel):
+    """One saved entry as Settings › Vault shows it: `contact` for a contact, `login` for a login;
+    times are Unix seconds. An `unreadable` entry won't open with the Vault's key (spoiled, or
+    copied in from elsewhere) and carries neither: the user can only remove it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    kind: VaultKind
+    contact: ContactDetails | None = None
+    login: VaultLogin | None = None
+    unreadable: bool = False
+    created_at: float
+    updated_at: float
+
+
+class VaultListParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class VaultListResult(BaseModel):
+    """Every entry, oldest first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    entries: list[VaultEntry]
+
+
+class VaultSaveParams(Keyed):
+    """A new contact entry the user added in Settings › Vault."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["contact"]
+    details: ContactDetails
+
+
+class VaultUpdateParams(Keyed):
+    """An entry as the user edited it in Settings › Vault: the whole entry, replacing what is
+    saved, so a field left empty is cleared."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Annotated[str, Field(min_length=1)]
+    details: ContactDetails
+
+
+class VaultDeleteParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    id: Annotated[str, Field(min_length=1)]
+
+
+class VaultDeleteResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    deleted: str
+
+
+class VaultSaveLoginParams(Keyed):
+    """A new login the user added in Settings › Vault."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    login: LoginDetails
+
+
+class VaultUpdateLoginParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    id: Annotated[str, Field(min_length=1)]
+    login: LoginEdit

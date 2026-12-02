@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Docs
+Exec=/opt/cloud-computer/current/.venv/bin/cloud-computer launch document
+Icon=/opt/cloud-computer/infra/desktop/icons/document.png

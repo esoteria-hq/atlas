@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Runs the hk hook named by $1 (hk.pkl) with the pinned hk, found where scripts/install-hk.mjs
+# puts it, so a git client started without the shell's PATH still finds it; the same for the Bun
+# the desktop's steps run. A hook in a worktree is handed GIT_DIR; the tests the pre-push runs make
+# git repos of their own, so it goes before they start.
+set -euo pipefail
+hk="$HOME/.hk/bin/hk"
+if [ ! -x "$hk" ]; then
+  echo "hk is missing: node scripts/install-hk.mjs (it installs to ~/.hk/bin; the sync-main skill runs it)" >&2
+  exit 1
+fi
+[ -d "$HOME/.bun/bin" ] && export PATH="$HOME/.bun/bin:$PATH"
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+# hk's ways of skipping a hook or a step, and of reading another config, don't reach these hooks:
+# only hk.pkl decides what they run.
+unset HK HK_SKIP_HOOK HK_SKIP_HOOKS HK_SKIP_STEP HK_SKIP_STEPS HK_EXCLUDE HK_PROFILE \
+  HK_FIX HK_CHECK HK_STASH
+# The committed config, never an hk.local.pkl beside it (hk reads that one in its place). A hook
+# runs at the top of the work tree.
+export HK_FILE="$PWD/hk.pkl"
+exec "$hk" run "$@"

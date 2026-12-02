@@ -1,0 +1,129 @@
+{
+  "name": "about-atlas",
+  "adaptation": "Written by Atlas (.scratch/skills-upgrade/spec.md, Written by Atlas). The topics follow Muse's self manuals and Grok Bot's self-description; no text is copied from either. Every statement was checked against Atlas's code and records below; anything not verified was left out.",
+  "licence": "Atlas's own text.",
+  "outline_sources": [
+    {
+      "product": "Muse",
+      "pr": "esoteria-hq/atlas-agent#144",
+      "paths": [
+        ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/05-docs.txt",
+        ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/10-docs-remaining.txt",
+        ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/15-docs-final-and-connectors.txt"
+      ],
+      "blobs": [
+        "fea9735239edc980978bef9e4e46ed61bc447b2a",
+        "b141b905c89edb74e965168c724accaddd18a49e",
+        "fe8a21f21022f7056cabbc323d3bd948f2c68e4b"
+      ],
+      "used_for": "topics only: memory, scheduling and watching, privacy and credentials, payments, files, devices, voice, connectors, what a run is",
+      "licence": "proprietary capture, no licence grant"
+    },
+    {
+      "product": "Grok Bot 0.77.0",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/prompts/chat-system-prompt-reconstruction.md",
+      "blob": "c8787b13a563b8f2a3d1d176706ddaf0496f0e90",
+      "used_for": "topics only: the bot's computer and the user's, sign-in and secrets, approvals, information not instructions, never claiming done, skills, memory, routines",
+      "licence": "proprietary capture, no licence grant"
+    }
+  ],
+  "claims": {
+    "What Atlas is": [
+      "atlas/harness/prompt_text.py (DEFAULT_SOUL, CHAT_SURFACE: requests beyond sales are in scope)",
+      "docs/adr/2026-10-29-atlas-is-a-sales-agent-and-a-general-agent.md",
+      "GLOSSARY.md (Profile, Admin, Cloud computer)",
+      "desktop/src/renderer/app/settings/PrivacyTab.tsx (kept apart from every other customer's)"
+    ],
+    "Where the user works with Atlas": [
+      "desktop/src/renderer/app/shell/nav.ts (rail pages, pages opened by voice, the command menu or Settings)",
+      "desktop/src/main/key-shortcut.ts and desktop/native/contract.md (Compose's default key on each OS)",
+      "desktop/src/shared/keys.ts and GLOSSARY.md (Chord: Dictate keeps fn on a Mac or Right Ctrl on Windows)",
+      "desktop/src/renderer/app/settings/KeysTab.tsx",
+      "docs/adr/2026-10-09-dictate-types-what-was-said.md",
+      "GLOSSARY.md (Dictate, Compose, Capsule, Main window, Website)",
+      "docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md"
+    ],
+    "Cards and approvals": [
+      "AGENTS.md (Invariants)",
+      "docs/adr/2026-10-15-requests-authorize-ordinary-work.md",
+      "docs/adr/2026-10-15-atlas-edits-crm-records-without-a-card.md",
+      "docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md",
+      "atlas/harness/prompt_text.py (ON_YOUR_OWN, RULES: a yes covers exactly what was shown; accepted is not confirmed)",
+      "GLOSSARY.md (Approval card, Click-only card, Needs you, Card attention, Checked send)"
+    ],
+    "Connected apps": [
+      "GLOSSARY.md (Connector, Custom connector, Switched off, Product, Connect card, Source health)",
+      "docs/adr/2026-10-21-users-add-hosted-mcp-servers-in-connectors.md",
+      "docs/adr/2026-10-22-a-connect-card-is-a-row-under-the-answer.md"
+    ],
+    "The cloud computer": [
+      "docs/adr/2026-10-10-each-rep-has-a-cloud-computer-that-holds-no-tokens.md",
+      "docs/adr/2026-10-10-a-browser-send-is-parked-until-the-rep-approves.md",
+      "GLOSSARY.md (Cloud computer, Screen, Side pane, Take over, Parked page, Send it myself)",
+      "atlas/tools/sign_in_order.py (the sign-in order: the Vault, a password manager, an emailed code, the Secure Form, Take over last)",
+      "atlas/tools/vault.py, atlas/tools/browser_fill.py, atlas/tools/secure_form.py, atlas/tools/password_manager.py, atlas/tools/sign_in_code.py",
+      "GLOSSARY.md (Vault, Secure Form, Password manager)",
+      "atlas/tools/cloud_computer_schemas.py (browser_ask_user: try a captcha first, then Take over)"
+    ],
+    "The user's Mac and Windows computer": [
+      "GLOSSARY.md (Device, Files, Commands, Mac route, Permission)",
+      "docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md",
+      "docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md"
+    ],
+    "Memory, What Atlas knows and the Rolodex": [
+      "GLOSSARY.md (Memory, Heard, not yet kept, Memory log, Your voice, How you sell, Open items, Rolodex, First fill, The user's word)",
+      "docs/adr/2026-10-30-who-may-change-memory.md",
+      "docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md",
+      "atlas/harness/prompt_text.py (MEMORY, OPEN_ITEMS)"
+    ],
+    "Routines, watching and rounds": [
+      "GLOSSARY.md (Routine, Event)",
+      "docs/adr/2026-10-19-atlas-does-rounds-not-routines.md",
+      "atlas/config_proactivity.py (rounds through the user's day, configurable)",
+      "atlas/tools/routines.py (routine_list, routine_propose, routine_schedule)"
+    ],
+    "What ran means and what reached you means": [
+      "GLOSSARY.md (Notification, Result card, Card attention)",
+      "docs/adr/2026-10-25-a-routine-reports-in-the-chat-it-was-asked-in.md",
+      "atlas/harness/prompt_text.py (ROUTINE_SURFACE, WAKE_SURFACE: a quiet finish is a good outcome)",
+      "desktop/src/renderer/app/settings/PrivacyTab.tsx (What Atlas did)"
+    ],
+    "Files and documents": [
+      "docs/adr/2026-10-21-office-files-live-in-the-reps-drive.md",
+      "GLOSSARY.md (Drive file, Atlas folder, File card, Document)"
+    ],
+    "Payments and money": [
+      "docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md",
+      "docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md",
+      "GLOSSARY.md (Provider, Finance card, Cost card, One-time card, Spend request, Card box, Plan)",
+      "atlas/tools/finance.py (finance_change: Atlas never moves money between bank accounts)"
+    ],
+    "Privacy and credentials": [
+      "atlas/harness/prompt_text.py (RULES, MANDATORY_POLICY)",
+      "docs/adr/2026-10-17-credentials-stay-in-trusted-transports.md",
+      "GLOSSARY.md (Admin, Apps table: a key the user enters on the tile)",
+      "desktop/src/renderer/app/settings/PrivacyTab.tsx (model and speech-to-text services, export)"
+    ],
+    "Voice and meetings": [
+      "desktop/src/renderer/app/settings/PrivacyTab.tsx (Recording meetings: offers first, never joins the call)",
+      "GLOSSARY.md (Recording, Transcript, Write-up, Commitment)",
+      "skills/using-twilio/SKILL.md (SMS only; no calls)",
+      "no speech output found in atlas/ or desktop/src/"
+    ],
+    "Skills": [
+      "skills/README.md",
+      "docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md",
+      "docs/adr/2026-10-12-personal-brief-skills-replace-the-default.md",
+      ".scratch/skills-upgrade/issues/01-only-the-users-own-chat-saves-a-skill.md"
+    ],
+    "What Atlas can't do": [
+      "the sections above"
+    ]
+  },
+  "left_out_as_unverified": [
+    "The architecture page's autonomy page, use of the user's own screen, chatting with Atlas from Slack or a phone, and the undo window before sends: none is built today.",
+    "Price of a Plan and any fixed timings (round interval, cloud computer sleep, card expiry): configurable or liable to change.",
+    "Specific errand website guides: not yet shipped on this branch."
+  ]
+}

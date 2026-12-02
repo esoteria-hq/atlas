@@ -1,0 +1,39 @@
+# Original Atlas Openbox decoration; app content and standard window controls stay native.
+border.width: 1
+padding.width: 10
+padding.height: 8
+window.handle.width: 0
+window.client.padding.width: 0
+window.client.padding.height: 0
+window.active.border.color: #b9c3d1
+window.inactive.border.color: #dce2ea
+window.active.title.bg: flat solid
+window.active.title.bg.color: #f1f5f9
+window.inactive.title.bg: flat solid
+window.inactive.title.bg.color: #f8fafc
+window.active.label.bg: parentrelative
+window.inactive.label.bg: parentrelative
+window.active.label.text.color: #18202e
+window.inactive.label.text.color: #64748b
+window.label.text.justify: center
+window.active.button.unpressed.bg: parentrelative
+window.inactive.button.unpressed.bg: parentrelative
+window.active.button.unpressed.image.color: #334155
+window.inactive.button.unpressed.image.color: #94a3b8
+window.active.button.hover.bg: flat solid
+window.active.button.hover.bg.color: #dce5ef
+window.active.button.hover.image.color: #18202e
+window.active.button.pressed.bg: flat solid
+window.active.button.pressed.bg.color: #cbd5e1
+window.active.button.pressed.image.color: #18202e
+window.active.button.disabled.bg: parentrelative
+window.active.button.disabled.image.color: #94a3b8
+menu.title.bg: flat solid
+menu.title.bg.color: #f1f5f9
+menu.title.text.color: #18202e
+menu.items.bg: flat solid
+menu.items.bg.color: #ffffff
+menu.items.text.color: #334155
+menu.items.active.bg: flat solid
+menu.items.active.bg.color: #dce5ef
+menu.items.active.text.color: #18202e

@@ -1,0 +1,100 @@
+"""Carrying the user's own words over from the old Rolodex's tables onto pages, once: labels,
+notes, corrections, Left out, what someone is to them, colleagues and CRM links."""
+
+import datetime
+import sqlite3
+
+from atlas.store.rolodex_carry_over import carried_over, carry_over
+from atlas.store.rolodex_history import history
+from atlas.store.rolodex_pages import Change, read, write
+from atlas.store.rolodex_people import left_out_of
+
+TODAY = datetime.date(2026, 10, 23)
+
+
+def _old_rolodex(database: sqlite3.Connection) -> None:
+    database.executescript(
+        """
+        INSERT INTO people (id, first_name, last_name, relationship, relationship_by, colleague,
+                            left_out, left_out_why, left_out_by, came_in, created_at, updated_at)
+        VALUES ('p_1', 'Priya', 'Shah', 'client', 'user', NULL, 0, NULL, NULL, 'inbound', 1, 1),
+               ('p_2', 'Tom', 'Reed', NULL, NULL, NULL, 1, 'asked me not to', 'user', 'inbound',
+                1, 1),
+               ('p_3', 'Lena', 'Ito', 'prospect', 'proof', NULL, 0, NULL, NULL, 'inbound', 1, 1);
+        INSERT INTO handles (person_id, kind, value, created_at)
+        VALUES ('p_1', 'email', 'priya@northwind.com', 1),
+               ('p_2', 'email', 'tom@fabrikam.com', 1),
+               ('p_3', 'email', 'lena@contoso.com', 1);
+        INSERT INTO labels (person_id, label, created_at) VALUES ('p_1', 'VIP', 1);
+        INSERT INTO facts (subject, subject_id, field, value, rank, seen_at, recorded_at)
+        VALUES ('person', 'p_1', 'title', 'CRO', 'user', 1761000000, 1761000000);
+        INSERT INTO touches (id, kind, direction, at, source_key, text, created_at)
+        VALUES ('t_1', 'note', 'none', 1761100000, 'note:t_1', 'Prefers calls', 1761100000);
+        INSERT INTO touch_people (touch_id, person_id, role) VALUES ('t_1', 'p_1', 'to');
+        """
+    )
+    database.commit()
+
+
+def test_the_users_words_land_on_pages_once(database: sqlite3.Connection) -> None:
+    _old_rolodex(database)
+    existing = (
+        "---\nkind: person\nname: Priya Shah\nhandles: [priya@northwind.com]\n"
+        "updated: 2026-10-22\n---\n\n# Priya Shah\n\nVP Sales at Northwind.\n"
+        "\nUncertainties: none.\n"
+    )
+    write([Change("people/priya-shah.md", existing)], by="atlas", why="first fill")
+
+    assert carry_over(database, today=TODAY) == 2
+
+    priya = read("people/priya-shah.md")
+    assert priya is not None and priya.top is not None
+    assert priya.top.labels == ("VIP",)
+    assert priya.top.fields["relationship"] == "client"
+    assert "VP Sales at Northwind." in priya.text
+    assert "**You said** (2025-10-20): their title is CRO." in priya.text
+    assert "**You said** (2025-10-22): Prefers calls" in priya.text
+    (tom,) = left_out_of(["tom@fabrikam.com"]).values()
+    assert (tom.by, tom.why) == ("user", "asked me not to")
+    assert read("people/lena-ito.md") is None  # nothing of hers is the user's word
+    assert history("people/priya-shah.md")[0].by == "user"
+    assert carried_over()
+    assert carry_over(database, today=TODAY) == 0
+
+
+def test_carrying_over_keeps_the_pages_own_fields_as_written(database: sqlite3.Connection) -> None:
+    # Fix brief 2026-11-16 (item 2): the page was read back with yaml.safe_load, so its
+    # `+14155550100` handle read as a number and the carry-over was refused.
+    _old_rolodex(database)
+    existing = (
+        "---\nkind: person\nname: Priya Shah\nhandles: [priya@northwind.com, +14155550100]\n"
+        "other_names: [007]\nupdated: 2026-10-22\n---\n\n# Priya Shah\n\nUncertainties: none.\n"
+    )
+    write([Change("people/priya-shah.md", existing)], by="atlas", why="first fill")
+
+    carry_over(database, today=TODAY)
+
+    priya = read("people/priya-shah.md")
+    assert priya is not None and priya.top is not None
+    assert priya.top.labels == ("VIP",)
+    assert priya.top.fields["handles"] == ["priya@northwind.com", "+14155550100"]
+    assert priya.top.fields["other_names"] == ["007"]
+
+
+def test_carrying_over_again_after_a_crash_before_the_mark_adds_nothing_twice(
+    database: sqlite3.Connection,
+) -> None:
+    _old_rolodex(database)
+    carry_over(database, today=TODAY)
+    log = read("log.md")
+    assert log is not None
+    # As if it had stopped after writing the pages, before marking the log.
+    unmarked = "".join(line for line in log.text.splitlines(True) if "carried over" not in line)
+    write([Change("log.md", unmarked, log.version)], by="atlas", why="test")
+
+    carry_over(database, today=TODAY)
+
+    tom = read("people/tom-reed.md")
+    assert tom is not None
+    assert tom.text.count("## What you said (carried over)") == 1
+    assert carried_over()

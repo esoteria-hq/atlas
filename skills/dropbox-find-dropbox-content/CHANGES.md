@@ -1,0 +1,12 @@
+# What changed from the captured text
+
+The text is Dropbox's plugin skill for Grok Bot, copied as captured with every captured file (see SOURCE.json). Tool, product and path names were renamed by the shared mapping table (`tests/skills/import_rules.json`, from `.scratch/skills-upgrade/spec.md`, "The mapping table"). Everything else that changed is listed here: each deletion with the removed text and why, each rename of a phrase rather than a single name, and each "Atlas can't do this step yet" line added above a step that needs something Atlas lacks.
+
+## Deleted
+
+Nothing was deleted.
+
+## Frontmatter
+
+- `name` is dropbox-find-dropbox-content, Atlas's name for the plugin's find-dropbox-content: a plugin skill is named `<app>-<skill>` unless its name already starts with the app's.
+- `disable-model-invocation` is dropped: Atlas's frontmatter is `name`, `description` and `requires_tools`.

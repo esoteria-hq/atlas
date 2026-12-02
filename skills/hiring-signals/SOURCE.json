@@ -1,0 +1,28 @@
+{
+  "name": "hiring-signals",
+  "adaptation": "Grok Bot's marketplace template Hiring Signals (hiring-activity-monitor), skill 'hiring-signals', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Simon Lackowski, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "hiring-activity-monitor",
+      "share_id": "EbF8AR1wEHSWCGOp9D1qK",
+      "creator": "Simon Lackowski",
+      "skill": "hiring-signals",
+      "category": "Sales",
+      "appearances": [
+        "hiring-activity-monitor"
+      ],
+      "path": ".scratch/template-skills/capture/templates/hiring-activity-monitor.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1a162cc2019f636e0af8c62afeae3142e07112b8ba28a404f3d31c328eb7a33c"
+      }
+    }
+  ]
+}

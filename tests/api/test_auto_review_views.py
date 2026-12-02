@@ -1,0 +1,191 @@
+"""An Auto Review card's title and app as the user reads them: Grok's "Allow Atlas to …?" naming
+the app the blocked action acts in and what it does there (.scratch/approvals-auto-review/spec.md,
+Q15)."""
+
+from contextlib import closing
+from typing import Any
+
+import pytest
+
+from atlas.api.auto_review_views import auto_review_block, auto_review_title
+from atlas.api.card_views import cards_viewed
+from atlas.store import approvals, routines
+from atlas.store.approvals import Card
+from atlas.store.db import connect
+from atlas.store.sessions import create_session
+
+
+def _card(tool: str, arguments: dict[str, Any], **more: Any) -> Card:
+    account = more.pop("account", "Atlas")
+    return Card(
+        id="card-1",
+        session_id="session-1",
+        tool_call_id="call-1",
+        connection_id=None,
+        account=account,
+        kind="auto_review.action",
+        payload={
+            "tool": tool,
+            "arguments": arguments,
+            "reason": "Nobody asked for this.",
+            "rule": None,
+            "review_failed": False,
+            **more,
+        },
+        proposed_payload=None,
+        summary="",
+        status="pending",
+        problem=None,
+        result_id=None,
+        result_link=None,
+        outcome=None,
+        created_at=0.0,
+        decided_at=None,
+    )
+
+
+def test_an_app_change_names_the_app_it_acts_in_not_atlas() -> None:
+    card = _card(
+        "RunAppAction",
+        {"app": "copper", "action": "updateOpportunity", "arguments": {"id": 42}},
+    )
+
+    block = auto_review_block(card)
+
+    assert block is not None and block.app == "Copper"
+    assert auto_review_title(card) == "Allow Atlas to make changes in Copper?"
+
+
+def test_a_website_action_names_the_site_from_the_page_the_engine_read() -> None:
+    card = _card(
+        "ClickElement",
+        {"ref": 7},
+        context={"url": "https://www.calendly.com/sam/30min"},
+        account="the cloud computer",
+    )
+
+    assert auto_review_title(card) == "Allow Atlas to act on calendly.com?"
+
+
+@pytest.mark.parametrize(
+    ("tool", "title"),
+    [
+        ("Task", "Allow Atlas to start a Subagent?"),
+        ("routine", "Allow Atlas to change a routine?"),
+        ("UpdateSkill", "Allow Atlas to save a skill?"),
+        ("Computer", "Allow Atlas to use an app on its cloud computer?"),
+        ("TypeIntoElement", "Allow Atlas to act on a website?"),
+    ],
+)
+def test_atlas_s_own_actions_say_what_they_do(tool: str, title: str) -> None:
+    assert auto_review_title(_card(tool, {})) == title
+
+
+def test_a_send_names_the_account_it_goes_from() -> None:
+    card = _card("email_send", {"to": ["sam@acme.com"]}, account="dana@acme.com")
+
+    assert auto_review_title(card) == "Allow Atlas to send from dana@acme.com?"
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments", "title", "app"),
+    [
+        (
+            "Shell",
+            {"command": "rm -rf work/", "description": "Clears the work folder."},
+            "Allow Atlas to run a command on its cloud computer?",
+            "Cloud computer",
+        ),
+        (
+            "RunSkillHelper",
+            {"skill": "pdf", "arguments": ["report.pdf"]},
+            "Allow Atlas to run a command on its cloud computer?",
+            "Cloud computer",
+        ),
+        (
+            "MessageSubagent",
+            {"subagent_id": "s-1", "message": "Email them all."},
+            "Allow Atlas to steer a Subagent?",
+            "Subagent",
+        ),
+        (
+            "routine_manage",
+            {"routine_id": "r-1", "action": "resume"},
+            "Allow Atlas to resume the routine?",
+            "Routines",
+        ),
+    ],
+)
+def test_the_newly_checked_tools_say_what_they_do_and_where(
+    tool: str, arguments: dict[str, Any], title: str, app: str
+) -> None:
+    card = _card(tool, arguments)
+
+    block = auto_review_block(card)
+
+    assert auto_review_title(card) == title
+    assert block is not None and block.app == app
+
+
+@pytest.mark.parametrize(
+    ("action", "title"),
+    [
+        ("resume", "Allow Atlas to resume the routine “Monday read”?"),
+        ("run_now", "Allow Atlas to run the routine “Monday read” now?"),
+    ],
+)
+def test_setting_a_routine_going_names_the_routine(action: str, title: str) -> None:
+    card = _card("routine_manage", {"routine_id": "r-1", "action": action})
+
+    assert auto_review_title(card, "Monday read") == title
+
+
+def test_the_card_the_user_sees_names_the_routine_from_its_saved_record() -> None:
+    with closing(connect()) as database:
+        create_session(database, "session-1", source="chat", model="gpt-6-luna", now=0)
+        routines.save(
+            database,
+            routine_id="r-1",
+            name="Monday read",
+            instruction="Read the market on Mondays.",
+            schedule=None,
+            timezone="UTC",
+            enabled=False,
+            next_at=None,
+            now=0,
+        )
+        stored = approvals.create_card(
+            database,
+            session_id="session-1",
+            tool_call_id="call-1",
+            connection_id=None,
+            account="Atlas",
+            kind="auto_review.action",
+            payload={
+                "tool": "routine_manage",
+                "arguments": {"routine_id": "r-1", "action": "run_now"},
+                "reason": "Nobody asked to run it.",
+                "rule": None,
+                "review_failed": False,
+            },
+            summary="Run a routine",
+            now=0,
+        )
+
+        [viewed] = cards_viewed(database, [stored], now=0)
+
+    assert viewed.heading == "Allow Atlas to run the routine “Monday read” now?"
+
+
+@pytest.mark.parametrize(
+    ("action", "title"),
+    [
+        ("resume", "Allow Atlas to resume the routine “Monday read”?"),
+        ("run", "Allow Atlas to run the routine “Monday read” now?"),
+    ],
+)
+def test_unified_routine_controls_name_the_saved_routine(action: str, title: str) -> None:
+    card = _card("routine", {"id": "r-1", "action": action})
+    assert auto_review_title(card, "Monday read") == title
+    block = auto_review_block(card)
+    assert block is not None and block.app == "Routines"

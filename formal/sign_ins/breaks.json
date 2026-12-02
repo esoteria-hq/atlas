@@ -1,0 +1,90 @@
+[
+  {
+    "name": "a late answer revives stopped work",
+    "code": "sign_in_answers.carry_on reading waiting_on again only on the chat's path: a login card's Submit that answers after the user's Stop calls continue_task, which takes stopped work",
+    "edits": [
+      [
+        "    IF ~WaitingOn(k) THEN Done(k)",
+        "    IF inChat /\\ ~WaitingOn(k) THEN Done(k)"
+      ]
+    ],
+    "fails": "StopStaysStopped"
+  },
+  {
+    "name": "a late answer answers a later card",
+    "code": "sign_in_answers.carry_on reading waiting_on again only on the background path: a chat's Submit that answers after the user wrote and the run asked again resumes the work waiting on the new card",
+    "edits": [
+      [
+        "    IF ~WaitingOn(k) THEN Done(k)",
+        "    IF ~inChat /\\ ~WaitingOn(k) THEN Done(k)"
+      ]
+    ],
+    "fails": "AnswersOnlyItsCard"
+  },
+  {
+    "name": "Hand back carries on stopped work",
+    "code": "screen_control.hand_back without `current.status == \"waiting\" and current.wait_reason == \"sign-in\"`: continue_task takes stopped work too, and clears its Stop",
+    "edits": [
+      [
+        "    /\\ IF task = \"waiting\" /\\ why = \"sign-in\"\n       THEN /\\ task' = \"ready\"",
+        "    /\\ IF Continues\n       THEN /\\ task' = \"ready\""
+      ]
+    ],
+    "fails": "StopStaysStopped"
+  },
+  {
+    "name": "a message carries on stopped work",
+    "code": "task_admission.resume_with_message continuing stopped work instead of leaving the message to new work (`if previous.status != \"waiting\": return None`)",
+    "edits": [
+      [
+        "    /\\ IF task \\in {\"waiting\", \"ready\"}\n       THEN /\\ task' = \"running\"\n            /\\ why' = \"none\"\n            /\\ epoch' = epoch + 1\n       ELSE UNCHANGED <<task, why, epoch>>",
+        "    /\\ IF task \\in {\"waiting\", \"ready\", \"stopped\"}\n       THEN /\\ task' = \"running\"\n            /\\ why' = \"none\"\n            /\\ epoch' = epoch + 1\n       ELSE UNCHANGED <<task, why, epoch>>"
+      ]
+    ],
+    "fails": "StopStaysStopped"
+  },
+  {
+    "name": "a connect carries on a later card's wait",
+    "code": "connect_cards.current_request without its latest-step check (`latest[0] == card.tool_call_id`): a connect for an earlier card resumes work that now waits on another",
+    "edits": [
+      [
+        "ConnectCurrent(k) == task \\in {\"waiting\", \"ready\", \"running\"} /\\ asks = k",
+        "ConnectCurrent(k) == task \\in {\"waiting\", \"ready\", \"running\"}"
+      ]
+    ],
+    "fails": "AnswersOnlyItsCard"
+  },
+  {
+    "name": "Submit fills a form again after a restart",
+    "code": "secure_forms.begin_submission without `submission_started_at IS NULL`: a Submit after a restart, or after a lost answer, types the value a second time",
+    "edits": [
+      [
+        "    /\\ WaitingOn(k)\n    /\\ ~claimed[k]\n",
+        "    /\\ WaitingOn(k)\n"
+      ]
+    ],
+    "fails": "ValueGoesInOnce"
+  },
+  {
+    "name": "a lost fill lets the user submit again",
+    "code": "api.secure_forms._submitted calling secure_forms.submission_refused on NoAnswer too: the page may hold the value, and the next Submit types it again",
+    "edits": [
+      [
+        "    /\\ claimed' = IF outcome = \"refused\" /\\ card[k] = \"waiting\"",
+        "    /\\ claimed' = IF outcome \\in {\"refused\", \"lost\"} /\\ card[k] = \"waiting\""
+      ]
+    ],
+    "fails": "ValueGoesInOnce"
+  },
+  {
+    "name": "a remap keeps the value it typed",
+    "code": "secure_form_fills.remap reading `held.values[field_id]` instead of popping it: a second RemapSecureFormFields types it again",
+    "edits": [
+      [
+        "    /\\ held' = [held EXCEPT ![k] = FALSE]\n    /\\ typed' = [typed EXCEPT ![k] = @ + 1]",
+        "    /\\ typed' = [typed EXCEPT ![k] = @ + 1]\n    /\\ UNCHANGED held"
+      ]
+    ],
+    "fails": "ValueGoesInOnce"
+  }
+]

@@ -1,0 +1,49 @@
+---
+title: "Your work and Atlas's runs"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: before
+    lg1: Atlas works
+    lg2: waits on you
+    lg3: ended
+  }
+  class lg0 tan
+  class lg1 blue
+  class lg2 orange
+  class lg3 purple
+  s0: Not asked yet
+  s1: Atlas is working
+  s2: Stopping
+  s3: Done
+  s4: Failed
+  s5: Queued to carry on
+  s6: Waiting on your card
+  s7: Stopped
+  s8: Doing what you approved
+  [*] --> s0
+  s0 --> s1: you ask
+  s1 --> s2: you press Stop
+  s1 --> s3: Atlas finishes
+  s1 --> s4: Atlas fails
+  s2 --> s5: you press Continue
+  s4 --> s5: you press Try again
+  s2 --> s7: its run ends
+  s1 --> s6: Atlas leaves you a card
+  s6 --> s8: you answer the card
+  s6 --> s7: you press Stop
+  s7 --> s5: you press Continue
+  s5 --> s7: you press Stop
+  s1 --> s8: Atlas leaves you a card
+  s5 --> s1: Atlas picks it up
+  s8 --> s7: you press Stop
+  s8 --> s5: the card's action ends
+  class s0 tan
+  class s1 blue
+  class s2 purple
+  class s3 purple
+  class s4 purple
+  class s5 blue
+  class s6 orange
+  class s7 purple
+  class s8 orange

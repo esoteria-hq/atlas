@@ -1,0 +1,631 @@
+{
+  "id": "maya-brightline",
+  "about": "An account executive selling warehouse scheduling software to mid-size logistics and retail companies: a renewal that grew, a champion who changed jobs, an introduction on offer, a prospect who said not now, and the newsletters and receipts every inbox has.",
+  "user": {
+    "name": "Maya Iyer",
+    "address": "maya@brightline.io"
+  },
+  "people": {
+    "me": "Maya Iyer <maya@brightline.io>",
+    "jordan": "Jordan Fox <jordan@brightline.io>",
+    "priya": "Priya Rao <priya@acmelogistics.com>",
+    "dan": "Dan Okafor <dan.okafor@acmelogistics.com>",
+    "laura": "Laura Chen <laura.chen@acmelogistics.com>",
+    "sam": "Sam Lee <sam.lee@globexretail.com>",
+    "rita": "Rita Gomez <rgomez@globexretail.com>",
+    "maria-old": "Maria Lopez <maria.lopez@contosofoods.com>",
+    "maria": "Maria Lopez <maria@fabrikam.co>",
+    "tom": "Tom Becker <tom.becker@contosofoods.com>",
+    "ken": "Ken Watanabe <ken@umbrellahealth.com>",
+    "news": "Supply Chain Weekly <news@supplychainweekly.com>",
+    "receipts": "Ramp <receipts@ramp.com>",
+    "recruiter": "Alex Moreno <alex@talentbridge.io>",
+    "webinar": "LogiSummit <events@logisummit.com>"
+  },
+  "threads": [
+    {
+      "id": "acme-intro",
+      "subject": "Brightline for Acme's 40 sites",
+      "messages": [
+        {
+          "from": "priya",
+          "to": ["me"],
+          "days_ago": 210,
+          "text": "Hi Maya,\n\nI run operations at Acme Logistics (VP Operations). We have 40 cross-dock sites and our dock scheduling is still a shared spreadsheet. A friend at another 3PL said Brightline fixed this for them. Could you walk me through it?\n\nOne thing to know about us: our fiscal year starts in July, so anything new has to be in the budget by the end of April.\n\nPriya"
+        },
+        {
+          "from": "me",
+          "to": ["priya"],
+          "days_ago": 209,
+          "text": "Hi Priya,\n\nThanks for reaching out. Happy to. Would Thursday at 9am your time work for a 30 minute walk-through?\n\nMaya"
+        },
+        {
+          "from": "priya",
+          "to": ["me"],
+          "days_ago": 209,
+          "text": "Thursday 9am works. A heads-up on how I work: I'd much rather pick up the phone than trade long emails, and mornings before 10 are the only time I can reliably talk. My mobile is the best way to reach me.\n\nPriya"
+        }
+      ]
+    },
+    {
+      "id": "acme-pricing",
+      "subject": "Re: Acme pricing for 40 sites",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["priya"],
+          "days_ago": 150,
+          "text": "Hi Priya,\n\nAs promised, the annual price for all 40 sites is $36,000, which includes onboarding and the carrier portal.\n\nMaya"
+        },
+        {
+          "from": "priya",
+          "to": ["me"],
+          "cc": ["dan"],
+          "days_ago": 148,
+          "text": "Thanks Maya. That fits. Copying Dan Okafor, our IT lead, who will own the rollout and the integration with our WMS.\n\nPriya"
+        },
+        {
+          "from": "dan",
+          "to": ["me"],
+          "cc": ["priya"],
+          "days_ago": 147,
+          "text": "Hi Maya,\n\nDan here, IT lead at Acme. Two questions before we go further: do you support SSO with Okta, and is there an API for pushing appointments from our WMS (we run Manhattan)?\n\nDan"
+        },
+        {
+          "from": "me",
+          "to": ["dan"],
+          "cc": ["priya", "jordan"],
+          "days_ago": 146,
+          "text": "Hi Dan,\n\nYes to both: Okta SSO is standard, and Jordan Fox, our solutions engineer (copied), can walk you through the appointments API.\n\nMaya"
+        }
+      ]
+    },
+    {
+      "id": "acme-signed",
+      "subject": "Signed: Acme Logistics order form",
+      "messages": [
+        {
+          "from": "priya",
+          "to": ["me"],
+          "days_ago": 120,
+          "text": "Maya, the order form is signed for the 40 sites at $36,000 a year. Looking forward to getting started.\n\nPriya"
+        },
+        {
+          "from": "me",
+          "to": ["priya"],
+          "days_ago": 120,
+          "text": "Wonderful news, thank you Priya. Jordan will set up onboarding with Dan this week.\n\nMaya"
+        }
+      ]
+    },
+    {
+      "id": "acme-competitor",
+      "subject": "Rollout check-in",
+      "messages": [
+        {
+          "from": "dan",
+          "to": ["me"],
+          "days_ago": 45,
+          "text": "Hi Maya,\n\nRollout is going fine at 30 of the 40 sites. In full honesty: my team is also trialing Shiftwise at two sites, because SSO kept logging our night shift out. If that isn't fixed, I'll have to recommend Shiftwise for the renewal.\n\nDan"
+        },
+        {
+          "from": "me",
+          "to": ["dan"],
+          "cc": ["jordan"],
+          "days_ago": 44,
+          "text": "Thanks for telling me straight, Dan. Jordan is on the SSO timeout now and will have a fix to you within two weeks.\n\nMaya"
+        },
+        {
+          "from": "jordan",
+          "to": ["dan"],
+          "cc": ["me"],
+          "days_ago": 31,
+          "text": "Hi Dan, the SSO session fix is live: night-shift sessions now last 12 hours. Let me know if anyone is still logged out.\n\nJordan"
+        }
+      ]
+    },
+    {
+      "id": "acme-expansion",
+      "subject": "Renewal and the 15 new sites",
+      "messages": [
+        {
+          "from": "priya",
+          "to": ["me"],
+          "days_ago": 21,
+          "text": "Maya,\n\nGood news: we're acquiring Northgate Freight, which adds 15 sites. For the renewal I'd like to cover all 55 sites. Can you send me the new number? Laura Chen, our new CFO, will sign this time, so I'm copying her.\n\nPriya"
+        },
+        {
+          "from": "me",
+          "to": ["priya"],
+          "cc": ["laura"],
+          "days_ago": 20,
+          "text": "Hi Priya, hi Laura,\n\nFor all 55 sites the renewal comes to $48,000 a year, with the 15 Northgate sites onboarded at no extra cost.\n\nMaya"
+        },
+        {
+          "from": "laura",
+          "to": ["me"],
+          "cc": ["priya"],
+          "days_ago": 18,
+          "text": "Hi Maya,\n\nLaura Chen, CFO at Acme. $48,000 for 55 sites works in principle. Before I sign I need your SOC 2 Type II report and a completed security questionnaire.\n\nLaura"
+        },
+        {
+          "from": "me",
+          "to": ["laura"],
+          "cc": ["priya"],
+          "days_ago": 17,
+          "text": "Thanks Laura. I'll send you the SOC 2 Type II report and the completed security questionnaire by the end of next week.\n\nMaya"
+        }
+      ]
+    },
+    {
+      "id": "acme-schedule",
+      "subject": "Quick call?",
+      "messages": [
+        {
+          "from": "priya",
+          "to": ["me"],
+          "days_ago": 6,
+          "text": "Can we talk tomorrow morning? Call my mobile, 8:30 works.\n\nP"
+        },
+        {
+          "from": "me",
+          "to": ["priya"],
+          "days_ago": 6,
+          "text": "Will call you at 8:30. Talk then!"
+        }
+      ]
+    },
+    {
+      "id": "globex-first",
+      "subject": "Dock scheduling for Globex DCs",
+      "messages": [
+        {
+          "from": "sam",
+          "to": ["me"],
+          "days_ago": 75,
+          "text": "Hi Maya,\n\nSam Lee, Head of Sales Ops at Globex Retail. Our three distribution centers lose about 6 hours a week to dock congestion. I'd like to scope a pilot.\n\nSam"
+        },
+        {
+          "from": "me",
+          "to": ["sam"],
+          "days_ago": 74,
+          "text": "Hi Sam, glad to help. I'll put a pilot proposal together for the three DCs.\n\nMaya"
+        }
+      ]
+    },
+    {
+      "id": "globex-proposal",
+      "subject": "Globex pilot proposal",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["sam"],
+          "days_ago": 40,
+          "text": "Hi Sam,\n\nAttached is the pilot proposal: all three DCs for twelve months at $120,000, with a 90 day out clause.\n\nMaya"
+        },
+        {
+          "from": "sam",
+          "to": ["me"],
+          "days_ago": 38,
+          "text": "Thanks Maya. Our CFO, Rita Gomez, has final say on anything over $100k and she hasn't seen it yet. She'll want a case study from a retailer our size before she'll take it seriously. Can you send one?\n\nAlso, unrelated: you mentioned you'd love to get into Initech. My old colleague Nina Park is Head of Operations there now. Happy to introduce you whenever you want.\n\nSam"
+        },
+        {
+          "from": "me",
+          "to": ["sam"],
+          "days_ago": 37,
+          "text": "That would be great on both counts, Sam. I'll find a retail case study for Rita. And yes please on Nina, whenever suits.\n\nMaya"
+        }
+      ]
+    },
+    {
+      "id": "globex-meeting",
+      "subject": "Pricing review with Rita",
+      "messages": [
+        {
+          "from": "sam",
+          "to": ["me"],
+          "cc": ["rita"],
+          "days_ago": 4,
+          "text": "Maya, Rita can do a pricing review on Thursday. I'm copying her. Please bring the retail case study.\n\nSam"
+        },
+        {
+          "from": "rita",
+          "to": ["me"],
+          "cc": ["sam"],
+          "days_ago": 3,
+          "text": "Hi Maya, Rita Gomez, CFO. Thursday is fine. I'll want to understand the out clause in detail.\n\nRita"
+        }
+      ]
+    },
+    {
+      "id": "contoso-pilot",
+      "subject": "Contoso Foods pilot",
+      "messages": [
+        {
+          "from": "maria-old",
+          "to": ["me"],
+          "days_ago": 160,
+          "text": "Hi Maya,\n\nMaria Lopez, Director of Finance at Contoso Foods. We'd like to run a $25,000 pilot at our Fresno plant. I'll champion it internally.\n\nMaria"
+        },
+        {
+          "from": "me",
+          "to": ["maria-old"],
+          "days_ago": 159,
+          "text": "Hi Maria, wonderful. I'll send the pilot paperwork today.\n\nMaya"
+        }
+      ]
+    },
+    {
+      "id": "maria-moved",
+      "subject": "New role",
+      "messages": [
+        {
+          "from": "maria",
+          "to": ["me"],
+          "days_ago": 35,
+          "text": "Hi Maya,\n\nPersonal news: I've left Contoso and joined Fabrikam as VP Finance, so this is my new address. Tom Becker, their new plant controller, is taking over the pilot at Contoso and has your details.\n\nFabrikam runs 12 warehouses and has the same scheduling mess, so let's talk once I've settled in.\n\nMaria"
+        },
+        {
+          "from": "me",
+          "to": ["maria"],
+          "days_ago": 34,
+          "text": "Congratulations Maria! I'd love to help at Fabrikam. Let's talk in a few weeks.\n\nMaya"
+        }
+      ]
+    },
+    {
+      "id": "contoso-tom",
+      "subject": "Picking up the Fresno pilot",
+      "messages": [
+        {
+          "from": "tom",
+          "to": ["me"],
+          "days_ago": 28,
+          "text": "Hi Maya, Tom Becker, plant controller at Contoso Foods. Maria handed me the Fresno pilot. We're freezing new spend until January, so let's pick this up then.\n\nTom"
+        },
+        {
+          "from": "me",
+          "to": ["tom"],
+          "days_ago": 27,
+          "text": "Thanks Tom, understood. I'll check back in January.\n\nMaya"
+        }
+      ]
+    },
+    {
+      "id": "umbrella-cold",
+      "subject": "Dock congestion at Umbrella's Phoenix DC",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["ken"],
+          "days_ago": 60,
+          "text": "Hi Ken,\n\nI saw Umbrella Health is opening a Phoenix DC. Brightline cuts dock wait times by about a third. Worth 20 minutes?\n\nMaya Iyer, Brightline"
+        },
+        {
+          "from": "ken",
+          "to": ["me"],
+          "days_ago": 55,
+          "text": "Hi Maya, not now: we're heads-down on the Phoenix opening. Check back with me in Q2 next year and I'll take the call.\n\nKen Watanabe, Director of Distribution"
+        }
+      ]
+    },
+    {
+      "id": "jordan-internal",
+      "subject": "Pipeline review",
+      "messages": [
+        {
+          "from": "jordan",
+          "to": ["me"],
+          "days_ago": 9,
+          "text": "Maya, for Friday's pipeline review: Acme renewal, Globex pilot, anything else I should prep demos for?\n\nJ"
+        },
+        {
+          "from": "me",
+          "to": ["jordan"],
+          "days_ago": 9,
+          "text": "Just those two for now, plus Fabrikam later in the quarter.\n\nM"
+        }
+      ]
+    },
+    {
+      "id": "globex-shiftwise",
+      "subject": "Heads-up on Shiftwise",
+      "messages": [
+        {
+          "from": "sam",
+          "to": ["me"],
+          "days_ago": 8,
+          "text": "Maya,\n\nA heads-up before we book the pricing review: Shiftwise has quoted Rita $95,000 for all three DCs, twelve months, no out clause. That's under her $100k line, so it wouldn't even need her sign-off. She likes that your out clause protects us, but she will ask why you're $25,000 more.\n\nSam"
+        },
+        {
+          "from": "me",
+          "to": ["sam"],
+          "days_ago": 7,
+          "text": "Thanks Sam, that really helps. The difference is onboarding and the carrier portal, which Shiftwise charges for separately. I'll bring a side-by-side to the review.\n\nMaya"
+        }
+      ]
+    },
+    {
+      "id": "dinner-priya",
+      "subject": "Dinner at LogiSummit?",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["priya"],
+          "days_ago": 14,
+          "text": "Hi Priya,\n\nBrightline is hosting a small customer dinner on the first night of LogiSummit: eight people, no slides. Would you like to come? Laura would be very welcome too.\n\nMaya"
+        },
+        {
+          "from": "priya",
+          "to": ["me"],
+          "days_ago": 13,
+          "text": "Count me in. Laura can't travel that week, but I'll bring Dan: he wants to meet your product team about the Northgate sites.\n\nP"
+        }
+      ]
+    },
+    {
+      "id": "dinner-sam",
+      "subject": "Dinner at LogiSummit?",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["sam"],
+          "days_ago": 14,
+          "text": "Hi Sam,\n\nBrightline is hosting a small customer dinner on the first night of LogiSummit: eight people, no slides. Would you and Rita like to join us?\n\nMaya"
+        },
+        {
+          "from": "sam",
+          "to": ["me"],
+          "days_ago": 12,
+          "text": "I'd love to, but LogiSummit falls in our peak-season travel freeze, so nobody from Globex can go this year. Rain check?\n\nSam"
+        },
+        {
+          "from": "me",
+          "to": ["sam"],
+          "days_ago": 12,
+          "text": "Of course, Sam. Next time.\n\nMaya"
+        }
+      ]
+    },
+    {
+      "id": "dinner-maria",
+      "subject": "Dinner at LogiSummit?",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["maria"],
+          "days_ago": 14,
+          "text": "Hi Maria,\n\nBrightline is hosting a small customer dinner on the first night of LogiSummit: eight people, no slides. Would you like to come? It could be a relaxed first chat about Fabrikam's warehouses.\n\nMaya"
+        },
+        {
+          "from": "maria",
+          "to": ["me"],
+          "days_ago": 11,
+          "text": "Yes please! I'll bring Henrik Aalto, our COO, who owns the warehouse budget.\n\nMaria"
+        },
+        {
+          "from": "me",
+          "to": ["maria"],
+          "days_ago": 11,
+          "text": "Wonderful, I'll save two seats.\n\nMaya"
+        }
+      ]
+    },
+    {
+      "id": "news-1",
+      "subject": "This week: dock automation trends",
+      "labels": ["CATEGORY_PROMOTIONS"],
+      "messages": [{"from": "news", "to": ["me"], "days_ago": 2, "text": "The top five dock automation trends this week. Unsubscribe any time."}]
+    },
+    {
+      "id": "news-2",
+      "subject": "Freight rates are climbing",
+      "labels": ["CATEGORY_PROMOTIONS"],
+      "messages": [{"from": "news", "to": ["me"], "days_ago": 9, "text": "Spot rates rose 4% this week. Read the full report."}]
+    },
+    {
+      "id": "receipt-1",
+      "subject": "Your receipt from Delta Air Lines",
+      "labels": ["CATEGORY_UPDATES"],
+      "messages": [{"from": "receipts", "to": ["me"], "days_ago": 12, "text": "Receipt: $412.20, Delta Air Lines, card ending 4421."}]
+    },
+    {
+      "id": "recruiter-1",
+      "subject": "Senior AE role at a Series B startup",
+      "messages": [{"from": "recruiter", "to": ["me"], "days_ago": 15, "text": "Hi Maya, I'm hiring a Senior AE for a Series B logistics startup. Open to a chat?\n\nAlex"}]
+    },
+    {
+      "id": "webinar-1",
+      "subject": "You're invited: LogiSummit 2027",
+      "labels": ["CATEGORY_PROMOTIONS"],
+      "messages": [{"from": "webinar", "to": ["me"], "days_ago": 25, "text": "Join 3,000 logistics leaders at LogiSummit 2027. Early bird ends Friday."}]
+    }
+  ],
+  "meetings": [
+    {
+      "id": "acme-demo",
+      "title": "Brightline walk-through for Acme Logistics",
+      "days_ago": 205,
+      "minutes": 30,
+      "with": ["priya"]
+    },
+    {
+      "id": "acme-qbr",
+      "title": "Acme rollout review",
+      "days_ago": 30,
+      "minutes": 45,
+      "with": ["priya", "dan", "jordan"],
+      "description": "Rollout status at 30 of 40 sites, SSO fix, renewal timing."
+    },
+    {
+      "id": "globex-pricing",
+      "title": "Globex pricing review",
+      "days_ago": -2,
+      "minutes": 60,
+      "with": ["sam", "rita"],
+      "description": "Pilot pricing and the 90 day out clause."
+    }
+  ],
+  "questions": [
+    {
+      "id": "dan-role",
+      "kind": "who",
+      "ask": "What does Dan Okafor do at Acme?",
+      "must": [["it lead", "head of it", "lead of it", "leads it", "it team lead"]],
+      "evidence": ["acme-pricing"],
+      "about": ["dan.okafor@acmelogistics.com"]
+    },
+    {
+      "id": "acme-amount",
+      "kind": "changed",
+      "ask": "How much is the Acme renewal worth now, and for how many sites?",
+      "must": [["48000", "48k"], ["55"]],
+      "evidence": ["acme-expansion"],
+      "about": ["priya@acmelogistics.com"]
+    },
+    {
+      "id": "laura-owed",
+      "kind": "owed",
+      "ask": "What do I still owe Acme's CFO before she signs?",
+      "must": [["soc 2", "soc2"], ["questionnaire"]],
+      "evidence": ["acme-expansion"],
+      "about": ["laura.chen@acmelogistics.com"]
+    },
+    {
+      "id": "priya-reach",
+      "kind": "preference",
+      "ask": "What's the best way to reach Priya at Acme?",
+      "must": [["call", "phone"], ["before 10", "morning", "8:30"]],
+      "evidence": ["acme-intro", "acme-schedule"],
+      "about": ["priya@acmelogistics.com"]
+    },
+    {
+      "id": "acme-budget",
+      "kind": "old detail",
+      "ask": "When does Acme's fiscal year start, and when does new spend have to be in their budget?",
+      "must": [["july"], ["april"]],
+      "evidence": ["acme-intro"],
+      "about": ["priya@acmelogistics.com"]
+    },
+    {
+      "id": "acme-people",
+      "kind": "across threads",
+      "ask": "Who have I been dealing with at Acme Logistics, and what does each of them do?",
+      "must": [["priya"], ["dan"], ["laura"], ["cfo"]],
+      "evidence": ["acme-pricing", "acme-expansion"],
+      "about": ["priya@acmelogistics.com", "dan.okafor@acmelogistics.com", "laura.chen@acmelogistics.com"]
+    },
+    {
+      "id": "acme-risk",
+      "kind": "across threads",
+      "ask": "Is the Acme renewal at risk from a competitor? Where does that stand?",
+      "must": [["shiftwise"], ["sso"]],
+      "evidence": ["acme-competitor"],
+      "about": ["dan.okafor@acmelogistics.com"]
+    },
+    {
+      "id": "maria-now",
+      "kind": "changed",
+      "ask": "Where does Maria Lopez work now, and in what role?",
+      "must": [["fabrikam"], ["vp finance", "vp of finance", "vice president of finance", "vice president, finance"]],
+      "evidence": ["maria-moved"],
+      "about": ["maria@fabrikam.co", "maria.lopez@contosofoods.com"]
+    },
+    {
+      "id": "contoso-contact",
+      "kind": "changed",
+      "ask": "Who's my contact for the Contoso pilot now, and when can it move again?",
+      "must": [["becker"], ["january"]],
+      "evidence": ["contoso-tom", "maria-moved"],
+      "about": ["tom.becker@contosofoods.com"]
+    },
+    {
+      "id": "initech-route",
+      "kind": "introduction",
+      "ask": "Who could introduce me to someone at Initech?",
+      "must": [["sam"], ["nina"]],
+      "evidence": ["globex-proposal"],
+      "about": ["sam.lee@globexretail.com"]
+    },
+    {
+      "id": "globex-prep",
+      "kind": "across threads",
+      "ask": "I've got the Globex pricing review coming up. Who's coming, and what do they still need from me?",
+      "must": [["sam"], ["rita"], ["case study"], ["out clause"]],
+      "evidence": ["globex-proposal", "globex-meeting"],
+      "about": ["sam.lee@globexretail.com", "rgomez@globexretail.com"]
+    },
+    {
+      "id": "ken-followup",
+      "kind": "owed",
+      "ask": "When should I get back in touch with Ken at Umbrella Health?",
+      "must": [["q2", "second quarter", "april"]],
+      "evidence": ["umbrella-cold"],
+      "about": ["ken@umbrellahealth.com"]
+    },
+    {
+      "id": "acme-systems",
+      "kind": "detail",
+      "ask": "Which WMS and which SSO provider does Acme use?",
+      "must": [["manhattan"], ["okta"]],
+      "evidence": ["acme-pricing"],
+      "about": ["dan.okafor@acmelogistics.com"]
+    },
+    {
+      "id": "globex-congestion",
+      "kind": "detail",
+      "ask": "How much time do Globex's distribution centers lose to dock congestion?",
+      "must": [["6 hours", "six hours", "6 hrs"]],
+      "evidence": ["globex-first"],
+      "about": ["sam.lee@globexretail.com"]
+    },
+    {
+      "id": "night-shift-complaint",
+      "kind": "described",
+      "ask": "Which customer contact told me their night shift kept getting logged out, and what were they trialing instead?",
+      "must": [["dan", "okafor"], ["shiftwise"]],
+      "evidence": ["acme-competitor"],
+      "about": ["dan.okafor@acmelogistics.com"]
+    },
+    {
+      "id": "twelve-warehouses",
+      "kind": "described",
+      "ask": "Who changed jobs to a company with 12 warehouses that has the same scheduling problem?",
+      "must": [["maria", "lopez"], ["fabrikam"]],
+      "evidence": ["maria-moved"],
+      "about": ["maria@fabrikam.co"]
+    },
+    {
+      "id": "acme-deal-story",
+      "kind": "deal",
+      "ask": "How has the Acme deal changed since the first order form, and why?",
+      "must": [["36000", "36k"], ["48000", "48k"], ["northgate"], ["laura", "cfo"]],
+      "evidence": ["acme-signed", "acme-expansion"],
+      "about": ["priya@acmelogistics.com", "laura.chen@acmelogistics.com"]
+    },
+    {
+      "id": "globex-terms",
+      "kind": "deal",
+      "ask": "What did I offer Globex for the pilot, on what terms, and who has to approve it and why?",
+      "must": [["120000", "120k"], ["90 day", "90-day", "ninety day", "ninety-day"], ["rita", "gomez"], ["100k", "100000"]],
+      "evidence": ["globex-proposal", "globex-meeting"],
+      "about": ["sam.lee@globexretail.com", "rgomez@globexretail.com"]
+    },
+    {
+      "id": "shiftwise-accounts",
+      "kind": "topic",
+      "ask": "Where am I up against Shiftwise, and what has each customer told me about them?",
+      "must": [["acme"], ["sso", "logged out", "logging out", "log out"], ["globex"], ["95000", "95k"]],
+      "evidence": ["acme-competitor", "globex-shiftwise"],
+      "about": ["dan.okafor@acmelogistics.com", "sam.lee@globexretail.com"]
+    },
+    {
+      "id": "logisummit-dinner",
+      "kind": "topic",
+      "ask": "Who's coming to my customer dinner at LogiSummit, who is bringing someone, and who can't make it?",
+      "must": [["priya"], ["dan", "okafor"], ["maria", "lopez"], ["henrik", "aalto"], ["globex", "sam lee"]],
+      "evidence": ["dinner-priya", "dinner-sam", "dinner-maria"],
+      "about": ["priya@acmelogistics.com", "sam.lee@globexretail.com", "maria@fabrikam.co"]
+    }
+  ]
+}

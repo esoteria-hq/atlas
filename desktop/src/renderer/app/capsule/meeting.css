@@ -1,0 +1,318 @@
+/* A meeting's questions (MeetingViews.tsx): the offer's card over the capsule and the check-in in
+   the capsule itself. One solid key says yes, a red dot means recording, and a line runs out with
+   the minute each waits. Loaded after capsule-v5.css, so each rule here wins. Literal values: the
+   capsule window loads no theme and no Tailwind. Keep comments ASCII. */
+
+.sheet[data-kind="meeting-offer"] {
+  position: relative;
+  width: 360px;
+  padding: 14px 16px 14px;
+}
+
+.offer-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.offer-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: rgba(18, 17, 23, 0.08);
+  color: var(--ink);
+}
+
+.offer-icon svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.offer-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.offer-title,
+.offer-about,
+.offer-facts,
+.offer-soon,
+.offer-link,
+.offer-face,
+.check-in-clock,
+.check-in-ask {
+  font-family: var(--font);
+  letter-spacing: 0;
+}
+
+.offer-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.offer-when + .offer-title {
+  margin-top: 6px;
+  font-size: 15px;
+}
+
+.offer-about,
+.offer-facts {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.offer-title + .offer-facts {
+  margin-top: 4px;
+}
+
+/* "Starts in 2 min" and Open brief, on one line over the title. */
+.offer-when {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.offer-soon {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--plum-ink);
+}
+
+.offer-link {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgba(18, 17, 23, 0.45);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.offer-people {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.offer-faces {
+  display: flex;
+}
+
+.offer-face {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  box-sizing: border-box;
+  border: 2px solid var(--chalk);
+  border-radius: 50%;
+  background: rgba(18, 17, 23, 0.08);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.offer-face + .offer-face {
+  margin-left: -6px;
+}
+
+/* The keys in the card's order and sizes (P28): Not now, then the main key last, 30px, 8px apart,
+   right-aligned, wholly inside the sheet, 14px over its bottom edge. */
+.offer-keys {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.offer-yes {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .offer-link:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+.rec-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--vermilion);
+}
+
+/* The line that runs out with the minute: inset along the foot of the card or the capsule, on a
+   faint track, shrinking to its left end. */
+.time-left {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 7px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: rgba(18, 17, 23, 0.08);
+  pointer-events: none;
+}
+
+.time-left-run {
+  display: block;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--vermilion);
+  transform-origin: left center;
+  animation-name: time-runs-out;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+@keyframes time-runs-out {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* The check-in in the capsule (P35): the red dot, the take's clock, the question and Stop and
+   Keep, in the bar's own 36px with its own rim (capsule.css). The orb steps aside. Its minute runs
+   out as a 1px vermilion line along the bar's foot: a recording is running. */
+.capsule[data-view="meeting-check-in"] {
+  height: 36px;
+  gap: 10px;
+  padding: 0 6px 0 14px;
+  overflow: hidden;
+}
+
+.capsule[data-view="meeting-check-in"] .capsule-mark {
+  display: none;
+}
+
+.time-left[data-bar-hairline] {
+  left: 18px;
+  right: 18px;
+  bottom: 0;
+  height: 1px;
+  background: transparent;
+}
+
+.time-left[data-bar-hairline] .time-left-run {
+  background: var(--vermilion);
+}
+
+.check-in-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--vermilion);
+  box-shadow: 0 0 0 3px rgba(255, 90, 68, 0.22);
+}
+
+.check-in-clock {
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--ink-on-void);
+}
+
+.check-in-ask {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: rgba(237, 235, 240, 0.86);
+}
+
+.check-in-keys {
+  display: flex;
+  gap: 6px;
+}
+
+/* The bar's main key: filled in chalk, the void's ink on it. */
+.capsule-key[data-main-key] {
+  background: var(--ink-on-void);
+  box-shadow: none;
+  color: var(--void);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .capsule-key[data-main-key]:hover {
+    background: #fff;
+  }
+}
+
+/* Its exit is a notice's (exit.css): the words go first, then the glass clamps to its closed
+   length and folds. */
+.capsule-stack[data-closing="alone"] .capsule[data-view="meeting-check-in"],
+.capsule-stack[data-closing="with-sheet"] .capsule[data-view="meeting-check-in"] {
+  animation:
+    notice-furl 140ms var(--ease-out) forwards,
+    capsule-fold 80ms var(--ease-out) 100ms forwards;
+}
+
+.capsule-stack[data-closing="alone"] .capsule[data-view="meeting-check-in"] > *,
+.capsule-stack[data-closing="with-sheet"] .capsule[data-view="meeting-check-in"] > * {
+  animation: words-out 100ms ease-in forwards;
+}
+
+/* Reduce Motion: the line steps down in tenths instead of gliding. */
+@media (prefers-reduced-motion: reduce) {
+  .time-left-run {
+    animation-timing-function: steps(10, end);
+  }
+}
+
+@media (prefers-contrast: more) {
+  .offer-about,
+  .offer-facts {
+    color: #3f3d46;
+  }
+}
+
+/* Forced colours repaint every surface: each key gets a real edge, and the dot and the line keep
+   their colour so recording and the running minute still read. */
+@media (forced-colors: active) {
+  .offer-link {
+    border: 1px solid ButtonText;
+  }
+  .rec-dot,
+  .check-in-dot,
+  .time-left-run {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

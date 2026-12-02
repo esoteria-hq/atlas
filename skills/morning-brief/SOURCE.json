@@ -1,0 +1,35 @@
+{
+  "name": "morning-brief",
+  "adaptation": "Atlas's own skill, with marketplace template skills merged in as sections, rewritten in Grok Bot's skill style (harness v2 ticket 26); CHANGES.md lists what was kept, added and dropped.",
+  "licence": "Atlas's text is Atlas's own. The merged template text is a proprietary capture with no licence grant, copied by the developer's decision (.scratch/template-skills/spec.md).",
+  "sources": [
+    {
+      "product": "Atlas",
+      "path": "skills/morning-brief/SKILL.md",
+      "revision": "1915a1332",
+      "blob": "bba0405e4ebb9d6a4e3ff14fc179511febbd6a3f"
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "wtd",
+      "share_id": "Q3VCc_x0Y8lWd4m-rung2",
+      "creator": "Jenna Nanpei",
+      "skill": "Outstanding asks review",
+      "category": "Marketing",
+      "appearances": [
+        "wtd"
+      ],
+      "path": ".scratch/template-skills/capture/templates/wtd.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "dee89c964e4f24bdc1ec337cd910fd8c6b656b51541294f3b46fd312e7e967d4"
+      },
+      "merged": true
+    }
+  ]
+}

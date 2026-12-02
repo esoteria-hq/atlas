@@ -1,0 +1,28 @@
+{
+  "name": "monday-board-diagnosis",
+  "adaptation": "Grok Bot's monday.com plugin skill board-diagnosis (plugin 21010834-monday-crm), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (monday.com (mondaycom/mcp)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "21010834-monday-crm",
+      "skill": "board-diagnosis",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "21010834-monday-crm/skills/board-diagnosis/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/mondaycom/mcp/tree/1547999db24d5e80a3ab348b443453558cc8f517/plugins/monday-crm/skills/board-diagnosis",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "examples/01-csm-audit.md"
+      ],
+      "sha256": {
+        "SKILL.md": "eade2945775b94f21834a7fa9254810df7fc5e119c19d7d79b292b662934b599",
+        "examples/01-csm-audit.md": "74378f37fcfcc4eb1db3a4ba84f00e2a3889f18dc7cbda9b5e562aa964a16d97"
+      }
+    }
+  ]
+}

@@ -1,0 +1,319 @@
+"""Scripted fake of the user's own `codex app-server`, standing in for the program a chat on their
+ChatGPT subscription starts (`atlas.harness.codex_app_server.use_server`).
+
+Each Codex the runner starts plays the next scripted turn as the real one does (seen with Codex
+0.172.0 on 2026-11-29): `initialize` answered with its user agent, `account/read` with the
+sign-in, `thread/start` with the thread and its model, and on `turn/start` each step's words as a
+completed agent message, then each call to one of Atlas's tools as an `item/tool/call` request
+it waits on before it goes on, and `turn/completed` last. A Codex the runner interrupts or ends
+mid-turn plays no more of it.
+
+    fake.turn(
+        Step("Looking.", Call("SearchRolodex", {"words": "Dana"})),
+        Step(Call("SendToUser", {"content": "Dana is at Acme.", "end_turn": True})),
+    )
+
+`Ask` has Codex ask Atlas something of its own (an approval to run a command); `Own` starts a tool
+of Codex's own without asking. A turn can be routed to the run it is for (`when`). A thread offered
+no tools is a call beside a run (a title, a review): `fake.answer` scripts its words, None failing
+it, and `fake.fallback` answers every call it matches. `fake.started` records each Codex: how it
+was started, what Atlas asked of it and what it answered; `fake.runs` and `fake.calls` are those
+that started a thread with tools and with none."""
+
+import asyncio
+import itertools
+import json
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from atlas.harness.auto_review import INSTRUCTIONS as AUTO_REVIEW
+from tests.fakes.holds import Hold
+
+MODEL = "gpt-6.2-sol"
+VERSION = "0.172.0"
+_ids = itertools.count(1)
+
+type Json = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Call:
+    """A call to one of the tools the runner offered, by Atlas's name, and its arguments."""
+
+    tool: str
+    arguments: Json = field(default_factory=dict[str, Any])
+    id: str | None = None
+    namespace: str | None = None
+
+
+@dataclass(frozen=True)
+class Ask:
+    """Codex asks Atlas for something of its own (`item/commandExecution/requestApproval`)."""
+
+    method: str
+    params: Json = field(default_factory=dict[str, Any])
+
+
+@dataclass(frozen=True)
+class Own:
+    """A tool of Codex's own starts without asking (`commandExecution`)."""
+
+    kind: str
+
+
+@dataclass(frozen=True)
+class Step:
+    """One model call of the turn: its words and what it does, in order; a Hold keeps Codex
+    thinking there until the test releases it."""
+
+    parts: tuple[str | Call | Ask | Own | Hold, ...]
+
+    def __init__(self, *parts: str | Call | Ask | Own | Hold) -> None:
+        object.__setattr__(self, "parts", parts)
+
+
+@dataclass
+class Started:
+    """One Codex the runner started."""
+
+    argv: list[str]
+    env: dict[str, str]
+    cwd: Path
+    # The model entry it was told to read, as it read it at the start.
+    models: Json | None = None
+    initialize: Json | None = None
+    thread: Json | None = None
+    # The turn's first message, as Codex read it, and the schema its answer was held to.
+    prompt: str = ""
+    output_schema: Json | None = None
+    # What Atlas answered each call, by call id, and each request of Codex's own, by method.
+    answers: dict[str, Json] = field(default_factory=dict[str, Json])
+    asked: dict[str, Json] = field(default_factory=dict[str, Json])
+    interrupted: bool = False
+    closed: bool = False
+    played: int = 0
+
+    @property
+    def instructions(self) -> str:
+        return str((self.thread or {}).get("baseInstructions") or "")
+
+    @property
+    def tools(self) -> list[str]:
+        offered: list[Json] = (self.thread or {}).get("dynamicTools") or []
+        return [str(tool["name"]) for tool in offered]
+
+
+type Matcher = Callable[[Started], bool]
+
+
+def reviewing(call: Started) -> bool:
+    """Auto Review checking an action: the only call sent its instructions."""
+    return call.instructions == AUTO_REVIEW
+
+
+def codex_program(folder: Path) -> Path:
+    """A `codex` program in `folder`, as the user's own Codex install leaves one."""
+    folder.mkdir(parents=True, exist_ok=True)
+    program = folder / "codex"
+    program.write_text("#!/bin/sh\n", encoding="utf-8")
+    program.chmod(0o755)
+    return program
+
+
+@dataclass
+class FakeCodex:
+    turns: list[tuple[Matcher | None, tuple[Step, ...]]] = field(
+        default_factory=list[tuple[Matcher | None, tuple[Step, ...]]]
+    )
+    answers: deque[tuple[Matcher | None, str | None]] = field(
+        default_factory=deque[tuple[Matcher | None, str | None]]
+    )
+    fallbacks: list[tuple[Matcher, str]] = field(default_factory=list[tuple[Matcher, str]])
+    started: list[Started] = field(default_factory=list[Started])
+    # Who it is signed in as: a ChatGPT plan, an API key ("apiKey") or nobody (None).
+    account: str | None = "chatgpt"
+    plan: str = "pro"
+    version: str = VERSION
+
+    def turn(self, *steps: Step, when: Matcher | None = None) -> None:
+        """Script a run's turn: the next run's, or the first one `when` matches."""
+        self.turns.append((when, steps))
+
+    def answer(self, words: str | None, *, when: Matcher | None = None) -> None:
+        """Script the answer of the next call beside a run, or of the first one `when` matches;
+        None fails it, as a turn Codex couldn't finish."""
+        self.answers.append((when, words))
+
+    def fallback(self, words: str, *, when: Matcher) -> None:
+        """Answer every call beside a run `when` matches that no scripted answer took."""
+        self.fallbacks.append((when, words))
+
+    @property
+    def runs(self) -> list[Started]:
+        return [started for started in self.started if started.thread and started.tools]
+
+    @property
+    def calls(self) -> list[Started]:
+        return [started for started in self.started if started.thread and not started.tools]
+
+    def taken(self, started: Started) -> tuple[Step, ...]:
+        """The turn `started`, sent its first message, plays."""
+        routed = [i for i, (when, _) in enumerate(self.turns) if when and when(started)]
+        unrouted = [i for i, (when, _) in enumerate(self.turns) if when is None]
+        chosen = (routed or unrouted)[:1]
+        assert chosen, f"a Codex turn started with no turn scripted for it: {started.prompt}"
+        return self.turns.pop(chosen[0])[1]
+
+    def answered(self, call: Started) -> str | None:
+        """The words that answer `call`, None when it fails: scripted to, or nothing answers it."""
+        for index, (when, words) in enumerate(self.answers):
+            if when is None or when(call):
+                del self.answers[index]
+                return words
+        return next((words for when, words in self.fallbacks if when(call)), None)
+
+    async def start(self, argv: list[str], env: dict[str, str], cwd: Path) -> "_Server":
+        started = _started(argv, env, cwd)
+        self.started.append(started)
+        return _Server(self, started)
+
+
+class _Server:
+    def __init__(self, fake: FakeCodex, started: Started) -> None:
+        self._fake = fake
+        self._started = started
+        self._out: asyncio.Queue[Json | None] = asyncio.Queue()
+        self._waiting: dict[object, asyncio.Future[Json]] = {}
+        self._play: asyncio.Task[None] | None = None
+
+    async def send(self, message: Json) -> None:
+        assert not self._started.closed, "nothing is sent to a Codex that has ended"
+        if "method" not in message:
+            answered = self._waiting.pop(message.get("id"), None)
+            assert answered is not None, f"an answer to nothing Codex asked: {message}"
+            answered.set_result(message)
+            return
+        method, asked = message["method"], message.get("id")
+        params: Json = message.get("params") or {}
+        match method:
+            case "initialize":
+                self._started.initialize = params
+                self._reply(asked, {"userAgent": f"atlas/{self._fake.version} (Linux; x86_64)"})
+            case "initialized":
+                pass
+            case "account/read":
+                self._reply(asked, {"account": self._account(), "requiresOpenaiAuth": True})
+            case "thread/start":
+                self._started.thread = params
+                self._reply(asked, {"thread": {"id": "thread-1"}, "model": MODEL})
+            case "turn/start":
+                self._started.prompt = params["input"][0]["text"]
+                self._started.output_schema = params.get("outputSchema")
+                self._reply(asked, {"turn": {"id": "turn-1", "status": "inProgress"}})
+                if self._started.tools:
+                    steps = self._fake.taken(self._started)
+                    self._play = asyncio.get_running_loop().create_task(self._turn(steps))
+                else:
+                    self._answer(self._fake.answered(self._started))
+            case "turn/interrupt":
+                self._started.interrupted = True
+                self._reply(asked, {})
+            case _:
+                raise AssertionError(f"the fake Codex wasn't scripted for {method}")
+
+    async def receive(self) -> Json | None:
+        return await self._out.get()
+
+    async def close(self) -> None:
+        self._started.closed = True
+        if self._play is not None:
+            self._play.cancel()
+        for waiting in self._waiting.values():
+            waiting.cancel()
+
+    def _account(self) -> Json | None:
+        match self._fake.account:
+            case None:
+                return None
+            case "chatgpt":
+                return {"type": "chatgpt", "planType": self._fake.plan, "email": None}
+            case other:
+                return {"type": other}
+
+    def _reply(self, asked: object, result: Json) -> None:
+        self._out.put_nowait({"jsonrpc": "2.0", "id": asked, "result": result})
+
+    def _tell(self, method: str, params: Json) -> None:
+        self._out.put_nowait({"jsonrpc": "2.0", "method": method, "params": params})
+
+    async def _ask(self, method: str, params: Json) -> Json:
+        asked = f"codex-{next(_ids)}"
+        answer = asyncio.get_running_loop().create_future()
+        self._waiting[asked] = answer
+        self._out.put_nowait({"jsonrpc": "2.0", "id": asked, "method": method, "params": params})
+        return await answer
+
+    def _answer(self, words: str | None) -> None:
+        """A call's one turn: its words, or a failed turn when there are none."""
+        ids = {"threadId": "thread-1", "turnId": "turn-1"}
+        turn: Json = {"id": "turn-1", "status": "completed", "error": None, "items": []}
+        if words is None:
+            turn = {**turn, "status": "failed", "error": {"message": "stream disconnected"}}
+        else:
+            item = {"type": "agentMessage", "id": f"msg_{next(_ids)}", "text": words}
+            self._tell("item/completed", {**ids, "item": item})
+            usage = {"inputTokens": 400, "cachedInputTokens": 0, "outputTokens": 12}
+            self._tell("thread/tokenUsage/updated", {**ids, "tokenUsage": {"last": usage}})
+        self._tell("turn/completed", {"threadId": "thread-1", "turn": turn})
+
+    async def _turn(self, steps: tuple[Step, ...]) -> None:
+        ids = {"threadId": "thread-1", "turnId": "turn-1"}
+        for step in steps:
+            if self._started.interrupted:
+                return
+            for part in step.parts:
+                match part:
+                    case Hold():
+                        await part.reach()
+                    case str():
+                        item = {"type": "agentMessage", "id": f"msg_{next(_ids)}", "text": part}
+                        self._tell("item/completed", {**ids, "item": item})
+                    case Call():
+                        await self._call(part, ids)
+                    case Ask():
+                        self._started.asked[part.method] = await self._ask(part.method, part.params)
+                    case Own():
+                        item = {"type": part.kind, "id": f"item_{next(_ids)}"}
+                        self._tell("item/started", {**ids, "item": item})
+            usage = {"inputTokens": 1200, "cachedInputTokens": 300, "outputTokens": 40}
+            self._tell("thread/tokenUsage/updated", {**ids, "tokenUsage": {"last": usage}})
+            self._started.played += 1
+        turn: Json = {"id": "turn-1", "status": "completed", "error": None, "items": []}
+        self._tell("turn/completed", {"threadId": "thread-1", "turn": turn})
+
+    async def _call(self, call: Call, ids: Json) -> None:
+        call_id = call.id or f"call_{next(_ids)}"
+        item = {"type": "dynamicToolCall", "id": call_id, "tool": call.tool}
+        self._tell("item/started", {**ids, "item": item})
+        params = {**ids, "callId": call_id, "tool": call.tool, "arguments": call.arguments}
+        answer = await self._ask("item/tool/call", {**params, "namespace": call.namespace})
+        self._started.answers[call_id] = answer.get("result") or answer
+
+
+def _started(argv: list[str], env: dict[str, str], cwd: Path) -> Started:
+    """A Codex started as `argv`, with the model entry it was told to read as it was then."""
+    assert cwd.is_dir() and not any(cwd.iterdir()), "Codex works in an empty folder"
+    started = Started(argv, env, cwd)
+    models = _setting(argv, "model_catalog_json")
+    if models is not None:
+        started.models = json.loads(Path(json.loads(models)).read_text(encoding="utf-8"))
+    return started
+
+
+def _setting(argv: list[str], name: str) -> str | None:
+    """The value of `-c name=value` in `argv`."""
+    pairs = [argv[at + 1] for at, word in enumerate(argv[:-1]) if word == "-c"]
+    return next((pair.split("=", 1)[1] for pair in pairs if pair.startswith(f"{name}=")), None)

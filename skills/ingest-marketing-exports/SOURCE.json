@@ -1,0 +1,50 @@
+{
+  "name": "ingest-marketing-exports",
+  "adaptation": "Grok Bot's marketplace template Marketing Analyst (marketing-analyst), skill 'ingest-exports', copied as captured with only the edits CHANGES.md lists, and tally's 'Map an export' merged in (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its authors, Josh Kim, Miguel Cruz, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "marketing-analyst",
+      "share_id": "1RbG9yW5MpQ55XcQlJ0aQ",
+      "creator": "Josh Kim",
+      "skill": "ingest-exports",
+      "category": "Marketing",
+      "appearances": [
+        "marketing-analyst"
+      ],
+      "path": ".scratch/template-skills/capture/templates/marketing-analyst.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6fa3d49b9e44ca179cdc06a4e9bfc6c51eacc7ae433ebcc1d63461ca1809a9af"
+      }
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "tally",
+      "share_id": "qBFjPRQ3IbHG69qIFHblE",
+      "creator": "Miguel Cruz",
+      "skill": "Map an export",
+      "category": "Marketing",
+      "appearances": [
+        "tally"
+      ],
+      "path": ".scratch/template-skills/capture/templates/tally.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "44ff8431ffc4fbce378feaad1d34ab7c89313a0b82347a59c0ee0932dd9c1bed"
+      },
+      "merged": true
+    }
+  ]
+}

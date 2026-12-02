@@ -1,0 +1,280 @@
+"""Settings › Model's "Use my ChatGPT subscription": choosing it checks that the user's own Codex is
+installed and signed in with ChatGPT, asking Codex who it is signed in as with no turn, and says
+plainly what is missing when it isn't; the chats then run on Codex; choosing one subscription
+leaves the other, and saving a key or stopping switches them back
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
+
+import base64
+import json
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any, cast
+
+import pytest
+
+from atlas import config
+from atlas.harness import (
+    claude_turns,
+    codex_app_server,
+    codex_program,
+    codex_subscription,
+    own_model,
+)
+from tests.api.keyless_engine import keyless_engine
+from tests.api.rpc import Rpc, RpcError
+from tests.fakes.fake_claude import FakeClaude
+from tests.fakes.fake_codex import Call, FakeCodex, Step
+from tests.fakes.fake_model_providers import FakeProviders
+
+CLAUDE_KEY = "sk-ant-api03-the-users-own-key"
+ON_CODEX = "Dana is at Acme."
+ON_THE_KEY = "This answer came from your own model key."
+
+
+@pytest.fixture(autouse=True)
+def vault_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
+
+
+@pytest.fixture
+def fake_codex(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeCodex]:
+    """The user's own Codex installed on the engine's PATH, played by the fake app-server, and
+    Claude Code beside it; config.yaml chooses no model, so only Settings can."""
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    for name in ("codex", "claude"):
+        program = folder / name
+        program.write_text("#!/bin/sh\n", encoding="utf-8")
+        program.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{folder}:/usr/bin:/bin")
+    fake = FakeCodex()
+    codex_app_server.use_server(fake.start)
+    yield fake
+    codex_app_server.use_server(None)
+
+
+@pytest.fixture
+def fake_claude() -> Iterator[FakeClaude]:
+    fake = FakeClaude()
+    claude_turns.use_client(fake.connect)
+    yield fake
+    claude_turns.use_client(None)
+
+
+@pytest.fixture
+def providers() -> Iterator[FakeProviders]:
+    fake = FakeProviders(keys={CLAUDE_KEY}, fallback=(ON_THE_KEY,))
+    own_model.use_http(fake)
+    yield fake
+    own_model.use_http(None)
+
+
+def _use(rpc: Rpc, **given: str) -> dict[str, Any]:
+    return rpc.call("model_key.use_subscription", {"name": "chatgpt", **given})
+
+
+def _subscription(shown: dict[str, Any]) -> dict[str, Any]:
+    subscription = shown["subscription"]
+    assert isinstance(subscription, dict)
+    return cast(dict[str, Any], subscription)
+
+
+def _chat(rpc: Rpc, fake: FakeCodex) -> str:
+    fake.turn(Step(Call("SendToUser", {"content": ON_CODEX, "end_turn": True})))
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Who is Dana?")
+    return json.dumps([event["payload"] for event in events])
+
+
+def test_choosing_it_with_codex_signed_in_with_chatgpt_runs_the_chats_on_it(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    shown = _use(rpc)
+
+    assert shown["use"] == "chatgpt-subscription"
+    assert _subscription(shown) == {
+        "name": "chatgpt",
+        "since": _subscription(shown)["since"],
+        "token": False,
+        "in_config": False,
+        "note": None,
+    }
+    [check] = fake_codex.started
+    # The check asks who Codex is signed in as and starts no thread, so no turn is spent.
+    assert check.thread is None and check.prompt == "" and check.closed
+    assert rpc.call("model_key.get", {})["use"] == "chatgpt-subscription"
+
+    answered = _chat(rpc, fake_codex)
+
+    assert ON_CODEX in answered
+    assert len(fake_codex.runs) == 1, "the chat ran on Codex"
+
+
+def test_choosing_it_ends_the_wait_for_a_key_at_once(
+    monkeypatch: pytest.MonkeyPatch, fake_codex: FakeCodex
+) -> None:
+    # A first launch's "Use it" on a Self-hosted Atlas with no AI yet: the line saying a key is
+    # needed goes as the plan is chosen, and the chat held for a key goes on on Codex, with no
+    # wait for the model's next try (ESO-619).
+    with keyless_engine(monkeypatch) as rpc:
+        session = rpc.call("session.create")["session_id"]
+        rpc.submit(session, "Who is Dana?")
+        raised = rpc.call("model.health")["problem"]
+        fake_codex.turn(Step(Call("SendToUser", {"content": ON_CODEX, "end_turn": True})))
+
+        _use(rpc)
+
+        problem = rpc.call("model.health")["problem"]
+        later = rpc.events_until_complete(session_id=session)
+
+    assert raised is not None and problem is None
+    assert ON_CODEX in json.dumps([event["payload"] for event in later])
+
+
+def test_with_no_codex_installed_the_words_say_install_it(
+    rpc: Rpc, fake_codex: FakeCodex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    monkeypatch.setattr(
+        codex_subscription,
+        "INSTALL_PLACES",
+        tuple(place for place in codex_subscription.INSTALL_PLACES if place.startswith("~")),
+    )
+
+    with pytest.raises(RpcError, match="can't find Codex on this computer. Install Codex"):
+        _use(rpc)
+
+    assert fake_codex.started == []
+    assert rpc.call("model_key.get", {})["use"] == "atlas-key"
+
+
+def test_signed_out_the_words_say_run_codex_login_once(rpc: Rpc, fake_codex: FakeCodex) -> None:
+    fake_codex.account = None
+
+    with pytest.raises(RpcError, match="Run `codex login` once") as refused:
+        _use(rpc)
+
+    assert refused.value.message == codex_subscription.SIGN_IN_WORDS["not-signed-in"]
+    assert rpc.call("model_key.get", {})["subscription"] is None
+
+
+def test_codex_signed_in_with_an_api_key_isnt_a_chatgpt_plan(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    fake_codex.account = "apiKey"
+
+    with pytest.raises(RpcError, match="signed in with an API key, not a ChatGPT plan"):
+        _use(rpc)
+
+    assert rpc.call("model_key.get", {})["subscription"] is None
+
+
+def test_codex_that_ends_before_it_answers_couldnt_be_reached(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    class Ended:
+        async def send(self, message: dict[str, Any]) -> None:
+            pass
+
+        async def receive(self) -> None:
+            return None
+
+        async def close(self) -> None:
+            pass
+
+    async def ends(_argv: list[str], _env: dict[str, str], _cwd: Path) -> Ended:
+        return Ended()
+
+    codex_app_server.use_server(ends)
+
+    with pytest.raises(RpcError, match="couldn't reach Codex") as refused:
+        _use(rpc)
+
+    assert refused.value.code != -32602, "unreached isn't the user's to fix: try again"
+    assert rpc.call("model_key.get", {})["subscription"] is None
+
+
+def test_another_codex_version_is_named_plainly_and_still_chosen(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    fake_codex.version = "0.180.1"
+
+    _use(rpc)
+
+    note = _subscription(rpc.call("model_key.get", {}))["note"]
+    assert note is not None
+    assert codex_program.KNOWN_GOOD in note and "0.180.1" in note
+
+
+def test_chatgpt_takes_no_pasted_token(rpc: Rpc, fake_codex: FakeCodex) -> None:
+    with pytest.raises(RpcError, match="Only a Claude subscription takes a token"):
+        _use(rpc, token="sk-ant-oat01-the-users-own-setup-token-from-claude")
+
+    assert fake_codex.started == []
+
+
+def test_choosing_one_subscription_leaves_the_other(
+    rpc: Rpc, fake_codex: FakeCodex, fake_claude: FakeClaude
+) -> None:
+    fake_claude.answer("OK")
+    assert rpc.call("model_key.use_subscription", {"name": "claude"})["use"] == (
+        "claude-subscription"
+    )
+
+    assert _use(rpc)["use"] == "chatgpt-subscription"
+    answered = _chat(rpc, fake_codex)
+
+    assert ON_CODEX in answered
+    assert fake_claude.sessions == [], "no turn ran on Claude"
+    fake_claude.answer("OK")
+    back = rpc.call("model_key.use_subscription", {"name": "claude"})
+    assert (back["use"], _subscription(back)["name"]) == ("claude-subscription", "claude")
+
+
+def test_saving_a_key_switches_the_chats_back_to_it(
+    rpc: Rpc, fake_codex: FakeCodex, providers: FakeProviders
+) -> None:
+    _use(rpc)
+
+    saved = rpc.call(
+        "model_key.save",
+        {"provider": "anthropic", "model": "claude-sonnet-5-5", "key": CLAUDE_KEY},
+    )
+
+    assert saved["use"] == "own-key" and saved["subscription"] is None
+    session = rpc.call("session.create")["session_id"]
+    answered = json.dumps([event["payload"] for event in rpc.submit(session, "Who is Dana?")])
+    assert ON_THE_KEY in answered
+    assert fake_codex.runs == [], "only the sign-in check ran on Codex"
+
+
+def test_stopping_it_goes_back_to_the_key_saved_before(
+    rpc: Rpc, fake_codex: FakeCodex, providers: FakeProviders
+) -> None:
+    rpc.call(
+        "model_key.save",
+        {"provider": "anthropic", "model": "claude-sonnet-5-5", "key": CLAUDE_KEY},
+    )
+    assert _use(rpc)["use"] == "chatgpt-subscription", "a saved key stays for other work"
+
+    left = rpc.call("model_key.leave_subscription", {})
+
+    assert left["use"] == "own-key" and left["subscription"] is None
+
+
+def test_chosen_in_config_yaml_settings_shows_it_and_cant_stop_it(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    config.save_line("model", "chatgpt-subscription")
+
+    shown = rpc.call("model_key.get", {})
+
+    assert shown["use"] == "chatgpt-subscription"
+    assert shown["subscription"] == {
+        "name": "chatgpt",
+        "since": None,
+        "token": False,
+        "in_config": True,
+        "note": None,
+    }

@@ -1,0 +1,83 @@
+// A card's live look at a cloud computer, 16:10 and view-only: the Screen's own view mirrored
+// while it draws that computer (`screen.$drawing`), else a stream of its own. Clicking it takes
+// over, and on hover it says so; while the user is in control it says that instead.
+import { useStore } from "@nanostores/react";
+import { useEffect, useRef } from "react";
+import { useEngine } from "../../api/engine-context";
+import { useScreenStore } from "../../store/screen";
+import { useScreenStream } from "./screen-stream";
+
+const PILL =
+  "pointer-events-none rounded-full bg-black/85 px-3 py-1.5 text-meta font-bold text-white";
+
+export function ScreenPreview({
+  sessionId,
+  taskId = null,
+  inControl,
+  onTakeOver,
+}: {
+  sessionId: string | null;
+  taskId?: string | null;
+  inControl: boolean;
+  onTakeOver: () => void;
+}) {
+  const engine = useEngine();
+  const screen = useScreenStore();
+  const drawing = useStore(screen.$drawing);
+  const mirrored = drawing !== null && drawing.sessionId === sessionId;
+  const target = useRef<HTMLDivElement>(null);
+  useScreenStream(engine, screen, { sessionId, taskId }, target, !mirrored, { shared: false });
+  return (
+    <div className="group relative aspect-[16/10] w-full overflow-hidden rounded-inset bg-[#15141a]">
+      {mirrored ? (
+        <Mirror canvas={drawing.canvas} />
+      ) : (
+        <div ref={target} className="absolute inset-0" />
+      )}
+      {inControl ? (
+        <span className="absolute inset-0 grid place-items-center">
+          <span className={PILL}>You&apos;re in control</span>
+        </span>
+      ) : (
+        <button
+          type="button"
+          aria-label="Take over the cloud computer"
+          onClick={onTakeOver}
+          className="absolute inset-0 grid cursor-pointer place-items-center outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--color-ink)]"
+        >
+          <span
+            aria-hidden="true"
+            className={`${PILL} opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100`}
+          >
+            Take over
+          </span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The Screen's own canvas, played as a video: no second stream. */
+function Mirror({ canvas }: { canvas: HTMLCanvasElement | null }) {
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const shown = video.current;
+    if (!shown || !canvas || typeof canvas.captureStream !== "function") return;
+    const frames = canvas.captureStream();
+    shown.srcObject = frames;
+    return () => {
+      for (const track of frames.getTracks()) track.stop();
+      shown.srcObject = null;
+    };
+  }, [canvas]);
+  return (
+    <video
+      ref={video}
+      autoPlay
+      muted
+      playsInline
+      aria-hidden="true"
+      className="absolute inset-0 size-full object-contain"
+    />
+  );
+}

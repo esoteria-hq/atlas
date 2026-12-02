@@ -1,0 +1,188 @@
+#!/usr/bin/env bash
+# Run a verify-atlas driver command in this checkout's own Linux container, off the Mac's screen:
+#
+#   infra/verify-linux/verify up --fixture productivity      any command of atlas-verify.mjs
+#   infra/verify-linux/verify down                            end the run and remove the container
+#   infra/verify-linux/verify exec [--run <id>] <command>…    run a command in the container, with
+#                                                             ATLAS_HOME the profile of the run
+#                                                             given, or a path names, or the latest
+#   infra/verify-linux/verify publish <evidence file>…        upload pictures and videos for a PR,
+#                                                             on the Mac (verify-atlas, Evidence)
+#   infra/verify-linux/verify prune                           remove containers nobody uses
+#   infra/verify-linux/verify stop                            remove this checkout's container at
+#                                                             once, its run's processes with it
+#                                                             (the older name; `down` ends a run)
+#
+# Each checkout gets its own container, so verifiers in separate worktrees run side by side.
+# Packages install once per lockfile into shared volumes. The container's .verify, each run's
+# profile in it, is on its own disk (SQLite loses writes on the folder Docker shares with the Mac);
+# a run's evidence and logs land in the Mac's .verify/linux/<run>/. Paths are translated both ways,
+# so the paths printed here work on the Mac. No model key goes in: only the scripted fixtures run.
+#
+# A container goes once nobody uses it: `down` removes it, it stops itself after
+# ATLAS_VERIFY_IDLE_MINUTES (60) minutes with no command, and each `up` removes the ones whose
+# checkout is gone, that stopped, or that went their own limit unused.
+set -euo pipefail
+if [ $# -eq 0 ]; then
+  sed -n '2,/^set -euo/{/^#/s/^# \{0,1\}//p;}' "$0" >&2
+  exit 2
+fi
+cd "$(dirname "$0")/../.."
+root=$PWD
+idle=${ATLAS_VERIFY_IDLE_MINUTES:-60}
+hash() { cat "$@" | shasum | cut -c1-12; }
+name="atlas-verify-$(printf '%s' "$root" | shasum | cut -c1-10)"
+running() { [ "$(docker container inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
+
+# A container's minutes since a command last reached it and its own idle limit, as its keeper
+# (keeper.sh) reads them: 0 while a driver command runs (the bracket keeps pgrep from matching this
+# script's own shell), and in a container an older wrapper started, which records no use.
+# shellcheck disable=SC2016 # expanded in the container
+quiet='limit=${ATLAS_VERIFY_IDLE_MINUTES:-60}
+pgrep -f "[a]tlas-verify.mjs" >/dev/null && { echo "0 $limit"; exit; }
+[ -f /tmp/atlas-verify-used ] || { echo "0 $limit"; exit; }
+echo "$(( ($(date +%s) - $(stat -c %Y /tmp/atlas-verify-used)) / 60 )) $limit"'
+
+prune() {
+  local each status checkout why minutes limit
+  for each in $(docker ps -a --filter 'name=^atlas-verify-' --format '{{.Names}}'); do
+    # One read for both: a container whose read fails is skipped, never removed.
+    read -r status checkout < <(docker container inspect -f \
+      '{{.State.Status}} {{range .Mounts}}{{if eq .Destination "/repo"}}{{.Source}}{{end}}{{end}}' \
+      "$each" 2>/dev/null) || continue
+    # Docker Desktop names some by its VM's path to the Mac's folder.
+    checkout=${checkout#/host_mnt}
+    [ -n "$checkout" ] || continue
+    why=
+    case "$status" in
+      # `created` is another `up`'s container, not started yet; paused and restarting are Docker's.
+      exited | dead) why="stopped" ;;
+      running)
+        if [ ! -d "$checkout" ]; then
+          why="its checkout is gone"
+        else
+          read -r minutes limit < <(docker exec "$each" bash -c "$quiet" 2>/dev/null) || continue
+          [ "$minutes" -ge "$limit" ] && why="no command for $minutes minutes"
+        fi ;;
+    esac
+    if [ -n "$why" ]; then
+      docker rm -f "$each" >/dev/null
+      echo "verify: removed $each ($why)" >&2
+    fi
+  done
+}
+
+case "${1-}" in
+  stop)
+    docker rm -f "$name" >/dev/null 2>&1 || true
+    echo "removed $name"
+    exit 0 ;;
+  prune)
+    prune
+    exit 0 ;;
+  publish)
+    # Runs on the Mac, whose GitHub sign-in it uploads with; the evidence is in the Mac's folder.
+    exec node .claude/skills/verify-atlas/atlas-verify.mjs "$@" ;;
+  up)
+    prune ;;
+  down)
+    if ! running "$name"; then
+      echo "verify: no container for this checkout: nothing to stop" >&2
+      exit 0
+    fi ;;
+  *)
+    if ! running "$name"; then
+      echo "verify: this checkout has no container (\`down\` removed it, or it stopped after $idle idle minutes); start a run with \`up\`" >&2
+      exit 1
+    fi ;;
+esac
+
+image="atlas-verify-linux:$(hash infra/verify-linux/Dockerfile infra/verify-linux/apt-packages.txt infra/verify-linux/keeper.sh infra/verify-linux/hand-back.sh)"
+# This checkout's container is replaced when its image is an older one (an older wrapper's has no
+# keeper and shares the profile's folder with the Mac).
+if [ "$1" = up ] && { ! running "$name" ||
+  [ "$(docker container inspect -f '{{.Config.Image}}' "$name")" != "$image" ]; }; then
+  arch=$(docker info --format '{{.Architecture}}')
+  if ! docker image inspect "$image" >/dev/null 2>&1; then
+    echo "verify: building $image (a few minutes, once)" >&2
+    docker build -q -t "$image" infra/verify-linux >/dev/null
+  fi
+  docker rm -f "$name" >/dev/null 2>&1 || true
+  mkdir -p .verify/linux
+  docker run -d --name "$name" --rm --shm-size=1g --init \
+    -v "$root:/repo" \
+    -v /repo/.verify \
+    -v "$root/.verify/linux:/verify-shared" \
+    -v "atlas-verify-node-$arch-$(hash desktop/bun.lock scripts/install-bun.mjs):/repo/desktop/node_modules" \
+    -v "atlas-verify-python-$arch-$(hash uv.lock):/opt/python-env" \
+    -e UV_PROJECT_ENVIRONMENT=/opt/python-env/venv \
+    -e UV_NO_SYNC=1 \
+    -e ATLAS_VERIFY_IDLE_MINUTES="$idle" \
+    -e ATLAS_VERIFY_OWNER="$(id -u):$(id -g)" \
+    "$image" >/dev/null
+fi
+
+# This command counts as use; the Linux packages install once per lockfile, a lock keeping two
+# first runs from installing at once.
+docker exec "$name" bash -c '
+  set -e
+  touch /tmp/atlas-verify-used
+  # The pinned Bun, which installs and runs the desktop'"'"'s packages (checked, fetched only once).
+  node scripts/install-bun.mjs /usr/local/bin >/dev/null
+  if [ ! -f desktop/node_modules/.atlas-verify-installed ]; then
+    exec 9>desktop/node_modules/.install.lock; flock 9
+    if [ ! -f desktop/node_modules/.atlas-verify-installed ]; then
+      echo "verify: installing the desktop packages (once)" >&2
+      bun install --cwd desktop --frozen-lockfile --silent >&2
+      node desktop/node_modules/electron/install.js >&2
+      touch desktop/node_modules/.atlas-verify-installed
+    fi
+  fi
+  # The environment is a folder inside the volume: uv takes only an empty or real one.
+  if [ ! -f /opt/python-env/.atlas-verify-installed ]; then
+    exec 8>/opt/python-env/.install.lock; flock 8
+    if [ ! -f /opt/python-env/.atlas-verify-installed ]; then
+      echo "verify: installing the engine packages (once)" >&2
+      uv sync --locked --quiet >&2
+      touch /opt/python-env/.atlas-verify-installed
+    fi
+  fi
+'
+
+# The Mac's .verify/linux/<run> is the container's .verify/<run>.
+args=()
+for arg in "$@"; do args+=("${arg//.verify\/linux\//.verify/}"); done
+mac_paths() { sed -u 's#\.verify/#.verify/linux/#g'; }
+set +e
+if [ "$1" = exec ]; then
+  # The run is the one given, else the first a path names, else the latest.
+  run=() command=("${args[@]:1}")
+  if [ "${command[0]-}" = --run ]; then
+    run=(-e "ATLAS_VERIFY_RUN=${command[1]-}") command=("${command[@]:2}")
+  else
+    for arg in "${command[@]}"; do
+      if [[ $arg =~ \.verify/([^/]+)/ ]] && [ "${BASH_REMATCH[1]}" != kept ]; then
+        run=(-e "ATLAS_VERIFY_RUN=${BASH_REMATCH[1]}")
+        break
+      fi
+    done
+  fi
+  # shellcheck disable=SC2016 # expanded in the container
+  docker exec ${run[@]+"${run[@]}"} -i "$name" bash -c '
+    run=/repo/.verify/${ATLAS_VERIFY_RUN:-$(cat /repo/.verify/latest)}
+    [ -f "$run/state.json" ] || { echo "verify: no run ${run##*/} in this container" >&2; exit 1; }
+    ATLAS_HOME=$(node -p "require(\"$run/state.json\").home") exec "$@"' exec "${command[@]}" \
+    2> >(mac_paths >&2) | mac_paths
+else
+  docker exec -e ATLAS_VERIFY_SHARED=/verify-shared "$name" \
+    node .claude/skills/verify-atlas/atlas-verify.mjs "${args[@]}" \
+    2> >(mac_paths >&2) | mac_paths
+fi
+status=${PIPESTATUS[0]}
+if [ "$1" = down ]; then
+  # The files the container (root) wrote into the checkout go back to this user first (hand-back.sh).
+  docker exec "$name" atlas-verify-hand-back >/dev/null 2>&1 || true
+  docker rm -f "$name" >/dev/null 2>&1
+  echo "verify: removed $name" >&2
+fi
+exit "$status"

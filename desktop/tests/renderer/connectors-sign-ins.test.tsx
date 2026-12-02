@@ -1,0 +1,282 @@
+// Signing in to a connector from its tile and drawer: each app shows once, a connection says the
+// products the rep allowed, a first Google connection is told the email the user signed in to Atlas
+// with, a second account of the same app is added from Manage, and what a
+// sign-in needs the rep to know (the provider's warning, an admin who must approve first, why a
+// connection stopped) is said in its drawer.
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { SignInProblem } from "../../src/contract/generated";
+import { FakeAccount } from "./fake-bridge";
+import { FakeEngine } from "./fake-engine";
+import { openMainWindow, railTo, statuses, pickKind, shownKind } from "./open-main-window";
+
+async function openConnectors(engine: FakeEngine) {
+  const page = await openMainWindow({ engine });
+  await railTo(page.user, /^Connectors/);
+  await screen.findByRole("heading", { level: 1, name: "Connectors" });
+  return page;
+}
+
+/** Microsoft's answer when the rep's company must approve Atlas before anyone there signs in. */
+const ADMIN_MUST_APPROVE: SignInProblem = {
+  provider: "microsoft",
+  text: "Not connected: your company's IT admin needs to approve Atlas first.",
+  admin_link: "https://login.microsoftonline.com/organizations/v2.0/adminconsent?client_id=x",
+};
+
+const connected = () => screen.getByRole("region", { name: "Connected" });
+const addMore = () => screen.getByRole("region", { name: "Add an app" });
+const tilesIn = (region: HTMLElement) =>
+  within(region)
+    .queryAllByRole("article")
+    .map((tile) => tile.getAttribute("aria-label"));
+const comeBack = () =>
+  act(async () => {
+    fireEvent.focus(window);
+  });
+
+describe("Connectors → signing in", () => {
+  it("shows each app once: one Connect Google, and no list of accounts above the tiles", async () => {
+    await openConnectors(new FakeEngine());
+
+    await shownKind();
+    expect(screen.getAllByRole("button", { name: "Connect Google" })).toHaveLength(1);
+    expect(screen.queryByRole("region", { name: "Connections" })).toBeNull();
+  });
+
+  it("a connected tile says the products the rep allowed on that account", async () => {
+    const engine = new FakeEngine();
+    engine.connect("priya@acme.com", ["Gmail", "Calendar"]);
+    engine.connect("priya@gmail.com", []);
+    await openConnectors(engine);
+
+    const work = within(connected()).getByRole("article", { name: "Google, priya@acme.com" });
+    expect(work.getAttribute("title")).toContain("Gmail · Calendar");
+    const own = within(connected()).getByRole("article", { name: "Google, priya@gmail.com" });
+    expect(own.getAttribute("title")).toContain("No products allowed.");
+  });
+
+  it("Manage adds another account of the same app, which lands as a tile of its own", async () => {
+    const engine = new FakeEngine();
+    engine.connect("priya@acme.com");
+    const { user, openSignIn } = await openConnectors(engine);
+
+    await user.click(within(connected()).getByRole("button", { name: "Manage Google" }));
+    const drawer = screen.getByRole("dialog", { name: "Google" });
+    expect(within(drawer).getByText("Gmail · Calendar · Drive")).toBeInTheDocument();
+    await user.click(within(drawer).getByRole("button", { name: "Add another account" }));
+    expect(drawer).toHaveTextContent("Signing in again as priya@acme.com changes what Atlas");
+    await user.click(within(drawer).getByRole("button", { name: "Connect Google" }));
+
+    await waitFor(() =>
+      expect(openSignIn).toHaveBeenCalledWith(
+        "https://accounts.google.com/o/oauth2/v2/auth?state=1",
+      ),
+    );
+    engine.connect("priya@gmail.com");
+    await comeBack();
+
+    await waitFor(() => expect(statuses()).toContain("Connected as priya@gmail.com."));
+    expect(tilesIn(connected())).toEqual(["Google, priya@acme.com", "Google, priya@gmail.com"]);
+  });
+
+  it("while the rep signs in, the drawer says what Google may warn about", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openConnectors(engine);
+
+    await user.click(await within(addMore()).findByRole("button", { name: "Connect Google" }));
+    const drawer = screen.getByRole("dialog", { name: "Connect Google" });
+    await user.click(within(drawer).getByRole("button", { name: "Connect Google" }));
+
+    expect(await within(drawer).findByText(/Finish signing in in your browser/)).toHaveTextContent(
+      "Google may warn that it hasn't verified Atlas yet: choose Advanced, then Go to Atlas (unsafe).",
+    );
+  });
+
+  it.each([
+    [
+      "the email the user signed in to Atlas with",
+      "dana@whitfield.co",
+      "google",
+      ["dana@whitfield.co"],
+    ],
+    ["no email it can't take", "dana=sales@whitfield.co", "google", []],
+    ["no email from another provider's sign-in", "dana@whitfield.co", "microsoft", []],
+  ] as const)(
+    "a first Google connection tells Google %s",
+    async (_said, email, signedInWith, hints) => {
+      const engine = new FakeEngine();
+      const account = new FakeAccount({
+        email,
+        signed_in_with: signedInWith,
+        devices: [],
+        shared_key: false,
+        mac_app: null,
+      });
+      const { user } = await openMainWindow({ engine, bridge: { account: account.bridge } });
+      await railTo(user, /^Connectors/);
+
+      await user.click(await within(addMore()).findByRole("button", { name: "Connect Google" }));
+      const drawer = screen.getByRole("dialog", { name: "Connect Google" });
+      await user.click(within(drawer).getByRole("button", { name: "Connect Google" }));
+
+      await within(drawer).findByText(/Finish signing in in your browser/);
+      expect(engine.loginHints).toEqual(hints);
+    },
+  );
+
+  it("Slack's drawer says up front what to do when the company's admin must approve it", async () => {
+    const engine = new FakeEngine();
+    const { user, openSignIn } = await openConnectors(engine);
+    await pickKind(user, /^Communication/);
+
+    await user.click(within(addMore()).getByRole("button", { name: "Connect Slack" }));
+    const drawer = screen.getByRole("dialog", { name: "Connect Slack" });
+    expect(drawer).toHaveTextContent(
+      "If your company's Slack asks you to request approval, send the request; once your admin approves, connect Slack again here.",
+    );
+    await user.click(within(drawer).getByRole("button", { name: "Connect Slack" }));
+
+    await waitFor(() =>
+      expect(openSignIn).toHaveBeenCalledWith("https://slack.com/oauth/v2/authorize?state=1"),
+    );
+    expect(drawer).toHaveTextContent(
+      "Pick the workspace at the top of Slack's page, then press Allow.",
+    );
+  });
+
+  it("a sign-in the company's IT must approve stops the wait and says so, with their link to copy", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openConnectors(engine);
+    await user.click(
+      await within(addMore()).findByRole("button", { name: "Connect Microsoft 365" }),
+    );
+    const drawer = screen.getByRole("dialog", { name: "Connect Microsoft 365" });
+    await user.click(within(drawer).getByRole("button", { name: "Connect Microsoft 365" }));
+    await within(drawer).findByText(/Finish signing in in your browser/);
+
+    engine.signInProblem = ADMIN_MUST_APPROVE;
+    await comeBack();
+
+    const note = await within(drawer).findByRole("alert");
+    expect(note).toHaveTextContent("your company's IT admin needs to approve Atlas first");
+    expect(within(note).getByLabelText("Link for your IT admin")).toHaveTextContent(
+      ADMIN_MUST_APPROVE.admin_link ?? "",
+    );
+    await user.click(within(note).getByRole("button", { name: "Copy link" }));
+    expect(await navigator.clipboard.readText()).toBe(ADMIN_MUST_APPROVE.admin_link);
+    expect(within(note).getByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(within(drawer).queryByText(/Finish signing in in your browser/)).toBeNull();
+    expect(
+      within(drawer).getByRole("button", { name: "Connect Microsoft 365" }),
+    ).toBeInTheDocument();
+  });
+
+  it("the last sign-in that didn't connect is said on its tile and in its drawer until the next one", async () => {
+    const engine = new FakeEngine();
+    engine.signInProblem = ADMIN_MUST_APPROVE;
+    const { user } = await openConnectors(engine);
+
+    const tile = await within(addMore()).findByRole("article", { name: "Microsoft 365" });
+    expect(tile).toHaveTextContent("your company's IT admin needs to approve Atlas first");
+    expect(within(addMore()).getByRole("article", { name: "Google" })).not.toHaveTextContent(
+      "IT admin",
+    );
+    await user.click(within(tile).getByRole("button", { name: "Connect Microsoft 365" }));
+    const drawer = screen.getByRole("dialog", { name: "Connect Microsoft 365" });
+    expect(within(drawer).getByLabelText("Link for your IT admin")).toBeInTheDocument();
+
+    await user.click(within(drawer).getByRole("button", { name: "Connect Microsoft 365" }));
+
+    await waitFor(() => expect(within(drawer).queryByRole("alert")).toBeNull());
+  });
+
+  it("a second Microsoft account the company's IT must approve is said in Manage", async () => {
+    const engine = new FakeEngine();
+    engine.connectMicrosoft("priya@acme.com");
+    engine.signInProblem = ADMIN_MUST_APPROVE;
+    const { user } = await openConnectors(engine);
+
+    await user.click(within(connected()).getByRole("button", { name: "Manage Microsoft 365" }));
+
+    const drawer = screen.getByRole("dialog", { name: "Microsoft 365" });
+    expect(within(drawer).getByRole("alert")).toHaveTextContent(ADMIN_MUST_APPROVE.text);
+    expect(within(drawer).getByLabelText("Link for your IT admin")).toBeInTheDocument();
+  });
+
+  it("a connection that needs reconnecting says why in its drawer", async () => {
+    const engine = new FakeEngine();
+    engine.connect("priya@acme.com");
+    engine.signedOut("priya@acme.com", "Google no longer accepts Atlas's sign-in.");
+    const { user } = await openConnectors(engine);
+
+    await user.click(
+      within(screen.getByRole("region", { name: "Google stopped working" })).getByRole("button", {
+        name: "Reconnect Google",
+      }),
+    );
+
+    expect(screen.getByRole("dialog", { name: "Reconnect Google" })).toHaveTextContent(
+      "Needs reconnecting: Google no longer accepts Atlas's sign-in.",
+    );
+  });
+
+  it("Slack's Manage names the workspace, its address, and the rep there", async () => {
+    const engine = new FakeEngine();
+    engine.connectSlack("priya@acme.com", "Priya", { name: "Acme", address: "acme.slack.com" });
+    const { user } = await openConnectors(engine);
+
+    await user.click(within(connected()).getByRole("button", { name: "Manage Slack" }));
+
+    const drawer = screen.getByRole("dialog", { name: "Slack" });
+    expect(within(drawer).getByText("Acme, acme.slack.com")).toBeInTheDocument();
+    expect(within(drawer).getByText("Priya · priya@acme.com")).toBeInTheDocument();
+  });
+
+  it("a CRM's Manage names its account and the rep there", async () => {
+    const engine = new FakeEngine();
+    engine.connectCrm("hubspot", "maya@northwind.io", "Maya Chen", { name: "northwind.io" });
+    const { user } = await openConnectors(engine);
+
+    await user.click(within(connected()).getByRole("button", { name: "Manage HubSpot" }));
+
+    const drawer = screen.getByRole("dialog", { name: "HubSpot" });
+    expect(within(drawer).getByText("CRM account")).toBeInTheDocument();
+    expect(within(drawer).getByText("northwind.io")).toBeInTheDocument();
+    expect(within(drawer).getByText("Maya Chen · maya@northwind.io")).toBeInTheDocument();
+  });
+
+  it("Connect Salesforce opens Salesforce's login page in the browser", async () => {
+    const engine = new FakeEngine();
+    engine.providers = [...engine.providers, "salesforce"];
+    const { user, openSignIn } = await openConnectors(engine);
+    await pickKind(user, /^Sales/);
+    await user.click(within(addMore()).getByRole("button", { name: "Connect Salesforce" }));
+
+    await user.click(screen.getByRole("button", { name: "Connect Salesforce" }));
+
+    await waitFor(() =>
+      expect(openSignIn).toHaveBeenCalledWith(
+        "https://login.salesforce.com/services/oauth2/authorize?state=1",
+      ),
+    );
+    expect(document.body).toHaveTextContent(
+      "Log in to your company's Salesforce, then press Allow.",
+    );
+  });
+
+  it("a sign-in Atlas couldn't start says why", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openConnectors(engine);
+    await user.click(await within(addMore()).findByRole("button", { name: "Connect Google" }));
+    engine.providers = [];
+
+    await user.click(screen.getByRole("button", { name: "Connect Google" }));
+
+    await waitFor(() =>
+      expect(statuses()).toContain(
+        "Atlas couldn't start connecting. Google isn't set up on this Atlas server yet.",
+      ),
+    );
+  });
+});

@@ -1,0 +1,22 @@
+[Unit]
+Description=Atlas's cloud computer: Chrome, and the service the rep's profile drives
+After=network-online.target cloud-computer-terminal.service cloud-computer-desktop.service cloud-computer-control.service
+Wants=network-online.target cloud-computer-desktop.service cloud-computer-control.service
+Requires=cloud-computer-release.service
+
+[Service]
+User=cc-browser
+Group=cc-browser
+SupplementaryGroups=cc-shared
+UMask=0007
+Environment=HOME=/var/lib/cc-browser
+# Chrome draws on the screen, which the rep watches and takes over on the Screen.
+Environment=DISPLAY=:1 XAUTHORITY=/run/cloud-computer-screen/Xauthority
+ExecStartPre=+/opt/cloud-computer/infra/verify-hibernation.sh
+ExecStartPre=+/opt/cloud-computer/current/.venv/bin/python -m cloud_computer.guard_start
+ExecStart=/opt/cloud-computer/current/.venv/bin/cloud-computer serve --data-dir /data --key-hash-file /etc/cloud-computer/key.sha256 --host 0.0.0.0 --port 8790 --browser-limit auto --terminal-socket /run/cloud-computer-terminal/terminal.sock --screen-socket /run/cloud-computer-screen/screen.sock --release-file /opt/cloud-computer/current/RELEASE --web-bot-auth-file /etc/cloud-computer/web-bot-auth.json
+Restart=always
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

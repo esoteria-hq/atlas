@@ -1,0 +1,81 @@
+// What the capsule's window sends main (its mic, its keys and buttons), passed to Dictate, Compose
+// and the meeting it shows; a notice's key carried out.
+import { shell } from "electron";
+import type { CapsuleAction, MicEvent, NoticeAct } from "../preload/bridge";
+import type { CapsuleWindow } from "./capsule";
+import type { CapsuleFront } from "./capsule-front";
+import type { Compose } from "./compose";
+import type { Dictate } from "./dictate";
+import { micSettingsUrl, soundSettingsUrl, typingSettingsUrl } from "./grants";
+import { answer } from "./answer";
+import { capsuleEdge } from "../preload/edges/capsule";
+import type { MeetingController } from "./meetings/controller";
+import { showMainPage, showMainWindow } from "./windows";
+
+export function bindCapsule(
+  capsule: CapsuleWindow,
+  dictate: Dictate,
+  compose: Compose,
+  meetings: MeetingController,
+  front: CapsuleFront | null,
+): void {
+  answer(capsuleEdge, {
+    sendMic: (event, mic: MicEvent) => {
+      if (!capsule.owns(event.sender)) return;
+      dictate.controller.micEvent(mic);
+      compose.controller.micEvent(mic);
+    },
+    act: (event, action: CapsuleAction) => {
+      if (!capsule.owns(event.sender)) return;
+      front?.heard(action);
+      if (action.kind === "ready") capsule.rendererReady();
+      else if (action.kind === "height") capsule.fitHeight(action.height, action.solid);
+      else if (action.kind === "glass") capsule.glass(action.over);
+      else if (action.kind === "painted") capsule.painted(action.view);
+      else if (action.kind === "reading") compose.controller.readingPressed(action.held);
+      else if (action.kind === "notice-act") {
+        const act = capsule.takeNoticeAct();
+        if (act) carryOutNoticeAct(act);
+      } else if (action.kind === "retry-dictation") dictate.controller.retryPressed();
+      else if (action.kind === "close") {
+        if (dictate.controller.recovering) dictate.controller.closePressed();
+        else compose.controller.closePressed();
+      } else if (action.kind === "copy") {
+        if (dictate.controller.recovering) dictate.controller.copyPressed(action.text);
+        else compose.controller.copyPressed(action.text);
+      } else if (action.kind === "meeting-answer")
+        void meetings.answer(action.yes).catch(() => undefined);
+      else if (action.kind === "meeting-stop")
+        meetings
+          .stop()
+          .catch((error: unknown) =>
+            console.error(
+              `[meetings] Stop failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
+            ),
+          );
+      else if (action.kind === "meeting-keep") meetings.keep();
+      else if (action.kind === "meeting-brief") meetings.openBrief();
+      else if (action.kind === "answers") compose.controller.answered(action.answers);
+      else if (action.kind === "decide")
+        compose.controller.decidePressed(action.card, action.decision);
+      else if (action.kind === "open-approvals")
+        compose.controller.openApprovalsPressed(action.card);
+      else if (action.kind === "seen-act") compose.controller.seenActPressed();
+      else if (action.kind === "connect") compose.controller.connectPressed();
+      else if (action.kind === "open-in-atlas") compose.controller.doorPressed();
+      else if (action.kind === "send") compose.controller.sendPressed();
+    },
+  });
+}
+
+/** A notice's key, pressed (FIX-SPEC-PILL P8): the System Settings page that fixes it, or Atlas's
+ * window (on the card that needs a click). */
+function carryOutNoticeAct(act: NoticeAct): void {
+  if (act.does === "mic-settings") void shell.openExternal(micSettingsUrl(process.platform));
+  else if (act.does === "sound-settings")
+    void shell.openExternal(soundSettingsUrl(process.platform));
+  else if (act.does === "typing-settings") void shell.openExternal(typingSettingsUrl());
+  else if (act.does === "open-card" && act.card)
+    showMainPage({ section: "approvals", card: act.card });
+  else showMainWindow();
+}

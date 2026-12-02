@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Sign in to Acme</title></head>
+<body>
+  <form id="login">
+    <label>Password <input type="password" id="password" name="password"></label>
+    <button type="submit">Sign in</button>
+  </form>
+  <iframe id="widget" title="Chat"></iframe>
+  <script>
+    // A chat widget from another site that takes the focus back whenever it loses it. The title
+    // says the widget is open, then whether the password landed and whether the widget got any
+    // text, never the text.
+    const password = document.getElementById("password");
+    let widget = "widget empty";
+    const check = () => {
+      document.title = [
+        password.value === "correct-horse-battery-9" ? "password right" : "password wrong",
+        widget,
+      ].join(", ");
+    };
+    password.addEventListener("input", check);
+    addEventListener("message", (event) => {
+      if (event.data === "open") document.title = "Sign in to Acme, chat open";
+      if (event.data === "typed in") {
+        widget = "widget typed in";
+        check();
+      }
+    });
+    document.getElementById("widget").src =
+      `http://localhost:${location.port}/focus-taking-widget.html`;
+  </script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+{
+  "name": "writing-routines",
+  "adaptation": "Atlas's own skill, with marketplace template skills merged in as sections or reference files; each merge is listed in CHANGES.md with what was taken and what was dropped.",
+  "licence": "Atlas's text is Atlas's own. The merged template text is a proprietary capture with no licence grant, copied by the developer's decision (.scratch/template-skills/spec.md).",
+  "sources": [
+    {
+      "product": "Atlas",
+      "path": "skills/writing-routines/SKILL.md",
+      "revision": "1915a1332",
+      "blob": "8abd35b1ba2bd5c501adf28329b5ab930954ed8c"
+    },
+    {
+      "origin": "grok-bot",
+      "product": "Grok Bot 1.2.3",
+      "skill": "routines (managed)",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/updates-2026-11-19/live/skills-all/routines.md",
+      "blob": "187f5486bcb94e02740841766001015e52b4ab4b",
+      "captured": "2026-11-19",
+      "licence": "proprietary capture, no licence grant",
+      "taken": "The github trigger shape and its filter, repo-wide and \"babysit this PR\" lines; the PR-scoped GitHub sentences of the self-expiring watches; the GitHub situation line; from the 19 Nov text, its four timing lines (flexible or exact, a ready-by time, a routine running late, timing left out)",
+      "files": [
+        "SKILL.md"
+      ],
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "alfred",
+      "share_id": "p7Gh6HIrfv4AGzIow6-9X",
+      "creator": "Robin Delta",
+      "skill": "Workflow & Automation Decision",
+      "category": "Operations",
+      "appearances": [
+        "alfred"
+      ],
+      "path": ".scratch/template-skills/capture/templates/alfred.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c515e6b68ecdbc49bc5526793ac89e66cb9f03f9f01bcb2632839b8c5f9f9d5d"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "alfred",
+      "share_id": "p7Gh6HIrfv4AGzIow6-9X",
+      "creator": "Robin Delta",
+      "skill": "Pilot, Test & Activate",
+      "category": "Operations",
+      "appearances": [
+        "alfred"
+      ],
+      "path": ".scratch/template-skills/capture/templates/alfred.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0a17a68807a9264bd23b14d982fe54a167f023b4d8136b9cd9eb8b4a49642f07"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "dr-eggbot-v2",
+      "share_id": "_jOdbfkB16zxu7MRcmReE",
+      "creator": "Lauren Tan",
+      "skill": "Routine healthcheck",
+      "category": "Operations",
+      "appearances": [
+        "dr-eggbot-v2"
+      ],
+      "path": ".scratch/template-skills/capture/templates/dr-eggbot-v2.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6c7a64007e665950883b1f76033e5d562d392f8fd7c330c1965edf233bb24b04"
+      },
+      "merged": true
+    }
+  ]
+}

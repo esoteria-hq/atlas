@@ -1,0 +1,276 @@
+/* The capsule's open and exit (old Atlas styles/pill.css; ADR-368, ADR-617; FIX-SPEC-PILL P2, P4).
+   Timed by shared/capsule-pace.ts, written out here because CSS can't import it:
+     open    CAPSULE_OPEN_MS 170: from the closed length straight out, all movement. The bead
+             (CAPSULE_BEAD_MS 120) arrives by opacity and a 0.96 scale.
+     exit    FURL_MS 140 (the lane or line narrows to the bead), then FOLD_MS 80 (the bead fades to
+             a 0.9 scale), overlapped by FURL_OVERLAP_MS 40: CAPSULE_CLOSE_MS 180 end to end.
+     sheet   with the capsule, never before it (CAPSULE_SHEET_DELAY_MS 0): its words fade
+             SHEET_TEXT_OUT_MS 100 while it drops 8px and fades, SHEET_CLOSE_MS 140.
+     fast    Esc or a click away: everything fades, CAPSULE_FAST_MS 120, no furl.
+   Attributes carry both, since a CSS animation starts only when an element starts matching its
+   rule and the capsule stays mounted: `data-opening` on the capsule (or its lane, out of the
+   bead), `data-closing` on the stack. Each exit keyframe names only where it ends where it can,
+   so its first frame is the resting frame whatever the view. Keep comments ASCII. */
+
+.capsule[data-opening] {
+  animation:
+    capsule-unfurl 170ms var(--ease),
+    capsule-arrive 70ms linear;
+}
+
+.capsule[data-opening]:not([data-view="notice"]) .capsule-lane {
+  animation: lane-unfurl 170ms var(--ease);
+}
+
+/* The bead (key down, P2), work with no Status line (P3) and the done check alone (P4): the orb's
+   slot alone in its closed capsule. When a press begins the lane unfurls out of the bead (the lane
+   carries `data-opening`; nothing fades in again). */
+.capsule[data-closed] {
+  gap: 0;
+  padding-left: var(--mark-pad);
+  padding-right: var(--mark-pad);
+}
+
+.capsule[data-opening][data-bead] {
+  animation: bead-in 120ms var(--ease);
+}
+
+@keyframes bead-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.capsule-lane[data-opening] {
+  animation: lane-unfurl 170ms var(--ease);
+}
+
+.capsule:has(> .capsule-lane[data-opening]) {
+  animation: capsule-unfurl 170ms var(--ease);
+}
+
+@keyframes capsule-unfurl {
+  from {
+    gap: 0;
+    padding-left: var(--mark-pad);
+    padding-right: var(--mark-pad);
+  }
+}
+
+@keyframes capsule-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Both ends named: a length can't be animated against `auto`, and the open would pop. */
+@keyframes lane-unfurl {
+  from {
+    width: 0;
+  }
+  to {
+    width: var(--wave-w);
+  }
+}
+
+/* The done check (P4): drawn in where the orb was, in chalk. */
+.capsule-check {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-on-void);
+}
+
+.capsule-check .sheet-glyph {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.8;
+}
+
+.capsule-check path {
+  stroke-dasharray: 14;
+  stroke-dashoffset: 14;
+  animation: check-draw 160ms var(--ease) forwards;
+}
+
+@keyframes check-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.capsule[data-view="done"] .capsule-orb {
+  visibility: hidden;
+}
+
+/* The exit: the bar narrows by losing its content (the lane, the line, the gap, the paddings), as
+   a max-content width can't be animated and clipping the box would take its shadow with it; then
+   the bead folds from its centre. */
+.capsule-stack[data-closing="alone"] .capsule,
+.capsule-stack[data-closing="with-sheet"] .capsule {
+  transform-origin: center center;
+  animation:
+    capsule-furl 140ms var(--ease-out) forwards,
+    capsule-fold 80ms var(--ease-out) 100ms forwards;
+}
+
+.capsule-stack[data-closing="alone"] .capsule-lane,
+.capsule-stack[data-closing="with-sheet"] .capsule-lane {
+  animation: lane-furl 140ms var(--ease-out) forwards;
+}
+
+.capsule-stack[data-closing="alone"] .capsule-line,
+.capsule-stack[data-closing="with-sheet"] .capsule-line {
+  animation: line-furl 140ms var(--ease-out) forwards;
+}
+
+.capsule-stack[data-closing="alone"] .capsule-cap,
+.capsule-stack[data-closing="with-sheet"] .capsule-cap {
+  animation: words-out 100ms ease-in forwards;
+}
+
+/* The bars go out together; the narrowing lane clips them right to left. */
+.capsule-stack[data-closing] .capsule-bar {
+  animation: bar-furl 90ms ease-in forwards;
+}
+
+@keyframes capsule-furl {
+  to {
+    gap: 0;
+    padding-left: var(--mark-pad);
+    padding-right: var(--mark-pad);
+  }
+}
+
+@keyframes capsule-fold {
+  to {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes lane-furl {
+  to {
+    width: 0;
+  }
+}
+
+@keyframes line-furl {
+  to {
+    width: 0;
+    max-width: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes bar-furl {
+  to {
+    height: 3px;
+    opacity: 0;
+  }
+}
+
+@keyframes words-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* A notice has no wave to empty and its width is its sentence's: the words go first, then the bar
+   clamps to the same closed length (and back to one line) and folds. */
+.capsule-stack[data-closing="alone"] .capsule[data-view="notice"],
+.capsule-stack[data-closing="with-sheet"] .capsule[data-view="notice"] {
+  overflow: hidden;
+  animation:
+    notice-furl 140ms var(--ease-out) forwards,
+    capsule-fold 80ms var(--ease-out) 100ms forwards;
+}
+
+.capsule-stack[data-closing] .capsule-notice {
+  animation: words-out 100ms ease-in forwards;
+}
+
+@keyframes notice-furl {
+  from {
+    max-width: 380px;
+    max-height: 96px;
+  }
+  to {
+    max-width: var(--closed-w);
+    max-height: 36px;
+    gap: 0;
+    padding-left: var(--mark-pad);
+    padding-right: var(--mark-pad);
+  }
+}
+
+/* The sheet leaves with the capsule (ADR-617, P4): its words fade where they stand while it drops
+   8px and fades. Its layout holds, so nothing reflows on the way out. */
+.capsule-stack[data-closing="alone"] .sheet,
+.capsule-stack[data-closing="with-sheet"] .sheet {
+  pointer-events: none;
+  animation: sheet-drop 140ms var(--ease-out) forwards;
+}
+
+.capsule-stack[data-closing="alone"] .sheet > :not(.sheet-mirror),
+.capsule-stack[data-closing="with-sheet"] .sheet > :not(.sheet-mirror) {
+  animation: words-out 100ms ease-in forwards;
+}
+
+.capsule-stack[data-closing] .sheet-light {
+  animation: words-out 100ms ease-in forwards;
+}
+
+@keyframes sheet-drop {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Esc or a click away (P4): one quick fade of everything, nothing travels. */
+.capsule-stack[data-closing="fast"] > * {
+  pointer-events: none;
+  animation: words-out 120ms linear forwards;
+}
+
+/* Reduced motion: the capsule is simply there, and every exit is a 100ms fade of the whole; the
+   check is there without its stroke. Each rule matches its moving one's specificity, as a media
+   query adds none. */
+@media (prefers-reduced-motion: reduce) {
+  .capsule[data-opening],
+  .capsule[data-opening][data-bead],
+  .capsule-lane[data-opening],
+  .capsule:has(> .capsule-lane[data-opening]),
+  .capsule[data-opening]:not([data-view="notice"]) .capsule-lane {
+    animation: none;
+  }
+  .capsule-check path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .capsule-stack[data-closing="alone"] .capsule,
+  .capsule-stack[data-closing="with-sheet"] .capsule,
+  .capsule-stack[data-closing="alone"] .capsule[data-view="notice"],
+  .capsule-stack[data-closing="with-sheet"] .capsule[data-view="notice"],
+  .capsule-stack[data-closing="alone"] .sheet,
+  .capsule-stack[data-closing="with-sheet"] .sheet,
+  .capsule-stack[data-closing="fast"] > * {
+    animation: words-out 100ms linear forwards;
+  }
+  .capsule-stack[data-closing="alone"] .capsule-lane,
+  .capsule-stack[data-closing="with-sheet"] .capsule-lane,
+  .capsule-stack[data-closing="alone"] .capsule-line,
+  .capsule-stack[data-closing="with-sheet"] .capsule-line,
+  .capsule-stack[data-closing="alone"] .capsule-cap,
+  .capsule-stack[data-closing="with-sheet"] .capsule-cap,
+  .capsule-stack[data-closing] .capsule-bar,
+  .capsule-stack[data-closing] .capsule-notice,
+  .capsule-stack[data-closing="alone"] .sheet > :not(.sheet-mirror),
+  .capsule-stack[data-closing="with-sheet"] .sheet > :not(.sheet-mirror) {
+    animation: none;
+  }
+}

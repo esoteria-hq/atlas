@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Exec=/opt/cloud-computer/current/.venv/bin/cloud-computer launch terminal
+Icon=/opt/cloud-computer/infra/desktop/icons/terminal.png

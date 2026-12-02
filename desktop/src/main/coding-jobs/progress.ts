@@ -1,0 +1,110 @@
+// How far a coding job on this Mac got, as the cloud computer reads it
+// (cloud_computer/cloud_computer/coding_receipts.py, coding_files.py): its change counts against the
+// commit it started from, and the screenshots and recordings its coding agent saved in the
+// repository's `atlas-artifacts/` (every one while it works, those its summary names once it ended).
+// git reads the job's repository inside the job's box (`GitRead`): a setting or hook the job put
+// there (a filter, a file system monitor, a signature check) runs with whatever reads it.
+import { existsSync, lstatSync, readdirSync } from "node:fs";
+import { extname, join } from "node:path";
+import type {
+  CodingArtifactOnTheMac,
+  CodingChangesOnTheMac,
+  CodingCommit,
+  CodingJobOnTheMac,
+} from "../../contract/generated";
+import { quoted } from "./programs";
+
+/** Runs git with these arguments on the job's repository, in the job's box. */
+export type GitRead = (gitArgs: string) => Promise<{ code: number | null; output: string }>;
+// No hook, no file system monitor and no signature check, whatever the repository's settings say.
+const READ_ONLY = "-c core.hooksPath=/dev/null -c core.fsmonitor=false -c log.showSignature=false";
+
+export const ARTIFACTS = "atlas-artifacts";
+/** git's own name for a tree with nothing in it, which a repository with no commit yet started at. */
+export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+/** The most artifacts a job's status carries (.scratch/coding-agents/round-2.md, decision 8). */
+const MOST_ARTIFACTS = 12;
+/** Grok Bot's limits on an attachment, and on a video. */
+const EACH_BYTES = 25_000_000;
+const VIDEO_BYTES = 15_000_000;
+const IMAGES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
+const VIDEOS = new Set([".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi"]);
+
+/** How far the job got: its change counts against `start` and the screenshots and recordings it
+ * saved (those `summary` names once it ended, every one so far without one). */
+export async function progressIn(
+  read: GitRead,
+  repository: string,
+  start: string | null,
+  summary: string | null,
+  shown: (path: string) => string,
+): Promise<Pick<CodingJobOnTheMac, "changes" | "artifacts">> {
+  if (!existsSync(join(repository, ".git"))) return { changes: null, artifacts: [] };
+  const diffed = await read(
+    `${READ_ONLY} diff --numstat --no-ext-diff --no-textconv ${quoted(start ?? EMPTY_TREE)}`,
+  );
+  return {
+    changes: diffed.code === 0 ? counted(diffed.output) : null,
+    artifacts: savedArtifacts(repository, summary, shown),
+  };
+}
+
+/** The commits in `range` (the Work branch's since the job started), oldest first. */
+export async function commitsIn(read: GitRead, range: string): Promise<CodingCommit[]> {
+  const logged = await read(`${READ_ONLY} log --reverse --format=%H%x09%s ${quoted(range)} --`);
+  if (logged.code !== 0) return [];
+  return logged.output
+    .split("\n")
+    .filter((line) => /^[0-9a-f]{40,64}\t/.test(line))
+    .map((line) => {
+      const [sha = "", ...subject] = line.split("\t");
+      return { sha, subject: subject.join("\t") };
+    });
+}
+
+/** Lines added and removed and files changed, from `git diff --numstat` (a binary file counts as
+ * changed, with no lines). */
+export function counted(numstat: string): CodingChangesOnTheMac {
+  const rows = numstat
+    .split("\n")
+    .map((line) => /^(\d+|-)\t(\d+|-)\t.+$/.exec(line))
+    .filter((row) => row !== null);
+  const lines = (value: string | undefined) => (value && value !== "-" ? Number(value) : 0);
+  return {
+    added: rows.reduce((sum, row) => sum + lines(row[1]), 0),
+    removed: rows.reduce((sum, row) => sum + lines(row[2]), 0),
+    files: rows.length,
+  };
+}
+
+/** The screenshots and recordings in the repository's `atlas-artifacts/`, each within Grok Bot's
+ * limit for an attachment, the first `MOST_ARTIFACTS` by name: those `summary` names, or every one
+ * saved so far without one; `shown` gives a path as the user sees it (`~/…`). */
+export function savedArtifacts(
+  repository: string,
+  summary: string | null,
+  shown: (path: string) => string,
+): CodingArtifactOnTheMac[] {
+  const folder = join(repository, ARTIFACTS);
+  const found = lstatOrNull(folder);
+  if (!found?.isDirectory()) return [];
+  const saved: CodingArtifactOnTheMac[] = [];
+  for (const name of readdirSync(folder).sort()) {
+    if (summary !== null && !summary.includes(name)) continue;
+    const suffix = extname(name).toLowerCase();
+    const kind = IMAGES.has(suffix) ? "image" : VIDEOS.has(suffix) ? "video" : null;
+    const file = lstatOrNull(join(folder, name));
+    if (kind === null || !file?.isFile()) continue;
+    if (file.size > (kind === "video" ? VIDEO_BYTES : EACH_BYTES)) continue;
+    saved.push({ path: shown(join(folder, name)), kind, bytes: file.size });
+  }
+  return saved.slice(0, MOST_ARTIFACTS);
+}
+
+function lstatOrNull(path: string) {
+  try {
+    return lstatSync(path);
+  } catch {
+    return null;
+  }
+}

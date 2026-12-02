@@ -1,0 +1,21 @@
+{
+  "name": "site-google-flights",
+  "adaptation": "Grok Bot's Google Flights site playbook, copied as captured as a site guide with only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-bot",
+      "product": "Grok Bot 1.2.3",
+      "skill": "site-playbooks-google-flights (managed)",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/updates-2026-11-19/live/skills-all/site-playbooks-google-flights.md",
+      "blob": "7ebd5dbabb649c6dd163fe9b01d9b5b2962ad272",
+      "description_from": ".scratch/grokbot-architecture/skills/managed/site-playbooks-google-flights/meta.json",
+      "captured": "2026-11-19",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+// A program the app starts finds what the user installed, though an app opened from the Dock gets
+// launchd's short PATH (main/login-environment.ts).
+import { describe, expect, it } from "vitest";
+import { loginEnvironment, withFullPath } from "../../src/main/login-environment";
+
+describe("the user's environment for a program the app starts", () => {
+  it("puts where Claude Code, Codex and Homebrew install after launchd's short PATH", () => {
+    const env = withFullPath(
+      { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", HOME: "/Users/ada" },
+      "/Users/ada",
+    );
+
+    expect(env["PATH"]?.split(":")).toEqual([
+      "/usr/bin",
+      "/bin",
+      "/usr/sbin",
+      "/sbin",
+      "/Users/ada/.local/bin",
+      "/opt/homebrew/bin",
+      "/usr/local/bin",
+    ]);
+    expect(env["HOME"]).toBe("/Users/ada");
+  });
+
+  it("keeps the user's own order, and gives a PATH where there was none", () => {
+    expect(withFullPath({ PATH: "/opt/homebrew/bin:/Users/ada/bin" }, "/Users/ada")["PATH"]).toBe(
+      "/opt/homebrew/bin:/Users/ada/bin:/Users/ada/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+    );
+    expect(withFullPath({}, "/h")["PATH"]).toBe(
+      "/h/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+    );
+  });
+
+  it("reads the login shell's environment past what its startup files print", async () => {
+    const shell = (command: string) => ({
+      program: "/bin/sh",
+      args: ["-c", `echo 'welcome to my shell'; export ATLAS_TEST_LOGIN=from-login; ${command}`],
+    });
+
+    const env = await loginEnvironment(shell, { PATH: "/usr/bin:/bin" }, "/");
+
+    expect(env["ATLAS_TEST_LOGIN"]).toBe("from-login");
+  });
+
+  it("falls back to the app's own environment when the shell can't say", async () => {
+    const fallback = { PATH: "/usr/bin:/bin", ONLY: "app" };
+    const shell = () => ({ program: "/nonexistent/shell", args: [] });
+
+    expect(await loginEnvironment(shell, fallback, "/")).toBe(fallback);
+  });
+});

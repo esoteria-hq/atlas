@@ -1,0 +1,50 @@
+{
+  "name": "monthly-marketing-report",
+  "adaptation": "Grok Bot's marketplace template Marketing Analyst (marketing-analyst), skill 'monthly-report', copied as captured with only the edits CHANGES.md lists, and tally's 'Monthly paid media report' merged in (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its authors, Josh Kim, Miguel Cruz, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "marketing-analyst",
+      "share_id": "1RbG9yW5MpQ55XcQlJ0aQ",
+      "creator": "Josh Kim",
+      "skill": "monthly-report",
+      "category": "Marketing",
+      "appearances": [
+        "marketing-analyst"
+      ],
+      "path": ".scratch/template-skills/capture/templates/marketing-analyst.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "717cf2ba5c8d265aeb554fa09e5306447fc32d9abcc24979ee2df3af9653d500"
+      }
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "tally",
+      "share_id": "qBFjPRQ3IbHG69qIFHblE",
+      "creator": "Miguel Cruz",
+      "skill": "Monthly paid media report",
+      "category": "Marketing",
+      "appearances": [
+        "tally"
+      ],
+      "path": ".scratch/template-skills/capture/templates/tally.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c95f18c0d0fbf28aa0211fbfb2907a52c5b6d03f00c609df5ed0f238fd5a6297"
+      },
+      "merged": true
+    }
+  ]
+}

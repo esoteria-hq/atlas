@@ -1,0 +1,72 @@
+[
+  {
+    "name": "a press finishes before its cards settle",
+    "code": "GroupPresses._done without `_all_in`: the press ends with its cards still going, and each wakes the chat alone",
+    "edits": [
+      [
+        "AllHeld(p, h) == \\A c \\in pcards[p] : h[c] > 0",
+        "AllHeld(p, h) == TRUE"
+      ]
+    ],
+    "fails": "NeverEarly"
+  },
+  {
+    "name": "a press keeps its cards after it wakes",
+    "code": "GroupPresses._done without `self._presses.pop`: a card's later outcome wakes the press again",
+    "edits": [
+      [
+        "/\\ pressOf' = [c \\in Cards |-> IF c \\in pcards[p] THEN NoPress ELSE pressOf[c]]",
+        "/\\ UNCHANGED pressOf"
+      ]
+    ],
+    "fails": "WakesOnce"
+  },
+  {
+    "name": "Try again keeps the outcome the press held",
+    "code": "ApprovalDesk._try_again without `self.presses.going_again`: the chat never hears the new try",
+    "edits": [
+      [
+        "          ELSE /\\ held' = [held EXCEPT ![p][c] = 0]\n               /\\ heldWakes' = [heldWakes EXCEPT ![p] = @ \\ {c}]",
+        "          ELSE UNCHANGED <<held, heldWakes>>"
+      ]
+    ],
+    "fails": "NothingLost"
+  },
+  {
+    "name": "a card decided alone never wakes",
+    "code": "GroupPresses.settled without `self._wake([card])` for a card in no press",
+    "edits": [
+      [
+        "THEN /\\ told' = IF w THEN [told EXCEPT ![c][t] = @ + 1] ELSE told",
+        "THEN /\\ UNCHANGED told"
+      ]
+    ],
+    "fails": "NothingLost"
+  },
+  {
+    "name": "deciding a card gives the event loop up",
+    "code": "desk.decide awaiting before decide_all calls `pressed`: a card settles before its press holds it, and the press waits on it forever",
+    "edits": [
+      [
+        "LoopFree == Deciding = {} \\/ (DecidingPauses /\\ pausedOn # NoCard)",
+        "LoopFree == Deciding = {} \\/ pausedOn # NoCard"
+      ],
+      [
+        "    /\\ IF DecidingPauses\n       THEN /\\ pausedOn' = c",
+        "    /\\ IF TRUE\n       THEN /\\ pausedOn' = c"
+      ]
+    ],
+    "fails": "NoPressHeldForever"
+  },
+  {
+    "name": "a card Forget everything took never ends in its press",
+    "code": "ApprovalDesk._execute's `except CardForgotten` without `self._ended_quietly(card)`: its press waits forever",
+    "edits": [
+      [
+        "    /\\ card' = [c \\in Cards |-> IF card[c] = \"going\" THEN \"going\" ELSE \"forgotten\"]",
+        "    /\\ card' = [c \\in Cards |-> \"forgotten\"]"
+      ]
+    ],
+    "fails": "NoPressHeldForever"
+  }
+]

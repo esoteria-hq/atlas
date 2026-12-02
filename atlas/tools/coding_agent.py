@@ -1,0 +1,530 @@
+"""`CodingAgent`, Grok Bot's `CloudAgent` with Cursor made a coding job: Atlas hands work in a
+repository to a coding agent (Atlas's coding agent, or the user's Claude Code or Codex; which one
+and where is `coding_agent_choice`, the drivers `integrations.coding_agents`, the Codex sign-in
+`coding_agent_sign_in`) and keeps talking to the user. This module is the tool: its actions, what
+the model is told of each, and its card. The user's own Claude Code and Codex are offered only while
+config.yaml switches each on (`_schema`, built when a session pins its tools).
+`launch` (`coding_job_launch`) answers at once; the run waits on the job as on a background command
+(`store.coding_jobs`, read by `api.coding_job_notices`) and is woken with how it ended in its Task
+note (`harness.coding_job_news`). `list` answers the jobs this chat launched (in a routine's run,
+every run of the routine; `coding_job_reads`), `get` one job's state, `dump` writes its full
+transcript to a file on the cloud computer, `reply` sends it more work (the replying run then waits
+on it as after a launch, taking over an ended job an earlier task launched), `cancel` ends one
+(`coding_job_asks`); a launch and a reply hand over images and files, a file the user sent in the
+chat copied onto the cloud computer first (`coding_attachments`). Only the main agent has it: chat,
+a routine's run, a Wake-up and the Coordinator (`toolsets`); no Subagent type does
+(`subagent_types`). A launch and a reply are Auto Reviewed as they run, more strictly when nobody
+asked for the work."""
+
+import inspect
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import cast
+
+from atlas.coding_agent_kinds import KINDS, MAC, PLACES, USERS, UsersAgent
+from atlas.config_coding_agents import users_coding_agents_on
+from atlas.connections import file_sources
+from atlas.tools import (
+    coding_job_asks,
+    coding_job_launch,
+    coding_job_reads,
+    coding_job_upkeep,
+    file_shape,
+)
+from atlas.tools.action_cards import ActionCard, Call, Line
+from atlas.tools.arguments import text
+from atlas.tools.coding_agent_choice import choose
+from atlas.tools.coding_agent_sign_in import sign_in
+from atlas.tools.computer_cards import APP
+from atlas.tools.registry import AsItRuns, Effects, InARun, JsonObject, ToolContext, register
+from atlas.tools.tool_outcome import tool_error
+
+
+async def coding_agent(args: JsonObject, context: ToolContext) -> str:
+    action = _ACTIONS.get(text(args, "action") or "")
+    if action is None:
+        return tool_error(f"Give the `action`: {', '.join(_ACTIONS)}.")
+    answered = action.run(args, context)
+    return await answered if inspect.isawaitable(answered) else answered
+
+
+# An attachment, as a path, Grok Bot's {"url": "file:///…"}, or a file Atlas reaches.
+_ATTACHMENT: JsonObject = {
+    "anyOf": [
+        {"type": "string"},
+        {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]},
+        {
+            "type": "object",
+            "properties": {
+                key: file_sources.SHAPE["properties"][key]
+                for key in ("message_file_id", "published_id", "path")
+            },
+        },
+    ]
+}
+
+
+# The user's own coding agents config.yaml switches on (`config_coding_agents`): what the model
+# is offered is built from them, so it never sees one switched off.
+type Own = tuple[UsersAgent, ...]
+
+
+@dataclass(frozen=True)
+class Action:
+    """One of `CodingAgent`'s actions, Grok Bot's CloudAgent's: what runs it, what the model is
+    told it does (by the user's own coding agents switched on), whether Auto Review checks it as
+    it runs (a launch and a follow-up alone; every other action reads, or changes only how Atlas
+    keeps a job), and the user's own coding agents it is only for (offered while one is on)."""
+
+    run: Callable[[JsonObject, ToolContext], Awaitable[str] | str]
+    said: str | Callable[[Own], str]
+    reviewed: bool = False
+    only_for: Own = ()
+
+
+def _launch_said(own: Own) -> str:
+    """A launch as the model is told of it, naming only the user's own coding agents on."""
+    uses = " or ".join(f'"use my {KINDS[agent].name}"' for agent in own)
+    their_own = (
+        " With no agent, the user's default coding agent does the job (Atlas's coding agent"
+        " unless they chose their own with choose); name agent only when the user does"
+        f" ({uses} is that job's alone): the job sets their coding agent up itself, so never look"
+        " for it or run it yourself first. Where the user's own coding agent runs is asked once in"
+        " the chat and remembered: pass where only when the user says where."
+    )
+    model = " Pass model only when the user explicitly asked for one (models lists them)."
+    return _LAUNCH.format(model=model if own else "", their_own=their_own if own else "")
+
+
+_LAUNCH = (
+    "start a new coding job. Requires prompt and repo (a GitHub Repository the user picked for"
+    " Atlas, as owner/name; repositories lists them), unless new_repo is true. The job gets the"
+    " Repository with its history, from its default branch or the branch starting_ref names; when"
+    " it's done, Atlas pushes its Work branch and opens its pull request to that branch from the"
+    " job's title and summary (a draft when draft is true), with no card: never open one yourself."
+    " If the launch is refused because GitHub isn't connected or the Repository isn't picked,"
+    " nothing is shown to the user; the result names the AskToConnect call that asks them, once"
+    ' per problem. Prefer new_repo: true for greenfield requests such as "build an app" or "start'
+    ' from scratch" when the user has not named an existing repo; do not ask for or invent a repo'
+    " in that case. A new_repo job starts in a new project of its own, not on GitHub, until the"
+    " user picks its name in a question card and you publish_repository; it is made private."
+    " Hand off the problem, not a guessed fix: the symptoms, how to reproduce them, the context and"
+    " limits, and how to tell it's done. Optional title (used verbatim as the job's title instead"
+    " of the start of the prompt).{model} secret_names: names of the user's saved secrets to set"
+    " as environment variables for all its runs (names only, never values; a GitHub token never"
+    ' goes).{their_own} where: mac runs any coding agent on the user\'s Mac ("do it on my Mac":'
+    " Xcode, their local setup), in an Atlas folder of its own, cloned, pushed and its pull request"
+    " opened with the user's GitHub sign-in there; it is approved once at launch by that Mac's"
+    " Execution setting (one card for the whole job under Ask every time). With no cloud computer,"
+    " jobs run on the Mac. A Mac asleep, Atlas closed on it, or a Windows PC can't take it: say so"
+    " and offer the cloud computer. Returns the job's id at once. You're woken automatically when"
+    " the job ends, with its state, branch, change counts, commits, summary and pull request (or"
+    " why nothing was pushed), the screenshots and recordings it saved (attach those that show the"
+    " user its work; its card shows them too), any question it ended on for the user, and the path"
+    " to its full transcript (written already), so don't poll it. Tell the user you've handed it"
+    " to a coding job, listing its job_id in SendToUser coding_jobs so its card shows."
+)
+
+
+def _choose_said(own: Own) -> str:
+    return (
+        "keep the user's word on coding agents without starting a job. With agent and default:"
+        " true, that coding agent does every job that names none until the user says otherwise"
+        f' ("always use my {KINDS[own[-1]].name}"; agent atlas goes back to Atlas\'s coding'
+        " agent). With where, where their own coding agent runs from now on."
+    )
+
+
+_ACTIONS: dict[str, Action] = {
+    "launch": Action(coding_job_launch.launch, _launch_said, reviewed=True),
+    "list": Action(
+        coding_job_reads.listing,
+        'list coding jobs. scope "launched" (the default): the jobs launched in this chat, or'
+        ' adopted with watch, including before any compaction; "all": every coding job the user'
+        " has, any chat's or routine's. Archived ones only with include_archived. Optional limit"
+        " (default 20). Each says its state, branch, changes, pull request and who started it.",
+    ),
+    "find_by_pr": Action(
+        coding_job_reads.find_by_pr,
+        "which coding job opened or pushed to a pull request (pr_url), who started it and"
+        " where. Use this; never scan list or dump transcripts for a PR number.",
+    ),
+    "models": Action(
+        coding_job_reads.models,
+        "the models a coding agent (agent) takes. Use only to resolve a model the user"
+        " explicitly requested.",
+        only_for=USERS,
+    ),
+    "repositories": Action(
+        coding_job_reads.repositories,
+        "the Repositories the user picked for Atlas, the only ones a job launches on, 100 per"
+        " page; optional search filter and cursor.",
+    ),
+    "places": Action(
+        coding_job_reads.places,
+        "where a job can run now: the cloud computer and each of the user's Macs with Commands"
+        " on, awake or not. Call it before a launch on a Mac when you don't know which.",
+    ),
+    "get": Action(
+        coding_job_asks.get,
+        "status of one job (job_id): its state, branch, pull request (pr_url) and change counts"
+        " (lines added and removed, files), once read. To read the code changes themselves, read"
+        " its pull request or branch on GitHub with the GitHub tools, never a local clone. A"
+        " one-off check, read-only; you're woken when it ends.",
+    ),
+    "dump": Action(
+        coding_job_asks.dump,
+        "write the job's FULL transcript (job_id) to a file where it runs, then read it with Read"
+        " or search it with SearchFiles (never Shell: commands in a job's folder are refused)."
+        " Returns the exact path and size, not the contents. JSONL, one message per line (its"
+        " words, reasoning, and each tool it ran with what it was given and what came back); the"
+        " final report is the last line, so Read it with a negative offset. Works mid-job (so"
+        " far) and when it has ended. Use this instead of a reply asking the job to summarize. A"
+        " job that ended has its transcript written already, at the path its end names.",
+    ),
+    "watch": Action(
+        coding_job_upkeep.watch,
+        "be woken when a job this chat didn't launch (another chat's or a routine's) ends its"
+        " run; launch and reply watch their own already. Observe-only: it doesn't make the job"
+        " this chat's. With confirm: true (only when the user asks) it adopts the job: you're"
+        " woken for each of its later runs too, each naming who started it, and can act on it as"
+        " this chat's own.",
+    ),
+    "unwatch": Action(
+        coding_job_upkeep.unwatch,
+        "stop being woken for a job this chat watches; archiving or deleting it stops that too.",
+    ),
+    "reply": Action(
+        coding_job_asks.reply,
+        "send a follow-up prompt to a job (job_id and prompt), which keeps its branch, its pull"
+        " request and what it knows; like launch, you're woken when the follow-up ends. mode:"
+        " queue (the default) is taken after its current turn finishes; steer is injected into"
+        " the running turn at its next step, so the job course-corrects with its work in flight"
+        " kept (if nothing is running, it is queued instead); interrupt stops the running turn"
+        " now and starts on the message, losing its in-flight work: only when the user asks to"
+        " stop, cancel, or restart its current work, not for urgency. When the user corrects or"
+        " adds to what a running job is doing, steer it; when more work lands on something a job"
+        " has in flight or just finished, reply to THAT job instead of launching another.",
+        reviewed=True,
+    ),
+    "rename": Action(
+        coding_job_upkeep.rename,
+        "give a job (job_id) a new title, used verbatim wherever it shows, its card included.",
+    ),
+    "cancel": Action(
+        coding_job_asks.cancel,
+        "stop one job's (job_id) active run, when the user wants it stopped.",
+    ),
+    "archive": Action(
+        coding_job_upkeep.archive,
+        "archive an ended job (job_id): it leaves lists, and archiving keeps its pull request"
+        " open.",
+    ),
+    "unarchive": Action(coding_job_upkeep.unarchive, "bring an archived job back into lists."),
+    "delete": Action(
+        coding_job_asks.delete,
+        "delete a job (job_id): it can't be undone. Confirm with the user in a question card"
+        " first, then call with confirm: true. Its pull request stays.",
+    ),
+    "list_artifacts": Action(
+        coding_job_reads.list_artifacts,
+        "the screenshots and recordings a job saved (job_id), with where they are.",
+    ),
+    "publish_repository": Action(
+        coding_job_asks.publish_repository,
+        "make a new project's repository (a new_repo job's, job_id) on the user's GitHub and"
+        " push its work: repo_name and visibility private (never public: the user makes it"
+        " public on GitHub), only after the user picked its name in a question card, with"
+        " confirm: true. Never call it before their answer, and never twice for one job.",
+    ),
+    "choose": Action(choose, _choose_said, only_for=USERS),
+    "sign_in": Action(
+        sign_in,
+        "sign the user's Codex in on the cloud computer (agent codex), once: when a Codex job"
+        " failed for want of a sign-in, or the user asks. Returns a link and a one-time code for"
+        " the user to open on any device: show them both in a short message. You're told when"
+        " the sign-in ends; then launch the job again.",
+        only_for=("codex",),
+    ),
+}
+
+_ABOUT = (
+    "Manage coding jobs. A coding job hands work in a repository to a coding agent that runs"
+    " on its own on the cloud computer (or the user's Mac): it works in the repository on its"
+    " own Work branch, writes and tests the code, commits it, and reports back. Use this for"
+    " ANY non-trivial work in a repository (a bug fix, a feature, a prototype, a refactor, or"
+    " finding out how the code behaves), and to list, inspect, follow up or stop coding"
+    " jobs.\n\nActions:\n"
+)
+_AND_MORE = (
+    "\nA job this chat didn't launch or adopt can be read freely; reply, rename, cancel,"
+    " archive, unarchive, delete and publish_repository on it need confirm: true, only when"
+    " the user asked for that job.\n\n"
+    "Attachments: on launch and reply, pass pictures for the coding agent to look at (a"
+    " screenshot, mock, chart, or repro) in images, and documents, datasets, logs, configs,"
+    " archives, or recordings to save into its repository in files. Both take files on the"
+    " cloud computer (absolute paths or file:// URLs under /data/home, or ~/… paths) and files"
+    " Atlas reaches: a screenshot or file the user sent in this chat as {message_file_id}, or"
+    " one Atlas made as {published_id}, which the call copies onto the cloud computer first,"
+    " so never copy one over yourself. https:// is not supported; download it to a file"
+    " first. Each is saved under uploads/ in the job's repository (never committed) and its"
+    " path listed in the prompt it gets; an image is also shown to it as an image. Documents"
+    " and any text file up to 25 MB each, videos up to 15 MB each, and all attachments on one"
+    " call up to 46 MB together; other binary files are refused, and .env-style files are"
+    " refused (pass credentials with secret_names). Say what each attachment is for in the"
+    " prompt. If a set is over the total, split it between the launch and a follow-up"
+    " reply.\n\n"
+    "Coding jobs run on the cloud computer, or on the user's Mac in an Atlas folder of their"
+    " own, and never edit the user's own copy of a repository. On the Mac images and files go"
+    " into the job's repository too, the same ways named, at most 12 MB together on one call."
+    " Atlas's coding agent's model calls are Atlas's own; never ask the user for a key for it."
+)
+# How each of the user's own coding agents works, told only while it is switched on.
+_HOW_IT_WORKS: dict[UsersAgent, str] = {
+    "claude_code": (
+        " The user's own Claude Code works on the Mac under their sign-in there (a Claude Pro or"
+        " Max subscription too), never with a key; on the cloud computer with their Claude API"
+        " key, asked for only with RequestSecret, never in the chat."
+    ),
+    "codex": (
+        " The user's own Codex works on the Mac under their sign-in there, never with a key; on"
+        " the cloud computer under the sign-in they do there once (sign_in), or an OpenAI API key"
+        " asked for only with RequestSecret (name OPENAI_API_KEY), never in the chat; offer the"
+        " sign-in first."
+    ),
+}
+# Every parameter but those built from the user's own coding agents switched on (`_schema`).
+_PROPERTIES: JsonObject = {
+    "prompt": {
+        "type": "string",
+        "description": "The task for the coding agent. Required for launch and reply.",
+    },
+    "mode": {
+        "type": "string",
+        "enum": ["queue", "steer", "interrupt"],
+        "description": "For reply: queue (default) after its current turn, steer into"
+        " its running turn at its next step, or interrupt its running turn now (only"
+        " when the user asks to stop, cancel, or restart its current work).",
+    },
+    "interrupt": {
+        "type": "boolean",
+        "description": "Legacy for reply: true is mode interrupt.",
+    },
+    "images": {
+        "type": "array",
+        "items": _ATTACHMENT,
+        "description": "Optional for launch and reply: images the coding agent needs to"
+        " see (a screenshot, mock, or chart), as files on the cloud computer (absolute"
+        " paths or file:// URLs under /data/home, or ~/…), or {message_file_id} for one"
+        " the user sent in this chat, copied over for it. It sees them as images, so"
+        " never paste one as markdown in the prompt. A non-image file goes in files.",
+    },
+    "files": {
+        "type": "array",
+        "items": _ATTACHMENT,
+        "description": "Optional for launch and reply: files the coding agent should work"
+        " from (a spec, dataset, log, config, archive, or recording), as files on the"
+        " cloud computer or files the user sent in this chat, like images. Each is saved"
+        " under uploads/ in its repository and its path listed in its prompt. Documents"
+        " and text files up to 25 MB each, videos up to 15 MB, 46 MB per call with"
+        " images; .env-style files are refused.",
+    },
+    "repo": {
+        "type": "string",
+        "description": "Required for launch unless new_repo is true: a GitHub"
+        " Repository the user picked for Atlas, as owner/name (acme/site). Any other is"
+        " refused.",
+    },
+    "new_repo": {
+        "type": "boolean",
+        "description": "Start a new project from scratch, in a repository of its own"
+        " that isn't on GitHub until the user asks to publish it (publish_repository)."
+        " Prefer this for greenfield requests when the user has not named an existing"
+        ' repo. Pass true as a JSON boolean, not the string "true".',
+    },
+    "starting_ref": {
+        "type": "string",
+        "description": "Optional for launch: the Repository's branch the job starts from"
+        " and its pull request goes back to; its default branch when omitted.",
+    },
+    "draft": {
+        "type": "boolean",
+        "description": "Open the job's pull request as a draft: when the user asks for"
+        " one, or the skill guiding the work says so (a prototype, or the user's saved"
+        " review norms).",
+    },
+    "title": {
+        "type": "string",
+        "description": "Title for the coding job, used verbatim: optional for launch,"
+        " required for rename.",
+    },
+    "secret_names": {
+        "type": "array",
+        "items": {"type": "string"},
+        "description": "Optional for launch: names of the user's saved secrets to set on"
+        " the job as environment variables for all its runs. Names only, never values.",
+    },
+    "job_id": {
+        "type": "string",
+        "description": "The coding job's id, from launch or list. Required for every"
+        " action on one job.",
+    },
+    "scope": {
+        "type": "string",
+        "enum": ["launched", "all"],
+        "description": "For list: launched (this chat's, the default) or all.",
+    },
+    "include_archived": {
+        "type": "boolean",
+        "description": "For list: include archived jobs.",
+    },
+    "limit": {"type": "integer", "description": "For list: at most this many (20)."},
+    "pr_url": {"type": "string", "description": "For find_by_pr: the pull request."},
+    "search": {"type": "string", "description": "For repositories: a name filter."},
+    "cursor": {
+        "type": "string",
+        "description": "For repositories: the next page, from the last result.",
+    },
+    "confirm": {
+        "type": "boolean",
+        "description": "true only after the user's explicit yes: delete and"
+        " publish_repository after their answer in a question card, watch to adopt a"
+        " job, and acting on a job this chat didn't launch.",
+    },
+    "repo_name": {
+        "type": "string",
+        "description": "For publish_repository: the name the user picked.",
+    },
+    "visibility": {
+        "type": "string",
+        "enum": ["private"],
+        "description": "For publish_repository: private, as every new project is made.",
+    },
+}
+
+
+def _schema(own: Own) -> JsonObject:
+    """CodingAgent as the model is offered it while `own` of the user's coding agents are switched
+    on: one switched off is never named, nor an action or parameter only they use."""
+    actions = {
+        name: action
+        for name, action in _ACTIONS.items()
+        if not action.only_for or set(action.only_for) & set(own)
+    }
+    listed = "".join(
+        f"- {name}: {action.said if isinstance(action.said, str) else action.said(own)}\n"
+        for name, action in actions.items()
+    )
+    agents = " or ".join(own)
+    for_their_own: JsonObject = (
+        {
+            "model": {
+                "type": "string",
+                "description": "Optional for launch, only when the user explicitly asked for a"
+                " model: one models lists for the coding agent.",
+            },
+            "default": {
+                "type": "boolean",
+                "description": "For choose: make agent the coding agent of every job that names"
+                f' none, only when the user says so ("always use my {KINDS[own[0]].name}").',
+            },
+        }
+        if own
+        else {}
+    )
+    agent = (
+        "Which coding agent does the job: atlas (Atlas's coding agent), or the user's own"
+        f" {agents}, only when the user names it. Omitted: the user's default (Atlas's coding"
+        " agent unless they chose another). For choose and models, the coding agent it is about."
+        if own
+        else "Which coding agent does the job: atlas (Atlas's coding agent)."
+    )
+    where = (
+        " For the user's own coding agent, only when the user says where it runs (their answer"
+        " when asked, or a change): it is remembered for later jobs."
+    )
+    return {
+        "description": _ABOUT + listed + _AND_MORE + "".join(_HOW_IT_WORKS[each] for each in own),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": list(actions), "description": "What to do."},
+                **_PROPERTIES,
+                **for_their_own,
+                # No enum: a call naming one switched off gets the tool's own words, not a
+                # schema error.
+                "agent": {"type": "string", "description": agent},
+                "where": {
+                    "type": "string",
+                    "enum": list(PLACES),
+                    "description": "Where the job runs: the cloud computer (the default when"
+                    " there is one), or the user's Mac only when the user asks for it, for any"
+                    f" coding agent.{where if own else ''}",
+                },
+            },
+            "required": ["action"],
+        },
+    }
+
+
+def _only_looks(arguments: JsonObject) -> bool:
+    """Only a launch and a follow-up are Auto Reviewed: every other action reads a job or changes
+    only how Atlas keeps one."""
+    action = _ACTIONS.get(str(arguments.get("action")))
+    return action is None or not action.reviewed
+
+
+def _files(given: object) -> str | None:
+    """The images or files a call hands over, each said as its card says a file."""
+    named = cast(list[object], given) if isinstance(given, list) else []
+    said = [file_shape.said(each) for each in named]
+    return ", ".join(each for each in said if each) or None
+
+
+def _card(call: Call) -> ActionCard:
+    """A launch's card names the computer the job runs on, the user's Mac or the cloud computer
+    (`where`); a follow-up's names the job, wherever it runs."""
+    arguments = call.arguments
+    on_the_mac = arguments.get("where") == MAC
+    if arguments.get("action") == "reply":
+        app, heading = "Coding job", "Send a coding job more work"
+    elif on_the_mac:
+        app, heading = "Mac", "Start a coding job on your Mac"
+    else:
+        app, heading = APP, "Start a coding job on your cloud computer"
+    return ActionCard(
+        app,
+        heading,
+        "Start",
+        (
+            Line("Title", "title"),
+            Line("Task", "prompt"),
+            Line("Files", "files", shown=_files),
+            Line("Images", "images", shown=_files),
+        ),
+        ("action", "where", "device_id"),
+    )
+
+
+register(
+    "CodingAgent",
+    _schema(USERS),
+    coding_agent,
+    device="cloud computer",
+    # Built from config.yaml's switches when a session pins its tools; a switch changes the prompt
+    # version (`harness.prompt.prompt_version`), so every session pins them again.
+    in_toolset=lambda _toolset: _schema(users_coding_agents_on()),
+    card=_card,
+    namespace="cloud-computer",
+    step=("hand", "work to a coding job"),
+    status="coding",
+    effects=Effects(
+        auto_review=AsItRuns(
+            "starts a coding job or sends one more work: a coding agent on the cloud computer"
+            " changes, tests and commits code in a repository (with new_repo, a new project of its"
+            " own that stays off GitHub until the user asks to publish it)",
+            only_looks=_only_looks,
+        )
+    ),
+    in_a_run=InARun(progress=True),
+)

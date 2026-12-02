@@ -1,0 +1,12 @@
+<!doctype html><title>Session portal</title>
+<!-- A sign-in held in a session cookie (no expiry) and local storage, which the site later
+     changes itself: the page shows both as it loads. -->
+<button onclick="document.cookie='portal_session=alice;path=/'; localStorage.setItem('portal_user','alice'); location.reload()">Sign in</button>
+<button onclick="localStorage.setItem('portal_user','alice-renewed'); location.reload()">Renew</button>
+<button onclick="localStorage.setItem('theme','dark'); location.reload()">Change theme</button>
+<p id="cookie"></p><p id="user"></p>
+<script>
+  const session = document.cookie.split('; ').find((c) => c.startsWith('portal_session='));
+  document.getElementById('cookie').textContent = 'cookie ' + (session ? session.split('=')[1] : 'none');
+  document.getElementById('user').textContent = 'user ' + (localStorage.getItem('portal_user') || 'none');
+</script>

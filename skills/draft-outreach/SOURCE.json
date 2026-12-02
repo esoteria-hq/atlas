@@ -1,0 +1,28 @@
+{
+  "name": "draft-outreach",
+  "adaptation": "Grok Bot's marketplace template Talent Discovery (sherlock), skill 'Draft outreach', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Tommy Hansen, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "sherlock",
+      "share_id": "vIX2YW6rr6nQnf8-Rhyzc",
+      "creator": "Tommy Hansen",
+      "skill": "Draft outreach",
+      "category": "Recruiting & People",
+      "appearances": [
+        "sherlock"
+      ],
+      "path": ".scratch/template-skills/capture/templates/sherlock.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1eadb105a661503ae316c0c0b5285a77723913a060972d266a55833c085ef780"
+      }
+    }
+  ]
+}

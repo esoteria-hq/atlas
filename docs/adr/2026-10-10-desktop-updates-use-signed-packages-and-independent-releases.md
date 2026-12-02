@@ -1,0 +1,3 @@
+# Desktop updates use signed packages and independent releases
+
+Atlas desktops download signed packages through electron-updater from an HTTPS release feed independent of the hosted profile. Reps install on explicit restart or ordinary quit; admins deploy the server separately, and tested releases require explicit promotion. This preserves Old Atlas's quiet download experience while avoiding custom app replacement scripts and Hermes's source/runtime update machinery; idle and locked-screen restarts are deferred until their interruption costs are justified (a locked, idle computer now installs: `docs/adr/2026-11-02-a-ready-update-installs-while-the-user-is-away.md`).

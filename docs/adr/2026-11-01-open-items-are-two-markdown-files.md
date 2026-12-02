@@ -1,0 +1,7 @@
+# Open items are two Markdown files over the store's index
+
+Status: accepted. Amended by `docs/adr/2026-11-11-open-items-are-records-read-one-at-a-time.md`:
+Atlas reads the list as one line per item and one item as its block, never the file whole; the
+files stay on disk for the developer.
+
+Atlas reads and edits its Open items as `OPEN_ITEMS.md`, one fixed block per item, and finds closed ones, with when and why they closed, in `CLOSED_ITEMS.md`, kept forever (`.scratch/proactivity/spec.md`). In the user's profile Atlas kept missing the item that already existed (one request asked about six times, 21 of 54 items single CI runs) because it searched rows through an eight-action tool instead of seeing everything at once, and a closed row kept no readable reason. The `open_items` table stays as the index code joins on (checks, routines, coverage, cards, the scheduler), because about ten modules read it and migrations expand before they contract: every save is parsed and checked (fixed lines, real dates, known values, a Next check with its reason, versioned) and written through the store, which renders both files again. Live card, Decisions asked and Already told are code's lines, rendered from records and never taken from a save. Dropping the table, so the files are the only store, is a later release's contract step once nothing reads it. Amends `2026-10-14-open-items-track-unfinished-outcomes.md` and `2026-10-14-open-item-source-identities.md`, whose source identities stay in the index.

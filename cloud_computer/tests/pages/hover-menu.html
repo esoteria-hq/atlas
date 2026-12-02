@@ -1,0 +1,24 @@
+<!doctype html><title>Quarterly reports</title>
+<button id="download" style="margin:200px 0 0 200px;padding:14px 22px">Download report</button>
+<p id="result">Nothing pressed</p>
+<script>
+  // The pointer on its way to Download report passes over the menu bar, which opens a menu whose
+  // item lies over the button, as hover menus on many sites do.
+  addEventListener("mousemove", (event) => {
+    if (!event.isTrusted || event.target.id === "download" || document.getElementById("settings")) return;
+    const box = download.getBoundingClientRect();
+    const item = document.createElement("a");
+    item.id = "settings";
+    item.href = "#";
+    item.textContent = "Open settings";
+    Object.assign(item.style, {
+      position: "fixed", left: `${box.left - 10}px`, top: `${box.top - 10}px`,
+      width: `${box.width + 20}px`, height: `${box.height + 20}px`, background: "#fdd", zIndex: 10,
+    });
+    item.onclick = (pressed) => { pressed.preventDefault(); result.textContent = "Settings opened"; };
+    document.body.appendChild(item);
+  });
+  download.addEventListener("click", (pressed) => {
+    result.textContent = `Download report pressed, trusted ${pressed.isTrusted}`;
+  });
+</script>

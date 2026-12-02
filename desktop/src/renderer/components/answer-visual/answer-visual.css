@@ -1,0 +1,142 @@
+/* Atlas's own small visual on an answer (FIX-SPEC-PILL P23): literal values, no Tailwind and no
+   theme, so the capsule and the main window may both load it. Ink and muted only; nothing moves
+   but the sheet's own fade. Keep comments ASCII. */
+.answer-visual {
+  margin: 0 0 10px;
+  color: #121117;
+  font-family:
+    "Plus Jakarta Sans",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  letter-spacing: 0;
+}
+
+.answer-visual-label {
+  margin: 0;
+  font:
+    400 12px/18px "Plus Jakarta Sans",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  color: #66636e;
+}
+
+.answer-visual-value {
+  margin: 2px 0 0;
+  font:
+    500 28px/32px "Plus Jakarta Sans",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.answer-visual-change {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 0;
+  font:
+    400 13px/18px "Plus Jakarta Sans",
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+.answer-visual-change svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.answer-visual table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.answer-visual th {
+  font:
+    500 12px/18px "Plus Jakarta Sans",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  color: #66636e;
+  text-align: left;
+}
+
+.answer-visual td {
+  height: 28px;
+  font:
+    400 13px/20px "Plus Jakarta Sans",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  border-top: 1px solid rgba(18, 17, 23, 0.08);
+}
+
+.answer-visual th,
+.answer-visual td {
+  padding: 0 8px 0 0;
+}
+
+.answer-visual td[data-number] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.answer-visual-chart {
+  display: block;
+  width: 100%;
+  height: 96px;
+  margin-top: 4px;
+  overflow: visible;
+}
+
+.answer-visual-base {
+  stroke: rgba(18, 17, 23, 0.14);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.answer-visual-line {
+  fill: none;
+  stroke: #121117;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.answer-visual-dot {
+  fill: #121117;
+}
+
+.answer-visual-bar {
+  fill: rgba(18, 17, 23, 0.86);
+}
+
+.answer-visual-ends {
+  display: flex;
+  gap: 8px;
+  margin: 4px 0 0;
+  font:
+    400 12px/18px "Plus Jakarta Sans",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  color: #66636e;
+}
+
+.answer-visual-ends span:nth-child(2) {
+  margin-left: auto;
+}
+
+.answer-visual-last {
+  font-weight: 500;
+  color: #121117;
+}

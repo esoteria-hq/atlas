@@ -1,0 +1,28 @@
+{
+  "name": "video-delivery-check",
+  "adaptation": "Grok Bot's marketplace template Video Editor (video-editor), skill 'delivery-check', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Ethan Ng, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "video-editor",
+      "share_id": "14O3EsptD43aAhoAzvfq3",
+      "creator": "Ethan Ng",
+      "skill": "delivery-check",
+      "category": "Marketing",
+      "appearances": [
+        "video-editor"
+      ],
+      "path": ".scratch/template-skills/capture/templates/video-editor.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "cd65701aaa3b9ba27a4dcd4ee0c85fa4ba7fec0b1bc8fd9b3a8a55a2379171d8"
+      }
+    }
+  ]
+}

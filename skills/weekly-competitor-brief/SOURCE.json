@@ -1,0 +1,31 @@
+{
+  "name": "weekly-competitor-brief",
+  "adaptation": "Grok Bot's marketplace template Competitor Watch (competitor-watching), skill 'Weekly competitor brief', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md). It replaces Atlas's competitive-research skill.",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Shimecki, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "competitor-watching",
+      "share_id": "aw0Zj54sIsAK7vMnajdz0",
+      "creator": "Shimecki",
+      "skill": "Weekly competitor brief",
+      "category": "Product",
+      "appearances": [
+        "competitor-watching"
+      ],
+      "path": ".scratch/template-skills/capture/templates/competitor-watching.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "fdc4bcf95638474ea4e2c76cdc6364da566c91b080bf60632da3e64c613116bb"
+      }
+    }
+  ],
+  "replaces": [
+    "competitive-research"
+  ]
+}

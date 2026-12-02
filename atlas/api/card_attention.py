@@ -1,0 +1,311 @@
+"""The user's Not now and Dismiss on an Atlas card (`execution.attention`), What Atlas did's list
+of dismissed cards with Bring back (`trail.dismissed`, `trail.bring_back`), and the user's reason
+on a Dismiss of a card of Atlas's own work (`trail.dismiss_reason`); GLOSSARY: Card attention.
+Not now is until 8am the next morning in the user's time zone, worked out here; a result's Dismiss
+takes the approval cards its work prepared with it, and Bring back returns them together. An
+approval card's own Not now and Dismiss are `approval.decide` (`ApprovalDesk`)."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Protocol
+
+from atlas import config
+from atlas.api.contracts.executions import ExecutionAttentionParams, ExecutionAttentionResult
+from atlas.api.contracts.rpc import RpcErrorCode
+from atlas.api.contracts.trail import (
+    DismissedCard,
+    DismissedCardKind,
+    TrailBringBackParams,
+    TrailBringBackResult,
+    TrailDismissedParams,
+    TrailDismissedResult,
+    TrailDismissReasonParams,
+    TrailDismissReasonResult,
+)
+from atlas.api.routines import Connection, RoutineAccounts
+from atlas.api.rpc_errors import RpcError
+from atlas.approvals.approvals import CardRefused
+from atlas.memory import rep_word
+from atlas.memory.store import MemoryRefused
+from atlas.store import (
+    action_reviews,
+    approval_attention,
+    card_dismissals,
+    execution_attention,
+    execution_cards,
+    next_checks,
+    open_items,
+    routine_states,
+    tasks,
+    vault,
+)
+from atlas.store.approvals import find_card
+from atlas.store.db import transaction
+from atlas.store.lesson_offers import STOP_BRINGING
+
+if TYPE_CHECKING:
+    from atlas.api.approval_cards import ApprovalDesk
+    from atlas.api.ws import RpcConnection
+
+
+class DeskAccounts(RoutineAccounts, Protocol):
+    @property
+    def desk(self) -> ApprovalDesk: ...
+
+
+class DeskConnection(Connection, Protocol):
+    """A connection whose accounts take the rep's decisions on approval cards."""
+
+    @property
+    def accounts(self) -> DeskAccounts: ...
+
+
+async def attention(
+    connection: RpcConnection, params: ExecutionAttentionParams
+) -> ExecutionAttentionResult:
+    database, now = connection.database, connection.accounts.clock().timestamp()
+    if execution_cards.find(database, params.task_id) is None:
+        return await _chat_question(connection, params, now)
+    _check_question(connection.database, params)
+    try:
+        if params.action == "not_now":
+            until = execution_attention.next_morning(now, config.rep_timezone() or UTC)
+            execution_attention.not_now(database, params.task_id, until)
+            return ExecutionAttentionResult(accepted=True, until_at=until)
+        if params.action == "back_now":
+            back = execution_attention.back_now(database, params.task_id, now)
+            return ExecutionAttentionResult(accepted=back)
+        if params.action in {"pause_tracking", "stop_tracking"}:
+            return ExecutionAttentionResult(accepted=_track_less(connection, params, now))
+        if params.action == "resume_tracking":
+            card = execution_cards.find(database, params.task_id)
+            if card is None or card.open_item_id is None:
+                raise ValueError("This card follows no open item to resume.")
+            next_checks.resume(database, card.open_item_id, now)
+            return ExecutionAttentionResult(accepted=True)
+        if params.action == "stop_bringing":
+            card = _own_work(database, "atlas", params.task_id)
+            return ExecutionAttentionResult(accepted=_stop_bringing(connection, [card.title]))
+        await _stop_what_holds(connection, params.task_id)
+        execution_attention.dismiss(database, params.task_id, now)
+    except ValueError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+    for card_id in execution_cards.reviews(database, params.task_id):
+        card = find_card(database, card_id)
+        if card is not None and card.status == "pending":
+            connection.accounts.desk.dismiss(card_id, by="pressed", with_card=params.task_id)
+    return ExecutionAttentionResult(accepted=True)
+
+
+def _track_less(connection: RpcConnection, params: ExecutionAttentionParams, now: float) -> bool:
+    """Pause or Stop tracking the card's Open item: its checks stop, and only the user resumes
+    it; the card itself stays. ValueError for a card no item owns."""
+    database = connection.database
+    card = execution_cards.find(database, params.task_id)
+    item = open_items.get(database, card.open_item_id) if card and card.open_item_id else None
+    if item is None or item.status != "open":
+        raise ValueError("This card follows no open item to pause or stop.")
+    paused = params.action == "pause_tracking"
+    with transaction(database):
+        open_items.change(
+            database,
+            item.id,
+            item.revision,
+            {
+                "monitoring": "paused" if paused else "stopped",
+                "inactive_reason": "The user paused it." if paused else "The user stopped it.",
+                "check_at": None,
+            },
+            evidence="The user pressed " + ("Pause" if paused else "Stop") + " on its card.",
+            task_id="",
+            now=now,
+        )
+        # Its check pauses or stops with it; only the user resumes it.
+        for (routine_id,) in database.execute(
+            "SELECT routine_id FROM open_item_checks WHERE item_id=?", (item.id,)
+        ).fetchall():
+            routine_states.hold(database, routine_id, "paused" if paused else "stopped")
+    return True
+
+
+def _own_work(
+    database: sqlite3.Connection, card: DismissedCardKind, card_id: str
+) -> execution_cards.Card:
+    """The Atlas card of Atlas's own work behind the card (itself, or the work that proposed an
+    approval card); ValueError saying why for a chat's card or one of work the user asked for."""
+    task = action_reviews.task_for(database, card_id) if card == "approval" else None
+    task_id = card_id if card == "atlas" else task.id if task else None
+    if task_id is None or execution_cards.owning_card(database, task_id) is None:
+        raise ValueError("A chat's cards follow the chat: they take no reason.")
+    owner = execution_cards.own_work_card(database, task_id)
+    if owner is None:
+        raise ValueError("Only a card Atlas brought on its own takes this: you asked for this one.")
+    return owner
+
+
+def _stop_bringing(connection: RpcConnection, headings: Iterable[str]) -> bool:
+    """Stop bringing these: a rule in MEMORY.md's Preferences for each heading, in the user's
+    name, that later runs and the Decision model read; True once every rule is there, said now or
+    before, False when memory refused any (full, a Vault value in a heading, the Vault shut, the
+    threat scan), having added none."""
+    at = datetime.fromtimestamp(connection.accounts.clock().timestamp(), UTC)
+    try:
+        rep_word.add_lines(
+            "preferences",
+            [STOP_BRINGING.format(heading) for heading in headings],
+            at=at,
+            kept_out=lambda texts: vault.memory_refusal(connection.database, texts),
+        )
+    except MemoryRefused:
+        return False
+    return True
+
+
+async def dismiss_reason(
+    connection: RpcConnection, params: TrailDismissReasonParams
+) -> TrailDismissReasonResult:
+    """The user's reason on their Dismiss of cards of Atlas's own work, kept for each or for none,
+    the last one kept; Stop bringing these is kept only once its rule is in Preferences, from the
+    heading of each work's card, every work's rule written together: a rule memory refuses keeps
+    out every rule of the press, leaves the reasons as they were and answers not accepted."""
+    database = connection.database
+    try:
+        owners = {_dismissed_own(database, params.card, card_id).title for card_id in params.ids}
+    except ValueError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+    if params.reason == "stop_bringing" and not _stop_bringing(connection, sorted(owners)):
+        return TrailDismissReasonResult(accepted=False)
+    with transaction(database):
+        for card_id in params.ids:
+            card_dismissals.give_reason(database, card_id, params.reason)
+    return TrailDismissReasonResult(accepted=True)
+
+
+def _dismissed_own(
+    database: sqlite3.Connection, card: DismissedCardKind, card_id: str
+) -> execution_cards.Card:
+    """The Atlas card of Atlas's own work behind a card the user dismissed; ValueError saying why
+    it takes no reason."""
+    dismissal = card_dismissals.find(database, card_id)
+    if dismissal is None or dismissal.card != card:
+        raise ValueError("This card isn't dismissed, so it takes no reason.")
+    if dismissal.withdrawn_reason is not None:
+        raise ValueError("Atlas took this card off itself, so it takes no reason.")
+    return _own_work(database, card, card_id)
+
+
+async def _chat_question(
+    connection: RpcConnection, params: ExecutionAttentionParams, now: float
+) -> ExecutionAttentionResult:
+    """Not now and Dismiss on a chat's question card (its run waiting for the answer, no Atlas
+    card of its own): set aside until 8am, or the run stopped, the card staying in its reply."""
+    from atlas.api import task_methods
+    from atlas.api.contracts.tasks import TaskContinueParams
+
+    database = connection.database
+    _check_question(database, params, required=True)
+    try:
+        if params.action == "not_now":
+            until = execution_attention.next_morning(now, config.rep_timezone() or UTC)
+            execution_attention.question_not_now(database, params.task_id, until)
+            return ExecutionAttentionResult(accepted=True, until_at=until)
+        if params.action == "back_now":
+            execution_attention.question_back_now(database, params.task_id)
+            return ExecutionAttentionResult(accepted=True)
+        execution_attention.chat_question(database, params.task_id)
+    except ValueError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+    stopped = await task_methods.stop(
+        connection, TaskContinueParams(task_id=params.task_id), keep_open_items=True
+    )
+    return ExecutionAttentionResult(accepted=stopped.accepted)
+
+
+def _check_question(
+    database: sqlite3.Connection, params: ExecutionAttentionParams, *, required: bool = False
+) -> None:
+    """An old question's controls cannot hide or stop a later ask, including a helper's ask."""
+    target = params.question_task_id or params.task_id
+    question = execution_attention.question_id(database, target)
+    if params.question_task_id:
+        work = execution_cards.owning_card(database, target)
+        if work != params.task_id:
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, "This question belongs to different work.")
+    task = tasks.find(database, target)
+    asking = (
+        task is not None
+        and task.status == "waiting"
+        and task.wait_reason == "answer"
+        and question is not None
+    )
+    if (required or params.question_id is not None or asking) and (
+        not asking or not question or params.question_id != question
+    ):
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS, "This question changed. Review its current question."
+        )
+
+
+async def _stop_what_holds(connection: RpcConnection, card_id: str) -> None:
+    """Dismiss on a stuck card, or one whose work waits for the rep's answer, is their Stop of
+    that work first (`task.stop`), the Open items it follows kept."""
+    from atlas.api import task_methods
+    from atlas.api.contracts.tasks import TaskContinueParams
+
+    for work in execution_attention.to_stop(connection.database, card_id):
+        await task_methods.stop(connection, TaskContinueParams(task_id=work), keep_open_items=True)
+
+
+async def dismissed(
+    connection: RpcConnection, _params: TrailDismissedParams
+) -> TrailDismissedResult:
+    return TrailDismissedResult(
+        cards=[
+            DismissedCard(
+                card=each.card,
+                id=each.card_id,
+                heading=each.heading,
+                dismissed_at=each.dismissed_at,
+                withdrawn_reason=each.withdrawn_reason,
+            )
+            for each in card_dismissals.listed(connection.database)
+        ]
+    )
+
+
+async def bring_back(
+    connection: RpcConnection, params: TrailBringBackParams
+) -> TrailBringBackResult:
+    desk, database = connection.accounts.desk, connection.database
+    try:
+        if params.card == "approval":
+            execution_attention.approval_may_come_back(
+                database, params.id, connection.accounts.clock().timestamp()
+            )
+            desk.bring_back(params.id)
+            return TrailBringBackResult(accepted=True)
+        brought = execution_attention.bring_back(
+            database, params.id, connection.accounts.clock().timestamp()
+        )
+    except (ValueError, CardRefused) as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+    for card_id in brought.taken:
+        try:
+            desk.bring_back(card_id)
+        except CardRefused:
+            # The result is back; an approval card that can't wait again stays dismissed.
+            card_dismissals.forget(database, card_id)
+    return TrailBringBackResult(accepted=True, brought=brought.kind)
+
+
+def wake(database: sqlite3.Connection, now: float, desk: ApprovalDesk) -> None:
+    """Every card whose morning came is back as it was, and each approval card among them is shown
+    again wherever it was (`approval.update`). Run by `execution.list`, `approval.list` and the
+    recovery loop."""
+    execution_attention.wake(database, now)
+    for card_id in approval_attention.wake(database, now):
+        if card := find_card(database, card_id):
+            desk.published(card)

@@ -1,0 +1,372 @@
+"""Settings › Model through the engine: a key is checked with its provider before it is kept, a
+refused one is said plainly and kept nowhere, the key never comes back in an answer, the chat
+answers on the user's key once saved, and removing it goes back to Atlas's key."""
+
+import base64
+import json
+from collections.abc import Iterator
+from contextlib import closing
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from atlas import config
+from atlas.api import routine_descriptions
+from atlas.harness import own_model
+from atlas.store import model_holds, model_keys, model_spend, routines
+from atlas.store.db import connect
+from atlas.store.routine_descriptions import MOST_TRIES
+from tests.api.keyless_engine import keyless_engine
+from tests.api.loop_passes import Passes
+from tests.api.rpc import Rpc, RpcError
+from tests.api.test_model_holds import held, held_now
+from tests.fakes.clock import MovableClock
+from tests.fakes.fake_model_providers import FakeProviders
+from tests.fakes.fake_openai import FakeOpenAI
+from tests.waits import until
+
+CLAUDE_KEY = "sk-ant-api03-the-users-own-key"
+
+
+@pytest.fixture(autouse=True)
+def vault_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
+
+
+@pytest.fixture
+def app_options(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """The engine looks for routines without a description often."""
+    monkeypatch.setattr(routine_descriptions, "LOOK_EVERY", 0.05)
+    return {"run_briefs": False}
+
+
+@pytest.fixture
+def providers() -> Iterator[FakeProviders]:
+    fake = FakeProviders(keys={CLAUDE_KEY})
+    own_model.use_http(fake)
+    yield fake
+    own_model.use_http(None)
+
+
+def _save(rpc: Rpc, key: str) -> dict[str, object]:
+    return rpc.call(
+        "model_key.save", {"provider": "anthropic", "model": "claude-sonnet-5-5", "key": key}
+    )
+
+
+def test_settings_offers_each_provider_and_runs_on_atlass_key_until_one_is_saved(
+    rpc: Rpc,
+) -> None:
+    shown = rpc.call("model_key.get", {})
+
+    assert shown["use"] == "atlas-key" and shown["provider"] is None
+    assert [each["shown"] for each in shown["providers"]] == ["OpenAI", "Anthropic", "OpenRouter"]
+
+
+def test_a_key_the_provider_takes_is_kept_and_never_answered_back(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    saved = _save(rpc, CLAUDE_KEY)
+
+    assert saved["use"] == "own-key" and saved["model"] == "claude-sonnet-5-5"
+    assert providers.checks == ["api.anthropic.com/v1/models"]
+    assert CLAUDE_KEY not in json.dumps([saved, rpc.call("model_key.get", {})])
+
+
+def test_a_key_the_provider_refuses_is_said_plainly_and_kept_nowhere(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    with pytest.raises(RpcError, match="Anthropic refused that key. Check you copied all of it"):
+        _save(rpc, "sk-ant-api03-a-revoked-key")
+
+    assert rpc.call("model_key.get", {})["use"] == "atlas-key"
+
+
+def test_a_working_key_pasted_with_spaces_around_it_is_checked_and_kept_without_them(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    saved = _save(rpc, f"  {CLAUDE_KEY}\n")
+
+    assert saved["use"] == "own-key"
+    with closing(connect()) as database:
+        opened = model_keys.opened(database)
+    assert opened is not None and opened.key.get_secret_value() == CLAUDE_KEY
+
+
+def test_a_model_name_too_long_is_said_plainly(rpc: Rpc, providers: FakeProviders) -> None:
+    with pytest.raises(RpcError, match="That model name is too long"):
+        rpc.call("model_key.save", {"provider": "anthropic", "model": "m" * 201, "key": CLAUDE_KEY})
+
+
+@pytest.mark.parametrize("model", ["claude-sonnet\n-5-5", "claude\tsonnet", "claude\x00sonnet"])
+def test_a_model_name_with_a_line_break_or_control_character_is_said_plainly(
+    rpc: Rpc, providers: FakeProviders, model: str
+) -> None:
+    with pytest.raises(RpcError, match="A model name can't hold a line break or tab"):
+        rpc.call("model_key.save", {"provider": "anthropic", "model": model, "key": CLAUDE_KEY})
+
+    assert rpc.call("model_key.get", {})["provider"] is None
+    assert providers.requests == []
+
+
+def _own_key_plan(client: TestClient) -> None:
+    with client.websocket_connect("/ws", headers={"x-atlas-plan": "own-key"}) as socket:
+        Rpc(socket).call("model_key.get", {})
+
+
+def _named(session_id: str) -> tuple[str] | None:
+    with closing(connect()) as database:
+        return database.execute(
+            "SELECT title FROM sessions WHERE id = ? AND title_source = 'llm'", (session_id,)
+        ).fetchone()
+
+
+def test_a_chat_held_for_want_of_a_key_is_named_once_its_run_carries_on(
+    client: TestClient, rpc: Rpc, providers: FakeProviders, clock: MovableClock
+) -> None:
+    # The title call the hold refused is no try of the chat's: it asks again as the chat goes on,
+    # as one held on a used-up Model allowance does (test_model_allowance).
+    _own_key_plan(client)
+    session_id = rpc.call("session.create")["session_id"]
+    rpc.submit(session_id, "Who renews first?")
+    held(rpc, session_id)
+
+    _save(rpc, CLAUDE_KEY)
+    unnamed_once_saved = _named(session_id)
+    providers.reply("Acme renews first.")
+    clock.now += timedelta(seconds=model_holds.TRY_EVERY + 1)
+    rpc.events_until_complete()
+
+    assert unnamed_once_saved is None
+    assert until(lambda: _named(session_id)) == ("Pilot outcome",)
+
+
+def test_saving_a_key_ends_the_wait_for_one_at_once(
+    monkeypatch: pytest.MonkeyPatch, providers: FakeProviders
+) -> None:
+    # A Self-hosted Atlas with no AI yet: the key's check is a call that worked, so the line saying
+    # a key is needed goes as it is saved and the held chat answers, with no wait for the model's
+    # next try (ESO-619).
+    with keyless_engine(monkeypatch) as rpc:
+        session_id = rpc.call("session.create")["session_id"]
+        rpc.submit(session_id, "Who renews first?")
+        raised = rpc.call("model.health")["problem"]
+        providers.reply("Acme renews first.")
+
+        _save(rpc, CLAUDE_KEY)
+
+        problem = rpc.call("model.health")["problem"]
+        later = rpc.events_until_complete(session_id=session_id)[-1]["payload"]
+
+    assert raised is not None and problem is None
+    assert (later["status"], later["text"]) == ("complete", "Acme renews first.")
+
+
+def test_a_guest_held_at_their_allowance_who_pays_for_the_own_key_plan_goes_on_on_their_key(
+    client: TestClient,
+    rpc: Rpc,
+    fake_openai: FakeOpenAI,
+    providers: FakeProviders,
+    clock: MovableClock,
+) -> None:
+    config.save_model_allowance(used_up=True)
+    session_id = rpc.call("session.create")["session_id"]
+    first = rpc.submit(session_id, "Who renews first?")[-1]["payload"]
+    held(rpc, session_id)
+
+    # Paid for the Own-key plan: the gateway names it, the builder lifts the line at its next
+    # sweep, and the user saves their key.
+    _own_key_plan(client)
+    config.save_model_allowance(used_up=False)
+    _save(rpc, CLAUDE_KEY)
+    providers.reply("Acme renews first, on your own key.")
+    clock.now += timedelta(seconds=model_holds.TRY_EVERY + 1)
+    later = rpc.events_until_complete()[-1]["payload"]
+
+    assert (first["reason"], first["held"]) == ("allowance_used", True)
+    assert (later["status"], later["text"]) == ("complete", "Acme renews first, on your own key.")
+    until(lambda: not held_now(rpc))
+    assert rpc.call("model.health")["problem"] is None
+    assert fake_openai.requests == []
+
+
+def test_calls_on_the_users_key_never_count_toward_a_free_weeks_allowance(
+    rpc: Rpc, fake_openai: FakeOpenAI, providers: FakeProviders
+) -> None:
+    # A guest on their free week who saved their own key: their calls cost Esoteria nothing, so
+    # the allowance never holds them and the builder's sum of their spend leaves them out.
+    _save(rpc, CLAUDE_KEY)
+    config.save_model_allowance(used_up=True)
+    providers.reply("Acme renews first.")
+    session_id = rpc.call("session.create")["session_id"]
+
+    done = rpc.submit(session_id, "Who renews first?")[-1]["payload"]
+
+    with closing(connect()) as database:
+        until(lambda: database.execute("SELECT 1 FROM usage WHERE task = 'title'").fetchone())
+        calls = database.execute("SELECT COUNT(*) FROM usage").fetchone()[0]
+        spent = model_spend.spent_since(database, 0)
+    assert (done["status"], done["text"]) == ("complete", "Acme renews first.")
+    assert calls >= 2 and spent == 0
+    assert fake_openai.requests == []
+
+
+def test_a_routine_left_undescribed_for_want_of_a_key_is_described_once_one_is_saved(
+    client: TestClient, rpc: Rpc, providers: FakeProviders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _own_key_plan(client)
+    with closing(connect()) as database:
+        routines.save(
+            database,
+            routine_id="digest",
+            name="Digest",
+            instruction="Sum up the unread mail from real people.",
+            schedule="0 9 * * *",
+            timezone="UTC",
+            enabled=True,
+            next_at=1_900_000_000.0,
+            now=0,
+            trigger_json=json.dumps({"kind": "schedule", "cron": "0 9 * * *"}),
+        )
+    passes = Passes(monkeypatch, "atlas.api.routine_descriptions.describe_waiting")
+    for _ in range(MOST_TRIES + 1):
+        passes.wait()
+    providers.side_reply = json.dumps({"description": "Sums up your unread mail."})
+
+    _save(rpc, CLAUDE_KEY)
+
+    with closing(connect()) as database:
+        described = until(
+            lambda: database.execute(
+                "SELECT description FROM routines WHERE id = 'digest' AND description IS NOT NULL"
+            ).fetchone()
+        )
+    assert described == ("Sums up your unread mail.",)
+
+
+def test_the_chat_answers_on_the_users_key_once_saved_and_on_atlass_once_removed(
+    rpc: Rpc, fake_openai: FakeOpenAI, providers: FakeProviders
+) -> None:
+    _save(rpc, CLAUDE_KEY)
+    providers.reply("Acme renews first, on your own key.")
+    session_id = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session_id, "Who renews first?")
+
+    assert "Acme renews first, on your own key." in json.dumps(events)
+    assert any(headers["x-api-key"] == CLAUDE_KEY for headers, _ in providers.requests)
+    assert fake_openai.requests == []
+    assert rpc.call("model_key.remove", {})["use"] == "atlas-key"
+
+
+def test_every_call_on_the_users_key_is_counted_under_their_model(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    _save(rpc, CLAUDE_KEY)
+    providers.reply("Acme renews first.")
+
+    rpc.submit(rpc.call("session.create")["session_id"], "Who renews first?")
+
+    with closing(connect()) as database:
+        title = until(
+            lambda: database.execute("SELECT model FROM usage WHERE task = 'title'").fetchone()
+        )
+        models = {row[0] for row in database.execute("SELECT model FROM usage")}
+    assert title == ("claude-sonnet-5-5",) and models == {"claude-sonnet-5-5"}
+
+
+def test_on_the_own_key_plan_the_gateway_names_atlas_waits_for_the_users_key(
+    client: TestClient, fake_openai: FakeOpenAI
+) -> None:
+    with client.websocket_connect("/ws", headers={"x-atlas-plan": "own-key"}) as socket:
+        rpc = Rpc(socket)
+        shown = rpc.call("model_key.get", {})
+        events = rpc.submit(rpc.call("session.create")["session_id"], "Who renews first?")
+        health = rpc.call("model.health", {})
+
+    assert health["fix"] == "yours" and "Add one in Settings › Model" in health["problem"]
+    assert shown["use"] == "needs-key" and shown["plan"] == "own-key"
+    assert "Add one in Settings › Model" in json.dumps(events, ensure_ascii=False)
+    assert fake_openai.requests == []
+
+
+def test_a_chat_held_for_the_users_key_says_so_and_one_held_on_atlass_doesnt(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with client.websocket_connect("/ws", headers={"x-atlas-plan": "own-key"}) as socket:
+        own = Rpc(socket)
+        on_own_key = own.submit(own.call("session.create")["session_id"], "Who renews first?")[-1]
+    with client.websocket_connect("/ws", headers={"x-atlas-plan": "atlas-key"}) as socket:
+        full = Rpc(socket)
+        fake_openai.fail(401)
+        on_atlas_key = full.submit(full.call("session.create")["session_id"], "Who renews?")[-1]
+
+    assert (on_own_key["payload"]["held"], on_own_key["payload"]["reason"]) == (True, "your_key")
+    assert (on_atlas_key["payload"]["held"], on_atlas_key["payload"]["reason"]) == (
+        True,
+        "model_off",
+    )
+
+
+def test_on_the_own_key_plan_a_saved_key_that_wont_open_is_the_users_to_fix(
+    client: TestClient, providers: FakeProviders
+) -> None:
+    with client.websocket_connect("/ws", headers={"x-atlas-plan": "own-key"}) as socket:
+        rpc = Rpc(socket)
+        _save(rpc, CLAUDE_KEY)
+        with closing(connect()) as database:
+            database.execute("UPDATE own_model_key SET sealed = ?", (bytes(40),))
+            database.commit()
+        rpc.submit(rpc.call("session.create")["session_id"], "Who renews first?")
+        health = rpc.call("model.health", {})
+
+    assert health["fix"] == "yours" and "Save it again in Settings › Model" in health["problem"]
+
+
+def test_a_plan_named_without_the_token_is_not_the_gateways_word(
+    rpc: Rpc, browser: TestClient
+) -> None:
+    browser.get("/oauth/callback?code=c&state=forged", headers={"x-atlas-plan": "own-key"})
+
+    assert rpc.call("model_key.get", {})["plan"] is None
+
+
+def _keyless(monkeypatch: pytest.MonkeyPatch, plan: str | None) -> dict[str, Any]:
+    """What Settings › Model, a chat and model.health say on an engine with no model key, reached
+    as the gateway names `plan` (`keyless_engine`)."""
+    with keyless_engine(monkeypatch, plan) as rpc:
+        done = rpc.submit(rpc.call("session.create")["session_id"], "Who renews first?")[-1]
+        return {
+            "shown": rpc.call("model_key.get", {}),
+            "done": done["payload"],
+            "health": rpc.call("model.health", {}),
+        }
+
+
+def test_with_no_gateway_and_no_key_the_user_is_told_to_add_a_key_or_choose_a_subscription(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    said = _keyless(monkeypatch, None)
+
+    words = (
+        "Atlas has no AI to run on yet. Add your own AI key, or choose your Claude or ChatGPT"
+        " subscription, in Settings › Model."
+    )
+    assert said["shown"]["use"] == "needs-key" and said["shown"]["plan"] is None
+    assert (said["done"]["held"], said["done"]["reason"]) == (True, "your_key")
+    assert said["health"]["problem"] == words and said["health"]["fix"] == "yours"
+
+
+def test_on_atlass_plan_with_no_key_on_the_server_it_is_still_esoterias_to_fix(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    said = _keyless(monkeypatch, "atlas-key")
+
+    assert said["shown"]["use"] == "atlas-key" and said["shown"]["plan"] == "atlas-key"
+    assert (said["done"]["held"], said["done"]["reason"]) == (True, "model_off")
+    assert said["health"]["fix"] == "ours"
+    assert said["health"]["problem"] == (
+        "Atlas's model isn't set up on its server yet. That's on our side, not something you did."
+    )

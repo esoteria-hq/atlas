@@ -1,0 +1,28 @@
+{
+  "name": "build-a-deal-proof-one-pager",
+  "adaptation": "Grok Bot's marketplace template Customer Proof Desk (customer-stories), skill 'Build a deal proof one-pager', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Anoop Baliga, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "customer-stories",
+      "share_id": "AamPlGjd2lIdDv6seEMXR",
+      "creator": "Anoop Baliga",
+      "skill": "Build a deal proof one-pager",
+      "category": "Sales",
+      "appearances": [
+        "customer-stories"
+      ],
+      "path": ".scratch/template-skills/capture/templates/customer-stories.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "99a6d4612e836aa02551a3eaefe98b51c397bdbc2bf8183291f2148e25242139"
+      }
+    }
+  ]
+}

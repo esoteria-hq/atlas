@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Buttons</title></head>
+<body>
+  <button type="button">Post</button>
+  <button type="button">Pay now</button>
+  <button type="button" aria-label="Connect with Priya">+</button>
+  <input type="submit" value="Submit">
+  <button type="button" id="icon-send" title="Send message">&#9993;</button>
+  <span id="reply-label">Reply all</span>
+  <button type="button" id="labelled-reply" aria-labelledby="reply-label">&#8617;</button>
+  <button type="button" id="open-report">Open the report</button>
+  <p id="opened">Report closed</p>
+  <script>
+    document.getElementById("open-report").onclick = () => {
+      document.getElementById("opened").textContent = "Report open";
+    };
+  </script>
+</body>
+</html>

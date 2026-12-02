@@ -1,0 +1,28 @@
+{
+  "name": "messaging-matrix",
+  "adaptation": "Grok Bot's marketplace template Market Researcher (market-researcher), skill 'messaging-matrix', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Josh Kim, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "market-researcher",
+      "share_id": "xzkXiUbdYfPd7g30OhLGf",
+      "creator": "Josh Kim",
+      "skill": "messaging-matrix",
+      "category": "Marketing",
+      "appearances": [
+        "market-researcher"
+      ],
+      "path": ".scratch/template-skills/capture/templates/market-researcher.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bb90f00ed4c34186f6168a67f8bd8d55e3f65d9df265b54997a88049a870be3a"
+      }
+    }
+  ]
+}

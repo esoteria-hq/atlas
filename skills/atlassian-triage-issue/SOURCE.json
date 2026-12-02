@@ -1,0 +1,30 @@
+{
+  "name": "atlassian-triage-issue",
+  "adaptation": "Grok Bot's Atlassian plugin skill triage-issue (plugin 717-atlassian), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Atlassian (atlassian/atlassian-mcp-server)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "717-atlassian",
+      "skill": "triage-issue",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "717-atlassian/skills/triage-issue/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/atlassian/atlassian-mcp-server/tree/9de1ab435251042efbb6839a1ca748eacecf4727/skills/triage-issue",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/bug-report-templates.md",
+        "references/search-patterns.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8b9f857efb4a29ded4cc3c758e3d1b2f93cf78ae549801df72ef9a80182aee00",
+        "references/bug-report-templates.md": "ece9041b1c1a827707d70113c5c29cf6b2638ddd102dac496ddbef326f559d8a",
+        "references/search-patterns.md": "7f25799e3d2cda78c98c37b75c7e46b838025e06c6b42ca1c929a6ab797ede02"
+      }
+    }
+  ]
+}

@@ -1,0 +1,167 @@
+{
+  "name": "meeting-write-up",
+  "adaptation": "One post-meeting skill merged from Atlas's earlier write-up, Grok Bot's served meetings skill, Muse's meeting-follow-up and five marketplace template skills, then rewritten in Grok Bot's skill style (harness v2 ticket 26), keeping Grok Bot's summary layout word for word. Renames follow the mapping table in .scratch/skills-upgrade/spec.md; what was kept, added and deleted is listed in CHANGES.md.",
+  "licence": "The Grok Bot and Muse texts are proprietary captures with no licence grant. They are copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes).",
+  "sources": [
+    {
+      "product": "Atlas",
+      "path": "skills/meeting-write-up/SKILL.md",
+      "revision": "aed759f3d",
+      "blob": "2df8f54c338ed38aa1676176f67aa85ec42e251d"
+    },
+    {
+      "product": "Grok Bot 0.77.0",
+      "skill": "meetings (served by the platform)",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/managed-served/meetings/SKILL.md",
+      "blob": "5d4b026f5dbe9aec9571550981b811510c86768a",
+      "captured": "2026-10-27, RE Probe 01",
+      "licence": "proprietary capture, no licence grant"
+    },
+    {
+      "product": "Muse",
+      "skill": "/opt/muse/skills/meeting-follow-up/SKILL.md and skill.yaml",
+      "pr": "esoteria-hq/atlas-agent#144",
+      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/08-skills-text.txt",
+      "blob": "c54e8cc634321ed50cea78b486fe78125c501b3d",
+      "captured": "2026-10-24 competitor study",
+      "licence": "proprietary capture, no licence grant"
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "sell-bot",
+      "share_id": "znrhzY4AYMg4v3QTfU0IJ",
+      "creator": "Shub Gaur",
+      "skill": "call-wrap",
+      "category": "Sales",
+      "appearances": [
+        "sell-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/sell-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "22f0d58768f1f2c29459849a6a09a6f638954032e25270de8ac74f733b4fc50f"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "account-book",
+      "share_id": "O3iqVd_ZrdRtrDJpxcKss",
+      "creator": "Anoop Baliga",
+      "skill": "Open threads and next steps",
+      "category": "Sales",
+      "appearances": [
+        "account-book"
+      ],
+      "path": ".scratch/template-skills/capture/templates/account-book.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b2713f24d9cb15ce166e1b86197214acf3949eb8f03ec5524a89f54644882059"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "echo",
+      "share_id": "YklttiPpAHweKbOLV1TSF",
+      "creator": "Krista Letz",
+      "skill": "Recap note without slides",
+      "category": "Sales",
+      "appearances": [
+        "echo"
+      ],
+      "path": ".scratch/template-skills/capture/templates/echo.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "17b067606aff048f3381bd2c2427cdefdc3f542991c6c374d8c5c22c7cbf5ff0"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "follow-through-agent",
+      "share_id": "gj3IlHOOpzecm6xpmPJOt",
+      "creator": "Jon Grigull",
+      "skill": "conversation-to-action",
+      "category": "Sales",
+      "appearances": [
+        "follow-through-agent"
+      ],
+      "path": ".scratch/template-skills/capture/templates/follow-through-agent.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c01cc81d8c35ea15515829ef2754324733541e2f5b2e3ba407f013b5f01ae6e0"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "call-follow-ups",
+      "share_id": "estQ8HWdKqhheDNmOGjcy",
+      "creator": "Daniel Brill",
+      "skill": "recap-email",
+      "category": "Sales",
+      "appearances": [
+        "call-follow-ups"
+      ],
+      "path": ".scratch/template-skills/capture/templates/call-follow-ups.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "15455cb6c6ba9c591c1a501b395254085cefd65b802d64bf5403cefb0da659c1"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "call-follow-ups",
+      "share_id": "estQ8HWdKqhheDNmOGjcy",
+      "creator": "Daniel Brill",
+      "skill": "promise-tracker",
+      "category": "Sales",
+      "appearances": [
+        "call-follow-ups"
+      ],
+      "path": ".scratch/template-skills/capture/templates/call-follow-ups.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "64ef1cc9f3aad2ddd48f42cf819746f230dca1e555fc1e3be6fbbb7e3af3c9e9"
+      },
+      "merged": true
+    }
+  ],
+  "replaces": [
+    "recap-email",
+    "promise-tracker"
+  ]
+}

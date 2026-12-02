@@ -1,0 +1,50 @@
+{
+  "name": "build-the-recap-deck",
+  "adaptation": "Grok Bot's marketplace template Meeting Recap Deck (echo), skill 'Build the recap deck', copied as captured with only the edits CHANGES.md lists, and echo's 'Share the approved recap' merged in (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Krista Letz, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "echo",
+      "share_id": "YklttiPpAHweKbOLV1TSF",
+      "creator": "Krista Letz",
+      "skill": "Build the recap deck",
+      "category": "Sales",
+      "appearances": [
+        "echo"
+      ],
+      "path": ".scratch/template-skills/capture/templates/echo.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a594e359ec593485c0f8cef26f2fab858b2b83cd6e51357e65776bf9ad3df280"
+      }
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "echo",
+      "share_id": "YklttiPpAHweKbOLV1TSF",
+      "creator": "Krista Letz",
+      "skill": "Share the approved recap",
+      "category": "Sales",
+      "appearances": [
+        "echo"
+      ],
+      "path": ".scratch/template-skills/capture/templates/echo.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0fd31b072126c05bf4da3ed4014706f408c8614e225eb680115c458d3502fc6d"
+      },
+      "merged": true
+    }
+  ]
+}

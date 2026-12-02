@@ -1,0 +1,90 @@
+[
+  {
+    "name": "an access change counts as an ordinary edit",
+    "code": "edits.ordinary without `not declared.access_change and not declared.emails_a_list`: the user's request lets a file share go after Auto Review alone",
+    "edits": [
+      [
+        "      !c.tellsPeople && !c.deletes && !c.replaceOrTrash && !c.accessChange && !c.emailsAList\n",
+        "      !c.tellsPeople && !c.deletes && !c.replaceOrTrash\n"
+      ]
+    ],
+    "fails": "keptIsNotOrdinary"
+  },
+  {
+    "name": "Always allow skips the floor",
+    "code": "edits.waits running any card the user set to Always allow, without `clear_of_floor`",
+    "edits": [
+      [
+        "  else if s.level == .alwaysAllow && clearOfFloor c then true\n",
+        "  else if s.level == .alwaysAllow then true\n"
+      ]
+    ],
+    "fails": "floorHolds"
+  },
+  {
+    "name": "a direct send skips the send floor",
+    "code": "sends.goes_now sending an email or Slack message without `send_clear`",
+    "edits": [
+      [
+        "      sendClear c && (s.dispatched == .directSend || s.draftsOff || (s.atlasOwn && s.ruleCovers))\n",
+        "      s.dispatched == .directSend || s.draftsOff || (s.atlasOwn && s.ruleCovers)\n"
+      ]
+    ],
+    "fails": "floorHolds"
+  },
+  {
+    "name": "a rule lets a send past the floor",
+    "code": "sends.goes_now letting a draft the user's rules cover go before `send_clear`: an email with a file to the person a rule names goes once Auto Review lets it",
+    "edits": [
+      [
+        "      sendClear c && (s.dispatched == .directSend || s.draftsOff || (s.atlasOwn && s.ruleCovers))\n",
+        "      (sendClear c && (s.dispatched == .directSend || s.draftsOff)) || (s.atlasOwn && s.ruleCovers)\n"
+      ]
+    ],
+    "fails": "floorHolds"
+  },
+  {
+    "name": "a website payment goes",
+    "code": "sends.goes_now without `site_send_clear`: a button that pays goes once Auto Review lets it",
+    "edits": [
+      [
+        "    | .browserSend => !c.buttonKept\n",
+        "    | .browserSend => true\n"
+      ]
+    ],
+    "fails": "floorHolds"
+  },
+  {
+    "name": "the floor stops counting guests",
+    "code": "floor.clear_of_floor without `len(told) <= MANY_PEOPLE` for a calendar change",
+    "edits": [
+      [
+        "  | .calendar => (c.calAction != .cancel) && !c.many\n",
+        "  | .calendar => c.calAction != .cancel\n"
+      ]
+    ],
+    "fails": "keptIsNotClear"
+  },
+  {
+    "name": "an app change marked for exact review is clear",
+    "code": "floor._tool_clear without `requires_exact_review`",
+    "edits": [
+      [
+        "    | .runApp => !c.exactReview\n",
+        "    | .runApp => true\n"
+      ]
+    ],
+    "fails": "keptIsNotClear"
+  },
+  {
+    "name": "an email's private-file link goes",
+    "code": "floor.send_clear without the private-file link check for an email (its subject, body or signature): a Drive link in a subject goes to the person a rule names once Auto Review lets it",
+    "edits": [
+      [
+        "  | .email => !c.many && !c.file && !c.footer && !c.privateLink\n",
+        "  | .email => !c.many && !c.file && !c.footer\n"
+      ]
+    ],
+    "fails": "keptIsNotASendClear"
+  }
+]

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Turns developer mode on or off for this computer's installed Atlas (desktop/src/main/developer.ts):
+# the team's own installs show what reps never see (a durable task's run costs). It writes or
+# removes the file named "developer" in the app's user-data folder; restart Atlas to apply it.
+#
+#   scripts/desktop-developer-mode on | off | status
+#
+# The folder is Electron's for the app (named atlas-desktop): ~/Library/Application Support on a
+# Mac, %APPDATA% on Windows (Git Bash), ~/.config elsewhere; $ATLAS_HOME/desktop-data when
+# ATLAS_HOME names a test profile, as the app itself does.
+set -euo pipefail
+
+if [ -n "${ATLAS_HOME:-}" ]; then
+  folder="$ATLAS_HOME/desktop-data"
+else
+  case "$(uname -s)" in
+    Darwin) folder="$HOME/Library/Application Support/atlas-desktop" ;;
+    MINGW* | MSYS* | CYGWIN*) folder="${APPDATA:?APPDATA is not set}/atlas-desktop" ;;
+    *) folder="${XDG_CONFIG_HOME:-$HOME/.config}/atlas-desktop" ;;
+  esac
+fi
+file="$folder/developer"
+
+case "${1:-}" in
+  on)
+    mkdir -p "$folder"
+    : >"$file"
+    echo "Developer mode is on for this computer's Atlas ($file). Restart Atlas to see it."
+    ;;
+  off)
+    rm -f "$file"
+    echo "Developer mode is off for this computer's Atlas. Restart Atlas to apply it."
+    ;;
+  status)
+    if [ -e "$file" ]; then echo "on ($file)"; else echo "off"; fi
+    ;;
+  *)
+    echo "usage: scripts/desktop-developer-mode on | off | status" >&2
+    exit 2
+    ;;
+esac

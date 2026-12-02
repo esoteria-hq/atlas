@@ -1,0 +1,13 @@
+{
+  "name": "frontend-design",
+  "adaptation": "Upstream SKILL.md body copied unchanged but for one added paragraph: a web page opens in a sealed preview with no internet, so everything it needs goes inside the file, and it is saved with document_create as a .html file. Atlas widened the description to name the frontends a user asks for and pointed the license line at the licenses directory.",
+  "sources": [
+    {
+      "repo": "anthropic",
+      "path": "skills/frontend-design/SKILL.md",
+      "revision": "41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f",
+      "url": "https://github.com/anthropics/skills/blob/41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f/skills/frontend-design/SKILL.md"
+    }
+  ],
+  "shipped_support": "SKILL.md and its Apache-2.0 license only; upstream has no other supporting files."
+}

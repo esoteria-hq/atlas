@@ -1,0 +1,28 @@
+{
+  "name": "capture-a-pasted-answer",
+  "adaptation": "Grok Bot's marketplace template AI Search Visibility (ai-search-visibility), skill 'Capture a pasted answer', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Adam Tanguay, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "ai-search-visibility",
+      "share_id": "BFiw9Y7BzTQ-3jFBAro1X",
+      "creator": "Adam Tanguay",
+      "skill": "Capture a pasted answer",
+      "category": "Marketing",
+      "appearances": [
+        "ai-search-visibility"
+      ],
+      "path": ".scratch/template-skills/capture/templates/ai-search-visibility.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "39fc9aa326c8c895bd21ce90db5b28c810809921fce9ee4940f891ccda8fca1d"
+      }
+    }
+  ]
+}

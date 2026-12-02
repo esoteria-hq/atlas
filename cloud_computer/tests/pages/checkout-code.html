@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>SaaStr checkout</title></head>
+<body>
+  <h1>Pay for your SaaStr ticket</h1>
+  <form id="checkout">
+    <label for="email">Email</label> <input id="email" name="email" value="rep@acme.com">
+    <label for="cardnumber">Card number</label>
+    <input id="cardnumber" name="cardnumber" autocomplete="cc-number" inputmode="numeric">
+    <label for="expiry">Expiry (MM / YY)</label> <input id="expiry" name="expiry" autocomplete="cc-exp">
+    <label for="cvc">CVC</label> <input id="cvc" name="cvc" autocomplete="cc-csc">
+    <label for="cardname">Name on card</label> <input id="cardname" name="cardname" autocomplete="cc-name">
+    <label for="postal">Postal code</label> <input id="postal" name="postal" autocomplete="billing postal-code">
+    <label for="code">Code from your bank</label>
+    <input id="code" name="code" autocomplete="one-time-code" inputmode="numeric" maxlength="6">
+    <p id="error" role="alert"></p>
+    <button type="button" id="more">Add another ticket</button>
+    <button type="button" id="pay">Pay $20.00</button>
+  </form>
+  <script>
+    let tickets = 1;
+    const field = (id) => document.getElementById(id);
+    field("more").onclick = () => { tickets += 1; field("pay").textContent = `Pay $${tickets * 20}.00`; };
+    field("pay").onclick = () => {
+      const digits = field("cardnumber").value.replace(/\D/g, "");
+      if (digits === "4000000000000002") {
+        field("error").textContent = "Your card was declined.";
+        return;
+      }
+      const words = `Thank you! Order confirmed. Paid $${tickets * 20}.00 with the card ending ` +
+        `${digits.slice(-4)} (${digits.length} digits), expiring ${field("expiry").value}, ` +
+        `for ${field("cardname").value} at ${field("postal").value}; ` +
+        `security code ${field("cvc").value === "7319" ? "matched" : "missing"}.`;
+      setTimeout(() => { document.body.innerHTML = `<h1>Order confirmed</h1><p id="done"></p>`;
+        document.getElementById("done").textContent = words; }, 300);
+    };
+  </script>
+</body>
+</html>

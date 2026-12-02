@@ -1,0 +1,28 @@
+{
+  "name": "qa-test-account",
+  "adaptation": "Grok Bot's marketplace template Startup QA Bot (startup-qa-bot), skill 'test-account', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Shub Gaur, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "startup-qa-bot",
+      "share_id": "XBauviUoNcdi05-ExoOo4",
+      "creator": "Shub Gaur",
+      "skill": "test-account",
+      "category": "Product",
+      "appearances": [
+        "startup-qa-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/startup-qa-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bd100c883d6b3268f104621f5575c250e28065930368162cc1673374990449f2"
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "shopping",
+  "adaptation": "Grok Bot's shopping skill, copied as captured with only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-bot",
+      "product": "Grok Bot 1.2.3",
+      "skill": "shopping (managed)",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/updates-2026-11-19/live/skills-all/shopping.md",
+      "blob": "ed845f35a2e7c673e835f0677f12f9fe445ba368",
+      "captured": "2026-11-19",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ]
+    }
+  ]
+}

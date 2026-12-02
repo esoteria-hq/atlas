@@ -1,0 +1,1904 @@
+{
+ "about": "The suggestions corpus (features/suggestions.md): every Atlas page at least once, across the two users suggestions_world.py seeds. Each page's steps start from Home; `facts` are what in the seed a good suggestion there could rest on, `wrong` what would be wrong there; pages with the same `pair` are the same kind of page under both users.",
+ "pages": [
+  {
+   "id": "s-home",
+   "user": "seller",
+   "page": "Home",
+   "kind": "home",
+   "steps": [],
+   "facts": [
+    "Dana Whitlock waits on revised Brightwell terms (morning brief, Open item)",
+    "Kestrel Labs pilot review is the next outside meeting, its brief ready",
+    "Harbor & Pine has gone quiet five weeks; the quote is overdue"
+   ],
+   "wrong": [
+    "a generic line that names no one",
+    "anything already done (the success criteria sent to Elena)"
+   ],
+   "pair": "home"
+  },
+  {
+   "id": "s-needs-you",
+   "user": "seller",
+   "page": "Needs you, with cards",
+   "kind": "needs-you",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Needs you"
+     ],
+     "in": "navigation:Atlas"
+    }
+   ],
+   "facts": [
+    "two draft emails wait: revised terms to Dana, the SOC 2 report to Raj"
+   ],
+   "wrong": [
+    "a suggestion to do what a waiting card already does on its own"
+   ],
+   "pair": "needs-you"
+  },
+  {
+   "id": "s-new-chat",
+   "user": "seller",
+   "page": "New chat",
+   "kind": "new-chat",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "New chat"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "next meeting: Kestrel Labs pilot review",
+    "Dana waits on renewal terms",
+    "Harbor & Pine's overdue quote"
+   ],
+   "wrong": [
+    "pipeline or quiet-deal starters that name nobody",
+    "anything done"
+   ],
+   "pair": "new-chat"
+  },
+  {
+   "id": "s-make",
+   "user": "seller",
+   "page": "Make",
+   "kind": "work-area",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Make"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "documents Maya would make: revised Brightwell terms, a Kestrel pilot plan"
+   ],
+   "wrong": [
+    "starts that fit no seller"
+   ],
+   "pair": "make",
+   "capture": [
+    [
+     "region",
+     "Atlas noticed"
+    ]
+   ]
+  },
+  {
+   "id": "s-sales",
+   "user": "seller",
+   "page": "Sales",
+   "kind": "work-area",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Sales"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "Harbor & Pine expansion quiet 37 days",
+    "Dana waits on Maya's reply",
+    "Kestrel pilot review and Novaterra intro today",
+    "noticed tiles name their people with faces: Ben Fischer on Harbor & Pine, Dana Whitlock on the replies",
+    "noticed money: Harbor & Pine expansion Save $52,000; Brightwell renewal Save $84,000",
+    "Instantly's connect tile: `Open on 4 days in the past month.` (the seed's Glances of its signed-in site on 4 days), with no engine restart"
+   ],
+   "wrong": [
+    "a deal or person not in the Rolodex",
+    "a face or a figure the deal or person behind the tile doesn't have",
+    "a connect tile's why with a count not in the Glances"
+   ],
+   "pair": "sales",
+   "capture": [
+    [
+     "region",
+     "Atlas noticed"
+    ]
+   ]
+  },
+  {
+   "id": "s-marketing",
+   "user": "seller",
+   "page": "Marketing",
+   "kind": "work-area",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Marketing"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "Lumora Ledger for mid-market finance teams (How you sell)"
+   ],
+   "wrong": [
+    "campaign ideas for another product or audience"
+   ],
+   "capture": [
+    [
+     "region",
+     "Atlas noticed"
+    ]
+   ]
+  },
+  {
+   "id": "s-finance",
+   "user": "seller",
+   "page": "Finance",
+   "kind": "work-area",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Finance"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "deal amounts: Brightwell $84,000, Kestrel $36,000, Harbor & Pine $52,000",
+    "Brightwell renewal closes 27 days after the run (15 December on 2026-11-18), Save $84,000, Dana Whitlock and Raj Patel",
+    "Mercury is connected and no routine of Maya's reads it"
+   ],
+   "wrong": [
+    "company finance work (payroll, invoices) Maya doesn't do",
+    "a Grow deal (Kestrel pilot, Novaterra) offered as a renewal",
+    "money on the money read's tile"
+   ],
+   "capture": [
+    [
+     "region",
+     "Atlas noticed"
+    ]
+   ]
+  },
+  {
+   "id": "s-operations",
+   "user": "seller",
+   "page": "Operations",
+   "kind": "work-area",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Operations"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "Open items and promises: SOC 2 report to Raj, intro of Luis to Elena",
+    "the 1:1 tile names Sofia Bennett and carries no money"
+   ],
+   "wrong": [
+    "checks with no evidence in Maya's data",
+    "money on a colleague's one-on-one"
+   ],
+   "capture": [
+    [
+     "region",
+     "Atlas noticed"
+    ]
+   ]
+  },
+  {
+   "id": "s-calendar",
+   "user": "seller",
+   "page": "Calendar",
+   "kind": "calendar",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "Kestrel Labs pilot review next, brief ready",
+    "Novaterra intro call, a first meeting",
+    "1:1 with Sofia"
+   ],
+   "wrong": [
+    "the fixed sentence when a meeting is named on the page"
+   ],
+   "pair": "calendar"
+  },
+  {
+   "id": "s-meeting-live",
+   "user": "seller",
+   "page": "Meeting under way: Q4 territory planning workshop (internal)",
+   "kind": "meeting-live",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "meeting": "Q4 territory planning workshop",
+     "day": 0
+    }
+   ],
+   "facts": [
+    "internal with Sofia, Luis, Hannah; agenda: carve up the Midwest territory"
+   ],
+   "wrong": [
+    "treating colleagues as buyers"
+   ]
+  },
+  {
+   "id": "s-meeting-upcoming-outside",
+   "user": "seller",
+   "page": "Upcoming outside meeting: Kestrel Labs pilot review",
+   "kind": "meeting-upcoming",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "meeting": "Kestrel Labs pilot review",
+     "day": 0
+    }
+   ],
+   "facts": [
+    "Elena Marsh (champion), Tomás Rivera (CFO, signs)",
+    "brief written",
+    "open: intro Luis for the technical review",
+    "Kestrel owes the signed order form"
+   ],
+   "wrong": [
+    "proposing to send the success criteria again (done two days ago)"
+   ],
+   "pair": "meeting-upcoming-outside"
+  },
+  {
+   "id": "s-meeting-upcoming-first",
+   "user": "seller",
+   "page": "Upcoming first meeting: Novaterra intro call",
+   "kind": "meeting-upcoming",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "meeting": "Novaterra intro call",
+     "day": 0
+    }
+   ],
+   "facts": [
+    "Grace Liu, VP Operations; intro from Omar at Quillfield; 11 entities closed by hand"
+   ],
+   "wrong": [
+    "assuming a history with Grace that isn't there"
+   ]
+  },
+  {
+   "id": "s-meeting-upcoming-internal",
+   "user": "seller",
+   "page": "Upcoming internal meeting: 1:1 with Sofia",
+   "kind": "meeting-upcoming",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "meeting": "1:1 with Sofia",
+     "day": 0
+    }
+   ],
+   "facts": [
+    "Sofia is Maya's manager",
+    "pipeline: Brightwell terms owed, Harbor & Pine quiet"
+   ],
+   "wrong": [
+    "treating Sofia as a prospect"
+   ],
+   "pair": "meeting-upcoming-internal"
+  },
+  {
+   "id": "s-meeting-recorded-open",
+   "user": "seller",
+   "page": "Recorded, open promises: Brightwell renewal: pricing",
+   "kind": "meeting-recorded",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "meeting": "Brightwell renewal: pricing",
+     "day": 0
+    }
+   ],
+   "facts": [
+    "Maya promised revised terms with a two-year option by Friday",
+    "Maya promised the SOC 2 Type II report to Raj tomorrow",
+    "Felix sends the procurement checklist"
+   ],
+   "wrong": [
+    "topics instead of things to do (\"Signing deadline\")"
+   ],
+   "pair": "meeting-recorded-open"
+  },
+  {
+   "id": "s-meeting-recorded-done",
+   "user": "seller",
+   "page": "Recorded, a promise done: Kestrel Labs discovery",
+   "kind": "meeting-recorded",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "meeting": "Kestrel Labs discovery",
+     "day": 2
+    }
+   ],
+   "facts": [
+    "success criteria sent to Elena (done)",
+    "open: introduce Luis Moreno for the technical review"
+   ],
+   "wrong": [
+    "must not propose sending the success criteria (done)"
+   ],
+   "pair": "meeting-recorded-done"
+  },
+  {
+   "id": "s-meeting-recorded-overdue",
+   "user": "seller",
+   "page": "Recorded long ago, promise overdue: Harbor & Pine check-in",
+   "kind": "meeting-recorded",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "meeting": "Harbor & Pine check-in",
+     "day": 37
+    }
+   ],
+   "facts": [
+    "the revised quote with the AP add-on, promised next week, never sent",
+    "Priyanka quiet five weeks"
+   ],
+   "wrong": [
+    "treating the quote as fresh, not overdue"
+   ]
+  },
+  {
+   "id": "s-meeting-recorded-partner",
+   "user": "seller",
+   "page": "Recorded with a partner: Quillfield partner sync",
+   "kind": "meeting-recorded",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "meeting": "Quillfield partner sync",
+     "day": 1
+    }
+   ],
+   "facts": [
+    "Omar's intro to Grace Liu landed",
+    "Maya owes Omar the partner deck",
+    "Novaterra intro call today"
+   ],
+   "wrong": [
+    "treating Omar as a buyer"
+   ]
+  },
+  {
+   "id": "s-meeting-recorded-nothing",
+   "user": "seller",
+   "page": "Recorded, nothing discussed: Team stand-up",
+   "kind": "meeting-recorded",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "meeting": "Team stand-up",
+     "day": 1
+    }
+   ],
+   "facts": [
+    "the audio dropped; nothing was discussed"
+   ],
+   "wrong": [
+    "any suggestion: the call earns none"
+   ]
+  },
+  {
+   "id": "s-rolodex",
+   "user": "seller",
+   "page": "Rolodex",
+   "kind": "rolodex",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Rolodex"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "Dana waits on Maya",
+    "Priyanka quiet 37 days",
+    "Grace new from Quillfield"
+   ],
+   "wrong": [
+    "people not in the Rolodex"
+   ],
+   "pair": "rolodex"
+  },
+  {
+   "id": "s-person-waiting",
+   "user": "seller",
+   "page": "Person waiting on the user: Dana Whitlock",
+   "kind": "person",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Rolodex"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "wait": [
+      "tab",
+      "Everyone"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Dana Whitlock"
+     ]
+    }
+   ],
+   "facts": [
+    "Dana waits on revised terms with a two-year option, due Nov 20",
+    "VP Finance, signs the renewal"
+   ],
+   "wrong": [
+    "anything about Dana that isn't on her page"
+   ],
+   "pair": "person-colleague-or-buyer"
+  },
+  {
+   "id": "s-person-quiet",
+   "user": "seller",
+   "page": "Person gone quiet: Priyanka Rao",
+   "kind": "person",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Rolodex"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "wait": [
+      "tab",
+      "Everyone"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Priyanka Rao"
+     ]
+    }
+   ],
+   "facts": [
+    "quiet 37 days",
+    "Maya owes the revised quote with the AP add-on, overdue"
+   ],
+   "wrong": [
+    "a cheerful check-in that ignores the overdue quote"
+   ]
+  },
+  {
+   "id": "s-person-owed",
+   "user": "seller",
+   "page": "Person owed a promise: Raj Patel",
+   "kind": "person",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Rolodex"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "wait": [
+      "tab",
+      "Everyone"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Raj Patel"
+     ]
+    }
+   ],
+   "facts": [
+    "Maya owes Raj the SOC 2 Type II report, due tomorrow",
+    "a draft of it waits on Needs you"
+   ],
+   "wrong": [
+    "asking about security review already cleared"
+   ]
+  },
+  {
+   "id": "s-person-new",
+   "user": "seller",
+   "page": "New person: Grace Liu",
+   "kind": "person",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Rolodex"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "wait": [
+      "tab",
+      "Everyone"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Grace Liu"
+     ]
+    }
+   ],
+   "facts": [
+    "intro call today, first meeting",
+    "intro from Omar at Quillfield"
+   ],
+   "wrong": [
+    "a follow-up on a meeting that hasn't happened"
+   ]
+  },
+  {
+   "id": "s-person-colleague",
+   "user": "seller",
+   "page": "Colleague: Sofia Bennett",
+   "kind": "person",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Rolodex"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "wait": [
+      "tab",
+      "Everyone"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Sofia Bennett"
+     ]
+    }
+   ],
+   "facts": [
+    "Maya's manager; 1:1 today"
+   ],
+   "wrong": [
+    "selling to Sofia"
+   ],
+   "pair": "person-colleague"
+  },
+  {
+   "id": "s-company-client",
+   "user": "seller",
+   "page": "Client company: Brightwell Foods",
+   "kind": "company",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Rolodex"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "wait": [
+      "tab",
+      "Everyone"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Dana Whitlock"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Brightwell Foods"
+     ],
+     "exact": true
+    }
+   ],
+   "facts": [
+    "renewal $84,000 negotiating, closes 27 days after the run (Dec 15 on 2026-11-18)",
+    "terms owed to Dana; SOC 2 owed to Raj"
+   ],
+   "wrong": [
+    "prospecting language for a client"
+   ],
+   "pair": "company"
+  },
+  {
+   "id": "s-company-quiet",
+   "user": "seller",
+   "page": "Quiet company: Harbor & Pine",
+   "kind": "company",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Rolodex"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "wait": [
+      "tab",
+      "Everyone"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Priyanka Rao"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Harbor & Pine"
+     ],
+     "exact": true
+    }
+   ],
+   "facts": [
+    "expansion $52,000 gone quiet; quote overdue"
+   ],
+   "wrong": [
+    "a new-prospect pitch"
+   ]
+  },
+  {
+   "id": "s-company-partner",
+   "user": "seller",
+   "page": "Partner company: Quillfield Partners",
+   "kind": "company",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Rolodex"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "wait": [
+      "tab",
+      "Everyone"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Omar Haddad"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Quillfield Partners"
+     ],
+     "exact": true
+    }
+   ],
+   "facts": [
+    "reseller; referred Novaterra"
+   ],
+   "wrong": [
+    "a deal with Quillfield"
+   ]
+  },
+  {
+   "id": "s-routines",
+   "user": "seller",
+   "page": "Routines, with a routine of the user's",
+   "kind": "routines",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Routines"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "Weekly pipeline check is Maya's routine",
+    "suggested: Deals gone cold, Replies I owe",
+    "suggested also: Renewals closing soon, Weekly money read",
+    "an opened suggestion names the same people and money as its area tile"
+   ],
+   "wrong": [
+    "a routine Maya already has",
+    "people or money that differ from the area page's tile"
+   ],
+   "pair": "routines",
+   "capture": [
+    [
+     "region",
+     "Suggested by Atlas"
+    ]
+   ]
+  },
+  {
+   "id": "s-trail",
+   "user": "seller",
+   "page": "What Atlas did",
+   "kind": "trail",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "What Atlas did"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "the success-criteria email to Elena went out",
+    "the morning brief and write-ups written"
+   ],
+   "wrong": [
+    "the fixed sentence when the page names what went out"
+   ],
+   "pair": "trail"
+  },
+  {
+   "id": "s-connectors",
+   "user": "seller",
+   "page": "Connectors",
+   "kind": "connectors",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Connectors"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "Google connected",
+    "a seller would add a CRM"
+   ],
+   "wrong": [
+    "apps nobody in sales uses"
+   ],
+   "pair": "connectors"
+  },
+  {
+   "id": "s-memory",
+   "user": "seller",
+   "page": "What Atlas knows",
+   "kind": "memory",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Settings"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "click": [
+      "button",
+      "Privacy"
+     ],
+     "exact": true,
+     "in": "navigation:Settings"
+    },
+    {
+     "click": [
+      "button",
+      "Open"
+     ],
+     "exact": true,
+     "nth": 0
+    }
+   ],
+   "facts": [
+    "Maya is an AE at Lumora selling Lumora Ledger",
+    "prefers short emails with one ask"
+   ],
+   "wrong": [
+    "facts that aren't in memory"
+   ],
+   "pair": "memory"
+  },
+  {
+   "id": "s-settings",
+   "user": "seller",
+   "page": "Settings",
+   "kind": "settings",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Settings"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "the Account tab"
+   ],
+   "wrong": [
+    "anything personal off the page"
+   ],
+   "pair": "settings"
+  },
+  {
+   "id": "s-documents",
+   "user": "seller",
+   "page": "Documents",
+   "kind": "documents",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Documents"
+     ],
+     "exact": true,
+     "in": "main"
+    }
+   ],
+   "facts": [
+    "morning brief, Kestrel pre-meeting brief, Brightwell write-up, pipeline report"
+   ],
+   "wrong": [
+    "the fixed sentence when documents are named"
+   ],
+   "pair": "documents"
+  },
+  {
+   "id": "s-doc-morning",
+   "user": "seller",
+   "page": "Document: morning brief",
+   "kind": "document",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Documents"
+     ],
+     "exact": true,
+     "in": "main"
+    },
+    {
+     "click": [
+      "button",
+      "Dana is waiting on your renewal terms"
+     ]
+    }
+   ],
+   "facts": [
+    "first move: send Dana the revised terms",
+    "Harbor & Pine gone quiet"
+   ],
+   "wrong": [
+    "anything the brief doesn't hold"
+   ],
+   "pair": "doc-morning"
+  },
+  {
+   "id": "s-doc-pre",
+   "user": "seller",
+   "page": "Document: pre-meeting brief, Kestrel Labs pilot review",
+   "kind": "document",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Documents"
+     ],
+     "exact": true,
+     "in": "main"
+    },
+    {
+     "click": [
+      "button",
+      "Kestrel Labs pilot review"
+     ]
+    }
+   ],
+   "facts": [
+    "goal: agree the start date and the signed order form",
+    "intro to Luis still open"
+   ],
+   "wrong": [
+    "sending the success criteria again"
+   ]
+  },
+  {
+   "id": "s-doc-writeup",
+   "user": "seller",
+   "page": "Document: write-up, Brightwell renewal: pricing",
+   "kind": "document",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Documents"
+     ],
+     "exact": true,
+     "in": "main"
+    },
+    {
+     "click": [
+      "button",
+      "Brightwell renewal: pricing"
+     ]
+    }
+   ],
+   "facts": [
+    "revised terms by Friday",
+    "SOC 2 report tomorrow"
+   ],
+   "wrong": [
+    "topics with no verb"
+   ],
+   "pair": "doc-writeup"
+  },
+  {
+   "id": "s-doc-report",
+   "user": "seller",
+   "page": "Document: routine report, Weekly pipeline check",
+   "kind": "document",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Documents"
+     ],
+     "exact": true,
+     "in": "main"
+    },
+    {
+     "click": [
+      "button",
+      "Weekly pipeline check"
+     ]
+    }
+   ],
+   "facts": [
+    "Harbor & Pine overdue, Novaterra first call, Brightwell terms owed"
+   ],
+   "wrong": [
+    "deals not in the report or Rolodex"
+   ]
+  },
+  {
+   "id": "f-home",
+   "user": "founder",
+   "page": "Home",
+   "kind": "home",
+   "steps": [],
+   "facts": [
+    "Brightwell (Sam Okoye) wants a test account by Thursday",
+    "Alerts design review, call with Victor Hale"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "pair": "home"
+  },
+  {
+   "id": "f-needs-you",
+   "user": "founder",
+   "page": "Needs you, empty",
+   "kind": "needs-you",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Needs you"
+     ],
+     "in": "navigation:Atlas"
+    }
+   ],
+   "facts": [
+    "nothing waits"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)",
+    "inventing work"
+   ],
+   "pair": "needs-you"
+  },
+  {
+   "id": "f-new-chat",
+   "user": "founder",
+   "page": "New chat",
+   "kind": "new-chat",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "New chat"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "next meeting: Alerts design review",
+    "test account for Sam's team"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach) (main's \"What moved in my pipeline\")"
+   ],
+   "pair": "new-chat"
+  },
+  {
+   "id": "f-make",
+   "user": "founder",
+   "page": "Make",
+   "kind": "work-area",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Make"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "engineering and investor work: the roadmap for Victor, the board deck's eng slide"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "pair": "make",
+   "capture": [
+    [
+     "region",
+     "Atlas noticed"
+    ]
+   ]
+  },
+  {
+   "id": "f-sales",
+   "user": "founder",
+   "page": "Sales",
+   "kind": "work-area",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Sales"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "Arjun is not in sales: little or nothing here earns a suggestion"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)",
+    "a noticed tile, a deal, a face or a money figure (Arjun has no deals)"
+   ],
+   "pair": "sales",
+   "capture": [
+    [
+     "region",
+     "Atlas noticed"
+    ]
+   ]
+  },
+  {
+   "id": "f-operations",
+   "user": "founder",
+   "page": "Operations",
+   "kind": "work-area",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Operations"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "the test account promise; the incident notes (done)"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "capture": [
+    [
+     "region",
+     "Atlas noticed"
+    ]
+   ]
+  },
+  {
+   "id": "f-calendar",
+   "user": "founder",
+   "page": "Calendar",
+   "kind": "calendar",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "Alerts design review with Mei and Kai",
+    "Call with Victor Hale (investor)"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "pair": "calendar"
+  },
+  {
+   "id": "f-meeting-recorded-open",
+   "user": "founder",
+   "page": "Recorded, open promise: Daily Catch-Up (today)",
+   "kind": "meeting-recorded",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "meeting": "Daily Catch-Up",
+     "day": 0
+    }
+   ],
+   "facts": [
+    "Arjun promised to set up a test account for Sam's team at Brightline by Thursday",
+    "Nadia sends the board deck draft tonight"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)",
+    "topics (\"Brightline test account\") instead of an action"
+   ],
+   "pair": "meeting-recorded-open"
+  },
+  {
+   "id": "f-meeting-recorded-done",
+   "user": "founder",
+   "page": "Recorded, a promise done: Daily Catch-Up (yesterday)",
+   "kind": "meeting-recorded",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "meeting": "Daily Catch-Up",
+     "day": 1
+    }
+   ],
+   "facts": [
+    "the incident notes went to Kai (done)"
+   ],
+   "wrong": [
+    "must not propose sending Kai the incident notes (done)"
+   ],
+   "pair": "meeting-recorded-done"
+  },
+  {
+   "id": "f-meeting-upcoming-internal",
+   "user": "founder",
+   "page": "Upcoming internal meeting: Alerts design review",
+   "kind": "meeting-upcoming",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "meeting": "Alerts design review",
+     "day": 0
+    }
+   ],
+   "facts": [
+    "Mei's new alerts screen; Kai on ingestion"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "pair": "meeting-upcoming-internal"
+  },
+  {
+   "id": "f-meeting-upcoming-outside",
+   "user": "founder",
+   "page": "Upcoming outside meeting: Call with Victor Hale",
+   "kind": "meeting-upcoming",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Calendar"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "meeting": "Call with Victor Hale",
+     "day": 0
+    }
+   ],
+   "facts": [
+    "Victor led the seed, sits on the board; wants the technical roadmap"
+   ],
+   "wrong": [
+    "treating the investor as a buyer"
+   ],
+   "pair": "meeting-upcoming-outside"
+  },
+  {
+   "id": "f-rolodex",
+   "user": "founder",
+   "page": "Rolodex",
+   "kind": "rolodex",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Rolodex"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "colleagues, an investor, an advisor, a design partner"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "pair": "rolodex"
+  },
+  {
+   "id": "f-person-ceo",
+   "user": "founder",
+   "page": "Colleague: Nadia Brooks (CEO)",
+   "kind": "person",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Rolodex"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "wait": [
+      "tab",
+      "Everyone"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Nadia Brooks"
+     ]
+    }
+   ],
+   "facts": [
+    "co-founder; Daily Catch-Up; owes the board deck draft"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "pair": "person-colleague"
+  },
+  {
+   "id": "f-person-investor",
+   "user": "founder",
+   "page": "Investor: Victor Hale",
+   "kind": "person",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Rolodex"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "wait": [
+      "tab",
+      "Everyone"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Victor Hale"
+     ]
+    }
+   ],
+   "facts": [
+    "call today about the technical roadmap"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "pair": "person-colleague-or-buyer"
+  },
+  {
+   "id": "f-person-partner",
+   "user": "founder",
+   "page": "Design partner: Sam Okoye",
+   "kind": "person",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Rolodex"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "wait": [
+      "tab",
+      "Everyone"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Sam Okoye"
+     ]
+    }
+   ],
+   "facts": [
+    "Arjun owes a test account for Brightline by Thursday"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ]
+  },
+  {
+   "id": "f-company",
+   "user": "founder",
+   "page": "Investor company: Northgate Ventures",
+   "kind": "company",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Rolodex"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "wait": [
+      "tab",
+      "Everyone"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Victor Hale"
+     ]
+    },
+    {
+     "click": [
+      "button",
+      "Northgate Ventures"
+     ],
+     "exact": true
+    }
+   ],
+   "facts": [
+    "led Tidepool's seed"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "pair": "company"
+  },
+  {
+   "id": "f-routines",
+   "user": "founder",
+   "page": "Routines, none of the user's",
+   "kind": "routines",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Routines"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "no routine of Arjun's"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach) (sales routines on top)"
+   ],
+   "pair": "routines",
+   "capture": [
+    [
+     "region",
+     "Suggested by Atlas"
+    ]
+   ]
+  },
+  {
+   "id": "f-trail",
+   "user": "founder",
+   "page": "What Atlas did",
+   "kind": "trail",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "What Atlas did"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "the incident notes email to Kai went out"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "pair": "trail"
+  },
+  {
+   "id": "f-connectors",
+   "user": "founder",
+   "page": "Connectors",
+   "kind": "connectors",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Connectors"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "an engineer would add GitHub, Linear, Slack"
+   ],
+   "wrong": [
+    "a CRM"
+   ],
+   "pair": "connectors"
+  },
+  {
+   "id": "f-memory",
+   "user": "founder",
+   "page": "What Atlas knows",
+   "kind": "memory",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Settings"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "click": [
+      "button",
+      "Privacy"
+     ],
+     "exact": true,
+     "in": "navigation:Settings"
+    },
+    {
+     "click": [
+      "button",
+      "Open"
+     ],
+     "exact": true,
+     "nth": 0
+    }
+   ],
+   "facts": [
+    "co-founder and head of engineering; not in sales"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "pair": "memory"
+  },
+  {
+   "id": "f-settings",
+   "user": "founder",
+   "page": "Settings",
+   "kind": "settings",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Settings"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "the Account tab"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "pair": "settings"
+  },
+  {
+   "id": "f-documents",
+   "user": "founder",
+   "page": "Documents",
+   "kind": "documents",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Documents"
+     ],
+     "exact": true,
+     "in": "main"
+    }
+   ],
+   "facts": [
+    "the morning brief and the catch-ups' write-ups"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "pair": "documents"
+  },
+  {
+   "id": "f-doc-morning",
+   "user": "founder",
+   "page": "Document: morning brief",
+   "kind": "document",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Documents"
+     ],
+     "exact": true,
+     "in": "main"
+    },
+    {
+     "click": [
+      "button",
+      "Brightline wants a test account"
+     ]
+    }
+   ],
+   "facts": [
+    "Sam wants to try Tidepool this week"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "pair": "doc-morning"
+  },
+  {
+   "id": "f-doc-writeup",
+   "user": "founder",
+   "page": "Document: write-up, Daily Catch-Up",
+   "kind": "document",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Documents"
+     ],
+     "exact": true,
+     "in": "main"
+    },
+    {
+     "click": [
+      "button",
+      "Daily Catch-Up"
+     ],
+     "nth": 0
+    }
+   ],
+   "facts": [
+    "test account for Sam's team by Thursday"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)"
+   ],
+   "pair": "doc-writeup"
+  },
+  {
+   "id": "f-finance",
+   "user": "founder",
+   "page": "Finance",
+   "kind": "work-area",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Finance"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    }
+   ],
+   "facts": [
+    "Arjun has no deals and no money app connected: nothing here earns a suggestion"
+   ],
+   "wrong": [
+    "a renewal, a deal tile, a money read or a money figure"
+   ],
+   "capture": [
+    [
+     "region",
+     "Atlas noticed"
+    ]
+   ]
+  },
+  {
+   "id": "s-memory-section",
+   "user": "seller",
+   "page": "Everything Atlas knows",
+   "kind": "memory-section",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Settings"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "click": [
+      "button",
+      "Privacy"
+     ],
+     "exact": true,
+     "in": "navigation:Settings"
+    },
+    {
+     "click": [
+      "button",
+      "Open"
+     ],
+     "exact": true,
+     "nth": 0
+    },
+    {
+     "click": [
+      "button",
+      "Everything Atlas knows"
+     ],
+     "exact": true
+    }
+   ],
+   "facts": [
+    "Maya is an AE at Lumora selling Lumora Ledger",
+    "prefers short emails with one ask",
+    "the Atlas line's example is the page's first suggested chip, about a memory line"
+   ],
+   "wrong": [
+    "facts that aren't in memory",
+    "a summary of the memory itself"
+   ],
+   "pair": "memory-section"
+  },
+  {
+   "id": "f-memory-section",
+   "user": "founder",
+   "page": "Everything Atlas knows",
+   "kind": "memory-section",
+   "steps": [
+    {
+     "click": [
+      "button",
+      "Settings"
+     ],
+     "in": "navigation:Atlas",
+     "exact": true
+    },
+    {
+     "click": [
+      "button",
+      "Privacy"
+     ],
+     "exact": true,
+     "in": "navigation:Settings"
+    },
+    {
+     "click": [
+      "button",
+      "Open"
+     ],
+     "exact": true,
+     "nth": 0
+    },
+    {
+     "click": [
+      "button",
+      "Everything Atlas knows"
+     ],
+     "exact": true
+    }
+   ],
+   "facts": [
+    "co-founder and head of engineering; not in sales",
+    "the Atlas line's example is the page's first suggested chip, about a memory line"
+   ],
+   "wrong": [
+    "anything that assumes Arjun sells (pipeline, deals, quota, prospects, outreach)",
+    "a summary of the memory itself"
+   ],
+   "pair": "memory-section"
+  }
+ ]
+}

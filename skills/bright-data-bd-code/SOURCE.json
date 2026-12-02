@@ -1,0 +1,26 @@
+{
+  "name": "bright-data-bd-code",
+  "adaptation": "Grok Bot's Bright Data plugin skill bd-code (plugin 4793-bright-data), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Bright Data (brightdata/brightdata-cursor-plugin)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "4793-bright-data",
+      "skill": "bd-code",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "4793-bright-data/skills/bd-code/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/brightdata/brightdata-cursor-plugin/tree/88ce57774a1397dd5347916f8fc7d48083cfa898/plugins/bright-data/skills/bd-code",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c6bc79125dab94fdc8415a4ce7c5478fcc9d0e108cb51bd204c1ee7fba73cf51"
+      }
+    }
+  ]
+}

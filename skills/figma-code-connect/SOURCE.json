@@ -1,0 +1,30 @@
+{
+  "name": "figma-code-connect",
+  "adaptation": "Grok Bot's Figma plugin skill figma-code-connect (plugin 657-figma), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Figma (figma/mcp-server-guide)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "657-figma",
+      "skill": "figma-code-connect",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "657-figma/skills/figma-code-connect/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/figma/mcp-server-guide/tree/f0493295acf5f7cbdebcbcc483c06de814420cb1/skills-figquery/figma-code-connect",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/advanced-patterns.md",
+        "references/api.md"
+      ],
+      "sha256": {
+        "SKILL.md": "87af3996edb167d6aa3c044cb1bbb6a0d8e2d631c731bb896b1e1e8669640415",
+        "references/advanced-patterns.md": "ac2cb232aca4e43b75169f47f5550d6e7e48a8df0eb55aa1adbfb1a2ab0aa1b4",
+        "references/api.md": "40c1dcae2db387fb93ffbf4eba8ae81362e204bdfa5be7018f743b8ac24d4252"
+      }
+    }
+  ]
+}

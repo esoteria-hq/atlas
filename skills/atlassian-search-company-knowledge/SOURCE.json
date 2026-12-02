@@ -1,0 +1,26 @@
+{
+  "name": "atlassian-search-company-knowledge",
+  "adaptation": "Grok Bot's Atlassian plugin skill search-company-knowledge (plugin 717-atlassian), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Atlassian (atlassian/atlassian-mcp-server)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "717-atlassian",
+      "skill": "search-company-knowledge",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "717-atlassian/skills/search-company-knowledge/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/atlassian/atlassian-mcp-server/tree/9de1ab435251042efbb6839a1ca748eacecf4727/skills/search-company-knowledge",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "2c734047a8710c5b5b007d107e594b0213d88769b476b9888913e4947c6f3d8e"
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+// A Canvas's frame page carries the kit's runtime and the compiled module inline, in the theme it
+// is shown in, served sealed like a web page (src/main/canvas-frames.ts).
+import { expect, it } from "vitest";
+import { canvasPage } from "../../src/main/canvas-frames";
+
+it("puts the runtime before the module and mounts it in the theme asked for", () => {
+  const page = canvasPage("window.AtlasCanvas = {};", "exports.default = 1;", "dark");
+
+  expect(page.indexOf("window.AtlasCanvas = {};")).toBeLessThan(page.indexOf("exports.default"));
+  expect(page).toContain('<html lang="en" data-theme="dark">');
+  expect(page).toContain('}, {"theme":"dark","sources":{},"pictures":{}});</script>');
+});
+
+it("mounts a Canvas with its live sources' values, a closing tag in one kept inside its script", () => {
+  const sources = { deals: { value: "</script><script>alert(1)", asOf: 1 } };
+
+  const page = canvasPage("", "exports.default = 1;", "light", { sources });
+
+  expect(page).toContain('"deals":{"value":"<\\/script><script>alert(1)","asOf":1}');
+  expect(page).not.toContain("</script><script>alert(1)");
+});
+
+it("keeps a module's own closing script tag from ending its script", () => {
+  const page = canvasPage("", 'const words = "</script><script>alert(1)</script>";', "light");
+
+  expect(page).not.toContain("</script><script>alert(1)");
+  expect(page).toContain('"<\\/script><script>alert(1)<\\/script>"');
+});

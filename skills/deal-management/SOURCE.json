@@ -1,0 +1,77 @@
+{
+  "name": "deal-management",
+  "adaptation": "Atlas Stacked workflow; selected methodology paraphrased and adapted; no upstream execution infrastructure or unreviewed helper imported.",
+  "sources": [
+    {
+      "repo": "anthropic",
+      "path": "sales/skills/deal-review/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/deal-review/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "sales/skills/close-plan/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/close-plan/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "sales/skills/stakeholder-map/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/stakeholder-map/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "sales/skills/deal-advance-gap/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/deal-advance-gap/SKILL.md"
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "sell-bot",
+      "share_id": "znrhzY4AYMg4v3QTfU0IJ",
+      "creator": "Shub Gaur",
+      "skill": "accounts",
+      "category": "Sales",
+      "appearances": [
+        "sell-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/sell-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/stages-and-proposals.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a03b13cce65890de51aceaa8ead742a9d71165f6ea8f8d4e28c0309f5060d2b2",
+        "references/stages-and-proposals.md": "a03b13cce65890de51aceaa8ead742a9d71165f6ea8f8d4e28c0309f5060d2b2"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "sell-bot",
+      "share_id": "znrhzY4AYMg4v3QTfU0IJ",
+      "creator": "Shub Gaur",
+      "skill": "proposal-desk",
+      "category": "Sales",
+      "appearances": [
+        "sell-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/sell-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "references/stages-and-proposals.md"
+      ],
+      "sha256": {
+        "references/stages-and-proposals.md": "4c5bca1d7dc18f33df758bdf2cfd9b790ca7357cb166d1fb00a899c559fef78d"
+      },
+      "merged": true
+    }
+  ],
+  "shipped_support": "Only authored Atlas references and explicitly reviewed helper assets. Upstream supporting files are not automatically shipped."
+}

@@ -1,0 +1,245 @@
+{
+  "source": "https://gleanwork.github.io/open-api/specs/final/client_rest.yaml",
+  "operations": [
+    {
+      "id": "get_self",
+      "method": "POST",
+      "path": "/people",
+      "about": "Read the authenticated user, including SSO identity fallback when directory profile is missing",
+      "reads": true,
+      "parameters": {},
+      "body": {},
+      "sends": {
+        "fallbackToAuthenticatedIdentity": true
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search",
+      "method": "POST",
+      "path": "/search",
+      "about": "Search documents permitted for this Glean user; pageSize is a hint and partial source failures remain visible",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "query": "string: query",
+        "pageSize": "integer: pageSize",
+        "cursor": "string: cursor",
+        "trackingToken": "string: trackingToken",
+        "requestOptions": "object: requestOptions"
+      },
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          },
+          "trackingToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          },
+          "requestOptions": {
+            "type": "object",
+            "properties": {
+              "datasourcesFilter": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 10,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "facetBucketSize": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              }
+            },
+            "required": [
+              "facetBucketSize"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "id": "get_documents",
+      "method": "POST",
+      "path": "/getdocuments",
+      "about": "Read permitted documents by ID or URL through Glean, preserving per-document errors",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "documentSpecs": "array: documentSpecs"
+      },
+      "sends": {
+        "includeFields": [
+          "DOCUMENT_CONTENT"
+        ]
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "documentSpecs": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 10
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "documentSpecs"
+        ]
+      }
+    },
+    {
+      "id": "get_people",
+      "method": "POST",
+      "path": "/people",
+      "about": "Read selected people by directory ID or email without impersonation",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "obfuscatedIds": "array: obfuscatedIds",
+        "emailIds": "array: emailIds"
+      },
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "obfuscatedIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          },
+          "emailIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 320
+            }
+          }
+        },
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "obfuscatedIds"
+            ]
+          },
+          {
+            "required": [
+              "emailIds"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "find_people",
+      "method": "POST",
+      "path": "/listentities",
+      "about": "Find people matching a focused query, with opaque pagination and normal directory limits",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "query": "string: query",
+        "pageSize": "integer: pageSize",
+        "cursor": "string: cursor"
+      },
+      "sends": {
+        "entityType": "PEOPLE",
+        "requestType": "STANDARD"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      }
+    }
+  ]
+}

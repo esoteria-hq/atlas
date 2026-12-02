@@ -1,0 +1,28 @@
+{
+  "name": "source-a-batch",
+  "adaptation": "Grok Bot's marketplace template Talent Discovery (sherlock), skill 'Source a batch', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Tommy Hansen, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "sherlock",
+      "share_id": "vIX2YW6rr6nQnf8-Rhyzc",
+      "creator": "Tommy Hansen",
+      "skill": "Source a batch",
+      "category": "Recruiting & People",
+      "appearances": [
+        "sherlock"
+      ],
+      "path": ".scratch/template-skills/capture/templates/sherlock.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "829b940988d03ccc9edea179051f0990b0ff740682c150c74ecadc2626dab5bb"
+      }
+    }
+  ]
+}

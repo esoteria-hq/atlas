@@ -1,0 +1,79 @@
+// Billing's Your plan, as Claude's Billing shows it: "Atlas · $259 a month", when it renews (or
+// that it's cancelled and until when, with Keep my plan undoing that in Atlas), its state, the next
+// charge, since when it's been paid and who it's billed to; or free from Esoteria, until a date or
+// for good. Nothing shows where no gateway answers (development).
+import type { PlanView } from "../../../contract/generated";
+import { dayOf, useAccountView, usePlan } from "../../api/plan";
+import { Button } from "../../components/ui/button";
+import { CARD, Group } from "./settings-parts";
+
+export function PlanSection({ onKeep }: { onKeep: () => void }) {
+  const plan = usePlan().data;
+  const email = useAccountView().data?.email ?? null;
+  if (!plan) return null;
+  const paid = plan.kind === "paid";
+  const cancelled = paid && !!plan.until && !plan.renews;
+  return (
+    <Group title="Your plan" anchor="your-plan">
+      <div className={CARD}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-4">
+          <span className="flex min-w-[200px] flex-1 flex-col gap-0.5">
+            <span className="text-title text-ink">{held(plan)}</span>
+            {when(plan) && <span className="text-meta text-ink-2">{when(plan)}</span>}
+          </span>
+          {paid && <StatePill plan={plan} />}
+          {cancelled && (
+            <Button size="sm" variant="primary" onClick={onKeep}>
+              Keep my plan
+            </Button>
+          )}
+        </div>
+        {paid && (
+          <dl className="m-0 grid grid-cols-3 border-t border-hair-2 max-[560px]:grid-cols-1">
+            <Fact term="Next charge">
+              {cancelled ? "None" : plan.until ? dayOf(plan.until) : "None"}
+            </Fact>
+            <Fact term="Paid since">{plan.since ? dayOf(plan.since) : "Not yet"}</Fact>
+            <Fact term="Billed to">{email ?? "Your work email"}</Fact>
+          </dl>
+        )}
+      </div>
+    </Group>
+  );
+}
+
+function held(plan: PlanView): string {
+  if (plan.kind === "paid") return plan.price ? `Atlas · ${plan.price}` : "Atlas, paid monthly";
+  return plan.kind === "free" ? "Free from Esoteria." : "No plan yet.";
+}
+
+function when(plan: PlanView): string | null {
+  if (!plan.until) return null;
+  if (plan.kind === "free") return `Atlas stays free until ${dayOf(plan.until)}.`;
+  return plan.renews
+    ? `Renews on ${dayOf(plan.until)}`
+    : `Cancelled. Atlas stays on until ${dayOf(plan.until)}.`;
+}
+
+function StatePill({ plan }: { plan: PlanView }) {
+  const [words, dot] = plan.payment_failed
+    ? ["Payment failed", "bg-save"]
+    : plan.renews
+      ? ["Active", "bg-grow"]
+      : ["Cancelled", "bg-ink-4"];
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-meta text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]">
+      <span aria-hidden="true" className={`size-1.5 rounded-full ${dot}`} />
+      {words}
+    </span>
+  );
+}
+
+function Fact({ term, children }: { term: string; children: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 px-5 py-3 [&+&]:border-l [&+&]:border-hair-2 max-[560px]:[&+&]:border-t max-[560px]:[&+&]:border-l-0">
+      <dt className="text-faint text-ink-3">{term}</dt>
+      <dd className="m-0 truncate font-medium text-ink tabular-nums">{children}</dd>
+    </div>
+  );
+}

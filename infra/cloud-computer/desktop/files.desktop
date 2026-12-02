@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Exec=/opt/cloud-computer/current/.venv/bin/cloud-computer launch files
+Icon=/opt/cloud-computer/infra/desktop/icons/files.png

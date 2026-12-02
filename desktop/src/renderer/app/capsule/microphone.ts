@@ -1,0 +1,183 @@
+// The capsule's microphone: one take at a time, 16 kHz mono, 50 ms PCM16 chunks to main.
+import {
+  DEFAULT_AUDIO,
+  recordingMicrophones,
+  type AudioPreferences,
+} from "../../../shared/audio-preferences";
+import { openMicrophone } from "./open-microphone";
+import { loudness } from "../../lib/level";
+import { Pcm16Chunker } from "../../lib/pcm16";
+import { type Cancel, after } from "../../lib/timers";
+
+interface TakeAudio {
+  takeId: string;
+  chunker: Pcm16Chunker;
+  stream?: MediaStream;
+  source?: MediaStreamAudioSourceNode;
+  state:
+    | { kind: "open"; timer: Cancel }
+    | { kind: "draining"; timer: Cancel }
+    | { kind: "closed" }
+    | { kind: "dropped" };
+}
+
+type CaptureMessage =
+  { kind: "audio"; takeId: string; pcm: Float32Array } | { kind: "drained"; takeId: string };
+
+const WORKLET_DRAIN_MS = 300;
+const FIRST_AUDIO_MS = 5_000;
+const MISSING_AUDIO_MS = 2_000;
+
+/**
+ * The AudioContext and its worklet stay alive across takes, so a take only waits for
+ * getUserMedia. A take closed before the mic arrived still answers `closed`. `onLive` hears each
+ * take's mic go live, as main does; `onLevel` hears its loudness.
+ */
+export class Microphone {
+  private context: AudioContext | undefined;
+  private capture: AudioWorkletNode | undefined;
+  private captureReady: Promise<AudioWorkletNode> | undefined;
+  private current: TakeAudio | undefined;
+
+  constructor(
+    private readonly ports: {
+      onLevel: (level: number) => void;
+      onLive?: () => void;
+      preferences?: () => Promise<AudioPreferences>;
+    },
+  ) {}
+
+  async open(takeId: string): Promise<void> {
+    this.stop("drop");
+    const chunker = new Pcm16Chunker((pcm) =>
+      window.atlas.capsule.sendMic({ takeId, kind: "audio", pcm }),
+    );
+    const audio: TakeAudio = {
+      takeId,
+      chunker,
+      state: {
+        kind: "open",
+        timer: after(FIRST_AUDIO_MS, () => this.fail({ audio, reason: "no_audio" })),
+      },
+    };
+    this.current = audio;
+    try {
+      const capture = await this.captureNode();
+      if (this.current !== audio || audio.state.kind !== "open") return;
+      const preferences = await (this.ports.preferences?.() ??
+        window.atlas.audio?.read() ??
+        Promise.resolve(DEFAULT_AUDIO));
+      const stream = await openMicrophone({
+        order: recordingMicrophones({ preferences }),
+        active: () => this.current === audio && audio.state.kind === "open",
+      });
+      audio.stream = stream;
+      if (audio.state.kind !== "open") {
+        this.release(audio);
+        return;
+      }
+      for (const track of stream.getTracks()) {
+        track.addEventListener("ended", () => this.fail({ audio, reason: "track_ended" }), {
+          once: true,
+        });
+        if (track.readyState === "ended") {
+          this.fail({ audio, reason: "track_ended" });
+          return;
+        }
+      }
+      audio.source = this.context?.createMediaStreamSource(stream);
+      capture.port.postMessage({ kind: "start", takeId });
+      audio.source?.connect(capture);
+      // Main sounds the start tone on this, so it means the mic is live (old Atlas ADR-2012).
+      window.atlas.capsule.sendMic({ takeId, kind: "live" });
+      this.ports.onLive?.();
+    } catch (error) {
+      this.fail({
+        audio,
+        reason:
+          error instanceof Error && error.message === "no_microphone"
+            ? "no_microphone"
+            : String(error),
+      });
+    }
+  }
+
+  /** `close` flushes the tail and answers `closed`; `drop` throws the audio away. */
+  stop(how: "close" | "drop", takeId?: string): void {
+    const audio = this.current;
+    if (!audio || (takeId && audio.takeId !== takeId)) return;
+    if (how === "close" && audio.state.kind !== "open") return;
+    if (audio.state.kind === "open" || audio.state.kind === "draining") audio.state.timer();
+    if (how === "drop") {
+      audio.state = { kind: "dropped" };
+      this.current = undefined;
+    } else {
+      audio.state = {
+        kind: "draining",
+        timer: after(WORKLET_DRAIN_MS, () => this.finishClose({ audio, drained: false })),
+      };
+    }
+    this.release(audio);
+  }
+
+  private fail({ audio, reason }: { audio: TakeAudio; reason: string }): void {
+    if (this.current !== audio || audio.state.kind !== "open") return;
+    audio.state.timer();
+    audio.state = { kind: "dropped" };
+    this.current = undefined;
+    this.release(audio);
+    window.atlas.capsule.sendMic({ takeId: audio.takeId, kind: "failed", reason });
+  }
+
+  private release(audio: TakeAudio): void {
+    audio.source?.disconnect();
+    for (const track of audio.stream?.getTracks() ?? []) track.stop();
+    if (audio.state.kind === "draining") {
+      if (audio.source && this.capture) {
+        this.capture.port.postMessage({ kind: "drain", takeId: audio.takeId });
+      } else this.finishClose({ audio, drained: true });
+    }
+    this.ports.onLevel(0);
+  }
+
+  private finishClose({ audio, drained }: { audio: TakeAudio; drained: boolean }): void {
+    if (audio.state.kind !== "draining") return;
+    audio.state.timer();
+    audio.state = { kind: "closed" };
+    if (this.current === audio) this.current = undefined;
+    audio.chunker.flush();
+    window.atlas.capsule.sendMic({ takeId: audio.takeId, kind: "closed", drained });
+  }
+
+  private captureNode(): Promise<AudioWorkletNode> {
+    return (this.captureReady ??= this.createCapture().catch((error: unknown) => {
+      this.captureReady = undefined;
+      throw error;
+    }));
+  }
+
+  private async createCapture(): Promise<AudioWorkletNode> {
+    // Chromium resamples the mic to the context's rate, so the chunks are 16 kHz as Deepgram expects.
+    const context = new AudioContext({ sampleRate: 16_000 });
+    await context.audioWorklet.addModule("./pcm-capture.js");
+    const capture = new AudioWorkletNode(context, "pcm-capture");
+    capture.port.onmessage = ({ data }: MessageEvent<CaptureMessage>) => {
+      const audio = this.current;
+      if (!audio || audio.takeId !== data.takeId) return;
+      if (data.kind === "drained") this.finishClose({ audio, drained: true });
+      else {
+        if (audio.state.kind === "open" && data.pcm.length) {
+          audio.state.timer();
+          audio.state.timer = after(MISSING_AUDIO_MS, () =>
+            this.fail({ audio, reason: "audio_stalled" }),
+          );
+        }
+        audio.chunker.push(data.pcm);
+        if (audio.state.kind === "open") this.ports.onLevel(loudness(data.pcm));
+      }
+    };
+    this.context = context;
+    this.capture = capture;
+    return capture;
+  }
+}

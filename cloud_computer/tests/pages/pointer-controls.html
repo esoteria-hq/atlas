@@ -1,0 +1,11 @@
+<!doctype html><title>Pointer controls</title>
+<button id="menu" onmouseenter="choices.hidden=false">Accounts</button>
+<div id="choices" hidden><button onclick="result.textContent='Opened accounts'">Open accounts</button></div>
+<p id="result">Menu closed</p>
+
+<button id="target" onmouseenter="if(location.search.includes('cover')) overlay.hidden=false" onclick="if(event.shiftKey) result.textContent='Selected range'" ondblclick="result.textContent='Editing title'" oncontextmenu="event.preventDefault();result.textContent='Context menu open'">Account row</button>
+<div id="overlay" hidden style="position:fixed;inset:0;z-index:9999" oncontextmenu="event.preventDefault();result.textContent='Wrong target clicked'"></div>
+
+<script src="/page-signals.js"></script><script>
+onPageChange(() => { target.style.opacity='0'; });
+</script>

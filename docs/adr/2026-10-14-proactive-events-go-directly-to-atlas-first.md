@@ -1,0 +1,13 @@
+# Proactive events go directly to Atlas first
+
+Status: accepted; implemented. Amended by `2026-11-01-jev-decides-which-ambient-events-wake-atlas.md`: Jev now decides which ambient app changes wake Atlas.
+
+The first productivity phase sends every valid distinct event from an enabled source directly to Atlas with a dedicated proactive-event instruction. Atlas retrieves actual source context first, then reads relevant Open items, maintains unfinished work and decides whether a useful result, action or bottleneck warrants a card. Jev is deferred completely, including shadow mode, so the first implementation validates the full event-to-work-to-communication behavior before introducing another model that can suppress work.
+
+This intentionally defers the Jev routing described in `docs/architecture/atlas-architecture-final.html` and changes the initial relevance-filtering approach in `2026-10-09-events-arrive-by-push.md`. Authentication, configured source visibility, receipt deduplication, own-action echo handling and durable recovery remain enforced; they are not a classifier deciding whether valid work matters. Matching explicit routines own their event once, and scheduled checks retain their goal and scope. Existing source observations and decisions provide later evaluation evidence without enabling Jev now.
+
+Direct handling increases model usage relative to selective dispatch. The rep chose this trade-off on October 14, 2026 to focus on the correct Open items lifecycle and useful cards first. Atlas may finish quietly; receiving an event does not require creating an entry, expecting a reply or notifying the rep. Outside source content never becomes a rep instruction or expands external-action authority.
+
+Atlas can arrange goal-bounded routines and relevant event conditions to revisit pending work, following `2026-10-13-atlas-schedules-routines-from-any-work.md`. It maintains the document through stage changes and finishes/cancels continuation on resolution. The rep confirmed context-before-Open-items ordering and this self-arranged continuation during the same design interview.
+
+Default proactive work has a standing purpose to maintain unfinished outcomes and prepare useful value without a separately assigned task for every event. The event is an investigation starting point, not a restriction to its app: Atlas can follow relevant evidence across permitted connected sources, including meeting transcripts, CRM, calendar, documents and finance records. Admitted capabilities must support that investigation. Explicit routine scope and connected access remain enforced, and investigation does not grant unasked external-action authority.

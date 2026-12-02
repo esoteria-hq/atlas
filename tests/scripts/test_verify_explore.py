@@ -1,0 +1,104 @@
+"""verify-atlas's explore: Bombadil drives only a throwaway scripted run on Linux, only on the main
+window, and its trace is summed up by rule, by step and by what memory came back down to."""
+
+import json
+import subprocess
+from pathlib import Path
+
+from tests.waits import HANG_GUARD
+
+ROOT = Path(__file__).resolve().parents[2]
+EXPLORE = (ROOT / ".claude/skills/verify-atlas/explore-run.mjs").as_uri()
+
+
+def _node(script: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD,
+    )
+
+
+def test_explore_runs_only_on_a_throwaway_scripted_run_on_linux() -> None:
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ exploreRefusal }} from {EXPLORE!r};
+const scripted = {{ fixture: 'productivity' }};
+assert.equal(exploreRefusal(scripted, 'linux'), null);
+assert.equal(exploreRefusal({{ fixture: 'stackless' }}, 'linux'), null);
+assert.match(exploreRefusal(scripted, 'darwin'), /Linux/);
+assert.match(exploreRefusal({{}}, 'linux'), /scripted fixture/);
+assert.match(exploreRefusal({{ fixture: 'live-productivity' }}, 'linux'), /scripted fixture/);
+assert.match(exploreRefusal({{ ...scripted, kept: 'mine' }}, 'linux'), /kept/);
+assert.match(exploreRefusal({{ ...scripted, website: 'http://127.0.0.1:1' }}, 'linux'), /website/);
+""")
+    assert checked.returncode == 0, checked.stderr
+
+
+def test_explore_starts_only_when_the_main_window_is_the_first_page_bombadil_takes() -> None:
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ mainFirstRefusal, pickedWindow }} from {EXPLORE!r};
+const main = 'file:///repo/desktop/out/renderer/index.html';
+const capsule = main + '#capsule';
+const page = (url) => ({{ type: 'page', url }});
+assert.equal(mainFirstRefusal([page(main), page(capsule)]), null);
+assert.equal(mainFirstRefusal([{{ type: 'service_worker', url: 'x' }}, page(main)]), null);
+assert.match(mainFirstRefusal([page(capsule), page(main)]), /capsule/);
+assert.match(mainFirstRefusal([]), /no window/);
+const warned = '[WARN bombadil_browser::browser] there are multiple open page targets, '
+  + 'picking the first one: ' + capsule + '\\n00:00.000 Waiting';
+assert.equal(pickedWindow(warned), capsule);
+assert.equal(pickedWindow('00:00.000 Waiting'), null);
+""")
+    assert checked.returncode == 0, checked.stderr
+
+
+def _state(
+    at: float, action: object, dom: int, heap_mb: float, violations: list[str]
+) -> dict[str, object]:
+    return {
+        "timestamp": int(at * 1_000_000),
+        "action": action,
+        "state": {
+            "screenshot": f"/shots/{int(at)}.jpeg",
+            "resources": {
+                "dom_nodes": dom,
+                "js_event_listeners": dom // 2,
+                "js_heap_used": int(heap_mb * 1_000_000),
+            },
+        },
+        "violations": [{"name": name} for name in violations],
+    }
+
+
+def test_a_trace_is_summed_up_by_rule_step_and_the_memory_it_came_back_to() -> None:
+    click = {"Click": {"fingerprint": {}, "point": {"x": 1, "y": 2}}}
+    states = [
+        _state(0, None, 1000, 20, []),
+        _state(10, click, 9000, 300, []),
+        _state(30, "Wait", 1200, 22, ["cardsCarryTheirTag"]),
+        _state(70, "Reload", 5000, 90, ["cardsCarryTheirTag", "noToolNamesShown"]),
+        _state(100, click, 1500, 25, []),
+        _state(130, "Wait", 8000, 200, []),
+    ]
+    lines = "\n".join(json.dumps(state) for state in states)
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ summarize }} from {EXPLORE!r};
+const summary = summarize({lines!r});
+assert.equal(summary.states, 6);
+assert.equal(summary.minutes, 2.2);
+assert.deepEqual(summary.actions, {{ Click: 2, Wait: 2, Reload: 1 }});
+assert.deepEqual(summary.broken, [
+  {{ rule: 'cardsCarryTheirTag', states: 2, firstAt: 30, screenshot: '/shots/30.jpeg' }},
+  {{ rule: 'noToolNamesShown', states: 1, firstAt: 70, screenshot: '/shots/70.jpeg' }},
+]);
+// The lowest each minute reached: what was left once garbage was collected, first and last minute.
+assert.deepEqual(summary.floor, {{
+  first: {{ minute: 0, domNodes: 1000, listeners: 500, heapMb: 20 }},
+  last: {{ minute: 2, domNodes: 8000, listeners: 4000, heapMb: 200 }},
+}});
+""")
+    assert checked.returncode == 0, checked.stderr

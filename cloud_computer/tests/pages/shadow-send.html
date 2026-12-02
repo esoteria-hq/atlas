@@ -1,0 +1,8 @@
+<!doctype html><title>Shadow send</title>
+<style>body{margin:0}x-send{position:absolute;left:20px;top:20px;width:200px;height:40px;display:block}</style>
+<x-send></x-send><p id="status" style="position:absolute;top:100px">Not sent</p>
+<script>
+const host=document.querySelector('x-send'),shadow=host.attachShadow({mode:'open'});
+shadow.innerHTML='<button style="width:200px;height:40px" aria-label="Send">&#10148;</button>';
+shadow.querySelector('button').onclick=()=>{document.querySelector('#status').textContent='Sent';};
+</script>

@@ -1,0 +1,28 @@
+{
+  "name": "contact-ranking",
+  "adaptation": "Grok Bot's marketplace template Signal Prospector (signal-prospector), skill 'contact-ranking', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Krista Letz, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "signal-prospector",
+      "share_id": "wsbOPOkHApmIYLrErnC4e",
+      "creator": "Krista Letz",
+      "skill": "contact-ranking",
+      "category": "Sales",
+      "appearances": [
+        "signal-prospector"
+      ],
+      "path": ".scratch/template-skills/capture/templates/signal-prospector.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e36a79cae28fe9b5454bdad1189fc012b992321870de4097259714f505f20c30"
+      }
+    }
+  ]
+}

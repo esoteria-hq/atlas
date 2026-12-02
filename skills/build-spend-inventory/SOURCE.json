@@ -1,0 +1,28 @@
+{
+  "name": "build-spend-inventory",
+  "adaptation": "Grok Bot's marketplace template Haggle Bot (haggle-bot), skill 'build-spend-inventory', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Daniel Gartshein, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "haggle-bot",
+      "share_id": "pwQ612YrX3R0eACnIMlom",
+      "creator": "Daniel Gartshein",
+      "skill": "build-spend-inventory",
+      "category": "Operations",
+      "appearances": [
+        "haggle-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/haggle-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e1106a3d5a4abf9c3aed8f73f3935615e3ae2030e7b56f64cc22c91e60b2c407"
+      }
+    }
+  ]
+}

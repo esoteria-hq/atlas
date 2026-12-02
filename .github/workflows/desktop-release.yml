@@ -1,0 +1,153 @@
+name: desktop release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Pushed desktop-vX.Y.Z tag to build and promote
+        required: true
+        type: string
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # One Mac app for Apple chip and Intel alike, and no Windows until there's a Windows signing
+        # certificate: then add `{os: windows-latest, platform: win32, arch: x64}`, its staged
+        # move below, and `--targets darwin-universal,win32-x64` to both publish steps.
+        include:
+          - os: macos-15
+            platform: darwin
+            arch: universal
+    runs-on: ${{ matrix.os }}
+    environment: desktop-signing
+    defaults:
+      run:
+        shell: bash
+    env:
+      ATLAS_DESKTOP_UPDATE_URL: ${{ vars.ATLAS_DESKTOP_UPDATE_URL }}
+      ATLAS_WINDOWS_PUBLISHER: ${{ vars.ATLAS_WINDOWS_PUBLISHER }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0 # origin/main's history, to find the tag's commit in
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - uses: actions/setup-dotnet@v4
+        if: matrix.platform == 'win32'
+        with:
+          dotnet-version: '10.0.x'
+      - name: Validate tag identity
+        run: |
+          node -e 'const v=require("./desktop/package.json").version; if(process.env.RELEASE_TAG!==`desktop-v${v}`) throw Error("Tag must match package version");'
+          engine_version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          test "$RELEASE_TAG" = "desktop-v$engine_version" || { echo "::error::Engine version $engine_version does not match $RELEASE_TAG"; exit 1; }
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
+          # Only what main holds reaches users; a tag on an unmerged branch is refused.
+          git merge-base --is-ancestor HEAD origin/main || { echo "::error::$RELEASE_TAG isn't on main"; exit 1; }
+      - uses: ./.github/actions/desktop-packages
+        with:
+          kept: false
+      # The version's notes, by the app's own rules, before anything builds: a release without
+      # them stops here, saying how to write them (desktop/scripts/check-release-notes.ts).
+      - name: Check the release notes
+        run: bun desktop/scripts/check-release-notes.ts --release
+      - name: Check types and run the tests
+        run: |
+          bun run --cwd desktop typecheck
+          bun run --cwd desktop test
+      # `package` builds the platform's native helper itself (scripts/package-desktop.mjs).
+      # The signing identity reaches this step alone: the others run the packages' code, the
+      # tests and outside actions, any of which could carry it off.
+      - name: Build signed packages
+        env:
+          CSC_LINK: ${{ matrix.platform == 'darwin' && secrets.MAC_CSC_LINK || secrets.WINDOWS_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ matrix.platform == 'darwin' && secrets.MAC_CSC_KEY_PASSWORD || secrets.WINDOWS_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bun run --cwd desktop package
+      - name: Verify Mac signature and packaged process
+        if: matrix.platform == 'darwin'
+        run: |
+          app="desktop/dist/darwin-universal/mac-universal/Atlas.app"
+          # The release, and only it, is Atlas to macOS (scripts/desktop-identity.mjs).
+          test "$(plutil -extract CFBundleIdentifier raw -o - "$app/Contents/Info.plist")" = ai.esoteria.atlas
+          lipo "$app/Contents/MacOS/Atlas" -verify_arch arm64 x86_64
+          lipo "$app/Contents/Resources/atlas-helper" -verify_arch arm64 x86_64
+          codesign --verify --deep --strict "$app"
+          # The menu bar's icon ships, or its item draws empty (0.1.2 shipped without it).
+          desktop/node_modules/.bin/asar list "$app/Contents/Resources/app.asar" | grep -qx /resources/trayIcon@2x.png
+          spctl --assess --type execute "$app"
+          # Apple's notarization ticket is stapled into the app and the DMG around it
+          # (scripts/package-desktop.mjs), so a Mac that can't reach Apple still opens the
+          # download and the app with no "Apple cannot check it" warning.
+          xcrun stapler validate "$app"
+          dmg="$(ls desktop/dist/darwin-universal/*.dmg)"
+          xcrun stapler validate "$dmg"
+          spctl --assess --type open --context context:primary-signature "$dmg"
+          python3 scripts/verify-desktop-package.py "$app/Contents/MacOS/Atlas" --version "${RELEASE_TAG#desktop-v}" --commit "$(git rev-parse HEAD)"
+          python3 desktop/native/conformance/run.py "$app/Contents/Resources/atlas-helper"
+      - name: Verify Windows signature
+        if: matrix.platform == 'win32'
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem desktop/dist/win32-x64/Atlas-*.exe | Select-Object -First 1
+          if ((Get-AuthenticodeSignature $package.FullName).Status -ne 'Valid') { throw 'Installer signature is invalid' }
+          $identity = [Diagnostics.FileVersionInfo]::GetVersionInfo($package.FullName).Comments
+          $expectedIdentity = "Atlas:" + $env:RELEASE_TAG.Substring(9) + ":" + (git rev-parse HEAD)
+          if ($identity -ne $expectedIdentity) { throw 'Installer release identity is invalid' }
+          $helper = 'desktop/dist/win32-x64/win-unpacked/resources/atlas-helper.exe'
+          if ((Get-AuthenticodeSignature $helper).Status -ne 'Valid') { throw 'Helper signature is invalid' }
+          python scripts/verify-desktop-package.py desktop/dist/win32-x64/win-unpacked/Atlas.exe --version $env:RELEASE_TAG.Substring(9) --commit (git rev-parse HEAD)
+          python desktop/native/conformance/run.py $helper
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.dmg
+            desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.zip
+            desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.exe
+            desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.blockmap
+            desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.yml
+            desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/release.json
+          if-no-files-found: error
+  promote:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: desktop-release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: staged
+      - name: Validate the whole release before publishing
+        run: |
+          mv staged/desktop-darwin-universal staged/darwin-universal
+          uv sync --locked
+          uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.DESKTOP_PUBLISH_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Promote immutable payloads, then the channel manifest, then the newest DMG
+        env:
+          RELEASE_BUCKET: ${{ vars.DESKTOP_RELEASE_BUCKET }}
+          RELEASE_PREFIX: ${{ vars.DESKTOP_RELEASE_PREFIX }}
+        run: |
+          test -n "$RELEASE_BUCKET"
+          uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --bucket "$RELEASE_BUCKET" --prefix "$RELEASE_PREFIX"

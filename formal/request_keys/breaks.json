@@ -1,0 +1,113 @@
+[
+  {
+    "name": "never received lets the key go",
+    "code": "EngineClient.askLost settling a not_received key, as it did: pressed again, the intent goes under a new key while the first press may still arrive",
+    "edits": [
+      [
+        "            ELSE /\\ lost' = FALSE /\\ UNCHANGED <<key, done>>",
+        "            ELSE /\\ key' = NoKey /\\ lost' = FALSE /\\ UNCHANGED done"
+      ]
+    ],
+    "fails": "RunsOnce"
+  },
+  {
+    "name": "a lost answer lets the key go",
+    "code": "EngineClient.command settling the key when the connection fails (code null) instead of RequestKeys.lost",
+    "edits": [
+      [
+        "    /\\ lost' = (lost \\/ key \\in pending)\n    /\\ pending' = {}\n    /\\ UNCHANGED <<sock, closed, toEngine, toWindow, key, made, presses, done>>",
+        "    /\\ key' = NoKey /\\ lost' = FALSE\n    /\\ pending' = {}\n    /\\ UNCHANGED <<sock, closed, toEngine, toWindow, made, presses, done>>"
+      ]
+    ],
+    "fails": "RunsOnce"
+  },
+  {
+    "name": "a press runs before it is accepted in the store",
+    "code": "answer_once's carried_out without `answered_requests.accept` before `carry_out`: a restart midway forgets the key, and the press sent again runs again",
+    "edits": [
+      [
+        "    /\\ stored' = [stored EXCEPT ![k] = \"accepted\"]\n    /\\ UNCHANGED <<sock, open, closed, toEngine, toWindow, key, made, lost, pending, presses,\n                   done, waiters, statusWaiters, kept, ran, restarts>>",
+        "    /\\ UNCHANGED <<sock, open, closed, toEngine, toWindow, key, made, lost, pending, presses,\n                   done, waiters, statusWaiters, stored, kept, ran, restarts>>"
+      ]
+    ],
+    "fails": "RefusedOnlyWhenNothingRan"
+  },
+  {
+    "name": "a restart forgets the keys it accepted",
+    "code": "answered_requests kept in memory instead of the profile's database",
+    "edits": [
+      [
+        "    /\\ UNCHANGED <<sock, key, made, presses, done, stored, ran>>",
+        "    /\\ stored' = [k \\in Keys |-> \"none\"]\n    /\\ UNCHANGED <<sock, key, made, presses, done, ran>>"
+      ]
+    ],
+    "fails": "RunsOnce"
+  },
+  {
+    "name": "a press of a key whose outcome is unknown runs again for any method",
+    "code": "answer_once running a key accepted before whenever its outcome is unknown, not only for a method in RUN_AGAIN_WHEN_UNKNOWN: a press a restart cut off, maybe after it happened, runs a second time",
+    "edits": [
+      [
+        "         ELSE IF stored[k] # \"none\" /\\ ~(again /\\ stored[k] = \"accepted\") THEN",
+        "         ELSE IF stored[k] # \"none\" /\\ ~(stored[k] = \"accepted\") THEN"
+      ]
+    ],
+    "fails": "RunsOnce"
+  },
+  {
+    "name": "a run after its answer was stored",
+    "code": "_runs_again without its check that the outcome is unknown: a Forget everything pressed again after it finished or was turned down, its answer gone with a restart, runs again",
+    "edits": [
+      [
+        "         ELSE IF stored[k] # \"none\" /\\ ~(again /\\ stored[k] = \"accepted\") THEN",
+        "         ELSE IF stored[k] # \"none\" /\\ ~again THEN"
+      ]
+    ],
+    "fails": "NothingRunsOnceAnswered"
+  },
+  {
+    "name": "Forget everything that broke after it ran is stored as turned down",
+    "code": "answer_once storing a broken run of a RUN_AGAIN_WHEN_UNKNOWN method as refused, as it stores any other method's: the desktop is then told nothing changed after chats went",
+    "edits": [
+      [
+        "       THEN /\\ toWindow' = Told(k, \"broke\", \"status_unknown\")\n            /\\ cutOff' = cutOff + (IF going[k] = \"ran\" THEN 1 ELSE 0)\n            /\\ UNCHANGED stored",
+        "       THEN /\\ toWindow' = Told(k, \"broke\", \"status_unknown\")\n            /\\ cutOff' = cutOff + (IF going[k] = \"ran\" THEN 1 ELSE 0)\n            /\\ stored' = [stored EXCEPT ![k] = \"refused\"]"
+      ]
+    ],
+    "fails": "RefusedOnlyWhenNothingRan"
+  },
+  {
+    "name": "a run again turned down is stored as turned down",
+    "code": "answer_once storing a refusal of a run again (_runs_again, then NOTHING_CHANGED) as refused: the run before it may have deleted chats, and the page would say nothing was deleted",
+    "edits": [
+      [
+        "       THEN /\\ toWindow' = Told(k, \"unknown\", \"status_unknown\")\n            /\\ UNCHANGED stored",
+        "       THEN /\\ toWindow' = Told(k, \"unknown\", \"status_unknown\")\n            /\\ stored' = [stored EXCEPT ![k] = \"refused\"]"
+      ]
+    ],
+    "fails": "RefusedOnlyWhenNothingRan"
+  },
+  {
+    "name": "any method that broke runs again",
+    "code": "the window keeping the key of every method on -32603 and answer_once leaving every broken run unknown and running it again: a save that broke after it saved saves twice",
+    "edits": [
+      [
+        "    /\\ IF again THEN going[k] \\in {\"accepted\", \"ran\"} ELSE going[k] = \"accepted\"",
+        "    /\\ going[k] \\in {\"accepted\", \"ran\"}"
+      ],
+      [
+        "         ELSE IF stored[k] # \"none\" /\\ ~(again /\\ stored[k] = \"accepted\") THEN",
+        "         ELSE IF stored[k] # \"none\" /\\ ~(stored[k] = \"accepted\") THEN"
+      ],
+      [
+        "    /\\ IF again\n       THEN /\\ toWindow' = Told(k, \"broke\", \"status_unknown\")",
+        "    /\\ IF TRUE\n       THEN /\\ toWindow' = Told(k, \"broke\", \"status_unknown\")"
+      ],
+      [
+        " \\/ (a.reply = \"broke\" /\\ ~again)",
+        " \\/ FALSE"
+      ]
+    ],
+    "fails": "RunsOnce"
+  }
+]

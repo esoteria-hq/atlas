@@ -1,0 +1,158 @@
+"""Every document card reads the same way (.scratch/home-today-output/issues/04): its heading is a
+real title, never a file name with its extension nor the kind its top line already says, and the
+line under it says what the document says: a brief's first words, a file's line Atlas wrote when it
+saved it, else the file's first sentence, else nothing."""
+
+import io
+from datetime import UTC, datetime
+
+import docx
+import pytest
+
+from tests.api.cloud_computers import name_cloud_computer
+from tests.api.document_records import brief, published, sent, work
+from tests.api.rpc import Rpc
+from tests.api.tool_runs import run_tool
+from tests.fakes.clock import MovableClock
+from tests.fakes.fake_cloud_computer import FakeCloudComputer
+from tests.fakes.fake_openai import FakeOpenAI
+
+MADE = datetime(2026, 11, 4, 6, 0, tzinfo=UTC)
+
+
+def listed(rpc: Rpc) -> dict[str, dict[str, object]]:
+    return {document["id"]: document for document in rpc.call("document.list")["documents"]}
+
+
+def test_a_files_heading_is_the_title_inside_it_else_its_name_without_the_ending(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    clock.now = MADE
+    chat = work("chat", "Dashboard creation", MADE)
+    notes = published(chat, "pipeline-notes.md", MADE, "Intro words\n\n## Pipeline check\n\nMore.")
+    page = published(
+        chat,
+        "ipl.html",
+        MADE,
+        "<!doctype html><html><head><title>IPL &amp; dashboard</title></head><body></body></html>",
+    )
+    plan = published(chat, "Territory plan.pdf", MADE)
+    untitled = published(chat, "Call notes.md", MADE, "No heading in here at all.")
+    word = docx.Document()
+    word.core_properties.title = "Q4 territory plan"
+    written = io.BytesIO()
+    word.save(written)
+    office = published(chat, "plan-v3.docx", MADE, written.getvalue())
+    shown = listed(rpc)
+    assert shown[notes]["title"] == "Pipeline check"
+    assert shown[page]["title"] == "IPL & dashboard"
+    assert shown[plan]["title"] == "Territory plan"
+    assert shown[untitled]["title"] == "Call notes"
+    assert shown[office]["title"] == "Q4 territory plan"
+    # The reader opens it under the same heading, and its name still says what kind of file it is.
+    opened = rpc.call("document.get", {"id": page})["document"]
+    assert (opened["title"], opened["file_name"]) == ("IPL & dashboard", "ipl.html")
+
+
+def test_a_files_line_is_its_first_sentence_headings_and_greetings_skipped_else_nothing(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    clock.now = MADE
+    chat = work("chat", "Pipeline", MADE)
+    notes = published(
+        chat,
+        "Pipeline check.md",
+        MADE,
+        "# Pipeline check\n\nHi Priya,\n\nThree deals slipped a stage this week. Globex leads.\n",
+    )
+    page = published(
+        chat,
+        "IPL dashboard.html",
+        MADE,
+        "<title>IPL dashboard</title><h1>IPL dashboard</h1><p>Points table</p>"
+        "<p>Run rates for all ten teams, as of last night. Updated daily.</p>",
+    )
+    plan = published(chat, "Territory plan.pdf", MADE, "%PDF-1.7 Three deals slipped.")
+    shown = listed(rpc)
+    assert shown[notes]["preview"] == "Three deals slipped a stage this week."
+    assert shown[page]["preview"] == "Run rates for all ten teams, as of last night."
+    assert shown[plan]["preview"] == ""
+    # Where it was made stays its own, for the card's top line.
+    assert shown[notes]["made_in"] == "Pipeline"
+
+
+SAID = "Three deals slipped a stage this week; Globex is the largest at $48,000."
+
+
+@pytest.mark.usefixtures("pages_look_fine")
+def test_the_line_atlas_writes_when_it_saves_a_document_is_its_line(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    made = run_tool(
+        fake_openai,
+        rpc,
+        "WriteDocument",
+        {
+            "name": "Pipeline check.md",
+            "content": "# Pipeline check\n\nThis report covers every open deal in the pipeline.",
+            "summary": SAID,
+        },
+    ).result
+    file_id = made["file"]["id"]
+    sent(file_id, MADE)
+    [shown] = rpc.call("document.list")["documents"]
+    assert (shown["id"], shown["title"], shown["preview"]) == (file_id, "Pipeline check", SAID)
+    assert rpc.call("document.get", {"id": file_id})["document"]["preview"] == SAID
+
+
+def test_a_file_published_from_the_cloud_computer_keeps_the_line_atlas_wrote(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    name_cloud_computer()
+    fake_cloud_computer.file("work/deals.csv", b"company,total\nAcme,42\n")
+    made = run_tool(fake_openai, rpc, "PublishFile", {"path": "work/deals.csv", "summary": SAID})
+    sent(made.result["file"]["id"], MADE)
+    [shown] = rpc.call("document.list")["documents"]
+    assert (shown["title"], shown["preview"]) == ("deals", SAID)
+
+
+def test_a_doc_is_headed_by_its_own_title_and_keeps_the_line_atlas_wrote(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    run_tool(
+        fake_openai,
+        rpc,
+        "WriteDoc",
+        {"title": "Acme account plan", "body": "# Draft\n\nWho signs off.", "summary": SAID},
+    )
+    [shown] = rpc.call("document.list")["documents"]
+    assert (shown["title"], shown["preview"]) == ("Acme account plan", SAID)
+
+
+def test_a_briefs_heading_drops_the_kind_its_top_line_already_says(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    clock.now = MADE
+    after = brief(
+        "post",
+        for_date="2026-11-04",
+        at=MADE,
+        title="Post-meeting brief: Globex renewal call",
+        body="Globex wants the multi-year price in writing by Friday.",
+    )
+    # A morning brief names nothing but its kind, and its sections' headings are no title: it
+    # keeps its kind, which the card heads by its day.
+    morning = brief(
+        "morning",
+        for_date="2026-11-04",
+        at=MADE,
+        title="Morning brief",
+        body="# First move\n\nCall Acme before their board meets.",
+    )
+    shown = listed(rpc)
+    assert (shown[after]["title"], shown[after]["preview"]) == (
+        "Globex renewal call",
+        "Globex wants the multi-year price in writing by Friday.",
+    )
+    assert shown[morning]["title"] == "Morning brief"
+    assert rpc.call("document.get", {"id": after})["document"]["title"] == "Globex renewal call"

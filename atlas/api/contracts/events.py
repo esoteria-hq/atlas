@@ -1,0 +1,301 @@
+"""Payloads of the events a session pushes to its clients while a run works."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from atlas.api.contracts.info_cards import InfoCard
+
+type RunStatus = Literal["complete", "interrupted", "error", "yielded"]
+type RunFailure = Literal[
+    "model_off", "allowance_used", "your_key", "model_busy", "too_slow", "other"
+]
+# What a status line is about: compression starting, and compression done.
+type StatusKind = Literal["compacting", "compacted"]
+type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
+
+
+class MessageDeltaPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+
+
+# What a message Atlas sent is: words (with any images below them), or one file sent alone.
+type SentMessageType = Literal["text", "attachment"]
+
+
+class SentFileView(BaseModel):
+    """A file a message of Atlas's carries: a cloud computer file in the spelling a published file
+    records (`~/…`), found among the session's published files by that path, or a file on the
+    user's Mac as a Mac tool returned its path. `alt` describes it ("" when Atlas gave none)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str
+    alt: str
+
+
+class MessageSentPayload(BaseModel):
+    """A message Atlas sent the user, whole: in a chat, the only words of Atlas's the user sees
+    (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md). `tool_call_id` is the
+    SendToUser call that sent it; null for the words a run ended on without sending anything
+    since its last step, which the engine sent for it. `content` is Markdown; `images` show
+    below it; `attachment` is the file a message of type attachment sends."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool_call_id: str | None
+    type: SentMessageType
+    content: str
+    images: list[SentFileView]
+    attachment: SentFileView | None
+    # A voice memo: the words the app speaks when the user plays it (`voice_memo.audio`), shown
+    # as its memo bubble; never with images.
+    voice_memo: bool
+    # Where in `content` the lines of the info cards it showed start (the lead before it, which
+    # the chat shows with the cards in their place); null for a message that showed none
+    # (docs/adr/2026-11-07-info-cards-show-by-id.md).
+    cards_at: int | None = None
+    # The coding jobs whose cards show under it (SendToUser `coding_jobs`), by id, in order.
+    coding_jobs: list[str] = Field(default_factory=list[str])
+
+
+class MessageReactionPayload(BaseModel):
+    """Atlas's reaction on the user's message `message_id` (an id from session.history) is now
+    `emoji`, a pill on that message; null: Atlas took it off by reacting with the same emoji
+    again. One reaction a message, Grok Bot's tapback."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    message_id: int
+    emoji: str | None
+
+
+class StatusLineSetPayload(BaseModel):
+    """The Status line beside the orb now says `text`: what Atlas is doing in a few words, in the
+    third person ("is checking your calendar"), as its own SetStatus put it or else a fixed phrase
+    for the kind of step it runs ("is digging around"; never a tool's name). It stands until the
+    next one or status_line.cleared; a message the user sends into the run leaves it as it is
+    (GLOSSARY: Status line). `on_cloud_computer` says whether a step on the cloud computer runs
+    now (Atlas's own screen step, or a hand-off to a helper there), whatever the words; sent again
+    with the same words when only it changes. It lights the chat's Cloud computer entry."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+    on_cloud_computer: bool = False
+
+
+class StatusLineClearedPayload(BaseModel):
+    """The Status line says nothing: the step Atlas runs now is plain work, which the moving orb
+    says alone, or the run ended (always sent just before its message.complete when the line said
+    something)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class MessageRetractPayload(BaseModel):
+    """The reply's last words, `text`, are taken back: the model call that wrote them was given up,
+    so they end the words streamed since the reply's last step and come off the end of them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+
+
+class ToolStartPayload(BaseModel):
+    """A tool call is about to run, or a stop kept it from running and its tool.complete follows
+    at once. `arguments` is empty when the model sent no JSON object."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool_call_id: str
+    name: str
+    arguments: dict[str, JsonValue]
+    # The step in plain words, never the tool's name: while it runs ("Checking your calendar") and
+    # once it ran ("Checked your calendar"); `atlas.tools.step_words`.
+    doing: str
+    did: str
+    # When, in Unix seconds.
+    at: float | None = None
+
+
+class ToolCompletePayload(BaseModel):
+    """A tool call finished: whether it worked, and one short line saying what happened.
+    `info_cards`: what a `ShowInfoCards` step that worked showed under the reply; empty for any
+    other step."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool_call_id: str
+    name: str
+    ok: bool
+    summary: str
+    # When, in Unix seconds.
+    at: float | None = None
+    info_cards: list[InfoCard] = Field(default_factory=list[InfoCard])
+
+
+type MacPermissionConnector = Literal[
+    "apple_notes", "imessage", "mac_files", "mac_commands", "apple_mail", "mac_contacts"
+]
+
+
+class MacPermissionWait(BaseModel):
+    """A Mac tool waiting for the user to let Atlas in on that Mac."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: str
+    # The Mac as the user named it: "Work MacBook".
+    device_name: str
+    connector: MacPermissionConnector
+    # What macOS has to allow: Full Disk Access, Automation (of Notes or Mail), Files and Folders,
+    # or Contacts.
+    permission: Literal["full_disk_access", "automation", "files_and_folders", "contacts"]
+
+
+class ProviderWait(BaseModel):
+    """Atlas waiting before it tries a busy provider again, as the rep is told of it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # The provider as the rep knows it: "Slack", "Google" or "Microsoft".
+    provider: str
+    # Why, in the rep's words: "it limits how often Atlas may read" (Slack's limit on reading
+    # conversations) or "it's busy".
+    reason: str
+    # About how long, as the provider asked or Atlas chose; Atlas waits at most 2 minutes.
+    seconds: float
+    # Waiting for macOS to let Atlas in on a Mac (Grok Bot's "Waiting for permission on <Mac>"
+    # card, with Open settings), not on a busy provider; null otherwise.
+    permission: MacPermissionWait | None = None
+
+
+class ToolWaitingPayload(BaseModel):
+    """A tool step is waiting on a busy provider before trying it again (`wait`), or no longer is
+    (`wait` null: the call goes on). Sent as each wait starts and ends, between the step's
+    tool.start and tool.complete; every wait ends (null) before its step's tool.complete, Stop
+    included, so a client replaying the session's events never keeps one that is over. Live
+    only: session.history keeps no waits, and session.resume's `inflight` has the one going.
+    When a step waits on several at once, `wait` is the latest still going."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool_call_id: str
+    wait: ProviderWait | None
+
+
+class ReasoningThoughtPayload(BaseModel):
+    """What Atlas is thinking about before its next step, in the user's words.
+
+    `text` is a heading of the reasoning summary OpenAI streams ("Checking when Acme renews").
+    Live only, never in session.history; the next tool.start, message.delta or message.complete
+    moves past it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+    # When, in Unix seconds.
+    at: float | None = None
+
+
+class MessageCorrectionPayload(BaseModel):
+    """The run took in a message the rep sent while it worked; the reply goes on with it.
+
+    `message_id` is the message as stored, the id session.history and an edit name it by.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    message_id: int
+    text: str
+
+
+class StatusUpdatePayload(BaseModel):
+    """A passing line on what the run is doing besides writing, `text` worded for the rep.
+
+    `compacting`: the session's earlier conversation is being summarized before the next model
+    call. `compacted`: done; every message shown up to `compacted_through` (an id from
+    session.history) is now compacted and can no longer be edited. A compression that fails
+    before the call sends no `compacted`: the run's next event follows.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: StatusKind
+    text: str
+    # Null but on `compacted`.
+    compacted_through: int | None
+
+
+class RunUsage(BaseModel):
+    """Tokens a run's model calls used and what they cost in USD.
+
+    The input splits three ways that add up to everything sent: `input_tokens` were neither read
+    from nor written to the prompt cache, `cached_tokens` were read from it and
+    `cache_write_tokens` were written to it. `output_tokens` includes the `reasoning_tokens`.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    input_tokens: int
+    cached_tokens: int
+    cache_write_tokens: int
+    output_tokens: int
+    reasoning_tokens: int
+    cost_usd: float
+
+
+class MessagePostedPayload(BaseModel):
+    """Atlas said something in the session by itself, with no run (what a routine the user asked
+    for there found): a client showing the session reads its history again."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # The stored message it said, as session.history numbers it.
+    message_id: int
+
+
+class MessageCompletePayload(BaseModel):
+    """The run ended: its answer, how it ended, why when it failed, and the run's usage.
+
+    `text` is what the run's last model call wrote, after any tool steps; for a chat's run, which
+    talks only through SendToUser, the content of the last message it sent ("" when none), never
+    words it kept private, and its `before_steps` is false. `error` is null
+    unless status is error. `usage` totals the run's model calls that finished. `acted`: a step
+    of a tool that acts worked (`tools.acts.acts`: one that sends, saves, books, changes,
+    makes, publishes or remembers something, never a write to Atlas's own Notepad), so `text`
+    says what happened rather than being words to put somewhere. `checked_in`: the run ended in a
+    Check-in, Atlas telling the rep what it has done and asking whether to keep going, so `text`
+    is words to read, never to put somewhere either. `to_type`: on a Compose press, whether
+    `text` is words to put somewhere (true) or an answer to read (false), as the answer said on
+    its opening line; never true when `acted` or `checked_in` is, and null when the answer said
+    neither and on every other run, so the pill keeps its own rule.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: RunStatus
+    text: str
+    error: str | None = None
+    # Why it failed, set only when status is error, so the Compose pill and a held chat reply can
+    # say so: Atlas's model off (its key missing or refused, out of credit), a free week's Model
+    # allowance used up, the user's own key wanted (Settings › Model), busy, too slow, or "other".
+    reason: RunFailure | None = None
+    # Set only with status error: the run's task waits for a model nobody can call and goes on by
+    # itself once it works, so the reply comes later rather than failing (a chat says "Atlas will
+    # answer this once its model is back."). A Compose press is never held.
+    held: bool = False
+    usage: RunUsage
+    acted: bool = False
+    checked_in: bool = False
+    to_type: bool | None = None
+    # The run ended on steps its last call made after writing `text` (a question asked in the same
+    # call): the words already stand before those steps in the reply, so they aren't added again.
+    before_steps: bool = False
+    # The steps a chat's run made, by id, as the stored reply keeps them (session.history's
+    # `call_ids`): it never sends its steps, so a window that followed it live learns here which
+    # calls sit under its reply, a helper's Take over card among them.
+    call_ids: list[str] = Field(default_factory=list[str])

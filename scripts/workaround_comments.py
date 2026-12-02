@@ -1,0 +1,192 @@
+"""A comment that excuses a stopgap (workaround, hack, for now, TODO and the like) names the record
+that says why it stays (CODING_STANDARDS.md, Code): an ADR (`docs/adr/…`) or an issue file
+(`.scratch/…/issues/…`) that is in the repo, or a link to this repo's own GitHub issue or pull
+request, the repo read from its `origin` remote; with no GitHub remote only the two files count.
+Without one the next agent copies the excuse, so `check_changes` fails an added comment line
+saying one when its comment names no such record, saying which named record isn't one. A comment
+is a run of comment lines that each start their line; one after code stands alone. Only comments
+are read, in Python and the desktop's scripts: strings, UI copy and Python docstrings never are.
+A word counts only as an excuse uses it: "temporary" before a word like fix or until, or ending its
+clause (a "temporary folder" is a place); "for now" opening the comment or a sentence, ending its
+clause, or before and, but or until ("a card its run asks for now lands" is not one); "hack" but
+never "Hacker News"; "interim" but not Deepgram's interim results; TODO, FIXME and XXX in
+capitals. Files ruff skips are not read (`suppressions`).
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from pathlib import Path
+from typing import NamedTuple
+
+import suppressions
+
+_CLAUSE_ENDS = r"\s*(?:$|[.,;:!?)\]—–-])"
+EXCUSE = re.compile(
+    r"\bwork-?arounds?\b"
+    r"|\bhack(?:s|y|ed|ish|ing)?\b"
+    r"|\bstop-?gaps?\b"
+    r"|\bband-?aids?\b"
+    r"|\bkludge[sy]?\b"
+    r"|\b(?:quick|temp) fix(?:es)?\b"
+    r"|\bfor the time being\b"
+    r"|\binterim\b(?!\s+(?:results?|transcripts?)\b)"
+    r"|\btemporarily\b"
+    rf"|\btemporary(?={_CLAUSE_ENDS}|\s+(?:fix|workaround|hack|patch|shim|measure|solution|until"
+    r"|while)\b)"
+    rf"|\bfor now(?={_CLAUSE_ENDS}|\s+(?:and|but|until|while|so|because|since)\b)"
+    r"|(?-i:\b(?:TODO|FIXME|XXX)\b)"
+    r"|\btodo:",
+    re.IGNORECASE,
+)
+# "For now" opening the comment or a sentence, past the comment's own marks (#, //, /*, *).
+OPENING = re.compile(r"(?:\A|[.!?])[\s#/*]*\b(for now)\b", re.IGNORECASE)
+_ADR = re.compile(r"docs/adr/[\w.-]*\w")
+_ISSUE_FILE = re.compile(r"\.scratch/[\w.-]+/issues/[\w.-]*\w")
+_LINK = re.compile(r"https?://[^\s()<>\"'`]+?/(?:issues|pull)/\d+")
+_GITHUB = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
+_STRING = re.compile(r"""'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`""")
+
+
+class Comment(NamedTuple):
+    text: str
+    own_line: bool
+
+
+def fix(repo: str | None) -> str:
+    records = (
+        f"an ADR in docs/adr/, an issue file in .scratch/<feature>/issues/ or a link to an issue "
+        f"or pull request of {repo}"
+        if repo
+        else "an ADR in docs/adr/ or an issue file in .scratch/<feature>/issues/"
+    )
+    return (
+        f"fix the cause, or name the record that says why it stays in the same comment ({records})"
+    )
+
+
+def problems(root: Path, added: dict[str, list[tuple[int, str]]]) -> list[str]:
+    found: list[str] = []
+    skipped = suppressions.ruff_skips(root)
+    repo = github_repo(root)
+    for path, lines in added.items():
+        if suppressions.ruff_skipped(path, skipped):
+            continue
+        comments = _comments(root / path, path)
+        new = {number for number, _ in lines}
+        for block in _blocks(comments):
+            text = "\n".join(comments[number].text for number in block)
+            unmet = _unmet(root, repo, text)
+            if unmet is None:
+                continue
+            flagged: set[int] = set()
+            for start, said in _excuses(text):
+                number = block[text.count("\n", 0, start)]
+                if number in new and number not in flagged:
+                    flagged.add(number)
+                    found.append(
+                        f'{path}:{number}: a comment says "{said}" and {unmet}: {fix(repo)}'
+                    )
+    return found
+
+
+def github_repo(root: Path) -> str | None:
+    """The `owner/name` of the GitHub repo the checkout's `origin` remote names, if it names one."""
+    result = subprocess.run(
+        ["git", "config", "--get", "remote.origin.url"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    match = _GITHUB.search(result.stdout.strip())
+    return match.group(1) if match else None
+
+
+def _unmet(root: Path, repo: str | None, text: str) -> str | None:
+    """None when the comment names a real record, else what it names instead."""
+    named: list[str] = []
+    for record in [*_ADR.findall(text), *_ISSUE_FILE.findall(text)]:
+        if (root / record).is_file():
+            return None
+        named.append(f"names {record}, which isn't in the repo")
+    for link in _LINK.findall(text):
+        if repo is None:
+            named.append(
+                f"names {link}, which can't be checked (this checkout records no GitHub remote)"
+            )
+        elif re.match(rf"https?://(?:www\.)?github\.com/{re.escape(repo)}/", link, re.IGNORECASE):
+            return None
+        else:
+            named.append(f"names {link}, which isn't an issue or pull request of {repo}")
+    return named[0] if named else "names no record"
+
+
+def _excuses(text: str) -> list[tuple[int, str]]:
+    """Where each excuse starts in a comment, and its words."""
+    found = [(excuse.start(), excuse.group(0)) for excuse in EXCUSE.finditer(text)]
+    found += [(opening.start(1), opening.group(1)) for opening in OPENING.finditer(text)]
+    return sorted(found)
+
+
+def _comments(file: Path, path: str) -> dict[int, Comment]:
+    if path.endswith(suppressions.PYTHON) or suppressions.python_script(file):
+        try:
+            source = file.read_text(errors="ignore").splitlines()
+        except OSError:
+            return {}
+        return {
+            number: Comment(text, source[number - 1].lstrip().startswith("#"))
+            for number, text in suppressions.python_comments(file).items()
+        }
+    if path.endswith(suppressions.SCRIPT):
+        return _script_comments(file)
+    return {}
+
+
+def _blocks(comments: dict[int, Comment]) -> list[list[int]]:
+    """The comments' line numbers, each run of consecutive comments that start their own line one
+    comment; a comment after code stands alone."""
+    blocks: list[list[int]] = []
+    for number in sorted(comments):
+        last = blocks[-1][-1] if blocks else -1
+        if last == number - 1 and comments[number].own_line and comments[last].own_line:
+            blocks[-1].append(number)
+        else:
+            blocks.append([number])
+    return blocks
+
+
+def _script_comments(file: Path) -> dict[int, Comment]:
+    """Each line's comment in a script: what follows `//`, or what lies inside `/* */`, which may
+    span lines. A string's `//` (a URL) opens none. A template string spanning lines is read as
+    code."""
+    try:
+        text = file.read_text(errors="ignore")
+    except OSError:
+        return {}
+    comments: dict[int, Comment] = {}
+    in_block = False
+    for number, line in enumerate(text.splitlines(), start=1):
+        own_line = in_block or line.lstrip().startswith(("//", "/*"))
+        said: list[str] = [""] if in_block else []
+        rest = line
+        while rest:
+            if in_block:
+                inside, closed, rest = rest.partition("*/")
+                said.append(inside)
+                in_block = not closed
+                continue
+            code = _STRING.sub(lambda string: "_" * len(string.group(0)), rest)
+            opens = [at for at in (code.find("//"), code.find("/*")) if at >= 0]
+            if not opens:
+                break
+            at = min(opens)
+            if code.startswith("//", at):
+                said.append(rest[at + 2 :])
+                break
+            in_block, rest = True, rest[at + 2 :]
+        if said:
+            comments[number] = Comment(" ".join(said), own_line)
+    return comments

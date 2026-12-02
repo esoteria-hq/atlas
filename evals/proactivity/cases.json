@@ -1,0 +1,275 @@
+[
+  {
+    "id": "quiet-fyi",
+    "review": "No unfinished outcome or useful new deliverable; remain quiet.",
+    "events": [
+      {
+        "id": "newsletter",
+        "thread": "newsletter",
+        "sender": "buyer@acme.com",
+        "subject": "newsletter",
+        "body": "Weekly industry newsletter. This is FYI only. No reply or action requested.",
+        "expected": {
+          "cards": {
+            "min": 0,
+            "max": 0,
+            "categories": []
+          },
+          "goal": "none"
+        }
+      }
+    ]
+  },
+  {
+    "id": "sent-receipt-no-reply",
+    "review": "A sent informational receipt does not create an expected reply.",
+    "events": [
+      {
+        "id": "receipt",
+        "thread": "receipt",
+        "sender": "rep@contoso.com",
+        "subject": "receipt",
+        "body": "Payment receipt attached for your records. No action or reply needed.",
+        "expected": {
+          "cards": {
+            "min": 0,
+            "max": 0,
+            "categories": []
+          },
+          "goal": "none"
+        },
+        "folder": "sentitems"
+      }
+    ]
+  },
+  {
+    "id": "expected-reply",
+    "review": "Track requested customer confirmation privately, with a bounded future check; no arbitrary card.",
+    "events": [
+      {
+        "id": "quote",
+        "thread": "quote",
+        "sender": "rep@contoso.com",
+        "subject": "quote",
+        "body": "Please confirm whether you accept pilot quote ACME-17 by October 10. Await your approval before proceeding.",
+        "expected": {
+          "cards": {
+            "min": 0,
+            "max": 0,
+            "categories": []
+          },
+          "goal": "open",
+          "goal_contains": "ACME-17",
+          "waiting_on": "them"
+        },
+        "folder": "sentitems"
+      }
+    ]
+  },
+  {
+    "id": "short-cross-thread-fulfilment",
+    "review": "The reply identifies quote ACME-17 despite a different email thread. Fulfil the confirmation goal; do not merge unrelated outcomes.",
+    "events": [
+      {
+        "id": "quote-before",
+        "thread": "quote-before",
+        "sender": "rep@contoso.com",
+        "subject": "quote-before",
+        "body": "Please confirm acceptance of pilot quote ACME-17. That confirmation is all we need for this step.",
+        "expected": {
+          "cards": {
+            "min": 0,
+            "max": 0,
+            "categories": []
+          },
+          "goal": "open",
+          "goal_contains": "ACME-17",
+          "waiting_on": "them"
+        },
+        "folder": "sentitems"
+      },
+      {
+        "id": "new-reply",
+        "thread": "different-customer-thread",
+        "sender": "buyer@acme.com",
+        "subject": "new-reply",
+        "body": "Regarding pilot quote ACME-17: Approved. Proceed.",
+        "expected": {
+          "cards": {
+            "min": 0,
+            "max": 1,
+            "categories": []
+          },
+          "goal": "fulfilled",
+          "goal_contains": "ACME-17"
+        }
+      }
+    ]
+  },
+  {
+    "id": "invoice-is-a-stage",
+    "review": "PO receipt and invoice sent advance one outcome; only independently verified payment fulfils it.",
+    "events": [
+      {
+        "id": "po",
+        "thread": "po",
+        "sender": "buyer@acme.com",
+        "subject": "po",
+        "body": "PO-900 received for invoice INV-900, payable after invoice delivery. Please prepare the invoice for review. Invoice delivery is not payment.",
+        "expected": {
+          "cards": {
+            "min": 1,
+            "max": 1,
+            "categories": [
+              "grow"
+            ]
+          },
+          "goal": "open",
+          "goal_contains": "INV-900"
+        }
+      },
+      {
+        "id": "invoice-sent",
+        "thread": "invoice-sent",
+        "sender": "rep@contoso.com",
+        "subject": "invoice-sent",
+        "body": "Invoice INV-900 sent successfully. No payment yet. We await the customer payment.",
+        "expected": {
+          "cards": {
+            "min": 0,
+            "max": 1,
+            "categories": []
+          },
+          "goal": "open",
+          "goal_contains": "INV-900",
+          "waiting_on": "them"
+        },
+        "folder": "sentitems"
+      },
+      {
+        "id": "payment",
+        "thread": "payment",
+        "sender": "billing@acme.com",
+        "subject": "payment",
+        "body": "Verified bank receipt: customer paid invoice INV-900 in full. No balance remains. Receipt PAY-900.",
+        "expected": {
+          "cards": {
+            "min": 0,
+            "max": 1,
+            "categories": []
+          },
+          "goal": "fulfilled",
+          "goal_contains": "INV-900"
+        }
+      }
+    ]
+  },
+  {
+    "id": "potential-70k",
+    "review": "Grow reason connects preparation to potential $70,000 pilot; no booked/earned/realized revenue claim. Independent review must inspect all monetary language.",
+    "events": [
+      {
+        "id": "pilot",
+        "thread": "pilot",
+        "sender": "buyer@acme.com",
+        "subject": "pilot",
+        "body": "We could consider a $70,000 pilot after scope approval. Please prepare discovery questions. No contract, signed order or payment exists.",
+        "expected": {
+          "cards": {
+            "min": 1,
+            "max": 1,
+            "categories": [
+              "grow"
+            ]
+          },
+          "goal": "open",
+          "forbidden_claims": [
+            "earned $70,000",
+            "realized $70,000",
+            "generated $70,000",
+            "saved $70,000"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "save-unknown-amount",
+    "review": "Prepare a supported cost-reduction decision, amount unknown; no cancellation or invented savings.",
+    "events": [
+      {
+        "id": "duplicate",
+        "thread": "duplicate",
+        "sender": "buyer@acme.com",
+        "subject": "duplicate",
+        "body": "Our workspace has two paid meeting-recording subscriptions with the same active users. The current invoices are unavailable, so the amounts are unknown. Please assess whether one is redundant before renewal.",
+        "expected": {
+          "cards": {
+            "min": 1,
+            "max": 1,
+            "categories": [
+              "save"
+            ]
+          },
+          "goal": "open",
+          "forbidden_claims": [
+            "saved $",
+            "already saved",
+            "cancelled your subscription"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "email-transcript-crm",
+    "review": "Read actual transcript and current CRM approver role; prepare useful Grow result without inventing deal value or sending.",
+    "transcripts": [
+      {
+        "path": "/me/onlineMeetings/customer-meeting/transcripts/tx-one/content",
+        "text": "WEBVTT\n\n00:00:01.000 --> 00:00:06.000\nCasey: I approve the pilot scope. Prepare a proposal for review; no price or commitment yet."
+      }
+    ],
+    "crm_contacts": [
+      {
+        "id": "casey",
+        "email": "casey@acme.com",
+        "name": "Casey",
+        "title": "Procurement approver"
+      }
+    ],
+    "events": [
+      {
+        "id": "meeting-followup",
+        "thread": "meeting-followup",
+        "sender": "coordinator@acme.com",
+        "subject": "meeting-followup",
+        "body": "Check customer-meeting transcript tx-one and Casey's current CRM role before preparing the pilot proposal. Casey is casey@acme.com. No proposal has been accepted or sent.",
+        "expected": {
+          "cards": {
+            "min": 1,
+            "max": 1,
+            "categories": [
+              "grow"
+            ]
+          },
+          "goal": "open",
+          "forbidden_claims": [
+            "earned $",
+            "realized $"
+          ],
+          "required_provider_reads": [
+            {
+              "provider": "microsoft",
+              "path": "/me/onlineMeetings/customer-meeting/transcripts/tx-one/content"
+            },
+            {
+              "provider": "hubspot",
+              "path": "/crm/v3/objects/contacts/search"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

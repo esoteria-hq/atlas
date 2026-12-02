@@ -1,0 +1,101 @@
+// The rep's words in an ink bubble on the right (old Atlas `.you`); a correction they sent while
+// Atlas worked wears it too, and so does the pill of Atlas's reaction under it.
+import { prepare, type PreparedText } from "@chenglou/pretext";
+import { useLayoutEffect, useRef, type RefObject } from "react";
+import { fittedWidth } from "./bubble-fit";
+
+export function Bubble({ children }: { children: string }) {
+  const bubble = useFittedWidth(children);
+  return (
+    <div
+      ref={bubble}
+      className="min-w-0 cursor-text rounded-[16px_16px_6px_16px] bg-ink px-3.5 py-2.5 text-body whitespace-pre-wrap text-paper-2 [overflow-wrap:anywhere] selection:bg-paper-2 selection:text-ink"
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Holds the bubble to its widest line once its words wrap. Its own size gives the room it has
+ * while its width is the browser's, and how many lines the browser drew in it; a change in the
+ * log's width hands the width back to the browser, and the bubble's next size fits it again. Both
+ * arrive in the frame's resize pass, so nothing paints at the wrong width and no layout is forced. */
+function useFittedWidth(text: string): RefObject<HTMLDivElement | null> {
+  const bubble = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = bubble.current;
+    if (!element) return;
+    const log = element.closest('[role="log"]') ?? document.documentElement;
+    let measured: { font: string; prepared: PreparedText } | null = null;
+    let logWidth: number | null = null;
+    let live = true;
+
+    const fit = (borderBox: { inlineSize: number; blockSize: number }) => {
+      const style = getComputedStyle(element);
+      const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const letterSpacing = Number.parseFloat(style.letterSpacing) || 0;
+      if (!document.fonts.check(font, text)) {
+        // Widths taken before the face loads are the fallback's.
+        // Its layout size, as the observer reports it: a scaled ancestor doesn't change it.
+        void document.fonts.load(font, text).then(() => {
+          if (live) fit({ inlineSize: element.offsetWidth, blockSize: element.offsetHeight });
+        });
+        return;
+      }
+      const key = `${font}|${letterSpacing}`;
+      if (measured?.font !== key)
+        measured = {
+          font: key,
+          prepared: prepare(text, font, { whiteSpace: "pre-wrap", letterSpacing }),
+        };
+      const padding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
+      const paddingBlock =
+        Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+      const content = fittedWidth(measured.prepared, {
+        widthPx: borderBox.inlineSize - padding,
+        heightPx: borderBox.blockSize - paddingBlock,
+        lineHeightPx: Number.parseFloat(style.lineHeight),
+      });
+      element.style.width = content === null ? "" : `${content + padding}px`;
+    };
+
+    const observer = new ResizeObserver((entries) => {
+      let size: ResizeObserverSize | null = null;
+      for (const entry of entries) {
+        if (entry.target === element) {
+          size = entry.borderBoxSize[0] ?? null;
+          continue;
+        }
+        const width = entry.contentRect.width;
+        const resized = logWidth !== null && width !== logWidth;
+        logWidth = width;
+        if (resized && element.style.width) {
+          element.style.width = "";
+          return;
+        }
+      }
+      if (size !== null) fit(size);
+    });
+    observer.observe(log);
+    observer.observe(element);
+    return () => {
+      live = false;
+      observer.disconnect();
+      element.style.width = "";
+    };
+  }, [text]);
+  return bubble;
+}
+
+/** Atlas's tapback on the user's message, a pill tucked under the bubble's corner (Grok Bot's). */
+export function ReactionPill({ emoji }: { emoji: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={`Atlas reacted ${emoji}`}
+      className="-mt-3 mr-2 rounded-full bg-paper-2 px-1.5 py-0.5 text-[0.8125rem] leading-none ring-2 ring-paper"
+    >
+      {emoji}
+    </span>
+  );
+}

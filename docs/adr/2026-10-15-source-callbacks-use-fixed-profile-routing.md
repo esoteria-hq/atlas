@@ -1,0 +1,3 @@
+# Source callbacks use fixed profile routing
+
+The gateway forwards bounded exact POST callbacks for registered Google, Graph and custom routes to a fixed profile without interpreting payload-selected profile identities or holding that profile's provider credentials. Verification, replay protection and durable admission remain inside the profile; setup and profile deletion maintain routing metadata, trading an explicit registration step for isolated source authority. Provider authorization headers and validation query strings survive forwarding, while ordinary API routes still require the profile bearer token.

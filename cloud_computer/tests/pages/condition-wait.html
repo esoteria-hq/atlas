@@ -1,0 +1,16 @@
+<!doctype html><title>Waiting for results</title>
+<button id="result">Processing</button><p id="status">Preparing results</p>
+<script>
+if(location.search.includes('empty')) document.querySelector('#status').textContent='';
+if(location.search.includes('busy')) document.body.setAttribute('aria-busy','true');
+</script>
+<script src="/page-signals.js"></script><script>
+onPageChange(async () => {
+ if(location.search.includes('replace')) {
+   await pageChangeApplied();
+   location.href='/next.html?visit_signal='+new URLSearchParams(location.search).get('change')+'new';
+   return false;
+ }
+ document.querySelector('#status').textContent='Found 17 leads'; result.disabled=true;
+});
+</script>

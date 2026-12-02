@@ -1,0 +1,28 @@
+{
+  "name": "competitor-x-watch",
+  "adaptation": "Grok Bot's marketplace template Stalk Bot (stalk-bot), skill 'watch-x', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Shub Gaur, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "stalk-bot",
+      "share_id": "Y7iWVNiPdorgu6oFY-PRG",
+      "creator": "Shub Gaur",
+      "skill": "watch-x",
+      "category": "Product",
+      "appearances": [
+        "stalk-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/stalk-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7d4c13699543516b2d78c034f67b0f0b207189cdd1d3abc049d2784eb7b304ce"
+      }
+    }
+  ]
+}

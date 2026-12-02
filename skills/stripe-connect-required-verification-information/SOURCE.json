@@ -1,0 +1,26 @@
+{
+  "name": "stripe-connect-required-verification-information",
+  "adaptation": "Grok Bot's Stripe plugin skill connect-required-verification-information (plugin 408-stripe), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Stripe (stripe/ai)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "408-stripe",
+      "skill": "connect-required-verification-information",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "408-stripe/skills/connect-required-verification-information/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/stripe/ai/tree/e4856d5f871fb9c347db2ce8e5a96f6513393d11/providers/cursor/plugin/skills/connect-required-verification-information",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9945d4ad0c46fbe4efba309c6c0c2f626ff2ee43fb03dbc3a6a0d3e6e5933299"
+      }
+    }
+  ]
+}

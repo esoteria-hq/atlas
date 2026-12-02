@@ -1,0 +1,5 @@
+# Chat questions and subagent findings do not block independent work
+
+Superseded by `2026-11-02-a-question-goes-last-and-ends-the-turn.md` for chat questions: a question is a SendToUser widget, sent last, and it ends the turn. Finished Subagent findings are still delivered without waiting for their siblings.
+
+Chat research was delayed by optional preferences and the slowest Subagent in a batch. Ordinary chats now persist optional questions alongside continuing work, fence answers to the exact question and current user direction (recording each as the answer to its question, and leaving the work's cards waiting, since a refinement isn't a new direction), and deliver finished Subagent findings once without waiting for siblings; required input, Stop and action authorization retain their existing gates. A useful chat answer with an optional question still open skips the extra plan-hygiene model turn; its unfinished plan stays visible. Background work keeps whole-batch delivery because its publication lifecycle differs from a conversation, while chats accept additional concise replies in exchange for earlier useful results.

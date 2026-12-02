@@ -1,0 +1,81 @@
+{
+  "name": "campaign-review",
+  "adaptation": "Atlas Stacked workflow; selected methodology paraphrased and adapted; no upstream execution infrastructure or unreviewed helper imported.",
+  "sources": [
+    {
+      "repo": "anthropic",
+      "path": "marketing/skills/performance-report/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/marketing/skills/performance-report/SKILL.md"
+    },
+    {
+      "repo": "marketing",
+      "path": "skills/ab-testing/SKILL.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/ab-testing/SKILL.md"
+    },
+    {
+      "repo": "marketing",
+      "path": "skills/analytics/SKILL.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/analytics/SKILL.md"
+    },
+    {
+      "repo": "marketing",
+      "path": "skills/attribution/SKILL.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/attribution/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "small-business/skills/growth-pulse/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/small-business/skills/growth-pulse/SKILL.md"
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "pg",
+      "share_id": "i03IaF768-ielyzegoGye",
+      "creator": "Krista Letz",
+      "skill": "Sharpen what is working",
+      "category": "Sales",
+      "appearances": [
+        "pg"
+      ],
+      "path": ".scratch/template-skills/capture/templates/pg.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "14f9d8bc238bce9990d8e3a91813010f11a5261d0e8d4887d0b49b1de63794f0"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "pg",
+      "share_id": "i03IaF768-ielyzegoGye",
+      "creator": "Krista Letz",
+      "skill": "Weekly prospecting recap",
+      "category": "Sales",
+      "appearances": [
+        "pg"
+      ],
+      "path": ".scratch/template-skills/capture/templates/pg.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "03f399d374bdc2202b3d72c4e4a4778c51a7eab896a1826bb759e7199728c757"
+      },
+      "merged": true
+    }
+  ],
+  "shipped_support": "Only authored Atlas references and explicitly reviewed helper assets. Upstream supporting files are not automatically shipped."
+}

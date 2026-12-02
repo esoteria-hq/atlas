@@ -1,0 +1,230 @@
+"""Settings › Model over /ws (ws.HANDLERS takes them from MODEL_KEY_ANSWERS): the user's own model
+key, read, checked with its provider and kept, or removed (`store.model_keys`,
+`harness.own_model`); and a subscription of the user's for their chats, chosen once their own
+Claude Code is checked signed in to a Claude plan (`harness.claude_subscription`) or their own
+Codex signed in with ChatGPT (`harness.codex_subscription`), or left. A key or a sign-in token
+comes in only on the user's own save and never goes out; nothing here logs one."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from atlas.api.contracts.model_key import (
+    ModelKeyGetParams,
+    ModelKeyLeaveSubscriptionParams,
+    ModelKeyRemoveParams,
+    ModelKeySaveParams,
+    ModelKeyUseSubscriptionParams,
+    ModelKeyView,
+    ModelProviderView,
+    ModelUse,
+    SubscriptionView,
+)
+from atlas.api.contracts.registry_model_key import (
+    MODEL_KEY_GET,
+    MODEL_KEY_LEAVE_SUBSCRIPTION,
+    MODEL_KEY_REMOVE,
+    MODEL_KEY_SAVE,
+    MODEL_KEY_USE_SUBSCRIPTION,
+)
+from atlas.api.contracts.rpc import RpcErrorCode
+from atlas.api.method_answers import answered_by
+from atlas.api.rpc_errors import RpcError
+from atlas.harness import (
+    claude_subscription,
+    codex_program,
+    codex_subscription,
+    own_model,
+    subscription_choice,
+)
+from atlas.model_providers import PROVIDERS, provider
+from atlas.store import model_holds, model_keys
+from atlas.store.model_keys import KeyRefused
+from atlas.store.vault import VaultUnavailable
+
+if TYPE_CHECKING:
+    import sqlite3
+
+    from atlas.api.ws import RpcConnection
+    from atlas.store.model_keys import SubscriptionName
+
+
+async def get(connection: RpcConnection, _: ModelKeyGetParams) -> ModelKeyView:
+    return view(connection)
+
+
+async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKeyView:
+    """Check the key with its provider and keep it. The check was a call that worked, so work
+    held for want of a key goes on at once (`_works`): a chat whose title call was refused
+    meanwhile is named as its run carries on (`Titler.chat_goes_on`), and a routine's description
+    comes on its loop's next pass (`routine_descriptions`), as after a used-up Model allowance is
+    lifted."""
+    try:
+        chosen, model, key = model_keys.checked(params.provider, params.model, params.key)
+    except KeyRefused as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    match await own_model.check_key(chosen, key):
+        case "refused":
+            raise RpcError(
+                RpcErrorCode.INVALID_PARAMS,
+                f"{chosen.shown} refused that key. Check you copied all of it, or make a new one"
+                f" at {chosen.keys_page}.",
+            )
+        case "unreached":
+            raise RpcError(
+                RpcErrorCode.UNAVAILABLE,
+                f"Atlas couldn't reach {chosen.shown} to check the key. Try again in a moment.",
+            )
+        case "works":
+            pass
+    try:
+        model_keys.save(
+            connection.database,
+            chosen.name,
+            model,
+            key,
+            now=connection.accounts.clock().timestamp(),
+        )
+    except KeyRefused as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    _works(connection)
+    return view(connection)
+
+
+async def remove(connection: RpcConnection, _: ModelKeyRemoveParams) -> ModelKeyView:
+    model_keys.remove(connection.database)
+    return view(connection)
+
+
+async def use_subscription(
+    connection: RpcConnection, params: ModelKeyUseSubscriptionParams
+) -> ModelKeyView:
+    """Check the subscription named, then run the user's chats on it in place of any other, and let
+    work held for want of a key go on at once (`_works`). A key saved stays, for the work the
+    subscription doesn't run yet."""
+    if params.name == "chatgpt":
+        return await _use_chatgpt(connection, params)
+    return await _use_claude(connection, params)
+
+
+async def _use_claude(
+    connection: RpcConnection, params: ModelKeyUseSubscriptionParams
+) -> ModelKeyView:
+    """Check the user's own Claude Code is signed in to a Claude plan, on the token pasted now,
+    else the one pasted before, else its own sign-in, then run their chats on it."""
+    database = connection.database
+    try:
+        token = model_keys.checked_token(params.token) if params.token else None
+    except KeyRefused as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    match await claude_subscription.check(token or claude_subscription.sign_in_token(database)):
+        case "signed-in":
+            pass
+        case "unreached" as found:
+            raise RpcError(RpcErrorCode.UNAVAILABLE, claude_subscription.SIGN_IN_WORDS[found])
+        case found:
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, claude_subscription.SIGN_IN_WORDS[found])
+    try:
+        model_keys.choose_subscription(
+            database, "claude", token, now=connection.accounts.clock().timestamp()
+        )
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    _works(connection)
+    return view(connection)
+
+
+async def _use_chatgpt(
+    connection: RpcConnection, params: ModelKeyUseSubscriptionParams
+) -> ModelKeyView:
+    """Check the user's own Codex is signed in with ChatGPT, then run their chats on it, keeping
+    the version of Codex it found. Codex takes no pasted token."""
+    if params.token is not None:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Only a Claude subscription takes a token.")
+    checked = await codex_subscription.check()
+    match checked.found:
+        case "signed-in":
+            pass
+        case "unreached" as found:
+            raise RpcError(RpcErrorCode.UNAVAILABLE, codex_subscription.SIGN_IN_WORDS[found])
+        case found:
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, codex_subscription.SIGN_IN_WORDS[found])
+    model_keys.choose_subscription(
+        connection.database,
+        "chatgpt",
+        version=checked.version,
+        now=connection.accounts.clock().timestamp(),
+    )
+    _works(connection)
+    return view(connection)
+
+
+def _works(connection: RpcConnection) -> None:
+    """The model the user just chose answered its check: the problem the health line says is
+    over and held work goes on now, not at the model's next try (`model_holds.works`). Work it
+    still can't do (a picture on a subscription with no key) meets the problem again."""
+    model_holds.works(connection.database, now=connection.accounts.clock().timestamp())
+
+
+async def leave_subscription(
+    connection: RpcConnection, _: ModelKeyLeaveSubscriptionParams
+) -> ModelKeyView:
+    model_keys.leave_subscription(connection.database)
+    return view(connection)
+
+
+def view(connection: RpcConnection) -> ModelKeyView:
+    database = connection.database
+    own, plan = model_keys.saved(database), model_keys.plan(database)
+    chosen = provider(own.provider) if own else None
+    on = subscription_choice.chosen(database)
+    return ModelKeyView(
+        use=_ON[on] if on else model_keys.use(plan, own, atlas_key=connection.agent.atlas_key),
+        plan=plan,
+        provider=own.provider if own else None,
+        model=own.model if own else None,
+        saved_at=own.saved_at if own else None,
+        refused=own_model.refused_words(chosen) if own and chosen and own.refused_at else None,
+        providers=[
+            ModelProviderView(
+                name=each.name, shown=each.shown, models=list(each.models), keys_page=each.keys_page
+            )
+            for each in PROVIDERS.values()
+        ],
+        subscription=_subscription(database),
+    )
+
+
+_ON: dict[SubscriptionName, ModelUse] = {
+    "claude": "claude-subscription",
+    "chatgpt": "chatgpt-subscription",
+}
+
+
+def _subscription(database: sqlite3.Connection) -> SubscriptionView | None:
+    """The subscription the chats run on: config.yaml's, which Settings can't undo, else the one
+    chosen there; None on a key."""
+    on, in_config = subscription_choice.chosen(database), subscription_choice.in_config()
+    if on is None:
+        return None
+    chosen = model_keys.subscription(database)
+    if chosen is not None and chosen.name != on:
+        chosen = None
+    return SubscriptionView(
+        name=on,
+        since=chosen.chosen_at if chosen else None,
+        token=chosen is not None and chosen.token,
+        in_config=in_config is not None,
+        note=codex_program.version_note(chosen.version) if chosen else None,
+    )
+
+
+MODEL_KEY_ANSWERS = (
+    answered_by(MODEL_KEY_GET, get),
+    answered_by(MODEL_KEY_SAVE, save),
+    answered_by(MODEL_KEY_REMOVE, remove),
+    answered_by(MODEL_KEY_USE_SUBSCRIPTION, use_subscription),
+    answered_by(MODEL_KEY_LEAVE_SUBSCRIPTION, leave_subscription),
+)

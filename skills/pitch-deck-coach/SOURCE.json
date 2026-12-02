@@ -1,0 +1,28 @@
+{
+  "name": "pitch-deck-coach",
+  "adaptation": "Grok Bot's marketplace template Pitch Deck Coach (pitch-deck-coach), skill 'Pitch Deck Coach', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Hiten Shah, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "pitch-deck-coach",
+      "share_id": "zkVS-PkX1ooTE2nP21DPO",
+      "creator": "Hiten Shah",
+      "skill": "Pitch Deck Coach",
+      "category": "Sales",
+      "appearances": [
+        "pitch-deck-coach"
+      ],
+      "path": ".scratch/template-skills/capture/templates/pitch-deck-coach.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6cc09c0a3f0b841f87172478a5cb6f424a950a1f6180054047c6abde1f4635ca"
+      }
+    }
+  ]
+}

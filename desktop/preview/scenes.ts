@@ -1,0 +1,209 @@
+// The moments the preview can open on besides the everyday app (`?scene=` in its address): the
+// takeovers, the quiet bars, an update and an empty stack. Each changes the world, this computer or
+// what main answers before the window opens.
+import type { SignInVerdict, UpdateState } from "../src/preload/bridge";
+import { CURRENT } from "../tests/renderer/fake-bridge";
+import type { FakeEngine } from "../tests/renderer/fake-engine";
+import { engineSkill } from "../tests/renderer/fake-skills";
+import { AREAS } from "../src/renderer/app/work/areas";
+import { FakeComputer } from "../tests/renderer/fake-grants";
+import { seedSites } from "./world-sites";
+import { WAITING } from "./world-cards";
+
+export const SCENES = {
+  app: "The everyday app: the sample world, everything allowed and connected.",
+  onboarding: "A computer that hasn't finished onboarding: Let Atlas in.",
+  "back-in": "macOS took Accessibility away: Let Atlas back in.",
+  "signed-out": "The server refuses this computer's token: Signed out, with Check again.",
+  offline: "Atlas can't be reached: Checking connection, then Atlas is offline.",
+  "update-ready": "A newer build is downloaded: its card above the account row, with what is new.",
+  "update-required": "This build is older than the server talks to: Update required.",
+  health: "A connection needs the rep: the health line, and its row on Connectors.",
+  empty: "Nothing waits for the rep's yes: the empty Approvals and Home.",
+  "first-run":
+    "A new user signed in to Atlas with Google, nothing connected: Home's first run and the account offer.",
+  "failed-before":
+    "Two Slack posts back after a send failed before Slack reconnected (V18, fixture): open and as a row.",
+  "failed-before-twin": "The same two Slack posts with no V18 mark, to compare to the pixel.",
+  "first-three":
+    'An email lit by arrival on Needs you whose engine asks first (V7, fixture); say("send it") in the console opens the question.',
+  "first-three-twin": "The same email with no V7 rule: today's arrival, safe words only.",
+  capsule: "The capsule after a Compose press drafted an email: Send and Not now in its sheet.",
+  "capsule-click-only": "The capsule with a click-only card drafted: Open in Approvals instead.",
+  "capsule-working":
+    "The capsule while a Compose press works: one step line as each step comes in.",
+  "capsule-meeting-call":
+    "A call holds the microphone: Record audio or Not now in a card, its line running out.",
+  "capsule-meeting-soon":
+    "A meeting about to start: when, where and who, Open brief, and Join & record or Not now.",
+  "capsule-meeting-check-in":
+    "Two hours into a recording: Still in the meeting? in the capsule itself, Keep or Stop.",
+  "acting-starter":
+    "Sales with a start that acts in HubSpot pressed: its sentence waits in the box for Return (S-6).",
+  "revised-invite":
+    "An invite Atlas changed, waiting on Needs you: its time and notes changed in this revision, marked in its lines (Fable 2026-11-13, the changed highlight).",
+  "revised-draft":
+    "An email Atlas redrafted, waiting on Needs you: its subject and body changed in this revision (Fable 2026-11-13, the changed mark).",
+  sites:
+    "Make with Sites and apps: twelve projects from the typed fixture (the engine cannot list jobs across chats yet, V79).",
+  "site-view":
+    "One project's site view from the same fixture: its picture, its name and its Changes.",
+} as const;
+
+export type Scene = keyof typeof SCENES;
+
+/** The scene an address asks for; the everyday app for none or one it doesn't know. */
+export function sceneOf(search: string): Scene {
+  const asked = new URLSearchParams(search).get("scene") ?? "app";
+  return isScene(asked) ? asked : "app";
+}
+
+const isScene = (asked: string): asked is Scene => Object.hasOwn(SCENES, asked);
+
+/** This computer in `scene`: onboarded with everything allowed, unless the scene says not. */
+export function computerIn(scene: Scene): FakeComputer {
+  const computer = new FakeComputer({ onboarded: scene !== "onboarding" });
+  // Onboarding: each switch opened in System Settings is turned on there.
+  computer.turnsOnInSettings = scene === "onboarding";
+  if (scene === "onboarding") return computer;
+  computer.allowAll();
+  computer.addFiles({ on: true });
+  if (scene === "back-in") {
+    computer.states.accessibility = "denied";
+    computer.findLost(["accessibility"]);
+  }
+  return computer;
+}
+
+/** What main's sign-in check answers in `scene`. */
+export function verdictIn(scene: Scene): SignInVerdict {
+  if (scene === "signed-out") return "signed-out";
+  return scene === "offline" ? "unreachable" : "signed-in";
+}
+
+/** Where this app stands against the server's builds in `scene`. */
+export function updateIn(scene: Scene): UpdateState {
+  if (scene === "update-ready")
+    return {
+      ...CURRENT,
+      latest: "0.4.3",
+      available: true,
+      checks: true,
+      canUpdate: true,
+      phase: "ready",
+      latestNotes: {
+        new: [{ name: "What's new", sentence: "Each new version of Atlas says what changed." }],
+        fixed: ["A chat no longer turns bold again after a check-back."],
+        moreFixes: 2,
+      },
+    };
+  if (scene === "update-required")
+    return {
+      ...CURRENT,
+      latest: "0.5.0",
+      minVersion: "0.5.0",
+      available: true,
+      tooOld: true,
+      checks: true,
+      canUpdate: true,
+      phase: "ready",
+    };
+  return CURRENT;
+}
+
+/** The world as `scene` finds it, once seeded. */
+export function worldIn(scene: Scene, engine: FakeEngine): void {
+  // A refused token looks like a socket that won't open.
+  engine.refusing = scene === "signed-out" || scene === "offline";
+  if (scene === "health") {
+    const hubspot = engine.connections.find((each) => each.provider === "hubspot");
+    if (hubspot) engine.lose(hubspot.id, "HubSpot stopped accepting Atlas's sign-in.");
+  }
+  if (scene === "empty") {
+    engine.cards.clear();
+    engine.executions.clear();
+  }
+  // The area pages' starts need their skills listed (the sample world lists none).
+  if (scene === "acting-starter")
+    engine.skills.entries = AREAS.flatMap((area) => area.starters.map((s) => engineSkill(s.skill)));
+  if (scene.startsWith("failed-before")) returnedPosts(engine, scene === "failed-before");
+  if (scene.startsWith("first-three")) firstThree(engine, scene === "first-three");
+  if (scene === "revised-draft") revisedDraft(engine);
+  if (scene === "revised-invite") revisedInvite(engine);
+  if (scene === "sites" || scene === "site-view") seedSites(engine);
+}
+
+/** The changed highlight's scene: one waiting invite on Needs you whose newest revision moved its
+ * time and changed its notes, so both lines wear the highlight on their words. Nothing is sent. */
+function revisedInvite(engine: FakeEngine): void {
+  const invite = WAITING.find((card) => card.id === "c-invite");
+  engine.cards.clear();
+  engine.executions.clear();
+  if (!invite) return;
+  engine.cards.set(invite.id, {
+    ...structuredClone(invite),
+    place: "approvals",
+    proposed_at: Date.now() / 1000 - 5 * 60,
+    changed_in_revision: ["start", "description"],
+  });
+}
+
+/** The changed mark's scene: one waiting email on Needs you whose newest revision changed its
+ * subject and body, so both fields wear the mark a revised field wears. Nothing is sent. */
+function revisedDraft(engine: FakeEngine): void {
+  const email = WAITING.find((card) => card.id === "c-nudge");
+  engine.cards.clear();
+  engine.executions.clear();
+  if (!email) return;
+  engine.cards.set(email.id, {
+    ...structuredClone(email),
+    place: "approvals",
+    proposed_at: Date.now() / 1000 - 5 * 60,
+    changed_in_revision: ["subject", "body"],
+  });
+}
+
+/** FIX-SPEC-QUEUE Q4's scene: one email lit by arrival on Needs you, whose engine holds the
+ * first-three count and asks first (`asks`), or has no rule (its twin). */
+function firstThree(engine: FakeEngine, asks: boolean): void {
+  const email = WAITING.find((card) => card.id === "c-nudge");
+  engine.cards.clear();
+  engine.executions.clear();
+  if (!email) return;
+  engine.cards.set(email.id, {
+    ...structuredClone(email),
+    place: "approvals",
+    proposed_at: Date.now() / 1000 - 5 * 60,
+    ...(asks && { spoken_confirm: { question: "Send it to Nina?", wait_ms: 30_000 } }),
+  });
+}
+
+/** FIX-SPEC-QUEUE Q3's scene: Needs you holding two Slack posts and nothing else, each marked as
+ * V18 will mark a card whose send failed before Slack came back (`marked`), or not (its twin). */
+function returnedPosts(engine: FakeEngine, marked: boolean): void {
+  const slack = WAITING.find((card) => card.kind === "slack.send");
+  const connection = engine.connections.find((each) => each.provider === "slack");
+  engine.cards.clear();
+  engine.executions.clear();
+  if (!slack || !connection) return;
+  const posts = [
+    { id: "c-slack-back", minutes: 5, label: "Acme pilot update" },
+    { id: "c-slack-back-2", minutes: 40, label: "Fabrikam pilot wrap" },
+  ];
+  for (const { id, minutes, label } of posts)
+    engine.cards.set(id, {
+      ...structuredClone(slack),
+      id,
+      place: "approvals",
+      summary: `Slack to #deals: ${label}`,
+      heading: `Post in #deals: ${label}`,
+      yes_word: "Post",
+      proposed_at: Date.now() / 1000 - minutes * 60,
+      ...(marked && {
+        failed_before: {
+          at: Date.now() / 1000 - (minutes + 20) * 60,
+          connection_id: connection.id,
+        },
+      }),
+    });
+}

@@ -1,0 +1,30 @@
+{
+  "name": "figma-swiftui",
+  "adaptation": "Grok Bot's Figma plugin skill figma-swiftui (plugin 657-figma), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Figma (figma/mcp-server-guide)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "657-figma",
+      "skill": "figma-swiftui",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "657-figma/skills/figma-swiftui/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/figma/mcp-server-guide/tree/f0493295acf5f7cbdebcbcc483c06de814420cb1/skills-figquery/figma-swiftui",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/code-to-design.md",
+        "references/design-to-code.md"
+      ],
+      "sha256": {
+        "SKILL.md": "868c4defe2c0854f5a3e27594d3fa0f20347c86a9b15d103483b7488bfa8affe",
+        "references/code-to-design.md": "ecbef130da18583465a57236dcf422a8287cf6b242b9fd9392d13acf57c50807",
+        "references/design-to-code.md": "4a1224ad17dd59ca540ed8c020c7fcfb28743407e91724b0eea585726f0847c0"
+      }
+    }
+  ]
+}

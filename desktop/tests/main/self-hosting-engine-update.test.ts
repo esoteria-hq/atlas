@@ -1,0 +1,301 @@
+// After the app updated itself, a Self-hosted Atlas the installer set up is brought to the app's
+// version by running the app's installer again, once nothing on this computer is working; a hosted
+// Atlas, an engine already there and one the installer didn't set up are left alone
+// (main/self-hosting/engine-update.ts).
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { EngineUpdate, SetUp } from "../../src/shared/self-hosting";
+import {
+  engineUpdater,
+  type EngineUpdatePorts,
+  installedHere,
+} from "../../src/main/self-hosting/engine-update";
+
+/** The app's installer as the update drives it: each run waits for the test to end it, telling
+ * its steps on the way. */
+class FakeInstaller {
+  runs = 0;
+  stops = 0;
+  private listeners = new Set<(state: SetUp) => void>();
+  private ending: ((state: SetUp) => void) | null = null;
+
+  readonly port: EngineUpdatePorts["installer"] = {
+    run: () => {
+      this.runs += 1;
+      this.tell({ phase: "running", step: null });
+      return new Promise<SetUp>((resolve) => {
+        this.ending = resolve;
+      });
+    },
+    onChange: (listener) => {
+      this.listeners.add(listener);
+      return () => this.listeners.delete(listener);
+    },
+    stopAll: () => {
+      this.stops += 1;
+      this.ends({ phase: "failed", code: null });
+    },
+  };
+
+  tell(state: SetUp) {
+    for (const listener of [...this.listeners]) listener(state);
+  }
+
+  ends(state: SetUp) {
+    this.tell(state);
+    this.ending?.(state);
+    this.ending = null;
+  }
+}
+
+function world({
+  engine = "0.1.9" as string | null,
+  app = "0.1.10",
+  installed = true,
+  updatedFor = null as string | null,
+  busyFor = 0,
+  silentFor = 0,
+  saveFails = false,
+} = {}) {
+  const installer = new FakeInstaller();
+  const kept = { updatedFor, engineReads: 0, pauses: 0 };
+  let busyLeft = busyFor;
+  let overdue = () => {};
+  const ports: EngineUpdatePorts = {
+    appVersion: app,
+    installedHere: async () => installed,
+    engineVersion: async () => {
+      kept.engineReads += 1;
+      return kept.engineReads > silentFor ? engine : null;
+    },
+    updatedFor: {
+      read: () => kept.updatedFor,
+      write: (version) => {
+        if (saveFails) throw new Error("ENOSPC: no space left on device");
+        kept.updatedFor = version;
+      },
+    },
+    busy: () => busyLeft > 0,
+    pause: async () => {
+      kept.pauses += 1;
+      busyLeft -= 1;
+    },
+    overdue: () =>
+      new Promise<void>((resolve) => {
+        overdue = resolve;
+      }),
+    installer: installer.port,
+    log: () => undefined,
+  };
+  const update = engineUpdater(ports);
+  const seen: EngineUpdate[] = [];
+  update.onChange((state) => seen.push(state));
+  return { update, installer, kept, seen, tooLong: () => overdue() };
+}
+
+/** Lets the update's awaits run. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("updating a Self-hosted Atlas after the app updated", () => {
+  it("out of date: runs the installer again, follows its steps, then lets the window go on", async () => {
+    const { update, installer, kept, seen } = world();
+
+    const ended = update.start();
+    await settle();
+    expect(installer.runs).toBe(1);
+    expect(update.state()).toEqual({ phase: "running", to: "0.1.10", step: null });
+    installer.tell({ phase: "running", step: "code" });
+    expect(update.state()).toEqual({ phase: "running", to: "0.1.10", step: "code" });
+    installer.ends({ phase: "done" });
+
+    expect(await ended).toEqual({ phase: "none" });
+    expect(seen.at(-1)).toEqual({ phase: "none" });
+    expect(kept.updatedFor).toBe("0.1.10");
+  });
+
+  it("up to date, or newer than the app: nothing runs", async () => {
+    for (const engine of ["0.1.10", "0.1.11", "0.2.0"]) {
+      const { update, installer, seen } = world({ engine });
+      expect(await update.start()).toEqual({ phase: "none" });
+      expect(installer.runs).toBe(0);
+      expect(seen).toEqual([]);
+    }
+  });
+
+  it("busy: waits until nothing on this computer is working, then runs", async () => {
+    const { update, installer, kept, seen } = world({ busyFor: 2 });
+    const ended = update.start();
+    await settle();
+    expect(seen[0]).toEqual({ phase: "waiting", to: "0.1.10" });
+    expect(kept.pauses).toBe(2);
+    expect(installer.runs).toBe(1);
+    installer.ends({ phase: "done" });
+    expect(await ended).toEqual({ phase: "none" });
+  });
+
+  it("a failed run keeps its exit code and the old version; Try again runs it again", async () => {
+    const { update, installer, kept } = world();
+    const first = update.start();
+    await settle();
+    installer.ends({ phase: "failed", code: 6 });
+    expect(await first).toEqual({ phase: "failed", to: "0.1.10", code: 6 });
+    expect(kept.updatedFor).toBeNull();
+
+    const again = update.tryAgain();
+    await settle();
+    expect(installer.runs).toBe(2);
+    expect(update.state()).toEqual({ phase: "running", to: "0.1.10", step: null });
+    installer.ends({ phase: "done" });
+    expect(await again).toEqual({ phase: "none" });
+    expect(kept.updatedFor).toBe("0.1.10");
+  });
+
+  it("Not now after a failure goes on with the Atlas from before", async () => {
+    const { update, installer } = world();
+    const ended = update.start();
+    await settle();
+    installer.ends({ phase: "failed", code: 8 });
+    await ended;
+    update.notNow();
+    expect(update.state()).toEqual({ phase: "none" });
+    expect(installer.runs).toBe(1);
+  });
+
+  it("Try again with nothing failed starts nothing", async () => {
+    const { update, installer } = world({ engine: "0.1.10" });
+    await update.start();
+    expect(await update.tryAgain()).toEqual({ phase: "none" });
+    expect(installer.runs).toBe(0);
+  });
+
+  it("a run that takes too long is stopped and fails, so the window is never held for good", async () => {
+    const { update, installer, tooLong } = world();
+    const ended = update.start();
+    await settle();
+    tooLong();
+    expect(await ended).toEqual({ phase: "failed", to: "0.1.10", code: null });
+    expect(installer.stops).toBe(1);
+  });
+
+  it("a finished run whose version can't be kept still lets the window go on", async () => {
+    const { update, installer } = world({ saveFails: true });
+    const ended = update.start();
+    await settle();
+    installer.ends({ phase: "done" });
+    expect(await ended).toEqual({ phase: "none" });
+  });
+
+  it("an installer that throws ends failed, never running", async () => {
+    const { update, installer } = world();
+    installer.port.run = () => Promise.reject(new Error("spawn /bin/bash ENOENT"));
+    expect(await update.start()).toEqual({ phase: "failed", to: "0.1.10", code: null });
+  });
+
+  it("at login, an engine not answering yet is asked again until it does", async () => {
+    const { update, installer, kept } = world({ silentFor: 3 });
+    const ended = update.start();
+    await settle();
+    expect(kept.engineReads).toBe(4);
+    expect(installer.runs).toBe(1);
+    installer.ends({ phase: "done" });
+    expect(await ended).toEqual({ phase: "none" });
+  });
+
+  it("work on this computer that goes on and on: it gives up until the next launch", async () => {
+    const { update, installer, kept } = world({ busyFor: Number.POSITIVE_INFINITY });
+    expect(await update.start()).toEqual({ phase: "none" });
+    expect(installer.runs).toBe(0);
+    expect(kept.updatedFor).toBeNull();
+  });
+
+  it("a hosted Atlas, or one the installer didn't set up: never asked, never run", async () => {
+    const { update, installer, kept } = world({ installed: false });
+    expect(await update.start()).toEqual({ phase: "none" });
+    expect(kept.engineReads).toBe(0);
+    expect(installer.runs).toBe(0);
+  });
+
+  it("an engine that never answers is left alone: nothing says it is older", async () => {
+    const { update, installer } = world({ engine: null });
+    expect(await update.start()).toEqual({ phase: "none" });
+    expect(installer.runs).toBe(0);
+  });
+
+  it("updated once for this app's version and still behind (its source hasn't the new code yet): not again", async () => {
+    const { update, installer } = world({ updatedFor: "0.1.10" });
+    expect(await update.start()).toEqual({ phase: "none" });
+    expect(installer.runs).toBe(0);
+  });
+
+  it("updated for an older app before: this app's version updates again", async () => {
+    const { update, installer } = world({ updatedFor: "0.1.9" });
+    const ended = update.start();
+    await settle();
+    expect(installer.runs).toBe(1);
+    installer.ends({ phase: "done" });
+    await ended;
+  });
+});
+
+describe("whether this computer's Atlas is one the installer set up", () => {
+  function place({ client, settings }: { client?: object; settings?: string }) {
+    const root = mkdtempSync(join(tmpdir(), "atlas-engine-update-"));
+    const profile = join(root, ".atlas");
+    const installDir = join(root, ".local", "share", "atlas");
+    mkdirSync(profile, { recursive: true });
+    mkdirSync(installDir, { recursive: true });
+    const clientFile = join(profile, "client.json");
+    if (client) writeFileSync(clientFile, JSON.stringify(client));
+    if (settings !== undefined) {
+      writeFileSync(join(installDir, ".atlas-install"), "");
+      writeFileSync(join(installDir, "settings"), settings);
+    }
+    return { clientFile, installDir };
+  }
+  const SETTINGS = "source=https://github.com/esoteria-hq/atlas\nref=\nport=8700\nbrowser=yes\n";
+
+  it("self-hosted at the installer's own address: yes", () => {
+    const here = place({
+      client: { server_url: "http://127.0.0.1:8700", token: "t", self_hosted: true },
+      settings: SETTINGS,
+    });
+    expect(installedHere(here)).toBe(true);
+  });
+
+  it("at another port the installer remembers: yes", () => {
+    const here = place({
+      client: { server_url: "http://127.0.0.1:8711", token: "t", self_hosted: true },
+      settings: SETTINGS.replace("port=8700", "port=8711"),
+    });
+    expect(installedHere(here)).toBe(true);
+  });
+
+  it("a hosted Atlas, even beside an installed one: no", () => {
+    const here = place({
+      client: { server_url: "https://atlas.esoteria.ai", token: "t" },
+      settings: SETTINGS,
+    });
+    expect(installedHere(here)).toBe(false);
+  });
+
+  it("self-hosted by hand (atlas setup, no installer): no", () => {
+    const here = place({
+      client: { server_url: "http://127.0.0.1:8700", token: "t", self_hosted: true },
+    });
+    expect(installedHere(here)).toBe(false);
+  });
+
+  it("self-hosted at an address that isn't the installer's engine: no", () => {
+    const here = place({
+      client: { server_url: "http://127.0.0.1:9123", token: "t", self_hosted: true },
+      settings: SETTINGS,
+    });
+    expect(installedHere(here)).toBe(false);
+  });
+
+  it("never set up: no", () => {
+    expect(installedHere(place({ settings: SETTINGS }))).toBe(false);
+  });
+});

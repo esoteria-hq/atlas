@@ -1,0 +1,19 @@
+{
+  "sync": "957fb91394cf42f24123ddd8feec5b4755a16a8e",
+  "covers": {
+    "atlas/api/group_presses.py": {
+      "*": "bceeb297c050f77a"
+    },
+    "atlas/api/card_decisions.py": {
+      "decide_all": "6aecf01820c4471f"
+    },
+    "atlas/api/approval_cards.py": {
+      "ApprovalDesk.decide": "648843b317df916c",
+      "ApprovalDesk.dismiss": "d7ed244d57efde2e",
+      "ApprovalDesk._try_again": "f0755d444d7a15a4",
+      "ApprovalDesk._execute": "7e1802cb45bbd6bc",
+      "ApprovalDesk._ended_quietly": "51e82faa80c90f85",
+      "ApprovalDesk._written": "1ff06d96409d5b2f"
+    }
+  }
+}

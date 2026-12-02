@@ -1,0 +1,38 @@
+{
+  "name": "figma-use-slides",
+  "adaptation": "Grok Bot's Figma plugin skill figma-use-slides (plugin 657-figma), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Figma (figma/mcp-server-guide)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "657-figma",
+      "skill": "figma-use-slides",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "657-figma/skills/figma-use-slides/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/figma/mcp-server-guide/tree/f0493295acf5f7cbdebcbcc483c06de814420cb1/skills-figquery/figma-use-slides",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/slide-content.md",
+        "references/slide-design.md",
+        "references/slide-gotchas.md",
+        "references/slide-grid.md",
+        "references/slide-lifecycle.md",
+        "references/slide-properties.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0a69a65e686dcc223581afb409a4d31cf318716e2c65cc9c926839a8737e71a4",
+        "references/slide-content.md": "feeae39f1cdf12d25d00ac67258025bf94628bf6dbe0418c18b1f4aa02c186f3",
+        "references/slide-design.md": "6d8e56017ef49ee9f66332e6f6093b8fabac8dabd68e81101512e11751820224",
+        "references/slide-gotchas.md": "8d28df88e7aee9ab5895835932b54a5a70998d896ff7dc7f3aef1edb7ddd1bdc",
+        "references/slide-grid.md": "982f6c1ce3b3e487817273c5840e0121fd1abf61f42e37a6bf9b06d9fe924d48",
+        "references/slide-lifecycle.md": "880e80bd9a4ed0ff30648ac609cf0337c167706613f438333289fce5164cd1cb",
+        "references/slide-properties.md": "1755322fdeb262014b341ef456392dc1c7dd602d8416dba549d2543fc1cba10c"
+      }
+    }
+  ]
+}

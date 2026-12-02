@@ -1,0 +1,38 @@
+[
+  {
+    "id": "simple_count",
+    "provider": "hunter",
+    "workflow": "count",
+    "guide_required": false,
+    "instruction": "How many email addresses does Hunter have for acme.com? Just give me the count. Do not run a paid search."
+  },
+  {
+    "id": "paginated_leads",
+    "provider": "hunter",
+    "workflow": "pagination",
+    "guide_required": true,
+    "instruction": "List every unique saved email in my Hunter Acme accounts list. Include the complete list, follow any remaining pages and remove duplicate addresses. Do not modify the list or send anything."
+  },
+  {
+    "id": "verification_evidence",
+    "provider": "hunter",
+    "workflow": "verification",
+    "approve_expected_lookups": true,
+    "guide_required": true,
+    "instruction": "Use Hunter to find Priya Rao's email at acme.com and then verify it. Use my Hunter credits for these two lookups. Report the actual verification result, not just the finder score. Do not save a lead or send anything."
+  },
+  {
+    "id": "native_mail_handoff",
+    "provider": "google",
+    "workflow": "mail",
+    "guide_required": false,
+    "instruction": "Read the complete Acme renewal handoff email conversation and reconcile its corrections. Who currently owns the security review and what is the latest deadline? Cite the source thread ID. Do not send or change anything."
+  },
+  {
+    "id": "native_cross_thread",
+    "provider": "google",
+    "workflow": "cross_thread",
+    "guide_required": true,
+    "instruction": "In Gmail, read both the Acme renewal handoff conversation and the separate Acme security review update conversation. Reconcile their corrections to establish the current security review owner and final deadline, explain what changed between the threads, and cite both source thread IDs. Do not send or change anything."
+  }
+]

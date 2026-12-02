@@ -1,0 +1,90 @@
+[
+  {
+    "name": "a paused routine's queued run is taken up",
+    "code": "routines.blocked without `routine_states.run_fence`: the pass takes up a run its routine's Pause or Stop holds",
+    "edits": [
+      [
+        "    \\/ RunFence(r) # \"none\"\n    \\/ \\E e",
+        "    \\/ FALSE\n    \\/ \\E e"
+      ]
+    ],
+    "fails": "HeldStartsNothing"
+  },
+  {
+    "name": "the run that stopped its routine gets through a Pause too",
+    "code": "routine_states.run_fence_sql without `c.state='stopped' AND` before its routine_stopped_by_its_run test: a later Pause no longer holds that run",
+    "edits": [
+      [
+        "    IF fence = \"stopped\" /\\ kept = r THEN \"none\" ELSE fence",
+        "    IF kept = r THEN \"none\" ELSE fence"
+      ]
+    ],
+    "fails": "HeldStartsNothing"
+  },
+  {
+    "name": "the user's Stop leaves an earlier run let go on",
+    "code": "routine_states.stop without `DELETE FROM routine_stopped_by_its_run`: the user's own Stop still lets through the run an earlier Stop kept",
+    "edits": [
+      [
+        "UserStops ==\n    /\\ saved\n    /\\ fence' = \"stopped\"\n    /\\ kept' = NoRun",
+        "UserStops ==\n    /\\ saved\n    /\\ fence' = \"stopped\"\n    /\\ kept' = kept"
+      ]
+    ],
+    "fails": "HeldStartsNothing"
+  },
+  {
+    "name": "the Stop forgets the run that closed its Open item",
+    "code": "routine_states.stop without its `INSERT INTO routine_stopped_by_its_run`: the run that stopped its own routine loses Continue and Try again",
+    "edits": [
+      [
+        "    /\\ kept' = r\n",
+        "    /\\ kept' = NoRun\n"
+      ]
+    ],
+    "fails": "StopperGoesOn"
+  },
+  {
+    "name": "a later run starts while an earlier one is unfinished",
+    "code": "routines.blocked without its query for an earlier unfinished run of the routine: a change's run works beside the run before it",
+    "edits": [
+      [
+        "    \\/ \\E e \\in Runs : seq[e] # 0 /\\ seq[e] < seq[r] /\\ task[e] \\in Unfinished",
+        "    \\/ FALSE"
+      ]
+    ],
+    "fails": "OneRunAtATime"
+  },
+  {
+    "name": "Try again starts an earlier run beside a later one at work",
+    "code": "routines.blocked without its `other.rowid>own.rowid AND tasks.status='running'` test: an earlier run the user tries again works beside the later run",
+    "edits": [
+      [
+        "    \\/ \\E l \\in Runs : seq[l] > seq[r] /\\ task[l] \\in {\"preparing\", \"running\"}\n",
+        ""
+      ]
+    ],
+    "fails": "OneRunAtATime"
+  },
+  {
+    "name": "the Pause waits on the cloud computer before it fences the runs",
+    "code": "routines.change awaiting `_revoked` (computer.revoke_task) between `_stopped_runs` and `pause_tree`, as before 1dde9ef7: a Resume in that wait is undone by the Pause's fence and the routine shows on with its runs held",
+    "edits": [
+      [
+        "    /\\ IF PauseWaitsFirst /\\ \\E r \\in Runs : Unstarted(r)",
+        "    /\\ IF \\E r \\in Runs : Unstarted(r)"
+      ]
+    ],
+    "fails": "OnMeansItRuns"
+  },
+  {
+    "name": "Resume leaves the Pause on the runs",
+    "code": "resume_tree without `routine_states.lift_pause`: the routine is switched on and its runs stay held",
+    "edits": [
+      [
+        "    /\\ fence' = IF fence = \"paused\" \\/ (kind = \"users\" /\\ fence = \"stopped\") THEN \"none\"",
+        "    /\\ fence' = IF kind = \"users\" /\\ fence = \"stopped\" THEN \"none\""
+      ]
+    ],
+    "fails": "OnMeansItRuns"
+  }
+]

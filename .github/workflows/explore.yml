@@ -1,0 +1,51 @@
+# Every Monday, Bombadil explores main's real app at random for 20 minutes and checks the rules in
+# .claude/skills/verify-atlas/explore/atlas.ts (the verify-atlas skill, Explore). It gates nothing:
+# a broken rule fails this run, and its trace and screenshots are the artifact to reproduce from.
+name: explore
+
+on:
+  schedule:
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+    inputs:
+      time:
+        description: How long Bombadil explores (e.g. 10m, 1h)
+        default: 20m
+
+permissions:
+  contents: read
+
+jobs:
+  explore:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+      - name: install the app's Linux libraries and a virtual screen
+        run: |
+          sudo apt-get update -q
+          grep -v '^#' infra/verify-linux/apt-packages.txt \
+            | xargs sudo apt-get install -y -q --no-install-recommends
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      # Electron's binary, kept between runs: GitHub's download sometimes answers 504.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/bun.lock') }}
+      - uses: ./.github/actions/desktop-packages
+      - run: node desktop/node_modules/electron/install.js
+      - run: uv sync --locked
+      - run: xvfb-run -a --server-args="-screen 0 1920x1200x24" infra/verify-linux/explore.sh
+        env:
+          EXPLORE_TIME: ${{ inputs.time || '20m' }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: explore-evidence
+          path: |
+            .verify/*/evidence
+            .verify/*/logs
+          if-no-files-found: ignore

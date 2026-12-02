@@ -1,0 +1,59 @@
+{
+  "name": "seller-context",
+  "adaptation": "Atlas Stacked workflow; selected methodology paraphrased and adapted; no upstream execution infrastructure or unreviewed helper imported.",
+  "sources": [
+    {
+      "repo": "marketing",
+      "path": "skills/product-marketing/SKILL.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/product-marketing/SKILL.md"
+    },
+    {
+      "repo": "marketing",
+      "path": "skills/offers/SKILL.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/offers/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "sales/skills/setup/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/setup/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "small-business/skills/brand-style/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/small-business/skills/brand-style/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "small-business/skills/smb-onboard/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/small-business/skills/smb-onboard/SKILL.md"
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "sequencer",
+      "share_id": "6xnxd_CHg0cXVMQCwnRrZ",
+      "creator": "Simon Lackowski",
+      "skill": "auto-discovery",
+      "category": "Sales",
+      "appearances": [
+        "sequencer"
+      ],
+      "path": ".scratch/template-skills/capture/templates/sequencer.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "2167cb86f9e24295ba6cdde891d7d54cbd730a29860b958191761fffd1e2ed51"
+      },
+      "merged": true
+    }
+  ],
+  "shipped_support": "Only authored Atlas references and explicitly reviewed helper assets. Upstream supporting files are not automatically shipped."
+}

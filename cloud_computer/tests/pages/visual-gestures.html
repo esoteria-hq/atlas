@@ -1,0 +1,93 @@
+<!doctype html><title>Visual gesture outcomes</title>
+<style>body{margin:0}canvas{position:absolute;top:0;left:0;border:0}input{position:absolute;top:210px;left:20px;width:300px;height:30px;margin:0}#slider{position:absolute;left:20px;top:270px;width:300px;height:30px;background:#ddd}#thumb{position:absolute;left:140px;width:20px;height:30px;background:#126}#ordinary{position:absolute;left:20px;top:340px;width:300px;height:40px;background:#ddd}#result{position:absolute;top:400px}#presses{position:absolute;top:430px}</style>
+<canvas width="400" height="180" aria-label="Drawing board"></canvas>
+<input type="range" min="0" max="100" value="50" aria-label="Threshold">
+<div id="slider" role="slider" aria-label="Custom threshold" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><div id="thumb"></div></div>
+<div id="ordinary">Ordinary unsupported region</div><p id="result">No gesture</p><p id="presses">Presses: 0</p>
+<script>
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),result=document.querySelector('#result'),slider=document.querySelector('#slider'),thumb=document.querySelector('#thumb');
+let drawing=false,sliding=false,presses=0;
+document.addEventListener('mousedown',()=>{presses++;document.querySelector('#presses').textContent='Presses: '+presses;});
+canvas.onmousedown=e=>{drawing=true;ctx.beginPath();ctx.moveTo(e.clientX,e.clientY);};
+slider.onmousedown=e=>{sliding=true;e.preventDefault();};
+document.onmousemove=e=>{
+ if(drawing){ctx.lineWidth=4;ctx.lineTo(e.clientX,e.clientY);ctx.stroke();}
+ if(sliding){const value=Math.max(0,Math.min(100,Math.round((e.clientX-20)/3)));slider.setAttribute('aria-valuenow',value);thumb.style.left=(value*2.8)+'px';}
+};
+document.onmouseup=e=>{
+ if(drawing){drawing=false;const bytes=ctx.getImageData(0,0,400,180).data;let painted=0;for(let i=3;i<bytes.length;i+=4)if(bytes[i])painted++;result.textContent=painted>100?'Canvas stroke verified, released':'Canvas stroke missing';}
+ if(sliding){sliding=false;result.textContent='Custom threshold '+slider.getAttribute('aria-valuenow')+', released';}
+};
+document.querySelector('input').onchange=e=>{result.textContent='Native threshold '+e.target.value+', released';};
+document.querySelector('input').addEventListener('mousemove',e=>{
+ if(new URLSearchParams(location.search).has('resize'))e.target.style.width='450px';
+});
+canvas.addEventListener('mousemove',()=>{
+ if(!drawing && (new URLSearchParams(location.search).has('repaint') || new URLSearchParams(location.search).has('classifier'))){
+ ctx.fillStyle='red';ctx.fillRect(0,0,400,180);
+ }
+});
+const params=new URLSearchParams(location.search),range=document.querySelector('input');
+if(params.has('disabled-native'))range.disabled=true;
+if(params.has('disabled-custom'))slider.setAttribute('aria-disabled','true');
+range.addEventListener('mousemove',()=>{
+ if(params.has('private') && !document.querySelector('input[type=password]')){
+ const secret=document.createElement('input');secret.type='password';secret.value='gesture-private-729';
+ document.body.append(secret);
+ }
+});
+const host=document.createElement('x-slider');host.setAttribute('role','slider');
+host.setAttribute('aria-label','Shadow threshold');host.setAttribute('aria-valuemin','0');
+host.setAttribute('aria-valuemax','100');host.setAttribute('aria-valuenow','50');
+host.style='position:absolute;left:20px;top:510px;width:300px;height:30px;background:#ddd';
+document.body.append(host);const shadow=host.attachShadow({mode:'open'});
+shadow.innerHTML='<div style="position:absolute;left:140px;width:20px;height:30px;background:#126"></div>';
+const shadowThumb=shadow.querySelector('div');let shadowMoving=false;
+host.addEventListener('mousedown',e=>{shadowMoving=true;e.preventDefault();});
+document.addEventListener('mousemove',e=>{if(shadowMoving){
+ const value=Math.max(0,Math.min(100,Math.round((e.clientX-20)/3)));
+ host.setAttribute('aria-valuenow',value);shadowThumb.style.left=(value*2.8)+'px';}});
+document.addEventListener('mouseup',()=>{if(shadowMoving){shadowMoving=false;
+ result.textContent='Shadow threshold '+host.getAttribute('aria-valuenow')+', released';}});
+if(params.has('classifier')){
+ const matches=canvas.matches;
+ Object.defineProperty(canvas,'tagName',{value:'INPUT'});
+ canvas.matches=function(selector){return selector.includes('input[type=range]') || matches.call(this,selector);};
+}
+if(params.has('native-cover')){
+ range.getRootNode=()=>({elementFromPoint:()=>range});
+ range.addEventListener('mousemove',()=>{if(!document.querySelector('#cover')){
+ const cover=document.createElement('button');cover.id='cover';cover.textContent='Other control';
+ cover.style='position:absolute;left:20px;top:210px;width:300px;height:30px';
+ cover.onclick=()=>{result.textContent='Wrong control activated';};document.body.append(cover);
+ }});
+}
+const track=document.createElement('div');track.id='moving-track';
+track.style='position:absolute;left:20px;top:620px;width:300px;height:30px;background:#ddd';
+track.innerHTML='<div role="slider" aria-label="Moving thumb threshold" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" style="position:absolute;left:140px;width:20px;height:30px;background:#126"></div>';
+document.body.append(track);const movingThumb=track.firstElementChild;let thumbMoving=false;
+movingThumb.addEventListener('mousedown',e=>{thumbMoving=true;e.preventDefault();});
+document.addEventListener('mousemove',e=>{if(thumbMoving){
+ const value=Math.max(0,Math.min(100,Math.round((e.clientX-20)/3)));
+ movingThumb.setAttribute('aria-valuenow',value);movingThumb.style.left=(value*2.8)+'px';
+ if(params.has('replace-thumb')){movingThumb.replaceWith(movingThumb.cloneNode(true));}
+}});
+document.addEventListener('mouseup',()=>{if(thumbMoving){thumbMoving=false;
+ result.textContent='Moving thumb threshold '+track.firstElementChild.getAttribute('aria-valuenow')+', released';}});
+if(params.has('peer-radio')){
+ const peer=document.createElement('div');peer.setAttribute('role','radio');
+ peer.textContent='Other choice';peer.style='position:absolute;left:200px;top:0;width:50px;height:30px';
+ track.append(peer);
+}
+let heldMoves=0;const moves=document.createElement('p');moves.style='position:absolute;top:460px';
+moves.textContent='Held moves: 0';document.body.append(moves);
+if(params.has('aria-cover'))slider.getRootNode=()=>({elementFromPoint:()=>slider});
+document.addEventListener('mousemove',e=>{if(e.buttons===1){
+ heldMoves++;moves.textContent='Held moves: '+heldMoves;
+ if((params.has('aria-cover') || params.has('thumb-cover')) && !document.querySelector('#cover')){
+ const cover=document.createElement('button');cover.id='cover';cover.textContent='Unrelated control';
+ cover.style='position:absolute;left:20px;top:'+(params.has('aria-cover')?270:620)+'px;width:300px;height:30px';
+ document.body.append(cover);
+ }
+}});
+</script>

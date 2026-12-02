@@ -1,0 +1,57 @@
+// A throwaway app for the app-* conformance checks: a field, a password, a button, a long text, behind every other window.
+//
+// It never activates, and its window joins every Space (a full-screen one too) ordered behind the
+// rest, so the checks drive an app in the background the way Atlas does, out of the user's way.
+// It prints "ready" once its window is up and quits when stdin closes.
+import AppKit
+
+final class Fixture: NSObject, NSApplicationDelegate {
+    var window: NSWindow!
+    let label = NSTextField(labelWithString: "Pressed 0")
+    var presses = 0
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        window = NSWindow(
+            contentRect: NSRect(x: 120, y: 120, width: 640, height: 400),
+            styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.title = "Atlas conformance fixture"
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        let field = NSTextField(frame: NSRect(x: 20, y: 350, width: 300, height: 24))
+        field.placeholderString = "Type here"
+        field.setAccessibilityIdentifier("field")
+        let secret = NSSecureTextField(frame: NSRect(x: 20, y: 314, width: 300, height: 24))
+        secret.stringValue = "fixture-password"
+        let button = NSButton(title: "Count", target: self, action: #selector(press))
+        button.frame = NSRect(x: 340, y: 348, width: 100, height: 28)
+        label.frame = NSRect(x: 460, y: 352, width: 160, height: 20)
+        let scroll = NSScrollView(frame: NSRect(x: 20, y: 20, width: 600, height: 280))
+        scroll.hasVerticalScroller = true
+        let text = NSTextView(frame: scroll.bounds)
+        text.string = (0..<300).map { "Atlas conformance line \($0)" }.joined(separator: "\n")
+        text.isVerticallyResizable = true
+        text.autoresizingMask = [.width]
+        scroll.documentView = text
+        for view in [field, secret, button, label, scroll] as [NSView] {
+            window.contentView?.addSubview(view)
+        }
+        window.orderBack(nil)
+        window.makeFirstResponder(field)
+        print("ready", ProcessInfo.processInfo.processIdentifier)
+        fflush(stdout)
+        Thread.detachNewThread {
+            while readLine() != nil {}
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+        }
+    }
+
+    @objc func press() {
+        presses += 1
+        label.stringValue = "Pressed \(presses)"
+    }
+}
+
+let app = NSApplication.shared
+let delegate = Fixture()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()

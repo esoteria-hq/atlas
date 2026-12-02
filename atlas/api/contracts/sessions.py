@@ -1,0 +1,185 @@
+"""WebSocket methods for live sessions: session.create, .resume, .interrupt and prompt.submit."""
+
+from typing import Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from atlas.api.contracts.compose import OnScreen
+from atlas.api.contracts.events import ToolWaitingPayload
+from atlas.api.contracts.request_keys import Keyed
+from atlas.api.contracts.stored_sessions import HistoryComeback, HistoryPart
+
+
+class SessionCreateParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SessionCreateResult(BaseModel):
+    """The session's events are numbered from 1 in `epoch`, its numbering.
+
+    The numbering goes on across engine restarts.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    epoch: str
+
+
+class SessionResumeParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+
+
+class InflightComeback(HistoryComeback):
+    """The run going is a Comeback's: what it came back for, and when.
+
+    What it came back for, as `session.history` will show it; `reply_id`, the id its reply has
+    there (its hidden wake's), so a client shows the run as that reply and never as more of the
+    reply before it; and `at`, when it came (Unix seconds), the `created_at` that reply will
+    have."""
+
+    reply_id: int
+    at: float
+
+
+class InflightRun(BaseModel):
+    """A run in progress: the rep's message that started it and the reply so far.
+
+    `text` is every word it streamed; `parts` are those words and its tool steps in order, as
+    `session.history` shows a reply. `waiting` is the step waiting on a busy provider now, as
+    tool.waiting last said, and null when none is.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    prompt: str
+    text: str
+    parts: list[HistoryPart]
+    waiting: ToolWaitingPayload | None
+    # Its tool calls it shows no step for, by id, as session.history's `call_ids`.
+    call_ids: list[str] = Field(default_factory=list[str])
+    # What the Status line says now, as status_line.set last said; null when it says nothing.
+    status_line: str | None = None
+    # Whether a step on the cloud computer runs now, as status_line.set last said.
+    on_cloud_computer: bool = False
+    # The run is a Comeback's; null for any other run.
+    comeback: InflightComeback | None = None
+
+
+class SessionResumeResult(BaseModel):
+    """This client is attached and receives every event after `latest_seq` of `epoch`.
+
+    `inflight` is the run going now as of `latest_seq` (null when none is), so a client shows it
+    and then applies the events that follow.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    running: bool
+    inflight: InflightRun | None
+    epoch: str
+    latest_seq: int
+
+
+class CanvasSelection(BaseModel):
+    """The part of an open Canvas the user clicked before typing
+    (.scratch/files-and-documents/issues/18): the Canvas's file, the kit block's place in its
+    source (`line:column`), its name, a row of it when they clicked one, and the words it showed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    file_id: str = Field(min_length=1, max_length=100)
+    at: str = Field(pattern=r"^\d{1,6}:\d{1,6}$")
+    block: str = Field(min_length=1, max_length=60)
+    row: int | None = Field(default=None, ge=0)
+    text: str = Field(default="", max_length=500)
+
+
+class PromptSubmitParams(BaseModel):
+    """The user's message. Edit and regenerate send it in place of one of the user's messages."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    text: str = Field(min_length=1)
+    # The desktop's own id for this message: sent again under it (after a dropped connection),
+    # the message is not run again and the answer is the first one; prompt.status asks by it.
+    client_message_id: str | None = Field(default=None, min_length=1, max_length=100)
+    # An id from session.history: that rep message and every message after it leave the
+    # conversation (kept, never sent or shown again) before the text is submitted.
+    truncate_before_message_id: int | None = None
+    # Must be true with truncate_before_message_id, so no send drops history by accident.
+    confirm_truncate: bool = False
+    # Files sent with the message (message_file.finish's ids), this session's, at most 20
+    # (`store.message_files.PER_MESSAGE`); an edit
+    # names the edited message's again to keep them. A correction carries them too.
+    file_ids: list[str] = Field(default_factory=list[str], max_length=20)
+    # Said over Atlas's window, not typed: what the window showed (a correction carries it too).
+    on_screen: OnScreen | None = None
+    # The part of a Canvas the user clicked before typing, which the message is about.
+    canvas_selection: CanvasSelection | None = None
+
+    @model_validator(mode="after")
+    def _truncation_is_confirmed(self) -> Self:
+        if self.truncate_before_message_id is not None and not self.confirm_truncate:
+            raise ValueError("truncate_before_message_id needs confirm_truncate: true")
+        return self
+
+
+# "streaming": a run started on the message. While a run is going the message is a correction:
+# "steered", it waited for the step going (a model call, a compression, a tool) to finish;
+# "redirected", the model call going was stuck without a word from the model
+# (`control.STUCK_SECONDS`) and was cut short for it. Either way the run has stored it by this
+# answer.
+type SubmitStatus = Literal["streaming", "redirected", "steered"]
+
+
+class PromptSubmitResult(BaseModel):
+    """The rep's message is stored; the run's events follow this answer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: SubmitStatus
+    # The rep's message as stored, under the id session.history lists it by; messages before it
+    # keep their ids.
+    message_id: int
+
+
+class PromptStatusParams(BaseModel):
+    """Did the message the desktop sent under `client_message_id` land in the session?"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    client_message_id: str = Field(min_length=1, max_length=100)
+
+
+class PromptStatusResult(BaseModel):
+    """Whether the message landed, answered once it has or never will.
+
+    `received` comes with its stored id; not received means nothing of it will run.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    received: bool
+    message_id: int | None
+
+
+class SessionInterruptParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+
+
+# "interrupted": the run is stopping, and its message.complete (status interrupted) follows this
+# answer. "not_running": no run was going, so nothing changed.
+type InterruptStatus = Literal["interrupted", "not_running"]
+
+
+class SessionInterruptResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: InterruptStatus

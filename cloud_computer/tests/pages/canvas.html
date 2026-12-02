@@ -1,0 +1,19 @@
+<!doctype html><title>Visual lead board</title>
+<style>body {margin:0} canvas {display:block} </style>
+<canvas width="400" height="200" aria-label="Lead board"></canvas><p id="result">Not saved</p>
+<script src="/page-signals.js"></script>
+<script>
+const board = document.querySelector('canvas');
+const ctx = board.getContext('2d'); ctx.fillStyle='#126'; ctx.fillRect(40,40,120,60);
+ctx.fillStyle='white'; ctx.font='20px sans-serif'; ctx.fillText('Save lead',50,75);
+function move() {
+ ctx.clearRect(0,0,400,200); ctx.fillStyle='#126'; ctx.fillRect(240,40,120,60);
+ ctx.fillStyle='white'; ctx.fillText('Save lead',250,75);
+ document.querySelector('#result').textContent='Board moved';
+}
+onPageChange(move);
+board.addEventListener('click', event => {
+ if(event.clientX >= 40 && event.clientX <=160 && event.clientY >=40 && event.clientY <=100)
+ document.querySelector('#result').textContent='Lead saved';
+});
+</script>

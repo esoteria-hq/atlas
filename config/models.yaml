@@ -1,0 +1,97 @@
+# Which models Atlas uses. Read by atlas/config.py: changing a model is a config change.
+llm:
+  # The model every call uses: chat, Compose, routines, Subagents (but a type named under
+  # `subagents:`) and every side call
+  # (docs/adr/2026-10-25-deepseek-v4-1-flash-is-the-default-model.md). Switching is changing this
+  # line and restarting the engine: gpt-6-luna rolls back (its OPENAI_API_KEY stays on the
+  # server), gpt-5.6-luna further; kimi-k3.1-pro to try Kimi.
+  model: deepseek-flash
+  # Auto Review, the model that checks an action that can change something before it runs
+  # (atlas/harness/auto_review.py, docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md):
+  # its own line, so it can move to another model apart from `model` once the recorded reviews
+  # say so. Its model needs an entry under `apis:` like any other; `effort` is one of the efforts
+  # below, sent as they are. Without this line Auto Review runs on `model` at low effort.
+  reviewer:
+    model: deepseek-flash
+    effort: low
+  # A Subagent type's own model, when it isn't `model` (atlas/config.py `subagent_models`,
+  # .scratch/grokbot-subagents/spec.md): executor, knowledgeWork, computerUse, userComputerUse,
+  # watchVideo and videoReview, each needing an entry under `apis:`. A type left out runs on
+  # `model`, but watchVideo and videoReview, which run on gemini-3.1-pro as Grok Bot's do.
+  # subagents:
+  #   executor: kimi-k3.1-pro
+  # Jev (TypeSafe's decision model): before any ambient Wake-up it answers a fixed set of yes/no
+  # questions about the change (atlas/api/ambient_decision.py, .scratch/proactivity/spec.md). A
+  # yes question at or above yes_at wakes Atlas unless a stop question reaches stop_at; a change
+  # Jev can't decide within `within` seconds, or with no TYPESAFE_API_KEY, wakes Atlas anyway.
+  decision:
+    model: jev-latest
+    yes_at: 0.3
+    stop_at: 0.7
+    within: 5
+  # The API that serves each model Atlas can run on, all through the Responses API
+  # (docs/adr/2026-10-24-models-run-on-any-responses-api.md; atlas/harness/model_apis.py).
+  apis:
+    gpt-6-luna: openai
+    gpt-5.6-luna: openai
+    kimi-k3.1-pro: kimi
+    kimi-k3.1-pro-highspeed: kimi
+    kimi-k3: kimi
+    deepseek-flash: deepseek # DeepSeek V4.1 Flash
+    gemini-3.1-pro: gemini # the video Subagents' (atlas/harness/gemini_transport.py)
+  # reasoning.effort is always sent explicitly, one value per task; `models:` overrides any of
+  # them for one model. Kimi takes only low, high and max: none and minimal go as low, medium as
+  # high, xhigh as max. DeepSeek takes none (no thinking), low, high and max: minimal goes as low,
+  # medium as high, xhigh as max.
+  effort:
+    run: high # chat, Compose and job runs
+    compression_summary: high
+    memory_upkeep: high # the hourly memory upkeep, and learning the user's voice
+    title: none
+    rolodex: low # side calls outside a run: offer replies, page suggestions, write-up parts
+    vision: medium # browser_vision looking at a picture of a page
+    reading: low # reading a routine sentence, a Compose app act, a draft revision, a request's scope
+    models:
+      # Its medium would be high, which made its picture looks cost six times Luna's in the
+      # 2026-10-24 side-by-side.
+      deepseek-flash:
+        vision: low
+  # A session is compressed before a request that would carry this many input tokens, per model
+  # (docs/adr/2026-10-09-compression-rewrites-a-session-in-place.md). Past 272K gpt-6-luna bills
+  # the whole request at 2x input and 1.5x output, and its recall drops past 512K. DeepSeek V4.1
+  # Flash's price is flat to its 1M window, so its chats run longer before a summary.
+  compress_at_tokens:
+    default: 250000
+    deepseek-flash: 600000
+  # What a run's calls ask OpenAI for while the model thinks: short summaries of its reasoning,
+  # whose headings the step line shows ("Checking when Acme renews") and which each call's Trace
+  # keeps, so an Admin reads what it thought. OpenAI gives them only to a verified organization;
+  # `none` switches them off. Kimi and DeepSeek aren't asked: they always return their reasoning
+  # as text, whose first sentence the step line shows.
+  reasoning_summary: auto
+  # Conservative operating budgets, before answer and reasoning headroom; not provider maxima.
+  request_budgets:
+    gpt-6-luna: 512000
+    gpt-5.6-luna: 512000
+    # Kimi K3.1's window is 1,048,576 tokens, input and output together.
+    kimi-k3.1-pro: 900000
+    kimi-k3.1-pro-highspeed: 900000
+    kimi-k3: 900000
+    # DeepSeek V4.1 Flash's window is 1M tokens.
+    deepseek-flash: 900000
+    # Gemini 3.1 Pro's input window is 1,048,576 tokens; the video Subagents' calls.
+    gemini-3.1-pro: 900000
+# The model `image_generate` makes pictures with, on OpenAI's Images API with the server's
+# OPENAI_API_KEY (atlas/integrations/openai_images.py, which holds its list price;
+# docs/adr/2026-11-02-atlas-makes-pictures-with-openais-image-model.md). A model with no price
+# there leaves the tool out.
+images:
+  model: gpt-image-2
+# The voice a voice memo is spoken in when the user plays it (atlas/integrations/deepgram_speak.py,
+# docs/adr/2026-11-04-atlas-speaks-voice-memos-with-deepgram-aura-2.md): any Aura-2 voice.
+tts:
+  provider: deepgram
+  voice: aura-2-thalia-en
+stt:
+  provider: deepgram # docs/adr/2026-10-09-deepgram-speech-to-text-through-the-server.md
+  model: nova-3

@@ -1,0 +1,42 @@
+# The dock along the foot of every task display: launchers only, each running
+# `cloud-computer launch <app>`, which asks the service; nothing here runs an app itself.
+# docs/adr/2026-10-12-the-rep-opens-task-apps-from-a-dock-on-the-cloud-computer.md
+
+# Background 1: the dock
+rounded = 16
+border_width = 1
+border_color = #ffffff 16
+background_color = #18202e 96
+
+# Background 2: a launcher under the pointer
+rounded = 12
+border_width = 0
+background_color = #ffffff 0
+background_color_hover = #ffffff 20
+background_color_pressed = #ffffff 32
+
+panel_items = L
+panel_size = 100% 88
+panel_shrink = 1
+panel_margin = 0 24
+panel_padding = 12 8 8
+panel_background_id = 1
+panel_position = bottom center horizontal
+panel_layer = top
+panel_window_name = atlas-dock
+strut_policy = none
+autohide = 0
+wm_menu = 0
+panel_dock = 0
+disable_transparency = 1
+mouse_effects = 1
+
+launcher_padding = 4 4 8
+launcher_background_id = 0
+launcher_icon_background_id = 2
+launcher_icon_size = 56
+launcher_tooltip = 1
+launcher_item_app = /opt/cloud-computer/infra/desktop/chrome.desktop
+launcher_item_app = /opt/cloud-computer/infra/desktop/terminal.desktop
+launcher_item_app = /opt/cloud-computer/infra/desktop/files.desktop
+launcher_item_app = /opt/cloud-computer/infra/desktop/editor.desktop

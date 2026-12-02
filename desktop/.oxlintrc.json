@@ -1,0 +1,1422 @@
+// Written by lint/config.mjs (`node lint/config.mjs`): change that, not this.
+{
+  "plugins": [
+    "eslint",
+    "typescript",
+    "react",
+    "react-perf",
+    "jsx-a11y",
+    "import",
+    "node",
+    "oxc",
+    "promise",
+    "unicorn",
+    "vitest"
+  ],
+  "jsPlugins": [
+    "./lint/page-effects.mjs",
+    "./lint/ui-looks.mjs",
+    "./lint/you-might-not-need-an-effect.mjs",
+    { "name": "locales", "specifier": "./lint/restricted-syntax.mjs" },
+    { "name": "set-aside", "specifier": "./lint/restricted-syntax.mjs" },
+    { "name": "memos", "specifier": "./lint/restricted-syntax.mjs" },
+    { "name": "effect-reads", "specifier": "./lint/restricted-syntax.mjs" },
+    { "name": "edges", "specifier": "./lint/restricted-syntax.mjs" }
+  ],
+  "categories": {
+    "correctness": "off",
+    "suspicious": "off",
+    "pedantic": "off",
+    "perf": "off",
+    "style": "off",
+    "restriction": "off",
+    "nursery": "off"
+  },
+  "options": { "typeAware": true },
+  "ignorePatterns": [
+    "out/**",
+    "dist/**",
+    "native/**",
+    "preview/dist/**",
+    "preview/.vite/**",
+    "web/dist/**",
+    "web/.vite/**",
+    "lint/you-might-not-need-an-effect.mjs"
+  ],
+  "rules": {
+    "typescript/ban-ts-comment": ["error", { "minimumDescriptionLength": 10 }],
+    "typescript/no-array-constructor": "error",
+    "typescript/no-duplicate-enum-values": "error",
+    "typescript/no-dynamic-delete": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-extra-non-null-assertion": "error",
+    "typescript/no-extraneous-class": "error",
+    "typescript/no-invalid-void-type": "error",
+    "typescript/no-misused-new": "error",
+    "typescript/no-namespace": "error",
+    "typescript/no-non-null-asserted-nullish-coalescing": "error",
+    "typescript/no-non-null-asserted-optional-chain": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-require-imports": "error",
+    "typescript/no-this-alias": "error",
+    "typescript/no-unnecessary-type-constraint": "error",
+    "typescript/no-unsafe-declaration-merging": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-unused-expressions": [
+      "error",
+      { "allowShortCircuit": false, "allowTaggedTemplates": false, "allowTernary": false }
+    ],
+    "typescript/no-unused-vars": "error",
+    "typescript/no-useless-constructor": "error",
+    "typescript/no-wrapper-object-types": "error",
+    "typescript/prefer-as-const": "error",
+    "typescript/prefer-literal-enum-member": "error",
+    "typescript/prefer-namespace-keyword": "error",
+    "typescript/triple-slash-reference": "error",
+    "typescript/unified-signatures": "error",
+    "for-direction": "error",
+    "no-async-promise-executor": "error",
+    "no-case-declarations": "error",
+    "no-compare-neg-zero": "error",
+    "no-cond-assign": ["error", "except-parens"],
+    "no-constant-binary-expression": ["error", { "checkRelationalComparisons": false }],
+    "no-constant-condition": ["error", { "checkLoops": "allExceptWhileTrue" }],
+    "no-control-regex": "error",
+    "no-debugger": "error",
+    "no-delete-var": "error",
+    "no-dupe-else-if": "error",
+    "no-duplicate-case": "error",
+    "no-empty": ["error", { "allowEmptyCatch": false }],
+    "no-empty-character-class": "error",
+    "no-empty-pattern": ["error", { "allowObjectPatternsAsParameters": false }],
+    "no-empty-static-block": "error",
+    "no-ex-assign": "error",
+    "no-extra-boolean-cast": "error",
+    "no-fallthrough": [
+      "error",
+      { "allowEmptyCase": false, "reportUnusedFallthroughComment": false }
+    ],
+    "no-global-assign": ["error", { "exceptions": [] }],
+    "no-invalid-regexp": "error",
+    "no-irregular-whitespace": [
+      "error",
+      {
+        "skipComments": false,
+        "skipJSXText": false,
+        "skipRegExps": false,
+        "skipStrings": true,
+        "skipTemplates": false
+      }
+    ],
+    "no-loss-of-precision": "error",
+    "no-misleading-character-class": ["error", { "allowEscape": false }],
+    "no-nonoctal-decimal-escape": "error",
+    "no-octal": "error",
+    "no-prototype-builtins": "error",
+    "no-regex-spaces": "error",
+    "no-self-assign": ["error", { "props": true }],
+    "no-shadow-restricted-names": ["error", { "reportGlobalThis": true }],
+    "no-sparse-arrays": "error",
+    "no-unassigned-vars": "error",
+    "no-unexpected-multiline": "error",
+    "no-unsafe-finally": "error",
+    "no-unsafe-optional-chaining": ["error", { "disallowArithmeticOperators": false }],
+    "no-unused-labels": "error",
+    "no-unused-private-class-members": "error",
+    "no-useless-assignment": "error",
+    "no-useless-backreference": "error",
+    "no-useless-catch": "error",
+    "no-useless-escape": ["error", { "allowRegexCharacters": [] }],
+    "no-var": "error",
+    "prefer-const": ["error", { "destructuring": "any", "ignoreReadBeforeAssign": false }],
+    "prefer-rest-params": "error",
+    "prefer-spread": "error",
+    "preserve-caught-error": ["error", { "requireCatchParameter": false }],
+    "require-yield": "error",
+    "use-isnan": ["error", { "enforceForIndexOf": false, "enforceForSwitchCase": true }],
+    "valid-typeof": ["error", { "requireStringLiterals": false }],
+    "bun/axios-no-unbounded-requests": "error",
+    "bun/consistent-directive-prefix": "error",
+    "bun/fast-check-no-unseeded-random": "error",
+    "bun/jsx-no-forbidden-nesting": "error",
+    "bun/no-cast-to-brand": "error",
+    "bun/no-eager-native-addon": "error",
+    "bun/no-negative-repeat-count": "error",
+    "bun/no-redundant-catch-type": "error",
+    "bun/no-restricted-text": "error",
+    "bun/prefer-local-module": "error",
+    "bun/react-no-local-render-helpers": "error",
+    "bun/react-no-namespace-hooks": "error",
+    "bun/zod-prefer-lazy-schema": "error",
+    "block-scoped-var": "error",
+    "consistent-this": "error",
+    "default-case-last": "error",
+    "func-name-matching": "error",
+    "grouped-accessor-pairs": "error",
+    "guard-for-in": "error",
+    "id-denylist": "error",
+    "id-match": "error",
+    "max-nested-callbacks": "error",
+    "no-alert": "error",
+    "no-array-constructor": "error",
+    "no-caller": "error",
+    "no-constructor-return": "error",
+    "no-div-regex": "error",
+    "no-else-return": "error",
+    "no-eval": "error",
+    "no-extend-native": "error",
+    "no-extra-bind": "error",
+    "no-extra-label": "error",
+    "no-implicit-globals": "error",
+    "no-implied-eval": "error",
+    "no-inner-declarations": "error",
+    "no-invalid-this": "error",
+    "no-iterator": "error",
+    "no-label-var": "error",
+    "no-labels": "error",
+    "no-lone-blocks": "error",
+    "no-lonely-if": "error",
+    "no-multi-str": "error",
+    "no-new-wrappers": "error",
+    "no-object-constructor": "error",
+    "no-octal-escape": "error",
+    "no-proto": "error",
+    "no-restricted-exports": "error",
+    "no-return-assign": "error",
+    "no-self-compare": "error",
+    "no-throw-literal": "error",
+    "no-undef-init": "error",
+    "no-unreachable-loop": "error",
+    "no-unused-expressions": "error",
+    "no-unused-vars": "error",
+    "no-useless-call": "error",
+    "no-useless-computed-key": "error",
+    "no-useless-constructor": "error",
+    "no-useless-rename": "error",
+    "no-warning-comments": "error",
+    "operator-assignment": "error",
+    "prefer-numeric-literals": "error",
+    "prefer-object-has-own": "error",
+    "prefer-object-spread": "error",
+    "prefer-promise-reject-errors": "error",
+    "prefer-regex-literals": "error",
+    "radix": "error",
+    "strict": "error",
+    "symbol-description": "error",
+    "unicode-bom": "error",
+    "vars-on-top": "error",
+    "yoda": "error",
+    "import/enforce-node-protocol-usage": "error",
+    "import/export": "error",
+    "import/extensions": "error",
+    "import/named": "error",
+    "import/namespace": "error",
+    "import/no-absolute-path": "error",
+    "import/no-amd": "error",
+    "import/no-commonjs": "error",
+    "import/no-deprecated": "error",
+    "import/no-dynamic-require": "error",
+    "import/no-empty-named-blocks": "error",
+    "import/no-extraneous-dependencies": "error",
+    "import/no-import-module-exports": "error",
+    "import/no-mutable-exports": "error",
+    "import/no-named-as-default": "error",
+    "import/no-named-as-default-member": "error",
+    "import/no-named-default": "error",
+    "import/no-restricted-paths": "error",
+    "import/no-self-import": "error",
+    "import/no-unused-modules": "error",
+    "import/no-useless-path-segments": "error",
+    "import/no-webpack-loader-syntax": "error",
+    "jsx_a11y/alt-text": "error",
+    "jsx_a11y/anchor-ambiguous-text": "error",
+    "jsx_a11y/anchor-has-content": "error",
+    "jsx_a11y/anchor-is-valid": "error",
+    "jsx_a11y/aria-activedescendant-has-tabindex": "error",
+    "jsx_a11y/aria-props": "error",
+    "jsx_a11y/aria-proptypes": "error",
+    "jsx_a11y/aria-role": "error",
+    "jsx_a11y/aria-unsupported-elements": "error",
+    "jsx_a11y/autocomplete-valid": "error",
+    "jsx_a11y/heading-has-content": "error",
+    "jsx_a11y/html-has-lang": "error",
+    "jsx_a11y/iframe-has-title": "error",
+    "jsx_a11y/img-redundant-alt": "error",
+    "jsx_a11y/label-has-associated-control": "error",
+    "jsx_a11y/lang": "error",
+    "jsx_a11y/mouse-events-have-key-events": "error",
+    "jsx_a11y/no-access-key": "error",
+    "jsx_a11y/no-aria-hidden-on-focusable": "error",
+    "jsx_a11y/no-distracting-elements": "error",
+    "jsx_a11y/no-interactive-element-to-noninteractive-role": "error",
+    "jsx_a11y/no-noninteractive-element-to-interactive-role": "error",
+    "jsx_a11y/role-has-required-aria-props": "error",
+    "jsx_a11y/scope": "error",
+    "jsx_a11y/tabindex-no-positive": "error",
+    "node/exports-style": "error",
+    "node/global-require": "error",
+    "node/handle-callback-err": "error",
+    "node/no-exports-assign": "error",
+    "node/no-mixed-requires": "error",
+    "node/no-new-require": "error",
+    "node/no-path-concat": "error",
+    "oxc/approx-constant": "error",
+    "oxc/bad-array-method-on-arguments": "error",
+    "oxc/bad-bitwise-operator": "error",
+    "oxc/bad-char-at-comparison": "error",
+    "oxc/bad-comparison-sequence": "error",
+    "oxc/bad-match-all-arg": "error",
+    "oxc/bad-min-max-func": "error",
+    "oxc/bad-object-literal-comparison": "error",
+    "oxc/bad-replace-all-arg": "error",
+    "oxc/branches-sharing-code": "error",
+    "oxc/const-comparisons": "error",
+    "oxc/double-comparisons": "error",
+    "oxc/erasing-op": "error",
+    "oxc/misrefactored-assign-op": "error",
+    "oxc/missing-throw": "error",
+    "oxc/no-async-endpoint-handlers": "error",
+    "oxc/no-barrel-file": "error",
+    "oxc/no-const-enum": "error",
+    "oxc/no-this-in-exported-function": "error",
+    "oxc/number-arg-out-of-range": "error",
+    "oxc/only-used-in-recursion": "error",
+    "oxc/uninvoked-array-callback": "error",
+    "promise/no-multiple-resolved": "error",
+    "promise/no-new-statics": "error",
+    "promise/no-return-in-finally": "error",
+    "promise/no-return-wrap": "error",
+    "promise/spec-only": "error",
+    "react/boolean-prop-naming": "error",
+    "react/capitalized-calls": "error",
+    "react/checked-requires-onchange-or-readonly": "error",
+    "react/default-props-match-prop-types": "error",
+    "react/display-name": "error",
+    "react/fbt": "error",
+    "react/forbid-dom-props": "error",
+    "react/forbid-elements": "error",
+    "react/forbid-foreign-prop-types": "error",
+    "react/forbid-prop-types": "error",
+    "react/forward-ref-uses-ref": "error",
+    "react/hooks": "error",
+    "react/iframe-missing-sandbox": "error",
+    "react/invariant": "error",
+    "react/jsx-boolean-value": "error",
+    "react/jsx-closing-bracket-location": "error",
+    "react/jsx-closing-tag-location": "error",
+    "react/jsx-curly-spacing": "error",
+    "react/jsx-equals-spacing": "error",
+    "react/jsx-first-prop-new-line": "error",
+    "react/jsx-fragments": "error",
+    "react/jsx-no-comment-textnodes": "error",
+    "react/jsx-no-duplicate-props": "error",
+    "react/jsx-no-script-url": "error",
+    "react/jsx-no-target-blank": "error",
+    "react/jsx-no-undef": "error",
+    "react/jsx-pascal-case": "error",
+    "react/jsx-props-no-multi-spaces": "error",
+    "react/jsx-props-no-spread-multi": "error",
+    "react/jsx-tag-spacing": "error",
+    "react/jsx-uses-react": "error",
+    "react/jsx-uses-vars": "error",
+    "react/jsx-wrap-multilines": "error",
+    "react/memo-dependencies": "error",
+    "react/memoized-effect-dependencies": "error",
+    "react/no-access-state-in-setstate": "error",
+    "react/no-adjacent-inline-elements": "error",
+    "react/no-arrow-function-lifecycle": "error",
+    "react/no-children-prop": "error",
+    "react/no-clone-element": "error",
+    "react/no-danger-with-children": "error",
+    "react/no-deprecated": "error",
+    "react/no-deriving-state-in-effects": "error",
+    "react/no-did-mount-set-state": "error",
+    "react/no-did-update-set-state": "error",
+    "react/no-direct-mutation-state": "error",
+    "react/no-find-dom-node": "error",
+    "react/no-invalid-html-attribute": "error",
+    "react/no-is-mounted": "error",
+    "react/no-namespace": "error",
+    "react/no-redundant-should-component-update": "error",
+    "react/no-render-return-value": "error",
+    "react/no-set-state": "error",
+    "react/no-string-refs": "error",
+    "react/no-this-in-sfc": "error",
+    "react/no-typos": "error",
+    "react/no-unknown-property": "error",
+    "react/no-unsafe": "error",
+    "react/no-unused-class-component-methods": "error",
+    "react/no-unused-state": "error",
+    "react/no-will-update-set-state": "error",
+    "react/prefer-es6-class": "error",
+    "react/prefer-exact-props": "error",
+    "react/prefer-function-component": "error",
+    "react/prefer-stateless-function": "error",
+    "react/prop-types": "error",
+    "react/require-render-return": "error",
+    "react/rule-suppression": "error",
+    "react/self-closing-comp": "error",
+    "react/sort-default-props": "error",
+    "react/sort-prop-types": "error",
+    "react/static-property-placement": "error",
+    "react/style-prop-object": "error",
+    "react/syntax": "error",
+    "react/todo": "error",
+    "react/void-dom-elements-no-children": "error",
+    "react/void-use-memo": "error",
+    "typescript/adjacent-overload-signatures": "error",
+    "typescript/ban-tslint-comment": "error",
+    "typescript/ban-types": "error",
+    "typescript/class-literal-property-style": "error",
+    "typescript/consistent-generic-constructors": "error",
+    "typescript/no-confusing-non-null-assertion": "error",
+    "typescript/no-dupe-class-members": "error",
+    "typescript/no-inferrable-types": "error",
+    "typescript/no-invalid-this": "error",
+    "typescript/no-redeclare": "error",
+    "typescript/no-restricted-types": "error",
+    "typescript/no-unnecessary-parameter-property-assignment": "error",
+    "typescript/no-unused-private-class-members": "error",
+    "typescript/no-useless-empty-export": "error",
+    "typescript/prefer-enum-initializers": "error",
+    "typescript/prefer-for-of": "error",
+    "typescript/prefer-function-type": "error",
+    "unicorn/consistent-assert": "error",
+    "unicorn/consistent-date-clone": "error",
+    "unicorn/consistent-empty-array-spread": "error",
+    "unicorn/consistent-template-literal-escape": "error",
+    "unicorn/empty-brace-spaces": "error",
+    "unicorn/explicit-timer-delay": "error",
+    "unicorn/no-abusive-eslint-disable": "error",
+    "unicorn/no-accessor-recursion": "error",
+    "unicorn/no-anonymous-default-export": "error",
+    "unicorn/no-array-fill-with-reference-type": "error",
+    "unicorn/no-await-in-promise-methods": "error",
+    "unicorn/no-confusing-array-with": "error",
+    "unicorn/no-console-spaces": "error",
+    "unicorn/no-document-cookie": "error",
+    "unicorn/no-empty-file": "error",
+    "unicorn/no-instanceof-array": "error",
+    "unicorn/no-instanceof-builtins": "error",
+    "unicorn/no-invalid-fetch-options": "error",
+    "unicorn/no-invalid-remove-event-listener": "error",
+    "unicorn/no-length-as-slice-end": "error",
+    "unicorn/no-magic-array-flat-depth": "error",
+    "unicorn/no-negation-in-equality-check": "error",
+    "unicorn/no-new-buffer": "error",
+    "unicorn/no-single-promise-in-promise-methods": "error",
+    "unicorn/no-static-only-class": "error",
+    "unicorn/no-this-assignment": "error",
+    "unicorn/no-typeof-undefined": "error",
+    "unicorn/no-unnecessary-array-flat-depth": "error",
+    "unicorn/no-unnecessary-await": "error",
+    "unicorn/no-unnecessary-slice-end": "error",
+    "unicorn/no-unreadable-iife": "error",
+    "unicorn/no-useless-error-capture-stack-trace": "error",
+    "unicorn/no-useless-fallback-in-spread": "error",
+    "unicorn/no-useless-iterator-to-array": "error",
+    "unicorn/no-useless-length-check": "error",
+    "unicorn/no-zero-fractions": "error",
+    "unicorn/prefer-array-flat": "error",
+    "unicorn/prefer-array-some": "error",
+    "unicorn/prefer-bigint-literals": "error",
+    "unicorn/prefer-class-fields": "error",
+    "unicorn/prefer-classlist-toggle": "error",
+    "unicorn/prefer-default-parameters": "error",
+    "unicorn/prefer-dom-node-remove": "error",
+    "unicorn/prefer-dom-node-text-content": "error",
+    "unicorn/prefer-includes": "error",
+    "unicorn/prefer-keyboard-event-key": "error",
+    "unicorn/prefer-math-min-max": "error",
+    "unicorn/prefer-modern-dom-apis": "error",
+    "unicorn/prefer-modern-math-apis": "error",
+    "unicorn/prefer-negative-index": "error",
+    "unicorn/prefer-node-protocol": "error",
+    "unicorn/prefer-object-from-entries": "error",
+    "unicorn/prefer-optional-catch-binding": "error",
+    "unicorn/prefer-prototype-methods": "error",
+    "unicorn/prefer-reflect-apply": "error",
+    "unicorn/prefer-regexp-test": "error",
+    "unicorn/prefer-set-size": "error",
+    "unicorn/prefer-string-slice": "error",
+    "unicorn/prefer-string-trim-start-end": "error",
+    "unicorn/prefer-type-error": "error",
+    "unicorn/require-module-attributes": "error",
+    "unicorn/require-number-to-fixed-digits-argument": "error",
+    "unicorn/switch-case-break-position": "error",
+    "unicorn/text-encoding-identifier-case": "error",
+    "unicorn/throw-new-error": "error",
+    "vitest/consistent-each-for": "error",
+    "vitest/consistent-test-filename": "error",
+    "vitest/consistent-vitest-vi": "error",
+    "vitest/hoisted-apis-on-top": "error",
+    "vitest/max-nested-describe": "error",
+    "vitest/no-alias-methods": "error",
+    "vitest/no-conditional-tests": "error",
+    "vitest/no-disabled-tests": "error",
+    "vitest/no-focused-tests": "error",
+    "vitest/no-identical-title": "error",
+    "vitest/no-import-node-test": "error",
+    "vitest/no-interpolation-in-snapshots": "error",
+    "vitest/no-large-snapshots": "error",
+    "vitest/no-mocks-import": "error",
+    "vitest/no-restricted-matchers": "error",
+    "vitest/no-restricted-vi-methods": "error",
+    "vitest/no-test-prefixes": "error",
+    "vitest/no-test-return-statement": "error",
+    "vitest/no-unneeded-async-expect-function": "error",
+    "vitest/prefer-called-exactly-once-with": "error",
+    "vitest/prefer-comparison-matcher": "error",
+    "vitest/prefer-equality-matcher": "error",
+    "vitest/prefer-importing-vitest-globals": "error",
+    "vitest/prefer-mock-promise-shorthand": "error",
+    "vitest/prefer-snapshot-hint": "error",
+    "vitest/prefer-to-be-object": "error",
+    "vitest/prefer-to-contain": "error",
+    "vitest/prefer-todo": "error",
+    "vitest/require-awaited-expect-poll": "error",
+    "vitest/require-local-test-context-for-concurrent-snapshots": "error",
+    "vitest/valid-describe-callback": "error",
+    "vitest/valid-expect-in-promise": "error",
+    "vitest/warn-todo": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.{js,mjs,cjs,jsx}"],
+      "rules": {
+        "constructor-super": "error",
+        "getter-return": ["error", { "allowImplicit": false }],
+        "no-class-assign": "error",
+        "no-const-assign": "error",
+        "no-dupe-args": "error",
+        "no-dupe-class-members": "error",
+        "no-dupe-keys": "error",
+        "no-func-assign": "error",
+        "no-import-assign": "error",
+        "no-new-native-nonconstructor": "error",
+        "no-obj-calls": "error",
+        "no-redeclare": ["error", { "builtinGlobals": true }],
+        "no-setter-return": "error",
+        "no-this-before-super": "error",
+        "no-undef": ["error", { "typeof": false }],
+        "no-unreachable": "error",
+        "no-unsafe-negation": ["error", { "enforceForOrderingRelations": false }],
+        "no-with": "error",
+        "no-var": "off",
+        "prefer-const": "off",
+        "prefer-rest-params": "off",
+        "prefer-spread": "off"
+      }
+    },
+    {
+      "files": ["**/*.{ts,tsx,mts,cts}"],
+      "rules": {
+        "locales/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/][arguments.length=0]",
+            "message": "This formats a date or number in the computer's language, so an English (India) Mac prints \"15 Oct\" where the app says \"Oct 15\": name the language, \"en-US\", as first argument."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/][arguments.0.type='Identifier'][arguments.0.name='undefined']",
+            "message": "This formats a date or number in the computer's language, so an English (India) Mac prints \"15 Oct\" where the app says \"Oct 15\": name the language, \"en-US\", as first argument."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/][arguments.0.type='ArrayExpression'][arguments.0.elements.length=0]",
+            "message": "This formats a date or number in the computer's language, so an English (India) Mac prints \"15 Oct\" where the app says \"Oct 15\": name the language, \"en-US\", as first argument."
+          },
+          {
+            "selector": ":matches(CallExpression, NewExpression)[callee.object.name='Intl']:not(MemberExpression[property.name='resolvedOptions'] > .object)[arguments.length=0]",
+            "message": "This formats a date or number in the computer's language, so an English (India) Mac prints \"15 Oct\" where the app says \"Oct 15\": name the language, \"en-US\", as first argument."
+          },
+          {
+            "selector": ":matches(CallExpression, NewExpression)[callee.object.name='Intl']:not(MemberExpression[property.name='resolvedOptions'] > .object)[arguments.0.type='Identifier'][arguments.0.name='undefined']",
+            "message": "This formats a date or number in the computer's language, so an English (India) Mac prints \"15 Oct\" where the app says \"Oct 15\": name the language, \"en-US\", as first argument."
+          },
+          {
+            "selector": ":matches(CallExpression, NewExpression)[callee.object.name='Intl']:not(MemberExpression[property.name='resolvedOptions'] > .object)[arguments.0.type='ArrayExpression'][arguments.0.elements.length=0]",
+            "message": "This formats a date or number in the computer's language, so an English (India) Mac prints \"15 Oct\" where the app says \"Oct 15\": name the language, \"en-US\", as first argument."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/**/*.{ts,tsx}", "web/**/*.{ts,tsx}", "preview/**/*.{ts,tsx}"],
+      "rules": {
+        "typescript/no-unsafe-type-assertion": "error",
+        "typescript/no-unnecessary-type-assertion": "error",
+        "typescript/consistent-type-assertions": [
+          "error",
+          { "assertionStyle": "as", "objectLiteralTypeAssertions": "never" }
+        ],
+        "typescript/switch-exhaustiveness-check": [
+          "error",
+          { "considerDefaultExhaustiveForUnions": false, "requireDefaultForNonUnion": false }
+        ],
+        "typescript/no-unsafe-assignment": "error",
+        "typescript/no-unsafe-member-access": "error",
+        "typescript/no-unsafe-argument": "error",
+        "typescript/no-unsafe-call": "error",
+        "typescript/no-unsafe-return": "error"
+      }
+    },
+    {
+      "files": ["**/*.test.{ts,tsx}", "src/contract/generated.ts", "**/vite.config.ts"],
+      "rules": {
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/no-unnecessary-type-assertion": "off",
+        "typescript/consistent-type-assertions": "off",
+        "typescript/switch-exhaustiveness-check": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-return": "off"
+      }
+    },
+    {
+      "files": ["src/renderer/**/*.{ts,tsx}"],
+      "rules": {
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "warn",
+        "react/static-components": "error",
+        "react/use-memo": "error",
+        "react/preserve-manual-memoization": "error",
+        "react/incompatible-library": "warn",
+        "react/immutability": "error",
+        "react/globals": "error",
+        "react/refs": "error",
+        "react/set-state-in-effect": "error",
+        "react/error-boundaries": "error",
+        "react/purity": "error",
+        "react/set-state-in-render": "error",
+        "react/unsupported-syntax": "warn",
+        "react/config": "error",
+        "react/gating": "error",
+        "react-you-might-not-need-an-effect/no-derived-state": "error",
+        "react-you-might-not-need-an-effect/no-chain-state-updates": "error",
+        "react-you-might-not-need-an-effect/no-adjust-state-on-prop-change": "error",
+        "react-you-might-not-need-an-effect/no-reset-all-state-on-prop-change": "error",
+        "react-you-might-not-need-an-effect/no-external-store-subscription": "error",
+        "react-you-might-not-need-an-effect/no-initialize-state": "error",
+        "page-effects/no-effect-wrapper": "error",
+        "set-aside/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "CallExpression[callee.name=/^toast(WithUndo)?$/] > CallExpression[callee.name='setAsideWords']",
+            "message": "A set-aside toast carries Undo: call toastSetAside(untilAt, zone, bringBack) (app/cards/set-aside-toast.ts), bringBack being the same card's back_now."
+          }
+        ],
+        "memos/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name=/^use(Memo|Callback)$/]",
+            "message": "React's compiler keeps values and functions the same between renders here (tests/react-compiler.ts): write the plain value or function, not useMemo or useCallback. One a memoized child needs kept while what's around it changes comes from a module-level factory (app/session/ReplyWords.tsx, openerOf)."
+          },
+          {
+            "selector": "MemberExpression[object.name='React'][property.name=/^use(Memo|Callback)$/]",
+            "message": "React's compiler keeps values and functions the same between renders here (tests/react-compiler.ts): write the plain value or function, not useMemo or useCallback. One a memoized child needs kept while what's around it changes comes from a module-level factory (app/session/ReplyWords.tsx, openerOf)."
+          }
+        ],
+        "effect-reads/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "CallExpression[callee.name=/^use(Layout)?Effect$/]:has(CallExpression[callee.property.name='then'] CallExpression[callee.name=/^set[A-Z]/])",
+            "message": "This effect reads something and copies the answer into state: read it with useQuery (api/plan.ts reads main through window.atlas that way), which owns loading, failing and a read that lands after the page has gone; a value main changes later is invalidated on its event."
+          },
+          {
+            "selector": "CallExpression[callee.name=/^use(Layout)?Effect$/]:has(CallExpression[callee.property.name='then'] > Identifier[name=/^set[A-Z]/])",
+            "message": "This effect reads something and copies the answer into state: read it with useQuery (api/plan.ts reads main through window.atlas that way), which owns loading, failing and a read that lands after the page has gone; a value main changes later is invalidated on its event."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/renderer/app/cards/set-aside-toast.ts"],
+      "rules": { "set-aside/no-restricted-syntax": "off" }
+    },
+    {
+      "files": ["src/renderer/app/**/*.{ts,tsx}"],
+      "rules": { "page-effects/no-new-effect": "error" }
+    },
+    {
+      "files": ["src/renderer/**/*.tsx", "web/**/*.tsx", "preview/**/*.tsx"],
+      "rules": { "ui-looks/layout-only": "error", "ui-looks/raw-control": "error" }
+    },
+    {
+      "files": ["src/renderer/components/ui/**/*.tsx"],
+      "rules": { "ui-looks/raw-control": "off" }
+    },
+    {
+      "files": ["src/main/**/*.ts"],
+      "rules": {
+        "edges/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "CallExpression[callee.property.name='send'][callee.object.property.name='webContents']",
+            "message": "Tell a window with tell(contents, <its edge's event>, value) (src/main/answer.ts), the event taken from its edge under src/preload/edges/ (updatesEdge.part.onState), never by the channel's name."
+          },
+          {
+            "selector": "CallExpression[callee.property.name='send'][arguments.0.type='Literal'][arguments.0.value=/:/]:not([callee.object.property.name='webContents'])",
+            "message": "Tell a window with tell(contents, <its edge's event>, value) (src/main/answer.ts), the event taken from its edge under src/preload/edges/ (updatesEdge.part.onState), never by the channel's name."
+          }
+        ]
+      }
+    },
+    { "files": ["src/main/answer.ts"], "rules": { "edges/no-restricted-syntax": "off" } },
+    {
+      "files": ["tests/**/*.tsx"],
+      "rules": {
+        "no-restricted-syntax": [
+          "error",
+          {
+            "selector": "CallExpression[callee.object.name='vi'][callee.property.name='waitFor']",
+            "message": "vi.waitFor gives up after one second: use `eventually` (tests/renderer/eventually.ts), which waits as long as Testing Library's findBy and waitFor do."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/**/*.{ts,tsx}", "web/**/*.{ts,tsx}", "preview/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-syntax": [
+          "error",
+          {
+            "selector": "MemberExpression[property.name='localStorage'], MemberExpression[property.value='localStorage']",
+            "message": "Only a stored value's owner touches localStorage: use its owner's hook and commands. Owners: src/renderer/store/rail-fold.ts (atlas.rail.folded, atlas.rail.folded.narrow); src/renderer/store/side-pane.ts (atlas.sidePane.width); src/renderer/store/views-off.ts (atlas.views-off); src/renderer/store/found-today.ts (atlas.home.found-today); src/renderer/store/update-card.ts (atlas.update.card); src/renderer/store/home-greeted.ts (atlas.home.greeted); src/renderer/store/taught.ts (atlas.taught.compose-key, atlas.taught.working-again); src/renderer/lib/variant.ts (atlas-variant-*); src/renderer/store/dismissed-lines.ts (atlas.health-line.put-away, atlas.mac-app-line.put-away, atlas.home.mail-offer.not-now); src/renderer/store/seen.ts (atlas.sessions.seen); src/renderer/store/card-drafts.tsx (atlas.card-draft.*); src/renderer/store/card-decision-receipts.ts (atlas.card-decision.*); src/renderer/store/routine-setup-drafts.ts (routine-setup:*); src/renderer/store/request-keys-kept.ts (atlas.request-keys); web/bridge.ts (atlas.onboarded, atlas.drafts, atlas.alert-device). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          },
+          {
+            "selector": "ObjectPattern > Property[key.name='localStorage']",
+            "message": "Only a stored value's owner touches localStorage: use its owner's hook and commands. Owners: src/renderer/store/rail-fold.ts (atlas.rail.folded, atlas.rail.folded.narrow); src/renderer/store/side-pane.ts (atlas.sidePane.width); src/renderer/store/views-off.ts (atlas.views-off); src/renderer/store/found-today.ts (atlas.home.found-today); src/renderer/store/update-card.ts (atlas.update.card); src/renderer/store/home-greeted.ts (atlas.home.greeted); src/renderer/store/taught.ts (atlas.taught.compose-key, atlas.taught.working-again); src/renderer/lib/variant.ts (atlas-variant-*); src/renderer/store/dismissed-lines.ts (atlas.health-line.put-away, atlas.mac-app-line.put-away, atlas.home.mail-offer.not-now); src/renderer/store/seen.ts (atlas.sessions.seen); src/renderer/store/card-drafts.tsx (atlas.card-draft.*); src/renderer/store/card-decision-receipts.ts (atlas.card-decision.*); src/renderer/store/routine-setup-drafts.ts (routine-setup:*); src/renderer/store/request-keys-kept.ts (atlas.request-keys); web/bridge.ts (atlas.onboarded, atlas.drafts, atlas.alert-device). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          },
+          {
+            "selector": "MemberExpression[property.name='sessionStorage'], MemberExpression[property.value='sessionStorage']",
+            "message": "Only a stored value's owner touches sessionStorage: use its owner's hook and commands. Owners: src/renderer/store/nav.ts (atlas.nav.place). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          },
+          {
+            "selector": "ObjectPattern > Property[key.name='sessionStorage']",
+            "message": "Only a stored value's owner touches sessionStorage: use its owner's hook and commands. Owners: src/renderer/store/nav.ts (atlas.nav.place). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          },
+          {
+            "selector": "MemberExpression[property.name='indexedDB'], MemberExpression[property.value='indexedDB']",
+            "message": "Only a stored value's owner touches indexedDB: use its owner's hook and commands. Owners: src/renderer/api/page-copy-shelf.ts (atlas-page-copy). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          },
+          {
+            "selector": "ObjectPattern > Property[key.name='indexedDB']",
+            "message": "Only a stored value's owner touches indexedDB: use its owner's hook and commands. Owners: src/renderer/api/page-copy-shelf.ts (atlas-page-copy). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          },
+          {
+            "selector": "ImportDeclaration[source.value=/(^|\\/)store\\/kept$|^\\.\\/kept$/]",
+            "message": "Only a stored value's owner touches localStorage: use its owner's hook and commands. Owners: src/renderer/store/rail-fold.ts (atlas.rail.folded, atlas.rail.folded.narrow); src/renderer/store/side-pane.ts (atlas.sidePane.width); src/renderer/store/views-off.ts (atlas.views-off); src/renderer/store/found-today.ts (atlas.home.found-today); src/renderer/store/update-card.ts (atlas.update.card); src/renderer/store/home-greeted.ts (atlas.home.greeted); src/renderer/store/taught.ts (atlas.taught.compose-key, atlas.taught.working-again); src/renderer/lib/variant.ts (atlas-variant-*); src/renderer/store/dismissed-lines.ts (atlas.health-line.put-away, atlas.mac-app-line.put-away, atlas.home.mail-offer.not-now); src/renderer/store/seen.ts (atlas.sessions.seen); src/renderer/store/card-drafts.tsx (atlas.card-draft.*); src/renderer/store/card-decision-receipts.ts (atlas.card-decision.*); src/renderer/store/routine-setup-drafts.ts (routine-setup:*); src/renderer/store/request-keys-kept.ts (atlas.request-keys); web/bridge.ts (atlas.onboarded, atlas.drafts, atlas.alert-device). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/**/*.test.{ts,tsx}",
+        "web/**/*.test.{ts,tsx}",
+        "preview/**/*.test.{ts,tsx}",
+        "src/renderer/store/kept.ts",
+        "src/renderer/api/page-copy-shelf.ts",
+        "src/renderer/lib/variant.ts",
+        "src/renderer/store/card-decision-receipts.ts",
+        "src/renderer/store/card-drafts.tsx",
+        "src/renderer/store/dismissed-lines.ts",
+        "src/renderer/store/found-today.ts",
+        "src/renderer/store/home-greeted.ts",
+        "src/renderer/store/nav.ts",
+        "src/renderer/store/rail-fold.ts",
+        "src/renderer/store/request-keys-kept.ts",
+        "src/renderer/store/routine-setup-drafts.ts",
+        "src/renderer/store/seen.ts",
+        "src/renderer/store/side-pane.ts",
+        "src/renderer/store/taught.ts",
+        "src/renderer/store/update-card.ts",
+        "src/renderer/store/views-off.ts",
+        "web/bridge.ts"
+      ],
+      "rules": { "no-restricted-syntax": "off" }
+    },
+    {
+      "files": ["src/**/*.{ts,tsx}", "web/**/*.{ts,tsx}", "preview/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "localStorage",
+            "message": "Only a stored value's owner touches localStorage: use its owner's hook and commands. Owners: src/renderer/store/rail-fold.ts (atlas.rail.folded, atlas.rail.folded.narrow); src/renderer/store/side-pane.ts (atlas.sidePane.width); src/renderer/store/views-off.ts (atlas.views-off); src/renderer/store/found-today.ts (atlas.home.found-today); src/renderer/store/update-card.ts (atlas.update.card); src/renderer/store/home-greeted.ts (atlas.home.greeted); src/renderer/store/taught.ts (atlas.taught.compose-key, atlas.taught.working-again); src/renderer/lib/variant.ts (atlas-variant-*); src/renderer/store/dismissed-lines.ts (atlas.health-line.put-away, atlas.mac-app-line.put-away, atlas.home.mail-offer.not-now); src/renderer/store/seen.ts (atlas.sessions.seen); src/renderer/store/card-drafts.tsx (atlas.card-draft.*); src/renderer/store/card-decision-receipts.ts (atlas.card-decision.*); src/renderer/store/routine-setup-drafts.ts (routine-setup:*); src/renderer/store/request-keys-kept.ts (atlas.request-keys); web/bridge.ts (atlas.onboarded, atlas.drafts, atlas.alert-device). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          },
+          {
+            "name": "sessionStorage",
+            "message": "Only a stored value's owner touches sessionStorage: use its owner's hook and commands. Owners: src/renderer/store/nav.ts (atlas.nav.place). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          },
+          {
+            "name": "indexedDB",
+            "message": "Only a stored value's owner touches indexedDB: use its owner's hook and commands. Owners: src/renderer/api/page-copy-shelf.ts (atlas-page-copy). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/**/*.test.{ts,tsx}",
+        "web/**/*.test.{ts,tsx}",
+        "preview/**/*.test.{ts,tsx}",
+        "src/renderer/store/kept.ts",
+        "src/renderer/api/page-copy-shelf.ts",
+        "src/renderer/lib/variant.ts",
+        "src/renderer/store/card-decision-receipts.ts",
+        "src/renderer/store/card-drafts.tsx",
+        "src/renderer/store/dismissed-lines.ts",
+        "src/renderer/store/found-today.ts",
+        "src/renderer/store/home-greeted.ts",
+        "src/renderer/store/nav.ts",
+        "src/renderer/store/rail-fold.ts",
+        "src/renderer/store/request-keys-kept.ts",
+        "src/renderer/store/routine-setup-drafts.ts",
+        "src/renderer/store/seen.ts",
+        "src/renderer/store/side-pane.ts",
+        "src/renderer/store/taught.ts",
+        "src/renderer/store/update-card.ts",
+        "src/renderer/store/views-off.ts",
+        "web/bridge.ts"
+      ],
+      "rules": { "no-restricted-globals": "off" }
+    },
+    {
+      "files": ["src/renderer/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "localStorage",
+            "message": "Only a stored value's owner touches localStorage: use its owner's hook and commands. Owners: src/renderer/store/rail-fold.ts (atlas.rail.folded, atlas.rail.folded.narrow); src/renderer/store/side-pane.ts (atlas.sidePane.width); src/renderer/store/views-off.ts (atlas.views-off); src/renderer/store/found-today.ts (atlas.home.found-today); src/renderer/store/update-card.ts (atlas.update.card); src/renderer/store/home-greeted.ts (atlas.home.greeted); src/renderer/store/taught.ts (atlas.taught.compose-key, atlas.taught.working-again); src/renderer/lib/variant.ts (atlas-variant-*); src/renderer/store/dismissed-lines.ts (atlas.health-line.put-away, atlas.mac-app-line.put-away, atlas.home.mail-offer.not-now); src/renderer/store/seen.ts (atlas.sessions.seen); src/renderer/store/card-drafts.tsx (atlas.card-draft.*); src/renderer/store/card-decision-receipts.ts (atlas.card-decision.*); src/renderer/store/routine-setup-drafts.ts (routine-setup:*); src/renderer/store/request-keys-kept.ts (atlas.request-keys); web/bridge.ts (atlas.onboarded, atlas.drafts, atlas.alert-device). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          },
+          {
+            "name": "sessionStorage",
+            "message": "Only a stored value's owner touches sessionStorage: use its owner's hook and commands. Owners: src/renderer/store/nav.ts (atlas.nav.place). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          },
+          {
+            "name": "indexedDB",
+            "message": "Only a stored value's owner touches indexedDB: use its owner's hook and commands. Owners: src/renderer/api/page-copy-shelf.ts (atlas-page-copy). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          },
+          {
+            "name": "setTimeout",
+            "message": "setTimeout: use `after(ms, run)`, `sleep(ms)` to await, or `useTimer()`/`oneTimer()` to restart from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "name": "setInterval",
+            "message": "setInterval: use `every(ms, run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "name": "requestAnimationFrame",
+            "message": "requestAnimationFrame: use `nextFrame(run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "name": "requestIdleCallback",
+            "message": "requestIdleCallback: use `whenIdle(latest, run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "name": "clearTimeout",
+            "message": "clearTimeout: use the cancel `after` returns, or a `OneTimer`'s `cancel` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "name": "clearInterval",
+            "message": "clearInterval: use the cancel `every` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "name": "cancelAnimationFrame",
+            "message": "cancelAnimationFrame: use the cancel `nextFrame` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "name": "cancelIdleCallback",
+            "message": "cancelIdleCallback: use the cancel `whenIdle` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/renderer/**/*.js",
+        "src/renderer/**/*.test.{ts,tsx}",
+        "src/renderer/store/kept.ts",
+        "src/renderer/api/page-copy-shelf.ts",
+        "src/renderer/lib/variant.ts",
+        "src/renderer/store/card-decision-receipts.ts",
+        "src/renderer/store/card-drafts.tsx",
+        "src/renderer/store/dismissed-lines.ts",
+        "src/renderer/store/found-today.ts",
+        "src/renderer/store/home-greeted.ts",
+        "src/renderer/store/nav.ts",
+        "src/renderer/store/rail-fold.ts",
+        "src/renderer/store/request-keys-kept.ts",
+        "src/renderer/store/routine-setup-drafts.ts",
+        "src/renderer/store/seen.ts",
+        "src/renderer/store/side-pane.ts",
+        "src/renderer/store/taught.ts",
+        "src/renderer/store/update-card.ts",
+        "src/renderer/store/views-off.ts"
+      ],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "setTimeout",
+            "message": "setTimeout: use `after(ms, run)`, `sleep(ms)` to await, or `useTimer()`/`oneTimer()` to restart from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "name": "setInterval",
+            "message": "setInterval: use `every(ms, run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "name": "requestAnimationFrame",
+            "message": "requestAnimationFrame: use `nextFrame(run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "name": "requestIdleCallback",
+            "message": "requestIdleCallback: use `whenIdle(latest, run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "name": "clearTimeout",
+            "message": "clearTimeout: use the cancel `after` returns, or a `OneTimer`'s `cancel` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "name": "clearInterval",
+            "message": "clearInterval: use the cancel `every` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "name": "cancelAnimationFrame",
+            "message": "cancelAnimationFrame: use the cancel `nextFrame` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "name": "cancelIdleCallback",
+            "message": "cancelIdleCallback: use the cancel `whenIdle` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/renderer/lib/timers.ts"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "localStorage",
+            "message": "Only a stored value's owner touches localStorage: use its owner's hook and commands. Owners: src/renderer/store/rail-fold.ts (atlas.rail.folded, atlas.rail.folded.narrow); src/renderer/store/side-pane.ts (atlas.sidePane.width); src/renderer/store/views-off.ts (atlas.views-off); src/renderer/store/found-today.ts (atlas.home.found-today); src/renderer/store/update-card.ts (atlas.update.card); src/renderer/store/home-greeted.ts (atlas.home.greeted); src/renderer/store/taught.ts (atlas.taught.compose-key, atlas.taught.working-again); src/renderer/lib/variant.ts (atlas-variant-*); src/renderer/store/dismissed-lines.ts (atlas.health-line.put-away, atlas.mac-app-line.put-away, atlas.home.mail-offer.not-now); src/renderer/store/seen.ts (atlas.sessions.seen); src/renderer/store/card-drafts.tsx (atlas.card-draft.*); src/renderer/store/card-decision-receipts.ts (atlas.card-decision.*); src/renderer/store/routine-setup-drafts.ts (routine-setup:*); src/renderer/store/request-keys-kept.ts (atlas.request-keys); web/bridge.ts (atlas.onboarded, atlas.drafts, atlas.alert-device). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          },
+          {
+            "name": "sessionStorage",
+            "message": "Only a stored value's owner touches sessionStorage: use its owner's hook and commands. Owners: src/renderer/store/nav.ts (atlas.nav.place). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          },
+          {
+            "name": "indexedDB",
+            "message": "Only a stored value's owner touches indexedDB: use its owner's hook and commands. Owners: src/renderer/api/page-copy-shelf.ts (atlas-page-copy). A new value gets its own module in src/renderer/store/ (which may keep a plain string through src/renderer/store/kept.ts) and an entry in stored-values.json naming that module its owner."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/renderer/components/orb/atlas-orb.js"],
+      "rules": { "no-restricted-globals": "off" }
+    },
+    {
+      "files": ["src/preload/edge.ts", "src/preload/edges/**/*.ts"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "process",
+            "message": "An edge builds into the renderer's program, which has no process: a custom part reads pipe.platform."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/renderer/**/*.{ts,tsx,js}"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "window",
+            "property": "setTimeout",
+            "message": "setTimeout: use `after(ms, run)`, `sleep(ms)` to await, or `useTimer()`/`oneTimer()` to restart from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "window",
+            "property": "setInterval",
+            "message": "setInterval: use `every(ms, run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "window",
+            "property": "requestAnimationFrame",
+            "message": "requestAnimationFrame: use `nextFrame(run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "window",
+            "property": "requestIdleCallback",
+            "message": "requestIdleCallback: use `whenIdle(latest, run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "window",
+            "property": "clearTimeout",
+            "message": "clearTimeout: use the cancel `after` returns, or a `OneTimer`'s `cancel` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "window",
+            "property": "clearInterval",
+            "message": "clearInterval: use the cancel `every` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "window",
+            "property": "cancelAnimationFrame",
+            "message": "cancelAnimationFrame: use the cancel `nextFrame` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "window",
+            "property": "cancelIdleCallback",
+            "message": "cancelIdleCallback: use the cancel `whenIdle` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "setTimeout",
+            "message": "setTimeout: use `after(ms, run)`, `sleep(ms)` to await, or `useTimer()`/`oneTimer()` to restart from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "setInterval",
+            "message": "setInterval: use `every(ms, run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "requestAnimationFrame",
+            "message": "requestAnimationFrame: use `nextFrame(run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "requestIdleCallback",
+            "message": "requestIdleCallback: use `whenIdle(latest, run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "clearTimeout",
+            "message": "clearTimeout: use the cancel `after` returns, or a `OneTimer`'s `cancel` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "clearInterval",
+            "message": "clearInterval: use the cancel `every` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "cancelAnimationFrame",
+            "message": "cancelAnimationFrame: use the cancel `nextFrame` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "cancelIdleCallback",
+            "message": "cancelIdleCallback: use the cancel `whenIdle` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "self",
+            "property": "setTimeout",
+            "message": "setTimeout: use `after(ms, run)`, `sleep(ms)` to await, or `useTimer()`/`oneTimer()` to restart from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "self",
+            "property": "setInterval",
+            "message": "setInterval: use `every(ms, run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "self",
+            "property": "requestAnimationFrame",
+            "message": "requestAnimationFrame: use `nextFrame(run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "self",
+            "property": "requestIdleCallback",
+            "message": "requestIdleCallback: use `whenIdle(latest, run)` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "self",
+            "property": "clearTimeout",
+            "message": "clearTimeout: use the cancel `after` returns, or a `OneTimer`'s `cancel` from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "self",
+            "property": "clearInterval",
+            "message": "clearInterval: use the cancel `every` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "self",
+            "property": "cancelAnimationFrame",
+            "message": "cancelAnimationFrame: use the cancel `nextFrame` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          },
+          {
+            "object": "self",
+            "property": "cancelIdleCallback",
+            "message": "cancelIdleCallback: use the cancel `whenIdle` returns from src/renderer/lib/timers.ts, which hands back the cancel an effect returns and runs on the tests' fake clock."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/renderer/lib/timers.ts", "src/renderer/components/orb/atlas-orb.js"],
+      "rules": { "no-restricted-properties": "off" }
+    },
+    {
+      "files": ["src/main/**/*.ts"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "systemPreferences",
+            "property": "getMediaAccessStatus",
+            "message": "Read it with microphoneStatus() (src/main/mic-ask.ts): Linux has no such call."
+          }
+        ]
+      }
+    },
+    { "files": ["src/main/mic-ask.ts"], "rules": { "no-restricted-properties": "off" } },
+    {
+      "files": ["web/**/*.{ts,tsx}", "preview/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": [
+                  "lucide",
+                  "lucide-react",
+                  "lucide-react/*",
+                  "react-icons",
+                  "react-icons/*",
+                  "@heroicons/*",
+                  "@radix-ui/react-icons",
+                  "@tabler/icons-react"
+                ],
+                "message": "Icons are old Atlas's set: draw one with Icon (src/renderer/components/icon.tsx), adding its path to PATHS there when it is new."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/renderer/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": ["node:*", "fs", "path", "child_process", "os"],
+                "message": "The renderer runs in a web page: do Node's work in src/main and reach it through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "group": ["electron", "electron/*"],
+                "message": "Only main and the preload import Electron: ask main through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "group": [
+                  "lucide",
+                  "lucide-react",
+                  "lucide-react/*",
+                  "react-icons",
+                  "react-icons/*",
+                  "@heroicons/*",
+                  "@radix-ui/react-icons",
+                  "@tabler/icons-react"
+                ],
+                "message": "Icons are old Atlas's set: draw one with Icon (src/renderer/components/icon.tsx), adding its path to PATHS there when it is new."
+              },
+              {
+                "group": ["**/preload/edge", "**/preload/edges/*"],
+                "allowTypeImports": true,
+                "message": "The renderer takes only an edge's types (import type): what it builds is window.atlas, which the preload makes from it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/renderer/app/access/**/*.{ts,tsx}",
+        "src/renderer/app/approvals/**/*.{ts,tsx}",
+        "src/renderer/app/calendar/**/*.{ts,tsx}",
+        "src/renderer/app/connectors/**/*.{ts,tsx}",
+        "src/renderer/app/documents/**/*.{ts,tsx}",
+        "src/renderer/app/first-launch/**/*.{ts,tsx}",
+        "src/renderer/app/home/**/*.{ts,tsx}",
+        "src/renderer/app/make/**/*.{ts,tsx}",
+        "src/renderer/app/meeting/**/*.{ts,tsx}",
+        "src/renderer/app/memory/**/*.{ts,tsx}",
+        "src/renderer/app/onboarding/**/*.{ts,tsx}",
+        "src/renderer/app/person/**/*.{ts,tsx}",
+        "src/renderer/app/rolodex/**/*.{ts,tsx}",
+        "src/renderer/app/routines/**/*.{ts,tsx}",
+        "src/renderer/app/session/**/*.{ts,tsx}",
+        "src/renderer/app/settings/**/*.{ts,tsx}",
+        "src/renderer/app/trail/**/*.{ts,tsx}",
+        "src/renderer/app/work/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": ["node:*", "fs", "path", "child_process", "os"],
+                "message": "The renderer runs in a web page: do Node's work in src/main and reach it through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "group": ["electron", "electron/*"],
+                "message": "Only main and the preload import Electron: ask main through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "group": [
+                  "lucide",
+                  "lucide-react",
+                  "lucide-react/*",
+                  "react-icons",
+                  "react-icons/*",
+                  "@heroicons/*",
+                  "@radix-ui/react-icons",
+                  "@tabler/icons-react"
+                ],
+                "message": "Icons are old Atlas's set: draw one with Icon (src/renderer/components/icon.tsx), adding its path to PATHS there when it is new."
+              },
+              {
+                "group": ["**/preload/edge", "**/preload/edges/*"],
+                "allowTypeImports": true,
+                "message": "The renderer takes only an edge's types (import type): what it builds is window.atlas, which the preload makes from it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)access/(?!index$).+",
+                "message": "access/ is a page folder: import from src/renderer/app/access/index.ts (as \"../access\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)approvals/(?!index$).+",
+                "message": "approvals/ is a page folder: import from src/renderer/app/approvals/index.ts (as \"../approvals\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)calendar/(?!index$).+",
+                "message": "calendar/ is a page folder: import from src/renderer/app/calendar/index.ts (as \"../calendar\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)connectors/(?!index$).+",
+                "message": "connectors/ is a page folder: import from src/renderer/app/connectors/index.ts (as \"../connectors\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)documents/(?!index$).+",
+                "message": "documents/ is a page folder: import from src/renderer/app/documents/index.ts (as \"../documents\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)first-launch/(?!index$).+",
+                "message": "first-launch/ is a page folder: import from src/renderer/app/first-launch/index.ts (as \"../first-launch\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)home/(?!index$).+",
+                "message": "home/ is a page folder: import from src/renderer/app/home/index.ts (as \"../home\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)make/(?!index$).+",
+                "message": "make/ is a page folder: import from src/renderer/app/make/index.ts (as \"../make\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)meeting/(?!index$).+",
+                "message": "meeting/ is a page folder: import from src/renderer/app/meeting/index.ts (as \"../meeting\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)memory/(?!index$).+",
+                "message": "memory/ is a page folder: import from src/renderer/app/memory/index.ts (as \"../memory\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)onboarding/(?!index$).+",
+                "message": "onboarding/ is a page folder: import from src/renderer/app/onboarding/index.ts (as \"../onboarding\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)person/(?!index$).+",
+                "message": "person/ is a page folder: import from src/renderer/app/person/index.ts (as \"../person\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)rolodex/(?!index$).+",
+                "message": "rolodex/ is a page folder: import from src/renderer/app/rolodex/index.ts (as \"../rolodex\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)routines/(?!index$).+",
+                "message": "routines/ is a page folder: import from src/renderer/app/routines/index.ts (as \"../routines\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)session/(?!index$).+",
+                "message": "session/ is a page folder: import from src/renderer/app/session/index.ts (as \"../session\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)settings/(?!index$).+",
+                "message": "settings/ is a page folder: import from src/renderer/app/settings/index.ts (as \"../settings\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)trail/(?!index$).+",
+                "message": "trail/ is a page folder: import from src/renderer/app/trail/index.ts (as \"../trail\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)work/(?!index$).+",
+                "message": "work/ is a page folder: import from src/renderer/app/work/index.ts (as \"../work\"), exporting there what you need, never from the files inside it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/main/**/*.ts", "src/preload/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "electron",
+                "importNames": ["ipcMain", "ipcRenderer", "default"],
+                "message": "Only answer() (src/main/answer.ts) and the preload (src/preload/index.ts) use Electron's IPC: declare the call in its feature's edge under src/preload/edges/ and answer it with answer(edge, { member: handler }), or tell a window with tell(). Import the other names you use by name (import { app } from \"electron\")."
+              }
+            ],
+            "patterns": []
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/main/answer.ts", "src/preload/index.ts"],
+      "rules": { "no-restricted-imports": "off" }
+    },
+    {
+      "files": ["src/preload/edge.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "electron",
+                "importNames": ["ipcMain", "ipcRenderer", "default"],
+                "message": "Only answer() (src/main/answer.ts) and the preload (src/preload/index.ts) use Electron's IPC: declare the call in its feature's edge under src/preload/edges/ and answer it with answer(edge, { member: handler }), or tell a window with tell(). Import the other names you use by name (import { app } from \"electron\")."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["node:*", "fs", "path", "child_process", "os"],
+                "message": "An edge builds into the renderer's program too: leave the Node call to main, which answers the edge with answer() (src/main/answer.ts)."
+              },
+              {
+                "group": ["electron", "electron/*"],
+                "message": "An edge builds into the renderer's program too: a custom part reaches Electron through the Pipe it is given (src/preload/edge.ts, custom)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/preload/edges/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": ["node:*", "fs", "path", "child_process", "os"],
+                "message": "An edge builds into the renderer's program too: leave the Node call to main, which answers the edge with answer() (src/main/answer.ts)."
+              },
+              {
+                "group": ["electron", "electron/*"],
+                "message": "An edge builds into the renderer's program too: a custom part reaches Electron through the Pipe it is given (src/preload/edge.ts, custom)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/shared/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": ["node:*", "fs", "path", "child_process", "os"],
+                "message": "src/shared builds into both main and the renderer, which has no Node: take what it needs from Node as a parameter, and leave the Node call to main."
+              },
+              {
+                "group": ["electron", "electron/*"],
+                "message": "src/shared builds into both main and the renderer, which has no Electron: take what it needs from Electron as a parameter, and leave the Electron call to main."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    { "files": ["canvas/compile.mjs"], "globals": { "URL": "readonly", "process": "readonly" } },
+    { "files": ["lint/config.mjs"], "globals": { "console": "readonly", "process": "readonly" } },
+    {
+      "files": ["scripts/check-brand.mjs"],
+      "globals": {
+        "console": "readonly",
+        "document": "readonly",
+        "fetch": "readonly",
+        "getComputedStyle": "readonly",
+        "process": "readonly"
+      }
+    },
+    {
+      "files": ["scripts/check-markdown.mjs"],
+      "globals": { "console": "readonly", "process": "readonly" }
+    },
+    {
+      "files": ["scripts/check-tokens.mjs"],
+      "globals": { "console": "readonly", "process": "readonly" }
+    },
+    {
+      "files": ["scripts/checks.mjs"],
+      "globals": { "console": "readonly", "process": "readonly" }
+    },
+    {
+      "files": ["scripts/perf-probe.mjs"],
+      "globals": {
+        "PerformanceObserver": "readonly",
+        "console": "readonly",
+        "document": "readonly",
+        "performance": "readonly",
+        "process": "readonly",
+        "requestAnimationFrame": "readonly",
+        "setTimeout": "readonly",
+        "window": "readonly"
+      }
+    },
+    { "files": ["scripts/test.mjs"], "globals": { "console": "readonly", "process": "readonly" } },
+    {
+      "files": ["src/renderer/components/orb/atlas-orb.js"],
+      "globals": {
+        "cancelAnimationFrame": "readonly",
+        "devicePixelRatio": "readonly",
+        "document": "readonly",
+        "matchMedia": "readonly",
+        "performance": "readonly",
+        "requestAnimationFrame": "readonly"
+      }
+    },
+    {
+      "files": ["src/renderer/public/pcm-capture.js"],
+      "globals": { "AudioWorkletProcessor": "readonly", "registerProcessor": "readonly" }
+    }
+  ]
+}

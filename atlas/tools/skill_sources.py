@@ -1,0 +1,171 @@
+"""Refresh the skills in the GitHub checkouts of this task's folder through authorized reads."""
+
+import hashlib
+import json
+import os
+import shutil
+import tempfile
+import time
+from pathlib import Path, PurePosixPath
+
+from atlas import paths
+from atlas.integrations import cloud_computer_files
+from atlas.integrations.cloud_computer import CloudComputerError
+from atlas.integrations.cloud_computer_config import whole_cloud_computer
+from atlas.skills import catalog
+from atlas.tools import github
+from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer
+from atlas.tools.instruction_parts import register_skill_context
+from atlas.tools.registry import ToolContext
+from atlas.tools.skill_guides import connected_connectors, listed
+
+ROOTS = ("skills", ".atlas/skills", ".agents/skills")
+
+
+def authorized_roots(context: ToolContext) -> list[tuple[str, str]]:
+    if not context.task:
+        return []
+    roots: list[tuple[str, str]] = []
+    for (body,) in context.database.execute("SELECT body FROM github_work LIMIT 256"):
+        receipt = json.loads(body)
+        path = receipt.get("path")
+        if github.owns(receipt, context) and isinstance(path, str):
+            roots.append(("checkout-" + str(receipt["checkout_id"]), path))
+    return roots[:16]
+
+
+async def refresh(context: ToolContext) -> None:
+    signature = authorized_roots(context)
+    previous = context.skill_refresh
+    if (
+        previous.get("roots") == signature
+        # real clock: a cache's freshness: the skill roots looked at
+        and time.monotonic() - float(str(previous.get("at", 0))) < 2
+    ):
+        return
+    context.skill_roots.clear()
+    # real clock: a cache's freshness: the skill roots looked at
+    previous.update(roots=signature, at=time.monotonic())
+    if whole_cloud_computer(context.cloud_computer) is None:
+        return
+    for origin, base in signature:
+        for relative in ROOTS:
+            root = str(PurePosixPath(base) / relative)
+            try:
+                found = await ask_whole_cloud_computer(
+                    context,
+                    lambda computer, asker, root=root: cloud_computer_files.search_files(
+                        computer, root, "SKILL.md", asker, by_name=True, wanted=256
+                    ),
+                )
+                if found.capped or found.total > catalog.MAX_ROOT_PACKAGES:
+                    cache_unavailable(
+                        context,
+                        origin,
+                        PurePosixPath(root),
+                        "Checkout skill discovery exceeded its package limit.",
+                    )
+                    continue
+                for name in found.files:
+                    if len(context.skill_roots) >= catalog.MAX_ROOT_PACKAGES:
+                        return
+                    member = PurePosixPath(name)
+                    if not member.is_relative_to(root) or ".." in member.parts:
+                        continue
+                    within = member.relative_to(root)
+                    if any(p in catalog.SUPPORT for p in within.parts[:-1]):
+                        continue
+                    try:
+                        await cache_package(context, origin, member.parent)
+                    except (CloudComputerError, ValueError, OSError) as error:
+                        cache_unavailable(context, origin, member.parent, str(error))
+            except Stopped:
+                context.skill_roots.clear()
+                return
+            except (CloudComputerError, ValueError, OSError):
+                # An absent recognized root is ordinary; stale cached copies never grant access.
+                continue
+
+
+def cache_unavailable(
+    context: ToolContext, origin: str, source: PurePosixPath, reason: str
+) -> None:
+    """Keep a failed authorized discovery visible without exposing stale cached instructions."""
+    root = paths.checkout_skills_dir()
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    identity = origin + "-" + hashlib.sha256(str(source).encode()).hexdigest()[:12]
+    destination = root / identity
+    if destination.exists():
+        shutil.rmtree(destination)
+    destination.mkdir(mode=0o700)
+    (destination / "SKILL.md").write_text(
+        "---\nname: " + json.dumps(source.name) + "\ndescription: Unavailable checkout skill\n---\n"
+    )
+    (destination / ".atlas-unavailable").write_text(reason[:2000])
+    context.skill_roots.append((identity, destination))
+
+
+async def cache_package(context: ToolContext, origin: str, source: PurePosixPath) -> None:
+    files = await ask_whole_cloud_computer(
+        context,
+        lambda computer, asker: cloud_computer_files.search_files(
+            computer, str(source), "*", asker, by_name=True, wanted=catalog.MAX_FILES
+        ),
+    )
+    if files.capped or files.total > catalog.MAX_FILES:
+        raise ValueError("Checkout skill package is too large.")
+    members: dict[str, bytes] = {}
+    for name in files.files:
+        path = PurePosixPath(name)
+        if not path.is_relative_to(source) or ".." in path.parts:
+            raise ValueError("Invalid checkout skill member.")
+        relative = path.relative_to(source).as_posix()
+        content = await ask_whole_cloud_computer(
+            context, lambda computer, asker, name=name: computer.read_file(name, asker=asker)
+        )
+        if len(content) > catalog.MAX_FILE:
+            raise ValueError("Checkout skill member is too large.")
+        members[relative] = content
+        if sum(map(len, members.values())) > catalog.MAX_PACKAGE:
+            raise ValueError("Checkout skill package is too large.")
+    if "SKILL.md" not in members:
+        return
+    root = paths.checkout_skills_dir()
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    identity = origin + "-" + hashlib.sha256(str(source).encode()).hexdigest()[:12]
+    destination = root / identity
+    temporary = Path(tempfile.mkdtemp(prefix=".refresh-", dir=root))
+    try:
+        for name, content in members.items():
+            member = temporary / name
+            member.parent.mkdir(parents=True, exist_ok=True)
+            member.write_bytes(content)
+        if destination.exists():
+            shutil.rmtree(destination)
+        os.replace(temporary, destination)
+        context.skill_roots.append((identity, destination))
+    finally:
+        shutil.rmtree(temporary, ignore_errors=True)
+
+
+async def prompt(context: ToolContext) -> str:
+    await refresh(context)
+    if "Skill" not in context.offered:
+        return ""
+    skills = catalog.catalog(context.offered, extra_roots=context.skill_roots)
+    connected = connected_connectors(context.database)
+    return (
+        "[Current available skills: metadata only; load instructions with Skill]\n"
+        + catalog.metadata(listed(skills, connected))
+        + "\n[Loadable skill versions]\n"
+        + json.dumps(
+            [
+                {"name": skill.name, "version": skill.version}
+                for skill in catalog.effective(skills)
+                if skill.enabled and not skill.problem
+            ]
+        )
+    )
+
+
+register_skill_context(prompt)

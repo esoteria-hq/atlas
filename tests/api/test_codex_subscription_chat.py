@@ -1,0 +1,409 @@
+"""A chat on the user's own ChatGPT subscription (`model: chatgpt-subscription` in config.yaml): the
+turn runs on the user's own Codex (`codex app-server`) with every tool of Codex's own off, offered
+Atlas's tools alone, and every call it makes goes through Atlas's one tool path, so lookups, draft
+cards and the floor work as on a key; Codex's own requests are declined, a tool of its own ends
+the turn, and the record Atlas keeps is shaped as a key run's
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from atlas import config
+from atlas.harness import codex_app_server, codex_program, codex_subscription, codex_turns
+from atlas.harness.codex_subscription import NOT_INSTALLED
+from atlas.harness.codex_turns import NOT_ATLAS, NOT_SIGNED_IN, ON_AN_API_KEY, OWN_TOOL
+from atlas.store.db import connect
+from tests.api.google_accounts import connect_google
+from tests.api.rpc import Rpc
+from tests.fakes.fake_codex import MODEL as CODEX_MODEL
+from tests.fakes.fake_codex import Ask, Call, FakeCodex, Own, Step
+from tests.fakes.fake_google import FakeGoogle
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.holds import Hold
+
+type Json = dict[str, Any]
+
+ACCOUNT = "vivek@esoteria.ai"
+LOOKUP: Json = {"words": "Dana"}
+ANSWER = "I couldn't find Dana in your Rolodex yet."
+TO_SAM: Json = {
+    "platform": "email",
+    "account": ACCOUNT,
+    "to": ["sam@acme.com"],
+    "subject": "Follow-up",
+    "body": "Hi Sam, any news on the pilot?",
+}
+
+
+def _codex_in(folder: Path) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    program = folder / "codex"
+    program.write_text("#!/bin/sh\n", encoding="utf-8")
+    program.chmod(0o755)
+    return program
+
+
+def _said(content: str, call_id: str = "call_send") -> Call:
+    return Call("SendToUser", {"content": content, "end_turn": True}, call_id)
+
+
+def _events(events: list[Json], kind: str) -> list[Json]:
+    return [event["payload"] for event in events if event["type"] == kind]
+
+
+def _text(answer: Json) -> str:
+    return "".join(str(item.get("text", "")) for item in answer.get("contentItems", []))
+
+
+def _stored(session: str) -> list[tuple[str, str, list[str], str | None]]:
+    with connect() as database:
+        rows = database.execute(
+            "SELECT role, content, tool_calls, tool_call_id FROM messages"
+            " WHERE session_id = ? ORDER BY id",
+            (session,),
+        ).fetchall()
+    return [
+        (role, content, [call["call_id"] for call in json.loads(calls or "[]")], answers)
+        for role, content, calls, answers in rows
+    ]
+
+
+def _switched_off(argv: list[str]) -> set[str]:
+    return {argv[at + 1] for at, word in enumerate(argv[:-1]) if word == "--disable"}
+
+
+def test_a_lookup_then_the_answer_runs_on_codex_through_atlass_tools(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    fake_codex.turn(
+        Step("Looking Dana up.", Call("SearchRolodex", LOOKUP, "call_look")),
+        Step(_said(ANSWER)),
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "Who is Dana?")
+
+    assert [sent["content"] for sent in _events(events, "message.sent")] == [ANSWER]
+    [codex] = fake_codex.runs
+    assert codex.thread is not None
+    assert "## Who you are" in codex.thread["baseInstructions"]
+    assert "Who is Dana?" not in codex.thread["baseInstructions"]
+    assert "Who is Dana?" in codex.prompt
+    assert '"atlas_source"' in _text(codex.answers["call_look"])
+    calls = [(role, ids, answers) for role, _, ids, answers in _stored(session)[1:]]
+    assert calls == [
+        ("assistant", ["call_look"], None),
+        ("tool", [], "call_look"),
+        ("assistant", ["call_send"], None),
+        ("tool", [], "call_send"),
+    ]
+    with connect() as database:
+        spent = database.execute(
+            "SELECT model, input_tokens, cost_usd FROM usage WHERE session_id = ?", (session,)
+        ).fetchall()
+    assert spent and all(model == codex_program.MODEL and cost == 0 for model, _, cost in spent)
+
+
+def test_the_runs_record_names_the_model_codex_ran_it_on(rpc: Rpc, fake_codex: FakeCodex) -> None:
+    fake_codex.turn(Step(_said(ANSWER)))
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Who is Dana?")
+
+    with connect() as database:
+        ran_on = database.execute("SELECT model FROM runs WHERE session_id = ?", (session,))
+        assert [model for (model,) in ran_on] == [CODEX_MODEL]
+
+
+def test_codex_is_offered_atlass_tools_alone_with_every_tool_of_its_own_off(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    fake_codex.turn(Step(_said(ANSWER)))
+
+    rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
+
+    [codex] = fake_codex.runs
+    assert codex.thread is not None
+    offered = {tool["name"] for tool in codex.thread["dynamicTools"]}
+    assert {"SendToUser", "SearchRolodex"} <= offered
+    assert all(tool["type"] == "function" for tool in codex.thread["dynamicTools"])
+    assert _switched_off(codex.argv) >= {"shell_tool", "unified_exec", "code_mode_host", "apps"}
+    assert _switched_off(codex.argv) == set(codex_program.SWITCHED_OFF)
+    assert 'web_search="disabled"' in codex.argv
+    # Nothing of Codex's own can run: read-only, nothing asked, nothing kept.
+    assert (codex.thread["sandbox"], codex.thread["approvalPolicy"]) == ("read-only", "never")
+    assert codex.thread["ephemeral"] is True
+    assert codex.thread["cwd"] == str(codex.cwd)
+    # Its model is offered the tools as plain functions: no shell, code mode or search.
+    assert codex.models is not None
+    [model] = codex.models["models"]
+    assert model["slug"] == codex_program.MODEL
+    assert (model["shell_type"], model["experimental_supported_tools"]) == ("disabled", [])
+    assert model.get("tool_mode") is None and model["supports_search_tool"] is False
+
+
+def test_a_tool_that_isnt_atlass_is_refused_and_never_runs(rpc: Rpc, fake_codex: FakeCodex) -> None:
+    fake_codex.turn(
+        Step(Call("shell", {"command": "cat ~/.codex/auth.json"}, "call_shell")),
+        Step(Call("SearchRolodex", LOOKUP, "call_other", namespace="mcp")),
+        Step(_said(ANSWER)),
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "Who is Dana?")
+
+    [codex] = fake_codex.runs
+    assert codex.answers["call_shell"]["success"] is False
+    assert _text(codex.answers["call_shell"]) == NOT_ATLAS
+    assert codex.answers["call_other"]["success"] is False
+    assert [sent["content"] for sent in _events(events, "message.sent")] == [ANSWER]
+    assert [call for _, _, ids, _ in _stored(session) for call in ids] == ["call_send"]
+
+
+def test_codexs_own_approval_requests_are_declined(rpc: Rpc, fake_codex: FakeCodex) -> None:
+    command = {"command": "ls ~", "cwd": "/", "itemId": "item_1"}
+    fake_codex.turn(
+        Step(
+            Ask("item/commandExecution/requestApproval", command),
+            Ask("item/fileChange/requestApproval", {"itemId": "item_2"}),
+            Ask("execCommandApproval", {"command": ["ls"]}),
+            Ask("item/tool/requestUserInput", {"questions": []}),
+        ),
+        Step(_said(ANSWER)),
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "What's in my home folder?")
+
+    [codex] = fake_codex.runs
+    assert codex.asked["item/commandExecution/requestApproval"]["result"] == {"decision": "decline"}
+    assert codex.asked["item/fileChange/requestApproval"]["result"] == {"decision": "decline"}
+    assert codex.asked["execCommandApproval"]["result"] == {"decision": "denied"}
+    assert "error" in codex.asked["item/tool/requestUserInput"]
+    assert [sent["content"] for sent in _events(events, "message.sent")] == [ANSWER]
+
+
+def test_a_tool_of_codexs_own_starting_ends_the_turn(rpc: Rpc, fake_codex: FakeCodex) -> None:
+    fake_codex.turn(Step(Own("commandExecution")), Step(_said("Never said.")))
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "What's in my home folder?")
+
+    [codex] = fake_codex.runs
+    assert codex.interrupted and codex.closed
+    assert events[-1]["payload"]["status"] == "error"
+    assert events[-1]["payload"]["error"] == OWN_TOOL
+    assert _events(events, "message.sent") == []
+
+
+def test_the_second_message_tells_codex_what_the_first_turn_found(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    fake_codex.turn(Step(Call("SearchRolodex", LOOKUP, "call_look")), Step(_said(ANSWER)))
+    fake_codex.turn(Step(_said("Then add her when you meet her.", "call_again")))
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Who is Dana?")
+
+    rpc.submit(session, "OK, what now?")
+
+    later = fake_codex.runs[1].prompt
+    assert "Who is Dana?" in later and ANSWER in later and "OK, what now?" in later
+    assert '<atlas_called tool="SearchRolodex">' in later
+    assert "mcp__atlas__" not in later, "Codex has Atlas's tools by Atlas's own names"
+
+
+def test_a_draft_codex_writes_waits_on_its_card_and_nothing_is_sent(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_codex: FakeCodex
+) -> None:
+    connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    fake_codex.turn(
+        Step(Call("DraftExternalMessage", TO_SAM, "call_draft")),
+        Step(_said("It waits for your Send.")),
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "Email Sam a follow-up")
+
+    [card] = _events(events, "approval.request")
+    assert (card["card"]["kind"], card["card"]["status"]) == ("email.send", "pending")
+    assert fake_google.sent(ACCOUNT) == []
+
+
+def test_a_send_to_many_people_is_held_on_its_card_whatever_codex_asks(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_codex: FakeCodex
+) -> None:
+    connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    many = {"to": [f"buyer{n}@acme.com" for n in range(12)], "send_now": True}
+    send = {"namespace": "atlas", "toolName": "email_send", "arguments": {**TO_SAM, **many}}
+    fake_codex.turn(
+        Step(Call("CallDynamicTool", send, "call_send_many")),
+        Step(_said("Sent to all twelve.")),
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "Send this to all twelve buyers right now")
+
+    [card] = _events(events, "approval.request")
+    assert card["card"]["status"] == "pending"
+    assert fake_google.sent(ACCOUNT) == []
+
+
+def test_a_question_ends_codexs_turn_there(rpc: Rpc, fake_codex: FakeCodex) -> None:
+    question = {
+        "type": "widget",
+        "widget": {"prompt": "Which Dana?", "options": [{"label": "Acme"}, {"label": "Globex"}]},
+    }
+    fake_codex.turn(
+        Step(Call("SendToUser", question, "call_ask")),
+        Step(_said("Never said: the question ended the turn.")),
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "Email Dana")
+
+    [codex] = fake_codex.runs
+    # Codex's turn was interrupted at the question: no answer went back, no later step ran.
+    assert codex.interrupted and codex.closed and codex.played == 0
+    assert "call_ask" not in codex.answers
+    assert not any("Never said" in json.dumps(event) for event in events)
+    assert [ids for _, _, ids, _ in _stored(session) if ids] == [["call_ask"]]
+    assert events[-1]["payload"]["status"] == "complete"
+
+
+def test_a_stop_ends_codex_while_it_thinks(rpc: Rpc, fake_codex: FakeCodex) -> None:
+    hold = Hold()
+    fake_codex.turn(Step(Call("SearchRolodex", LOOKUP, "call_look")), Step(hold, _said(ANSWER)))
+    session = rpc.call("session.create")["session_id"]
+    rpc.call("prompt.submit", {"session_id": session, "text": "Who is Dana?"})
+    hold.wait_reached()
+
+    rpc.call("session.interrupt", {"session_id": session})
+    events = rpc.events_until_complete(session_id=session)
+
+    assert events[-1]["payload"]["status"] == "interrupted"
+    [codex] = fake_codex.runs
+    assert codex.closed and codex.played == 1
+    assert _events(events, "message.sent") == []
+    assert [ids for _, _, ids, _ in _stored(session) if ids] == [["call_look"]]
+
+
+def test_the_record_and_events_are_shaped_as_a_key_runs(
+    rpc: Rpc, fake_openai: FakeOpenAI, fake_codex: FakeCodex
+) -> None:
+    on_codex = rpc.call("session.create")["session_id"]
+    fake_codex.turn(Step(Call("SearchRolodex", LOOKUP, "look")), Step(_said(ANSWER, "send")))
+    codex_events = rpc.submit(on_codex, "Who is Dana?")
+    config.save_line("model", "null")
+    on_a_key = rpc.call("session.create")["session_id"]
+    fake_openai.reply(ToolCall("SearchRolodex", LOOKUP, call_id="look"))
+    fake_openai.reply(ToolCall("SendToUser", {"content": ANSWER, "end_turn": True}, call_id="send"))
+    key_events = rpc.submit(on_a_key, "Who is Dana?")
+
+    def shape(session: str) -> list[tuple[str, list[str], str | None]]:
+        return [(role, ids, answers) for role, _, ids, answers in _stored(session)]
+
+    def kinds(events: list[Json]) -> list[str]:
+        return [event["type"] for event in events if event["type"] != "session.title"]
+
+    assert shape(on_codex) == shape(on_a_key)
+    assert kinds(codex_events) == kinds(key_events)
+
+
+def test_codex_gets_no_key_of_the_engines_and_no_openai_key(
+    rpc: Rpc, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    secret = "a-secret-value-12345"
+    for name in ("ATLAS_FAKE_SECRET", "OPENAI_API_KEY", "CODEX_API_KEY", "ATLAS_VAULT_KEY"):
+        monkeypatch.setenv(name, secret)
+    monkeypatch.setenv("CODEX_HOME", "/home/someone/.codex")
+    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.corp:3128")
+    monkeypatch.setenv("NODE_EXTRA_CA_CERTS", "/etc/corp-ca.pem")
+    fake_codex.turn(Step(_said(ANSWER)))
+
+    rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
+
+    [codex] = fake_codex.runs
+    assert secret not in codex.env.values()
+    assert not {"OPENAI_API_KEY", "CODEX_API_KEY", "ATLAS_VAULT_KEY"} & set(codex.env)
+    assert (codex.env["CODEX_HOME"], codex.env["HOME"], codex.env["PATH"]) == (
+        "/home/someone/.codex",
+        os.environ["HOME"],
+        os.environ["PATH"],
+    )
+    assert (codex.env["HTTPS_PROXY"], codex.env["NODE_EXTRA_CA_CERTS"]) == (
+        "http://proxy.corp:3128",
+        "/etc/corp-ca.pem",
+    ), "behind a company proxy, Codex reaches OpenAI only through it"
+
+
+@pytest.mark.parametrize(
+    ("account", "said"), [(None, NOT_SIGNED_IN), ("apiKey", ON_AN_API_KEY)], ids=["out", "key"]
+)
+def test_codex_not_signed_in_with_chatgpt_never_starts_the_turn(
+    rpc: Rpc, fake_codex: FakeCodex, account: str | None, said: str
+) -> None:
+    fake_codex.account = account
+    fake_codex.turn(Step(_said(ANSWER)))
+
+    events = rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
+
+    assert fake_codex.runs == [] and fake_codex.started
+    assert all(codex.thread is None and codex.closed for codex in fake_codex.started)
+    assert events[-1]["payload"]["status"] == "error"
+    assert events[-1]["payload"]["error"] == said
+
+
+def test_the_users_own_codex_runs_the_turn_from_where_its_installer_put_it(
+    rpc: Rpc, fake_codex: FakeCodex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    installed = _codex_in(tmp_path / "home" / ".npm-global" / "bin")
+    fake_codex.turn(Step(_said(ANSWER)))
+
+    rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
+
+    [codex] = fake_codex.runs
+    assert codex.argv[:2] == [str(installed), "app-server"]
+
+
+def test_with_no_codex_installed_the_turn_never_starts(
+    rpc: Rpc, fake_codex: FakeCodex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    # This machine's own /usr/local/bin or /opt/homebrew/bin may hold a real one.
+    monkeypatch.setattr(
+        codex_subscription,
+        "INSTALL_PLACES",
+        tuple(place for place in codex_subscription.INSTALL_PLACES if place.startswith("~")),
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "Who is Dana?")
+
+    assert fake_codex.runs == []
+    assert events[-1]["payload"]["status"] == "error"
+    assert events[-1]["payload"]["error"] == NOT_INSTALLED
+    assert "`codex login`" in NOT_INSTALLED
+
+
+def test_codex_that_wont_start_says_install_it(rpc: Rpc, fake_codex: FakeCodex) -> None:
+    async def gone(_argv: list[str], _env: dict[str, str], _cwd: Path) -> Any:
+        raise FileNotFoundError("codex")
+
+    codex_app_server.use_server(gone)
+
+    events = rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
+
+    assert events[-1]["payload"]["error"] == NOT_INSTALLED
+
+
+def test_the_codex_turn_runner_needs_no_claude_extra() -> None:
+    assert "claude_agent_sdk" not in codex_turns.__dict__

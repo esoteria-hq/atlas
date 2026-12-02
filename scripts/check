@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# Everything CI runs, runnable locally. CI runs only this (plus the native helper builds and the
+# server's and cloud computer's conformance), one part per job so the parts run side by side. On a
+# PR, the tests run only when the change can affect them (scripts/ci_changes.py), the engine's only
+# the files the change reaches (scripts/selected_tests.py), and the cloud-computer part only when
+# the cloud computer changes (cloud-computer.yml).
+#
+#   scripts/check                      every part, in order
+#   scripts/check <part>... [--shard=i/n]
+#     parts: python-static python-tests cloud-computer desktop formal
+#       desktop is desktop-static (types, lint, format, the token, brand, Markdown and
+#       release notes checks),
+#       desktop-builds (the browser preview and website builds) then desktop-tests; CI runs
+#       them apart
+#     --shard=i/n: python-tests, cloud-computer, desktop and desktop-tests run only the i-th of n
+#       equal parts of their tests; cloud-computer's and desktop's static checks run in the first
+#     --record-durations: python-tests writes its files' times into tests/durations.json, as CI
+#       keeps them for scripts/durations_from_ci.py
+#     tests/<file>...: python-tests runs only these files, as a PR's selected shard does
+#   scripts/check changed [--base=<commit>]
+#     the checks above that the files this branch changed can fail, on those files, and their
+#     tests; the pre-push hook (.githooks/pre-push) runs it (scripts/check_changed.py)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+parts=()
+shard=""
+base=""
+record=""
+files=()
+for arg in "$@"; do
+  case "$arg" in
+    --shard=*) shard="$arg" ;;
+    --record-durations) record="$arg" ;;
+    --base=*) base="$arg" ;;
+    tests/*) files+=("$arg") ;;
+    python-static | python-tests | cloud-computer | formal | changed | \
+      desktop | desktop-static | desktop-builds | desktop-tests) parts+=("$arg") ;;
+    *) echo "check: unknown part or option: $arg" >&2; exit 2 ;;
+  esac
+done
+[ ${#parts[@]} -gt 0 ] || parts=(python-static python-tests cloud-computer desktop formal)
+
+# Every static check runs even when one before it failed, so a change learns all its failures in
+# one round; the part fails at the end, naming each check that did. On CI a check with a budget
+# (.github/ci-budgets.json) also fails when it takes longer (scripts/ci_budgets.py).
+failed=()
+static_check() {
+  local name=$1
+  shift
+  echo "== $name"
+  python3 scripts/ci_budgets.py time "$name" -- "$@" || failed+=("$name")
+}
+
+# The cores this process may run on. Node counts every core of the machine, and pyright's bare
+# `--threads` started a worker for each of our CI machine's 96 in a slot held to 12 cores and
+# 15 GB, where they were killed for memory and it waited on them (PR #676's first run, 30 Nov).
+cores() {
+  python3 -c 'import os; print(len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count())'
+}
+
+python_static() {
+  static_check "python format" uv run ruff format --check .
+  static_check "python lint" uv run ruff check .
+  # One thread per core: pyright on one thread was most of this part's time.
+  static_check "python types" uv run pyright --threads "$(cores)"
+  static_check "module boundaries" uv run lint-imports
+  static_check "docs: ADR and migration names, ADR references" uv run python scripts/check_docs.py
+  static_check "engine: every background task started through its owner" \
+    uv run python scripts/check_background_tasks.py
+  static_check "engine: every real-clock read says why it paces no work" \
+    uv run python scripts/check_clock_reads.py
+  static_check "change: lengths, new words, suppressions, workaround comments" \
+    uv run python scripts/check_changes.py
+  static_check "formal models: the code each describes is what it last described" \
+    uv run python scripts/formal.py covers
+  if [ ${#failed[@]} -gt 0 ]; then
+    printf 'check: failed: %s\n' "${failed[@]}" >&2
+    return 1
+  fi
+}
+
+python_tests() {
+  echo "== python: tests"
+  # CI's checkout holds no bytecode, so each test process compiled the engine as it started:
+  # compiled here once, on every core. (Of the installed packages each process imports a few, and
+  # compiling all of them costs more than it saves.)
+  uv run python -m compileall -q -j 0 atlas tests scripts
+  # One process per core, each given its part of the files (a pull request's selected ones, or the
+  # shard's) and collecting only those (scripts/shard_parts.py). Each lists its slowest tests
+  # after its tally, so a run that got slower shows which ones. A failing wait lasts the hang
+  # guard (tests/waits.py), so a process stops after seven failures rather than run the shard
+  # past its job's timeout and lose what failed.
+  uv run python scripts/shard_parts.py ${files[@]+"${files[@]}"} ${shard:+"$shard"} \
+    -q --maxfail=7 --durations=10 ${record:+"$record"}
+}
+
+cloud_computer() {
+  echo "== cloud computer service: format, lint, types, module boundaries, tests (real Chrome)"
+  (
+    cd cloud_computer
+    case "$shard" in
+      "" | --shard=1/*)
+        uv run --locked ruff format --check .
+        uv run --locked ruff check .
+        uv run --locked pyright
+        uv run --locked lint-imports
+        ;;
+    esac
+    # browser_run_code's worker, from its lockfile, as provision.sh installs it.
+    npm ci --prefix run_code --no-audit --no-fund --loglevel=error
+    # A worker per core this process may use: browser-use brings psutil, and with it `auto`
+    # counts physical cores, one on the CI runner, and `logical` every core of our CI machine,
+    # 96 Chromes in a slot of 12 cores.
+    uv run --locked pytest -q -n "$(cores)" --durations=25 ${shard:+"$shard"}
+  )
+}
+
+desktop() {
+  case "$shard" in
+    "" | --shard=1/*)
+      desktop_static
+      desktop_builds
+      ;;
+  esac
+  desktop_tests
+}
+
+# Every check runs whatever the others do, and the part fails naming each one that failed
+# (desktop/scripts/checks.mjs).
+desktop_static() {
+  echo "== desktop: types, lint, format, the Markdown, token and brand checks and the release notes"
+  python3 scripts/desktop_packages.py
+  bun run --cwd desktop --silent checks
+}
+
+desktop_builds() {
+  echo "== desktop: the browser preview's and the website's builds, side by side"
+  python3 scripts/desktop_packages.py
+  bun run --cwd desktop --silent builds
+}
+
+desktop_tests() {
+  echo "== desktop: tests"
+  python3 scripts/desktop_packages.py
+  bun run --cwd desktop --silent test ${shard:+"$shard"}
+}
+
+formal() {
+  echo "== formal models: TLC and Lean pass each, and each catches its breaks"
+  python3 scripts/formal.py check
+}
+
+changed() {
+  # Unbuffered, so each problem prints under its check's heading, before the next tool writes.
+  PYTHONUNBUFFERED=1 uv run python scripts/check_changed.py ${base:+"$base"}
+}
+
+for part in "${parts[@]}"; do
+  "${part//-/_}"
+done

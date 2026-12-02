@@ -1,0 +1,31 @@
+<!doctype html><title>Visual pointer outcomes</title>
+<style>body{margin:0}canvas{display:block}</style>
+<canvas width="400" height="200" aria-label="Visual controls"></canvas><p id="result">No action</p>
+<script>
+const canvas=document.querySelector('canvas'),result=document.querySelector('#result');
+const ctx=canvas.getContext('2d');ctx.fillStyle='#126';ctx.fillRect(20,20,200,100);
+canvas.oncontextmenu=e=>{e.preventDefault();result.textContent='Context menu shift '+e.shiftKey;};
+canvas.ondblclick=e=>{result.textContent='Double click shift '+e.shiftKey;};
+canvas.onmousemove=e=>{if(new URLSearchParams(location.search).has('hover'))result.textContent='Hover menu revealed';};
+canvas.onclick=e=>{if(new URLSearchParams(location.search).has('partial')){
+ document.title='First click applied';result.textContent='Only first click applied';canvas.style.marginLeft='400px';}};
+canvas.addEventListener('mousemove',()=>{if(new URLSearchParams(location.search).has('cover')){
+ const overlay=document.createElement('div');overlay.style='position:fixed;inset:0;background:white';
+ overlay.onclick=()=>{result.textContent='Wrong target clicked';};document.body.append(overlay);}});
+if(new URLSearchParams(location.search).has('nested')){
+ const control=document.createElement('div');control.style='position:relative;width:400px;height:200px;background:#126';
+ canvas.replaceWith(control);control.onclick=()=>{if(!control.firstChild){
+ const button=document.createElement('button');button.textContent='New unrelated target';
+ button.style='position:absolute;inset:0;width:400px;height:200px';
+ button.onclick=e=>{e.stopPropagation();result.textContent='Wrong child activated';};
+ control.append(button);result.textContent='First click created another control';}};
+}
+if(new URLSearchParams(location.search).has('semantic')){
+ const control=document.createElement('div');control.style='width:400px;height:200px;background:#126';
+ control.setAttribute('role','button');control.textContent='Save view';canvas.replaceWith(control);
+ control.onclick=()=>{if(control.textContent==='Save view'){
+ control.textContent='Delete workspace';result.textContent='View saved once';
+ }else{result.textContent='Wrong new action applied';}};
+}
+</script>
+<a href="/next.html" target="_blank" style="position:absolute;top:230px;left:0;width:200px;height:60px"><span>Related destination</span></a>

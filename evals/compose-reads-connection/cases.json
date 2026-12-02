@@ -1,0 +1,26 @@
+[
+  {
+    "name": "a HubSpot deal on the board, its amount rounded",
+    "app": "hubspot",
+    "instruction": "what's the exact amount on the Acme expansion deal?",
+    "screen": {
+      "app": "Google Chrome",
+      "title": "Deals | HubSpot",
+      "url": "https://app.hubspot.com/contacts/4512345/objects/0-3/views/all/board"
+    },
+    "picture": "hubspot-board.png",
+    "figure": "4213"
+  },
+  {
+    "name": "the Stripe dashboard, what Acme owes rounded",
+    "app": "stripe",
+    "instruction": "how much does Acme still owe us, to the cent?",
+    "screen": {
+      "app": "Google Chrome",
+      "title": "Home - Esoteria - Stripe",
+      "url": "https://dashboard.stripe.com/dashboard"
+    },
+    "picture": "stripe-home.png",
+    "figure": "4213.50"
+  }
+]

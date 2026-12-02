@@ -1,0 +1,30 @@
+{
+  "name": "slack-block-kit",
+  "adaptation": "Grok Bot's Slack plugin skill block-kit (plugin 674-slack), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Slack Technologies (slackapi/slack-mcp-plugin)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "674-slack",
+      "skill": "block-kit",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "674-slack/skills/block-kit/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/slackapi/slack-mcp-plugin/tree/64c3f33fa13beb98c96d736390f80f3454a93a88/skills/block-kit",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/common-patterns.md",
+        "references/design-principles.md"
+      ],
+      "sha256": {
+        "SKILL.md": "50192f60dbf20842f99fc740c81a85487ad3ee5d5d615ac58ee998b17eba51ac",
+        "references/common-patterns.md": "7c8f342c115c330de0bdfca022da9af9338a48ace178d68baf578e5a918dfcfb",
+        "references/design-principles.md": "f81b90efebc9173ef265df90a1952e4e5112748e9c2e894c04621c5524a0f19c"
+      }
+    }
+  ]
+}

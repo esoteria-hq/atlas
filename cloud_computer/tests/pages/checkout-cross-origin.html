@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Hosted card checkout</title></head>
+<body>
+  <h1>Pay for your event ticket</h1>
+  <iframe id="card" title="Card"></iframe>
+  <button type="button" id="pay">Pay $20.00</button>
+  <p id="paid">Not paid</p>
+  <script>
+    // The card frame from another origin, as a payment provider's frame is.
+    document.getElementById("card").src = `http://localhost:${location.port}/card-frame.html`;
+    document.getElementById("pay").onclick = () => {
+      document.getElementById("paid").textContent = "Paid";
+    };
+  </script>
+</body>
+</html>

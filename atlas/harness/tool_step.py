@@ -1,0 +1,90 @@
+"""One tool call of a run's step: its step recorded once, the guard asked before and after, the
+tool run as its own task (`tool_call.run_call`) with its waits on busy providers reported, and its
+result saved right after it ran (`tool_results.save_result`), then reported."""
+
+import time
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
+from dataclasses import replace
+from typing import TYPE_CHECKING
+
+from atlas.harness.events import ToolComplete, ToolWaiting
+from atlas.harness.loop_guards import STALLED
+from atlas.harness.tool_call import run_call
+from atlas.harness.tool_results import save_result
+from atlas.source_refs import merged_sources
+from atlas.store import tasks
+from atlas.store.sessions import ToolCall, active_messages
+from atlas.tools.registry import ToolOutcome, concrete_call
+
+if TYPE_CHECKING:
+    from atlas.harness.loop import RunContext
+
+
+async def run_tool(
+    run: "RunContext", call: ToolCall, offered: frozenset[str]
+) -> AsyncGenerator[ToolWaiting | ToolComplete]:
+    """Run one call, reporting its step's waits on busy providers as they start and end; save
+    its result, then report it. Calls run together (`tool_batches.together`) each save their
+    own result as they finish."""
+    task = run.tool_context.task
+    name, arguments = concrete_call(call.name, call.arguments)
+    if task and not tasks.start_step(run.connection, task, call.call_id, name, arguments):
+        previous = run.connection.execute(
+            "SELECT status,output FROM task_steps WHERE task_id=? AND call_id=?",
+            (task.id, call.call_id),
+        ).fetchone()
+        recorded = previous[1] if previous and previous[0] == "completed" else None
+        outcome = ToolOutcome(
+            recorded or '{"error":"This step already ran or its execution owner changed."}',
+            False,
+            "Step not repeated; retained recorded outcome." if recorded else "Step not repeated.",
+        )
+        save_result(run, call, outcome)
+        yield ToolComplete(call.call_id, name, False, outcome.summary, at=run.now())
+        return
+    if refusal := run.guard.before(name, arguments):
+        save_result(run, call, ToolOutcome(refusal.output, False, refusal.summary))
+        if task and refusal.pause:
+            tasks.stall(run.connection, task, STALLED.format(tool=name))
+        yield ToolComplete(call.call_id, name, False, refusal.summary, at=run.now())
+        return
+    if run.tool_answers is not None:
+        answered = run.tool_answers(name, arguments)
+        if answered.recorded_output is not None:
+            run.recorded_tool_outputs[call.call_id] = answered.recorded_output
+        save_result(run, call, answered)
+        yield ToolComplete(
+            call.call_id, name, answered.ok, answered.summary, answered.ends_run, at=run.now()
+        )
+        return
+    context = replace(
+        run.tool_context,
+        tool_call_id=call.call_id,
+        offered=offered,
+        evidence_sources=merged_sources(
+            [message.source_refs for message in active_messages(run.connection, run.session_id)]
+        )
+        if name in {"WriteFile", "EditFile"}
+        else (),
+    )
+    waited, started = False, time.time()  # noqa: TID251 - measures how long a real call took
+    async with aclosing(run_call(call.name, call.arguments, context, offered=offered)) as told:
+        async for event in told:
+            if isinstance(event, ToolWaiting):
+                waited = waited or event.wait is not None
+                yield event
+                continue
+            if task:
+                tasks.resource_wait(run.connection, run.session_id, False)
+            said = run.guard.after(name, arguments, event.output, ok=event.ok, waited=waited)
+            save_result(run, call, event, note=said, started_at=started)
+            yield ToolComplete(
+                call.call_id,
+                name,
+                event.ok,
+                event.summary,
+                event.ends_run,
+                at=run.now(),
+                parks=event.parks,
+            )

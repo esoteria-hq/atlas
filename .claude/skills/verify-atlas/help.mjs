@@ -1,0 +1,104 @@
+// What `atlas-verify.mjs help` prints: every command and flag of verify-atlas's driver.
+import { FAULT_NAMES } from "./faults.mjs";
+
+export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command but up acts on the latest run)
+
+  up [--no-build] [--onboarding] [--fixture productivity|stackless|first-discovery|hosted-mcp|four-apis|nine-apis|own-key|live-productivity|live-first-look|live-crm|live-briefs|live-suggestions|two-macs|switched-off-computer] [--website]   start a throwaway Atlas:
+                                profile, engine, built desktop app; --onboarding opens it on onboarding, as a
+                                computer that hasn't onboarded; --fixture runs the engine on scripted model and
+                                supplier transports (productivity: proactive cards; stackless: Atlas's own
+                                service; first-discovery: mail onboarding without questions; two-macs: a Mail draft
+                                with two stand-in Macs on the device line; switched-off-computer: a cloud computer
+                                switched off behind a stand-in broker, for timing deletes); live-productivity
+                                live-crm (a call's Deal update over a synthetic HubSpot and calendar)
+                                live-briefs (a daily meeting's briefs over a synthetic Google, its clock moved
+                                by \`fixture before <day> <minutes>\`) and live-suggestions (one corpus user's
+                                day on a synthetic Google: features/suggestions.md)
+                                use the real billed model with synthetic providers.
+                                --website builds the website and drives it in a clean headless Chrome
+                                instead of the desktop, behind the real gateway with a fake Google sign-in and a
+                                fake Stripe; --plan free|none|guest|ending|invited is the user's Plan there (free: no
+                                end; none: Start your Atlas, paid on the fake Stripe; guest: a Free plan given at
+                                sign-in; ending: free for two minutes; invited: no Plan, with two other users'
+                                invite links, their codes in gateway/invites.json)
+  up --cloud-binding <private-json>   real model and cloud computer, with a private test broker socket
+  up --as-rep                   the app as a rep's install shows it: developer mode off (no Task details or
+                                costs); not with --website
+  up --real-helper              the voice keys as this Mac has them: the built helper
+                                (desktop/native/mac/.build/debug/atlas-helper), or the key-trouble line when
+                                none is built; without it a stand-in helper arms the keys (key-helper.mjs)
+  up --keep <name>              a profile that outlives its runs, for real accounts: .verify/kept/<name>/home,
+                                engine on 127.0.0.1:8700 (the accounts' registered development return
+                                address); sign each account in once by hand, later runs reuse it
+  up --installed <profile>      the app on a profile scripts/install.sh made (its ATLAS_HOME), against the
+                                engine its service runs; starts no engine, and down keeps the profile
+  up --first-launch             the app on a profile never set up and no engine: Welcome, and On this Mac
+                                runs scripts/install.sh into the run's profile (ATLAS_INSTALL_FROM names
+                                the code's folder); down uninstalls what it set up. Only in a throwaway
+                                place: a container with systemd, or a Mac with no Atlas installed
+  doctor                      is this run worth driving? exits 1 with the failed checks
+  title                         the main window's title and address
+  click <role> <name> [--exact] [--right]   --right right-clicks (a chat row's menu in the rail)
+  disclose <words> [--in <role>:<name>]   open a disclosure (<details>) by its summary's exact words
+  click-undo <role> <name> [--exact] [--undo <name>]   click, then its exact Undo in one attachment
+  fill <role> <name> <value> [--exact] [--label]  --label uses the associated input label
+  select <role> <name> <option label> [--exact]   choose a native select option by visible label
+  press <key>                   a key on the main window (Playwright names: Enter, Escape, Meta+k)
+  screen-input click <x> <y> --public-screen   click the live cloud canvas at fractions 0..1
+  screen-input press <key> | type <public-text> --public-screen   credential-free demonstrations only
+  wait <role> <name> [--exact] [--gone | --enabled] [--timeout <ms>]
+  see <text> [--exact] [--gone] [--timeout <ms>]   wait for words on the page (toasts, empty states)
+  text <role> <name> [--exact]  the element's visible text
+  count <role> <name> [--exact] how many elements match
+  snapshot <path>               the main window's accessibility tree -> evidence/<path>.aria.txt
+  screenshot <path> [<role> <name>]   the main window -> evidence/<path>.png, scrolled to that element
+  record start <path> | stop    a video of the main window -> evidence/<path>.gif and .mp4 (needs ffmpeg);
+                                for what pictures can't show: an animation, a timing, a flow
+  publish <evidence file>...    upload a run's pictures and videos into this repo (refs/evidence/) and
+                                print the markdown for the PR's Before and after; any run. Where
+                                GitHub's API is refused (a cloud session), or with --upload, through
+                                a branch evidence-upload/<name> that CI moves under refs/evidence/
+  rpc <method> [<params-json>]  one JSON-RPC call on the engine's /ws, as the desktop makes it
+  say <words> [--over-app <name>]   a finished Compose press over Atlas, or capture of this exact front app
+                                  with --over-app (no key, no microphone); prints what the words did
+  say-undo <words> [--undo <name>]   say, then its exact Undo in the same page attachment
+  menu <item id>                chooses the app menu's item by id as a click would (help-send-logs);
+                                the menu bar is out of CDP's reach. Verify runs only
+  capsule show <state>          the capsule window shows a plain view (listening, listening-bead, working,
+                                answer, notice, hidden) as a press would; prints its state. Verify runs only
+  capsule state                 the capsule window's bounds, opacity, view, work area and press timings
+  capsule screenshot <f>/<s>    the capsule's own page over CDP, transparent background, into evidence/
+  capsule pressing on|off       tells Atlas's window the Compose key is down or up, as a press over it does
+  upload <label> <path>         choose a file through its accessible native input
+  fixture evidence [<path>]     a fixture run's scripted model calls and supplier requests -> evidence/<path>.json
+  fixture settle                a fixture run waits until no task is ready or running
+  fixture connect | <scenario> [<json>]   named fixture sign-ins and scripted scenarios; in the
+                                productivity fixture, clock '{"minutes": 31}' runs the engine's clock that
+                                far ahead ('{"minutes": 0}' puts it back)
+  fixture computer sleep | idle | state   the productivity fixture's cloud computer, behind the real
+                                machine broker: sleep puts it to sleep now (root's sleep, which the engine
+                                hears at once), idle runs the broker's idle sleep, state prints the broker's
+                                record, the machine and what the engine last told each chat; hold-stops holds its
+                                answer to a run's Stop until release-stops
+  fault ${FAULT_NAMES}
+                                make a throwaway run misbehave on purpose (features/README.md, Fault
+                                switches); never a kept profile or a website run
+  reload                        reload the main window, so it reads again what was seeded under it
+  restart engine|app            stop the engine (same port) or the app (new DevTools port) and start it
+                                again on the same profile; not for --website, --keep or --cloud-binding
+  go <path>                     a website run's browser to that path at the website (/plan, /#billing)
+  seed                          the sample world: seed-contacts.csv through rolodex.upload_csv (as a drop on
+                                Connectors makes it), its people and companies as Rolodex pages
+                                (seed-rolodex.py), seed-world.py's cards, then reload
+  explore [--time-limit 10m]    Bombadil clicks, types and reloads through the main window at random,
+                                checking explore/atlas.ts's rules at every step; a scripted fixture run on
+                                Linux only (infra/verify-linux/verify explore); exits 2 when a rule broke
+  down [--forget]               stop the run's processes and delete its profile (a kept profile stays
+                                unless --forget); evidence stays
+
+  --viewport <width>x<height>    emulate a renderer viewport for this command (e.g. 900x760)
+  --in <role>:<name>            look only inside that element, matched exactly (e.g. --in navigation:Atlas,
+                                the rail), when a name appears twice on the page
+  --nth <n>                     the nth action match (0 first), when two elements share a name and a place
+  --undo <name>                 exact Undo button name for click-undo/say-undo (default: Undo); --in and
+                                --nth apply to the action, while Undo must be unique on the page`;

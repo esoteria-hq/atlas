@@ -1,0 +1,28 @@
+{
+  "name": "clickup-daily-standup",
+  "adaptation": "Grok Bot's ClickUp plugin skill daily-standup (plugin 5069-clickup), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (ClickUp (clickup/clickup-plugin)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "5069-clickup",
+      "skill": "daily-standup",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "5069-clickup/skills/daily-standup/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/clickup/clickup-plugin/tree/1f40631e03a8d3b393ad67a39eaae599fe9669c9/skills/daily-standup",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/standup-formats.md"
+      ],
+      "sha256": {
+        "SKILL.md": "343679de0c9c490b71abcc42eb7bfdedc892a802a1cbaeb04047772464143bf4",
+        "references/standup-formats.md": "1a3444cb6e0712d8cc610576885235bfcf18367454a9933f8aa9589ffecf2c65"
+      }
+    }
+  ]
+}

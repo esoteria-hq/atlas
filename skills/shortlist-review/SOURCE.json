@@ -1,0 +1,28 @@
+{
+  "name": "shortlist-review",
+  "adaptation": "Grok Bot's marketplace template Talent Discovery (sherlock), skill 'Shortlist review', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Tommy Hansen, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "sherlock",
+      "share_id": "vIX2YW6rr6nQnf8-Rhyzc",
+      "creator": "Tommy Hansen",
+      "skill": "Shortlist review",
+      "category": "Recruiting & People",
+      "appearances": [
+        "sherlock"
+      ],
+      "path": ".scratch/template-skills/capture/templates/sherlock.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "06f7018d80b4a6e696b5584a5045c6c10a5e95f17295d23887de69ac2c338e9f"
+      }
+    }
+  ]
+}

@@ -1,0 +1,238 @@
+"""Auto Review's gate decides from what the run's reviewer answers, read through the reviewer port
+with a scripted reviewer and an in-memory database: an ALLOW lets the call go, naming the user's
+rule it applied; a block goes back to Atlas with its reason; a failed review makes the Auto Review
+card. No reviewer in a run is a review that fails, wherever the gate asks: the call waits on the
+user's card, never runs unchecked."""
+
+import asyncio
+import json
+import sqlite3
+import uuid
+from datetime import UTC, datetime
+
+import pytest
+
+from atlas.memory.store import MemoryStore
+from atlas.store import sessions, tasks
+from atlas.store.approvals import Card, create_card, find_card
+from atlas.store.auto_review_rules import add_rule
+from atlas.store.requested_actions import Allowed
+from atlas.store.reviewed_calls import LetGo
+from atlas.tools import auto_review_gate
+from atlas.tools.action_decision import edits, sends
+from atlas.tools.action_decision.decision import Refused, WaitsOnCard
+from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD, REVIEW_FAILED, DispatchedCall
+from atlas.tools.registry import JsonObject, ToolContext
+from atlas.tools.tool_context import AutoReviewer
+from tests.fakes.scripted_reviewer import ScriptedReviewer, allow, block, fail, on, paused
+
+NOW = 1791532800.0
+ROUTINE = {"action": "create", "name": "Acme pricing watch", "prompt": "Check Acme's pricing"}
+ROUTINE_EFFECT = "saves, changes, resumes or runs a routine"
+EMAIL = {"to": ["sam@acme.com"], "subject": "Pilot", "body": "Shall we start Monday?"}
+
+
+@pytest.fixture
+def database(database_in_memory: sqlite3.Connection) -> sqlite3.Connection:
+    return database_in_memory
+
+
+def _context(
+    database: sqlite3.Connection,
+    reviewer: AutoReviewer | None,
+    *,
+    dispatched: DispatchedCall | None = None,
+) -> ToolContext:
+    """A call in the user's chat turn on Auto-review, with `reviewer` as the run's."""
+    session = uuid.uuid4().hex
+    sessions.create_session(database, session, source="chat", model="gpt-6-luna", now=NOW)
+    message = sessions.add_message(database, session, sessions.Message("user", "Go"), now=NOW)
+    task = tasks.begin(
+        database,
+        session_id=session,
+        message_id=message,
+        instruction="Go",
+        trigger="chat",
+        toolset="chat",
+        owner="runner",
+        now=NOW,
+    )
+
+    async def authorize(_name: str, _arguments: JsonObject, _context: ToolContext) -> None:
+        return None
+
+    return ToolContext(
+        session_id=session,
+        memory=MemoryStore(),
+        database=database,
+        trigger="chat",
+        clock=lambda: datetime.fromtimestamp(NOW, UTC),
+        tool_call_id="call-1",
+        task=task,
+        authorize=authorize,
+        authority_guard=lambda: None,
+        permission_level="auto_review",
+        auto_review=reviewer,
+        dispatched=dispatched,
+    )
+
+
+def _email_card(context: ToolContext) -> Card:
+    return create_card(
+        context.database,
+        session_id=context.session_id,
+        tool_call_id=context.tool_call_id,
+        connection_id=None,
+        account="maya@northwind.io",
+        kind="email.send",
+        payload=EMAIL,
+        summary="Email Sam",
+        now=NOW,
+    )
+
+
+def _auto_review_card(output: str, database: sqlite3.Connection) -> Card:
+    card = find_card(database, json.loads(output)["approval_id"])
+    assert card is not None
+    assert card.kind == AUTO_REVIEW_CARD
+    return card
+
+
+def test_an_allow_lets_the_call_go_and_names_the_users_rule_it_applied(
+    database: sqlite3.Connection,
+) -> None:
+    rule = add_rule(
+        database, "Let Atlas set up its own work", "allow_automatically", "settings", now=NOW
+    )
+    reviewer = ScriptedReviewer((on(allow(rule.text), tool="UpdateRoutine"),))
+    context = _context(database, reviewer)
+
+    let_go = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
+
+    assert let_go == LetGo("rule", rule.text)
+    [asked] = reviewer.asked
+    assert (asked.tool, asked.arguments, asked.effect) == ("UpdateRoutine", ROUTINE, ROUTINE_EFFECT)
+
+
+def test_each_call_is_answered_by_the_rule_naming_its_arguments(
+    database: sqlite3.Connection,
+) -> None:
+    reviewer = ScriptedReviewer(
+        (on(block("This starts work the user never asked for."), arguments={"name": "Spam"}),)
+    )
+    context = _context(database, reviewer)
+
+    allowed = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
+    blocked = asyncio.run(
+        auto_review_gate.as_it_runs("UpdateRoutine", {**ROUTINE, "name": "Spam"}, context)
+    )
+
+    assert allowed == LetGo("auto_review")
+    assert isinstance(blocked, Refused)
+    said = json.loads(blocked.output)
+    assert said["category"] == "auto_review_blocked"
+    assert said["error"].startswith("This starts work the user never asked for.")
+    # A block raises no card: only Atlas's retry asking for approval does.
+    assert _blocks(database, context) == [(False, None)]
+
+
+def test_a_block_by_the_users_ask_first_rule_makes_its_card_at_once(
+    database: sqlite3.Connection,
+) -> None:
+    rule = add_rule(
+        database,
+        "Ask me first before you create or save any new routine",
+        "ask_first",
+        "settings",
+        now=NOW,
+    )
+    context = _context(database, ScriptedReviewer(otherwise=paused(rule.text)))
+
+    waits = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
+
+    # The rule says to ask, so no model's choice stands between the block and the user's card.
+    assert isinstance(waits, WaitsOnCard)
+    card = _auto_review_card(waits.output, database)
+    assert (card.payload["tool"], card.payload["arguments"]) == ("UpdateRoutine", ROUTINE)
+    assert card.payload["review_failed"] is False
+    assert "end your turn now" in json.loads(waits.output)["next"]
+
+
+def test_a_failed_review_makes_the_auto_review_card(database: sqlite3.Connection) -> None:
+    context = _context(database, ScriptedReviewer(otherwise=fail()))
+
+    waits = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
+
+    assert isinstance(waits, WaitsOnCard)
+    card = _auto_review_card(waits.output, database)
+    assert card.payload["tool"] == "UpdateRoutine"
+    assert card.payload["review_failed"] is True
+    assert card.payload["reason"] == REVIEW_FAILED
+
+
+def test_no_reviewer_in_a_run_is_a_failed_review_never_an_unchecked_call(
+    database: sqlite3.Connection,
+) -> None:
+    waits = asyncio.run(
+        auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, _context(database, None))
+    )
+
+    assert isinstance(waits, WaitsOnCard)
+    card = _auto_review_card(waits.output, database)
+    assert card.payload["review_failed"] is True
+    assert card.payload["reason"] == REVIEW_FAILED
+
+
+def test_a_send_the_reviewer_allows_goes_now(database: sqlite3.Connection) -> None:
+    reviewer = ScriptedReviewer((on(allow(), effect="sends"),), otherwise=fail())
+    context = _context(
+        database, reviewer, dispatched=DispatchedCall("SendEmail", EMAIL, asks_approval=False)
+    )
+    card = _email_card(context)
+
+    assert sends.goes_now(card, context) is True
+    assert asyncio.run(auto_review_gate.as_its_card_runs(card, context)) == Allowed("auto_review")
+    [asked] = reviewer.asked
+    assert (asked.tool, asked.account) == ("SendEmail", "maya@northwind.io")
+
+
+@pytest.mark.parametrize("reviewer", [None, ScriptedReviewer(otherwise=fail())])
+def test_with_no_reviewer_a_send_waits_on_its_own_card_as_a_failed_review_leaves_it(
+    database: sqlite3.Connection, reviewer: ScriptedReviewer | None
+) -> None:
+    context = _context(
+        database, reviewer, dispatched=DispatchedCall("SendEmail", EMAIL, asks_approval=False)
+    )
+    card = _email_card(context)
+
+    assert sends.goes_now(card, context) is True
+    waits = asyncio.run(auto_review_gate.as_its_card_runs(card, context))
+
+    assert isinstance(waits, WaitsOnCard)
+    said = json.loads(waits.output)
+    # The draft card itself waits for the user, with the failed review's reason beside it.
+    assert said["approval_id"] == card.id
+    assert said["message"].startswith(REVIEW_FAILED)
+    held = find_card(database, card.id)
+    assert held is not None and held.status == "pending"
+    assert _blocks(database, context) == [(True, card.id)]
+
+
+@pytest.mark.parametrize("reviewer", [None, ScriptedReviewer()])
+def test_an_app_change_on_auto_review_goes_to_its_review_whether_or_not_a_reviewer_is_there(
+    database: sqlite3.Connection, reviewer: ScriptedReviewer | None
+) -> None:
+    context = _context(database, reviewer)
+    change: JsonObject = {"tool": "RunAppAction", "arguments": {}, "context": {}}
+
+    assert edits.waits("tool.action", change, context) is False
+
+
+def _blocks(database: sqlite3.Connection, context: ToolContext) -> list[tuple[bool, str | None]]:
+    """Each block kept for the context's task: whether its review failed, and the card it holds."""
+    assert context.task is not None
+    rows = database.execute(
+        "SELECT review_failed, card_id FROM auto_review_blocks WHERE task_id = ?",
+        (context.task.id,),
+    ).fetchall()
+    return [(bool(failed), card) for failed, card in rows]

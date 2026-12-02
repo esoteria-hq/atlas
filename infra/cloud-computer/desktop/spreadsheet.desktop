@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Sheets
+Exec=/opt/cloud-computer/current/.venv/bin/cloud-computer launch spreadsheet
+Icon=/opt/cloud-computer/infra/desktop/icons/spreadsheet.png

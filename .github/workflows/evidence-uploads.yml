@@ -1,0 +1,30 @@
+# A cloud session's PR pictures arrive on a branch `evidence-upload/<name>` (`verify-atlas publish`
+# where GitHub's API is refused); this moves each under refs/evidence/<name> at the same commit, so
+# every link still shows, and deletes the branch, so a plain `git fetch` stops downloading it
+# (scripts/move_evidence_uploads.py, which leaves anything but a run's pictures as it is;
+# docs/adr/2026-11-19-a-cloud-session-uploads-pr-pictures-through-a-transient-branch.md).
+# A push to the upload branch can't start it: a push runs the workflows in the pushed commit, and
+# an upload holds pictures alone. A schedule and a dispatch run main's. A PR whose description
+# links an upload moves it sooner (pr-evidence.yml, `move-uploads`).
+name: evidence-uploads
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  move:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    # One mover at a time, with pr-evidence.yml's, so two never race for one upload.
+    concurrency:
+      group: evidence-uploads
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+      - run: uv run --frozen --only-group pr-checks python scripts/move_evidence_uploads.py

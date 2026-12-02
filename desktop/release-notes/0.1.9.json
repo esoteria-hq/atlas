@@ -1,0 +1,29 @@
+{
+  "new": [
+    {
+      "name": "Invite friends to Atlas",
+      "sentence": "Share your invite link or QR code from Settings; guests get a free week, you get 3 more days each."
+    },
+    {
+      "name": "Your own AI key",
+      "sentence": "In Settings › Model you can run Atlas on your own AI key, on a cheaper plan."
+    },
+    {
+      "name": "Routines watch the web",
+      "sentence": "Ask for a routine that watches the web for a topic, and Atlas tells you when there is news."
+    },
+    {
+      "name": "Google Docs comments",
+      "sentence": "A comment on a shared Google Doc, such as a request to approve, now reaches Atlas and you."
+    },
+    {
+      "name": "Learns from your cards",
+      "sentence": "Atlas brings fewer cards of the kinds you don't use, and you can change what it learned in Settings."
+    }
+  ],
+  "fixed": [
+    "Atlas keeps reading your Gmail and Calendar, instead of going quiet for hours or days when Google stalls.",
+    "With the app open, Atlas no longer slows down or stops reading your mail and calendar on a busy account."
+  ],
+  "more_fixes": 47
+}

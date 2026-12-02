@@ -1,0 +1,283 @@
+"""WS /device: a Device's line, over which the engine asks that computer to read or do something
+there (docs/adr/2026-10-10-the-server-asks-the-reps-mac-over-a-line-the-mac-opens.md).
+
+The Device's first frame is its hello; the engine answers it, each change of what is switched on
+(the Mac route's switch included) and each move of its clock to another zone, with ready. From
+then on the engine sends asks and the Device answers or refuses each. An answer is checked against
+its own ask's method: one that doesn't fit fails that ask alone. Each hello, `active` and switch
+that changed what is on there or which folders of Files are open (any switch from an Atlas that
+doesn't say which are), once answered, and the line closing are told to whoever listens (the
+source bootstraps); a move of its clock or of the Mac route's switch is not. A Mac's word that a
+coding job there ended is handed on (`api.mac_coding_jobs`) and answered with `coding_job_heard`,
+so the Mac stops telling it (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+"""
+
+import asyncio
+import itertools
+import json
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, cast
+
+from fastapi import FastAPI, WebSocket
+from pydantic import TypeAdapter, ValidationError
+from starlette.websockets import WebSocketState
+
+from atlas.api.auth import accept_with_bearer
+from atlas.api.contracts.device import (
+    DeviceActive,
+    DeviceAsk,
+    DeviceCodingJobEnded,
+    DeviceCodingJobHeard,
+    DeviceConnectors,
+    DeviceFrame,
+    DeviceHello,
+    DeviceMacRoute,
+    DeviceReady,
+    DeviceRefusal,
+    DeviceTimezone,
+)
+from atlas.api.contracts.mac_coding_jobs import CodingJobOnTheMac
+from atlas.api.contracts.registry import DEVICE_METHODS
+from atlas.bearer import named_device
+from atlas.devices.devices import (
+    Devices,
+    JsonObject,
+    LineLost,
+    LineSaid,
+    OnTheLine,
+    Refused,
+)
+
+logger = logging.getLogger(__name__)
+
+_frames: TypeAdapter[DeviceFrame] = TypeAdapter(DeviceFrame)
+# A frame that isn't one of the line's: the socket closes with "unsupported data".
+_BAD_FRAME = 1003
+# How the gateway ends a Device's line once it is signed out (atlas/gateway/relay.py).
+_SIGNED_OUT = 1008
+
+
+class _BadFrame(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class _Answer:
+    """An answer frame whose result is still to be checked against its ask's method."""
+
+    id: str
+    result: JsonObject
+
+
+# Told what each Device's line says once the engine has answered it: the Device as it is now,
+# what it said, and what was switched on there before.
+type Heard = Callable[[OnTheLine, LineSaid, frozenset[str]], None]
+# Told each coding job's end a Device says, as it says it.
+type CodingEnded = Callable[[OnTheLine, CodingJobOnTheMac], None]
+
+
+def add_device_routes(
+    app: FastAPI,
+    devices: Devices,
+    heard: Heard | None = None,
+    coding_ended: CodingEnded | None = None,
+) -> None:
+    """WS /device. `heard` is told each hello, switch and `active` once it is answered, and each
+    line closing; `coding_ended`, each coding job's end a Device tells."""
+
+    @app.websocket("/device")
+    async def device_line(socket: WebSocket) -> None:
+        await accept_with_bearer(socket)
+        line = _SocketLine(socket)
+        try:
+            await _serve(
+                line,
+                devices,
+                heard or _nobody,
+                coding_ended or _no_coding,
+                named_device(socket.headers, "desktop"),
+            )
+        except _Gone:
+            pass
+        except _BadFrame:
+            await _close(socket, _BAD_FRAME)
+        finally:
+            line.lost()
+
+
+async def _serve(
+    line: "_SocketLine",
+    devices: Devices,
+    heard: Heard,
+    coding_ended: CodingEnded,
+    signed_in_as: str | None,
+) -> None:
+    hello = await line.receive()
+    if not isinstance(hello, DeviceHello):
+        raise _BadFrame
+    device = devices.attach(
+        hello.device_id,
+        name=hello.name,
+        platform=hello.platform,
+        connectors=hello.connectors,
+        line=line,
+        files_open=hello.files_open,
+    )
+    devices.signed_in(device, signed_in_as)
+    devices.route_switched(device, hello.mac_route)
+    if hello.timezone:
+        devices.zoned(device, hello.timezone)
+    try:
+        await line.send(DeviceReady())
+        heard(device, "hello", frozenset())
+        while True:
+            frame = await line.receive()
+            before, open_before = device.connectors, device.files_open
+            _take(frame, line, devices, device)
+            if isinstance(frame, DeviceConnectors):
+                await line.send(DeviceReady())
+                same = before == device.connectors and open_before == device.files_open
+                if not same or device.files_open is None:
+                    heard(device, "connectors", before)
+            elif isinstance(frame, DeviceTimezone | DeviceMacRoute):
+                await line.send(DeviceReady())
+            elif isinstance(frame, DeviceActive):
+                heard(device, "active", before)
+            elif isinstance(frame, DeviceCodingJobEnded):
+                coding_ended(device, frame.job)
+                await line.send(DeviceCodingJobHeard(job_id=frame.job.job_id))
+    except _Gone as gone:
+        if gone.code == _SIGNED_OUT:
+            devices.signed_out(device)
+    finally:
+        devices.detach(device)
+        heard(device, "gone", device.connectors)
+
+
+def _nobody(device: OnTheLine, said: LineSaid, before: frozenset[str]) -> None:
+    pass
+
+
+def _no_coding(device: OnTheLine, said: CodingJobOnTheMac) -> None:
+    pass
+
+
+def _take(
+    frame: "DeviceFrame | _Answer", line: "_SocketLine", devices: Devices, device: OnTheLine
+) -> None:
+    if isinstance(frame, DeviceConnectors):
+        devices.switched(device, frame.connectors, frame.files_open)
+    elif isinstance(frame, DeviceTimezone):
+        devices.zoned(device, frame.timezone)
+    elif isinstance(frame, DeviceMacRoute):
+        devices.route_switched(device, frame.on)
+    elif isinstance(frame, DeviceActive):
+        devices.active(device)
+    elif isinstance(frame, DeviceCodingJobEnded):
+        pass
+    elif isinstance(frame, _Answer | DeviceRefusal):
+        line.settle(frame)
+    else:
+        raise _BadFrame
+
+
+class _Gone(Exception):
+    """The Device closed the line, with `code`."""
+
+    def __init__(self, code: int) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+class _SocketLine:
+    """The engine's end of one Device's line: asks out, answers matched back by id."""
+
+    def __init__(self, socket: WebSocket) -> None:
+        self._socket = socket
+        self._ids = itertools.count(1)
+        self._waiting: dict[str, tuple[str, asyncio.Future[JsonObject]]] = {}
+        self._closed = False
+
+    async def ask(self, method: str, params: JsonObject) -> JsonObject:
+        contract = DEVICE_METHODS[method]
+        ask_id = str(next(self._ids))
+        frame = DeviceAsk.model_validate(
+            {"id": ask_id, "method": method, "params": contract.params.model_validate(params)}
+        )
+        if self._closed:
+            raise LineLost(reached=False)
+        answered: asyncio.Future[JsonObject] = asyncio.get_running_loop().create_future()
+        self._waiting[ask_id] = (method, answered)
+        try:
+            await self.send(frame)
+            return await answered
+        finally:
+            self._waiting.pop(ask_id, None)
+
+    def settle(self, frame: _Answer | DeviceRefusal) -> None:
+        waiting = self._waiting.get(frame.id)
+        if waiting is None or waiting[1].done():
+            logger.warning("a Device answered an ask nobody is waiting on")
+            return
+        method, answered = waiting
+        if isinstance(frame, DeviceRefusal):
+            answered.set_exception(Refused(frame.code, frame.message))
+            return
+        try:
+            result = DEVICE_METHODS[method].result.model_validate(frame.result)
+        except ValidationError:
+            logger.warning("a Device's answer to %s didn't fit its contract", method)
+            answered.set_exception(Refused("failed", "The Mac's answer didn't make sense."))
+            return
+        answered.set_result(result.model_dump())
+
+    def lost(self) -> None:
+        self._closed = True
+        for _, answered in self._waiting.values():
+            if not answered.done():
+                answered.set_exception(LineLost())
+
+    async def send(self, frame: DeviceAsk | DeviceReady | DeviceCodingJobHeard) -> None:
+        try:
+            await self._socket.send_text(frame.model_dump_json())
+        except (RuntimeError, OSError) as error:
+            # The socket buffers a frame and then drains it, so one that failed may have gone out.
+            raise LineLost from error
+
+    async def receive(self) -> DeviceFrame | _Answer:
+        message = await self._socket.receive()
+        if message["type"] == "websocket.disconnect":
+            raise _Gone(int(message.get("code", 1000)))
+        text = message.get("text")
+        if text is None:
+            raise _BadFrame
+        try:
+            raw: object = json.loads(text)
+        except json.JSONDecodeError as error:
+            raise _BadFrame from error
+        answer = _answer(raw)
+        if answer is not None:
+            return answer
+        try:
+            return _frames.validate_python(raw)
+        except ValidationError as error:
+            raise _BadFrame from error
+
+
+def _answer(raw: object) -> _Answer | None:
+    """An answer frame (`DeviceAnswer`'s shape) with its result unchecked; None for any other."""
+    if not isinstance(raw, dict):
+        return None
+    frame = cast(dict[str, Any], raw)
+    if frame.get("type") != "answer" or set(frame) != {"type", "id", "result"}:
+        return None
+    if not isinstance(frame["id"], str) or not isinstance(frame["result"], dict):
+        return None
+    return _Answer(frame["id"], cast(JsonObject, frame["result"]))
+
+
+async def _close(socket: WebSocket, code: int) -> None:
+    if WebSocketState.DISCONNECTED not in (socket.client_state, socket.application_state):
+        await socket.close(code)

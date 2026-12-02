@@ -1,0 +1,81 @@
+"""Settings › What Atlas brings you: the RPC descriptors that read the page and change each part
+of it. Every change answers the whole page as it now reads; a change Atlas didn't take is refused
+(invalid params) with why in words."""
+
+from atlas.api.contracts.bringing import (
+    BringingCheckParams,
+    BringingCorrectLessonParams,
+    BringingPage,
+    BringingReadParams,
+    BringingRemoveLessonParams,
+    BringingSetLevelParams,
+    BringingSetWritingFirstParams,
+    BringingUndoParams,
+)
+from atlas.api.contracts.registry_types import MethodContract
+
+BRINGING_READ = MethodContract(
+    "bringing.read",
+    BringingReadParams,
+    BringingPage,
+    "The whole page: the level, the hours and the number a day (the user's or the default),"
+    " the standing checks, the Preferences, what Atlas noticed with each line's record, and this"
+    " week's number and changes to what Atlas noticed.",
+)
+BRINGING_SET_LEVEL = MethodContract(
+    "bringing.set_level",
+    BringingSetLevelParams,
+    BringingPage,
+    "Set how much Atlas brings the user: Quiet, Balanced or Eager.",
+)
+BRINGING_SET_WRITING_FIRST = MethodContract(
+    "bringing.set_writing_first",
+    BringingSetWritingFirstParams,
+    BringingPage,
+    "Set the hours Atlas may write to the user first and the most notifications a day, as"
+    " SetWritingFirst saves them; hours that start and end together are refused.",
+)
+BRINGING_ADD_CHECK = MethodContract(
+    "bringing.add_check",
+    BringingCheckParams,
+    BringingPage,
+    "Add a standing check in the user's words, as UpdateStandingChecks adds one.",
+)
+BRINGING_REMOVE_CHECK = MethodContract(
+    "bringing.remove_check",
+    BringingCheckParams,
+    BringingPage,
+    "Take out the standing check saying these words.",
+)
+BRINGING_REMOVE_LESSON = MethodContract(
+    "bringing.remove_lesson",
+    BringingRemoveLessonParams,
+    BringingPage,
+    "Take a line out of what Atlas noticed; the weekly review learns it again only from later"
+    " cards.",
+)
+BRINGING_CORRECT_LESSON = MethodContract(
+    "bringing.correct_lesson",
+    BringingCorrectLessonParams,
+    BringingPage,
+    "Give a line of what Atlas noticed the user's words, read back from the second person it"
+    " was shown in; its record stays.",
+)
+BRINGING_UNDO = MethodContract(
+    "bringing.undo",
+    BringingUndoParams,
+    BringingPage,
+    "Undo one of this week's changes to what Atlas noticed: a line put back where it stood, an"
+    " update's earlier words, an add taken out.",
+)
+
+BRINGING_METHODS = (
+    BRINGING_READ,
+    BRINGING_SET_LEVEL,
+    BRINGING_SET_WRITING_FIRST,
+    BRINGING_ADD_CHECK,
+    BRINGING_REMOVE_CHECK,
+    BRINGING_REMOVE_LESSON,
+    BRINGING_CORRECT_LESSON,
+    BRINGING_UNDO,
+)

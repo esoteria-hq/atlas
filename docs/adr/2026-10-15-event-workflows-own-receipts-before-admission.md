@@ -1,0 +1,3 @@
+# Event workflows own receipts before admission
+
+Atlas freezes matching accepted workflow identities and revisions at receipt, including paused matches, then admits a unique or identical same-goal workflow through the ordinary scheduler; conflicting matches ask a card-owned choice and admit a fresh scoped task after the answer. This avoids combining permissions or unexpectedly reverting stopped/edited work to ambient handling, at the cost of discarding stale revision receipts rather than replaying them under a new definition. Custom callbacks prove only declared fresh evidence under a protected rotating secret and tested workflow; current context and ordinary action authority still determine what Atlas can do.

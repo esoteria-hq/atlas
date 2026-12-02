@@ -1,0 +1,224 @@
+"""Whether the profile runs on the user's own Claude subscription (chosen in Settings › Model,
+`model_keys.subscription`, or by config.yaml's `model: claude-subscription`), where the user's own
+Claude Code is, whether it is signed in to a Claude plan (`check`, as Settings chooses it), a
+run's turn and a call beside it there when the Agent SDK (the engine's `claude` extra) and Claude
+Code are installed, and what Atlas says when they aren't or of the work Claude can't do
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
+
+import importlib.util
+import logging
+import os
+import shutil
+import sqlite3
+from collections.abc import AsyncGenerator, Callable
+from contextlib import aclosing
+from pathlib import Path
+from typing import TYPE_CHECKING, Literal
+
+from pydantic import SecretStr
+
+from atlas.harness import subscription_choice
+from atlas.harness.events import MessageComplete, RunEvent
+from atlas.harness.model_errors import ModelNotSetUp
+from atlas.store import model_keys
+from atlas.store.vault import VaultUnavailable
+
+if TYPE_CHECKING:
+    from atlas.harness.loop import RunContext
+    from atlas.harness.openai_transport import ModelReply, ModelRequest
+
+# What the user reads when work that isn't a chat turn has no key while chats run on Claude.
+NEEDS_A_KEY = subscription_choice.NEEDS_A_KEY["claude"]
+NOT_INSTALLED = (
+    "Atlas can't find Claude Code on this computer. Install Claude Code, run `claude` once to sign"
+    " in with your Claude plan, then send this again."
+)
+# The engine was installed without its `claude` extra, the Agent SDK a turn runs through.
+NO_AGENT_SDK = (
+    "This Atlas was installed without what it needs to run on your Claude plan. In Atlas's folder"
+    " run `uv sync --extra claude`, restart Atlas, then send this again."
+)
+
+# What the sign-in check found of the user's own Claude Code (`check`).
+type SignIn = Literal[
+    "signed-in",
+    "no-agent-sdk",
+    "not-installed",
+    "not-signed-in",
+    "token-refused",
+    "api-account",
+    "unreached",
+]
+# What Settings › Model says when the check finds the subscription can't run the user's chats.
+SIGN_IN_WORDS: dict[SignIn, str] = {
+    "no-agent-sdk": (
+        "This Atlas was installed without what it needs to run on your Claude plan. In Atlas's"
+        " folder run `uv sync --extra claude`, restart Atlas, then try again."
+    ),
+    "not-installed": (
+        "Atlas can't find Claude Code on this computer. Install Claude Code, run `claude` once to"
+        " sign in with your Claude plan, then try again."
+    ),
+    "not-signed-in": (
+        "Claude Code isn't signed in. Run `claude` once on this computer to sign in with your"
+        " Claude plan, then try again. On a server, run `claude setup-token` and paste the token"
+        " it gives below."
+    ),
+    "token-refused": (
+        "Claude didn't take that token. Run `claude setup-token` again and paste the whole token"
+        " it gives."
+    ),
+    "api-account": (
+        "Claude Code here is signed in with an API key, not a Claude plan. Run `claude`, type"
+        " /login and sign in with your Claude plan, then try again."
+    ),
+    "unreached": "Atlas couldn't reach Claude to check. Try again in a moment.",
+}
+
+logger = logging.getLogger(__name__)
+
+# Where Claude Code's installers put `claude` when it isn't on the engine's PATH: the native
+# installer, the old local install, npm's own folder, Homebrew and /usr/local.
+INSTALL_PLACES = (
+    "~/.local/bin/claude",
+    "~/.claude/local/claude",
+    "~/.npm-global/bin/claude",
+    "/opt/homebrew/bin/claude",
+    "/usr/local/bin/claude",
+)
+
+# What the user's Claude Code may see of the engine's environment: what it needs to find the
+# user's login (their home, their Claude Code folder, the token `claude setup-token` gave) and to
+# run. The SDK sets its own CLAUDE_CODE_ENTRYPOINT over the engine's.
+_CLAUDE_SEES = frozenset(
+    {
+        "PATH",
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "SHELL",
+        "TMPDIR",
+        "TERM",
+        "LANG",
+        "CLAUDE_CONFIG_DIR",
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "CLAUDE_CODE_ENTRYPOINT",
+        # Behind a company proxy or certificate, Claude Code reaches Anthropic only through them.
+        "HTTPS_PROXY",
+        "https_proxy",
+        "HTTP_PROXY",
+        "http_proxy",
+        "ALL_PROXY",
+        "all_proxy",
+        "NO_PROXY",
+        "no_proxy",
+        "NODE_EXTRA_CA_CERTS",
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+    }
+)
+_CLAUDE_SEES_ALL_OF = ("LC_", "XDG_")
+# A key that would bill the turn to an account instead of the user's plan: always emptied.
+_NEVER = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+
+
+def chosen(database: sqlite3.Connection | None) -> bool:
+    """Whether the profile's chats run on the user's Claude subscription: chosen in Settings ›
+    Model, the one place the app keeps it, or by config.yaml's `model: claude-subscription`, the
+    way in without the app (`subscription_choice`)."""
+    return subscription_choice.chosen(database) == "claude"
+
+
+def sign_in_token(database: sqlite3.Connection) -> SecretStr | None:
+    """The token from `claude setup-token` the user pasted in Settings › Model; None when there is
+    none or the Vault can't open it, so Claude Code signs in on its own."""
+    try:
+        return model_keys.subscription_token(database)
+    except VaultUnavailable as error:
+        logger.warning("the Claude sign-in token can't be opened: %s", error.cause)
+        return None
+
+
+async def check(token: SecretStr | None) -> SignIn:
+    """Whether the user's own Claude Code can run their chats on a Claude plan, signed in with
+    `token` when one is given: the Agent SDK installed with the engine, Claude Code installed,
+    then one small turn on it (`claude_sign_in`). Atlas never reads Claude Code's login."""
+    if importlib.util.find_spec("claude_agent_sdk") is None:
+        return "no-agent-sdk"
+    claude = users_claude()
+    if claude is None:
+        return "not-installed"
+    # Imported only here: the Agent SDK is an optional extra the server never installs.
+    from atlas.harness.claude_sign_in import signed_in
+
+    return await signed_in(claude, token)
+
+
+async def turns(
+    run: "RunContext", offered: frozenset[str], request: Callable[[], "ModelRequest"]
+) -> AsyncGenerator[RunEvent]:
+    """The chat run's turn on the user's Claude subscription (`claude_turns`), or one
+    MessageComplete saying what keeps it from starting: the Agent SDK not installed with the
+    engine, or the user's own Claude Code not installed."""
+    if importlib.util.find_spec("claude_agent_sdk") is None:
+        yield MessageComplete("error", "", NO_AGENT_SDK, reason="your_key")
+        return
+    claude = users_claude()
+    if claude is None:
+        yield MessageComplete("error", "", NOT_INSTALLED, reason="your_key")
+        return
+    # Imported only here: the Agent SDK is an optional extra the server never installs.
+    from atlas.harness.claude_turns import claude_turns
+
+    async with aclosing(claude_turns(run, offered, request, claude)) as events:
+        async for event in events:
+            yield event
+
+
+def serves(request: "ModelRequest", database: sqlite3.Connection | None) -> bool:
+    """Whether a call beside a run goes to Claude: on the subscription (`chosen(database)`, read
+    at each call), unless it shows a picture or offers tools to call (a run's own call, made in its
+    turn on Claude); a call answering with one tool (Auto Review's) goes."""
+    return chosen(database) and subscription_choice.plan_answers(request)
+
+
+async def once(
+    request: "ModelRequest", body: dict[str, object], database: sqlite3.Connection | None
+) -> "ModelReply":
+    """The call's reply from Claude (`claude_once`), `body` its Responses API call, signed in with
+    the token the user pasted in `database`'s Settings when there is one. Raises ModelNotSetUp,
+    saying what to install, when the Agent SDK or Claude Code isn't installed, and ModelError when
+    Claude doesn't answer."""
+    if importlib.util.find_spec("claude_agent_sdk") is None:
+        raise ModelNotSetUp(NO_AGENT_SDK, cause="the engine's claude extra is not installed")
+    claude = users_claude()
+    if claude is None:
+        raise ModelNotSetUp(NOT_INSTALLED, cause="Claude Code is not installed")
+    from atlas.harness import claude_once
+
+    token = None if database is None else sign_in_token(database)
+    return await claude_once.reply(request, body, claude, token)
+
+
+def users_claude() -> Path | None:
+    """The user's own Claude Code program: `claude` on the engine's PATH, else where its installers
+    put it; None when it isn't installed. Never the copy the Agent SDK bundles, which would run
+    the turn on a Claude Code the user never installed."""
+    if found := shutil.which("claude"):
+        return Path(found)
+    places = (Path(place).expanduser() for place in INSTALL_PLACES)
+    return next((place for place in places if place.is_file() and os.access(place, os.X_OK)), None)
+
+
+def environment(token: SecretStr | None = None) -> dict[str, str]:
+    """What the user's Claude Code is started with over the engine's environment, which the Agent
+    SDK hands it whole (it can't remove a variable): every variable but `_CLAUDE_SEES` emptied,
+    the engine's keys (the models', the apps' sign-ins, the Vault's) among them, and an Anthropic
+    key always; signed in with `token`, from `claude setup-token`, when the user pasted one."""
+    hidden = {
+        name: ""
+        for name in os.environ
+        if name not in _CLAUDE_SEES and not name.startswith(_CLAUDE_SEES_ALL_OF)
+    }
+    signed = {"CLAUDE_CODE_OAUTH_TOKEN": token.get_secret_value()} if token else {}
+    return {**hidden, **dict.fromkeys(_NEVER, ""), **signed}

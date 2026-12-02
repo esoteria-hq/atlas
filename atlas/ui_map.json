@@ -1,0 +1,287 @@
+{
+  "about": "Atlas's desktop app, as desktop/src/renderer/app draws it. Each row's source is the file under desktop/src/renderer/app that shows its label, controls and confirm (tests/skills/test_ui_map.py). A link opens its page or Settings section when written in a chat answer as a markdown link.",
+  "surfaces": [
+    {
+      "id": "sidebar",
+      "title": "The sidebar",
+      "about": "The column on the left of the main window: search, the pages, the chats, What Atlas did, Connectors, Settings and the user's name.",
+      "rows": [
+        {"anchor": "search", "label": "Search or ask", "path": "Sidebar › Search or ask, or ⌘K", "about": "Opens the command menu: go to any page, including Documents, What Atlas did and What Atlas knows, or ask Atlas.", "controls": ["Search or ask"], "source": "shell/Rail.tsx"},
+        {"anchor": "home", "label": "Home", "path": "Sidebar › Home", "about": "The day: what needs the user, what Atlas found and did.", "link": "#atlas/home", "source": "shell/nav.ts"},
+        {"anchor": "needs-you", "label": "Needs you", "path": "Sidebar › Needs you", "about": "Every card waiting on the user's decision.", "link": "#atlas/approvals", "source": "shell/nav.ts"},
+        {"anchor": "make", "label": "Make", "path": "Sidebar › Make", "about": "What Atlas made for the user: pictures, decks, documents, sheets and Canvases, and the box to make more.", "link": "#atlas/make", "source": "work/areas.ts"},
+        {"anchor": "sales", "label": "Sales", "path": "Sidebar › Sales", "about": "Atlas's sales work: what waits on the user, what Atlas sees next, campaigns, and what Atlas did.", "link": "#atlas/sales", "source": "work/areas.ts"},
+        {"anchor": "marketing", "label": "Marketing", "path": "Sidebar › Marketing", "about": "Atlas's marketing work: what waits on the user, what Atlas sees next, and what Atlas did.", "link": "#atlas/marketing", "source": "work/areas.ts"},
+        {"anchor": "finance", "label": "Finance", "path": "Sidebar › Finance", "about": "Atlas's finance work: what waits on the user, what Atlas sees next, the money apps Atlas reads, and what Atlas did.", "link": "#atlas/finance", "source": "work/areas.ts"},
+        {"anchor": "operations", "label": "Operations", "path": "Sidebar › Operations", "about": "Atlas's operations work: what waits on the user, what Atlas sees next, and what Atlas did.", "link": "#atlas/operations", "source": "work/areas.ts"},
+        {"anchor": "calendar", "label": "Calendar", "path": "Sidebar › Calendar", "about": "The user's calendar by month.", "link": "#atlas/calendar", "source": "shell/nav.ts"},
+        {"anchor": "rolodex", "label": "Rolodex", "path": "Sidebar › Rolodex", "about": "The people and companies Atlas keeps pages on.", "link": "#atlas/rolodex", "source": "shell/nav.ts"},
+        {"anchor": "routines", "label": "Routines", "path": "Sidebar › Routines", "about": "Work Atlas does on a schedule or when something happens.", "link": "#atlas/routines", "source": "shell/nav.ts"},
+        {"anchor": "new-chat", "label": "New chat", "path": "Sidebar › New chat (beside the chats)", "about": "Starts a new chat with Atlas. Past chats are listed under it.", "controls": ["New chat"], "source": "session/RailSessions.tsx"},
+        {"anchor": "rename-or-delete-chat", "label": "Rename", "path": "Sidebar › double-click or right-click a chat › Rename or Delete", "about": "Renames a chat or deletes it; the chat's row has no key of its own for this.", "controls": ["Rename", "Delete"], "confirm": "Delete this chat?", "source": "session/SessionMenu.tsx"},
+        {"anchor": "what-atlas-did", "label": "What Atlas did", "path": "Sidebar › What Atlas did, or ⌥⌘I", "about": "Opens What Atlas did: everything Atlas read, wrote and did, newest first.", "link": "#atlas/trail", "source": "shell/nav.ts"},
+        {"anchor": "connectors", "label": "Connectors", "path": "Sidebar › Connectors", "about": "The apps Atlas reaches, and what it may do in each.", "link": "#atlas/connectors", "source": "shell/nav.ts"},
+        {"anchor": "settings", "label": "Settings", "path": "Sidebar › Settings", "about": "A page per section, in this order: Account, Auto-review (what Atlas can do without asking), What Atlas brings you, Voice and keys, Billing, Invite, Model (whose AI Atlas runs on), Vault, Privacy, This Mac (on a Mac), then Updates.", "link": "#atlas/settings", "source": "shell/nav.ts"},
+        {"anchor": "fold", "label": "Collapse sidebar", "path": "Sidebar › Collapse sidebar (top)", "about": "Folds the sidebar to icons; Expand sidebar brings it back.", "controls": ["Collapse sidebar", "Expand sidebar"], "source": "shell/Rail.tsx"}
+      ]
+    },
+    {
+      "id": "home",
+      "title": "Home",
+      "about": "The first page: a greeting, what is holding Atlas's work up, what it found and what it did today.",
+      "link": "#atlas/home",
+      "rows": [
+        {"anchor": "ask", "label": "Ask Atlas", "path": "Home › Ask Atlas", "about": "A box to ask Atlas anything; it starts a chat.", "controls": ["Ask Atlas"], "link": "#atlas/home/ask", "source": "home/AskBox.tsx"},
+        {"anchor": "holding-up", "label": "Holding Atlas's work up", "path": "Home › Holding Atlas's work up", "about": "What only the user can unblock right now: a card, a question, a sign-in.", "link": "#atlas/home/holding-up", "source": "home/HomeNeeds.tsx"}
+      ]
+    },
+    {
+      "id": "needs-you",
+      "title": "Needs you",
+      "about": "Every card waiting on the user: drafts to send, changes to allow, questions, sign-ins.",
+      "link": "#atlas/approvals",
+      "rows": [
+        {"anchor": "cards", "label": "What needs you", "path": "Sidebar › Needs you", "about": "The waiting cards, newest first. Each card's own keys decide it: Send, Allow, Deny, Dismiss, Not now.", "link": "#atlas/approvals/cards", "source": "approvals/ApprovalsPage.tsx"}
+      ]
+    },
+    {
+      "id": "chat",
+      "title": "A chat",
+      "about": "A conversation with Atlas: the messages, cards under answers, and the box at the bottom.",
+      "rows": [
+        {"anchor": "message-box", "label": "Message Atlas", "path": "A chat › the box at the bottom", "about": "Type or say a message. While Atlas works, the same key is Stop; Escape stops too.", "controls": ["Send", "Stop"], "source": "session/Composer.tsx"},
+        {"anchor": "cloud-computer-entry", "label": "Cloud computer", "path": "A chat › Cloud computer, beside its title", "about": "In a chat that used Atlas's cloud computer: whether it is sleeping, waking up or awake, lit while Atlas is on it. Clicking it shows the Screen in the side pane, only to watch.", "source": "session/CloudComputerEntry.tsx"},
+        {"anchor": "cloud-computer-card", "label": "Cloud computer", "path": "A chat › the card under an answer when Atlas asks for a step on its cloud computer", "about": "Atlas needs the user for a sign-in, a code or a step only they can do: Take over hands them its mouse and keyboard; Skip or I'm done give it back. Once answered it settles to one line with Open computer.", "controls": ["Take over", "Skip", "I'm done", "Open computer"], "source": "session/CloudComputerCard.tsx"}
+      ]
+    },
+    {
+      "id": "side-pane",
+      "title": "The side pane",
+      "about": "The pane to the right of a chat: the Screen of the cloud computer, or a file Atlas made or the user opened, one at a time.",
+      "rows": [
+        {"anchor": "screen", "label": "Screen", "path": "A chat › Cloud computer › the side pane", "about": "The cloud computer live. Take over gives the user its mouse and keyboard; Hand back gives them back.", "controls": ["Take over", "Hand back"], "source": "side-pane/SidePane.tsx"},
+        {"anchor": "file", "label": "Save to Drive", "path": "A chat › a file card › the side pane", "about": "A file's preview, with Download and Save to Drive.", "controls": ["Download", "Save to Drive"], "source": "side-pane/SidePane.tsx"},
+        {"anchor": "expand", "label": "Expand", "path": "The side pane › Expand", "about": "The pane takes the page; Show the chat brings the chat back. Close shuts the pane.", "controls": ["Expand", "Show the chat", "Close"], "source": "side-pane/SidePane.tsx"}
+      ]
+    },
+    {
+      "id": "calendar",
+      "title": "Calendar",
+      "about": "The user's calendar, a month at a time.",
+      "link": "#atlas/calendar",
+      "rows": [
+        {"anchor": "months", "label": "Back to today", "path": "Sidebar › Calendar", "about": "Earlier month and Later month step through months; Back to today returns.", "controls": ["Earlier month", "Later month", "Back to today"], "link": "#atlas/calendar/months", "source": "calendar/CalendarPage.tsx"}
+      ]
+    },
+    {
+      "id": "rolodex",
+      "title": "Rolodex",
+      "about": "A page for each person and company Atlas knows of, kept from the user's mail, meetings and apps.",
+      "link": "#atlas/rolodex",
+      "rows": [
+        {"anchor": "find", "label": "Find someone", "path": "Sidebar › Rolodex › Find someone", "about": "Searches the pages by name.", "controls": ["Find someone"], "link": "#atlas/rolodex/find", "source": "rolodex/RolodexPage.tsx"}
+      ]
+    },
+    {
+      "id": "routines",
+      "title": "Routines",
+      "about": "Work Atlas does on a schedule or when something happens, and what each run found.",
+      "link": "#atlas/routines",
+      "rows": [
+        {"anchor": "your-routines", "label": "Your routines", "path": "Sidebar › Routines › Your routines", "about": "The user's routines. Open one to see its runs, pause, resume or delete it.", "link": "#atlas/routines/your-routines", "source": "routines/RoutinesPage.tsx"},
+        {"anchor": "pause", "label": "On or off", "path": "Sidebar › Routines › a routine's switch", "about": "Each routine's switch, named for it: off stops it running until it is switched on again.", "link": "#atlas/routines", "source": "routines/RoutineRows.tsx", "inside_an_item": true},
+        {"anchor": "delete", "label": "Delete this routine?", "path": "Sidebar › Routines › a routine › Delete", "about": "Deletes a routine; the question asks first.", "confirm": "Delete this routine?", "link": "#atlas/routines", "source": "routines/RoutineRows.tsx", "inside_an_item": true},
+        {"anchor": "templates", "label": "Templates", "path": "Sidebar › Routines › Say a routine › Templates", "about": "Starts a routine from a ready-made one, in the new routine's Templates tab. Saying what and when in a chat makes one too.", "controls": ["Templates"], "link": "#atlas/routines/templates", "source": "routines/NewRoutine.tsx", "anchor_source": "routines/RoutinesPage.tsx"},
+        {"anchor": "suggested", "label": "Suggested by Atlas", "path": "Sidebar › Routines › Suggested by Atlas", "about": "Routines Atlas suggests from how the user works.", "link": "#atlas/routines/suggested", "source": "routines/RoutinesPage.tsx"},
+        {"anchor": "morning-brief", "label": "Morning brief", "path": "Sidebar › Routines › Atlas's own › Morning brief", "about": "The switch for the brief of what needs the user each morning, on the Morning brief's own row.", "controls": ["Morning brief"], "link": "#atlas/routines/morning-brief", "source": "routines/MorningBrief.tsx"},
+        {"anchor": "delivery-time", "label": "Morning brief time", "path": "Sidebar › Routines › Atlas's own › Morning brief › its time", "about": "When the morning brief arrives, beside its switch; Save shows once it changes.", "controls": ["Morning brief time"], "link": "#atlas/routines/delivery-time", "source": "routines/MorningBrief.tsx"}
+      ]
+    },
+    {
+      "id": "connectors",
+      "title": "Connectors",
+      "about": "The apps Atlas reaches: those connected, more to add, and for each account what Atlas may do there.",
+      "link": "#atlas/connectors",
+      "rows": [
+        {"anchor": "connected", "label": "Connected", "path": "Sidebar › Connectors › Connected", "about": "The connected accounts. Manage opens one: its actions, and Disconnect.", "link": "#atlas/connectors/connected", "source": "connectors/ConnectorsPage.tsx"},
+        {"anchor": "search", "label": "Search connectors", "path": "Sidebar › Connectors › Search connectors", "about": "Finds an app to connect, across every section.", "controls": ["Search connectors"], "link": "#atlas/connectors/search", "source": "connectors/AddAnApp.tsx"},
+        {"anchor": "add-more", "label": "Add an app", "path": "Sidebar › Connectors › Add an app", "about": "Apps to connect, under section keys: All, or one kind.", "controls": ["Sections"], "link": "#atlas/connectors/add-more", "source": "connectors/AddAnApp.tsx"},
+        {"anchor": "actions", "label": "Actions", "path": "Sidebar › Connectors › Manage (an account) › Actions", "about": "What Atlas may do in that account, one row per action: Always allow skips Auto Review, Auto-review lets a check look first, Needs approval always brings a card, and a switch turns an action off. A row that sends offers Drafts off: send without showing a draft first. Payments, deletes, access changes and sends to many people always come to the user.", "controls": ["Always allow", "Auto-review", "Needs approval", "Find an action"], "link": "#atlas/connectors", "source": "connectors/ConnectorActions.tsx", "inside_an_item": true},
+        {"anchor": "disconnect", "label": "Disconnect", "path": "Sidebar › Connectors › Manage (an account) › Disconnect", "about": "Disconnects the account after a confirm; an app's sign-in or key is deleted from Atlas after a while, and a custom MCP connection is removed at once.", "controls": ["Disconnect", "Keep it connected"], "link": "#atlas/connectors", "source": "connectors/manage-panel.tsx", "inside_an_item": true},
+        {"anchor": "custom", "label": "Custom MCP connections", "path": "Sidebar › Connectors › Custom MCP connections", "about": "An MCP server the user adds by its address.", "link": "#atlas/connectors/custom", "source": "connectors/CustomMcp.tsx"},
+        {"anchor": "monitoring", "label": "Monitoring", "path": "Sidebar › Connectors › Monitoring", "about": "Which apps tell Atlas the moment something changes.", "link": "#atlas/connectors", "source": "connectors/SourceMonitoring.tsx", "inside_an_item": true},
+        {"anchor": "files", "label": "Drop a contacts CSV", "path": "Sidebar › Connectors › Drop a contacts CSV", "about": "Hands Atlas a contacts file or the user's LinkedIn connections.", "controls": ["Drop a contacts CSV", "Drop your LinkedIn connections"], "link": "#atlas/connectors/files", "source": "connectors/OtherWaysIn.tsx"}
+      ]
+    },
+    {
+      "id": "settings/account",
+      "title": "Settings › Account",
+      "about": "The first section: who is signed in (the user's name, edited in place, and email), on the website the browser's notifications, Atlas mailboxes, signed-in devices, signing out and deleting the account. The first line of the account menu, opened from the user's name at the foot of the sidebar, opens it too.",
+      "link": "#atlas/settings/account",
+      "rows": [
+        {"anchor": "name", "label": "Name", "path": "Settings › Account › Name", "about": "The name is plain text beside its label; click it to edit, Enter saves.", "controls": ["Name"], "link": "#atlas/settings/account/name", "source": "settings/AccountTab.tsx"},
+        {"anchor": "notifications", "label": "Notifications", "path": "Settings › Account › Notifications", "about": "On the website only: Allow notifications lets this browser show one while Atlas's tab is open and Atlas needs the user.", "controls": ["Allow notifications"], "link": "#atlas/settings/account/notifications", "source": "settings/AccountTab.tsx"},
+        {"anchor": "atlas-mailboxes", "label": "Atlas mailboxes", "path": "Settings › Account › Atlas mailboxes", "about": "Mailboxes Atlas sends campaign email from, and when each ends.", "link": "#atlas/settings/account/atlas-mailboxes", "source": "settings/AtlasMailboxes.tsx"},
+        {"anchor": "signed-in-on", "label": "Devices", "path": "Settings › Account › Devices", "about": "Where the user is signed in to Atlas: this device marked, each other one with its own Sign out, which asks first.", "link": "#atlas/settings/account/signed-in-on", "source": "settings/AccountTab.tsx", "controls": ["Sign out"]},
+        {"anchor": "sign-out", "label": "Sign out of Atlas", "path": "Settings › Account › Sign out of Atlas", "about": "Signs out of Atlas on this computer.", "controls": ["Sign out of Atlas", "Stay signed in"], "confirm": "Sign out of Atlas?", "link": "#atlas/settings/account/sign-out", "source": "settings/AccountTab.tsx"},
+        {"anchor": "delete-account", "label": "Delete my account", "path": "Settings › Account › Delete my account", "about": "Opens the plan's page, where deleting the account is confirmed by typing the email.", "controls": ["Delete my account"], "link": "#atlas/settings/account/delete-account", "source": "settings/AccountTab.tsx"}
+      ]
+    },
+    {
+      "id": "settings/reach",
+      "title": "Settings › Auto-review",
+      "about": "What Atlas can do without asking the user. Auto Review is always on, with no switch: before Atlas does something that changes things, a check lets it go or brings a card. Here are the user's rules, what always asks whatever a rule says, texts and the apps on their Mac.",
+      "link": "#atlas/settings/reach",
+      "rows": [
+        {"anchor": "rules", "label": "Your rules", "path": "Settings › Auto-review › Your rules", "about": "The user's own rules, each tagged Allow or Ask first, with Edit and Remove. A new rule is typed in the box under them, Allow or Ask first chosen, then Add. When an Allow and an Ask first rule both match, Atlas asks.", "controls": ["New rule", "Allow", "Ask first", "Add", "Edit", "Remove"], "link": "#atlas/settings/reach/rules", "source": "settings/AutoReview.tsx"},
+        {"anchor": "always-asks", "label": "Always asks you", "path": "Settings › Auto-review › Always asks you", "about": "What keeps its card whatever a rule says: payments and purchases, deleting for good, access changes, campaigns, sends to more than 10 people, and attachments and private links. Nothing to set.", "link": "#atlas/settings/reach/always-asks", "source": "settings/ReachTab.tsx"},
+        {"anchor": "texts", "label": "Texts", "path": "Settings › Auto-review › Texts", "about": "How texts from the user's Mac go: every text asks first unless one of the two rows below lets it go.", "link": "#atlas/settings/reach/texts", "source": "settings/TextSends.tsx"},
+        {"anchor": "text-anyone", "label": "Text anyone without asking", "path": "Settings › Auto-review › Texts › Text anyone without asking", "about": "A switch, off by default: on, every text goes without a card.", "controls": ["Text anyone without asking"], "link": "#atlas/settings/reach/text-anyone", "source": "settings/TextSends.tsx"},
+        {"anchor": "text-people", "label": "People Atlas can text without asking", "path": "Settings › Auto-review › Texts › People Atlas can text without asking", "about": "The people added when the user pressed Always allow on a text, each with Remove.", "controls": ["Remove"], "link": "#atlas/settings/reach/text-people", "source": "settings/TextSends.tsx"},
+        {"anchor": "mac-apps", "label": "Apps on your Mac", "path": "Settings › Auto-review › Apps on your Mac", "about": "The apps on the user's Mac they always allow Atlas to use, each with Remove.", "controls": ["Remove"], "link": "#atlas/settings/reach/mac-apps", "source": "settings/MacAppGrants.tsx"}
+      ]
+    },
+    {
+      "id": "settings/bringing",
+      "title": "Settings › What Atlas brings you",
+      "about": "The user's one place for what Atlas brings them unasked: how much, when it may write to them, what it watches for, what they told it and what it noticed from their cards.",
+      "link": "#atlas/settings/bringing",
+      "rows": [
+        {"anchor": "bringing-level", "label": "How much Atlas brings", "path": "Settings › What Atlas brings you › How much Atlas brings", "about": "Quiet, Balanced or Eager: how much Atlas brings the user from work it started itself. Balanced is the default; the level also sets the number of notifications a day when the user gave none.", "controls": ["Quiet", "Balanced", "Eager"], "link": "#atlas/settings/bringing/bringing-level", "source": "settings/BringingTab.tsx"},
+        {"anchor": "bringing-writing-first", "label": "When Atlas may write to you", "path": "Settings › What Atlas brings you › When Atlas may write to you", "about": "The hours Atlas may notify the user first, or any hour, and the most notifications a day from its own work: the user's number or the level's default.", "controls": ["Hours", "Notifications a day", "Any hour", "Use the default", "Save"], "link": "#atlas/settings/bringing/bringing-writing-first", "source": "settings/BringingTab.tsx"},
+        {"anchor": "bringing-checks", "label": "What Atlas watches for you", "path": "Settings › What Atlas brings you › What Atlas watches for you", "about": "The user's standing checks, each looked for every hour, with Remove, and a box to add one.", "controls": ["Add", "Remove"], "link": "#atlas/settings/bringing/bringing-checks", "source": "settings/BringingTab.tsx"},
+        {"anchor": "bringing-preferences", "label": "What you told Atlas", "path": "Settings › What Atlas brings you › What you told Atlas", "about": "The user's Preferences, read only here; they always come before what Atlas noticed and are changed in What Atlas knows.", "controls": ["Change in What Atlas knows"], "link": "#atlas/settings/bringing/bringing-preferences", "source": "settings/BringingTab.tsx"},
+        {"anchor": "bringing-lessons", "label": "What Atlas noticed", "path": "Settings › What Atlas brings you › What Atlas noticed", "about": "What Atlas noticed from what the user did with its cards, each line with its record, Correct and Remove.", "controls": ["Correct", "Remove"], "link": "#atlas/settings/bringing/bringing-lessons", "source": "settings/BringingTab.tsx"},
+        {"anchor": "bringing-week", "label": "This week", "path": "Settings › What Atlas brings you › This week", "about": "The week in one sentence (cards brought, seen and acted on) and each change to what Atlas noticed, with Undo.", "controls": ["Undo"], "link": "#atlas/settings/bringing/bringing-week", "source": "settings/BringingTab.tsx"}
+      ]
+    },
+    {
+      "id": "settings/keys",
+      "title": "Settings › Voice and keys",
+      "about": "In groups: Keys (the two keys), Sound (the microphone, Advanced audio and Sounds), Capsule and Startup (open at login). Not on the website.",
+      "link": "#atlas/settings/keys",
+      "rows": [
+        {"anchor": "compose-key", "label": "Talk to Atlas", "path": "Settings › Voice and keys › Keys › Talk to Atlas", "about": "The Compose key: ask or tell Atlas anything. Change picks another key; Hold or Tap says how it works.", "controls": ["Change", "Hold", "Tap"], "link": "#atlas/settings/keys/compose-key", "source": "settings/KeyPicker.tsx"},
+        {"anchor": "dictate-key", "label": "Dictate", "path": "Settings › Voice and keys › Keys › Dictate", "about": "The Dictate key: types what the user says into any app.", "controls": ["Change"], "link": "#atlas/settings/keys/dictate-key", "source": "settings/KeyPicker.tsx"},
+        {"anchor": "microphone", "label": "Microphone", "path": "Settings › Voice and keys › Sound › Microphone", "about": "The microphone for dictation and meetings; Advanced audio under it holds a meeting microphone and backups.", "controls": ["Advanced audio"], "link": "#atlas/settings/keys/microphone", "source": "settings/MicrophoneSettings.tsx"},
+        {"anchor": "microphone-choice", "label": "Choose a microphone", "path": "Settings › Voice and keys › Sound › Microphone › Change", "about": "Picks the microphone, or the order Atlas tries them in from the top; changes apply to the next recording.", "controls": ["Choose a microphone", "Microphone backup order"], "link": "#atlas/settings/keys/microphone-choice", "source": "settings/MicrophoneDialog.tsx", "anchor_source": "settings/MicrophoneSettings.tsx"},
+        {"anchor": "sounds", "label": "Sounds", "path": "Settings › Voice and keys › Sound › Sounds", "about": "A switch: a short tone when Atlas starts and stops listening.", "controls": ["Sounds"], "link": "#atlas/settings/keys/sounds", "source": "settings/SoundsRow.tsx"},
+        {"anchor": "capsule-in-recordings", "label": "Show the capsule in recordings", "path": "Settings › Voice and keys › Capsule › Show the capsule in recordings", "about": "A switch, off by default: on, screen recordings, screenshots and screen shares show the capsule and the words it heard.", "link": "#atlas/settings/keys/capsule-in-recordings", "source": "settings/CapsuleRecordingsGroup.tsx"},
+        {"anchor": "open-at-login", "label": "Open Atlas at login", "path": "Settings › Voice and keys › Startup › Open Atlas at login", "about": "A switch: Atlas starts quietly when the user signs in to this computer. Its one place in Settings.", "controls": ["Open Atlas at login"], "link": "#atlas/settings/keys/open-at-login", "source": "settings/OpenAtLoginGroup.tsx"}
+      ]
+    },
+    {
+      "id": "settings/billing",
+      "title": "Settings › Billing",
+      "about": "The plan, the Atlas balance and its history, the card it's charged to, invoices and cancelling.",
+      "link": "#atlas/settings/billing",
+      "rows": [
+        {"anchor": "your-plan", "label": "Your plan", "path": "Settings › Billing › Your plan", "about": "The plan the user is on.", "link": "#atlas/settings/billing/your-plan", "source": "settings/PlanSection.tsx"},
+        {"anchor": "atlas-balance", "label": "Atlas balance", "path": "Settings › Billing › Atlas balance", "about": "What is left of the user's Atlas balance, and its History, newest first.", "link": "#atlas/settings/billing/atlas-balance", "source": "settings/AtlasBalance.tsx"},
+        {"anchor": "payment-method", "label": "Payment method", "path": "Settings › Billing › Payment method", "about": "The card the plan is charged to.", "controls": ["Update card"], "link": "#atlas/settings/billing/payment-method", "source": "settings/BillingTab.tsx"},
+        {"anchor": "invoices", "label": "Invoices", "path": "Settings › Billing › Invoices", "about": "Past invoices with their receipts.", "link": "#atlas/settings/billing/invoices", "source": "settings/BillingTab.tsx"},
+        {"anchor": "cancel-plan", "label": "Cancel plan", "path": "Settings › Billing › Cancel › Cancel plan", "about": "Cancels the plan; Atlas stays on until the paid time ends.", "controls": ["Cancel plan", "Keep my plan"], "confirm": "Cancel your plan?", "link": "#atlas/settings/billing/cancel-plan", "source": "settings/BillingTab.tsx"}
+      ]
+    },
+    {
+      "id": "settings/invite",
+      "title": "Settings › Invite",
+      "about": "The user's own invite link, to pass Atlas on: a QR code to scan in person, the link to copy, how many of its ten places are left, the invite put on the user's phone, and who has joined through it. Each guest gets Atlas free for a week, from when they first open it. With every place taken it says so in place of the code.",
+      "link": "#atlas/settings/invite",
+      "rows": [
+        {"anchor": "invite-link", "label": "Your invite link", "path": "Settings › Invite › Your invite link", "about": "The invite link as a QR code to scan with a phone and as a link, with Copy link and the places left.", "controls": ["Copy link"], "link": "#atlas/settings/invite/invite-link", "source": "settings/InviteTab.tsx"},
+        {"anchor": "on-your-phone", "label": "On your phone", "path": "Settings › Invite › On your phone", "about": "Puts the invite on the user's own phone to show away from the computer: Put it on my phone shows a code that opens the invite's phone page (its QR filling the screen, no sign-in, saved with Add to Home Screen); Email it to me emails that page instead, arriving within a minute. Not for guests: they scan the code the phone shows.", "controls": ["Put it on my phone", "Email it to me"], "link": "#atlas/settings/invite/on-your-phone", "source": "settings/InviteTab.tsx"},
+        {"anchor": "who-joined", "label": "Who joined", "path": "Settings › Invite › Who joined", "about": "Each person who joined through the link, when they joined, and whether their free week has started.", "link": "#atlas/settings/invite/who-joined", "source": "settings/InviteTab.tsx"}
+      ]
+    },
+    {
+      "id": "settings/model",
+      "title": "Settings › Model",
+      "about": "Whose AI Atlas runs on: Atlas's own, included in the plan, or the user's own key to OpenAI, Anthropic or OpenRouter, with the model they choose. On the user's own engine, Claude subscription runs their chats on their Claude Pro or Max plan through their own Claude Code: Use it checks it is installed and signed in, and on a server takes a token from claude setup-token. On the own-key plan Atlas waits until a key is saved.",
+      "link": "#atlas/settings/model",
+      "rows": [
+        {"anchor": "own-key", "label": "Your own key", "path": "Settings › Model › Your own key", "about": "Saves the user's key for a provider and model, checked with the provider first; the key is never shown again. Remove key goes back to Atlas's AI.", "controls": ["Provider", "Model", "Save", "Remove key"], "link": "#atlas/settings/model/own-key", "source": "settings/ModelTab.tsx"}
+      ]
+    },
+    {
+      "id": "settings/vault",
+      "title": "Settings › Vault",
+      "about": "The user's website logins, addresses, phones and people, and the secrets their cloud computer's scripts use. Atlas looks here before asking and signs in without seeing a password.",
+      "link": "#atlas/settings/vault",
+      "rows": [
+        {"anchor": "add-login", "label": "Add a login", "path": "Settings › Vault › Logins › Add a login", "about": "Saves a website login: its sites, username, password, nickname and when to use it.", "controls": ["Add a login"], "link": "#atlas/settings/vault/add-login", "source": "settings/VaultTab.tsx"},
+        {"anchor": "add-entry", "label": "Add an entry", "path": "Settings › Vault › Addresses, phones and people › Add", "about": "Saves a person or place: label, name, addresses, phones, emails and when to use it.", "controls": ["Add an entry"], "link": "#atlas/settings/vault/add-entry", "source": "settings/VaultTab.tsx"},
+        {"anchor": "remove", "label": "Remove", "path": "Settings › Vault › a login or entry › Remove", "about": "Forgets a login or entry; each is listed under its kind with its own Remove.", "controls": ["Remove", "Keep it"], "link": "#atlas/settings/vault", "source": "settings/VaultTab.tsx", "inside_an_item": true}
+      ]
+    },
+    {
+      "id": "settings/privacy",
+      "title": "Settings › Privacy",
+      "about": "Your data (what Atlas knows and did, export and forget everything), and Glances on a Mac.",
+      "link": "#atlas/settings/privacy",
+      "rows": [
+        {"anchor": "what-atlas-knows", "label": "What Atlas knows", "path": "Settings › Privacy › Your data › What Atlas knows", "about": "Opens what Atlas remembers about the user and where each line came from.", "link": "#atlas/memory", "source": "settings/PrivacyTab.tsx"},
+        {"anchor": "what-atlas-did", "label": "What Atlas did", "path": "Settings › Privacy › Your data › What Atlas did", "about": "Opens everything Atlas read, wrote and did, newest first.", "link": "#atlas/trail", "source": "settings/PrivacyTab.tsx"},
+        {"anchor": "glances", "label": "Glances", "path": "Settings › Privacy › On this Mac › Glances", "about": "On a Mac: a switch, on unless turned off, for Atlas reading the words in the window the user is using as they move between apps and pages. Never a picture, a password, a private window, or bank, payroll, health and sign-in pages. While it is on and Accessibility is off, it says Glances is waiting for Accessibility, with Open System Settings.", "controls": ["Glances"], "link": "#atlas/settings/privacy/glances", "source": "settings/MacPermissions.tsx"},
+        {"anchor": "export", "label": "Export everything", "path": "Settings › Privacy › Your data › Export everything", "about": "Downloads the user's chats and memory.", "controls": ["Export everything"], "link": "#atlas/settings/privacy/export", "source": "settings/PrivacyTab.tsx"},
+        {"anchor": "forget", "label": "Forget everything", "path": "Settings › Privacy › Your data › Forget everything", "about": "Deletes what Atlas knows about the user.", "controls": ["Forget everything", "Keep everything"], "confirm": "Forget everything?", "link": "#atlas/settings/privacy/forget", "source": "settings/PrivacyTab.tsx"}
+      ]
+    },
+    {
+      "id": "settings/permissions",
+      "title": "Settings › This Mac",
+      "about": "On a Mac: everything macOS lets Atlas do there, in Permissions and Apps, each with its ask or Allowed and Change. Opening it asks macOS nothing.",
+      "link": "#atlas/settings/permissions",
+      "rows": [
+        {"anchor": "permission-mic", "label": "Microphone", "path": "Settings › This Mac › Permissions › Microphone", "about": "On a Mac: Hears the user when they dictate, talk to Atlas or record a meeting. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.", "link": "#atlas/settings/permissions/permission-mic", "source": "onboarding/grant-rows.ts", "anchor_source": "onboarding/grant-rows.ts"},
+        {"anchor": "permission-accessibility", "label": "Accessibility", "path": "Settings › This Mac › Permissions › Accessibility", "about": "On a Mac: Lets Atlas write drafts where the cursor is and read the words in the window the user is using (Glances). Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.", "link": "#atlas/settings/permissions/permission-accessibility", "source": "onboarding/grant-rows.ts", "anchor_source": "onboarding/grant-rows.ts"},
+        {"anchor": "permission-input-monitoring", "label": "Input Monitoring", "path": "Settings › This Mac › Permissions › Input Monitoring", "about": "On a Mac: Lets Atlas notice the Dictate key in any app. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.", "link": "#atlas/settings/permissions/permission-input-monitoring", "source": "onboarding/grant-rows.ts", "anchor_source": "onboarding/grant-rows.ts"},
+        {"anchor": "permission-screen-recording", "label": "Screen Recording", "path": "Settings › This Mac › Permissions › Screen Recording", "about": "On a Mac: Lets Atlas see the window the user is in when they talk to it. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.", "link": "#atlas/settings/permissions/permission-screen-recording", "source": "onboarding/grant-rows.ts", "anchor_source": "onboarding/grant-rows.ts"},
+        {"anchor": "permission-meeting-audio", "label": "Meeting audio", "path": "Settings › This Mac › Permissions › Meeting audio", "about": "On a Mac: Lets Atlas record the other people on a call the user records; shown on macOS 14.2 or newer. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.", "link": "#atlas/settings/permissions/permission-meeting-audio", "source": "onboarding/grant-rows.ts", "anchor_source": "onboarding/grant-rows.ts"},
+        {"anchor": "permission-browser-calls", "label": "Calls in your browser", "path": "Settings › This Mac › Permissions › Calls in your browser", "about": "On a Mac: Automation of System Events and each browser, so Atlas notices a Meet, Zoom or Teams call in the browser and offers to record it. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.", "link": "#atlas/settings/permissions/permission-browser-calls", "source": "onboarding/grant-rows.ts", "anchor_source": "onboarding/grant-rows.ts"},
+        {"anchor": "permission-folders", "label": "Files and folders", "path": "Settings › This Mac › Permissions › Files and folders", "about": "On a Mac: Lets Atlas into the folders Files reads (Desktop, Documents and Downloads unless the user changed them); Allow brings up macOS's own prompt for each folder. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.", "link": "#atlas/settings/permissions/permission-folders", "source": "onboarding/grant-rows.ts", "anchor_source": "onboarding/grant-rows.ts"},
+        {"anchor": "permission-full-disk-access", "label": "Full Disk Access", "path": "Settings › This Mac › Permissions › Full Disk Access", "about": "On a Mac: Lets Atlas read texts for iMessage and other apps' data for Commands (it opens Files' folders too). No prompt: switched on in System Settings, then Atlas reopens. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.", "link": "#atlas/settings/permissions/permission-full-disk-access", "source": "onboarding/grant-rows.ts", "anchor_source": "onboarding/grant-rows.ts"},
+        {"anchor": "permission-contacts", "label": "Contacts", "path": "Settings › This Mac › Apps › Contacts", "about": "On a Mac: The Mac's Contacts; Allow switches Contacts on in Connectors, which asks macOS. Allowed with Change once macOS lets Atlas in.", "link": "#atlas/settings/permissions/permission-contacts", "source": "settings/PermissionsTab.tsx"},
+        {"anchor": "permission-notes", "label": "Notes", "path": "Settings › This Mac › Apps › Notes", "about": "On a Mac: Automation of Notes; Allow switches Notes on in Connectors, which asks macOS. Allowed with Change once macOS lets Atlas in.", "link": "#atlas/settings/permissions/permission-notes", "source": "settings/PermissionsTab.tsx"},
+        {"anchor": "permission-mail", "label": "Mail", "path": "Settings › This Mac › Apps › Mail", "about": "On a Mac: Automation of Mail; Allow switches Mail on in Connectors, which asks macOS. Allowed with Change once macOS lets Atlas in.", "link": "#atlas/settings/permissions/permission-mail", "source": "settings/PermissionsTab.tsx"},
+        {"anchor": "permission-messages", "label": "Messages", "path": "Settings › This Mac › Apps › Messages", "about": "On a Mac: iMessage: Full Disk Access and Automation of Messages; Allow switches iMessage on in Connectors. Allowed with Change once macOS lets Atlas in.", "link": "#atlas/settings/permissions/permission-messages", "source": "settings/PermissionsTab.tsx"}
+      ]
+    },
+    {
+      "id": "settings/updates",
+      "title": "Settings › Updates",
+      "about": "The last section, behind a line: which version this is and whether a newer one is ready. Not on the website.",
+      "link": "#atlas/settings/updates",
+      "rows": [
+        {"anchor": "check", "label": "Check now", "path": "Settings › Updates › Check now", "about": "Looks for a newer Atlas; a downloaded one installs with Restart to update.", "controls": ["Check now", "Restart to update"], "link": "#atlas/settings/updates/check", "source": "settings/UpdatesTab.tsx"}
+      ]
+    },
+    {
+      "id": "what-atlas-knows",
+      "title": "What Atlas knows",
+      "about": "What Atlas remembers about the user and their work, by section, with where each line came from. Opens from ⌘K, by voice or from Settings › Privacy.",
+      "link": "#atlas/memory",
+      "rows": [
+        {"anchor": "overview", "label": "What Atlas knows", "path": "⌘K › What Atlas knows", "about": "Each section of memory; open one to read, correct or forget its lines.", "link": "#atlas/memory", "source": "memory/MemoryPage.tsx", "is_the_page": true}
+      ]
+    },
+    {
+      "id": "what-atlas-did",
+      "title": "What Atlas did",
+      "about": "Everything Atlas read, wrote and did, newest first, with the receipt of each, and beside its heading what Atlas is watching. Opens from the sidebar, ⌥⌘I, ⌘K, by voice or from Settings › Privacy.",
+      "link": "#atlas/trail",
+      "rows": [
+        {"anchor": "find", "label": "Find in What Atlas did", "path": "⌘K › What Atlas did › Find", "about": "Searches what Atlas did.", "controls": ["Find in What Atlas did"], "link": "#atlas/trail/find", "source": "trail/TrailPage.tsx"}
+      ]
+    },
+    {
+      "id": "documents",
+      "title": "Documents",
+      "about": "The documents Atlas wrote for the user. Opens from ⌘K or by voice.",
+      "link": "#atlas/documents",
+      "rows": [
+        {"anchor": "list", "label": "Documents", "path": "⌘K › Documents", "about": "Every document; open one to read it.", "link": "#atlas/documents", "source": "documents/DocumentsPage.tsx", "is_the_page": true}
+      ]
+    }
+  ]
+}

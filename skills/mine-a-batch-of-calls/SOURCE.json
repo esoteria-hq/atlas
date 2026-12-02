@@ -1,0 +1,28 @@
+{
+  "name": "mine-a-batch-of-calls",
+  "adaptation": "Grok Bot's marketplace template Customer Proof Desk (customer-stories), skill 'Mine a batch of calls', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Anoop Baliga, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "customer-stories",
+      "share_id": "AamPlGjd2lIdDv6seEMXR",
+      "creator": "Anoop Baliga",
+      "skill": "Mine a batch of calls",
+      "category": "Sales",
+      "appearances": [
+        "customer-stories"
+      ],
+      "path": ".scratch/template-skills/capture/templates/customer-stories.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d15ecc077c26eb527b34a311760bfe54c196e90b7cb9dc7ecd85f1afc4b050c5"
+      }
+    }
+  ]
+}

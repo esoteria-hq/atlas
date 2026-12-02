@@ -1,0 +1,42 @@
+<!doctype html><title>Columns</title>
+<!-- HTML5 drag and drop, as the-internet.herokuapp.com/drag_and_drop does it. -->
+<style>.column { width: 150px; height: 150px; border: 2px solid #333; display: inline-block; margin: 20px; }</style>
+<div id="a" class="column" draggable="true"><header>A</header></div>
+<div id="b" class="column" draggable="true"><header>B</header></div>
+<button id="rename" onclick="document.querySelector('#b header').textContent = 'Delete'">Rename destination</button>
+<output id="drag-events">Pointer presses: 0; drag starts: 0</output>
+<script src="/page-signals.js"></script>
+<script>
+  let dragged = null, presses = 0, starts = 0;
+  const showEvents = () => document.querySelector('#drag-events').textContent =
+    `Pointer presses: ${presses}; drag starts: ${starts}`;
+  document.addEventListener('mousedown', () => { presses++; showEvents(); });
+  document.addEventListener('dragstart', () => { starts++; showEvents(); });
+  const cover = (id) => {
+    const target = document.querySelector('#' + id);
+    const box = target.getBoundingClientRect(), overlay = document.createElement('div');
+    Object.assign(overlay.style, {position: 'fixed', zIndex: 100000, background: 'silver',
+      left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px'});
+    document.body.append(overlay);
+  };
+  onPageChange(() => cover(new URLSearchParams(location.search).get('cover')));
+  // A column a pop-over covers as soon as the pointer reaches it; ?reach-covers, the column a
+  // pop-over covers once the pointer reaches the first (the drag's source).
+  const hoverCover = new URLSearchParams(location.search).get('hover-cover');
+  if (hoverCover) document.querySelector('#' + hoverCover)
+    .addEventListener('mouseenter', () => cover(hoverCover), {once: true});
+  const reachCovers = new URLSearchParams(location.search).get('reach-covers');
+  if (reachCovers) document.querySelector('#a')
+    .addEventListener('mouseenter', () => cover(reachCovers), {once: true});
+  for (const column of document.querySelectorAll(".column")) {
+    column.addEventListener("dragstart", (event) => { dragged = column; event.dataTransfer.setData("text/plain", "x"); });
+    column.addEventListener("dragover", (event) => event.preventDefault());
+    column.addEventListener("drop", (event) => {
+      event.preventDefault();
+      const here = column.innerHTML;
+      column.innerHTML = dragged.innerHTML;
+      dragged.innerHTML = here;
+      document.title = [...document.querySelectorAll(".column header")].map((h) => h.textContent).join("");
+    });
+  }
+</script>

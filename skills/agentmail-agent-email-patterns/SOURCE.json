@@ -1,0 +1,32 @@
+{
+  "name": "agentmail-agent-email-patterns",
+  "adaptation": "Grok Bot's AgentMail plugin skill agent-email-patterns (plugin 48668144-agentmail), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (AgentMail (agentmail-to/agentmail-plugins)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "48668144-agentmail",
+      "skill": "agent-email-patterns",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "48668144-agentmail/skills/agent-email-patterns/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/agentmail-to/agentmail-plugins/tree/aebd7653dcb868c624330a05cc1717327fa8f271/skills/agent-email-patterns",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml",
+        "references/threat-model.md",
+        "references/topologies.md"
+      ],
+      "sha256": {
+        "SKILL.md": "2c2953053392a18af70dfb77f09bab5b6c43f0f320a8062c495352e414fb11bc",
+        "agents/openai.yaml": "5a0e44afce8b49a7ff02d7a55cb399953ca41a5b6392f1585187951dacf0ffba",
+        "references/threat-model.md": "7edf1b88cda6931c0f18a52e96f5f6c4b6431835c5dba99ace31dd0b7f2fa7a1",
+        "references/topologies.md": "6e4ad9cba06b9494115399cb1f9f268199d174f540708127b26d2d2401f5cbdb"
+      }
+    }
+  ]
+}

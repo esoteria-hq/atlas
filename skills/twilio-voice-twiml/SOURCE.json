@@ -1,0 +1,32 @@
+{
+  "name": "twilio-voice-twiml",
+  "adaptation": "Grok Bot's Twilio plugin skill twilio-voice-twiml (plugin 9105-twilio-developer-kit), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text and icons belong to their owners (Twilio (twilio/ai)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "9105-twilio-developer-kit",
+      "skill": "twilio-voice-twiml",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "9105-twilio-developer-kit/skills/twilio-voice-twiml/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/twilio/ai/tree/d7b0f231468cd9a6a0bab9ebcde8c1a5c9220bba/skills/twilio/twilio-voice-twiml",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml",
+        "assets/icon-large.png",
+        "assets/icon-small.png"
+      ],
+      "sha256": {
+        "SKILL.md": "60d5495a42a9132ac29138362208b2c87027eec79a4d2b4dc521b32ff4dcdec8",
+        "agents/openai.yaml": "8b76401a0daa821447288414698ae57723f69cc626e0a5de65b3764a216e3a78",
+        "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+        "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+      }
+    }
+  ]
+}

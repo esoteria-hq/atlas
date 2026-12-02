@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><title>Acme Starter offer</title></head>
+<body>
+<h1>Starter</h1>
+<p>Current offer: <span id="price">$7</span> per seat per month.</p>
+<p>Comparison price: <span style="text-decoration: line-through">$20</span></p>
+<span hidden style="text-decoration: line-through">$999</span>
+<span style="opacity: 0; text-decoration: line-through">$998</span>
+<div style="opacity: 0"><span style="text-decoration: line-through">$997</span></div>
+<s>$30<span style="opacity: 0">$996</span></s>
+<fieldset><legend>Billing period</legend>
+<label><input type="radio" name="billing" id="annual" checked>Pay annually</label>
+<label><input type="radio" name="billing" id="monthly" onclick="document.querySelector('#price').textContent='$10'">Pay monthly</label>
+</fieldset>
+</body></html>

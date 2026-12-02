@@ -1,0 +1,27 @@
+{
+  "name": "fullenrich-full-sequence",
+  "adaptation": "Grok Bot's FullEnrich plugin skill full-sequence (plugin 74895179-fullenrich), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "MIT, as the capture records for this plugin (74895179-fullenrich/licenses/0-LICENSE in plugin-skills-part2.zip). The text belongs to its owners (FullEnrich (FullEnrich/fullenrich-skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "74895179-fullenrich",
+      "skill": "full-sequence",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "74895179-fullenrich/skills/full-sequence/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/FullEnrich/fullenrich-skills/tree/5c727120c6ca6ef89d3b17dbd6916b1bee73fdcb/skills/full-sequence",
+      "captured": "2026-10-27",
+      "licence": "MIT",
+      "licence_from": "74895179-fullenrich/licenses/0-LICENSE in plugin-skills-part2.zip",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d3732735a1ff121283c59e11fef6660ffd31d4c16a82ed20927c6f06d4f37888"
+      }
+    }
+  ]
+}

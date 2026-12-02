@@ -1,0 +1,21 @@
+{
+  "name": "source-control",
+  "adaptation": "Grok Bot's source-control skill but the GitHub review and merge sentences, which the using-github skill's references/reviews.md already holds, copied as captured with Cursor's cloud agent made a coding job and GitHub the one provider (.scratch/coding-agents/spec.md, Prompts and skills), and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-bot",
+      "product": "Grok Bot 0.77.0",
+      "skill": "source-control (managed)",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/managed/source-control/SKILL.md",
+      "blob": "2e999c19b926f3b93a29fd0f8094aec7640fe859",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "taken": "Everything but the GitHub sentences of the first bullet under \"## Writes\" (the using-github skill's references/reviews.md)",
+      "files": [
+        "SKILL.md"
+      ]
+    }
+  ]
+}

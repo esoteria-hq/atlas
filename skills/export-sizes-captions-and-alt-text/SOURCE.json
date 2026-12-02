@@ -1,0 +1,28 @@
+{
+  "name": "export-sizes-captions-and-alt-text",
+  "adaptation": "Grok Bot's marketplace template Stills & Clips Desk (image-gen-bot), skill 'Export sizes, captions, and alt text', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Matt Palmer, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "image-gen-bot",
+      "share_id": "V8XugyLxzbQXLM9o5b3B-",
+      "creator": "Matt Palmer",
+      "skill": "Export sizes, captions, and alt text",
+      "category": "Marketing",
+      "appearances": [
+        "image-gen-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/image-gen-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c8b6381406c9b0cb9781f72202047a2712e5d2106a5360a0dacc25bd6c33fee3"
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "name": "stripe-connect-recommend",
+  "adaptation": "Grok Bot's Stripe plugin skill connect-recommend (plugin 408-stripe), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Stripe (stripe/ai)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "408-stripe",
+      "skill": "connect-recommend",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "408-stripe/skills/connect-recommend/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/stripe/ai/tree/e4856d5f871fb9c347db2ce8e5a96f6513393d11/providers/cursor/plugin/skills/connect-recommend",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/account-types.md",
+        "references/charge-patterns.md",
+        "references/company-researcher.md",
+        "references/compatibility-matrix.md",
+        "references/decision-matrix.md",
+        "references/discovery-questions.md",
+        "references/recommendation-template.md",
+        "references/terminology-rules.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5f6ac909b0c2afbe38f1344b2256b63323e8690c9bef805ce1d0478f8cbb6f1f",
+        "references/account-types.md": "c248536f673c702284397b84ab3ebcdc401d333a8d6d2df6c92b8a8d38bed781",
+        "references/charge-patterns.md": "36e6030a0984b9cb69a062b89163ce197adfc41c5bcdad8c02ca3b3b3041d64a",
+        "references/company-researcher.md": "fa423887f0290be0788cb36746f2f403ca6ec1bbf5a7ce5b599908fa2b7412ec",
+        "references/compatibility-matrix.md": "ecd211bc35556fc08740a2ccbb0777b31f86ae6c10a28596dd53294db095b039",
+        "references/decision-matrix.md": "cf2a491c1d43eaf3f3a032cb1fb40e88514c5b58a78879b520a577828d17a69e",
+        "references/discovery-questions.md": "832d8d2050f1201d07ec3026efaaa9a6bb4908ce4684ae9edfe954a6107a6edc",
+        "references/recommendation-template.md": "01041c18f84771012638753f0822ecd795e0a5654b8ae7d7832498ea862412f6",
+        "references/terminology-rules.md": "dc89a0370ac4dc2f3803ec0eb2501e41075e06f45bb6be5b54e320cf6427816c"
+      }
+    }
+  ]
+}

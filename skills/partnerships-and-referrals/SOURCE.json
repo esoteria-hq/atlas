@@ -1,0 +1,31 @@
+{
+  "name": "partnerships-and-referrals",
+  "adaptation": "Atlas Stacked workflow; selected methodology paraphrased and adapted; no upstream execution infrastructure or unreviewed helper imported.",
+  "sources": [
+    {
+      "repo": "marketing",
+      "path": "skills/co-marketing/SKILL.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/co-marketing/SKILL.md"
+    },
+    {
+      "repo": "marketing",
+      "path": "skills/referrals/SKILL.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/referrals/SKILL.md"
+    },
+    {
+      "repo": "marketing",
+      "path": "skills/community-marketing/SKILL.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/community-marketing/SKILL.md"
+    },
+    {
+      "repo": "marketing",
+      "path": "skills/influencer-marketing/SKILL.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/influencer-marketing/SKILL.md"
+    }
+  ],
+  "shipped_support": "Only authored Atlas references and explicitly reviewed helper assets. Upstream supporting files are not automatically shipped."
+}

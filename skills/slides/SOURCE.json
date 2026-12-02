@@ -1,0 +1,20 @@
+{
+  "name": "slides",
+  "adaptation": "Grok Bot's slides skill, the main agent's deck workflow (outline, template, storyboard, groups of slides, fix, finish), copied as captured with only the edits CHANGES.md lists: Atlas's knowledgeWork Subagent builds the deck with WriteDocument instead of Grok Bot's office kit on its computer.",
+  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-bot",
+      "product": "Grok Bot 0.77.0",
+      "skill": "slides (managed)",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/managed/slides/SKILL.md",
+      "blob": "4b5df8082596e924c4c86ec2ca949eb52bcc5bd7",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ]
+    }
+  ]
+}

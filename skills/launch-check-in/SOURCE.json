@@ -1,0 +1,28 @@
+{
+  "name": "launch-check-in",
+  "adaptation": "Grok Bot's marketplace template Project Manager (marketing-project-manager), skill 'check-in', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Josh Kim, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "marketing-project-manager",
+      "share_id": "AMa1ig4YyoxfYtWFe7PLi",
+      "creator": "Josh Kim",
+      "skill": "check-in",
+      "category": "Marketing",
+      "appearances": [
+        "marketing-project-manager"
+      ],
+      "path": ".scratch/template-skills/capture/templates/marketing-project-manager.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "370fd57e2ef90b0be452c6628ecb33e1161e423b882266b332ca492a2ab64981"
+      }
+    }
+  ]
+}

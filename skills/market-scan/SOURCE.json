@@ -1,0 +1,28 @@
+{
+  "name": "market-scan",
+  "adaptation": "Grok Bot's marketplace template Distro Bot (distro-bot), skill 'market-scan', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Shub Gaur, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "distro-bot",
+      "share_id": "XbN6iofs_Qjsi2Od1yjyI",
+      "creator": "Shub Gaur",
+      "skill": "market-scan",
+      "category": "Marketing",
+      "appearances": [
+        "distro-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/distro-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "eacb38d61d4af9bc66c86c132d9f1a3cbe6c64d98dbc18160ec6a275ea551036"
+      }
+    }
+  ]
+}

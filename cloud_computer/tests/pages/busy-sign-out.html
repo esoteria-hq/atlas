@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Busy sign-out</title></head>
+<body>
+  <p>Signing out shortly.</p>
+  <script>
+    // Half a second after loading, the site signs out of saved-sign-in.html's session, then keeps
+    // the page too busy to answer anyone for eight seconds.
+    setTimeout(() => {
+      document.cookie = "saved_session=; max-age=0; path=/";
+      localStorage.removeItem("saved_token");
+      const until = Date.now() + 8000;
+      while (Date.now() < until) {}
+    }, 500);
+  </script>
+</body>
+</html>

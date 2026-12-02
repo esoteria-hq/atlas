@@ -1,0 +1,28 @@
+{
+  "name": "pipeline-health-report",
+  "adaptation": "Grok Bot's marketplace template Lead Pipeline Desk (leadsworth), skill 'Pipeline health report', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Miguel Cruz, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "leadsworth",
+      "share_id": "oPDkINUfpUXhJDdsfRZht",
+      "creator": "Miguel Cruz",
+      "skill": "Pipeline health report",
+      "category": "Marketing",
+      "appearances": [
+        "leadsworth"
+      ],
+      "path": ".scratch/template-skills/capture/templates/leadsworth.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5bf638a615b7267c400c304b590af5c7a451bac8fdd53911e8f8fc0ee4df739b"
+      }
+    }
+  ]
+}

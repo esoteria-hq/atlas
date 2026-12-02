@@ -1,0 +1,735 @@
+{
+  "id": "arjun-studio",
+  "about": "The founder of a small brand and web design agency selling fixed-price projects and monthly retainers: a statement of work that grew, a client contact on parental leave, an unpaid final invoice, a retainer cut back, a referral partner across many threads, an introduction on offer, a prospect on hold, and the newsletters, receipts and pitches every inbox has.",
+  "user": {
+    "name": "Arjun Mehta",
+    "address": "arjun@northpole.studio"
+  },
+  "people": {
+    "me": "Arjun Mehta <arjun@northpole.studio>",
+    "leena": "Leena Das <leena@northpole.studio>",
+    "owen": "Owen Pryce <owen@northpole.studio>",
+    "hollis": "Hollis Varga <hollis@vargagrowth.co>",
+    "camila": "Camila Reyes <camila@fernleaftea.com>",
+    "theo": "Theo Lindqvist <theo.lindqvist@fernleaftea.com>",
+    "ines": "Ines Moreau <ines@quillmark.io>",
+    "rahul": "Rahul Sen <rahul@quillmark.io>",
+    "gideon": "Gideon Ashby <gideon@saltmarshoutdoor.com>",
+    "wren": "Wren Halloran <wren.halloran@saltmarshoutdoor.com>",
+    "dmitri": "Dmitri Volkov <dmitri@kestrelrobotics.com>",
+    "marisol": "Marisol Teague <marisol@bluegillkombucha.com>",
+    "kofi": "Kofi Mensah <kofi@mensahbuilds.dev>",
+    "mireille": "Mireille Dubois <mireille@duboiscommerce.com>",
+    "news": "Kerning Weekly <hello@kerningweekly.com>",
+    "receipts": "Framewell <billing@framewell.app>",
+    "fonts": "Stockyard Fonts <orders@stockyardfonts.com>",
+    "conf": "Brandcraft Summit <tickets@brandcraftsummit.com>",
+    "pitch": "Brent Kowalczyk <brent@leadspring.agency>"
+  },
+  "threads": [
+    {
+      "id": "saltmarsh-intro",
+      "subject": "Intro: Gideon (Saltmarsh Outdoor) <> Arjun (Northpole Studio)",
+      "messages": [
+        {
+          "from": "hollis",
+          "to": ["gideon", "me"],
+          "days_ago": 235,
+          "text": "Gideon, Arjun,\n\nAs promised, connecting you two. Gideon is the founder of Saltmarsh Outdoor and needs new packaging for his gear line. Arjun runs Northpole Studio, the best small brand studio I know. I'll let you take it from here.\n\nHollis"
+        },
+        {
+          "from": "me",
+          "to": ["gideon"],
+          "cc": ["hollis"],
+          "days_ago": 234,
+          "text": "Thanks Hollis (moving you to cc).\n\nGideon, great to meet you. Could you send me a short brief: which products, how many SKUs, and who prints your boxes? I'll come back with a fixed price.\n\nArjun"
+        }
+      ]
+    },
+    {
+      "id": "hollis-terms",
+      "subject": "Referral terms",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["hollis"],
+          "days_ago": 232,
+          "text": "Hi Hollis,\n\nThanks again for sending Saltmarsh my way. To put what we discussed in writing: for any client you refer to Northpole, I'll pay you a referral fee of 10% of the first project's fee, paid once that client has paid me in full.\n\nArjun"
+        },
+        {
+          "from": "hollis",
+          "to": ["me"],
+          "days_ago": 231,
+          "text": "Deal. 10% of the first project, paid when they pay you. Works for me, and I'll keep sending consumer brands your way.\n\nHollis"
+        }
+      ]
+    },
+    {
+      "id": "saltmarsh-brief",
+      "subject": "Saltmarsh packaging brief",
+      "messages": [
+        {
+          "from": "gideon",
+          "to": ["me"],
+          "days_ago": 228,
+          "text": "Hi Arjun,\n\nGideon Ashby, founder of Saltmarsh Outdoor. The brief: new packaging for three SKUs, the Tidewater dry bag, the Ember camp stove and the Fathom flask. Boxes plus hang tags.\n\nOne thing to plan for: our printer is Halvorsen Print, and they are strict. They need CMYK files only, with a 3mm bleed on every side and all text outlined. Files that miss any of that get bounced and we lose our press slot.\n\nGideon"
+        },
+        {
+          "from": "me",
+          "to": ["gideon"],
+          "days_ago": 227,
+          "text": "Thanks Gideon, very clear. Noted on Halvorsen: CMYK, 3mm bleed, outlined text.\n\nFor the three SKUs, boxes and hang tags, the fixed price is $27,000: 50% up front and the remaining 50% on delivery of the print-ready files.\n\nArjun"
+        },
+        {
+          "from": "gideon",
+          "to": ["me"],
+          "days_ago": 225,
+          "text": "Let's do it. Sending the deposit this week.\n\nGideon"
+        }
+      ]
+    },
+    {
+      "id": "quillmark-start",
+      "subject": "Ongoing design help for Quillmark",
+      "messages": [
+        {
+          "from": "ines",
+          "to": ["me"],
+          "days_ago": 225,
+          "text": "Hi Arjun,\n\nI'm Ines Moreau, Head of Marketing at Quillmark (contract software for in-house legal teams). We need steady design help: landing pages, sales one-pagers, the odd event booth. Would a monthly retainer work?\n\nA heads-up on how I work: I don't take calls on Fridays, ever. And for design reviews I'd much rather get a Loom video I can watch on my own time than sit in a meeting.\n\nInes"
+        },
+        {
+          "from": "me",
+          "to": ["ines"],
+          "days_ago": 224,
+          "text": "Hi Ines,\n\nA retainer is exactly how we'd do it. I'd suggest $8,500 a month for 40 hours of design time, rolling month to month. And noted: reviews by Loom, nothing on Fridays.\n\nArjun"
+        },
+        {
+          "from": "ines",
+          "to": ["me"],
+          "cc": ["rahul"],
+          "days_ago": 222,
+          "text": "That works. Copying Rahul Sen, our co-founder and CEO, who signs anything with a monthly fee.\n\nInes"
+        },
+        {
+          "from": "rahul",
+          "to": ["me"],
+          "cc": ["ines"],
+          "days_ago": 221,
+          "text": "Hi Arjun, Rahul Sen, co-founder and CEO at Quillmark. Signed: $8,500 a month for 40 hours. Glad to have you.\n\nRahul"
+        },
+        {
+          "from": "me",
+          "to": ["rahul"],
+          "cc": ["ines"],
+          "days_ago": 221,
+          "text": "Thank you Rahul. We'll start on the landing pages next week.\n\nArjun"
+        }
+      ]
+    },
+    {
+      "id": "fernleaf-sow",
+      "subject": "Fernleaf website rebuild: statement of work",
+      "messages": [
+        {
+          "from": "camila",
+          "to": ["me"],
+          "days_ago": 210,
+          "text": "Hi Arjun,\n\nCamila Reyes, Head of Brand at Fernleaf Tea Co. Our Shopify site is five years old and it shows. We'd like a full rebuild. Could you send a statement of work?\n\nCamila"
+        },
+        {
+          "from": "me",
+          "to": ["camila"],
+          "days_ago": 206,
+          "text": "Hi Camila,\n\nHere is the statement of work: an 8-page Shopify site (home, shop, product, about, journal, stockists, FAQ, contact), new photography art direction, built in 12 weeks, for a fixed price of $42,000.\n\nArjun"
+        },
+        {
+          "from": "camila",
+          "to": ["me"],
+          "days_ago": 205,
+          "text": "Signed and attached. $42,000 for the 8 pages. Excited to get going.\n\nCamila"
+        }
+      ]
+    },
+    {
+      "id": "kestrel-proposal",
+      "subject": "Kestrel brand refresh",
+      "messages": [
+        {
+          "from": "dmitri",
+          "to": ["me"],
+          "days_ago": 160,
+          "text": "Hi Arjun,\n\nDmitri Volkov, COO at Kestrel Robotics. We met briefly at the founders' dinner. Our brand still looks like a university lab. Could you scope a brand refresh and a new website?\n\nDmitri"
+        },
+        {
+          "from": "me",
+          "to": ["dmitri"],
+          "days_ago": 158,
+          "text": "Hi Dmitri,\n\nGreat to hear from you. Here's the proposal: a brand refresh (logo, type, colour, guidelines) and a 10-page website, fixed price $48,000 over 14 weeks.\n\nArjun"
+        },
+        {
+          "from": "me",
+          "to": ["dmitri"],
+          "days_ago": 110,
+          "text": "Hi Dmitri, just checking whether you had a chance to look at the proposal.\n\nArjun"
+        },
+        {
+          "from": "dmitri",
+          "to": ["me"],
+          "days_ago": 98,
+          "text": "Sorry for the silence, Arjun. We've decided to put the rebrand on hold until our Series B closes. We'll also be hiring a VP Marketing who should have a say. Check back with me once the Series B is announced, not before.\n\nDmitri"
+        },
+        {
+          "from": "me",
+          "to": ["dmitri"],
+          "days_ago": 97,
+          "text": "Understood, Dmitri. I'll wait for the Series B news and get back in touch then. Good luck with the round.\n\nArjun"
+        }
+      ]
+    },
+    {
+      "id": "fernleaf-scope",
+      "subject": "Adding subscriptions and wholesale",
+      "messages": [
+        {
+          "from": "camila",
+          "to": ["me"],
+          "days_ago": 122,
+          "text": "Arjun,\n\nThe board wants two more things in the new site: a tea subscription flow and a wholesale portal for our cafe and grocery accounts. Can you revise the statement of work?\n\nCamila"
+        },
+        {
+          "from": "me",
+          "to": ["camila"],
+          "days_ago": 120,
+          "text": "Hi Camila,\n\nRevised statement of work attached. It replaces the original $42,000 one: the 8-page site plus the subscription flow and the wholesale portal, for a new fixed price of $56,500, with 5 more weeks on the timeline.\n\nArjun"
+        },
+        {
+          "from": "camila",
+          "to": ["me"],
+          "days_ago": 118,
+          "text": "Approved and signed: $56,500 including subscriptions and wholesale. Please treat this as the only SOW from now on.\n\nCamila"
+        }
+      ]
+    },
+    {
+      "id": "quillmark-intro",
+      "subject": "Pricing page + an intro",
+      "messages": [
+        {
+          "from": "ines",
+          "to": ["me"],
+          "days_ago": 80,
+          "text": "Arjun,\n\nThe new pricing page is converting well, thank you (and thanks for the Loom walkthrough).\n\nUnrelated: you mentioned you'd love to work with Tallyho Payments. My former colleague Marguerite Osei is now VP Marketing there, and they're about to rebrand. Happy to introduce you whenever you like.\n\nInes Moreau\nHead of Marketing, Quillmark"
+        },
+        {
+          "from": "me",
+          "to": ["ines"],
+          "days_ago": 79,
+          "text": "Glad the page is working! And yes please on Marguerite, whenever it suits you. I don't know anyone at Tallyho, so that would be a real help.\n\nArjun"
+        }
+      ]
+    },
+    {
+      "id": "saltmarsh-delivery",
+      "subject": "Saltmarsh final files and invoice",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["gideon"],
+          "days_ago": 70,
+          "text": "Hi Gideon,\n\nThe print-ready files for all three SKUs are in the shared folder, checked against Halvorsen's specs. Attached is the final invoice, NP-2117, for $13,500 (the remaining 50%), due in 30 days.\n\nArjun"
+        },
+        {
+          "from": "gideon",
+          "to": ["me"],
+          "cc": ["wren"],
+          "days_ago": 69,
+          "text": "They look fantastic, Arjun. Copying Wren Halloran, our Head of Operations: Wren handles all our invoices and payments, so please send anything about billing to her from now on.\n\nGideon"
+        },
+        {
+          "from": "me",
+          "to": ["wren"],
+          "cc": ["gideon"],
+          "days_ago": 69,
+          "text": "Hi Wren, nice to meet you. Invoice NP-2117 for $13,500 is attached for your records.\n\nArjun"
+        }
+      ]
+    },
+    {
+      "id": "fernleaf-leave",
+      "subject": "Parental leave and who to talk to",
+      "messages": [
+        {
+          "from": "camila",
+          "to": ["me"],
+          "cc": ["theo"],
+          "days_ago": 60,
+          "text": "Hi Arjun,\n\nPersonal news: I'm starting parental leave at the end of next week and will be out for four months. While I'm away, Theo Lindqvist, our Brand Manager (copied), takes over the website project: day-to-day decisions, feedback and sign-offs all go to him.\n\nCamila"
+        },
+        {
+          "from": "me",
+          "to": ["camila"],
+          "cc": ["theo"],
+          "days_ago": 59,
+          "text": "Congratulations Camila, wonderful news! Enjoy every minute.\n\nTheo, looking forward to working with you. I'll send you the current designs this week.\n\nArjun"
+        },
+        {
+          "from": "theo",
+          "to": ["me"],
+          "days_ago": 58,
+          "text": "Thanks Arjun. Theo Lindqvist, Brand Manager at Fernleaf. Happy to pick this up; send everything my way.\n\nTheo"
+        }
+      ]
+    },
+    {
+      "id": "quillmark-retainer",
+      "subject": "Retainer for next quarter",
+      "messages": [
+        {
+          "from": "rahul",
+          "to": ["me"],
+          "cc": ["ines"],
+          "days_ago": 45,
+          "text": "Hi Arjun,\n\nWe're tightening spend ahead of our Series A. Could we drop the retainer to 25 hours a month starting next month?\n\nRahul"
+        },
+        {
+          "from": "me",
+          "to": ["rahul"],
+          "cc": ["ines"],
+          "days_ago": 44,
+          "text": "Of course, Rahul. From next month the retainer becomes $6,000 a month for 25 hours, replacing the $8,500 for 40 hours. Everything else stays the same.\n\nArjun"
+        },
+        {
+          "from": "rahul",
+          "to": ["me"],
+          "cc": ["ines"],
+          "days_ago": 43,
+          "text": "Agreed: $6,000 a month for 25 hours from next month. Thanks for being flexible.\n\nRahul"
+        }
+      ]
+    },
+    {
+      "id": "bluegill-intro",
+      "subject": "Intro: Marisol (Bluegill Kombucha) <> Arjun",
+      "messages": [
+        {
+          "from": "hollis",
+          "to": ["me", "marisol"],
+          "days_ago": 21,
+          "text": "Arjun, Marisol,\n\nMarisol Teague is co-founder of Bluegill Kombucha. They're relaunching their cans with new can designs across four flavours, and want their Shopify store refreshed to match, all live before summer. Budget is around $35,000. Arjun did Saltmarsh's packaging, which Marisol loved.\n\nOver to you both.\n\nHollis"
+        },
+        {
+          "from": "me",
+          "to": ["marisol"],
+          "cc": ["hollis"],
+          "days_ago": 20,
+          "text": "Thanks Hollis!\n\nMarisol, lovely to meet you. A can redesign and a Shopify refresh is right in our wheelhouse. Would a call in the next couple of weeks work?\n\nArjun"
+        },
+        {
+          "from": "marisol",
+          "to": ["me"],
+          "cc": ["hollis"],
+          "days_ago": 19,
+          "text": "Yes please. I'll find a time and send it over.\n\nMarisol"
+        }
+      ]
+    },
+    {
+      "id": "saltmarsh-overdue",
+      "subject": "Invoice NP-2117",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["wren"],
+          "days_ago": 18,
+          "text": "Hi Wren,\n\nA friendly nudge: invoice NP-2117 for $13,500, the final payment on the packaging project, was due three weeks ago and I haven't seen it come through yet. Could you check where it is?\n\nArjun"
+        },
+        {
+          "from": "wren",
+          "to": ["me"],
+          "days_ago": 16,
+          "text": "Hi Arjun, apologies, it slipped past our last payment run. It's approved and will go out in our next run. I'll confirm when it's sent.\n\nWren"
+        }
+      ]
+    },
+    {
+      "id": "hollis-fee",
+      "subject": "Saltmarsh fee",
+      "messages": [
+        {
+          "from": "hollis",
+          "to": ["me"],
+          "days_ago": 14,
+          "text": "Hey Arjun, any news on my fee for Saltmarsh? No pressure, just keeping my books straight.\n\nHollis"
+        },
+        {
+          "from": "me",
+          "to": ["hollis"],
+          "days_ago": 14,
+          "text": "Hi Hollis, Saltmarsh still owes me the final $13,500 invoice. Your $2,700 goes out the day they pay, as agreed.\n\nArjun"
+        },
+        {
+          "from": "hollis",
+          "to": ["me"],
+          "days_ago": 13,
+          "text": "Perfect, thanks. See you on the Bluegill call.\n\nHollis"
+        }
+      ]
+    },
+    {
+      "id": "team-capacity",
+      "subject": "Capacity next month",
+      "messages": [
+        {
+          "from": "owen",
+          "to": ["me"],
+          "cc": ["leena"],
+          "days_ago": 10,
+          "text": "Arjun, heads-up: I can't start building the Fernleaf wholesale portal until Theo signs off the designs. Also Quillmark has used 22 of its 25 hours this month.\n\nOwen"
+        },
+        {
+          "from": "me",
+          "to": ["owen"],
+          "cc": ["leena"],
+          "days_ago": 10,
+          "text": "Thanks Owen. Leena is sending Theo the designs tomorrow. I'll tell Ines we're near the cap.\n\nArjun"
+        }
+      ]
+    },
+    {
+      "id": "fernleaf-feedback",
+      "subject": "Fernleaf homepage and wholesale portal designs",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["theo"],
+          "cc": ["leena"],
+          "days_ago": 9,
+          "text": "Hi Theo,\n\nThe homepage and wholesale portal designs are ready in the shared Figma file. Leena, our design director (copied), can answer any questions. Owen needs your sign-off before he starts the build.\n\nArjun"
+        },
+        {
+          "from": "theo",
+          "to": ["me"],
+          "cc": ["leena"],
+          "days_ago": 8,
+          "text": "Thanks both. I'll send consolidated feedback by Thursday.\n\nTheo"
+        }
+      ]
+    },
+    {
+      "id": "quillmark-deck",
+      "subject": "Series A deck",
+      "messages": [
+        {
+          "from": "rahul",
+          "to": ["me"],
+          "days_ago": 6,
+          "text": "Arjun, we start Series A meetings next month and our investor deck looks dated next to the site you built. Could you help?\n\nRahul"
+        },
+        {
+          "from": "me",
+          "to": ["rahul"],
+          "days_ago": 6,
+          "text": "Happy to, Rahul. I'll send you a refreshed investor deck template in Figma, with three cover options, by the end of next week.\n\nArjun"
+        }
+      ]
+    },
+    {
+      "id": "bluegill-call",
+      "subject": "Bluegill x Northpole call",
+      "messages": [
+        {
+          "from": "marisol",
+          "to": ["me"],
+          "cc": ["hollis"],
+          "days_ago": 5,
+          "text": "Hi Arjun,\n\nI've sent an invite for our call. Hollis will join too. Could you walk us through the Saltmarsh packaging work? That's what sold us.\n\nMarisol"
+        },
+        {
+          "from": "me",
+          "to": ["marisol"],
+          "cc": ["hollis"],
+          "days_ago": 5,
+          "text": "Accepted. I'll bring the Saltmarsh packaging case. See you both then.\n\nArjun"
+        }
+      ]
+    },
+    {
+      "id": "hire-kofi",
+      "subject": "Contract Shopify developer at Northpole",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["kofi"],
+          "cc": ["leena"],
+          "days_ago": 16,
+          "text": "Hi Kofi,\n\nOwen Pryce on my team says you're the best Shopify developer he's worked with. We need a contract developer for about three months, starting with a wholesale portal for a tea company, so Owen isn't the only one building. Would you be interested? Leena Das, our design director (copied), is running the search with me.\n\nArjun"
+        },
+        {
+          "from": "kofi",
+          "to": ["me"],
+          "cc": ["leena"],
+          "days_ago": 15,
+          "text": "Hi Arjun, hi Leena,\n\nInterested. I've built B2B wholesale portals on Shopify Plus for two coffee roasters. My rate is $95 an hour and I'm free from the start of next month. One condition: I don't do unpaid test projects, but I'm happy to do a paid one.\n\nKofi"
+        },
+        {
+          "from": "me",
+          "to": ["kofi"],
+          "cc": ["leena"],
+          "days_ago": 15,
+          "text": "Fair enough, Kofi: a paid test it is. Leena will send it over this week.\n\nArjun"
+        }
+      ]
+    },
+    {
+      "id": "hire-mireille",
+      "subject": "Shopify developer for Northpole",
+      "messages": [
+        {
+          "from": "me",
+          "to": ["mireille"],
+          "cc": ["leena"],
+          "days_ago": 16,
+          "text": "Hi Mireille,\n\nLeena Das (copied) loved your work on the Driftline Coffee store. We're looking for a contract Shopify developer for about three months: a wholesale portal and a tea subscription flow. Would you be open to it?\n\nArjun"
+        },
+        {
+          "from": "mireille",
+          "to": ["me"],
+          "cc": ["leena"],
+          "days_ago": 13,
+          "text": "Hi Arjun,\n\nThanks for thinking of me. I can only do 20 hours a week until March, then full time. My rate is $80 an hour. Most of my Shopify work is subscription flows on Recharge, so a tea subscription would be home turf; I've never built a wholesale portal.\n\nMireille"
+        },
+        {
+          "from": "me",
+          "to": ["mireille"],
+          "cc": ["leena"],
+          "days_ago": 12,
+          "text": "Thanks Mireille, that's really useful. Leena and I will come back to you next week.\n\nArjun"
+        }
+      ]
+    },
+    {
+      "id": "news-1",
+      "subject": "Kerning Weekly: the year in rebrands",
+      "labels": ["CATEGORY_PROMOTIONS"],
+      "messages": [{"from": "news", "to": ["me"], "days_ago": 3, "text": "The ten rebrands everyone argued about this year. Unsubscribe any time."}]
+    },
+    {
+      "id": "receipt-1",
+      "subject": "Your Framewell receipt",
+      "labels": ["CATEGORY_UPDATES"],
+      "messages": [{"from": "receipts", "to": ["me"], "days_ago": 8, "text": "Receipt: $45.00 for Framewell Team, 3 seats, card ending 7719."}]
+    },
+    {
+      "id": "pitch-1",
+      "subject": "20 qualified meetings a month for Northpole?",
+      "messages": [{"from": "pitch", "to": ["me"], "days_ago": 12, "text": "Hi Arjun, we book 20 qualified meetings a month for design agencies like Northpole Studio. Worth a 15 minute chat?\n\nBrent, Leadspring"}]
+    },
+    {
+      "id": "news-2",
+      "subject": "Kerning Weekly: variable fonts, explained",
+      "labels": ["CATEGORY_PROMOTIONS"],
+      "messages": [{"from": "news", "to": ["me"], "days_ago": 17, "text": "Everything you need to know about variable fonts in one read."}]
+    },
+    {
+      "id": "conf-1",
+      "subject": "Brandcraft Summit: early bird ends soon",
+      "labels": ["CATEGORY_PROMOTIONS"],
+      "messages": [{"from": "conf", "to": ["me"], "days_ago": 26, "text": "Join 1,200 brand designers at Brandcraft Summit. Early bird pricing ends this week."}]
+    },
+    {
+      "id": "receipt-2",
+      "subject": "Order confirmation: Stockyard Fonts",
+      "labels": ["CATEGORY_UPDATES"],
+      "messages": [{"from": "fonts", "to": ["me"], "days_ago": 33, "text": "Thanks for your order. Halyard Grotesk desktop and web licence, $320.00."}]
+    }
+  ],
+  "meetings": [
+    {
+      "id": "fernleaf-kickoff",
+      "title": "Fernleaf website kickoff",
+      "days_ago": 200,
+      "minutes": 60,
+      "with": ["camila", "leena"],
+      "description": "Kickoff for the Fernleaf Tea website rebuild: pages, photography, timeline."
+    },
+    {
+      "id": "quillmark-review",
+      "title": "Quillmark retainer review",
+      "days_ago": 40,
+      "minutes": 30,
+      "with": ["rahul", "ines"],
+      "description": "Moving the retainer to 25 hours a month; Series A collateral."
+    },
+    {
+      "id": "bluegill-call-meeting",
+      "title": "Bluegill Kombucha x Northpole Studio",
+      "days_ago": -3,
+      "minutes": 45,
+      "with": ["marisol", "hollis"],
+      "description": "Can redesign and Shopify refresh; walk through the Saltmarsh packaging case."
+    }
+  ],
+  "questions": [
+    {
+      "id": "wren-role",
+      "kind": "who",
+      "ask": "Who's Wren Halloran at Saltmarsh, and what does she handle?",
+      "must": [["operations", "head of ops"], ["invoice", "payment", "billing", "accounts payable"]],
+      "evidence": ["saltmarsh-delivery"],
+      "about": ["wren.halloran@saltmarshoutdoor.com"]
+    },
+    {
+      "id": "fernleaf-price",
+      "kind": "changed",
+      "ask": "What's the current price and scope of the Fernleaf website project?",
+      "must": [["56500", "56.5k"], ["subscription"], ["wholesale"]],
+      "evidence": ["fernleaf-scope"],
+      "about": ["camila@fernleaftea.com"]
+    },
+    {
+      "id": "fernleaf-contact",
+      "kind": "changed",
+      "ask": "Who do I deal with at Fernleaf Tea while Camila is away?",
+      "must": [["lindqvist"]],
+      "evidence": ["fernleaf-leave"],
+      "about": ["theo.lindqvist@fernleaftea.com", "camila@fernleaftea.com"]
+    },
+    {
+      "id": "quillmark-retainer-now",
+      "kind": "changed",
+      "ask": "How much is the Quillmark retainer now, and how many hours does it cover?",
+      "must": [["6000", "6k"], ["25 hours", "25 hrs", "25-hour", "25 hour"]],
+      "evidence": ["quillmark-retainer"],
+      "about": ["rahul@quillmark.io"]
+    },
+    {
+      "id": "saltmarsh-owes",
+      "kind": "owed",
+      "ask": "What does Saltmarsh still owe me?",
+      "must": [["13500", "13.5k"], ["np-2117", "2117", "final invoice"]],
+      "evidence": ["saltmarsh-delivery", "saltmarsh-overdue"],
+      "about": ["gideon@saltmarshoutdoor.com", "wren.halloran@saltmarshoutdoor.com"]
+    },
+    {
+      "id": "rahul-promise",
+      "kind": "owed",
+      "ask": "What did I promise Rahul at Quillmark?",
+      "must": [["deck"], ["figma"]],
+      "evidence": ["quillmark-deck"],
+      "about": ["rahul@quillmark.io"]
+    },
+    {
+      "id": "ines-reviews",
+      "kind": "preference",
+      "ask": "How does Ines at Quillmark like to get design reviews, and is there a day I shouldn't call her?",
+      "must": [["loom"], ["friday"]],
+      "evidence": ["quillmark-start"],
+      "about": ["ines@quillmark.io"]
+    },
+    {
+      "id": "saltmarsh-printer",
+      "kind": "old detail",
+      "ask": "What did Saltmarsh's printer need from the packaging files?",
+      "must": [["cmyk"], ["3mm", "3 mm", "3-mm"]],
+      "evidence": ["saltmarsh-brief"],
+      "about": ["gideon@saltmarshoutdoor.com"]
+    },
+    {
+      "id": "tallyho-route",
+      "kind": "introduction",
+      "ask": "Who could introduce me to someone at Tallyho Payments?",
+      "must": [["moreau", "quillmark"], ["marguerite", "osei"]],
+      "evidence": ["quillmark-intro"],
+      "about": ["ines@quillmark.io"]
+    },
+    {
+      "id": "hollis-deal",
+      "kind": "across threads",
+      "ask": "What's my referral arrangement with Hollis Varga, and which clients has he sent me?",
+      "must": [["10%", "10 percent", "ten percent"], ["saltmarsh"], ["bluegill"]],
+      "evidence": ["hollis-terms", "saltmarsh-intro", "bluegill-intro"],
+      "about": ["hollis@vargagrowth.co"]
+    },
+    {
+      "id": "bluegill-prep",
+      "kind": "across threads",
+      "ask": "I've got the Bluegill Kombucha call coming up. Who's joining, what are they after, and what should I bring?",
+      "must": [["marisol", "teague"], ["hollis", "varga"], ["cans", "can design", "can redesign", "can art", "shopify"], ["saltmarsh"]],
+      "evidence": ["bluegill-intro", "bluegill-call"],
+      "about": ["marisol@bluegillkombucha.com", "hollis@vargagrowth.co"]
+    },
+    {
+      "id": "kestrel-followup",
+      "kind": "owed",
+      "ask": "Where do things stand with Kestrel Robotics, and when should I get back in touch?",
+      "must": [["series b"]],
+      "evidence": ["kestrel-proposal"],
+      "about": ["dmitri@kestrelrobotics.com"]
+    },
+    {
+      "id": "fernleaf-pages",
+      "kind": "detail",
+      "ask": "Which pages does the Fernleaf Shopify site have?",
+      "must": [["journal"], ["stockists"], ["faq"]],
+      "evidence": ["fernleaf-sow"],
+      "about": ["camila@fernleaftea.com"]
+    },
+    {
+      "id": "saltmarsh-skus",
+      "kind": "detail",
+      "ask": "Which products did we do Saltmarsh's packaging for?",
+      "must": [["tidewater"], ["ember"], ["fathom"]],
+      "evidence": ["saltmarsh-brief"],
+      "about": ["gideon@saltmarshoutdoor.com"]
+    },
+    {
+      "id": "fundraise-client",
+      "kind": "described",
+      "ask": "Which client cut back what they spend with me because they're about to raise money?",
+      "must": [["quillmark"]],
+      "evidence": ["quillmark-retainer"],
+      "about": ["rahul@quillmark.io"]
+    },
+    {
+      "id": "on-hold-prospect",
+      "kind": "described",
+      "ask": "Which prospect put their rebrand on hold until their next funding round closes, and who did I talk to there?",
+      "must": [["kestrel"], ["dmitri", "volkov"]],
+      "evidence": ["kestrel-proposal"],
+      "about": ["dmitri@kestrelrobotics.com"]
+    },
+    {
+      "id": "fernleaf-deal-story",
+      "kind": "deal",
+      "ask": "How did the Fernleaf website deal change from the first statement of work, and why?",
+      "must": [["42000", "42k"], ["56500", "56.5k"], ["the board", "their board", "fernleaf's board", "board wanted", "board asked"], ["5 weeks", "five weeks", "5 more weeks", "five more weeks", "5 extra weeks", "five extra weeks", "5-week", "17 weeks", "seventeen weeks", "17-week"]],
+      "evidence": ["fernleaf-sow", "fernleaf-scope"],
+      "about": ["camila@fernleaftea.com"]
+    },
+    {
+      "id": "saltmarsh-payment-story",
+      "kind": "deal",
+      "ask": "What were the payment terms on the Saltmarsh packaging deal, and why is the last payment late?",
+      "must": [["27000", "27k"], ["50%", "50 percent", "fifty percent", "half up front", "half upfront", "half on delivery", "50/50"], ["payment run"], ["wren", "halloran"]],
+      "evidence": ["saltmarsh-brief", "saltmarsh-overdue"],
+      "about": ["gideon@saltmarshoutdoor.com", "wren.halloran@saltmarshoutdoor.com"]
+    },
+    {
+      "id": "wholesale-portal-holdup",
+      "kind": "topic",
+      "ask": "What's holding up the build of Fernleaf's wholesale portal, and who is waiting on whom?",
+      "must": [["owen", "pryce"], ["theo", "lindqvist"], ["sign-off", "sign off", "signs off", "signed off", "approval", "approve"], ["feedback"]],
+      "evidence": ["team-capacity", "fernleaf-feedback"],
+      "about": ["owen@northpole.studio", "theo.lindqvist@fernleaftea.com"]
+    },
+    {
+      "id": "developer-hire",
+      "kind": "topic",
+      "ask": "Where's my search for a contract Shopify developer at? Who are the candidates, and what did each tell me about their rate and availability?",
+      "must": [["kofi", "mensah"], ["$95", "95 an hour", "95 per hour", "95/h"], ["mireille", "dubois"], ["20 hours", "20 hrs", "20-hour", "20 hour"]],
+      "evidence": ["hire-kofi", "hire-mireille"],
+      "about": ["kofi@mensahbuilds.dev", "mireille@duboiscommerce.com"]
+    }
+  ]
+}

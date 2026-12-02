@@ -1,0 +1,29 @@
+{
+  "sync": "957fb91394cf42f24123ddd8feec5b4755a16a8e",
+  "covers": {
+    "atlas/api/request_keys.py": {
+      "answer_once": "317005e1664bbb52",
+      "status": "68f666790ff7e0c5",
+      "_repeated": "d47b1f63399af1ca",
+      "_runs_again": "48876596d75ce4fb",
+      "_carried": "b60a272f2098a8d6"
+    },
+    "desktop/src/shared/request-keys.ts": {
+      "RequestKeys.keyFor": "01f054df5b347907",
+      "RequestKeys.settled": "927ea9a8ae9bea92",
+      "RequestKeys.lost": "5f154b1da8e5c330",
+      "RequestKeys.unreceived": "e826e3bde1879854",
+      "RequestKeys.landed": "6d2870eba8b983a0"
+    },
+    "desktop/src/shared/engine-client.ts": {
+      "EngineClient.command": "0ac453a8cb29849a",
+      "EngineClient.askLost": "445f230cd10ac972"
+    },
+    "desktop/src/shared/first-open.ts": {
+      "FirstOpen.wait": "458597785dc85e6f"
+    },
+    "desktop/src/renderer/store/sent-once.ts": {
+      "*": "52adac16ad263106"
+    }
+  }
+}

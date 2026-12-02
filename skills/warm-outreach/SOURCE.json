@@ -1,0 +1,69 @@
+{
+  "name": "warm-outreach",
+  "adaptation": "Atlas Stacked workflow; selected methodology paraphrased and adapted; no upstream execution infrastructure or unreviewed helper imported.",
+  "sources": [
+    {
+      "repo": "anthropic",
+      "path": "sales/skills/draft-outreach/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/draft-outreach/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "small-business/skills/reactivate/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/small-business/skills/reactivate/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "small-business/skills/outreach-composer/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/small-business/skills/outreach-composer/SKILL.md"
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "account-book",
+      "share_id": "O3iqVd_ZrdRtrDJpxcKss",
+      "creator": "Anoop Baliga",
+      "skill": "Outreach and follow-up drafts",
+      "category": "Sales",
+      "appearances": [
+        "account-book"
+      ],
+      "path": ".scratch/template-skills/capture/templates/account-book.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "35a21699f659795f592340644c5f0f2dff5cc23b05c9925b6a57e88ed415237c"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "follow-through-agent",
+      "share_id": "gj3IlHOOpzecm6xpmPJOt",
+      "creator": "Jon Grigull",
+      "skill": "follow-through-drafts",
+      "category": "Sales",
+      "appearances": [
+        "follow-through-agent"
+      ],
+      "path": ".scratch/template-skills/capture/templates/follow-through-agent.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8e7b38be7aaaf4df7f35f9d7da647db6178c5c9204655ad09a268ff8300add24"
+      },
+      "merged": true
+    }
+  ],
+  "shipped_support": "Only authored Atlas references and explicitly reviewed helper assets. Upstream supporting files are not automatically shipped."
+}

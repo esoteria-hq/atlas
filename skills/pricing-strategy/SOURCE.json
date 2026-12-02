@@ -1,0 +1,25 @@
+{
+  "name": "pricing-strategy",
+  "adaptation": "Atlas Stacked workflow; selected methodology paraphrased and adapted; no upstream execution infrastructure or unreviewed helper imported.",
+  "sources": [
+    {
+      "repo": "marketing",
+      "path": "skills/pricing/SKILL.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/pricing/SKILL.md"
+    },
+    {
+      "repo": "marketing",
+      "path": "skills/offers/SKILL.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/offers/SKILL.md"
+    },
+    {
+      "repo": "marketing",
+      "path": "skills/lead-magnets/SKILL.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/lead-magnets/SKILL.md"
+    }
+  ],
+  "shipped_support": "Only authored Atlas references and explicitly reviewed helper assets. Upstream supporting files are not automatically shipped."
+}

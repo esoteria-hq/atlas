@@ -1,0 +1,12 @@
+<!doctype html>
+<title>Address, kept open</title>
+<p id="seen">Not seen yet</p>
+<script>
+  // The connection stays open; when it is closed, EventSource asks again on a new one.
+  addEventListener("load", () => {
+    const events = new EventSource("/address-stream");
+    events.onmessage = (event) => {
+      document.getElementById("seen").textContent = event.data;
+    };
+  });
+</script>

@@ -1,0 +1,65 @@
+"""Request estimates at four characters a token, encrypted reasoning left out, and the configured
+route's input operating budget."""
+
+import json
+from typing import TYPE_CHECKING
+
+from atlas.config import model_input_budget
+from atlas.source_evidence import ContextNote, summary_evidence, tool_result
+from atlas.store.sessions import JsonObject
+
+if TYPE_CHECKING:
+    from atlas.harness.openai_transport import ModelRequest
+
+IMAGE_TOKENS = 16_384
+
+
+def input_tokens(request: "ModelRequest") -> int:
+    size = len(request.instructions.encode()) + len(json.dumps(request.tools).encode())
+    note = request.note
+    size += (
+        len(note.trusted.encode()) + len(note.evidence_text().encode())
+        if isinstance(note, ContextNote)
+        else len(note.encode())
+    )
+    if request.output:
+        size += len(json.dumps(request.output.schema).encode())
+    images = int(request.picture is not None)
+    for message in request.history:
+        content = message.api_content if message.api_content is not None else message.content
+        if message.summary:
+            content = summary_evidence(content, message.source_refs)
+        if message.role == "tool":
+            content = tool_result(
+                content,
+                tool=message.tool_name,
+                call_id=message.tool_call_id,
+                references=message.source_refs,
+                news=tuple(note.news for note in message.notes if note.news),
+            )
+        size += sum(
+            len(note.evidence.encode()) + len(note.trusted.encode()) for note in message.notes
+        )
+        size += len(content.encode())
+        size += sum(
+            len(call.name.encode()) + len(call.arguments.encode()) for call in message.tool_calls
+        )
+        # Encrypted reasoning is ciphertext OpenAI prices by its own count, never by its length
+        # (Hermes's `strip_opaque_replay_items`): only a measured input prices it.
+        reasoning = [_without_ciphertext(item) for item in message.reasoning_items]
+        size += len(json.dumps(reasoning).encode())
+        size += 32
+        images += len(message.pictures)
+    return (size + 3) // 4 + images * IMAGE_TOKENS
+
+
+def _without_ciphertext(item: JsonObject) -> JsonObject:
+    return {key: value for key, value in item.items() if key != "encrypted_content"}
+
+
+def usable_tokens(
+    model: str, answer_tokens: int, reasoning_tokens: int, *, budget: int | None = None
+) -> int:
+    """The input a call may carry: `budget`, else the model's configured one, less its answer."""
+    total = model_input_budget(model) if budget is None else budget
+    return total - answer_tokens - reasoning_tokens

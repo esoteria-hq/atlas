@@ -1,0 +1,5 @@
+# Native editor defaults remain overridable in each task's own preferences.
+[org.xfce.mousepad.preferences.view]
+font-name='DejaVu Sans Mono 16'
+use-default-monospace-font=false
+show-line-numbers=true

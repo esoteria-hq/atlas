@@ -1,0 +1,904 @@
+#!/bin/bash
+# Installs, updates or removes a Self-hosted Atlas on this Mac or Linux computer in one command
+# (docs/adr/2026-11-29-a-self-hosted-atlas-installs-with-one-command.md):
+#
+#   curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash
+#   curl -fsSL …/install.sh | bash -s -- --from ~/code/atlas --cloud-computer docker
+#
+# It never asks anything, so a program (the Mac app's first launch) can run it as a person does.
+# Running it again updates the code and its packages and restarts the engine; the profile's data
+# and keys are never replaced. Written for macOS's /bin/bash 3.2 and both BSD and GNU tools.
+#
+# Exit codes: 0 done; 1 a step failed (its lines are in install.log); 2 a flag it doesn't know;
+# 3 a program it needs is missing; 4 this computer isn't one it supports; 5 another install is
+# running; 6 the code couldn't be fetched; 7 its packages couldn't be installed; 8 the engine
+# didn't start or answer; 9 installed and running, but the cloud computer asked for didn't start;
+# 10 installed and running, but Atlas's Chrome didn't start.
+#
+# With --machine, every line on stdout is tab-separated, its first field its kind:
+#   step <id> <words> | note <words> | next <words> | done <engine address> | failed <code> <words>
+
+UV_VERSION=0.11.2
+DEFAULT_SOURCE=https://github.com/esoteria-hq/atlas
+DEFAULT_PORT=8700
+MAC_LABEL=ai.esoteria.atlas.engine
+MAC_EXIT_TIMEOUT=120
+LINUX_UNIT=atlas.service
+MAC_APP_URL=https://downloads.esoteria.ai/atlas/stable/darwin/universal/Atlas-latest.dmg
+CHROME_LABEL=ai.esoteria.atlas.chrome
+CHROME_UNIT="atlas-chrome.service"
+CHROME_PORT=8791
+CHROME_VERSION=158.0.8127.88
+
+set -u
+set -o pipefail
+
+usage() {
+  cat <<'EOF'
+Installs Atlas's engine on this computer and keeps it running.
+
+  install.sh [--from <git address or folder>] [--ref <branch, tag or commit>] [--port <n>]
+             [--cloud-computer docker] [--no-browser | --browser] [--no-app] [--machine]
+  install.sh --uninstall [--remove-data] [--machine]
+
+  --from            where to get Atlas's code (default: https://github.com/esoteria-hq/atlas)
+  --ref             which version of it (default: that source's own)
+  --port            the engine's port on 127.0.0.1 (default: 8700)
+  --cloud-computer  docker: also run Atlas's cloud computer in Docker on this computer
+  --no-browser      don't give Atlas its own Chrome on this computer (remembered; --browser undoes it)
+  --no-app          on a Mac, don't download the Atlas app
+  --machine         tab-separated progress lines, for a program to read
+  --uninstall       remove the engine's service and code; your data stays
+  --remove-data     with --uninstall, delete your Atlas data too
+
+ATLAS_HOME names the data's folder (default: ~/.atlas), ATLAS_INSTALL_DIR the code's
+(default: ~/.local/share/atlas), ATLAS_INSTALL_UV a uv to use instead of downloading one.
+EOF
+}
+
+machine=""
+log=/dev/null
+
+say_step() {
+  if [ -n "$machine" ]; then printf 'step\t%s\t%s\n' "$1" "$2"; else printf '==> %s\n' "$2"; fi
+  printf '\n== %s\n' "$2" >>"$log"
+}
+say_note() {
+  if [ -n "$machine" ]; then printf 'note\t%s\n' "$1"; else printf '    %s\n' "$1"; fi
+}
+say_next() {
+  if [ -n "$machine" ]; then printf 'next\t%s\n' "$1"; else printf '  - %s\n' "$1"; fi
+}
+fail() {
+  if [ -n "$machine" ]; then
+    printf 'failed\t%s\t%s\n' "$1" "$2"
+  else
+    printf 'Atlas install: %s\n' "$2" >&2
+    if [ "$log" != /dev/null ] && [ -s "$log" ]; then
+      printf 'The last lines of %s:\n' "$log" >&2
+      tail -n 20 "$log" | sed 's/^/    /' >&2
+    fi
+  fi
+  release_lock
+  exit "$1"
+}
+# A program's own output goes to the log, never to the screen, and it never reads this script.
+quietly() { "$@" </dev/null >>"$log" 2>&1; }
+
+lock_dir=""
+take_lock() {
+  lock_dir="$install_dir/.lock"
+  if ! mkdir "$lock_dir" 2>/dev/null; then
+    other=$(cat "$lock_dir/pid" 2>/dev/null || true)
+    if [ -n "$other" ] && kill -0 "$other" 2>/dev/null; then
+      lock_dir=""
+      fail 5 "another Atlas install is running (process $other); try again when it ends."
+    fi
+    rm -rf "$lock_dir"
+    mkdir "$lock_dir" || { lock_dir=""; fail 1 "couldn't lock $install_dir."; }
+  fi
+  echo $$ >"$lock_dir/pid"
+}
+release_lock() {
+  if [ -n "$lock_dir" ]; then rm -rf "$lock_dir"; lock_dir=""; fi
+}
+
+absolute_dir() { (cd "$1" 2>/dev/null && pwd -P); }
+
+# The computer: macos or linux, and uv's name for it.
+detect_system() {
+  case "$(uname -s)" in
+    Darwin) os=macos ;;
+    Linux) os=linux ;;
+    *) fail 4 "Atlas installs on a Mac or on Linux; this is $(uname -s)." ;;
+  esac
+  case "$(uname -m)" in
+    arm64 | aarch64) arch=aarch64 ;;
+    x86_64 | amd64) arch=x86_64 ;;
+    *) fail 4 "Atlas runs on Apple silicon, Intel or ARM64 and x86-64 Linux; this is $(uname -m)." ;;
+  esac
+  if [ "$os" = macos ]; then uv_target="$arch-apple-darwin"; else uv_target="$arch-unknown-linux-gnu"; fi
+}
+
+check_programs() {
+  missing=""
+  for program in "$@"; do
+    command -v "$program" >/dev/null 2>&1 || missing="$missing $program"
+  done
+  # A Mac without Apple's command line tools has a git that only offers to install them.
+  if [ "$os" = macos ] && [ "$(command -v git 2>/dev/null)" = /usr/bin/git ] &&
+    ! xcode-select -p >/dev/null 2>&1; then
+    missing="$missing git"
+  fi
+  if ! command -v sha256sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then
+    missing="$missing shasum"
+  fi
+  [ -z "$missing" ] && return 0
+  if [ "$os" = macos ]; then
+    how="Install Apple's command line tools (run: xcode-select --install), then run this again."
+  else
+    how="Install them with your system's package manager (such as: sudo apt install${missing}), then run this again."
+  fi
+  fail 3 "Atlas needs${missing}, which this computer doesn't have. $how"
+}
+
+uv_sha256() {
+  case "$1" in
+    aarch64-apple-darwin) echo 4beaa9550f93ef7f0fc02f7c28c9c48cd61fe30db00f5ac8947e0a425c3fb282 ;;
+    x86_64-apple-darwin) echo a9c3653245031304c50dd60ac0301bf6c112e12c38c32302a71d4fa6a63ba2cb ;;
+    x86_64-unknown-linux-gnu) echo 7ac2ca0449c8d68dae9b99e635cd3bc9b22a4cb1de64b7c43716398447d42981 ;;
+    aarch64-unknown-linux-gnu) echo 04792cac761c4a6ba78267f36f2af541b7f92196d42ac55d21d3ff6b0f5ab6a5 ;;
+  esac
+}
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+
+# uv at the version Atlas pins, in Atlas's own folder; the user's own uv is never used or changed.
+get_uv() {
+  if [ -n "${ATLAS_INSTALL_UV:-}" ]; then
+    uv=$ATLAS_INSTALL_UV
+    return 0
+  fi
+  uv="$install_dir/uv/$UV_VERSION/uv"
+  [ -x "$uv" ] && return 0
+  say_step uv "Getting uv $UV_VERSION"
+  scratch=$(mktemp -d "${TMPDIR:-/tmp}/atlas-install.XXXXXX") || fail 1 "couldn't make a temporary folder."
+  url="https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-$uv_target.tar.gz"
+  quietly curl -fsSL --retry 3 -o "$scratch/uv.tar.gz" "$url" || fail 1 "couldn't download uv from $url."
+  [ "$(sha256_of "$scratch/uv.tar.gz")" = "$(uv_sha256 "$uv_target")" ] ||
+    fail 1 "the uv downloaded from $url isn't the one Atlas pins; nothing was installed."
+  quietly tar -xzf "$scratch/uv.tar.gz" -C "$scratch" || fail 1 "couldn't unpack uv."
+  mkdir -p "$install_dir/uv/$UV_VERSION"
+  mv "$scratch/uv-$uv_target/uv" "$uv" || fail 1 "couldn't put uv in $install_dir."
+  rm -rf "$scratch"
+}
+
+in_code() { git -C "$code" -c core.hooksPath=/dev/null -c advice.detachedHead=false "$@"; }
+
+# The code at `source`'s `ref` (its own default when none), fetched into the same folder each time.
+get_code() {
+  if [ -d "$code/.git" ]; then say_step code "Updating Atlas's code from $source"; else say_step code "Getting Atlas's code from $source"; fi
+  mkdir -p "$code"
+  [ -d "$code/.git" ] || quietly git init -q "$code" || fail 6 "couldn't make $code."
+  if in_code remote get-url origin >/dev/null 2>&1; then
+    quietly in_code remote set-url origin "$source"
+  else
+    quietly in_code remote add origin "$source"
+  fi
+  quietly in_code fetch --depth 1 origin "${ref:-HEAD}" ||
+    fail 6 "couldn't fetch Atlas's code from $source${ref:+ at $ref}. Check the address, and that you can reach it."
+  quietly in_code checkout -q --force --detach FETCH_HEAD || fail 6 "couldn't check out the fetched code in $code."
+  say_note "Atlas $(in_code rev-parse --short HEAD)"
+}
+
+# shellcheck disable=SC2317 # reached through quietly
+uv_env() {
+  env -u VIRTUAL_ENV -u UV_PROJECT_ENVIRONMENT \
+    UV_CACHE_DIR="$install_dir/cache" UV_PYTHON_INSTALL_DIR="$install_dir/python" \
+    UV_PYTHON_PREFERENCE=only-managed UV_PYTHON_INSTALL_BIN=0 UV_NO_CONFIG=1 UV_NO_PROGRESS=1 \
+    "$uv" "$@"
+}
+
+get_packages() {
+  say_step packages "Installing Python and Atlas's packages (the first time takes a few minutes)"
+  (cd "$code" && quietly uv_env sync --locked --no-dev --extra claude) ||
+    fail 7 "couldn't install Atlas's packages."
+  atlas="$code/.venv/bin/atlas"
+  python="$code/.venv/bin/python"
+  [ -x "$atlas" ] || fail 7 "the packages installed, but $atlas isn't there."
+}
+
+# client.json's field `$2`, or nothing: "self_hosted" reads as true or false.
+client_field() {
+  "$python" -c 'import json, sys
+try:
+    value = json.load(open(sys.argv[1])).get(sys.argv[2])
+except Exception:
+    value = None
+print("" if value is None else str(value).lower() if isinstance(value, bool) else value)' "$client" "$1" </dev/null 2>/dev/null
+}
+
+# The profile: made self-hosted the first time; one that exists keeps its data and keys.
+set_up_profile() {
+  say_step profile "Setting up your Atlas profile in $atlas_home"
+  mkdir -p "$atlas_home" && chmod 700 "$atlas_home"
+  address="http://127.0.0.1:$port"
+  if [ -f "$client" ]; then
+    if [ "$(client_field self_hosted)" = true ]; then
+      say_note "Kept your profile: the app on this computer already connects to this engine."
+      if [ "$(client_field server_url)" != "$address" ]; then
+        "$python" -c 'import json, os, sys
+path, address = sys.argv[1], sys.argv[2]
+fields = json.load(open(path))
+fields["server_url"] = address
+staged = path + ".install"
+with open(os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
+    json.dump(fields, file)
+os.replace(staged, path)' "$client" "$address" </dev/null || fail 1 "couldn't point $client at $address."
+        say_note "The app now connects to $address."
+      fi
+    else
+      say_note "Kept your profile. The app on this computer still connects to $(client_field server_url)."
+      app_elsewhere=yes
+    fi
+  elif [ -f "$atlas_home/token.sha256" ]; then
+    say_note "Kept your profile, which already has a token; the app needs client.json to connect."
+    app_elsewhere=yes
+  else
+    (cd "$atlas_home" && quietly env ATLAS_HOME="$atlas_home" "$atlas" setup --address "$address") ||
+      fail 1 "couldn't set up the profile."
+    say_note "Made a new profile; the app on this computer connects to $address."
+  fi
+}
+
+# The Vault's key, made once in the profile's key file (keys.env) and never replaced: what the
+# Vault seals (the user's own AI key, a pasted Claude token, saved logins) opens only with it.
+# The same rule as the server's ATLAS_VAULT_KEY in /etc/atlas/keys.env.
+make_vault_key() {
+  keys="$atlas_home/keys.env"
+  grep -q '^ATLAS_VAULT_KEY=.' "$keys" 2>/dev/null && return 0
+  "$python" -c 'import base64, os, secrets, sys
+path = sys.argv[1]
+before = open(path, "rb").read() if os.path.exists(path) else b""
+line = "ATLAS_VAULT_KEY=" + base64.urlsafe_b64encode(secrets.token_bytes(32)).decode() + "\n"
+if before and not before.endswith(b"\n"):
+    line = "\n" + line
+descriptor = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+os.write(descriptor, line.encode())
+os.fsync(descriptor)
+os.close(descriptor)
+os.chmod(path, 0o600)' "$keys" </dev/null || fail 1 "couldn't make your Vault's key in $keys."
+  say_note "Made your Vault's key in $keys. Keep a copy: what your Vault holds opens only with it."
+}
+
+run_cloud_computer() {
+  say_step cloud-computer "Starting Atlas's cloud computer in Docker"
+  if ! command -v docker >/dev/null 2>&1 || ! quietly docker info; then
+    say_note "Docker isn't running here, so the cloud computer didn't start. Start Docker and run this again."
+    cloud_failed=yes
+    return 0
+  fi
+  if (cd "$atlas_home" && quietly env ATLAS_HOME="$atlas_home" "$atlas" cloud-computer docker); then
+    say_note "Atlas's cloud computer runs in Docker."
+  else
+    say_note "The cloud computer didn't start; install.log says why."
+    cloud_failed=yes
+  fi
+}
+
+# The PATH the engine runs with: the user's own, so it finds their Claude Code, Codex and Node,
+# and the places those install to.
+service_path() {
+  path_out=""
+  saved_ifs=$IFS
+  IFS=:
+  for dir in $PATH "$HOME/.local/bin" /opt/homebrew/bin /usr/local/bin /usr/bin /bin /usr/sbin /sbin; do
+    case "$dir" in "" | *'"'* | *\\*) continue ;; esac
+    case ":$path_out:" in *":$dir:"*) ;; *) path_out="${path_out:+$path_out:}$dir" ;; esac
+  done
+  IFS=$saved_ifs
+  printf '%s' "$path_out"
+}
+
+xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+
+mac_plist() {
+  agents="$HOME/Library/LaunchAgents"
+  echo "$agents/$MAC_LABEL.plist"
+}
+mac_logs() { echo "$HOME/Library/Logs/Atlas"; }
+linux_unit() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$LINUX_UNIT"; }
+
+write_mac_service() {
+  plist=$(mac_plist)
+  logs=$(mac_logs)
+  mkdir -p "$(dirname "$plist")" "$logs"
+  # launchd has no EnvironmentFile, and `launchctl print` shows a job's environment, so the plist
+  # holds no key: a shell reads the profile's keys.env and then becomes the engine (exec), so
+  # launchd still holds the engine's own process.
+  cat >"$plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$MAC_LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>set -a &amp;&amp; . "\$0" &amp;&amp; set +a &amp;&amp; exec "\$@"</string>
+    <string>$(xml "$atlas_home/keys.env")</string>
+    <string>$(xml "$atlas")</string>
+    <string>serve</string>
+    <string>--host</string>
+    <string>127.0.0.1</string>
+    <string>--port</string>
+    <string>$port</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>ATLAS_HOME</key><string>$(xml "$atlas_home")</string>
+    <key>PATH</key><string>$(xml "$(service_path)")</string>
+  </dict>
+  <key>WorkingDirectory</key><string>$(xml "$atlas_home")</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ExitTimeOut</key><integer>$MAC_EXIT_TIMEOUT</integer>
+  <key>Umask</key><integer>63</integer>
+  <key>StandardOutPath</key><string>$(xml "$logs/engine.log")</string>
+  <key>StandardErrorPath</key><string>$(xml "$logs/engine.log")</string>
+</dict>
+</plist>
+EOF
+}
+
+write_linux_unit() {
+  unit=$(linux_unit)
+  mkdir -p "$(dirname "$unit")"
+  cat >"$unit" <<EOF
+# Atlas's engine for this user, written by scripts/install.sh: the same \`atlas serve\` as the
+# server's atlas-serve@.service, on 127.0.0.1, started at login and again whenever it stops.
+[Unit]
+Description=Atlas engine
+After=network-online.target
+
+[Service]
+Environment="ATLAS_HOME=$atlas_home"
+Environment="PATH=$(service_path)"
+EnvironmentFile=$atlas_home/keys.env
+WorkingDirectory=$atlas_home
+ExecStart="$atlas" serve --host 127.0.0.1 --port $port
+Restart=always
+RestartSec=2
+KillMode=mixed
+TimeoutStopSec=120
+WatchdogSec=5min
+NotifyAccess=main
+UMask=0077
+
+[Install]
+WantedBy=default.target
+EOF
+}
+
+# bootout returns while the engine is still stopping, and until launchd has dropped the job it
+# refuses to bootstrap the label again; it kills the engine once ExitTimeOut has passed.
+stop_mac_service() {
+  target="gui/$(id -u)/${1:-$MAC_LABEL}"
+  quietly launchctl bootout "$target"
+  deadline=$((SECONDS + MAC_EXIT_TIMEOUT + 10))
+  while launchctl print "$target" >/dev/null 2>&1; do
+    [ "$SECONDS" -lt "$deadline" ] || return 1
+    sleep 0.2
+  done
+}
+
+start_service() {
+  say_step service "Starting the engine and keeping it running"
+  if [ "$os" = macos ]; then
+    write_mac_service
+    domain="gui/$(id -u)"
+    stop_mac_service ||
+      fail 8 "the engine from before didn't stop within $((MAC_EXIT_TIMEOUT + 10)) seconds, so the new one couldn't start."
+    quietly launchctl enable "$domain/$MAC_LABEL"
+    quietly launchctl bootstrap "$domain" "$(mac_plist)" ||
+      fail 8 "launchd wouldn't start the engine ($(mac_plist))."
+  else
+    quietly systemctl --user show-environment ||
+      fail 8 "this login has no systemd user manager (systemctl --user), which keeps the engine running."
+    write_linux_unit
+    if ! { quietly systemctl --user daemon-reload &&
+      quietly systemctl --user enable "$LINUX_UNIT" &&
+      quietly systemctl --user restart "$LINUX_UNIT"; }; then
+      fail 8 "systemd wouldn't start the engine ($(linux_unit))."
+    fi
+  fi
+}
+
+engine_log_tail() {
+  if [ "$os" = macos ]; then
+    tail -n 30 "$(mac_logs)/engine.log" >>"$log" 2>&1
+  else
+    journalctl --user -u "$LINUX_UNIT" -n 30 --no-pager </dev/null >>"$log" 2>&1
+  fi
+}
+
+# Up once /health answers: 200 with the token client.json holds, any answer without one.
+wait_for_engine() {
+  token=""
+  [ -f "$client" ] && [ -z "$app_elsewhere" ] && token=$(client_field token)
+  tries=0
+  while [ "$tries" -lt 120 ]; do
+    if [ -n "$token" ]; then
+      status=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "http://127.0.0.1:$port/health" 2>/dev/null)
+      [ "$status" = 200 ] && return 0
+    else
+      status=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health" 2>/dev/null)
+      case "$status" in "" | 000) ;; *) return 0 ;; esac
+    fi
+    tries=$((tries + 1))
+    sleep 1
+  done
+  engine_log_tail
+  fail 8 "the engine started but didn't answer on 127.0.0.1:$port within two minutes."
+}
+
+get_mac_app() {
+  for place in /Applications/Atlas.app "$HOME/Applications/Atlas.app"; do
+    if [ -d "$place" ]; then
+      app_place=$place
+      return 0
+    fi
+  done
+  [ -n "$no_app" ] && return 0
+  say_step app "Downloading the Atlas app"
+  scratch=$(mktemp -d "${TMPDIR:-/tmp}/atlas-app.XXXXXX") || return 0
+  target=/Applications
+  [ -w "$target" ] || target="$HOME/Applications"
+  mkdir -p "$target"
+  if quietly curl -fL --retry 3 -o "$scratch/Atlas.dmg" "$MAC_APP_URL" &&
+    quietly hdiutil attach -nobrowse -readonly -mountpoint "$scratch/mounted" "$scratch/Atlas.dmg"; then
+    if quietly codesign --verify --deep --strict "$scratch/mounted/Atlas.app" &&
+      quietly ditto "$scratch/mounted/Atlas.app" "$target/Atlas.app"; then
+      app_place="$target/Atlas.app"
+    fi
+    quietly hdiutil detach "$scratch/mounted"
+  fi
+  rm -rf "$scratch"
+  [ -n "$app_place" ] || say_note "The app didn't download; get it from $MAC_APP_URL."
+}
+
+claude_code_found() {
+  command -v claude >/dev/null 2>&1 && return 0
+  for place in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" "$HOME/.npm-global/bin/claude" \
+    /opt/homebrew/bin/claude /usr/local/bin/claude; do
+    [ -x "$place" ] && return 0
+  done
+  return 1
+}
+
+next_steps() {
+  if [ -n "$machine" ]; then :; else printf '\nAtlas is running on this computer at http://127.0.0.1:%s.\n\nNext:\n' "$port"; fi
+  if [ "$os" = macos ]; then
+    if [ -n "$app_place" ]; then
+      say_next "Open Atlas ($app_place). It connects to this engine with no sign-in."
+    else
+      say_next "Get the Atlas app for Mac from $MAC_APP_URL, move it to Applications and open it. It connects to this engine with no sign-in."
+    fi
+  else
+    say_next "Atlas's app runs on a Mac or Windows. To use this engine from another computer, run atlas setup with an --address it can reach (see the README)."
+  fi
+  if [ -n "$app_elsewhere" ]; then
+    say_next "Your profile was kept as it was, so the app doesn't connect to this engine yet. To connect it, run: ATLAS_HOME=$atlas_home $atlas setup --address http://127.0.0.1:$port (a token from before stops working)."
+  fi
+  if [ "$atlas_home" != "$HOME/.atlas" ]; then
+    say_next "Your data is in $atlas_home, so start the app with ATLAS_HOME=$atlas_home for it to find this engine."
+  fi
+  if claude_code_found; then
+    say_next "Choose a model: in Atlas, Settings › Model › Use my Claude subscription (Claude Code is installed; run claude once to sign in if you haven't)."
+  else
+    say_next "Choose a model: install Claude Code (curl -fsSL https://claude.ai/install.sh | bash), run claude once to sign in, then in Atlas choose Settings › Model › Use my Claude subscription."
+  fi
+  say_next "Or your ChatGPT plan: npm install -g @openai/codex, run codex login, then Settings › Model › Use my ChatGPT subscription."
+  if [ "$os" = linux ] && [ ! -e "/var/lib/systemd/linger/$(id -un)" ]; then
+    say_next "To keep Atlas running while you're logged out, run: loginctl enable-linger $(id -un)"
+  fi
+  say_next "Run this command again any time to update Atlas; your data stays."
+}
+
+# Atlas's Chrome (.scratch/eso-621/spec.md): the cloud computer's own service run on this
+# computer, browser only, headless on a profile of its own in $atlas_home/atlas-chrome, on
+# 127.0.0.1:$CHROME_PORT behind the key `atlas chrome set-up` makes. It starts before the engine,
+# which reads its config line at start. A failure leaves the engine to run without it (exit 10).
+
+# Chrome for Testing's build for this computer and its zip's SHA-256 (measured 2026-11-30).
+# There is none for ARM64 Linux.
+chrome_for_testing() {
+  case "$os-$arch" in
+    macos-aarch64) echo "mac-arm64 6caf16b007aafaf6d4a4db252262be8ebbf0d91a2af005257e388996dbe463d6" ;;
+    macos-x86_64) echo "mac-x64 4529a2bdbea10cf69f79b8b0ff43a5a23e8dc8b033da85cbe873afb81855579a" ;;
+    linux-x86_64) echo "linux64 59e3b43f8b3aaa292238fbdcfb36a93127debd53e212510dcdc2cc8812b4b57e" ;;
+  esac
+}
+
+# The service finds an installed Google Chrome or Chromium itself; only a fetched one is named.
+installed_chrome_found() {
+  if [ "$os" = macos ]; then
+    for place in "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+      "$HOME/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"; do
+      [ -x "$place" ] && return 0
+    done
+    return 1
+  fi
+  for name in google-chrome-stable google-chrome chromium chromium-browser; do
+    command -v "$name" >/dev/null 2>&1 && return 0
+  done
+  return 1
+}
+
+# Unpacks zip $1 into folder $2 with unzip, or on Linux with none (a minimal Debian or Ubuntu)
+# with Atlas's own Python, keeping each file's mode. A Mac always has unzip, which keeps the app
+# bundle's links.
+# shellcheck disable=SC2317 # reached through quietly
+unpack_zip() {
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q "$1" -d "$2"
+  else
+    "$python" -I -c 'import os, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    for entry in archive.infolist():
+        path = archive.extract(entry, sys.argv[2])
+        mode = entry.external_attr >> 16 & 0o777
+        if mode:
+            os.chmod(path, mode)' "$1" "$2"
+  fi
+}
+
+# Sets fetched_chrome to the Chrome to name to the service, or nothing for an installed one. A
+# fetched copy is unpacked beside its folder and moved in only once its zip matched the pinned
+# SHA-256, so a folder that's there was checked. On Linux the fetched Chrome may not start where
+# unprivileged user namespaces are restricted (Ubuntu 24.04 and later), which the host's packaged
+# Chrome or Chromium is set up for.
+get_chrome() {
+  fetched_chrome=""
+  installed_chrome_found && return 0
+  build=$(chrome_for_testing)
+  if [ -z "$build" ]; then
+    say_note "Chrome for Testing has no build for this computer. Install Chromium (such as: sudo apt install chromium), then run this again."
+    return 1
+  fi
+  platform=${build% *}
+  folder="$install_dir/chrome/$CHROME_VERSION"
+  if [ "$os" = macos ]; then
+    chrome="$folder/chrome-$platform/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+  else
+    chrome="$folder/chrome-$platform/chrome"
+  fi
+  if [ -x "$chrome" ]; then
+    fetched_chrome=$chrome
+    return 0
+  fi
+  if [ "$os" = macos ] && ! command -v unzip >/dev/null 2>&1; then
+    say_note "Atlas's Chrome needs unzip, which this Mac doesn't have. Install Apple's command line tools, then run this again."
+    return 1
+  fi
+  say_step chrome "Getting Chrome for Testing $CHROME_VERSION for Atlas (about 200 MB)"
+  rm -rf "$folder" "$install_dir/chrome/".fetching.*
+  mkdir -p "$install_dir/chrome" || return 1
+  scratch=$(mktemp -d "$install_dir/chrome/.fetching.XXXXXX") || return 1
+  url="https://storage.googleapis.com/chrome-for-testing-public/$CHROME_VERSION/$platform/chrome-$platform.zip"
+  if ! quietly curl -fsSL --retry 3 -o "$scratch/chrome.zip" "$url"; then
+    say_note "Chrome didn't download from $url."
+  elif [ "$(sha256_of "$scratch/chrome.zip")" != "${build#* }" ]; then
+    say_note "The Chrome downloaded from $url isn't the one Atlas pins, so none of it was kept."
+  elif quietly unpack_zip "$scratch/chrome.zip" "$scratch/unpacked" &&
+    mv "$scratch/unpacked" "$folder" && [ -x "$chrome" ]; then
+    rm -rf "$scratch"
+    fetched_chrome=$chrome
+    return 0
+  fi
+  rm -rf "$scratch" "$folder"
+  rmdir "$install_dir/chrome" 2>/dev/null
+  return 1
+}
+
+chrome_plist() { echo "$HOME/Library/LaunchAgents/$CHROME_LABEL.plist"; }
+chrome_unit() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$CHROME_UNIT"; }
+
+# The service's command, one word to a line.
+chrome_command() {
+  printf '%s\n' "$code/cloud_computer/.venv/bin/cloud-computer" serve --this-computer \
+    --data-dir "$atlas_home/atlas-chrome" --key-hash-file "$atlas_home/atlas-chrome/key.sha256" \
+    --port "$CHROME_PORT"
+  [ -z "$fetched_chrome" ] || printf '%s\n' --chrome "$fetched_chrome"
+}
+
+write_chrome_mac_service() {
+  logs=$(mac_logs)
+  mkdir -p "$(dirname "$(chrome_plist)")" "$logs"
+  {
+    cat <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$CHROME_LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+EOF
+    chrome_command | while IFS= read -r word; do printf '    <string>%s</string>\n' "$(xml "$word")"; done
+    cat <<EOF
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>$(xml "$(service_path)")</string>
+  </dict>
+  <key>WorkingDirectory</key><string>$(xml "$atlas_home/atlas-chrome")</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ExitTimeOut</key><integer>$MAC_EXIT_TIMEOUT</integer>
+  <key>Umask</key><integer>63</integer>
+  <key>StandardOutPath</key><string>$(xml "$logs/chrome.log")</string>
+  <key>StandardErrorPath</key><string>$(xml "$logs/chrome.log")</string>
+</dict>
+</plist>
+EOF
+  } >"$(chrome_plist)"
+}
+
+# The display variables go in only when this login has them, so Take over can show a window.
+write_chrome_linux_unit() {
+  unit=$(chrome_unit)
+  mkdir -p "$(dirname "$unit")"
+  {
+    cat <<EOF
+# Atlas's Chrome for this user, written by scripts/install.sh: the cloud computer's own service,
+# browser only, on 127.0.0.1, started before the engine, at login and again whenever it stops.
+[Unit]
+Description=Atlas's Chrome
+Before=$LINUX_UNIT
+
+[Service]
+Environment="PATH=$(service_path)"
+EOF
+    for name in DISPLAY XAUTHORITY WAYLAND_DISPLAY; do
+      [ -z "${!name:-}" ] || printf 'Environment="%s=%s"\n' "$name" "${!name}"
+    done
+    cat <<EOF
+WorkingDirectory=$atlas_home/atlas-chrome
+ExecStart=$(chrome_command | sed 's/.*/"&"/' | tr '\n' ' ' | sed 's/ $//')
+Restart=always
+RestartSec=2
+UMask=0077
+
+[Install]
+WantedBy=default.target
+EOF
+  } >"$unit"
+}
+
+start_chrome_service() {
+  if [ "$os" = macos ]; then
+    write_chrome_mac_service
+    stop_mac_service "$CHROME_LABEL" || return 1
+    quietly launchctl enable "gui/$(id -u)/$CHROME_LABEL"
+    quietly launchctl bootstrap "gui/$(id -u)" "$(chrome_plist)"
+  else
+    write_chrome_linux_unit
+    quietly systemctl --user daemon-reload &&
+      quietly systemctl --user enable "$CHROME_UNIT" &&
+      quietly systemctl --user restart "$CHROME_UNIT"
+  fi
+}
+
+# Up once /activity gives any answer: it refuses a caller without the key.
+wait_for_chrome() {
+  tries=0
+  while [ "$tries" -lt 30 ]; do
+    status=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$CHROME_PORT/activity" 2>/dev/null)
+    case "$status" in "" | 000) ;; *) return 0 ;; esac
+    tries=$((tries + 1))
+    sleep 1
+  done
+  if [ "$os" = macos ]; then
+    tail -n 30 "$(mac_logs)/chrome.log" >>"$log" 2>&1
+  else
+    journalctl --user -u "$CHROME_UNIT" -n 30 --no-pager </dev/null >>"$log" 2>&1
+  fi
+  return 1
+}
+
+run_atlas_chrome() {
+  say_step chrome "Setting up Atlas's own Chrome on this computer"
+  if (cd "$code/cloud_computer" && quietly uv_env sync --locked --no-dev) &&
+    [ -x "$code/cloud_computer/.venv/bin/cloud-computer" ] &&
+    get_chrome &&
+    (cd "$atlas_home" && quietly env ATLAS_HOME="$atlas_home" "$atlas" chrome set-up --port "$CHROME_PORT") &&
+    start_chrome_service && wait_for_chrome; then
+    say_note "Atlas's Chrome runs hidden on this computer, with its own profile in $atlas_home/atlas-chrome."
+  else
+    say_note "Atlas's Chrome didn't start, so Atlas can't browse the web yet; install.log says why. Run this again to try once more."
+    chrome_failed=yes
+  fi
+}
+
+# Its service goes; its profile (the user's sign-ins) and key stay with the data.
+remove_atlas_chrome() {
+  if [ "$os" = macos ]; then
+    [ -f "$(chrome_plist)" ] || return 0
+    quietly launchctl bootout "gui/$(id -u)/$CHROME_LABEL"
+    rm -f "$(chrome_plist)"
+  elif [ -f "$(chrome_unit)" ]; then
+    quietly systemctl --user disable --now "$CHROME_UNIT"
+    rm -f "$(chrome_unit)"
+    quietly systemctl --user daemon-reload
+  fi
+}
+
+exit_chrome_failed() {
+  [ -n "$machine" ] && printf 'failed\t10\t%s\n' "Atlas's Chrome didn't start"
+  exit 10
+}
+
+read_settings() {
+  saved_source=""
+  saved_ref=""
+  saved_port=""
+  saved_browser=""
+  [ -f "$install_dir/settings" ] || return 0
+  while IFS='=' read -r key value; do
+    case "$key" in
+      source) saved_source=$value ;;
+      ref) saved_ref=$value ;;
+      port) saved_port=$value ;;
+      browser) saved_browser=$value ;;
+    esac
+  done <"$install_dir/settings"
+}
+
+write_settings() {
+  printf 'source=%s\nref=%s\nport=%s\nbrowser=%s\n' "$source" "$ref" "$port" "$browser" >"$install_dir/settings"
+}
+
+install() {
+  check_programs git curl tar
+  if [ "$os" = macos ]; then check_programs launchctl; else check_programs systemctl; fi
+  mkdir -p "$install_dir" || fail 1 "couldn't make $install_dir."
+  touch "$install_dir/.atlas-install"
+  take_lock
+  log="$install_dir/install.log"
+  : >"$log"
+  read_settings
+  if [ -n "$from" ]; then
+    source=$from
+    case "$source" in *://* | *@*:*) ;; *) [ -d "$source" ] && source=$(absolute_dir "$source") ;; esac
+    ref=$ref_flag
+  else
+    source=${saved_source:-$DEFAULT_SOURCE}
+    ref=${ref_flag:-$saved_ref}
+  fi
+  port=${port_flag:-${saved_port:-$DEFAULT_PORT}}
+  browser=${browser_flag:-${saved_browser:-yes}}
+  code="$install_dir/code"
+  client="$atlas_home/client.json"
+
+  get_uv
+  get_code
+  get_packages
+  write_settings
+  set_up_profile
+  make_vault_key
+  [ "$cloud_computer" = docker ] && run_cloud_computer
+  if [ "$browser" = yes ]; then run_atlas_chrome; else remove_atlas_chrome; fi
+  start_service
+  wait_for_engine
+  say_note "The engine answers on 127.0.0.1:$port."
+  [ "$os" = macos ] && get_mac_app
+  next_steps
+  release_lock
+  if [ -n "$cloud_failed" ]; then
+    [ -n "$machine" ] && printf 'failed\t9\t%s\n' "the cloud computer didn't start"
+    exit 9
+  fi
+  [ -n "$chrome_failed" ] && exit_chrome_failed
+  [ -n "$machine" ] && printf 'done\thttp://127.0.0.1:%s\n' "$port"
+  exit 0
+}
+
+uninstall() {
+  log=$(mktemp "${TMPDIR:-/tmp}/atlas-uninstall.XXXXXX")
+  say_step service "Stopping the engine and removing its service"
+  if [ "$os" = macos ]; then
+    quietly launchctl bootout "gui/$(id -u)/$MAC_LABEL"
+    rm -f "$(mac_plist)"
+    rm -rf "$(mac_logs)"
+  else
+    if [ -f "$(linux_unit)" ]; then
+      quietly systemctl --user disable --now "$LINUX_UNIT"
+      rm -f "$(linux_unit)"
+      quietly systemctl --user daemon-reload
+    fi
+  fi
+  remove_atlas_chrome
+  if command -v docker >/dev/null 2>&1 && quietly docker container inspect atlas-cloud-computer; then
+    say_step cloud-computer "Removing Atlas's cloud computer from Docker"
+    quietly docker rm -f atlas-cloud-computer
+    [ -n "$remove_data" ] && quietly docker volume rm atlas-cloud-computer-data
+  fi
+  say_step code "Removing Atlas's code"
+  if [ -f "$install_dir/.atlas-install" ]; then
+    rm -rf "$install_dir"
+  elif [ -e "$install_dir" ]; then
+    say_note "Left $install_dir: it isn't a folder this script made."
+  fi
+  if [ -n "$remove_data" ]; then
+    say_step data "Deleting your Atlas data in $atlas_home"
+    case "$atlas_home" in
+      "" | / | "$HOME" | "$HOME/") fail 1 "won't delete $atlas_home." ;;
+    esac
+    rm -rf "$atlas_home"
+  elif [ -d "$atlas_home" ]; then
+    say_note "Your data stays in $atlas_home. Run with --uninstall --remove-data to delete it."
+  fi
+  [ "$os" = macos ] && [ -d /Applications/Atlas.app ] &&
+    say_note "The Atlas app is still in Applications; drag it to the Bin to remove it."
+  rm -f "$log"
+  [ -n "$machine" ] && printf 'done\tuninstalled\n'
+  exit 0
+}
+
+main() {
+  from=""
+  ref_flag=""
+  port_flag=""
+  cloud_computer=""
+  no_app=""
+  browser_flag=""
+  mode=install
+  remove_data=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --from | --ref | --port | --cloud-computer)
+        [ $# -ge 2 ] || { usage >&2; exit 2; }
+        case "$1" in
+          --from) from=$2 ;;
+          --ref) ref_flag=$2 ;;
+          --port) port_flag=$2 ;;
+          --cloud-computer) cloud_computer=$2 ;;
+        esac
+        shift 2
+        ;;
+      --no-app) no_app=yes; shift ;;
+      --no-browser) browser_flag=no; shift ;;
+      --browser) browser_flag=yes; shift ;;
+      --machine) machine=yes; shift ;;
+      --uninstall) mode=uninstall; shift ;;
+      --remove-data) remove_data=yes; shift ;;
+      -h | --help) usage; exit 0 ;;
+      *) printf 'Atlas install: %s is not a flag it knows.\n' "$1" >&2; usage >&2; exit 2 ;;
+    esac
+  done
+  case "$port_flag" in "" | [1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | [1-9][0-9][0-9][0-9][0-9]) ;;
+    *) printf 'Atlas install: --port takes a number.\n' >&2; exit 2 ;;
+  esac
+  case "$cloud_computer" in "" | docker) ;;
+    *) printf 'Atlas install: --cloud-computer takes docker.\n' >&2; exit 2 ;;
+  esac
+  if [ -n "$remove_data" ] && [ "$mode" != uninstall ]; then
+    printf 'Atlas install: --remove-data goes with --uninstall.\n' >&2
+    exit 2
+  fi
+  [ -n "${HOME:-}" ] || { printf 'Atlas install: HOME is not set.\n' >&2; exit 4; }
+  atlas_home=${ATLAS_HOME:-$HOME/.atlas}
+  install_dir=${ATLAS_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/atlas}
+  app_elsewhere=""
+  app_place=""
+  cloud_failed=""
+  chrome_failed=""
+  detect_system
+  if [ "$mode" = uninstall ]; then uninstall; else install; fi
+}
+
+# Everything above is only definitions, so a download cut short runs nothing.
+main "$@"

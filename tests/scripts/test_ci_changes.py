@@ -1,0 +1,316 @@
+"""ci_changes picks the test jobs a pull request's change can affect, and runs every job when it
+can't tell."""
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+from ci_changes import JOBS, jobs_for, main
+
+EVERY_JOB = dict.fromkeys(JOBS, True)
+# Every job but the formal models' check, which a known path runs only when a model changes.
+EVERY_TEST_JOB = EVERY_JOB | {"formal": False}
+
+
+def test_a_change_to_docs_and_the_developers_skills_runs_no_test_job() -> None:
+    changed = [
+        "docs/flaky-tests.md",
+        "docs/adr/2026-11-10-x.md",
+        ".scratch/ci/notes.md",
+        ".claude/skills/full-send/SKILL.md",
+        ".claude/skills/poteto-mode/scripts/worktree-audit.sh",
+        "AGENTS.md",
+        "GLOSSARY.md",
+        "atlas/tools/AGENTS.md",
+        "infra/server/AGENTS.md",
+    ]
+
+    assert jobs_for(changed) == {
+        "python-tests": False,
+        "desktop": False,
+        "real-app": False,
+        "formal": False,
+    }
+
+
+def test_the_notices_the_skill_import_tests_read_run_the_engines_tests() -> None:
+    assert jobs_for(["THIRD_PARTY_NOTICES.md"]) == {
+        "python-tests": True,
+        "desktop": False,
+        "real-app": True,
+        "formal": False,
+    }
+
+
+@pytest.mark.parametrize("guide", ["desktop/AGENTS.md", "desktop/native/contract.md"])
+def test_markdown_in_the_desktop_runs_its_tests_whose_lint_formats_it(guide: str) -> None:
+    assert jobs_for([guide])["desktop"]
+
+
+def test_a_change_to_the_engines_side_alone_skips_the_desktops_tests() -> None:
+    changed = [
+        "atlas/tools/send.py",
+        "tests/tools/test_send.py",
+        "skills/pptx/SKILL.md",
+        "config/default.yaml",
+        "infra/server/profilectl.py",
+        "cloud_computer/service.py",
+        "docs/flaky-tests.md",
+    ]
+
+    assert jobs_for(changed) == {
+        "python-tests": True,
+        "desktop": False,
+        "real-app": True,
+        "formal": False,
+    }
+
+
+def test_a_desktop_change_the_engines_tests_dont_read_skips_them() -> None:
+    changed = [
+        "desktop/src/renderer/components/Card.tsx",
+        "desktop/src/renderer/App.tsx",
+        "desktop/src/main/index.ts",
+        "desktop/src/main/mac-files/index.ts",
+        "desktop/src/shared/narrow.ts",
+        "desktop/src/contract/guards.ts",
+        "desktop/native/mac/Sources/main.swift",
+        "desktop/tests/renderer/home.test.tsx",
+        "desktop/AGENTS.md",
+        "docs/flaky-tests.md",
+    ]
+
+    assert jobs_for(changed) == {
+        "python-tests": False,
+        "desktop": True,
+        "real-app": True,
+        "formal": False,
+    }
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param("desktop/src/renderer/app/settings/settings-parts.tsx", id="the app map test"),
+        pytest.param(
+            "desktop/src/renderer/app/routines/routine-templates.ts",
+            id="the routine suggestions test reads New routine's templates",
+        ),
+        pytest.param("desktop/canvas/compile.mjs", id="the Canvas compiler"),
+        pytest.param("desktop/src/canvas/kit/charts.tsx", id="the Canvas kit"),
+        pytest.param("desktop/src/canvas/source.canvas.tsx", id="the Canvas source beside the kit"),
+        pytest.param("desktop/src/contract/generated.ts", id="the generated contract"),
+        pytest.param("desktop/package.json", id="the packages the Canvas compiler runs on"),
+        pytest.param("desktop/bun.lock", id="their lockfile"),
+        pytest.param("desktop/src/main/mac-commands/run.ts", id="the Mac commands' box"),
+        pytest.param("desktop/src/main/mac-files/off-limits.ts", id="what it keeps off limits"),
+        pytest.param("desktop/src/main/device/asks.ts", id="the device line's asks it loads"),
+        pytest.param("desktop/tests/main/mac-commands-box.test.ts", id="the box's test"),
+        pytest.param("desktop/tests/main/processes.ts", id="the processes the box's test loads"),
+    ],
+)
+def test_a_desktop_file_the_engines_tests_read_runs_every_test_job(path: str) -> None:
+    assert jobs_for([path, "desktop/src/main/index.ts"]) == EVERY_TEST_JOB
+
+
+@pytest.mark.parametrize(
+    "example",
+    [
+        "tests/api/card_outcome_examples.json",
+        "tests/api/connector_catalogue.json",
+        "cloud_computer/tests/tunnel_frames.json",
+    ],
+)
+def test_an_example_file_the_desktops_tests_read_runs_them(example: str) -> None:
+    assert jobs_for(["atlas/api/app.py", example])["desktop"]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param(
+            "cloud_computer/coding_agent/package-lock.json",
+            id="the OpenCode the Mac installs, as an update PR bumps it",
+        ),
+        pytest.param("cloud_computer/coding_agent/package.json", id="its package"),
+        pytest.param(
+            "cloud_computer/coding_agent/skills/code-review/SKILL.md",
+            id="the coding skills the app carries",
+        ),
+        pytest.param(
+            "cloud_computer/tests/fake_opencode.py", id="the OpenCode the coding job tests run"
+        ),
+    ],
+)
+def test_a_coding_agent_file_the_desktop_reads_runs_its_tests(path: str) -> None:
+    assert jobs_for([path]) == EVERY_JOB
+
+
+@pytest.mark.parametrize(
+    "lockfile",
+    ["cloud_computer/claude_code/package-lock.json", "cloud_computer/codex/package-lock.json"],
+)
+def test_the_users_own_coding_agents_lockfiles_are_the_engines_side_alone(lockfile: str) -> None:
+    # The Mac runs the user's own installed Claude Code and Codex, never these pins.
+    assert jobs_for([lockfile]) == {
+        "python-tests": True,
+        "desktop": False,
+        "real-app": True,
+        "formal": False,
+    }
+
+
+def test_the_verify_atlas_skill_is_code_its_tests_cover() -> None:
+    assert jobs_for([".claude/skills/verify-atlas/card_tour.py"]) == EVERY_JOB
+
+
+def test_a_bundled_skills_instructions_are_what_atlas_ships() -> None:
+    assert jobs_for(["skills/pptx/AGENTS.md"])["python-tests"]
+
+
+@pytest.mark.parametrize(
+    "path", [".github/workflows/ci.yml", "scripts/check", "infra/verify-linux/smoke.sh", "Makefile"]
+)
+def test_a_path_it_doesnt_know_runs_every_job(path: str) -> None:
+    assert jobs_for([path]) == EVERY_JOB
+
+
+@pytest.mark.parametrize(
+    "path", ["formal/card_group_press/CardGroupPress.tla", "formal/card_group_press/covers.json"]
+)
+def test_a_formal_models_change_runs_its_check_and_the_engines_tests(path: str) -> None:
+    assert jobs_for([path]) == {
+        "python-tests": True,
+        "desktop": False,
+        "real-app": True,
+        "formal": True,
+    }
+
+
+def test_the_tool_that_checks_the_models_runs_their_check() -> None:
+    assert jobs_for(["scripts/formal.py"])["formal"]
+
+
+def test_a_change_with_no_files_runs_every_job() -> None:
+    assert jobs_for([]) == EVERY_JOB
+
+
+def git(root: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+
+
+def merge_of(root: Path, changed: dict[str, str]) -> None:
+    """A checkout like CI's for a pull request: HEAD is the merge, its first parent the base."""
+    git(root, "init", "-q", "-b", "main")
+    git(root, "config", "user.email", "test@example.com")
+    git(root, "config", "user.name", "Test")
+    (root / "README.md").write_text("Atlas\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "base")
+    for rel, text in changed.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "the change")
+
+
+def outputs(path: Path) -> dict[str, str]:
+    return dict(line.split("=", 1) for line in path.read_text().splitlines())
+
+
+def shards(path: Path) -> list[str]:
+    """What each engine test shard runs: `--shard=i/n` for every file, or the files it selected."""
+    return [shard["tests"] for shard in json.loads(outputs(path)["python-tests-shards"])]
+
+
+EVERY_SHARD = [f"--shard={i}/8" for i in range(1, 9)]
+
+
+def test_a_pull_request_writes_each_jobs_answer_for_its_jobs_to_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    merge_of(tmp_path, {"docs/notes.md": "notes\n"})
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
+
+    main()
+
+    assert outputs(tmp_path / "out") == {
+        "python-tests": "false",
+        "desktop": "false",
+        "real-app": "false",
+        "formal": "false",
+        "python-tests-shards": "[]",
+    }
+
+
+def test_a_pull_requests_engine_tests_run_only_the_files_its_change_reaches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    merge_of(tmp_path, {"tests/test_new.py": "def test_it():\n    pass\n"})
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
+
+    main()
+
+    assert outputs(tmp_path / "out")["python-tests"] == "true"
+    assert shards(tmp_path / "out") == ["tests/test_new.py"]
+
+
+def test_a_file_moved_into_the_docs_runs_the_jobs_its_old_place_did(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "config", "user.email", "test@example.com")
+    git(tmp_path, "config", "user.name", "Test")
+    moved = tmp_path / "desktop" / "src" / "frames.ts"
+    moved.parent.mkdir(parents=True)
+    moved.write_text("export const frames = ['open', 'data', 'close'];\n" * 20)
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "base")
+    (tmp_path / "docs").mkdir()
+    git(tmp_path, "mv", "desktop/src/frames.ts", "docs/frames.ts")
+    git(tmp_path, "commit", "-q", "-m", "the move")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
+
+    main()
+
+    assert outputs(tmp_path / "out")["desktop"] == "true"
+
+
+# A push to main and a change in the merge queue, the full check before anything reaches main.
+@pytest.mark.parametrize("event", ["push", "merge_group"])
+def test_a_push_to_main_or_a_queued_change_runs_every_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, event: str
+) -> None:
+    merge_of(tmp_path, {"docs/notes.md": "notes\n"})
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", event)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
+
+    main()
+
+    jobs = outputs(tmp_path / "out")
+    assert {jobs[job] for job in JOBS} == {"true"}
+    assert shards(tmp_path / "out") == EVERY_SHARD
+
+
+def test_a_diff_it_cant_read_runs_every_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "not-a-repo").mkdir()
+    monkeypatch.chdir(tmp_path / "not-a-repo")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
+
+    main()
+
+    jobs = outputs(tmp_path / "out")
+    assert {jobs[job] for job in JOBS} == {"true"}
+    assert shards(tmp_path / "out") == EVERY_SHARD

@@ -1,0 +1,90 @@
+# verify-atlas on Linux
+
+The `verify-atlas` skill without a Mac: the engine and the built desktop app, its window on a
+virtual screen (Xvfb), driven over DevTools as on the Mac. Tried 2026-11-08 on linux/arm64 and
+linux/amd64 with `up --fixture productivity` and the "a discarded reply stays discarded" case of
+`features/approvals.md`: same accessibility tree as the Mac run.
+
+## In this checkout's container
+
+```sh
+infra/verify-linux/verify up --fixture productivity     # every driver command, as in the skill
+infra/verify-linux/verify screenshot needs-you/open
+infra/verify-linux/verify exec sqlite3 -readonly .verify/linux/<run>/home/atlas.db 'select …'
+infra/verify-linux/verify down                            # end the run and remove the container
+```
+
+`verify` builds the image (from this folder's `Dockerfile`, `apt-packages.txt` and `keeper.sh`)
+and starts one container per checkout, so verifiers in separate worktrees run side by side. It
+installs the Linux packages once per lockfile into shared volumes, kept apart from the Mac's own.
+A run's evidence and logs land in `.verify/linux/<run>/`, and the paths it prints are the Mac's.
+
+A run's profile (`.verify/<run>/home` in the container) stays on the container's own disk, never
+on the folder Docker shares with the Mac: there SQLite lost writes when two processes wrote at
+once (`seed` while the engine ran left 7 to 16 of 17 cards, and once "database disk image is
+malformed", 2026-11-08 and 09). The Mac has no copy of it: read or change it in the container with
+`verify exec <command>…`, which runs at the repo and takes the Mac's `.verify/linux/<run>/…`
+paths, with `ATLAS_HOME` set to the profile of the run the first such path names, else of
+`--run <id>` (`verify exec --run <id> uv run python .claude/skills/verify-atlas/seed-question.py`),
+else the latest run's. A feature page's `ATLAS_HOME=.verify/<run>/home <command>` is
+`verify exec <command>` here: run on the Mac it makes a new empty profile. Copy what the proof
+needs into the run's `evidence/` before `down`, which deletes the profile.
+
+`up` builds the desktop while the engine starts, and skips the build when nothing under
+`desktop/` changed since the last one; it waits for the engine and the window as long as each
+lives, up to five minutes, and prints how long it took. In the container `uv run` doesn't sync
+(`verify` syncs once per lockfile): syncing on each call rebuilt the project into the shared
+environment, about a minute under load. Measured 2026-11-09 on a Mac loaded to 20–35: 43–46 s
+with nothing to build, 105 s with a build, and 257 s at load 40, past the old fixed 90 s wait.
+
+### Every run ends with `down`
+
+A container goes once nobody uses it:
+- `verify down` ends the run and removes the container;
+- a container stops itself (and goes, its run's profile with it) after `ATLAS_VERIFY_IDLE_MINUTES`
+  minutes, 60 by default and read at `up`, with no `verify` command and none running; 60 so a
+  verifier waiting on CI keeps its run;
+- each `verify up` removes, on this Mac, the containers whose checkout is gone, that exited, or
+  that went their own limit unused (`verify prune` does it alone). It leaves a container another
+  `up` has created but not yet started, and one Docker can't describe.
+
+A command other than `up` on a checkout with no container says so and starts nothing; `up` again.
+
+Plan about 2–3 CPUs and 0.6 GB per run; this Mac holds about four at once.
+
+## The smoke case
+
+`smoke.sh` drives one card through Needs you, failing on the first step that doesn't show:
+
+```sh
+V=infra/verify-linux/verify infra/verify-linux/smoke.sh                     # in the container
+xvfb-run -a --server-args="-screen 0 1920x1200x24" infra/verify-linux/smoke.sh   # on a Linux machine
+```
+
+CI's `real-app` job runs the second form on every PR that changes code, on Blacksmith's Ubuntu 24.04 with the same
+`apt-packages.txt`, and keeps the run's evidence and logs.
+
+## Explore
+
+`explore.sh` seeds the sample world and lets Bombadil click, type and reload through the app at
+random for `EXPLORE_TIME` (10m), checking the rules of the verify-atlas skill's Explore section;
+it exits 2 when one broke. Same two forms as the smoke case. `explore` refuses a Mac's screen, so
+it runs here or in CI, where `.github/workflows/explore.yml` runs it every Monday on main for 20
+minutes and keeps the trace.
+
+## What stays on the Mac
+
+No model key goes in, so only the scripted fixtures run. The Mac's own features stay there:
+- Files (Spotlight, Full Disk Access);
+- Glances and the Dictate/Compose keys (the native helper);
+- meeting capture, the menu bar and passkeys;
+- the Mac's own apps (Mail, Notes, Messages, Contacts, commands);
+- anything a feature file leaves to a person.
+
+How it looks differs a little from the Mac:
+- the window is drawn at 1x and shows a scrollbar the Mac hides;
+- the key hints stay the Mac's (`⌘K`, `⌥ Space`);
+- times read in the container's time zone (UTC).
+
+Electron starts with `--no-sandbox` there, since Chromium's sandbox can't start as root in a
+container; the driver adds it on Linux only.

@@ -1,0 +1,7 @@
+<!doctype html><title>Embedded sign-in</title>
+<h1>Account verification</h1><iframe title="Verification" id="verification"></iframe>
+<script>
+const allowed = ['filled-credential.html', 'filled-card.html', 'closed-credential.html'];
+const file = new URLSearchParams(location.search).get('file');
+verification.src = `http://localhost:${location.port}/${allowed.includes(file) ? file : allowed[0]}`;
+</script>

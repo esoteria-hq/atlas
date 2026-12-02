@@ -1,0 +1,58 @@
+"""The one wire contract for product skill inspection and management."""
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from atlas.api.contracts.request_keys import Keyed
+
+
+class SkillView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    name: str
+    description: str
+    origin: str
+    version: str
+    enabled: bool
+    problem: str | None
+
+
+class SkillListParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SkillListResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    skills: list[SkillView]
+
+
+class SkillParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(min_length=1, max_length=300)
+
+
+class SkillReadParams(SkillParams):
+    file_path: str = Field(default="SKILL.md", max_length=1024)
+
+
+class SkillRemoveParams(Keyed, SkillParams):
+    """SkillParams for removing it: with its request key."""
+
+
+class SkillReadResult(SkillView):
+    content: str
+    files: list[str]
+
+
+class SkillEnableParams(Keyed, SkillParams):
+    enabled: bool
+
+
+class SkillImportParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+    files: dict[str, str]
+    expected_version: str | None = None
+
+
+class SkillChangeResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str

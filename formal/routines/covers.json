@@ -1,0 +1,59 @@
+{
+  "sync": "957fb91394cf42f24123ddd8feec5b4755a16a8e",
+  "covers": {
+    "atlas/store/routine_states.py": {
+      "*": "3b8589e8298d7911"
+    },
+    "atlas/store/routines.py": {
+      "blocked": "47cb2a7cdf205648",
+      "active": "cbcdd0c32fe72596",
+      "unfinished": "552864f56f527b54",
+      "attachable": "7b3ba83f3c440a62"
+    },
+    "atlas/proactive/scheduler.py": {
+      "enqueue": "d70b2d8abb3da569",
+      "tick": "1a6c3f1b89e34259"
+    },
+    "atlas/api/routines.py": {
+      "change": "45b0490d361a66f9",
+      "_start_again": "ef89a0ae90a8892d",
+      "stop": "fdf8e77da293b51c",
+      "ended": "6e15684459772886",
+      "_stop_runs": "fad315df74f4a776",
+      "_stopped_runs": "982c56ead768d07f",
+      "_revoked": "541a381ee908a3d6"
+    },
+    "atlas/store/routine_automation.py": {
+      "stop_tree": "f715aa00f0d8f61a",
+      "stop_routine": "1299b3676ed967bd",
+      "stop_occurrences": "e7f64d4e19054a2b",
+      "pause_tree": "c7def4fe043d8657",
+      "resume_tree": "01790bab46c42096"
+    },
+    "atlas/api/task_recovery.py": {
+      "_take_up": "471673aae222c364",
+      "_held": "945b3ca00e848ca2",
+      "_prepared": "382b14221b2d9e01"
+    },
+    "atlas/api/event_choices.py": {
+      "current": "27bacdeeb0916cfb"
+    },
+    "atlas/store/tasks.py": {
+      "claim": "bb7ef48d2ba4eb00",
+      "stop": "6add3b282e0ba3d7",
+      "continue_task": "5f54725e1c5b0bd6"
+    },
+    "atlas/api/task_methods.py": {
+      "continue_task": "13f9a3d3c79fedc2"
+    },
+    "atlas/store/routine_recovery.py": {
+      "wake": "20516cd92e3a4a5b"
+    },
+    "atlas/store/open_item_routines.py": {
+      "stop_for": "ab6d1f53353f3872"
+    },
+    "atlas/api/routine_edits.py": {
+      "synchronize": "2d67487dcdc4ca39"
+    }
+  }
+}

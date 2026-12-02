@@ -1,0 +1,301 @@
+// R31: with the model off or Atlas unreachable, the app tells the truth. One flag, `useModelOff()`,
+// keyed on the health alert's kind; the read kept fresh; every printed invitation that needs the
+// model gives way while the top bar's line is the one statement; ask boxes answer in place; with
+// the socket closed every main key waits, keeping its width, and nothing is drawn over kept content.
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { healthOf } from "../../src/renderer/api/engine-connectors";
+import { MODEL_OFF_ANSWER } from "../../src/renderer/app/page-ask/use-page-ask";
+import { phrasesSaid } from "../../src/renderer/store/say";
+import { FakeAccount } from "./fake-bridge";
+import { FakeDocuments, type FakeDocument } from "./fake-documents";
+import { FakeEngine } from "./fake-engine";
+import { WAITING } from "../../preview/world-cards";
+import { openMainWindow, railTo, searchTo, signIn } from "./open-main-window";
+
+const NOW = new Date(2026, 9, 9, 9, 30);
+const DOCS: FakeDocument[] = [
+  {
+    id: "brief-fri",
+    kind: "morning",
+    title: "Your Friday brief",
+    hoursAgo: 3,
+    sections: [{ key: "lead", label: "Top priority", lines: ["Call Acme before noon."] }],
+  },
+];
+const PROBLEM = "Atlas's model isn't set up on its server yet.";
+const EMAIL = (() => {
+  const email = WAITING.find((card) => card.kind === "email.send");
+  if (!email) throw new Error("The preview world has an email draft");
+  return email;
+})();
+
+const healthReads = (engine: FakeEngine) =>
+  engine.requests.filter((request) => request.method === "model.health").length;
+
+afterEach(() => {
+  vi.useRealTimers();
+  signIn.verdict = "signed-in";
+});
+
+describe("one flag", () => {
+  it("a connection's alert is kind connection", () => {
+    const alert = healthOf([
+      {
+        id: "slack",
+        name: "Slack",
+        shelf: "messaging",
+        connections: [
+          {
+            id: "conn-1",
+            provider: "slack",
+            address: "dana@northwind.io",
+            state: "needs_reconnect",
+            problem: "Slack no longer accepts Atlas's sign-in.",
+          },
+        ],
+      } as never,
+    ]);
+    expect(alert?.kind).toBe("connection");
+  });
+
+  it("the model's alert is kind model, and the window's root carries data-model-off", async () => {
+    const engine = new FakeEngine();
+    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    await openMainWindow({ engine });
+    expect(await screen.findByText("Atlas can't reach its AI model.")).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
+  });
+
+  it("on the Own-key plan, the line says Atlas needs the user's key, in the engine's words", async () => {
+    const engine = new FakeEngine();
+    engine.modelProblem = {
+      problem: "Your plan runs on your own AI key, and none is saved yet.",
+      since: 1,
+      fix: "yours",
+    };
+    await openMainWindow({ engine });
+    expect(await screen.findByText("Atlas needs your AI key.")).toBeInTheDocument();
+  });
+});
+
+describe("a guest's used-up free week allowance", () => {
+  it("says so in the top bar, and its Start a plan pays from the app", async () => {
+    const engine = new FakeEngine();
+    engine.modelProblem = {
+      problem: "Your free week's AI allowance is used up.",
+      since: 1,
+      allowance_used: true,
+    };
+    const account = new FakeAccount(null, null);
+    await openMainWindow({ engine, bridge: { account: account.bridge } });
+
+    expect(
+      await screen.findByText("Your free week's AI allowance is used up."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Atlas can't reach its AI model.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Start a plan" }));
+    expect([account.plansStarted, account.plansOpened]).toEqual([1, 0]);
+  });
+});
+
+describe("the examples need the model", () => {
+  it("with the flag off Documents prints one example and registers it", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openMainWindow({
+      engine,
+      sources: new FakeDocuments(DOCS, NOW).sources,
+    });
+    await searchTo(user, "Documents");
+    await screen.findByRole("heading", { level: 1, name: "Documents" });
+    await waitFor(() => expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(1));
+    expect(phrasesSaid("What files do I have?")).toHaveLength(1);
+  });
+
+  it("with the flag on it prints none and registers none; once the model is back, they return", async () => {
+    const engine = new FakeEngine();
+    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    const { user } = await openMainWindow({
+      engine,
+      sources: new FakeDocuments(DOCS, NOW).sources,
+    });
+    await searchTo(user, "Documents");
+    const title = await screen.findByRole("heading", { level: 1, name: "Documents" });
+    await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
+    expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(0);
+    expect(phrasesSaid("What files do I have?")).toHaveLength(0);
+
+    // The engine's next try works: a fresh read (the window's focus) clears the flag with no reload.
+    engine.modelProblem = { problem: null, since: null };
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(document.querySelector("[data-model-off]")).toBeNull());
+    await waitFor(() => expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(1));
+    expect(screen.getByRole("heading", { level: 1, name: "Documents" })).toBe(title);
+  });
+
+  it("Home draws no door line with the flag on", async () => {
+    const engine = new FakeEngine();
+    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    await openMainWindow({ engine });
+    await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
+    expect(document.querySelector("[data-home-invitation]")).toHaveAttribute(
+      "data-home-invitation",
+      "none",
+    );
+    const printed = screen
+      .queryAllByText("“What did you do today?”")
+      .filter((each) => !each.closest("[hidden]"));
+    expect(printed).toEqual([]);
+  });
+
+  it("Needs you's empty screen offers no question to ask with the flag on", async () => {
+    const engine = new FakeEngine();
+    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    const { user } = await openMainWindow({ engine });
+    await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
+    await railTo(user, /^Needs you/);
+
+    expect(await screen.findByText("Nothing is stopping Atlas.")).toBeInTheDocument();
+    expect(screen.queryByText("“What did you do today?”")).toBeNull();
+  });
+
+  it("an ask box answers in place and keeps the words", async () => {
+    const engine = new FakeEngine();
+    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    const { user } = await openMainWindow({ engine });
+    await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
+    const box = screen.getByRole("textbox", { name: "Ask Atlas" });
+    await user.type(box, "Who signs off on Acme?{Enter}");
+    expect(await screen.findByText(MODEL_OFF_ANSWER)).toBeVisible();
+    expect(box).toHaveValue("Who signs off on Acme?");
+  });
+});
+
+describe("the engine says the model changed", () => {
+  it("the line comes and goes as the engine names the model page, with no chat, focus or timer", async () => {
+    const engine = new FakeEngine();
+    engine.pages.follows = ["connections", "model"];
+    await openMainWindow({ engine });
+    await waitFor(() => expect(healthReads(engine)).toBeGreaterThan(0));
+    expect(document.querySelector("[data-model-off]")).toBeNull();
+
+    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    act(() => engine.pages.changed(["model"]));
+    expect(await screen.findByText("Atlas can't reach its AI model.")).toBeInTheDocument();
+
+    engine.modelProblem = { problem: null, since: null };
+    act(() => engine.pages.changed(["model"]));
+    await waitFor(() => expect(document.querySelector("[data-model-off]")).toBeNull());
+  });
+});
+
+describe("a fresh read", () => {
+  it("a reply that failed reads the model's health once more", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openMainWindow({ engine });
+    await user.type(screen.getByRole("textbox", { name: "Ask Atlas" }), "Hello{Enter}");
+    const run = await engine.nextRun();
+    await waitFor(() => expect(healthReads(engine)).toBeGreaterThan(0));
+    const before = healthReads(engine);
+    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    act(() =>
+      engine.endRun(run.sessionId, {
+        status: "error",
+        text: "",
+        error: PROBLEM,
+        usage: { input_tokens: 0, output_tokens: 0 } as never,
+      }),
+    );
+    await waitFor(() => expect(healthReads(engine)).toBe(before + 1));
+    expect(await screen.findByText("Atlas can't reach its AI model.")).toBeInTheDocument();
+  });
+});
+
+/** A card whose yes failed with nothing gone: it stops Atlas, so Home shows it open, lit. */
+function stuckCard(engine: FakeEngine) {
+  const card = {
+    ...structuredClone(EMAIL),
+    id: "card-stuck",
+    proposed_at: Date.now() / 1000 - 600,
+    status: "failed" as const,
+    problem: "Gmail said the address bounced.",
+    stuck: true,
+  };
+  engine.cards.set(card.id, card);
+}
+
+describe("a lit card with the model off", () => {
+  it("still prints its own words: an exact phrase needs no model", async () => {
+    const engine = new FakeEngine();
+    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    stuckCard(engine);
+    await openMainWindow({ engine });
+    await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
+    await waitFor(() => expect(document.querySelector("[data-card-say]")).not.toBeNull());
+    expect(document.querySelector("[data-home-invitation]")).toHaveAttribute(
+      "data-home-invitation",
+      "card",
+    );
+  });
+});
+
+describe("Atlas unreachable", () => {
+  // RN2 and R191 (merge B2): one clock. A drop healed inside 2 s says nothing and every main key
+  // stays as it was; at 2 s the top bar's line and the waiting keys arrive together.
+  it("main keys wait from 2 s out of reach, with the line; a drop healed sooner changes nothing", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const engine = new FakeEngine();
+    stuckCard(engine);
+    await openMainWindow({ engine });
+    await waitFor(() => expect(document.querySelector("[data-main-key]")).not.toBeNull());
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    const keys = () => [...document.querySelectorAll<HTMLButtonElement>("[data-main-key]")];
+    const line = () => screen.queryByRole("status", { name: "Reconnecting" });
+    signIn.verdict = "unreachable";
+    engine.refusing = true;
+    await act(async () => engine.drop());
+    await act(() => vi.advanceTimersByTimeAsync(1_900));
+    expect(line()).toBeNull();
+    expect(keys().every((key) => !key.disabled)).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(150));
+    expect(line()).toHaveTextContent("Reconnecting to Atlas…");
+    expect(keys().length).toBeGreaterThan(0);
+    expect(keys().every((key) => key.disabled)).toBe(true);
+  });
+
+  it("says so in the top bar, and every main key waits, keeping its width", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const engine = new FakeEngine();
+    stuckCard(engine);
+    await openMainWindow({ engine });
+    await waitFor(() => expect(document.querySelector("[data-main-key]")).not.toBeNull());
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    const before = [...document.querySelectorAll("[data-main-key]")].map((key) => key.outerHTML);
+    signIn.verdict = "unreachable";
+    engine.refusing = true;
+    await act(async () => engine.drop());
+    // Main's reach lifecycle (#299, test pair P1 at merge B1): a drop says Reconnecting, and Atlas
+    // is offline only once it has gone unanswered for 20 s.
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(screen.getByRole("status", { name: "Reconnecting" })).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(18_000));
+    const line = screen.getByRole("status", { name: "Offline" });
+    expect(line).toHaveTextContent("Atlas can't be reached. Showing what it last had.");
+    expect(line.closest("header")).not.toBeNull();
+    const main = [...document.querySelectorAll("[data-main-key]")];
+    expect(main.length).toBeGreaterThan(0);
+    for (const key of main) {
+      expect(key).toBeDisabled();
+    }
+    // Each key is the same key, its words and box unchanged, only disabled.
+    expect(main.map((key) => key.outerHTML.replace(/ disabled=""/, ""))).toEqual(before);
+    // Its key disabled, a lit card prints no words either: the Offline line is the one statement (R82).
+    expect(document.querySelector("[data-card-say]")).toBeNull();
+    expect(document.querySelector("main [data-skeleton], main [aria-busy='true']")).toBeNull();
+    fireEvent.focus(window);
+  });
+});

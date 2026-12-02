@@ -1,0 +1,68 @@
+[
+  {
+    "name": "the Link job claims a card you declined while it asked Link",
+    "code": "start_sending without `AND status = 'pending'`: link_purchases._follow pays a card dismissed during `await link_spend.status`",
+    "edits": [
+      [
+        "StartSendingFrom == {\"pending\"}",
+        "StartSendingFrom == Statuses \\ {\"gone\"}"
+      ]
+    ],
+    "fails": "PaidOnlyOnYourYes"
+  },
+  {
+    "name": "a passkey signature is good for more than one yes",
+    "code": "passkeys.take without `taken_at IS NULL`: the Approve's signature, sent again, passes Try again",
+    "edits": [
+      [
+        "Take == signed' = FALSE",
+        "Take == signed' = signed"
+      ]
+    ],
+    "fails": "PaidOnlyOnYourYes"
+  },
+  {
+    "name": "a Deny lands on a purchase being paid",
+    "code": "approvals.dismiss without `sources=(\"pending\",)`: APPROVALS lets `sending` move to dismissed, and the payment already under way goes on",
+    "edits": [
+      [
+        "Dismissable == {\"pending\"}",
+        "Dismissable == {\"pending\", \"sending\"}"
+      ]
+    ],
+    "fails": "PaidOnlyOnYourYes"
+  },
+  {
+    "name": "no answer from the checkout reads as not paid",
+    "code": "checkouts.pay catching NoAnswer as any other CloudComputerError (failed, take over): Try again is offered though the card may have been charged",
+    "edits": [
+      [
+        "    /\\ Finish(\"unknown\")\n    /\\ run' = \"none\"",
+        "    /\\ Finish(\"failed\")\n    /\\ run' = \"none\""
+      ]
+    ],
+    "fails": "NeverPaidAgainBlind"
+  },
+  {
+    "name": "a purchase a restart left paying ends failed",
+    "code": "purchases.settle_left_paying (and cards.settle_interrupted) writing `failed`, not `unknown`: Try again is offered on a purchase that may have gone through",
+    "edits": [
+      [
+        "LeftPaying == \"unknown\"",
+        "LeftPaying == \"failed\""
+      ]
+    ],
+    "fails": "NeverPaidAgainBlind"
+  },
+  {
+    "name": "Try again is offered on a purchase nobody knows went",
+    "code": "failed_cards._SHOWN with `status IN ('failed','unknown')`: a passkey Try again pays again before anyone said it didn't go",
+    "edits": [
+      [
+        "Shown == {\"failed\"}",
+        "Shown == {\"failed\", \"unknown\"}"
+      ]
+    ],
+    "fails": "NeverPaidAgainBlind"
+  }
+]

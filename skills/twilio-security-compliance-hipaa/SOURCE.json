@@ -1,0 +1,32 @@
+{
+  "name": "twilio-security-compliance-hipaa",
+  "adaptation": "Grok Bot's Twilio plugin skill twilio-security-compliance-hipaa (plugin 9105-twilio-developer-kit), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text and icons belong to their owners (Twilio (twilio/ai)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "9105-twilio-developer-kit",
+      "skill": "twilio-security-compliance-hipaa",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "9105-twilio-developer-kit/skills/twilio-security-compliance-hipaa/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/twilio/ai/tree/d7b0f231468cd9a6a0bab9ebcde8c1a5c9220bba/skills/twilio/twilio-security-compliance-hipaa",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml",
+        "assets/icon-large.png",
+        "assets/icon-small.png"
+      ],
+      "sha256": {
+        "SKILL.md": "7e5ec753e5e7ce8ff43e069f2514c7136385b88d23aabb05ca86db250187802f",
+        "agents/openai.yaml": "4d4815d5c46570a9b80e3923660170f84d1a489834426f945e3724c876fa7ab9",
+        "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+        "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+      }
+    }
+  ]
+}

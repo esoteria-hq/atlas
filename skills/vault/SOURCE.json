@@ -1,0 +1,20 @@
+{
+  "name": "vault",
+  "adaptation": "Grok Bot's served vault skill, copied as captured with only the edits CHANGES.md lists: Grok's Vault tool is Atlas's vault_* tools and browser_fill, and the card parts are removed, since Atlas's Vault holds no cards.",
+  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-bot",
+      "product": "Grok Bot 0.77.0",
+      "skill": "vault (served by the platform)",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/managed-served/vault/SKILL.md",
+      "blob": "ed57d76408343f03c03b6d6a8af3074d7c2c8e55",
+      "captured": "2026-10-27, RE Probe 01",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ]
+    }
+  ]
+}

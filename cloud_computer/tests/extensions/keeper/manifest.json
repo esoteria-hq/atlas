@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Keeper (a test password manager)",
+  "version": "1.0",
+  "description": "Keeps a sign-in in chrome.storage and IndexedDB, an unlock in chrome.storage.session (or, set never to lock, a key in chrome.storage.local as Bitwarden does), answers its popup as Bitwarden's and 1Password's do and fills from an inline menu by ArrowDown then Enter, as the real managers do. Its ID is nokcdbifnhmkmjmhjccpbdllnlgckfmd.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3N8aPXRmwdtwWSK/lF0RBqQBT4quVWkUzw1EqsNYXmAS3ByZhwYHfVlUUQnJKyittkSW4w7jODyYp7omUVY33TMhxuwUnVziAq63yLmmX070/tIyppjCVqrIOX/Ie9tqcPmJd2S/IyobaOPUcVVYY/dQG6tLoay7bY4DYPmC38LoAl8X4ymffxJv0vvqsD7whIYnSh5Zl51asPu84vAyxeNvzWNM77ilS9RBFx0Q7MJ47fxU5Hmpv2m0PEZcDl0DupUeW3a/29F89iZ8suUnWsPZPMmUdmyTJi1AjtAiIv74H/rBhA3XFwKHoTu3EdjiN/hi9Yiw8nY8v9hmR3z81wIDAQAB",
+  "permissions": ["storage"],
+  "background": {"service_worker": "background.js"},
+  "action": {"default_popup": "popup/index.html"},
+  "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}]
+}

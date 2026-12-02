@@ -1,0 +1,9 @@
+{
+  "name": "atlas-run-code",
+  "private": true,
+  "description": "browser_run_code's worker: one Playwright function on a task's page, through an allow-list",
+  "type": "module",
+  "dependencies": {
+    "playwright-core": "1.63.0"
+  }
+}

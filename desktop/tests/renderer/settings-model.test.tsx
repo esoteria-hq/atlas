@@ -1,0 +1,289 @@
+// Settings › Model (model_key.get, model_key.save, model_key.remove, model_key.use_subscription,
+// model_key.leave_subscription): whose AI Atlas runs on; saving the user's own key for a provider
+// and model, the key emptied from the page as it goes and never shown again; a key the provider
+// refuses said in its words, nothing kept; on the own-key plan with no key, that Atlas waits for
+// one; Remove key back to Atlas's AI; and the user's Claude subscription for their chats, checked
+// signed in first, what's missing said plainly, a token from `claude setup-token` taken on a
+// server and never shown again, and switching back to a key; and their ChatGPT subscription the
+// same way through Codex, choosing one leaving the other.
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { FakeEngine } from "./fake-engine";
+import { openMainWindow, railTo } from "./open-main-window";
+
+const CLAUDE_KEY = "sk-ant-api03-the-users-own-key";
+const SETUP_TOKEN = "sk-ant-oat01-the-users-own-setup-token";
+
+async function openModel(engine = new FakeEngine()) {
+  const page = await openMainWindow({ engine });
+  await railTo(page.user, "Settings");
+  await page.user.click(
+    within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
+      name: "Model",
+    }),
+  );
+  const section = within(await screen.findByRole("region", { name: "Model" }));
+  return { ...page, engine, section };
+}
+
+describe("Settings › Model", () => {
+  it("on Atlas's plan, runs on Atlas's AI until a key is saved", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.onPlan("atlas-key");
+    const { section } = await openModel(engine);
+
+    expect(await section.findByText("Atlas's AI")).toBeInTheDocument();
+    expect(section.getByText("Included in your plan.")).toBeInTheDocument();
+  });
+
+  it("with no gateway, runs on the key in Atlas's key file, which no plan includes", async () => {
+    const { section } = await openModel();
+
+    expect(await section.findByText("Atlas's AI")).toBeInTheDocument();
+    expect(section.getByText("On the AI key this Atlas was set up with.")).toBeInTheDocument();
+    expect(section.queryByText("Included in your plan.")).toBeNull();
+  });
+
+  it("with no gateway and no key anywhere, says to add a key or choose a subscription", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.noKeyFile();
+    const { section } = await openModel(engine);
+
+    expect(await section.findByText("No key yet")).toBeInTheDocument();
+    expect(
+      section.getByText(
+        "Add an AI key below, or choose your Claude or ChatGPT subscription. Atlas waits until then.",
+      ),
+    ).toBeInTheDocument();
+    expect(section.queryByText("Included in your plan.")).toBeNull();
+  });
+
+  it("is four groups: Runs on, each subscription, then Your own key with a row per field", async () => {
+    const { section } = await openModel();
+
+    const runsOn = within(await section.findByRole("region", { name: "Runs on" }));
+    const claude = within(section.getByRole("region", { name: "Claude subscription" }));
+    const chatgpt = within(section.getByRole("region", { name: "ChatGPT subscription" }));
+    const own = within(section.getByRole("region", { name: "Your own key" }));
+    expect(runsOn.getAllByRole("listitem")).toHaveLength(1);
+    expect(
+      claude.getAllByRole("listitem").map((row) => row.querySelector("b")?.textContent),
+    ).toEqual(["Use my Claude subscription", "Sign-in token"]);
+    expect(
+      chatgpt.getAllByRole("listitem").map((row) => row.querySelector("b")?.textContent),
+    ).toEqual(["Use my ChatGPT subscription"]);
+    expect(chatgpt.queryByLabelText("Sign-in token")).toBeNull();
+    expect(own.getAllByRole("listitem").map((row) => row.querySelector("b")?.textContent)).toEqual([
+      "Provider",
+      "Model",
+      "OpenAI key",
+    ]);
+  });
+
+  it("saves the user's own key for the provider and model they choose", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.takes.add(CLAUDE_KEY);
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+
+    await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Anthropic");
+    expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("claude-sonnet-5-5");
+    await user.type(form.getByLabelText("Anthropic key"), CLAUDE_KEY);
+    await user.click(form.getByRole("button", { name: "Save" }));
+
+    expect(await section.findByText("Your own key")).toBeInTheDocument();
+    expect(section.getByText(/Anthropic · claude-sonnet-5-5/)).toBeInTheDocument();
+    expect(engine.modelKey.saved).toBe(CLAUDE_KEY);
+    expect(form.getByLabelText("Anthropic key")).toHaveValue("");
+    expect(document.body.textContent).not.toContain(CLAUDE_KEY);
+  });
+
+  it("says plainly when the provider refuses the key, and keeps nothing", async () => {
+    const engine = new FakeEngine();
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+
+    await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "OpenRouter");
+    await user.type(form.getByLabelText("OpenRouter key"), "sk-or-v1-revoked-key");
+    await user.click(form.getByRole("button", { name: "Save" }));
+
+    expect(await form.findByRole("alert")).toHaveTextContent("OpenRouter refused that key.");
+    expect(engine.modelKey.saved).toBeNull();
+    expect(section.getByText("Atlas's AI")).toBeInTheDocument();
+  });
+
+  it("on the own-key plan with no key, says Atlas waits for one", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.onPlan("own-key");
+    const { section } = await openModel(engine);
+
+    expect(await section.findByText("No key yet")).toBeInTheDocument();
+    expect(section.getByText(/Atlas waits until you add one/)).toBeInTheDocument();
+  });
+
+  it("removes the key and goes back to Atlas's AI", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.takes.add(CLAUDE_KEY);
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+    await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Anthropic");
+    await user.type(form.getByLabelText("Anthropic key"), CLAUDE_KEY);
+    await user.click(form.getByRole("button", { name: "Save" }));
+    await section.findByText("Your own key");
+
+    await user.click(section.getByRole("button", { name: "Remove key" }));
+
+    await waitFor(() => expect(section.getByText("Atlas's AI")).toBeInTheDocument());
+    expect(engine.modelKey.saved).toBeNull();
+  });
+
+  it("runs the chats on the user's Claude subscription once Claude Code is signed in", async () => {
+    const { user, section } = await openModel();
+    const form = within(await section.findByRole("form", { name: "Your Claude subscription" }));
+
+    await user.click(form.getByRole("button", { name: "Use it" }));
+
+    expect(await section.findByText("Your Claude subscription")).toBeInTheDocument();
+    expect(
+      section.getByText(/Your chats and Atlas's work run on your Claude plan/),
+    ).toBeInTheDocument();
+    expect(
+      section.getByText(/Only looking at pictures, coding jobs and reruns still need an AI key/),
+    ).toBeInTheDocument();
+    expect(form.getByRole("button", { name: "Check again" })).toBeInTheDocument();
+  });
+
+  it("says to install Claude Code when Atlas can't find it, and keeps nothing", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.claude = "missing";
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your Claude subscription" }));
+
+    await user.click(form.getByRole("button", { name: "Use it" }));
+
+    const alert = await form.findByRole("alert");
+    expect(alert).toHaveTextContent("Atlas can't find Claude Code on this computer.");
+    expect(alert).toHaveTextContent("Install Claude Code, run claude once to sign in");
+    expect(alert.querySelector("code")?.textContent).toBe("claude");
+    expect(section.getByText("Atlas's AI")).toBeInTheDocument();
+  });
+
+  it("signed out, says to run claude once or paste a token from claude setup-token", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.claude = "signed-out";
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your Claude subscription" }));
+
+    await user.click(form.getByRole("button", { name: "Use it" }));
+
+    expect(await form.findByRole("alert")).toHaveTextContent(
+      "On a server, run claude setup-token and paste the token it gives below.",
+    );
+  });
+
+  it("takes a token from claude setup-token on a server, and never shows it again", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.claude = "signed-out";
+    engine.modelKey.takesTokens.add(SETUP_TOKEN);
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your Claude subscription" }));
+
+    await user.type(form.getByLabelText("Sign-in token"), SETUP_TOKEN);
+    await user.click(form.getByRole("button", { name: "Use it" }));
+
+    expect(await section.findByText("Your Claude subscription")).toBeInTheDocument();
+    expect(section.getByText(/signed in with your token/)).toBeInTheDocument();
+    expect(engine.modelKey.token).toBe(SETUP_TOKEN);
+    expect(form.getByLabelText("Sign-in token")).toHaveValue("");
+    expect(document.body.textContent).not.toContain(SETUP_TOKEN);
+  });
+
+  it("switches the chats back to a key when one is saved, or to Atlas's AI on Stop using", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.takes.add(CLAUDE_KEY);
+    const { user, section } = await openModel(engine);
+    const claude = within(await section.findByRole("form", { name: "Your Claude subscription" }));
+    await user.click(claude.getByRole("button", { name: "Use it" }));
+    await section.findByText("Your Claude subscription");
+
+    const own = within(section.getByRole("form", { name: "Your own key" }));
+    await user.selectOptions(own.getByRole("combobox", { name: "Provider" }), "Anthropic");
+    await user.type(own.getByLabelText("Anthropic key"), CLAUDE_KEY);
+    await user.click(own.getByRole("button", { name: "Save" }));
+
+    expect(await section.findByText("Your own key")).toBeInTheDocument();
+    await user.click(claude.getByRole("button", { name: "Use it" }));
+    expect(
+      await section.findByText(/coding jobs and reruns run on your Anthropic key/),
+    ).toBeInTheDocument();
+
+    await user.click(section.getByRole("button", { name: "Stop using" }));
+
+    await waitFor(() => expect(section.getByText("Your own key")).toBeInTheDocument());
+  });
+
+  it("runs the chats on the user's ChatGPT subscription once Codex is signed in", async () => {
+    const { user, section, engine } = await openModel();
+    const form = within(await section.findByRole("form", { name: "Your ChatGPT subscription" }));
+
+    await user.click(form.getByRole("button", { name: "Use it" }));
+
+    expect(await section.findByText("Your ChatGPT subscription")).toBeInTheDocument();
+    expect(
+      section.getByText(/Your chats and Atlas's work run on your ChatGPT plan through Codex/),
+    ).toBeInTheDocument();
+    expect(form.getByRole("button", { name: "Check again" })).toBeInTheDocument();
+    const claude = within(section.getByRole("form", { name: "Your Claude subscription" }));
+    expect(claude.getByRole("button", { name: "Use it" })).toBeInTheDocument();
+    expect(engine.modelKey.view.subscription?.name).toBe("chatgpt");
+  });
+
+  it.each([
+    ["missing", "Atlas can't find Codex on this computer.", "npm install -g @openai/codex"],
+    ["signed-out", "Codex isn't signed in.", "codex login"],
+    ["api-key", "signed in with an API key, not a ChatGPT plan", "codex logout"],
+  ] as const)(
+    "says what to do when Codex is %s, and keeps nothing",
+    async (found, said, command) => {
+      const engine = new FakeEngine();
+      engine.modelKey.codex = found;
+      const { user, section } = await openModel(engine);
+      const form = within(await section.findByRole("form", { name: "Your ChatGPT subscription" }));
+
+      await user.click(form.getByRole("button", { name: "Use it" }));
+
+      const alert = await form.findByRole("alert");
+      expect(alert).toHaveTextContent(said);
+      expect([...alert.querySelectorAll("code")].map((code) => code.textContent)).toContain(
+        command,
+      );
+      expect(section.getByText("Atlas's AI")).toBeInTheDocument();
+    },
+  );
+
+  it("names a Codex that isn't the version Atlas was checked with", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.codexNote = "Atlas was checked with Codex 0.172.0; this computer has 0.180.1.";
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your ChatGPT subscription" }));
+
+    await user.click(form.getByRole("button", { name: "Use it" }));
+
+    expect(await section.findByText(/this computer has 0\.180\.1/)).toBeInTheDocument();
+  });
+
+  it("leaves one subscription for the other, and goes back to Atlas's AI on Stop using", async () => {
+    const { user, section } = await openModel();
+    const claude = within(await section.findByRole("form", { name: "Your Claude subscription" }));
+    const chatgpt = within(section.getByRole("form", { name: "Your ChatGPT subscription" }));
+    await user.click(claude.getByRole("button", { name: "Use it" }));
+    await section.findByText("Your Claude subscription");
+
+    await user.click(chatgpt.getByRole("button", { name: "Use it" }));
+
+    expect(await section.findByText("Your ChatGPT subscription")).toBeInTheDocument();
+    expect(section.queryByText("Your Claude subscription")).toBeNull();
+    await user.click(section.getByRole("button", { name: "Stop using" }));
+    await waitFor(() => expect(section.getByText("Atlas's AI")).toBeInTheDocument());
+  });
+});

@@ -1,0 +1,216 @@
+"""The Connect card in a chat (GLOSSARY: Connect card): Atlas asks for a connector the request
+needs and stops; connecting it is the rep's reply and Atlas carries on, and so is Not now, after
+which Atlas does what it can without it."""
+
+import json
+import time
+from collections.abc import Callable
+
+from fastapi.testclient import TestClient
+
+from atlas.harness.prompt_text import ANSWER_BEFORE_THE_CARD, TODO_REMINDER
+from atlas.tools import toolsets
+from tests.api.rpc import Json, Rpc
+from tests.api.test_ws_hubspot_connections import JORDAN, MAYA, connect_hubspot
+from tests.fakes.fake_hubspot import FakeHubSpot
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.waits import HANG_GUARD
+
+_NEEDS_HUBSPOT = ToolCall(
+    "AskToConnect", {"connector": "hubspot", "why": "to read the Acme deal"}, call_id="ask"
+)
+
+
+def _asked(rpc: Rpc, fake_openai: FakeOpenAI) -> tuple[str, Json]:
+    """A chat where Atlas asked for HubSpot: its session and the card the event carried."""
+    fake_openai.reply(_NEEDS_HUBSPOT)
+    fake_openai.reply("Connect HubSpot and I'll carry on.")
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "What stage is the Acme deal at?")
+    [asked] = [event["payload"]["card"] for event in events if event["type"] == "connect.card"]
+    return session, asked
+
+
+def _said(rpc: Rpc, session: str) -> list[str]:
+    history = rpc.call("session.history", {"session_id": session})["messages"]
+    return [message["text"] for message in history if message["role"] == "rep"]
+
+
+def test_atlas_asks_to_connect_and_not_now_is_the_reps_reply(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    session, asked = _asked(rpc, fake_openai)
+    assert (asked["connector"], asked["name"], asked["state"]) == ("hubspot", "HubSpot", "waiting")
+    assert asked["why"] == "to read the Acme deal"
+    assert asked["tool_call_id"] == "ask"
+    # Made in a chat with no deal behind it, it reads Answer (spec decision 9).
+    assert (asked["category"], asked["category_reason"]) == ("answer", "")
+    assert rpc.call("connect_card.list", {"session_id": session})["cards"] == [asked]
+    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert (waiting["status"], waiting["wait_reason"]) == ("waiting", "answer")
+    fake_openai.reply("Without HubSpot, the last email says the deal is in legal review.")
+    settled = rpc.call("connect_card.not_now", {"card_id": asked["id"]})["card"]
+    assert settled["state"] == "not_now"
+    rpc.events_until_complete(session_id=session)
+    assert _said(rpc, session)[-1] == "Not now: do what you can without HubSpot."
+    [resumed] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert resumed["id"] == waiting["id"]
+    assert resumed["status"] == "completed"
+
+
+def test_a_connect_card_asked_for_with_no_words_still_ends_with_the_answer(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    # Live 2026-10-22 half of the Connect cards came with no answer: the card ends the turn, and
+    # the reply was the empty text of the response that asked for it.
+    fake_openai.reply(_NEEDS_HUBSPOT)
+    fake_openai.reply("The last email says the Acme deal is in legal review.")
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "What stage is the Acme deal at?")
+
+    assert events[-1]["payload"]["text"] == "The last email says the Acme deal is in legal review."
+    assert [event for event in events if event["type"] == "connect.card"]
+    answering = fake_openai.requests[-1]
+    assert answering["tool_choice"] == "none"
+    assert ANSWER_BEFORE_THE_CARD in json.dumps(answering["input"])
+    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert (waiting["status"], waiting["wait_reason"]) == ("waiting", "answer")
+
+
+def test_the_answer_a_card_was_owed_ends_the_run_with_no_to_do_reminder(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.reply(
+        ToolCall(
+            "TodoWrite",
+            {
+                "action": "update",
+                "expected_revision": 0,
+                "items": [{"id": "deal", "text": "Check the deal", "status": "pending"}],
+            },
+        )
+    )
+    fake_openai.reply(_NEEDS_HUBSPOT)
+    fake_openai.reply("The last email says the Acme deal is in legal review.")
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "What stage is the Acme deal at?")
+
+    assert events[-1]["payload"]["text"] == "The last email says the Acme deal is in legal review."
+    # The to-do list asked for, the card, then its answer: no reminder call after it.
+    assert len(fake_openai.requests) == 3
+    assert TODO_REMINDER not in json.dumps(fake_openai.requests[-1]["input"])
+    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert (waiting["status"], waiting["wait_reason"]) == ("waiting", "answer")
+
+
+def test_a_connect_card_that_came_with_its_answer_takes_no_more_calls(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.reply("The last email says the Acme deal is in legal review.", _NEEDS_HUBSPOT)
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "What stage is the Acme deal at?")
+
+    assert events[-1]["payload"]["text"] == "The last email says the Acme deal is in legal review."
+    assert len(fake_openai.requests) == 1
+
+
+def test_connecting_the_connector_carries_the_chat_on_by_itself(
+    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_hubspot: FakeHubSpot
+) -> None:
+    session, asked = _asked(rpc, fake_openai)
+    fake_openai.reply("The Acme deal is in Proposal sent.")
+    connect_hubspot(rpc, browser, fake_hubspot, MAYA)
+    deadline = time.monotonic() + HANG_GUARD
+    while rpc.call("connect_card.list", {"session_id": session})["cards"][0]["state"] != (
+        "connected"
+    ):
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    while not any(task["status"] == "completed" for task in _tasks(rpc, session)):
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    assert asked["state"] == "waiting"
+    assert _said(rpc, session)[-1] == "I connected HubSpot: carry on."
+    heard = [e["payload"]["card"] for e in rpc.received() if e["type"] == "connect.card"]
+    settled = [card for card in heard if card["id"] == asked["id"]][-1]
+    assert settled["state"] == "connected"
+    # Which account answered it, so the user sees the one Atlas will use (a wrong workspace shows).
+    assert (settled["connected_account"], settled["connected_workspace"]) == (
+        "maya@northwind.io",
+        "northwind.io",
+    )
+    assert asked["connected_account"] == asked["connected_workspace"] == ""
+
+
+def _card_until(rpc: Rpc, session: str, settled: Callable[[Json], bool]) -> Json:
+    deadline = time.monotonic() + HANG_GUARD
+    while not settled(card := rpc.call("connect_card.list", {"session_id": session})["cards"][0]):
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    return card
+
+
+def test_a_card_for_another_account_waits_for_that_one_and_says_which_missed_it(
+    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_hubspot: FakeHubSpot
+) -> None:
+    connect_hubspot(rpc, browser, fake_hubspot, MAYA)
+    fake_openai.reply(
+        "The Acme deal is Jordan's, so Maya's HubSpot can't see it.",
+        ToolCall(
+            "AskToConnect",
+            {"connector": "hubspot", "why": "to read the Acme deal", "account": JORDAN.email},
+            call_id="ask",
+        ),
+    )
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "What stage is the Acme deal at?")
+    [asked] = rpc.call("connect_card.list", {"session_id": session})["cards"]
+    assert (asked["state"], asked["target_account"]) == ("waiting", JORDAN.email)
+
+    # Maya signs in again: the card says so and keeps waiting, and the work doesn't carry on.
+    connect_hubspot(rpc, browser, fake_hubspot, MAYA)
+    missed = _card_until(rpc, session, lambda card: bool(card["missed_account"]))
+    assert (missed["state"], missed["missed_account"]) == ("waiting", MAYA.email.lower())
+    assert _said(rpc, session) == ["What stage is the Acme deal at?"]
+
+    fake_openai.reply("The Acme deal is in Proposal sent.")
+    connect_hubspot(rpc, browser, fake_hubspot, JORDAN)
+    settled = _card_until(rpc, session, lambda card: card["state"] == "connected")
+    assert settled["connected_account"] == JORDAN.email
+    assert settled["missed_account"] == ""
+    # The work carries on with the account that answered it.
+    said = f"I connected HubSpot as {JORDAN.email}: carry on."
+    _card_until(rpc, session, lambda _: _said(rpc, session)[-1] == said)
+
+
+def test_atlas_never_asks_for_a_connector_already_connected_or_one_the_rep_cant_add(
+    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_hubspot: FakeHubSpot
+) -> None:
+    connect_hubspot(rpc, browser, fake_hubspot, MAYA)
+    fake_openai.reply(_NEEDS_HUBSPOT)
+    fake_openai.reply(
+        ToolCall("AskToConnect", {"connector": "acme-crm", "why": "to read it"}, call_id="no")
+    )
+    fake_openai.reply("Using HubSpot.")
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "What stage is the Acme deal at?")
+    assert not [event for event in events if event["type"] == "connect.card"]
+    outputs = [str(request["input"]) for request in fake_openai.requests]
+    assert any("HubSpot is already connected: use it." in each for each in outputs)
+    # A chat has no stuck card, so its refusal never points at one's fix.
+    assert not any("try_again" in each for each in outputs)
+    assert any("a connector the Connectors page has" in each for each in outputs)
+    assert rpc.call("connect_card.list", {"session_id": session})["cards"] == []
+
+
+def test_a_connect_card_is_offered_only_in_a_chat_where_it_works() -> None:
+    assert "AskToConnect" in toolsets.tools_in("chat")
+    for toolset in ("compose", "proactive", "routine", "child"):
+        assert "AskToConnect" not in toolsets.tools_in(toolset), toolset
+
+
+def _tasks(rpc: Rpc, session: str) -> list[Json]:
+    return rpc.call("task.list", {"session_id": session})["tasks"]

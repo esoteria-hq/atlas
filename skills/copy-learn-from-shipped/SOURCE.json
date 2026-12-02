@@ -1,0 +1,28 @@
+{
+  "name": "copy-learn-from-shipped",
+  "adaptation": "Grok Bot's marketplace template Product Marketer (product-marketer), skill 'learn-from-shipped', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Josh Kim, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "product-marketer",
+      "share_id": "nXp4Rp2trKV8AK-RC1Ohf",
+      "creator": "Josh Kim",
+      "skill": "learn-from-shipped",
+      "category": "Marketing",
+      "appearances": [
+        "product-marketer"
+      ],
+      "path": ".scratch/template-skills/capture/templates/product-marketer.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "17c80acbe00fd701418367d99ecc9a30994093c63fb38bdd5cc30c78e6990ab0"
+      }
+    }
+  ]
+}

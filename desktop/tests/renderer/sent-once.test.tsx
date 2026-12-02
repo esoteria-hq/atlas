@@ -1,0 +1,155 @@
+// A message whose connection dropped before Atlas answered: once connected again the desktop asks
+// whether it landed (prompt.status, by the id it sent it under) and shows it sent or not sent,
+// never refused, and never sends it twice.
+import { screen, waitFor, within } from "@testing-library/react";
+import { expect, it } from "vitest";
+import type { RpcMethods } from "../../src/contract/generated";
+import { FakeEngine } from "./fake-engine";
+import { engineDoes, openSessionPage, said, sessionLog } from "./open-session";
+
+const NOT_SENT = "This message didn't reach Atlas. Send it again.";
+const REFUSED = /Atlas couldn't take this message/;
+
+/** The ids the desktop sent each prompt.submit and prompt.status under, in order. */
+const sentUnder = (engine: FakeEngine) =>
+  engine.requests.flatMap(({ method, params }) =>
+    method === "prompt.submit" || method === "prompt.status"
+      ? [`${method} ${(params as RpcMethods["prompt.status"]["params"]).client_message_id ?? ""}`]
+      : [],
+  );
+
+/** The engine takes the message in, but the connection drops before its answer reaches the
+ * desktop. */
+function dropsTheAnswer(engine: FakeEngine) {
+  const submit = engine.handlers["prompt.submit"];
+  engine.handlers["prompt.submit"] = (params, exchange) =>
+    submit(params, { ...exchange, answer: () => exchange.socket.lose() });
+}
+
+/** The connection drops before the message reaches the engine. */
+function dropsTheMessage(engine: FakeEngine) {
+  engine.handlers["prompt.submit"] = (_params, { socket }) => socket.lose();
+}
+
+it("a message that landed before the connection dropped shows as sent and runs once", async () => {
+  const engine = new FakeEngine();
+  const { user, messageBox } = await openSessionPage(engine);
+  dropsTheAnswer(engine);
+
+  await user.type(messageBox(), "How is Acme doing?{Enter}");
+  const run = await engine.nextRun();
+  await waitFor(() => expect(sentUnder(engine)).toHaveLength(2));
+  await engineDoes(() => run.delta("Acme renews in March."));
+  await engineDoes(() => run.complete());
+
+  await waitFor(() =>
+    expect(said()).toEqual(["youHow is Acme doing?", "atlasAcme renews in March."]),
+  );
+  const [submitted, asked] = sentUnder(engine);
+  expect(submitted).toMatch(/^prompt\.submit \S+$/);
+  expect(asked).toBe(submitted?.replace("prompt.submit", "prompt.status"));
+  expect(within(sessionLog()).queryByText(REFUSED)).not.toBeInTheDocument();
+});
+
+it("a message that never reached Atlas says it wasn't sent, not that Atlas refused it", async () => {
+  const engine = new FakeEngine();
+  const { user, messageBox } = await openSessionPage(engine);
+  dropsTheMessage(engine);
+
+  await user.type(messageBox(), "How is Acme doing?{Enter}");
+
+  expect(await within(sessionLog()).findByText(NOT_SENT)).toBeVisible();
+  expect(within(sessionLog()).queryByText(REFUSED)).not.toBeInTheDocument();
+  expect(sentUnder(engine).map((call) => call.split(" ")[0])).toEqual([
+    "prompt.submit",
+    "prompt.status",
+  ]);
+});
+
+it("a message that never reached Atlas, sent again, goes under its first id", async () => {
+  const engine = new FakeEngine();
+  const { user, messageBox } = await openSessionPage(engine);
+  dropsTheMessage(engine);
+  await user.type(messageBox(), "How is Acme doing?{Enter}");
+  expect(await within(sessionLog()).findByText(NOT_SENT)).toBeVisible();
+
+  await user.type(messageBox(), "How is Acme doing?{Enter}");
+
+  // The first may still reach Atlas on the connection the window gave up on: under one id, the
+  // engine runs whichever comes first and answers the other as it.
+  await waitFor(() => expect(sentUnder(engine).length).toBeGreaterThanOrEqual(3));
+  const [first, , again] = sentUnder(engine);
+  expect(again).toBe(first);
+});
+
+it("each message goes under its own id", async () => {
+  const engine = new FakeEngine();
+  const { user, messageBox } = await openSessionPage(engine);
+
+  await user.type(messageBox(), "How is Acme doing?{Enter}");
+  const first = await engine.nextRun();
+  await engineDoes(() => first.complete());
+  await user.type(messageBox(), "And Globex?{Enter}");
+  await engine.nextRun();
+
+  const [one, two] = sentUnder(engine);
+  expect(one).not.toBe(two);
+});
+
+it("a correction that never reached Atlas says it wasn't sent", async () => {
+  const engine = new FakeEngine();
+  const { user, messageBox } = await openSessionPage(engine);
+  await user.type(messageBox(), "How are my deals?{Enter}");
+  const run = await engine.nextRun();
+  await engineDoes(() => run.delta("Acme renews "));
+  dropsTheMessage(engine);
+
+  await user.type(messageBox(), "Omit Globex{Enter}");
+
+  expect(await within(sessionLog()).findByText(NOT_SENT)).toBeVisible();
+  expect(within(sessionLog()).queryByText(REFUSED)).not.toBeInTheDocument();
+  expect(run.corrections).toEqual([]);
+});
+
+it("a correction whose fate Atlas couldn't then say reads as unknown, never as refused", async () => {
+  const engine = new FakeEngine();
+  const { user, messageBox } = await openSessionPage(engine);
+  await user.type(messageBox(), "How are my deals?{Enter}");
+  const run = await engine.nextRun();
+  await engineDoes(() => run.delta("Acme renews "));
+  dropsTheMessage(engine);
+  engine.handlers["prompt.status"] = (_params, { refuse }) =>
+    refuse({ code: -32603, message: "Temporary read failure." });
+
+  await user.type(messageBox(), "Omit Globex{Enter}");
+  // Both messages went, and once connected again the desktop asked whether the correction landed.
+  await waitFor(() => expect(sentUnder(engine)).toHaveLength(3));
+  await engineDoes(() => undefined);
+
+  // A status line, not an alert: nothing went wrong that the user must act on.
+  expect(
+    within(sessionLog()).getByText(
+      "Atlas couldn't say whether it received this message. Temporary read failure.",
+    ),
+  ).toHaveAttribute("role", "status");
+  expect(within(sessionLog()).queryByText(REFUSED)).not.toBeInTheDocument();
+});
+
+it("an edit that never reached Atlas puts the conversation back and says it wasn't sent", async () => {
+  const engine = new FakeEngine();
+  engine.seed("acme", [
+    ["rep", "How is Acme doing?"],
+    ["atlas", "Acme renews in March."],
+  ]);
+  const { user } = await openSessionPage(engine);
+  await user.click(await screen.findByRole("button", { name: "How is Acme doing?" }));
+  await waitFor(() => expect(said()).toHaveLength(2));
+  dropsTheMessage(engine);
+
+  const message = within(sessionLog()).getByText("How is Acme doing?").closest("article");
+  await user.click(within(message as HTMLElement).getByRole("button", { name: "Edit message" }));
+  await user.type(screen.getByRole("textbox", { name: "Your message" }), " And Globex?{Enter}");
+
+  expect(await within(sessionLog()).findByText(NOT_SENT)).toBeVisible();
+  expect(said().slice(0, 2)).toEqual(["youHow is Acme doing?", "atlasAcme renews in March."]);
+});

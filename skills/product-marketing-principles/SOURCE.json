@@ -1,0 +1,28 @@
+{
+  "name": "product-marketing-principles",
+  "adaptation": "Grok Bot's marketplace template Product Marketer (product-marketer), skill 'principles', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Josh Kim, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "product-marketer",
+      "share_id": "nXp4Rp2trKV8AK-RC1Ohf",
+      "creator": "Josh Kim",
+      "skill": "principles",
+      "category": "Marketing",
+      "appearances": [
+        "product-marketer"
+      ],
+      "path": ".scratch/template-skills/capture/templates/product-marketer.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "edc9df2c21141c2672315577a28fb00c023fa4d296c7c21dedf907fa75f9a5d0"
+      }
+    }
+  ]
+}

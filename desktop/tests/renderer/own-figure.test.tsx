@@ -1,0 +1,186 @@
+// The rep's own figure on a card (approval.value): saying "it's worth 30k" over the lit card sets
+// it at once, as every spoken verb on an approval card goes; the card then reads "You said".
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ApprovalCard, Book, Worth } from "../../src/contract/generated";
+import { $heard, $target } from "../../src/renderer/store/voice";
+import { FakeEngine } from "./fake-engine";
+import { FakeKeys } from "./fake-keys";
+import { openMainWindow, railTo } from "./open-main-window";
+
+const NOW = Date.UTC(2026, 9, 9, 15, 0) / 1000;
+
+const PILOT: Worth = {
+  deal_id: "d_pilot",
+  amount_cents: 4_000_000,
+  currency: "USD",
+  book: "grow",
+  basis: "Acme pilot",
+  how: "Acme's open deal, $40,000 at Proposal, read from HubSpot deal 18273645 on 3 Oct",
+  source: "HubSpot deal 18273645",
+  by: "atlas",
+};
+
+const EMAIL: ApprovalCard = {
+  id: "card-pilot",
+  session_id: "session-7",
+  kind: "email.send",
+  account: "vivek@esoteria.ai",
+  summary: "Email to priya@acme.com: Pilot",
+  status: "pending",
+  edited: false,
+  problem: null,
+  link: null,
+  email: {
+    to: ["priya@acme.com"],
+    cc: [],
+    bcc: [],
+    subject: "Pilot",
+    body: "Hi Priya,\n\nThe pilot plan is attached.\n\nVivek",
+    thread_id: null,
+  },
+  calendar: null,
+  request: null,
+  slack: null,
+  note: null,
+  text_message: null,
+  crm: null,
+  spend: null,
+  app_action: null,
+  app_launch: null,
+  campaign: null,
+  browser: null,
+  finance: null,
+  purchase: null,
+  value: PILOT,
+  proposed_at: NOW,
+  click_only: false,
+  yes_word: "Send",
+};
+
+const LUNCH: ApprovalCard = {
+  ...EMAIL,
+  id: "card-lunch",
+  summary: "Email to sam@globex.com: Lunch",
+  value: null,
+  proposed_at: NOW - 600,
+};
+
+/** The main window on Approvals with these cards waiting; `say` is the rep saying `words` over
+ * the window, which the engine reads as their figure. */
+async function approvalsWith(cards: ApprovalCard[], keys?: FakeKeys) {
+  const engine = new FakeEngine();
+  for (const card of cards) engine.cards.set(card.id, structuredClone(card));
+  const page = await openMainWindow({ engine, keys });
+  await railTo(page.user, /^Needs you/);
+  await screen.findByRole("region", { name: cards[0]?.summary });
+  const say = (
+    words: string,
+    amount: number,
+    book: Book | null,
+    currency: string | null = null,
+  ) => {
+    engine.reader.reads(words, { verb: "value", amount, currency, book });
+    return page.say(words);
+  };
+  return { ...page, engine, say };
+}
+
+const region = (name: string) => screen.getByRole("region", { name });
+
+afterEach(() => {
+  vi.useRealTimers();
+  $target.set(null);
+  $heard.set({});
+});
+
+describe("the rep's own figure", () => {
+  it("“it's worth 30k US dollars” over the lit card sets it at once, even on an answer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { engine, say } = await approvalsWith([LUNCH]);
+    const card = region(LUNCH.summary);
+
+    expect(await say("it's worth 30k US dollars", 30_000, null, "USD")).toMatchObject({
+      kind: "acted",
+      notice: "Setting it to $30,000.",
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_100);
+    });
+    await waitFor(() => expect(card).toHaveTextContent("Grow: $30,000 Grow · You said"));
+    expect(engine.cardValues.said).toEqual([
+      { approval_id: LUNCH.id, amount_cents: 3_000_000, currency: "USD" },
+    ]);
+    expect(engine.decisions).toMatchObject([]);
+  });
+
+  it("a figure said with no currency takes the deal's own", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { engine, say } = await approvalsWith([EMAIL]);
+    const card = region(EMAIL.summary);
+
+    expect(await say("it's worth 30k", 30_000, null)).toMatchObject({
+      kind: "acted",
+      notice: "Setting it to 30,000.",
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_100);
+    });
+
+    await waitFor(() => expect(card).toHaveTextContent("Grow: $30,000 Grow · You said"));
+    expect(engine.cardValues.said).toEqual([{ approval_id: EMAIL.id, amount_cents: 3_000_000 }]);
+  });
+
+  it("a figure said with no currency on a card with no deal asks which currency", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { say } = await approvalsWith([LUNCH]);
+
+    await say("it's worth 200 dollars", 200, null);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_100);
+    });
+
+    expect(
+      await within(region(LUNCH.summary)).findByText(
+        /^Atlas couldn't set your figure\. Which currency/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("a figure the engine refuses says why on the card", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const spend: ApprovalCard = {
+      ...LUNCH,
+      kind: "credits.spend",
+      email: null,
+      spend: {
+        app: "Apollo",
+        action: "Get work emails",
+        prospect_list: "Sustainability heads",
+        count: 200,
+        most: 200,
+        unit: "people",
+        credits_each: 1,
+        estimated_credits: 200,
+        balance: 1250,
+        left_out: 0,
+        warnings: [],
+        outcome: null,
+      },
+      value: null,
+      click_only: true,
+    };
+    const { say } = await approvalsWith([spend]);
+
+    await say("it's worth 30k", 30_000, null);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_100);
+    });
+
+    expect(
+      await within(region(spend.summary)).findByText(
+        "Atlas couldn't set your figure. A spend or a purchase has no worth to set.",
+      ),
+    ).toBeInTheDocument();
+  });
+});

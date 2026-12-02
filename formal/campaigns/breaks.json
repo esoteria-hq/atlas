@@ -1,0 +1,79 @@
+[
+  {
+    "name": "the request leaves without a check after the pace's wait",
+    "code": "Reach.keep_within (or instantly.keep_within) without `still_allowed`: an email or launch approved before a Pause waits its turn, then goes out after it (the code before 1166e12c)",
+    "edits": [
+      [
+        "/\\ IF ~CardCheck(o)\n       THEN Ends(o, \"failed\")",
+        "/\\ IF FALSE\n       THEN Ends(o, \"failed\")"
+      ]
+    ],
+    "fails": "NothingLeavesAfterPause"
+  },
+  {
+    "name": "a card's check ignores the revision",
+    "code": "campaign_cards.check without `row[2] != row[3]`: a card made before a Pause goes after Resume",
+    "edits": [
+      [
+        "CardCheck(o) == opRev[o] = rev /\\ status \\in Going",
+        "CardCheck(o) == status \\in Going"
+      ]
+    ],
+    "fails": "NothingLeavesAfterPause"
+  },
+  {
+    "name": "Pause and Resume leave the revision",
+    "code": "campaigns.control (or _fence) moving the status without `revision+1`: after Resume, a card from before the Pause passes its check",
+    "edits": [
+      [
+        "    /\\ rev' = rev + 1",
+        "    /\\ rev' = rev"
+      ]
+    ],
+    "fails": "NothingLeavesAfterPause"
+  },
+  {
+    "name": "Try again on a card that ended unknown",
+    "code": "failed_cards._SHOWN taking `unknown` as well as `failed`: ApprovalDesk._try_again sends an email that may have gone",
+    "edits": [
+      [
+        "    /\\ card[o] = \"failed\"\n    /\\ CardCheck(o)",
+        "    /\\ card[o] \\in {\"failed\", \"unknown\"}\n    /\\ CardCheck(o)"
+      ]
+    ],
+    "fails": "SentOnce"
+  },
+  {
+    "name": "Atlas looks for an unknown email too soon",
+    "code": "checked_sends.settle_by_looking settling not sent before LANDS_WITHIN and mail.sent_lags_by pass: an email that went isn't found yet, and Try again sends it again",
+    "edits": [
+      [
+        "/\\ Ends(o, IF landed[o] THEN \"sent\" ELSE \"failed\")",
+        "/\\ \\E seen \\in {landed[o], FALSE} : Ends(o, IF seen THEN \"sent\" ELSE \"failed\")"
+      ]
+    ],
+    "fails": "SentOnce"
+  },
+  {
+    "name": "a run begins again over an uncertain receipt",
+    "code": "campaign_operations._receipt (and campaign_messages.receipt) passing over an `uncertain` receipt: the next run sends the person's email again",
+    "edits": [
+      [
+        "    /\\ op[o] = \"none\"\n",
+        "    /\\ op[o] \\in {\"none\", \"uncertain\"}\n"
+      ]
+    ],
+    "fails": "SentOnce"
+  },
+  {
+    "name": "a restart fails a card that was sending",
+    "code": "approvals.settle_interrupted ending a `sending` card failed, not unknown: Try again sends an email that went before the restart",
+    "edits": [
+      [
+        "IF card[o] = \"sending\" THEN \"unknown\" ELSE card[o]",
+        "IF card[o] = \"sending\" THEN \"failed\" ELSE card[o]"
+      ]
+    ],
+    "fails": "SentOnce"
+  }
+]

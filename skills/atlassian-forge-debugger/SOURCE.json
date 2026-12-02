@@ -1,0 +1,28 @@
+{
+  "name": "atlassian-forge-debugger",
+  "adaptation": "Grok Bot's Atlassian Forge plugin skill forge-debugger (plugin 6391-forge-skills), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Atlassian (atlassian/forge-skills)). The capture holds no licence file and no frontmatter licence for this skill, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "6391-forge-skills",
+      "skill": "forge-debugger",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "6391-forge-skills/skills/forge-debugger/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/atlassian/forge-skills/tree/4f04ae02879435f23808a4798da28f75d3ab74c3/skills/forge-debugger",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "README.md",
+        "SKILL.md"
+      ],
+      "sha256": {
+        "README.md": "9d8c5361177de9773db91ac30cd02cb026676ed833ffee0f2a520ff7e967793a",
+        "SKILL.md": "b5b05d11d3a5ac7f9550e2ea6eb5b2aeb54d815b13a7a8996baed6250d68ad5d"
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+<!doctype html><title>Scoped lead review</title>
+<style>body{margin:0}nav{position:absolute;left:0;top:0;width:320px;font-size:8px;line-height:8px}nav a{display:block}main{position:absolute;left:340px;top:10px;width:650px}table{width:600px}td{height:22px}iframe{height:120px;width:500px}</style>
+<nav aria-label="Archive navigation" id="noise"></nav>
+<main aria-label="Sales workspace"><h1>Sales workspace</h1>
+<table aria-label="Priority leads"><caption>Priority leads</caption><thead><tr><th>Name</th><th>Company</th><th>Score</th></tr></thead><tbody>
+<tr><td>Priya Nair</td><td>Acme</td><td>91</td></tr><tr><td>Dana Lee</td><td>Globex</td><td>87</td></tr><tr><td>Rosa Chen</td><td>Initech</td><td><s>83</s> 86</td></tr>
+<tr><td colspan="3"><button onclick="document.querySelector('#outcome').textContent='Priority leads reviewed'">Mark priority leads reviewed</button></td></tr></tbody></table>
+<form aria-label="Lead filters"><label>Minimum score <input name="minimum" value="80"></label><button type="button">Apply filters</button><p>Retain all three named accounts</p></form>
+<div id="shadow"></div><iframe title="Embedded sales facts" src="semantic-frame.html"></iframe>
+<button id="replace" onclick="document.querySelector('table').replaceWith(document.querySelector('table').cloneNode(true))">Replace table with identical copy</button><button onclick="document.querySelector('td').textContent='Priya Nair updated'">Change one lead value</button>
+<button onclick="const input=document.createElement('input');input.type='password';input.value='region-private-729';document.querySelector('iframe').contentDocument.body.append(input)">Reveal private frame field</button>
+<button onclick="confirm('Save these leads?')">Open lead confirmation</button><p id="outcome">Not reviewed</p></main>
+<script>
+if(new URLSearchParams(location.search).has('cross-frame'))document.querySelector('iframe').src='http://localhost:'+location.port+'/semantic-frame.html';
+noise.innerHTML=Array.from({length:95},(_,i)=>'<a href="#archive-'+i+'">Archive record '+i+' unrelated historical account detail</a>').join('');
+const root=document.querySelector('#shadow').attachShadow({mode:'open'});
+root.innerHTML='<section aria-label="Shadow sales facts"><h2>Shadow sales facts</h2><p>Shadow renewal date: 2026-11-15</p><button onclick="this.nextElementSibling.textContent=\'Shadow fact checked\'">Check shadow fact</button><p>Unchecked shadow fact</p></section>';
+if(new URLSearchParams(location.search).has('scope-churn')){
+ const batch=document.createElement('div');batch.id='region-batch';document.body.append(batch);
+ let version=0;
+ const replace=()=>{version++;batch.innerHTML=Array.from({length:48},(_,i)=>
+ '<section aria-label="Transient '+version+' item '+i+'" style="position:absolute;left:1050px;top:'+(i*4)+'px;width:100px;height:4px;font-size:2px;line-height:4px">item</section>').join('');};
+ const button=document.createElement('button');button.textContent='Replace transient regions';
+ button.style='position:absolute;left:1050px;top:220px';button.onclick=replace;document.body.append(button);replace();
+}
+</script>

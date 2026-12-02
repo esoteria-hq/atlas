@@ -1,0 +1,28 @@
+{
+  "name": "design-to-code-handoff-notes",
+  "adaptation": "Grok Bot's marketplace template figma bro (figma-bro), skill 'Design to code handoff notes', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, John Bai, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "figma-bro",
+      "share_id": "pXNvc_U2cGyZmheYrUuF_",
+      "creator": "John Bai",
+      "skill": "Design to code handoff notes",
+      "category": "Design",
+      "appearances": [
+        "figma-bro"
+      ],
+      "path": ".scratch/template-skills/capture/templates/figma-bro.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "013a51239154f43bc9cc8ed63b7a0be5804b0ffbf0ed49aa5567488cb5c285f4"
+      }
+    }
+  ]
+}

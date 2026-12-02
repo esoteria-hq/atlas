@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Page view</title></head>
+<body>
+  <h1>Book a <em>demo</em></h1>
+  <p>Tell us about your team.</p>
+  <label for="email">Work email</label>
+  <input id="email" type="email" placeholder="you@company.com" maxlength="80" required>
+  <label for="password">Password</label>
+  <input id="password" type="password">
+  <label for="when">Preferred day</label>
+  <input id="when" type="date">
+  <label for="size">Team size</label>
+  <select id="size">
+    <option>1-10</option>
+    <option selected>11-50</option>
+    <option>51-200</option>
+    <option>201-1000</option>
+    <option>1000+</option>
+  </select>
+  <label><input id="terms" type="checkbox" checked> I agree to the terms</label>
+  <label><input id="news" type="checkbox"> Send me news</label>
+  <button id="later" disabled>Book later</button>
+  <button id="more" aria-expanded="false" onclick="reveal()">More options</button>
+  <div id="wrapper" onclick="void 0" style="cursor: pointer"><button id="inner">Talk to sales</button></div>
+  <button id="unnamed" style="width: 20px; height: 20px"></button>
+  <div id="notes" contenteditable="true" aria-label="Notes"></div>
+  <div id="box" style="height: 60px; overflow-y: scroll">
+    <p>Row one</p><p>Row two</p><p>Row three</p><p>Row four</p><p>Row five</p>
+  </div>
+  <iframe title="Calendar" srcdoc="<button>Pick a time</button>"></iframe>
+  <p id="extra"></p>
+  <script>
+    function reveal() {
+      document.getElementById("more").setAttribute("aria-expanded", "true");
+      document.getElementById("extra").innerHTML = "<button>Add a guest</button>";
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+{
+  "name": "wide-research",
+  "adaptation": "Muse's wide-research skill, copied as captured with only the edits CHANGES.md lists. The frontmatter description is the same section's skill.yaml description.",
+  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owners (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "muse",
+      "product": "Muse, workspace captured 2026-10-25",
+      "skill": "wide-research (/opt/muse/skills/wide-research/)",
+      "pr": "esoteria-hq/atlas-agent#144",
+      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/08-skills-text.txt",
+      "sections": [
+        "/opt/muse/skills/wide-research/SKILL.md"
+      ],
+      "blob": "c54e8cc634321ed50cea78b486fe78125c501b3d",
+      "captured": "2026-10-25",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "account-research",
+      "share_id": "B6nsTFJlkGP4R-BbdIzeV",
+      "creator": "Stefan Markarian",
+      "skill": "agent-orchestration",
+      "category": "Sales",
+      "appearances": [
+        "account-research",
+        "follow-through-agent",
+        "hiring-activity-monitor",
+        "pipeline-health-and-forecast",
+        "prospector",
+        "warm-intro-finder"
+      ],
+      "path": ".scratch/template-skills/capture/templates/account-research.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0d3287931d99f731ff6af35d2766da8f72cfb2fb43cafda85d071b318e61697b"
+      },
+      "merged": true
+    }
+  ]
+}

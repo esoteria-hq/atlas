@@ -1,0 +1,15 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Sign in to Acme</title></head>
+<body>
+  <form>
+    <label>Email <input type="email" id="email" value="dana@acme.com"></label>
+    <label>Password <input type="password" id="password"></label>
+    <button type="submit">Sign in</button>
+  </form>
+  <script>
+    // What the rep typed during Take over, before Atlas reads the page again.
+    document.getElementById("password").value = "hunter2-secret";
+  </script>
+</body>
+</html>

@@ -1,0 +1,362 @@
+"""The Rolodex's pages on the WebSocket: the list (rolodex.pages), one page whole
+(rolodex.page), a source note (rolodex.source), History (rolodex.history) and its undo
+(rolodex.undo), and the rolodex.changed event that follows every change
+(.scratch/rolodex-wiki/spec.md, The app)."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from atlas.api.contracts.request_keys import Keyed
+
+# A deal with a story and a topic several people share have pages of their own
+# (docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md); a group has none the app shows.
+type PageKind = Literal["person", "company", "deal", "topic"]
+# Who left someone out: the user, or they asked.
+type LeftOutBy = Literal["user", "them"]
+# What someone is to the user, as a page's top block may say (atlas.store.rolodex_top_block).
+type Relationship = Literal[
+    "client",
+    "prospect",
+    "partner",
+    "investor",
+    "advisor",
+    "vendor",
+    "personal",
+    "not_needed",
+    "unsure",
+]
+# Whose a promise is: the user's, or theirs.
+type OwedBy = Literal["user", "them"]
+# Who made a change in History: Atlas, or the user.
+type ChangeBy = Literal["atlas", "user"]
+# The tab a person shows on, worked out from their page's top block each time it is asked.
+type RolodexTab = Literal[
+    "clients",
+    "prospects",
+    "partners",
+    "investors",
+    "advisors",
+    "vendors",
+    "not_sure_yet",
+    "no_reply_yet",
+    "pitches",
+    "colleagues",
+    "personal",
+]
+# A list `rolodex.pages` answers a page of rows from: each of the Rolodex's tabs (a person's own
+# tab, those the user owes, those going cold, the companies, the deal pages, the topic pages, and
+# everyone but pitches), and the area boards' two (prospects and clients with something open, and
+# everyone waiting on the user).
+type ListTab = Literal[
+    "all",
+    "owed",
+    "clients",
+    "prospects",
+    "partners",
+    "investors",
+    "advisors",
+    "vendors",
+    "colleagues",
+    "cold",
+    "not_sure_yet",
+    "no_reply_yet",
+    "pitches",
+    "personal",
+    "companies",
+    "deals",
+    "topics",
+    "pipeline",
+    "waiting",
+]
+
+
+class RolodexChangedPayload(BaseModel):
+    """The Rolodex changed (a reading, a change Atlas made, or the user's): read it again."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class OpenDeal(BaseModel):
+    """An open deal's amount, in its own currency."""
+
+    model_config = ConfigDict(extra="forbid")
+    amount: float
+    currency: str
+
+
+class PageLink(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    path: str
+    # The linked page's name; None when the link names a page not written yet.
+    name: str | None
+
+
+class PageDeal(BaseModel):
+    """A deal as its company page's `deals` entry holds it, the one home of its stage, amount and
+    close date."""
+
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    stage: str
+    crm_stage: str | None
+    amount: float | None
+    currency: str | None
+    close: str | None
+    people: list[PageLink]
+    # Its deal page's path (deals/northwind-pilot.md), once its story has one: opened with
+    # rolodex.page like any page.
+    page: str | None
+
+
+class RolodexPageEntry(BaseModel):
+    """One page as the Rolodex's list shows it, from its top block."""
+
+    model_config = ConfigDict(extra="forbid")
+    # Its path in the folder (people/priya-shah.md, companies/northwind.md, deals/…, topics/…).
+    path: str
+    kind: PageKind
+    name: str
+    title: str | None
+    # A person's company, or the company whose deal a deal page is: its page's path and name (the
+    # name is the path's while it has none).
+    company: str | None
+    company_name: str | None
+    relationship: Relationship | None
+    colleague: bool
+    pitch: bool
+    left_out: LeftOutBy | None
+    # The day they were last in touch (YYYY-MM-DD); None when never.
+    last_touch: str | None
+    waiting_on_user: bool
+    # How many open things the user owes them.
+    user_owes: int
+    labels: list[str]
+    # The day the page was last written (YYYY-MM-DD).
+    updated: str
+    # The tab a person shows on; None for a company or someone shown on no tab.
+    tab: RolodexTab | None
+    # Their email addresses, as their page holds them.
+    emails: list[str]
+    # A person's largest open deal with an amount (theirs by name, else their company's); a deal
+    # page's own, while it is open and has one.
+    open_deal: OpenDeal | None
+    # A deal page's entry in its company page's deals, read from there; None for any other page,
+    # and for a deal page whose entry is gone.
+    deal: PageDeal | None
+    # A deal's or a topic's people, as its top block lists them, so its row can name who is in it;
+    # empty for a person or a company.
+    people: list[PageLink]
+    # Every list the page shows on, on the user's day: the app filters a Find's answer by it.
+    shown_on: list[ListTab]
+
+
+class RolodexFirstFill(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    begun: bool
+    done: bool
+    # The oldest day it has read back to (YYYY-MM-DD); None before it says, and once every source
+    # still filling has read back as far as it goes.
+    reached_back_to: str | None
+    # How many people are left to read once a source's mail and meetings are read back; None
+    # while none is.
+    people_left: int | None
+
+
+class RolodexPagesParams(BaseModel):
+    """Which rows to answer: the person pages `named` guests are, else the pages holding `words`,
+    else one list's rows in its order."""
+
+    model_config = ConfigDict(extra="forbid")
+    # The list whose rows are answered; a Find's or `named`'s rows are on every list.
+    tab: ListTab = "all"
+    # How many rows to answer (1 to 200) past the first `skip` of the list, or of a Find's best.
+    limit: int = 50
+    skip: int = 0
+    # Only pages holding every word (each as a prefix), best first.
+    words: str | None = None
+    # The person pages these guests are, as a calendar lists them: an address one of its handles,
+    # or a name (its own, or the one an address of theirs reads as: dana.kim@… is Dana Kim).
+    named: list[str] | None = None
+    # How many of Within reach to answer, most ties first; none unless asked.
+    reach: int = 0
+
+
+class ReachEntry(BaseModel):
+    """Someone with a page the user has never been in touch with, tied directly to someone they
+    have: who could introduce them."""
+
+    model_config = ConfigDict(extra="forbid")
+    page: PageLink
+    via: list[PageLink]
+
+
+class TabCount(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tab: ListTab
+    count: int
+
+
+class RolodexPagesResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pages: list[RolodexPageEntry]
+    # Whether the list holds rows past these.
+    more: bool
+    # How many rows each list holds: of every page, or of a Find's or `named`'s pages.
+    counts: list[TabCount]
+    first_fill: RolodexFirstFill
+    # The first `reach` of Within reach, most ties first, and how many it holds in all.
+    within_reach: list[ReachEntry]
+    within_reach_count: int
+
+
+class PageOwed(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    who: OwedBy
+    what: str
+    due: str | None
+    # Nothing between them for three weeks or more, and no due date still ahead: no longer pushed
+    # as the next step (GLOSSARY.md, Lapsed).
+    lapsed: bool
+
+
+class PageStanding(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Whose move it is: the user's, theirs, or nobody's (where things simply stand).
+    move: Literal["user", "them", "none"]
+    text: str
+
+
+class PageOverview(BaseModel):
+    """What a page says first: who they are, where things stand, and the next step
+    (`atlas.store.rolodex_overview`)."""
+
+    model_config = ConfigDict(extra="forbid")
+    who: str
+    standing: list[PageStanding]
+    next: str | None
+    # When it was written (YYYY-MM-DD).
+    written: str
+
+
+class PageSection(BaseModel):
+    """One section of a page's body (`atlas.store.rolodex_sections`)."""
+
+    model_config = ConfigDict(extra="forbid")
+    heading: str
+    # Its line under the heading while folded; None when the overview has none for it.
+    preview: str | None
+    markdown: str
+
+
+class PagePerson(BaseModel):
+    """Someone at a company, as the company's page shows them."""
+
+    model_config = ConfigDict(extra="forbid")
+    path: str
+    name: str
+    title: str | None
+    # Their first handle as their own page shows it, an email address before any other; None when
+    # their page holds none.
+    handle: str | None
+
+
+class RolodexPage(BaseModel):
+    """One page whole: its entry, what its top block holds, and the markdown below it."""
+
+    model_config = ConfigDict(extra="forbid")
+    entry: RolodexPageEntry
+    # The version it was read at.
+    version: str
+    handles: list[str]
+    # A company's website and email domains, as its page holds them; None and empty for a person.
+    website: str | None
+    domains: list[str]
+    # A company's people, by name: the person pages naming it as their company, and those on its
+    # deals naming no company; a deal's or a topic's people, as its top block lists them; empty for
+    # a person.
+    people: list[PagePerson]
+    # A topic's companies, and a deal page's company, as its top block names them; empty for a
+    # person or a company.
+    companies: list[PageLink]
+    owes: list[PageOwed]
+    # A company's deals; empty for every other page (a deal page's own is its entry's `deal`).
+    deals: list[PageDeal]
+    # The markdown below the top block, as Atlas wrote it (about "the user", as the model reads
+    # it), and as the app shows it, said to the user (`atlas.memory.addressing.as_you`).
+    body: str
+    shown_body: str
+    links_to: list[PageLink]
+    linked_from: list[PageLink]
+    # The page's overview, said to the user, shown first under "At a glance"; None while it has
+    # none, or its words changed since it was written (Atlas then writes a fresh one, and the app
+    # hears rolodex.changed).
+    overview: PageOverview | None
+    # The page's body as the app folds it: each section's markdown as written, said to the user,
+    # with its preview from the overview.
+    sections: list[PageSection]
+
+
+class RolodexPageParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # The page's path; or, when None, the page holding `handle` (an email address or phone).
+    path: str | None = None
+    handle: str | None = None
+
+
+class RolodexPageResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # None when no page is at the path.
+    page: RolodexPage | None
+
+
+class RolodexSourceParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # A source note's path (raw/2026/10/gm-18c2.md).
+    path: str
+
+
+class RolodexSourceResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # The note's markdown below its top block (where the item lives, Atlas's own), said to the
+    # user ("you" for "the user"); None when there is none at the path.
+    text: str | None
+
+
+class RolodexChange(BaseModel):
+    """One change in History."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    # When, as ISO 8601.
+    at: str
+    by: ChangeBy
+    why: str
+    paths: list[str]
+
+
+class RolodexHistoryParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # One file's changes; None for the whole Rolodex's.
+    path: str | None = None
+    limit: int = 50
+    # How many of the newest changes to leave out: History's older changes are read past them.
+    skip: int = 0
+
+
+class RolodexHistoryResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Newest first.
+    changes: list[RolodexChange]
+
+
+class RolodexUndoParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+    # A change's id from rolodex.history.
+    change: str
+
+
+class RolodexUndoResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # The change that undid it.
+    change: RolodexChange

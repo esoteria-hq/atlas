@@ -1,0 +1,227 @@
+"""Which connected apps tell Atlas of a change, and how each is doing: set up and telling Atlas,
+waiting on setup, interrupted, or an app that tells Atlas nothing."""
+
+from __future__ import annotations
+
+import sqlite3
+import time
+from collections.abc import Callable
+from dataclasses import asdict
+from typing import TYPE_CHECKING, cast
+
+from atlas import config
+from atlas.api import (
+    device_source_health,
+    github_source_health,
+    google_source_health,
+    graph_source_health,
+    slack_source_health,
+)
+from atlas.api.contracts.registry_connections import SOURCE_LIST
+from atlas.api.contracts.sources import (
+    SourceCapability,
+    SourceHealth,
+    SourceListParams,
+    SourceListResult,
+    SourceProduct,
+    SourceProvider,
+    SourceState,
+)
+from atlas.api.linear_events import accepted
+from atlas.api.method_answers import answered_by
+from atlas.api.source_health import Health
+from atlas.devices.devices import Devices
+from atlas.integrations.linear_events import for_connection
+from atlas.integrations.providers import products
+from atlas.proactive.capabilities import catalogue
+from atlas.proactive.capability_details import products as product_details
+from atlas.store import device_watches, devices, linear_events, routines, source_positions
+from atlas.store.connections import Connection, list_connections
+
+if TYPE_CHECKING:
+    from atlas.api.ws import RpcConnection
+
+# Each account-wide check in turn; a later one that applies replaces an earlier one's health.
+_ACCOUNT_HEALTH: tuple[Callable[[sqlite3.Connection, Connection, float], Health | None], ...] = (
+    slack_source_health.describe,
+    github_source_health.describe,
+)
+
+
+async def listing(connection: RpcConnection, params: SourceListParams) -> SourceListResult:
+    return describe(
+        connection.database, connection.devices, connection.accounts.clock().timestamp()
+    )
+
+
+def describe(
+    database: sqlite3.Connection, device_lines: Devices | None, now: float | None = None
+) -> SourceListResult:
+    """The current Profile's declarations and installed health; neither grants read permission."""
+    now = time.time() if now is None else now  # noqa: TID251 - written before the clock rule
+    capabilities = catalogue()
+    by_provider = {entry.provider: entry for entry in capabilities}
+    health: list[SourceHealth] = []
+    for account in list_connections(database):
+        capability = by_provider[account.provider]
+        state: SourceState = (
+            "none"
+            if capability.transport == "none"
+            else "unavailable"
+            if capability.transport == "unavailable"
+            else "needs_setup"
+        )
+        observed, pending, problem = None, 0, None
+        reason = account.problem or capability.reason
+        if account.provider == "linear":
+            observed, pending, problem = _linear_health(database, account.id)
+            bound = any(
+                accepted(routines.find(database, binding.routine_id), binding)
+                for binding in for_connection(account.id)
+            )
+            if not bound:
+                state, reason = (
+                    "needs_setup",
+                    "No current accepted Linear event binding is enabled.",
+                )
+            elif "read" not in account.scopes:
+                state, reason = "needs_setup", "Current Linear read permission is not verified."
+            elif problem:
+                state, reason = (
+                    "interrupted",
+                    "Linear access is interrupted; pending verified changes remain for retry. "
+                    + problem,
+                )
+            else:
+                state, reason = (
+                    "monitoring",
+                    "Linear tells Atlas when an issue you're assigned to, created or follow "
+                    "changes.",
+                )
+        for account_health in _ACCOUNT_HEALTH:
+            if result := account_health(database, account, now):
+                state, reason, observed, pending = result
+        account_products = _account_products(account)
+        for product in account_products:
+            product_state, product_reason, product_observed = state, reason, observed
+            # Gmail and Outlook are monitoring only while their app's notices say so: a read
+            # of the mailbox alone never tells Atlas of new mail.
+            for result in (
+                google_source_health.describe(database, account, product, now),
+                graph_source_health.describe(database, account, product, now),
+            ):
+                if result:
+                    product_state, product_reason, product_observed, pending = result
+            setting_up = source_positions.find(database, account.id, "instant:" + account.provider)
+            if setting_up and setting_up.problem:
+                # The app couldn't be set up to tell Atlas of a change (instant_sources).
+                product_state, product_reason = "needs_setup", setting_up.problem
+            if not config.proactivity_settings().enabled:
+                product_state, product_reason = "paused", "Proactive observation is paused."
+            if not config.finance_switched_on(account.provider):
+                product_state, product_reason = "unavailable", "This app is disabled."
+            health.append(
+                SourceHealth(
+                    connection_id=account.id,
+                    provider=cast(SourceProvider, account.provider),
+                    product=product,
+                    state="interrupted" if account.state == "needs_reconnect" else product_state,
+                    reason=product_reason,
+                    pending=pending,
+                    last_observed_at=product_observed,
+                )
+            )
+    return SourceListResult(
+        catalogue=[
+            SourceCapability(
+                provider=cast(SourceProvider, entry.provider),
+                transport=entry.transport,
+                reason=entry.reason,
+                products=list(entry.products),
+                details=[
+                    SourceProduct.model_validate(asdict(product))
+                    for product in product_details(entry.provider, entry.transport, entry.products)
+                ],
+            )
+            for entry in capabilities
+        ],
+        connections=health + _devices(database, device_lines),
+    )
+
+
+_DEVICE_NAMES = {
+    "apple_notes": "Apple Notes",
+    "imessage": "iMessage",
+    "mac_files": "Files",
+    "obsidian": "Obsidian",
+}
+_ANY_PLATFORM = {"obsidian"}
+
+
+def _devices(database: sqlite3.Connection, device_lines: Devices | None) -> list[SourceHealth]:
+    """A Device row per source the rep selected there: before a selection there is nothing
+    to monitor, so no row stands in for setup the rep can't do from Settings."""
+    selected = {(w.device_id, w.connector) for w in device_watches.listed(database) if w.enabled}
+    result: list[SourceHealth] = []
+    for device in devices.listed(database):
+        for connector, product in _DEVICE_NAMES.items():
+            if (device.id, connector) not in selected:
+                continue
+            if device.platform != "macos" and connector not in _ANY_PLATFORM:
+                continue
+            online = bool(
+                device_lines
+                and any(d.device_id == device.id for d in device_lines.switched_on(connector))
+            )
+            state: SourceState
+            observed = None
+            if connector not in device.connectors:
+                state, reason = "unavailable", "This connector is switched off on this Device."
+            elif not online:
+                state, reason = (
+                    "unavailable",
+                    "This Device is offline; scoped checks wait for access.",
+                )
+            elif selection := device_source_health.describe(database, device.id, connector):
+                state, reason, observed, _pending = selection
+            else:
+                continue
+            if not config.proactivity_settings().enabled:
+                state, reason = "paused", "Proactive observation is paused."
+            result.append(
+                SourceHealth(
+                    connection_id=device.id,
+                    provider=cast(SourceProvider, connector),
+                    product=product,
+                    state=state,
+                    reason=reason,
+                    last_observed_at=observed,
+                )
+            )
+    return result
+
+
+def _account_products(account: Connection) -> list[str]:
+    result = products(account.provider, account.scopes, account.settings) or [account.provider]
+    if account.provider == "microsoft":
+        from atlas.integrations.graph_event_bindings import for_connection
+
+        if any(binding.product == "transcripts" for _, binding in for_connection(account.id)):
+            result.append("Transcripts")
+    return result
+
+
+def _linear_health(
+    database: sqlite3.Connection, connection_id: str
+) -> tuple[float | None, int, str | None]:
+    observed, pending, problem = linear_events.health(database, connection_id)
+    row = database.execute(
+        "SELECT problem FROM source_positions WHERE connection_id=? "
+        "AND problem IS NOT NULL AND (product LIKE 'startup:linear:%' "
+        "OR product='collector:linear-startup') LIMIT 1",
+        (connection_id,),
+    ).fetchone()
+    return observed, pending, problem or (row[0] if row else None)
+
+
+SOURCE_ANSWERS = (answered_by(SOURCE_LIST, listing),)

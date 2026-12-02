@@ -1,0 +1,166 @@
+"""What the Lessons review shows the model of a long window, and what an update of a line on fresh
+cards becomes (`store.lesson_rules`): no database, model or clock."""
+
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+import pytest
+
+from atlas.memory.lessons import Evidence, Lesson, Lessons, Replace, Section
+from atlas.store import lesson_rules
+from atlas.store.cards_log import Line, Started
+from atlas.store.lesson_rules import Proposed
+
+NOW = datetime(2026, 11, 19, 15, 0, tzinfo=UTC)
+DAY = 24 * 3600.0
+LINE = "CI failure mail from GitHub: bring it quietly."
+
+
+def card(ago: float, thread: str, *, heading: str = "CI failed") -> Line:
+    at = NOW.timestamp() - ago * DAY
+    return Line(
+        at=at,
+        started=Started("event", app="mail.changed", sender="ci@github.com", thread=thread),
+        item=None,
+        card="approval",
+        card_id=f"real-{thread}-{ago}",
+        shown_as="approval",
+        kind="email.send",
+        heading=heading,
+        tag=None,
+        money=None,
+        arrival="rang",
+        seen_at=at + 3600,
+        fate="seen and left",
+        decided_at=None,
+        edited=None,
+        discussed=False,
+        after=None,
+    )
+
+
+def test_a_long_window_keeps_the_newest_week_whole_and_drops_the_oldest_days_first() -> None:
+    long = "x" * 300
+    lines = [card(ago, f"t{ago}", heading=long) for ago in range(27, 0, -1) for _ in range(10)]
+
+    material = lesson_rules.prepare(lines, Lessons(), (), zone=UTC, now=NOW)
+
+    assert len(material.log) <= lesson_rules.LOG_CHARS + 2_000
+    shown = {line.started.thread for line in material.cards.values()}
+    assert {f"t{ago}" for ago in range(1, 7)} <= shown, "the newest week is whole"
+    assert "t27" not in shown, "the oldest day went first"
+    assert material.seen == len(lines), "every seen card counts, shown or not"
+
+
+def test_an_update_on_fresh_cards_gets_a_record_checked_today() -> None:
+    old = Evidence(date(2026, 9, 1), date(2026, 11, 1), 4, 0, 0, ("old-1",))
+    lines = [card(ago, f"t{ago}") for ago in (1, 2, 3, 4)]
+    file = Lessons((Lesson("bring_less", LINE, old),))
+    material = lesson_rules.prepare(lines, file, (), zone=UTC, now=NOW)
+    cited = tuple(material.cards)
+
+    judged = lesson_rules.judged(
+        material, [Proposed("update", None, "CI failure mail", "", cited, "Still left alone.")]
+    )
+
+    [replaced] = judged.kept
+    assert isinstance(replaced, Replace)
+    assert (replaced.line, replaced.words, replaced.section) == (LINE, LINE, "bring_less")
+    assert replaced.evidence.checked == NOW.date()
+    assert replaced.evidence.since == (NOW - timedelta(days=4)).date()
+    assert replaced.evidence.seen == 4
+    assert judged.refused == ()
+
+
+def test_an_edit_citing_a_buyers_cards_is_refused_and_on_marginal_cards_kept() -> None:
+    """Live 2026-11-19 (runs -34524, -34968): the review wrote "Draft replies to
+    dana@northwind.io: keep bringing them quietly", telling later runs to quieten a buyer."""
+    lines = [card(ago, f"t{ago}") for ago in (1, 2, 3, 4)]
+    words = "Replies drafted to Dana at Northwind: bring them quietly."
+    buyer: dict[str, lesson_rules.Never] = {line.card_id or "": "buyer" for line in lines[:1]}
+
+    def judged(never: dict[str, lesson_rules.Never]) -> lesson_rules.Judged:
+        material = lesson_rules.prepare(lines, Lessons(), (), zone=UTC, now=NOW, never=never)
+        edit = Proposed("add", "bring_less", "", words, tuple(material.cards), "Left alone.")
+        return lesson_rules.judged(material, [edit])
+
+    refused = judged(buyer)
+    marginal = judged({})
+
+    assert refused.kept == ()
+    assert [each.reason for each in refused.refused] == ["about_a_buyer"]
+    assert len(marginal.kept) == 1 and marginal.refused == ()
+
+
+def test_one_line_changes_once_a_run() -> None:
+    old = Evidence(date(2026, 9, 1), date(2026, 11, 1), 4, 0, 0, ("old-1",))
+    lines = [card(ago, f"t{ago}") for ago in (1, 2, 3, 4)]
+    file = Lessons((Lesson("bring_less", LINE, old),))
+    material = lesson_rules.prepare(lines, file, (), zone=UTC, now=NOW)
+    cited = tuple(material.cards)
+
+    judged = lesson_rules.judged(
+        material,
+        [
+            Proposed("update", None, LINE, "", cited, "Still left alone."),
+            Proposed("remove", None, LINE, "", (), "Changed my mind."),
+        ],
+    )
+
+    assert len(judged.kept) == 1
+    assert [refused.reason for refused in judged.refused] == ["changed_twice"]
+
+
+def test_a_line_quoted_with_its_record_is_the_line() -> None:
+    old = Evidence(date(2026, 9, 1), date(2026, 11, 1), 4, 0, 0, ("old-1",))
+    file = Lessons((Lesson("bring_less", LINE, old),))
+    material = lesson_rules.prepare([], file, (), zone=UTC, now=NOW)
+    quoted = f"- {LINE} ({old.words()})"
+
+    judged = lesson_rules.judged(material, [Proposed("remove", None, quoted, "", (), "Mine.")])
+
+    assert [(type(each).__name__, getattr(each, "line", "")) for each in judged.kept] == [
+        ("Remove", LINE)
+    ]
+
+
+def _one_thread_in_a_minute() -> list[Line]:
+    """The review's live dodge: three cards on one thread in one minute, one handled elsewhere."""
+    lines = [replace(card(1 + n / 24 / 60 / 3, "podcast-1"), card_id=f"pod-{n}") for n in range(3)]
+    return [*lines[:2], replace(lines[2], fate="handled elsewhere")]
+
+
+def _three_threads_one_handled_elsewhere() -> list[Line]:
+    lines = [card(ago, f"t{ago}") for ago in (1, 2, 3, 4)]
+    return [*lines[:3], replace(lines[3], fate="handled elsewhere")]
+
+
+@pytest.mark.parametrize("section", ["bring_less", "how_to_bring"])
+@pytest.mark.parametrize(
+    ("seeded", "reason"),
+    [
+        (_one_thread_in_a_minute, "acted_on"),
+        (lambda: [card(1 + n / 24, "podcast-1") for n in range(4)], "too_few_threads"),
+        (lambda: [card(1 + n / 24, f"t{n}") for n in range(4)], "too_few_days"),
+        (_three_threads_one_handled_elsewhere, "acted_on"),
+        (lambda: [card(ago, f"t{ago}") for ago in (1, 2, 3)], "too_few_cards"),
+    ],
+    ids=["one-thread-one-minute", "one-thread", "one-day", "handled-elsewhere", "three-cards"],
+)
+def test_a_line_that_can_quieten_a_kind_meets_one_bar_whichever_section_it_names(
+    section: Section, seeded: Any, reason: str
+) -> None:
+    """Live review 2026-11-20: "Podcast guest invitations: bring them quietly" was refused as
+    bring_less and kept as how_to_bring on three cards of one thread in one minute, one of them
+    handled elsewhere. Both sections can only skip a card or bring it quietly."""
+    lines = seeded()
+    material = lesson_rules.prepare(lines, Lessons(), (), zone=UTC, now=NOW)
+    words = "Podcast guest invitations: bring them quietly; the user left them."
+
+    judged = lesson_rules.judged(
+        material, [Proposed("add", section, "", words, tuple(material.cards), "Left alone.")]
+    )
+
+    assert judged.kept == ()
+    assert [each.reason for each in judged.refused] == [reason]

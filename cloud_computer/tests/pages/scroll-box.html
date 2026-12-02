@@ -1,0 +1,10 @@
+<!doctype html><title>0</title>
+<!-- A list that scrolls inside its own box, as inboxes and side panels do; the title says how far. -->
+<div id="box" tabindex="0" style="height:200px;overflow:auto;border:1px solid">
+  <script>for (let i = 1; i <= 60; i++) document.write(`<p>Row ${i}</p>`);</script>
+</div>
+<script>
+  document.getElementById("box").addEventListener("scroll", (event) => {
+    document.title = String(event.target.scrollTop);
+  });
+</script>

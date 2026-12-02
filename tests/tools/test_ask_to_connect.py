@@ -1,0 +1,337 @@
+"""A chat's Connect card: only for an app this Atlas can connect, and for one already connected only
+when it names another account or workspace the work needs."""
+
+import asyncio
+import json
+from contextlib import closing
+from dataclasses import replace
+from datetime import UTC, datetime
+from sqlite3 import Connection
+
+import httpx
+
+from atlas import paths
+from atlas.integrations.oauth import OAuthApp
+from atlas.integrations.providers import Provider, Providers
+from atlas.memory.store import MemoryStore
+from atlas.store import connect_cards, custom_mcp
+from atlas.store.connections import save_connection
+from atlas.store.db import connect
+from atlas.store.sessions import Message, add_message, create_session, find_session
+from atlas.tools.ask_to_connect import SCHEMA
+from atlas.tools.registry import ToolContext, ToolOutcome, dispatch
+from atlas.tools.step_words import shown_summary
+from atlas.workspace import Workspace
+
+
+def test_an_app_this_atlas_cant_connect_is_a_finding_not_a_card_or_a_failed_step() -> None:
+    # Live 2026-10-20 the refused ask read "Failed: Asking you to connect an app." in the chat.
+    with closing(connect()) as database:
+        context = ToolContext(
+            "chat-1",
+            MemoryStore(),
+            database,
+            providers=Providers(),
+            trigger="chat",
+            tool_call_id="ask-1",
+            offered=frozenset({"AskToConnect"}),
+        )
+        outcome = asyncio.run(
+            dispatch(
+                "AskToConnect",
+                json.dumps({"connector": "hubspot", "why": "to update the Acme deal"}),
+                context,
+                offered=frozenset({"AskToConnect"}),
+            )
+        )
+
+        assert outcome.ok
+        assert outcome.summary == "HubSpot can't be connected in this Atlas yet."
+        # Atlas goes on to tell the user: only a Connect card waiting ends its turn.
+        assert not outcome.ends_run
+        said = json.loads(outcome.output)["next"]
+        assert "isn't available to connect" in said
+        # Live 2026-11-03 the reply said "no Connect card exists for it": the words are the user's.
+        assert "in their words (no card or tool named)" in said
+        assert connect_cards.of_session(database, "chat-1") == []
+
+
+def _ask(database: Connection, connector: str) -> ToolOutcome:
+    context = ToolContext(
+        "chat-1",
+        MemoryStore(),
+        database,
+        providers=Providers(),
+        trigger="chat",
+        tool_call_id="ask-1",
+        offered=frozenset({"AskToConnect"}),
+    )
+    return asyncio.run(
+        dispatch(
+            "AskToConnect",
+            json.dumps({"connector": connector, "why": "to read the Acme invoices"}),
+            context,
+            offered=frozenset({"AskToConnect"}),
+        )
+    )
+
+
+def test_an_app_the_connectors_page_lacks_is_refused_with_the_apps_that_can_be_connected() -> None:
+    with closing(connect()) as database:
+        save_connection(
+            database, provider="stripe", address="maya@acme.com", name="", scopes=(), now=0
+        )
+
+        outcome = _ask(database, "acme-billing")
+
+        assert not outcome.ok and not outcome.ends_run
+        refused = json.loads(outcome.output)["error"]
+        listed = refused.split("Apps the user can connect here with AskToConnect: ")[1]
+        # Apps connected with a key; never one already connected or one it can't sign in to.
+        assert "instantly" in listed and "clay" in listed
+        assert "stripe" not in listed and "hubspot" not in listed
+        # Words for the model alone: the user's step never shows the list.
+        assert "instantly" not in shown_summary(outcome.summary)
+
+
+def test_an_app_this_atlas_cant_connect_points_atlas_at_one_it_can() -> None:
+    with closing(connect()) as database:
+        outcome = _ask(database, "hubspot")
+
+        assert "instantly" in json.loads(outcome.output)["next"]
+
+
+def _add_server(database: Connection, url: str) -> ToolOutcome:
+    """The user asked in the chat to connect the MCP server at `url` (Grok Bot's AddMcpServer), at
+    1000 seconds."""
+    if find_session(database, "chat-1") is None:
+        create_session(database, "chat-1", source="chat", model="gpt-6-luna", now=1)
+    context = ToolContext(
+        "chat-1",
+        MemoryStore(),
+        database,
+        providers=Providers(),
+        trigger="chat",
+        tool_call_id="ask-1",
+        offered=frozenset({"ask_to_connect"}),
+        clock=lambda: datetime.fromtimestamp(1000, UTC),
+    )
+    return asyncio.run(
+        dispatch(
+            "ask_to_connect",
+            json.dumps({"server_url": url, "why": "to read our team's runbooks"}),
+            context,
+            offered=frozenset({"ask_to_connect"}),
+        )
+    )
+
+
+def test_a_server_the_user_names_by_its_address_waits_on_a_custom_mcp_card() -> None:
+    with closing(connect()) as database:
+        outcome = _add_server(database, "https://mcp.runbooks.example.com/mcp ")
+
+        assert outcome.ok and outcome.ends_run
+        [card] = connect_cards.of_session(database, "chat-1")
+        assert (card.connector, card.server_url, card.name) == (
+            "custom_mcp",
+            "https://mcp.runbooks.example.com/mcp",
+            "mcp.runbooks.example.com",
+        )
+
+
+def test_a_server_in_atlass_catalog_waits_on_its_catalog_entry_not_a_custom_one() -> None:
+    paths.config_file().write_text("hosted_mcp:\n  enabled: [21st]\n")
+    with closing(connect()) as database:
+        # Another path on the catalog server's host is still the catalog entry.
+        outcome = _add_server(database, "https://21st.dev/api/other")
+
+        assert outcome.ok
+        [card] = connect_cards.of_session(database, "chat-1")
+        # The card opens the catalog entry's own setup: its address is the entry's.
+        assert (card.connector, card.server_url) == ("custom_mcp", "https://21st.dev/api/mcp")
+        assert json.loads(outcome.output)["message"].startswith(
+            "Asked the user to connect 21st.dev;"
+        )
+        # The model is told the card it made and its id, as Grok Bot's card tools say.
+        assert json.loads(outcome.output)["card"] == (
+            f"Connecting 21st.dev is now a card in the chat (id: {card.id})."
+        )
+
+
+def test_a_catalog_server_switched_off_here_is_a_finding_not_a_card() -> None:
+    with closing(connect()) as database:
+        outcome = _add_server(database, "https://21st.dev/api/mcp")
+
+        assert outcome.ok and not outcome.ends_run
+        assert json.loads(outcome.output)["message"] == (
+            "21st.dev is switched off. It isn't available to connect yet."
+        )
+        assert connect_cards.of_session(database, "chat-1") == []
+
+
+def test_an_address_add_custom_mcp_would_refuse_raises_no_card() -> None:
+    with closing(connect()) as database:
+        for refused in (
+            "http://mcp.runbooks.example.com/mcp",
+            "https://10.0.0.5/mcp",
+            "https://mcp.example.com/mcp?api_key=secret",
+        ):
+            outcome = _add_server(database, refused)
+
+            assert not outcome.ok and not outcome.ends_run
+        assert connect_cards.of_session(database, "chat-1") == []
+
+
+def test_a_custom_mcp_card_settles_on_a_connection_at_its_address_alone() -> None:
+    with closing(connect()) as database:
+        _add_server(database, "https://mcp.runbooks.example.com/mcp")
+        custom_mcp.save(
+            database,
+            name="Other",
+            url="https://mcp.other.example.com/mcp",
+            auth="anonymous",
+            tools=[],
+            now=1005,
+        )
+        assert connect_cards.answered(database) == []
+
+        custom_mcp.save(
+            database,
+            name="Runbooks",
+            url="https://mcp.runbooks.example.com/mcp",
+            auth="anonymous",
+            tools=[],
+            now=1006,
+        )
+
+        [card] = connect_cards.answered(database)
+        assert card.server_url == "https://mcp.runbooks.example.com/mcp"
+
+
+def test_the_connect_card_reaches_any_app_on_the_connectors_page() -> None:
+    description = SCHEMA["description"]
+
+    assert isinstance(description, str)
+    assert "This works for any app on the Connectors page" in description
+    assert "unfinished requested deliverable needs" in description
+    assert "optional improvement" in description
+    assert "deliver independent findings and preparation" in description
+
+
+def _with_linear(database: Connection) -> ToolContext:
+    """A chat on an Atlas set up to sign in to Linear, with Akash's personal workspace connected."""
+    create_session(database, "chat-1", source="chat", model="gpt-6-luna", now=1)
+    save_connection(
+        database,
+        provider="linear",
+        address="akash@gmail.com",
+        name="Akash",
+        scopes=(),
+        now=1,
+        workspace=Workspace("w1", "Akash Atlas app", "akash-atlas-app"),
+    )
+    app = OAuthApp("linear", "Linear", "id", "secret", "https://a", "https://t", ("read",))
+    return ToolContext(
+        "chat-1",
+        MemoryStore(),
+        database,
+        providers=Providers(Provider(app, httpx.AsyncClient())),
+        trigger="chat",
+        tool_call_id="ask-1",
+        offered=frozenset({"AskToConnect"}),
+    )
+
+
+def _asked(context: ToolContext, **target: str) -> ToolOutcome:
+    return asyncio.run(
+        dispatch(
+            "AskToConnect",
+            json.dumps({"connector": "linear", "why": "to read ESO-103", **target}),
+            context,
+            offered=frozenset({"AskToConnect"}),
+        )
+    )
+
+
+def test_an_app_connected_to_another_workspace_gets_a_card_for_the_one_the_work_needs() -> None:
+    with closing(connect()) as database:
+        outcome = _asked(_with_linear(database), workspace="Esoteria")
+
+        assert outcome.ok and outcome.ends_run
+        [card] = connect_cards.of_session(database, "chat-1")
+        assert (card.target_account, card.target_workspace) == ("", "Esoteria")
+
+
+def test_a_target_a_connection_already_reaches_is_refused_and_named() -> None:
+    with closing(connect()) as database:
+        outcome = _asked(_with_linear(database), workspace="akash atlas app")
+
+        assert not outcome.ok
+        assert "already connected as akash@gmail.com in Akash Atlas app" in outcome.output
+        assert connect_cards.of_session(database, "chat-1") == []
+
+
+def test_an_app_already_connected_says_how_to_ask_for_another_account() -> None:
+    with closing(connect()) as database:
+        outcome = _asked(_with_linear(database))
+
+        assert not outcome.ok
+        assert "Linear is already connected: use it." in outcome.output
+        assert "name the account or workspace it needs" in outcome.output
+
+
+def _asked_at(context: ToolContext, at: float, call: str, **target: str) -> ToolOutcome:
+    """Ask for Linear at `at` (epoch seconds), as tool call `call`."""
+    when = datetime.fromtimestamp(at, UTC)
+    return asyncio.run(
+        dispatch(
+            "ask_to_connect",
+            json.dumps({"connector": "linear", "why": "to read ESO-103", **target}),
+            replace(context, tool_call_id=call, clock=lambda: when),
+            offered=frozenset({"ask_to_connect"}),
+        )
+    )
+
+
+def test_a_waiting_card_is_not_raised_again_in_the_same_chat() -> None:
+    # Grok Bot's reconnect guard: one card per connector while it waits, not one per attempt.
+    with closing(connect()) as database:
+        context = _with_linear(database)
+        first = _asked_at(context, 1000, "ask-1", workspace="Esoteria")
+        again = _asked_at(context, 1600, "ask-2", workspace="Esoteria")
+
+        assert first.ok and again.ok
+        assert [card.tool_call_id for card in connect_cards.of_session(database, "chat-1")] == [
+            "ask-1"
+        ]
+        said = json.loads(again.output)
+        assert said["connect_card"] is None
+        assert said["message"] == "The card to connect Linear is already showing in this chat."
+        assert "Don't ask for it again" in said["next"]
+
+
+def test_the_users_own_words_asking_to_reconnect_raise_it_again() -> None:
+    with closing(connect()) as database:
+        context = _with_linear(database)
+        _asked_at(context, 1000, "ask-1", workspace="Esoteria")
+        add_message(
+            database, "chat-1", Message("user", "Can you reconnect Linear for me?"), now=1200
+        )
+
+        _asked_at(context, 1300, "ask-2", workspace="Esoteria")
+
+        assert len(connect_cards.of_session(database, "chat-1")) == 2
+
+
+def test_a_card_older_than_half_an_hour_or_for_another_workspace_holds_nothing() -> None:
+    with closing(connect()) as database:
+        context = _with_linear(database)
+        _asked_at(context, 1000, "ask-1", workspace="Esoteria")
+        _asked_at(context, 1100, "ask-2", workspace="Acme")
+        _asked_at(context, 1000 + 31 * 60, "ask-3", workspace="Esoteria")
+
+        assert [card.tool_call_id for card in connect_cards.of_session(database, "chat-1")] == [
+            "ask-1",
+            "ask-2",
+            "ask-3",
+        ]

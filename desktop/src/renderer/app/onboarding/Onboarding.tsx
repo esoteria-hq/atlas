@@ -1,0 +1,206 @@
+// Onboarding (old Atlas apps/desktop/src/renderer/views/atlas/GrantChecklist.tsx;
+// docs/adr/2026-11-05-onboarding-connects-nothing.md,
+// docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md): Let Atlas in with this
+// computer's own permissions, a takeover, and nothing at the website. The four that talking to
+// Atlas needs hold Open Atlas; calls and files sit under them, to allow now or later. It also
+// shows while a just-paid Atlas is still being set up, since the permissions are this computer's
+// alone: the foot says so, and Open Atlas then waits on the Plan's screen. Finishing is remembered
+// on this computer (main starts Dictate then) and lands on Home with a word on how to start. On a
+// Self-hosted Atlas with no AI yet (the engine's `needs-key`, as at a first launch that set Atlas
+// up here), Which AI should Atlas use? comes first, until the engine says it has one.
+import { useStore } from "@nanostores/react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useEngine } from "../../api/engine-context";
+import { modelKeyQuery } from "../../api/model-key";
+import { selfHostedQuery } from "../../api/self-hosted";
+import { ChooseAi } from "../first-launch";
+import { Orb } from "../../components/orb/Orb";
+import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
+import { toast } from "../../components/toast";
+import { composeKeyOf } from "../../lib/compose-key";
+import { asksOnlyTheMic, onTheWeb } from "../../lib/platform";
+import { useNavigator } from "../../store/nav";
+import { useReach } from "../../store/reach";
+import { isPlanVerdict } from "../../../shared/sign-in-verdict";
+import { useScreenMeta } from "../shell/screen-meta";
+import { GrantRows, useGrantChecklist } from "./GrantChecklist";
+import { type GrantRow, neededProgress, onboardingRows, readyToGoOn } from "./grant-rows";
+import { after } from "../../lib/timers";
+
+/** Lets the welcome toast land after Home has drawn. */
+const WELCOME_TOAST_MS = 400;
+
+const SERVER_ANSWERED_BADLY = "Atlas's server answered badly. Give it a moment and try again.";
+
+/** "Hold ⌥Space": Talk to Atlas's key, which works before the helper that hears fn does. */
+function talkKey(): string {
+  const key = composeKeyOf(window.atlas.keys.now());
+  return `${key.how} ${key.name}`;
+}
+
+export function Onboarding() {
+  useScreenMeta({ crumbs: [["Welcome"]] });
+  const navigator = useNavigator();
+  const reach = useReach();
+  const [finishing, setFinishing] = useState(false);
+  const [unfinished, setUnfinished] = useState(false);
+  useEffect(() => {
+    const title = document.querySelector("h1[tabindex]");
+    if (title instanceof HTMLElement) title.focus({ preventScroll: true });
+  }, []);
+
+  const finish = () => {
+    if (finishing) return;
+    setFinishing(true);
+    setUnfinished(false);
+    void window.atlas.onboarding.finish().then(
+      () => {
+        // Atlas still being set up (or a Plan that stops it): its screen holds the window until
+        // the server says Atlas works, then Home.
+        if (isPlanVerdict(reach.$reach.get())) return navigator.go("plan");
+        navigator.go("home");
+        const hold = onTheWeb()
+          ? "Welcome in. Ask Atlas anything here."
+          : `Welcome in. ${talkKey()} in any app and ask about what's on your screen.`;
+        after(WELCOME_TOAST_MS, () => toast(hold));
+      },
+      () => {
+        setFinishing(false);
+        setUnfinished(true);
+      },
+    );
+  };
+
+  // The website asks for no permission here: the browser asks for the microphone at its first use.
+  if (onTheWeb()) return <NothingToAsk onFinish={finish} unfinished={unfinished} />;
+  return <OnThisComputer onFinish={finish} finishing={finishing} unfinished={unfinished} />;
+}
+
+/** Onboarding on this computer: Which AI first on a Self-hosted Atlas whose engine has none,
+ * then Let Atlas in. Blank while either answer is coming, so neither screen flashes first. */
+function OnThisComputer(props: Parameters<typeof LetAtlasIn>[0]) {
+  const engine = useEngine();
+  const selfHosted = useQuery(selfHostedQuery());
+  const model = useQuery({ ...modelKeyQuery(engine), enabled: selfHosted.data === true });
+  if (selfHosted.isPending || (selfHosted.data === true && model.isPending))
+    return <TakeoverFrame center>{null}</TakeoverFrame>;
+  if (model.data?.use === "needs-key") return <ChooseAi model={model.data} />;
+  return <LetAtlasIn {...props} />;
+}
+
+/** The website: nothing to ask, so straight on to Home; if that fails, why, and Open Atlas to try
+ * again. */
+function NothingToAsk({ onFinish, unfinished }: { onFinish: () => void; unfinished: boolean }) {
+  const finished = useRef(false);
+  useEffect(() => {
+    if (finished.current) return;
+    finished.current = true;
+    onFinish();
+  }, [onFinish]);
+  if (!unfinished) return null;
+  return (
+    <TakeoverFrame center foot={<TakeoverFoot next={onFinish} nextLabel="Open Atlas" />}>
+      <p role="alert" className="m-0 text-meta text-ink-2">
+        {SERVER_ANSWERED_BADLY}
+      </p>
+    </TakeoverFrame>
+  );
+}
+
+/** Let Atlas in: the permissions talking to Atlas needs, each asked by the user's own press, which
+ * Open Atlas waits for; under them, on a Mac, calls and files to allow now or later. Never at the
+ * website, which asks for none. On a Mac, Glances is on already (Settings › Privacy turns it
+ * off), so it asks nothing here. */
+function LetAtlasIn({
+  onFinish,
+  finishing,
+  unfinished,
+}: {
+  onFinish: () => void;
+  finishing: boolean;
+  /** Finishing failed, so the user is told and may try again. */
+  unfinished: boolean;
+}) {
+  const windows = asksOnlyTheMic();
+  const checklist = useGrantChecklist();
+  const rows = onboardingRows(windows);
+  const needed = rows.filter((row) => !row.optional);
+  const later = rows.filter((row) => row.optional);
+  const ready = readyToGoOn(rows, checklist.states);
+  return (
+    <TakeoverFrame
+      foot={
+        <TakeoverFoot
+          left={<WhereTheyAre rows={rows} checklist={checklist} />}
+          next={onFinish}
+          canGoOn={ready && !finishing}
+          nextLabel={finishing ? "Opening Atlas" : "Open Atlas"}
+        />
+      }
+    >
+      <div className="flex flex-col gap-2">
+        <h1 tabIndex={-1} className="m-0 font-display text-page font-normal">
+          {windows ? "Let Atlas in." : "Let Atlas in on this Mac."}
+        </h1>
+        <p className="m-0 text-body text-ink-2">
+          {windows
+            ? "One permission, so Atlas can hear you. You can change it later."
+            : `${COUNT[needed.length] ?? needed.length} permissions and Atlas works in every app. You can change any of them later.`}
+        </p>
+      </div>
+      <GrantRows rows={needed} checklist={checklist} />
+      {later.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h2 className="m-0 px-1 text-meta font-normal text-ink-3">{LATER}</h2>
+          <GrantRows rows={later} checklist={checklist} label={LATER} />
+        </div>
+      )}
+      {unfinished && (
+        <p role="alert" className="m-0 text-meta text-ink-2">
+          {SERVER_ANSWERED_BADLY}
+        </p>
+      )}
+    </TakeoverFrame>
+  );
+}
+
+const LATER = "Add now or later";
+
+/** The foot's left: how many of the needed permissions are allowed, and, while a just-paid Atlas
+ * is still being built, that it is. */
+function WhereTheyAre({
+  rows,
+  checklist,
+}: {
+  rows: readonly GrantRow[];
+  checklist: ReturnType<typeof useGrantChecklist>;
+}) {
+  const settingUp = useStore(useReach().$reach) === "setting-up";
+  const { allowed, of } = neededProgress(rows, checklist.states);
+  return (
+    <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-ink-3">
+      {checklist.states && (
+        <output className="flex items-center gap-2">
+          <span aria-hidden="true" className="flex gap-1">
+            {Array.from({ length: of }, (_, at) => (
+              <span
+                key={at}
+                className={`h-1 w-5 rounded-full ${at < allowed ? "bg-done" : "bg-hair"}`}
+              />
+            ))}
+          </span>
+          {allowed} of {of} allowed
+        </output>
+      )}
+      {settingUp && (
+        <span role="status" className="flex items-center gap-2 text-ink-2">
+          <Orb size={18} state="working" />
+          Setting up your Atlas, about a minute
+        </span>
+      )}
+    </span>
+  );
+}
+
+const COUNT = ["No", "One", "Two", "Three", "Four", "Five"];

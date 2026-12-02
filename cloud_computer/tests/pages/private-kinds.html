@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Nothing typed</title></head>
+<body>
+  <form id="find" action="private-kinds.html">
+    <label>Search <input type="search" id="search" name="q"></label>
+  </form>
+  <label>Notes <textarea id="notes" name="notes"></textarea></label>
+  <label>Code <input id="code" name="code" inputmode="numeric"></label>
+  <script>
+    // The title names each field holding anything, never what it holds.
+    const fields = ["search", "notes", "code"].map((id) => document.getElementById(id));
+    const check = () => {
+      const holding = fields.filter((field) => field.value).map((field) => field.id);
+      document.title = holding.length ? `${holding.join(", ")} typed in` : "Nothing typed";
+    };
+    for (const field of fields) field.addEventListener("input", check);
+  </script>
+</body>
+</html>

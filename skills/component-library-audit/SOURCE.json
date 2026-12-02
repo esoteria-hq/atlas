@@ -1,0 +1,28 @@
+{
+  "name": "component-library-audit",
+  "adaptation": "Grok Bot's marketplace template figma bro (figma-bro), skill 'Component library audit', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, John Bai, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "figma-bro",
+      "share_id": "pXNvc_U2cGyZmheYrUuF_",
+      "creator": "John Bai",
+      "skill": "Component library audit",
+      "category": "Design",
+      "appearances": [
+        "figma-bro"
+      ],
+      "path": ".scratch/template-skills/capture/templates/figma-bro.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c052809654ea0a4f0ea0266fe289155f6e5768eabec63a425aa482350f126780"
+      }
+    }
+  ]
+}

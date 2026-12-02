@@ -1,0 +1,147 @@
+"""Settings › Vault over /ws (ws.HANDLERS takes them from VAULT_ANSWERS): the user's Vault
+entries listed, added, edited whole and removed (`store.vault`); a login's password is never
+answered, only replaced. A Vault this Atlas can't open (no key in the key file, or another key)
+is refused as unavailable, never shown empty; one entry that won't open is listed as unreadable,
+for the user to remove. Nothing here logs a value."""
+
+from __future__ import annotations
+
+import time
+from typing import TYPE_CHECKING
+
+from pydantic import ValidationError
+
+from atlas.api.contracts.registry_vault import (
+    VAULT_DELETE,
+    VAULT_LIST,
+    VAULT_SAVE,
+    VAULT_SAVE_LOGIN,
+    VAULT_UPDATE,
+    VAULT_UPDATE_LOGIN,
+)
+from atlas.api.contracts.rpc import RpcErrorCode
+from atlas.api.contracts.vault import (
+    ContactDetails,
+    VaultDeleteParams,
+    VaultDeleteResult,
+    VaultEntry,
+    VaultListParams,
+    VaultListResult,
+    VaultLogin,
+    VaultSaveLoginParams,
+    VaultSaveParams,
+    VaultUpdateLoginParams,
+    VaultUpdateParams,
+)
+from atlas.api.method_answers import answered_by
+from atlas.api.rpc_errors import RpcError
+from atlas.store import vault
+from atlas.store.vault import EntryUnreadable, NoSuchEntry, VaultUnavailable
+from atlas.vault_entries import LoginDetails
+
+if TYPE_CHECKING:
+    from atlas.api.ws import RpcConnection
+
+_NO_ENTRY = "That entry isn't in the Vault any more."
+_UNREADABLE = "That entry can't be opened with the Vault's key: remove it and save it again."
+
+
+async def listing(connection: RpcConnection, _: VaultListParams) -> VaultListResult:
+    """Every entry, oldest first, the ones that won't open among them as unreadable."""
+    database = connection.database
+    try:
+        listed = [_view(entry) for entry in vault.entries(database)] + [
+            VaultEntry(
+                id=entry.id,
+                kind=entry.kind,
+                unreadable=True,
+                created_at=entry.created_at,
+                updated_at=entry.updated_at,
+            )
+            for entry in vault.unreadable(database)
+        ]
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    return VaultListResult(entries=sorted(listed, key=lambda entry: (entry.created_at, entry.id)))
+
+
+async def save(connection: RpcConnection, params: VaultSaveParams) -> VaultEntry:
+    try:
+        return _view(vault.save_contact(connection.database, params.details, now=time.time()))  # noqa: TID251 - written before the clock rule
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+
+
+async def update(connection: RpcConnection, params: VaultUpdateParams) -> VaultEntry:
+    try:
+        return _view(
+            vault.change_contact(connection.database, params.id, params.details, now=time.time())  # noqa: TID251 - written before the clock rule
+        )
+    except EntryUnreadable as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, _UNREADABLE) from error
+    except NoSuchEntry as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_ENTRY) from error
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+
+
+async def save_login(connection: RpcConnection, params: VaultSaveLoginParams) -> VaultEntry:
+    login = LoginDetails.model_validate({**params.login.sealed_form(), "created_by": "user"})
+    try:
+        return _view(vault.save_login(connection.database, login, now=time.time()))  # noqa: TID251 - written before the clock rule
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+
+
+async def update_login(connection: RpcConnection, params: VaultUpdateLoginParams) -> VaultEntry:
+    edit = params.login
+    try:
+        password = edit.password or vault.login(connection.database, params.id).password
+        login = LoginDetails.model_validate(
+            {**edit.model_dump(), "password": password.get_secret_value()}
+        )
+        return _view(vault.change_login(connection.database, params.id, login, now=time.time()))  # noqa: TID251 - written before the clock rule
+    except ValidationError as error:
+        wrong = sorted({".".join(map(str, each["loc"])) for each in error.errors()})
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS, f"That login isn't complete: {', '.join(wrong)}."
+        ) from None
+    except EntryUnreadable as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, _UNREADABLE) from error
+    except NoSuchEntry as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_ENTRY) from error
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+
+
+async def delete(connection: RpcConnection, params: VaultDeleteParams) -> VaultDeleteResult:
+    try:
+        vault.delete(connection.database, params.id)
+    except NoSuchEntry as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_ENTRY) from error
+    return VaultDeleteResult(deleted=params.id)
+
+
+def _view(entry: vault.VaultEntry) -> VaultEntry:
+    details = entry.details
+    login = isinstance(details, LoginDetails)
+    return VaultEntry(
+        id=entry.id,
+        kind=entry.kind,
+        contact=None if login else ContactDetails.model_validate(details.model_dump()),
+        login=VaultLogin.model_validate(details.model_dump(exclude={"password"}))
+        if login
+        else None,
+        created_at=entry.created_at,
+        updated_at=entry.updated_at,
+    )
+
+
+VAULT_ANSWERS = (
+    answered_by(VAULT_LIST, listing),
+    answered_by(VAULT_SAVE, save),
+    answered_by(VAULT_UPDATE, update),
+    answered_by(VAULT_SAVE_LOGIN, save_login),
+    answered_by(VAULT_UPDATE_LOGIN, update_login),
+    answered_by(VAULT_DELETE, delete),
+)

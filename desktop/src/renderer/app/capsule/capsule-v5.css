@@ -1,0 +1,296 @@
+/* What is brand v5's own in the capsule: Plus Jakarta Sans, the halo of dots behind the bar (light is made
+   of dots, never a blur), and the more-contrast and forced-colour looks. The bar's and the sheet's
+   paint is in capsule.css and sheet.css. Loaded after them, so each rule here wins. Values from
+   capsule-tokens.css. Keep comments ASCII. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../assets/fonts/plus-jakarta-sans-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../assets/fonts/plus-jakarta-sans-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../../assets/fonts/plus-jakarta-sans-700.woff2") format("woff2");
+}
+
+/* The light (P3, P31, FIX-SPEC-PILL-2 P-R198): light is made of dots, never a blur. Two layers of
+   dots on one 7px grid, the larger close in; each dot sits on its own seat (a slightly larger dot
+   of the surface's other colour) so it reads over a white page, a dark editor or a photograph by
+   construction. No haze. It means three things and no fourth: plum round the bar while Atlas works,
+   chalk round the bar for the done beat, and behind the sheet of a card this press drafted (its
+   book's colour with money, ink with none). An answer or questions standing are not lit. Behind
+   the bar's own void (no stacking context here, so z-index -1 sits under it). */
+.capsule {
+  --halo-near: rgba(169, 112, 182, 0.95);
+  --halo-far: rgba(169, 112, 182, 0.65);
+  --seat-near: rgba(9, 9, 13, 0.35);
+  --seat-far: rgba(9, 9, 13, 0.245);
+}
+.capsule::before,
+.capsule::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 999px;
+  opacity: 0;
+  transition: opacity 0.8s var(--ease);
+}
+.capsule::before {
+  inset: -26px -46px;
+  background-image:
+    radial-gradient(circle, var(--halo-near) 1.4px, transparent 1.9px),
+    radial-gradient(circle, var(--seat-near) 2.4px, transparent 2.9px);
+  background-size: 7px 7px;
+  mask-image: radial-gradient(closest-side, #000 58%, transparent 100%);
+}
+.capsule::after {
+  inset: -36px -76px;
+  background-image:
+    radial-gradient(circle, var(--halo-far) 1px, transparent 1.4px),
+    radial-gradient(circle, var(--seat-far) 2px, transparent 2.4px);
+  background-size: 7px 7px;
+  background-position: 3.5px 3.5px;
+  mask-image: radial-gradient(closest-side, #000 40%, transparent 100%);
+}
+/* Plum, breathing: Atlas is working (data-going is set only on the working view). */
+.capsule[data-view="working"][data-going]::before,
+.capsule[data-view="working"][data-going]::after {
+  opacity: 1;
+  animation: capsule-breathe 3.6s var(--ease) infinite;
+}
+/* The done beat, and only that (an answer at rest is not lit). A neutral light (REVIEW-FINAL
+   section 5): no seat under a core, which drew rings; two solid dots on one 7px grid, ink and chalk,
+   half a cell apart. On white the ink dots show, on black the chalk, in between both. */
+.capsule[data-view="done"]::before,
+.capsule[data-view="done"]::after {
+  opacity: 1;
+}
+.capsule[data-view="done"]::before {
+  background-image:
+    radial-gradient(circle, rgba(18, 17, 23, 0.9) 1.4px, transparent 1.9px),
+    radial-gradient(circle, rgba(237, 235, 240, 0.95) 1.4px, transparent 1.9px);
+  background-size: 7px 7px;
+  background-position:
+    0 0,
+    3.5px 3.5px;
+}
+.capsule[data-view="done"]::after {
+  background-image:
+    radial-gradient(circle, rgba(18, 17, 23, 0.6) 1px, transparent 1.4px),
+    radial-gradient(circle, rgba(237, 235, 240, 0.65) 1px, transparent 1.4px);
+  background-size: 7px 7px;
+  background-position:
+    0 0,
+    3.5px 3.5px;
+}
+@keyframes capsule-breathe {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+/* The lit sheet (P7, P31, P-R198): while a card this press drafted waits, the dot light sits
+   behind the sheet, in its book's colour (cobalt Grow, oxblood Save) or ink with no dollar, three
+   breaths then still; the bar's own light is off meanwhile, so one thing is lit. A neutral light
+   takes its surface's colours: ink dots on chalk seats, so it reads on a dark app too. Its masks
+   are anchored at the sheet's edge, so it is at full strength where it leaves the sheet and gone
+   at its own edge. */
+.sheet-light {
+  --halo-near: rgba(18, 17, 23, 0.95);
+  --halo-far: rgba(18, 17, 23, 0.65);
+  --seat-near: rgba(237, 235, 240, 0.6);
+  --seat-far: rgba(237, 235, 240, 0.42);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+/* The ink light, behind a drafted card with no dollar: the neutral pair of the done beat
+   (REVIEW-FINAL section 5), ink and chalk dots half a cell apart, no seat. */
+.sheet-wrap[data-lit="ink"] .sheet-light::before {
+  background-image:
+    radial-gradient(circle, rgba(18, 17, 23, 0.9) 1.4px, transparent 1.9px),
+    radial-gradient(circle, rgba(237, 235, 240, 0.95) 1.4px, transparent 1.9px);
+  background-size: 7px 7px;
+  background-position:
+    0 0,
+    3.5px 3.5px;
+}
+.sheet-wrap[data-lit="ink"] .sheet-light::after {
+  background-image:
+    radial-gradient(circle, rgba(18, 17, 23, 0.6) 1px, transparent 1.4px),
+    radial-gradient(circle, rgba(237, 235, 240, 0.65) 1px, transparent 1.4px);
+  background-size: 7px 7px;
+  background-position:
+    0 0,
+    3.5px 3.5px;
+}
+.sheet-wrap[data-lit="grow"] .sheet-light {
+  --halo-near: rgba(108, 133, 255, 0.95);
+  --halo-far: rgba(108, 133, 255, 0.65);
+  --seat-near: rgba(9, 9, 13, 0.35);
+  --seat-far: rgba(9, 9, 13, 0.245);
+}
+.sheet-wrap[data-lit="save"] .sheet-light {
+  --halo-near: rgba(208, 107, 115, 0.95);
+  --halo-far: rgba(208, 107, 115, 0.65);
+  --seat-near: rgba(9, 9, 13, 0.35);
+  --seat-far: rgba(9, 9, 13, 0.245);
+}
+/* It breathes three times as the card arrives, then holds at full (RULINGS-PILL, merge ruling
+   2026-11-10, R5): a card waiting on the user never glows forever (tests/motion.test.ts). The
+   keyframes end on the element's own opacity, so no fill mode; keyed on the card's id, a new card
+   breathes afresh and the same card never starts again (R197). */
+.sheet-light::before,
+.sheet-light::after {
+  content: "";
+  position: absolute;
+  animation: capsule-breathe 3.6s var(--ease) 3;
+}
+.sheet-light::before {
+  inset: -24px -32px;
+  background-image:
+    radial-gradient(circle, var(--halo-near) 1.4px, transparent 1.9px),
+    radial-gradient(circle, var(--seat-near) 2.4px, transparent 2.9px);
+  background-size: 7px 7px;
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent),
+    linear-gradient(180deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent),
+    linear-gradient(180deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  mask-composite: intersect;
+}
+.sheet-light::after {
+  inset: -36px -52px;
+  background-image:
+    radial-gradient(circle, var(--halo-far) 1px, transparent 1.4px),
+    radial-gradient(circle, var(--seat-far) 2px, transparent 2.4px);
+  background-size: 7px 7px;
+  background-position: 3.5px 3.5px;
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent, #000 52px, #000 calc(100% - 52px), transparent),
+    linear-gradient(180deg, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg, transparent, #000 52px, #000 calc(100% - 52px), transparent),
+    linear-gradient(180deg, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  mask-composite: intersect;
+}
+
+/* Reduce Motion: the halo holds still (the sheet's own motion stops in sheet.css). */
+@media (prefers-reduced-motion: reduce) {
+  .capsule::before,
+  .capsule::after,
+  .capsule[data-going]::before,
+  .capsule[data-going]::after,
+  .sheet-light::before,
+  .sheet-light::after {
+    animation: none;
+  }
+}
+
+/* Asked for more contrast, as the main window does (main-window.css, paper.css): the bar's rim and
+   the sheet's ring become marks, faint text takes the second ink, and a link's underline takes the
+   link's ink. */
+@media (prefers-contrast: more) {
+  /* The halo's dots at full strength, still (P14). */
+  .capsule[data-going]::before,
+  .capsule[data-going]::after,
+  .capsule[data-view="done"]::before,
+  .capsule[data-view="done"]::after,
+  .sheet-light::before,
+  .sheet-light::after {
+    opacity: 1;
+    animation: none;
+  }
+  .capsule {
+    box-shadow:
+      inset 0 0 0 1px rgba(237, 235, 240, 0.72),
+      inset 0 1px 0 rgba(237, 235, 240, 0.8),
+      0 3px 10px rgba(9, 9, 13, 0.28);
+  }
+  .sheet {
+    box-shadow:
+      0 0 0 1px rgba(18, 17, 23, 0.45),
+      0 24px 60px -24px rgba(18, 17, 23, 0.42),
+      0 2px 10px rgba(18, 17, 23, 0.1),
+      inset 0 1px 0 #fff;
+  }
+  .sheet-key,
+  .sheet-key-words,
+  .sheet-chip {
+    box-shadow: inset 0 0 0 1px rgba(18, 17, 23, 0.6);
+    opacity: 1;
+  }
+  .sheet-cap {
+    box-shadow: inset 0 0 0 1px rgba(18, 17, 23, 0.6);
+  }
+  .sheet-act {
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+  .capsule-key,
+  .capsule-cap {
+    box-shadow: inset 0 0 0 1px rgba(237, 235, 240, 0.7);
+  }
+  .sheet-invite,
+  .sheet-puts {
+    color: #3f3d46;
+  }
+  .sheet[data-held] {
+    box-shadow:
+      0 0 0 1px rgba(18, 17, 23, 0.45),
+      0 2px 10px rgba(18, 17, 23, 0.1);
+  }
+  .sheet[data-held] .sheet-text {
+    color: #3f3d46;
+  }
+  .sheet-md a {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* Forced colours (Windows High Contrast and the like) repaint every colour and drop every
+   box-shadow: each surface and key gets a real edge in the system's colours, a chosen answer is
+   filled with Highlight, and the working dot stays a mark (paper.css's rules, for the capsule). */
+@media (forced-colors: active) {
+  .capsule,
+  .sheet {
+    border: 1px solid CanvasText;
+  }
+  .sheet-key,
+  .sheet-key-words,
+  .sheet-chip,
+  .sheet-act,
+  .sheet-cap,
+  .capsule-key,
+  .capsule-cap {
+    border: 1px solid ButtonText;
+  }
+  .sheet-act:disabled {
+    color: GrayText;
+    border-color: GrayText;
+  }
+  .sheet[data-held] .sheet-text {
+    color: CanvasText;
+  }
+  .sheet-chip[aria-checked="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+}

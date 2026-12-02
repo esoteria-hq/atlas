@@ -1,0 +1,89 @@
+// How Atlas's launches went on this computer, kept in ~/.atlas: the last version that started and
+// the last that couldn't (startup-recovery.ts), and where a version's installer is published, so
+// the could-not-start window can link the one that started and the updater never installs the one
+// that couldn't on its own (updater.ts).
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { isRecord, isString, readJson } from "../shared/narrow";
+import { atlasHome } from "./atlas-home";
+
+/** A desktop build: its version and full commit, which its installer's name carries. */
+export interface Build {
+  version: string;
+  commit: string;
+}
+
+export interface Startups {
+  lastStarted: Build | null;
+  couldNotStart: Build | null;
+}
+
+const buildOf = (value: unknown): Build | null => {
+  if (!isRecord(value)) return null;
+  const { version, commit } = value;
+  return isString(version) && isString(commit) ? { version, commit } : null;
+};
+
+export function startups(home = atlasHome()) {
+  const path = join(home, "startups.json");
+  const read = (): Startups => {
+    let kept: unknown;
+    try {
+      kept = readJson(readFileSync(path, "utf8"));
+    } catch {
+      kept = null;
+    }
+    return isRecord(kept)
+      ? { lastStarted: buildOf(kept.lastStarted), couldNotStart: buildOf(kept.couldNotStart) }
+      : { lastStarted: null, couldNotStart: null };
+  };
+  const write = (next: Startups) => {
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    writeFileSync(path + ".tmp", JSON.stringify(next), { mode: 0o600 });
+    renameSync(path + ".tmp", path);
+  };
+  return {
+    read,
+    /** `build` started: it is the last that did, and no longer the one that couldn't. */
+    started: (build: Build) => {
+      const { couldNotStart } = read();
+      write({
+        lastStarted: build,
+        couldNotStart: couldNotStart?.version === build.version ? null : couldNotStart,
+      });
+    },
+    couldNotStart: (build: Build) => write({ ...read(), couldNotStart: build }),
+  };
+}
+
+/** The feed's https base for this computer's builds, from the package's app-update.yml (what
+ * electron-builder seals in from ATLAS_DESKTOP_UPDATE_URL); null when it names none. */
+export function feedBase(yml: string): string | null {
+  const url = /^url:\s*['"]?(https:\/\/[^'"\s]+?)\/?['"]?\s*$/m.exec(yml)?.[1];
+  return url ? `${url}/` : null;
+}
+
+/** The installer of `build` on the feed, as scripts/package-desktop.mjs names each release's
+ * (`artifactName`) and scripts/publish_desktop.py keeps it, never replaced; null without a feed. */
+export function installerLink({
+  build,
+  feed,
+  platform,
+  arch,
+}: {
+  build: Build;
+  feed: string | null;
+  platform: string;
+  arch: string;
+}): string | null {
+  if (!feed) return null;
+  const packaged =
+    platform === "darwin"
+      ? { arch: "universal", ext: "dmg" }
+      : platform === "win32"
+        ? { arch, ext: "exe" }
+        : null;
+  if (!packaged) return null;
+  const name = `Atlas-${build.version}-${build.commit.slice(0, 12)}-${platform}-${packaged.arch}.${packaged.ext}`;
+  return new URL(encodeURIComponent(name), feed).href;
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Lead form</title></head>
+<body>
+  <h1>New lead</h1>
+  <label for="name">Name</label> <input id="name" type="text">
+  <label for="plan">Plan</label>
+  <select id="plan"><option>Starter</option><option>Team</option><option>Enterprise</option></select>
+  <label for="attachment">Attachment</label> <input id="attachment" type="file">
+  <button type="button" id="save">Save lead</button>
+  <p id="saved">Nothing saved yet</p>
+  <p id="chosen">No file chosen</p>
+  <p id="keys">No key pressed</p>
+  <a href="/next.html">Next page</a>
+  <a href="/pricing.html" target="_blank">Open pricing in a new tab</a>
+  <div style="height: 2500px"></div>
+  <p>Bottom of the form</p>
+  <script>
+    document.getElementById("save").onclick = () => {
+      const name = document.getElementById("name").value;
+      const plan = document.getElementById("plan").value;
+      document.getElementById("saved").textContent = `Saved ${name} on ${plan}`;
+    };
+    document.getElementById("attachment").onchange = (event) => {
+      document.getElementById("chosen").textContent = `Chosen ${event.target.files[0].name}`;
+    };
+    document.addEventListener("keydown", (event) => {
+      document.getElementById("keys").textContent = `Pressed ${event.key}`;
+    });
+  </script>
+</body>
+</html>

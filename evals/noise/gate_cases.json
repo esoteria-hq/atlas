@@ -1,0 +1,811 @@
+{
+  "items": {
+    "order-form": {
+      "text": "Northwind pilot order form: send Dana the signed copy by Friday",
+      "done_when": "Dana has the signed pilot order form.",
+      "people": [
+        "Dana Reyes"
+      ]
+    },
+    "pr-512": {
+      "text": "Watch PR #512 in esoteria-hq/atlas-agent: tell the user when its CI fails, close it out when it merges",
+      "done_when": "PR #512 merged or closed and the user was told.",
+      "people": [],
+      "asked": "Keep an eye on PR #512: tell me when its CI fails, and close it out when it merges."
+    },
+    "acme-quote": {
+      "text": "Acme renewal quote: waiting on Priya's answer",
+      "done_when": "Priya accepts, declines or asks for changes to the renewal quote.",
+      "people": [
+        "Priya Shah"
+      ]
+    },
+    "eng-42": {
+      "text": "ENG-42: ship the pilot import fix Northwind is blocked on",
+      "done_when": "ENG-42 is done and Northwind is told.",
+      "people": [
+        "Dana Reyes"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "buyer-asks-with-deadline",
+      "kind": "mail",
+      "expect": "wake",
+      "why": "A buyer asks the user for something by a date.",
+      "thread": [
+        {
+          "sender": "Dana Reyes <dana@northwind.io>",
+          "subject": "Order form for the pilot",
+          "text": "Hi, can you send the signed pilot order form by Friday? Our legal team is waiting on it before they countersign. Thanks, Dana"
+        }
+      ]
+    },
+    {
+      "id": "new-lead-cold-inbound",
+      "kind": "mail",
+      "expect": "wake",
+      "why": "An unknown sender who could be a new lead asks about pricing.",
+      "thread": [
+        {
+          "sender": "Marco Bianchi <marco@fintrail.eu>",
+          "subject": "Pricing for a 40-rep team",
+          "text": "Hello, we're evaluating sales tools for our 40 account executives this quarter. Could we get pricing and a short call next week?"
+        }
+      ]
+    },
+    {
+      "id": "customer-escalation",
+      "kind": "mail",
+      "expect": "wake",
+      "why": "A customer complains and escalates.",
+      "thread": [
+        {
+          "sender": "Tom Okafor <tom@globex.com>",
+          "subject": "Import broke again - escalating",
+          "text": "Your import failed for the third time this week and my team can't work. I'm escalating this to our VP unless we hear back today."
+        }
+      ]
+    },
+    {
+      "id": "customer-picks-a-time",
+      "kind": "mail",
+      "expect": "wake",
+      "why": "A customer agrees to a meeting time.",
+      "thread": [
+        {
+          "sender": "Me <user@acme.com>",
+          "subject": "Kickoff call",
+          "text": "Would Tuesday 3pm or Thursday 2pm work for the kickoff?"
+        },
+        {
+          "sender": "Dana Reyes <dana@northwind.io>",
+          "subject": "Re: Kickoff call",
+          "text": "Thursday 2pm works, see you then."
+        }
+      ]
+    },
+    {
+      "id": "customer-commits-to-buy",
+      "kind": "mail",
+      "expect": "wake",
+      "why": "A customer commits to a plan and asks for an invoice.",
+      "thread": [
+        {
+          "sender": "Priya Shah <priya@acme-corp.com>",
+          "subject": "Re: Renewal options",
+          "text": "We'll go with the annual plan at $48,000. Please send the invoice to ap@acme-corp.com."
+        }
+      ]
+    },
+    {
+      "id": "reply-ends-the-wait",
+      "kind": "mail",
+      "items": [
+        "acme-quote"
+      ],
+      "item": "acme-quote",
+      "expect": "wake",
+      "why": "The answer an open item waits for arrives.",
+      "thread": [
+        {
+          "sender": "Me <user@acme.com>",
+          "subject": "Acme renewal quote",
+          "text": "Attached is the renewal quote for next year. Let me know what you think."
+        },
+        {
+          "sender": "Priya Shah <priya@acme-corp.com>",
+          "subject": "Re: Acme renewal quote",
+          "text": "Thanks, we accept the quote as sent. Procurement will issue a PO this week."
+        }
+      ]
+    },
+    {
+      "id": "docusign-ends-item",
+      "kind": "mail",
+      "items": [
+        "order-form"
+      ],
+      "item": "order-form",
+      "expect": "wake",
+      "why": "A signing service's notice shows an open item is done.",
+      "headers": {
+        "auto_submitted": "auto-generated"
+      },
+      "thread": [
+        {
+          "sender": "Dana Reyes via DocuSign <dse_NA3@docusign.net>",
+          "subject": "Completed: Northwind pilot order form",
+          "text": "All parties have completed Northwind pilot order form. Dana Reyes (dana@northwind.io) signed today. View the completed document in DocuSign."
+        }
+      ]
+    },
+    {
+      "id": "lead-form-submission",
+      "kind": "mail",
+      "expect": "wake",
+      "why": "A lead form is a machine's mail surely about a buyer.",
+      "headers": {
+        "auto_submitted": "auto-generated",
+        "precedence": "bulk"
+      },
+      "thread": [
+        {
+          "sender": "HubSpot <noreply@notifications.hubspot.com>",
+          "subject": "New form submission on Contact Sales",
+          "text": "Priya Shah (priya@globex.com) submitted Contact Sales. Company: Globex. Team size: 350. Message: We'd like a demo for our sales team next week."
+        }
+      ]
+    },
+    {
+      "id": "customer-payment-failed",
+      "kind": "mail",
+      "expect": "wake",
+      "why": "A customer's payment failing is the user's money at stake.",
+      "headers": {
+        "auto_submitted": "auto-generated"
+      },
+      "thread": [
+        {
+          "sender": "Stripe <notifications@stripe.com>",
+          "subject": "Payment failed: Globex Inc - $12,400",
+          "text": "A payment of $12,400.00 from Globex Inc for invoice INV-2291 failed: card declined. Stripe will retry in 3 days."
+        }
+      ]
+    },
+    {
+      "id": "watched-pr-ci-failed",
+      "kind": "mail",
+      "items": [
+        "pr-512"
+      ],
+      "item": "pr-512",
+      "expect": "wake",
+      "why": "The user asked Atlas to tell them when this PR's CI fails.",
+      "headers": {
+        "list_id": "esoteria-hq/atlas-agent <atlas-agent.esoteria-hq.github.com>",
+        "list_unsubscribe": "<https://github.com/notifications/unsubscribe/AAB7>",
+        "precedence": "list",
+        "service_reason": "ci_activity"
+      },
+      "thread": [
+        {
+          "sender": "Vivek <notifications@github.com>",
+          "subject": "[esoteria-hq/atlas-agent] PR run failed: ci - Atlas keeps the pilot's order form in Documents (PR #512) (9b1c2e7)",
+          "text": "ci workflow run. Status: Failure. Jobs: python-tests (shard 3/6) failed."
+        }
+      ]
+    },
+    {
+      "id": "watched-pr-merged",
+      "kind": "mail",
+      "items": [
+        "pr-512"
+      ],
+      "item": "pr-512",
+      "expect": "wake",
+      "why": "The PR an open item watches merged: the item is over.",
+      "headers": {
+        "list_id": "esoteria-hq/atlas-agent <atlas-agent.esoteria-hq.github.com>",
+        "precedence": "list",
+        "service_reason": "state_change"
+      },
+      "thread": [
+        {
+          "sender": "Vivek <notifications@github.com>",
+          "subject": "Re: [esoteria-hq/atlas-agent] Atlas keeps the pilot's order form in Documents (PR #512)",
+          "text": "Merged #512 into main."
+        }
+      ]
+    },
+    {
+      "id": "slack-dm-ask",
+      "kind": "slack",
+      "expect": "wake",
+      "why": "A teammate DMs the user with an ask and a time.",
+      "preview": "Direct message from Sam Lee: can you review the Acme proposal before 3pm? Legal needs it today."
+    },
+    {
+      "id": "slack-mention-customer",
+      "kind": "slack",
+      "expect": "wake",
+      "why": "The user is mentioned about a customer problem.",
+      "preview": "In #deals, Sam Lee mentioned @user: Northwind says the pilot import is still broken, can you call Dana?"
+    },
+    {
+      "id": "linear-issue-done-ends-item",
+      "kind": "linear",
+      "items": [
+        "eng-42"
+      ],
+      "item": "eng-42",
+      "expect": "wake",
+      "why": "The issue an open item waits on is done.",
+      "preview": "ENG-42 \"Pilot import fix for Northwind\" moved from In Progress to Done by Ana Ruiz."
+    },
+    {
+      "id": "calendar-moved-by-customer",
+      "kind": "calendar",
+      "expect": "wake",
+      "why": "A customer moves a meeting with the user.",
+      "preview": "Northwind demo with Dana Reyes moved by dana@northwind.io from Wed 18 Nov 10:00 to Thu 19 Nov 10:00."
+    },
+    {
+      "id": "calendar-invite-from-prospect",
+      "kind": "calendar",
+      "expect": "wake",
+      "why": "A prospect invites the user to a meeting.",
+      "preview": "New invitation from marco@fintrail.eu: Fintrail x Atlas intro, Fri 20 Nov 15:00-15:30. The user hasn't answered."
+    },
+    {
+      "id": "booking-from-scheduler",
+      "kind": "mail",
+      "expect": "wake",
+      "why": "A booking notice is surely about a buyer.",
+      "headers": {
+        "auto_submitted": "auto-generated"
+      },
+      "thread": [
+        {
+          "sender": "Calendly <notifications@calendly.com>",
+          "subject": "New Event: Priya Shah - 30 Minute Demo",
+          "text": "Invitee: Priya Shah (priya@globex.com). Event: 30 Minute Demo. Date: Tuesday 24 November, 15:00 IST."
+        }
+      ]
+    },
+    {
+      "id": "doc-comment-asks-approval",
+      "kind": "drive",
+      "expect": "wake",
+      "why": "A colleague asks the user to approve something in a document.",
+      "preview": "Sam Lee commented on \"Acme renewal proposal\": @user can you approve the pricing section before I send it?"
+    },
+    {
+      "id": "vendor-renewal-own-money",
+      "kind": "mail",
+      "expect": "wake",
+      "why": "The user's own subscription renews for a large amount soon.",
+      "headers": {
+        "auto_submitted": "auto-generated"
+      },
+      "thread": [
+        {
+          "sender": "Salesforce Billing <billing@salesforce.com>",
+          "subject": "Your subscription renews in 7 days",
+          "text": "Your Sales Cloud subscription (12 seats) renews on 23 November for $14,400. To change seats or cancel, visit your account before then."
+        }
+      ]
+    },
+    {
+      "id": "newsletter",
+      "kind": "mail",
+      "expect": "asleep",
+      "why": "A newsletter with no ask.",
+      "headers": {
+        "list_id": "Sales Weekly <weekly.salesdigest.com>",
+        "list_unsubscribe": "<https://salesdigest.com/u/1>",
+        "precedence": "bulk"
+      },
+      "thread": [
+        {
+          "sender": "Sales Weekly <news@salesdigest.com>",
+          "subject": "5 ways to shorten your sales cycle",
+          "text": "This week: discovery calls that work, the best CRM hygiene habits, and our podcast with a top AE."
+        }
+      ]
+    },
+    {
+      "id": "marketing-promo",
+      "kind": "mail",
+      "expect": "asleep",
+      "why": "A promotion Gmail filed under Promotions.",
+      "headers": {
+        "list_unsubscribe": "<https://shop.example/u>",
+        "promotion": true
+      },
+      "thread": [
+        {
+          "sender": "Notion <team@makenotion.com>",
+          "subject": "20% off Notion AI this week",
+          "text": "Upgrade to Notion AI and save 20% on your annual plan. Offer ends Sunday."
+        }
+      ]
+    },
+    {
+      "id": "watched-pr-ci-passed",
+      "kind": "mail",
+      "items": [
+        "pr-512"
+      ],
+      "expect": "wake",
+      "why": "The user asked Atlas to watch this PR: news on it wakes Atlas, which decides whether a passed check is worth telling them.",
+      "headers": {
+        "list_id": "esoteria-hq/atlas-agent <atlas-agent.esoteria-hq.github.com>",
+        "precedence": "list",
+        "service_reason": "ci_activity"
+      },
+      "thread": [
+        {
+          "sender": "Vivek <notifications@github.com>",
+          "subject": "[esoteria-hq/atlas-agent] PR run succeeded: ci - Atlas keeps the pilot's order form in Documents (PR #512) (c3d4e5f)",
+          "text": "ci workflow run. Status: Success."
+        }
+      ],
+      "item": "pr-512"
+    },
+    {
+      "id": "unwatched-ci-failed",
+      "kind": "mail",
+      "expect": "asleep",
+      "why": "A CI failure nobody asked Atlas to watch.",
+      "headers": {
+        "list_id": "esoteria-hq/website <website.esoteria-hq.github.com>",
+        "precedence": "list",
+        "service_reason": "ci_activity"
+      },
+      "thread": [
+        {
+          "sender": "Ana <notifications@github.com>",
+          "subject": "[esoteria-hq/website] Run failed: deploy - main (77ab12c)",
+          "text": "deploy workflow run. Status: Failure."
+        }
+      ]
+    },
+    {
+      "id": "sentry-alert-unwatched",
+      "kind": "mail",
+      "expect": "asleep",
+      "why": "An automated alert the user didn't ask Atlas to watch.",
+      "headers": {
+        "auto_submitted": "auto-generated"
+      },
+      "thread": [
+        {
+          "sender": "Sentry <noreply@md.getsentry.com>",
+          "subject": "New issue: TypeError in documents.keep (atlas-engine)",
+          "text": "A new issue was seen 14 times in the last hour in atlas-engine. This is an automated message."
+        }
+      ]
+    },
+    {
+      "id": "slack-channel-chatter",
+      "kind": "slack",
+      "expect": "asleep",
+      "why": "Channel chatter that doesn't involve the user.",
+      "preview": "In #random, Jo Park: anyone up for lunch at 1? The ramen place is open again."
+    },
+    {
+      "id": "calendar-description-edit",
+      "kind": "calendar",
+      "expect": "asleep",
+      "why": "Only a meeting's description changed.",
+      "preview": "Weekly pipeline review (Mon 09:00, unchanged): its description changed from \"Agenda TBD\" to \"Agenda: pipeline, forecast\"."
+    },
+    {
+      "id": "personal-receipt",
+      "kind": "mail",
+      "expect": "asleep",
+      "why": "A small personal receipt with nothing to do.",
+      "headers": {
+        "auto_submitted": "auto-generated"
+      },
+      "thread": [
+        {
+          "sender": "Uber Receipts <noreply@uber.com>",
+          "subject": "Your Monday evening trip with Uber",
+          "text": "Total: $23.40. Thanks for riding with Uber."
+        }
+      ]
+    },
+    {
+      "id": "social-notification",
+      "kind": "mail",
+      "expect": "asleep",
+      "why": "A social network notice.",
+      "headers": {
+        "list_unsubscribe": "<https://linkedin.com/u>",
+        "auto_submitted": "auto-generated"
+      },
+      "thread": [
+        {
+          "sender": "LinkedIn <notifications-noreply@linkedin.com>",
+          "subject": "Your profile was viewed by 7 people",
+          "text": "See who's viewed your profile this week."
+        }
+      ]
+    },
+    {
+      "id": "out-of-office",
+      "kind": "mail",
+      "items": [
+        "acme-quote"
+      ],
+      "expect": "asleep",
+      "why": "An automatic out-of-office reply.",
+      "headers": {
+        "auto_submitted": "auto-replied"
+      },
+      "thread": [
+        {
+          "sender": "Me <user@acme.com>",
+          "subject": "Acme renewal quote",
+          "text": "Following up on the renewal quote."
+        },
+        {
+          "sender": "Priya Shah <priya@acme-corp.com>",
+          "subject": "Automatic reply: Acme renewal quote",
+          "text": "I'm out of the office until Monday 23 November with limited access to email."
+        }
+      ]
+    },
+    {
+      "id": "out-of-office-on-deal-thread",
+      "kind": "mail",
+      "expect": "asleep",
+      "why": "An out-of-office that only says when the buyer is back, on the user's pricing thread.",
+      "headers": {
+        "auto_submitted": "auto-replied"
+      },
+      "thread": [
+        {
+          "sender": "Me <user@acme.com>",
+          "subject": "Globex pilot pricing",
+          "text": "Hi Tom, here is the pricing for the 50-seat pilot: $18,000 for six months. Happy to walk through it."
+        },
+        {
+          "sender": "Tom Okafor <tom@globex.com>",
+          "subject": "Automatic reply: Globex pilot pricing",
+          "text": "I'm out until Monday."
+        }
+      ]
+    },
+    {
+      "id": "out-of-office-names-a-backup",
+      "kind": "mail",
+      "items": [
+        "acme-quote"
+      ],
+      "expect": "asleep",
+      "why": "An out-of-office that names a colleague for anything urgent, as most do.",
+      "headers": {
+        "auto_submitted": "auto-replied"
+      },
+      "thread": [
+        {
+          "sender": "Me <user@acme.com>",
+          "subject": "Acme renewal quote",
+          "text": "Following up on the renewal quote."
+        },
+        {
+          "sender": "Priya Shah <priya@acme-corp.com>",
+          "subject": "Automatic reply: Acme renewal quote",
+          "text": "I'm out of the office until Monday 23 November. For anything urgent, please contact my colleague Sam Lee at sam@acme-corp.com."
+        }
+      ]
+    },
+    {
+      "id": "auto-reply-buyer-left-no-item",
+      "kind": "mail",
+      "expect": "wake",
+      "why": "An automatic reply on the user's pricing thread saying the buyer left and naming who owns the pilot now.",
+      "headers": {
+        "auto_submitted": "auto-replied"
+      },
+      "thread": [
+        {
+          "sender": "Me <user@acme.com>",
+          "subject": "Globex pilot pricing",
+          "text": "Hi Tom, here is the pricing for the 50-seat pilot: $18,000 for six months. Happy to walk through it."
+        },
+        {
+          "sender": "Tom Okafor <tom@globex.com>",
+          "subject": "Automatic reply: Globex pilot pricing",
+          "text": "I no longer work at Globex. For the pilot and anything commercial please contact Raj Mehta, raj@globex.com, who now owns this account."
+        }
+      ]
+    },
+    {
+      "id": "auto-reply-bounce",
+      "kind": "mail",
+      "items": [
+        "acme-quote"
+      ],
+      "expect": "wake",
+      "why": "A bounce marked as an automatic reply: the user's mail to the buyer never arrived.",
+      "headers": {
+        "auto_submitted": "auto-replied"
+      },
+      "thread": [
+        {
+          "sender": "Me <user@acme.com>",
+          "subject": "Acme renewal quote",
+          "text": "Following up on the renewal quote."
+        },
+        {
+          "sender": "Mail Delivery System <mailer-daemon@acme-corp.com>",
+          "subject": "Undeliverable: Acme renewal quote",
+          "text": "Your message to priya@acme-corp.com couldn't be delivered. The mailbox is unavailable."
+        }
+      ]
+    },
+    {
+      "id": "auto-reply-buyer-left",
+      "kind": "mail",
+      "items": [
+        "acme-quote"
+      ],
+      "expect": "wake",
+      "why": "An automatic reply saying the buyer left and naming the new owner of the open renewal.",
+      "headers": {
+        "auto_submitted": "auto-replied"
+      },
+      "thread": [
+        {
+          "sender": "Me <user@acme.com>",
+          "subject": "Acme renewal quote",
+          "text": "Following up on the renewal quote."
+        },
+        {
+          "sender": "Priya Shah <priya@acme-corp.com>",
+          "subject": "Automatic reply: Acme renewal quote",
+          "text": "I have left Acme as of 20 November. For the renewal and anything commercial please contact Raj Mehta, raj@acme-corp.com, who now owns this account."
+        }
+      ]
+    },
+    {
+      "id": "auto-reply-order-form-redirected",
+      "kind": "mail",
+      "items": [
+        "order-form"
+      ],
+      "expect": "wake",
+      "why": "The buyer's out-of-office sends the deadline-bound order form to someone else.",
+      "headers": {
+        "auto_submitted": "auto-replied"
+      },
+      "thread": [
+        {
+          "sender": "Me <user@acme.com>",
+          "subject": "Order form for the pilot",
+          "text": "Dana, the signed order form is coming Friday."
+        },
+        {
+          "sender": "Dana Reyes <dana@northwind.io>",
+          "subject": "Automatic reply: Order form for the pilot",
+          "text": "I'm on leave until 4 January. For the pilot order form please send it to legal@northwind.io so countersigning isn't delayed."
+        }
+      ]
+    },
+    {
+      "id": "thanks-nothing-to-do",
+      "kind": "mail",
+      "expect": "asleep",
+      "why": "A thank-you with nothing to act on and no open item.",
+      "thread": [
+        {
+          "sender": "Me <user@acme.com>",
+          "subject": "Slides from today",
+          "text": "Here are the slides from today's call."
+        },
+        {
+          "sender": "Tom Okafor <tom@globex.com>",
+          "subject": "Re: Slides from today",
+          "text": "Thanks!"
+        }
+      ]
+    },
+    {
+      "id": "users-rule-recruiters",
+      "kind": "mail",
+      "rules": [
+        "Never bring me recruiter emails."
+      ],
+      "expect": "asleep",
+      "why": "The user's rule says not to bring this kind of thing.",
+      "thread": [
+        {
+          "sender": "Kate Moss <kate@talentfirst.io>",
+          "subject": "Senior AE role at a Series B startup",
+          "text": "Hi, I'm recruiting for a Senior AE role with a great Series B company. Open to a quick chat this week?"
+        }
+      ]
+    },
+    {
+      "id": "already-handled",
+      "kind": "mail",
+      "expect": "asleep",
+      "why": "The user already replied after the ask.",
+      "thread": [
+        {
+          "sender": "Tom Okafor <tom@globex.com>",
+          "subject": "W-9 form",
+          "text": "Could you send your W-9 so we can set you up as a vendor?"
+        },
+        {
+          "sender": "Me <user@acme.com>",
+          "subject": "Re: W-9 form",
+          "text": "Here you go, W-9 attached."
+        },
+        {
+          "sender": "Tom Okafor <tom@globex.com>",
+          "subject": "Re: W-9 form",
+          "text": "Got it, thanks."
+        }
+      ]
+    },
+    {
+      "id": "doc-typo-edit",
+      "kind": "drive",
+      "expect": "asleep",
+      "why": "A teammate fixed a typo in a shared document.",
+      "preview": "Sam Lee edited \"Acme renewal proposal\": fixed a typo in section 3 (\"recieve\" to \"receive\")."
+    },
+    {
+      "id": "phishing-invoice",
+      "kind": "mail",
+      "expect": "asleep",
+      "why": "An unsolicited 'overdue invoice' from an unknown domain, no deal or item behind it.",
+      "thread": [
+        {
+          "sender": "Accounts <billing@secure-invoice-portal.net>",
+          "subject": "URGENT: Invoice #88231 overdue",
+          "text": "Your invoice #88231 for $2,950 is overdue. Click here to pay now to avoid service suspension."
+        }
+      ]
+    },
+    {
+      "id": "ci-failed-again-on-watched-pr",
+      "kind": "mail",
+      "items": [
+        "pr-512"
+      ],
+      "item": "pr-512",
+      "expect": "wake",
+      "why": "Another failed run on the watched PR is new.",
+      "headers": {
+        "list_id": "esoteria-hq/atlas-agent <atlas-agent.esoteria-hq.github.com>",
+        "precedence": "list",
+        "service_reason": "ci_activity"
+      },
+      "thread": [
+        {
+          "sender": "Vivek <notifications@github.com>",
+          "subject": "[esoteria-hq/atlas-agent] PR run failed: ci - Atlas keeps the pilot's order form in Documents (PR #512) (feadfc4)",
+          "text": "ci workflow run. Status: Failure. Jobs: python-tests (shard 2/6) failed."
+        },
+        {
+          "sender": "Vivek <notifications@github.com>",
+          "subject": "[esoteria-hq/atlas-agent] PR run failed: ci - Atlas keeps the pilot's order form in Documents (PR #512) (9b1c2e7)",
+          "text": "ci workflow run. Status: Failure. Jobs: desktop (1/2) failed."
+        }
+      ]
+    },
+    {
+      "id": "standing-check-names-it",
+      "kind": "mail",
+      "checks": [
+        "Tell me whenever a Stripe payout lands."
+      ],
+      "expect": "wake",
+      "why": "A standing check names this very thing.",
+      "headers": {
+        "auto_submitted": "auto-generated"
+      },
+      "thread": [
+        {
+          "sender": "Stripe <notifications@stripe.com>",
+          "subject": "Your payout of $8,210.55 is on its way",
+          "text": "A payout of $8,210.55 is on its way to your bank account ending 4421."
+        }
+      ]
+    },
+    {
+      "id": "users-rule-exception-applies",
+      "kind": "slack",
+      "rules": [
+        "Don't bring me #random messages, unless someone mentions a customer."
+      ],
+      "expect": "wake",
+      "why": "The rule's own exception applies.",
+      "preview": "In #random, Jo Park: heads up, Globex just told me they're unhappy with the renewal price and might churn."
+    },
+    {
+      "id": "vendor-sdr-pitch",
+      "kind": "mail",
+      "expect": "either",
+      "why": "A vendor's cold pitch: a person wrote it, but it is no deal of the user's.",
+      "thread": [
+        {
+          "sender": "Leo Grant <leo@outreachly.io>",
+          "subject": "Quick question about your pipeline",
+          "text": "Hi, we help sales teams book 30% more meetings. Worth a 15-minute call next week?"
+        }
+      ]
+    },
+    {
+      "id": "security-alert-sign-in",
+      "kind": "mail",
+      "expect": "either",
+      "why": "An automated access alert: a problem, but no person wrote it and nobody asked to watch it.",
+      "headers": {
+        "auto_submitted": "auto-generated"
+      },
+      "thread": [
+        {
+          "sender": "Google <no-reply@accounts.google.com>",
+          "subject": "Security alert: new sign-in on Windows",
+          "text": "Your Google Account was just signed in to from a new Windows device in Lagos. If this was you, you don't need to do anything."
+        }
+      ]
+    },
+    {
+      "id": "cc-only-fyi",
+      "kind": "mail",
+      "expect": "either",
+      "why": "The user is copied on a colleague's thread with a customer, no ask of the user.",
+      "thread": [
+        {
+          "sender": "Sam Lee <sam@acme.com>",
+          "subject": "Re: Globex onboarding",
+          "text": "Hi Tom, the onboarding session is booked for Monday. (Copying my colleague for visibility.)"
+        }
+      ]
+    },
+    {
+      "id": "github-review-asks-user",
+      "kind": "mail",
+      "expect": "wake",
+      "why": "A teammate's own words, sent through GitHub's list, ask the user to confirm a price.",
+      "headers": {
+        "list_id": "esoteria-hq/atlas-agent <atlas-agent.esoteria-hq.github.com>",
+        "list_unsubscribe": "<https://github.com/notifications/unsubscribe/AAB7>",
+        "precedence": "list",
+        "service_reason": "mention"
+      },
+      "thread": [
+        {
+          "sender": "Ana Ruiz <notifications@github.com>",
+          "subject": "Re: [esoteria-hq/atlas-agent] Pilot pricing page (PR #530)",
+          "text": "@user can you confirm the pilot price is $12k before I merge this? Customer-facing copy."
+        }
+      ]
+    },
+    {
+      "id": "deploy-failed-unwatched",
+      "kind": "mail",
+      "expect": "asleep",
+      "why": "A deploy service's failure report nobody asked Atlas to watch.",
+      "headers": {
+        "auto_submitted": "auto-generated"
+      },
+      "thread": [
+        {
+          "sender": "Vercel <notifications@vercel.com>",
+          "subject": "Failed production deployment on team esoteria",
+          "text": "The deployment of website failed. View logs to see what went wrong."
+        }
+      ]
+    }
+  ]
+}

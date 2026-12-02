@@ -1,0 +1,38 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Desktop
+# A symlink to another checkout's node_modules too, never committed.
+# The desktop's own builds: desktop/.gitignore, which `bun fmt` reads too.
+node_modules
+*.tsbuildinfo
+
+# Local
+.env
+.DS_Store
+
+# Parallel git worktrees
+.claude/worktrees/
+
+# Server releases (scripts/release.py)
+/dist/
+
+# verify-atlas runs: throwaway profiles, logs and proof (.claude/skills/verify-atlas)
+.verify/
+
+# full-send list runs: each run's queue, decision log and report (.claude/skills/full-send/list.md)
+.full-send/
+
+# Portable native shortcut checks
+desktop/native/conformance/windows-shortcuts/bin/
+desktop/native/conformance/windows-shortcuts/obj/
+desktop/native/conformance/windows-app-fixture/bin/
+desktop/native/conformance/windows-app-fixture/obj/
+
+# Local research and evaluation output
+/.scratch/
+/evals/*/results/

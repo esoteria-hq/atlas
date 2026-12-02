@@ -1,0 +1,384 @@
+name: ci
+# Branches are checked through their PR; the merge queue checks each PR with the latest main
+# before it lands, the whole suite (docs/adr/2026-11-21-main-takes-changes-only-through-a-merge-queue.md).
+# Main takes the very commit the queue checked, so nothing runs again there; main-caches.yml keeps
+# the caches these jobs read (docs/adr/2026-11-22-main-takes-the-queues-commit-and-keeps-only-its-caches.md).
+on:
+  merge_group:
+  pull_request:
+    # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    # No paths-ignore: the merge waits on `check`, so a PR CI skipped could never merge. A change
+    # only to notes runs python-static alone (scripts/ci_changes.py counts `.scratch/` as docs).
+
+# A PR's newer push replaces its older run; a queued change runs to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Each part of scripts/check is its own job, and the engine's and desktop's tests are split
+# between jobs, so the whole check takes as long as its slowest part. The cloud-computer part
+# runs only when the cloud computer changes, beside its conformance (cloud-computer.yml).
+# The jobs run on Blacksmith's runners, sized to the work: the tests keep every CPU busy (a test
+# waits on an engine that is computing, not sleeping), so they get eight; a CPU-minute there
+# costs about two-thirds of GitHub's. The engine test shards, the Python static checks, the
+# desktop's jobs, real-app, formal and `check` run on our own machine instead, and wait there for a slot,
+# when the machine is up and the variable OWN_RUNNERS is `on` (scripts/own_runners.py,
+# infra/ci-runner/).
+jobs:
+  # Which test jobs a pull request's change can affect (scripts/ci_changes.py): docs alone run
+  # none, the engine's side alone skips the desktop's tests, the desktop alone skips the engine's
+  # unless it touches a desktop file they read, and anything it can't tell runs every job, as does
+  # the merge queue. python-static runs on every change and checks the docs. On a pull request the
+  # engine's test shards run only the test files the change reaches, by the import graph
+  # (scripts/selected_tests.py); the merge queue runs every file.
+  changes:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    # Two cores: the selection reads every Python file, one process a core, in seconds, and
+    # Blacksmith bills the whole minute either way.
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    # Reads ci.yml's runs, to route the shards.
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      python-tests: ${{ steps.pick.outputs.python-tests }}
+      python-tests-shards: ${{ steps.route.outputs.shards || steps.pick.outputs.python-tests-shards }}
+      # Our machine's runner label while it takes this run, else empty: the jobs below run on
+      # Blacksmith then.
+      machine: ${{ steps.route.outputs.machine }}
+      desktop: ${{ steps.pick.outputs.desktop }}
+      real-app: ${{ steps.pick.outputs.real-app }}
+      formal: ${{ steps.pick.outputs.formal }}
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          # The merge commit and its first parent, the base the change is read against.
+          fetch-depth: 2
+          # Only the Python the import graph reads and the times the shards are dealt by; the
+          # other files' contents are never fetched.
+          filter: blob:none
+          sparse-checkout: |
+            *.py
+            /tests/durations.json
+          sparse-checkout-cone-mode: false # files by pattern, not folders
+      # The file times the shards are dealt by: the newest a full run kept on main (test-times.yml;
+      # a key is never matched, so the newest by its prefix), else the committed ones, which the
+      # run says (scripts/shard_times.py). Every shard takes these same times from this job.
+      - id: times
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: test-times
+          key: test-times-${{ github.run_id }}
+          restore-keys: test-times-
+      - run: python3 scripts/shard_times.py chosen test-times "$MATCHED"
+        env:
+          MATCHED: ${{ steps.times.outputs.cache-matched-key }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: shard-times
+          path: test-times
+          if-no-files-found: error
+          retention-days: 7
+      - id: pick
+        run: python3 scripts/ci_changes.py
+      # Gives our machine every shard, and names it for the other Linux checks, while it is up.
+      # Off, down, or on any failure, `pick`'s plan stands and every job runs on Blacksmith.
+      - name: route the jobs to our machine
+        id: route
+        if: ${{ vars.OWN_RUNNERS == 'on' }}
+        continue-on-error: true
+        env:
+          SHARDS: ${{ steps.pick.outputs.python-tests-shards }}
+          GH_TOKEN: ${{ github.token }}
+          RUNNERS_TOKEN: ${{ secrets.OWN_RUNNERS_TOKEN }}
+        run: python3 scripts/own_runners.py
+
+  python-static:
+    # Waits on `changes` only to learn where it runs.
+    needs: changes
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    runs-on: ${{ needs.changes.outputs.machine || 'blacksmith-16vcpu-ubuntu-2404' }}
+    # A minute's work; a stuck check stops here rather than holding a slot for six hours.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          # Two deep, so scripts/check_changes.py can measure the change from the merge's parent.
+          fetch-depth: 2
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+      # Pyright runs on Node; Blacksmith's image has one, our machine none.
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - run: uv sync --locked
+      - run: scripts/check python-static
+
+  python-tests:
+    needs: changes
+    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.python-tests == 'true' }}
+    name: python-tests (${{ matrix.name }})
+    runs-on: ${{ matrix.runs-on || 'blacksmith-8vcpu-ubuntu-2404' }}
+    # The room past a shard's few minutes is for a slow runner, so a stalled test (its stack
+    # dumped at five minutes) doesn't hold the runner for long.
+    timeout-minutes: 25
+    env:
+      PYTEST_ADDOPTS: "-o faulthandler_timeout=300"
+    # The shards `changes` planned (scripts/selected_tests.py `plan`): every file in eight, or on
+    # a pull request the files its change reaches, in as few as fit half a full shard's time each.
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.python-tests-shards) }}
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+      # Ubuntu's mirror sometimes serves LibreOffice's 116 MB at 170 kB/s, and its 40 MB of package
+      # lists at under 500 kB/s (81 s on a shard, 2026-11-27); both are kept between runs, and
+      # main refreshes the lists daily (main-caches.yml). A shard installs from them without the
+      # network, and only when they fall short does apt fetch the lists and what a newer release
+      # changed. Our machine has the packages installed, and keeps uv's, Bun's and the skill scans'
+      # caches on its own disk: the caches main keeps are Blacksmith's, which it can't reach.
+      - if: ${{ !matrix.runs-on }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives
+          key: apt-ubuntu-2404-${{ runner.arch }}-libreoffice-poppler-fonts-${{ github.run_id }}
+          restore-keys: apt-ubuntu-2404-${{ runner.arch }}-libreoffice-poppler-fonts-
+      - if: ${{ !matrix.runs-on }}
+        name: install document rendering dependencies
+        run: |
+          mkdir -p ~/apt-archives/partial ~/apt-archives/lists/partial
+          kept=(-o Dir::Cache::Archives="$HOME/apt-archives" -o Dir::State::Lists="$HOME/apt-archives/lists" -o Acquire::GzipIndexes=true -o APT::Keep-Downloaded-Packages=true)
+          packages=(libreoffice-writer libreoffice-calc libreoffice-impress poppler-utils fonts-dejavu fonts-liberation ffmpeg)
+          if ! sudo apt-get install -y --no-download "${kept[@]}" "${packages[@]}"; then
+            sudo apt-get update "${kept[@]}"
+            sudo apt-get install -y "${kept[@]}" "${packages[@]}"
+          fi
+          sudo chown -R "$USER" ~/apt-archives
+      # The Canvas compiler the engine runs is Node with the desktop's pinned TypeScript and its
+      # kit's sources (docs/adr/2026-10-31-canvases-compile-on-the-server.md).
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - uses: ./.github/actions/desktop-packages
+        with:
+          kept: ${{ !matrix.runs-on }}
+      - run: uv sync --locked
+      # The pinned hk the git hooks run (hk.pkl), which the push tests commit and push through
+      # (tests/scripts/test_check_changed.py): an 8 MB download, checked against its SHA-256.
+      - run: node scripts/install-hk.mjs
+      # The bundled skills' security scan results, by exact bytes and scanner
+      # (tests/suite_fixtures.py): scanning the bundled tree again took ten seconds in every test
+      # worker.
+      - if: ${{ !matrix.runs-on }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .pytest_cache/d/skill-admissions
+          key: skill-admissions-${{ hashFiles('skills/**', 'atlas/memory/threats.py', 'atlas/instruction_security.py', 'atlas/skills/security.py', 'uv.lock') }}
+          restore-keys: skill-admissions-
+      - if: ${{ matrix.runs-on }}
+        run: mkdir -p ~/.cache/skill-admissions .pytest_cache/d && ln -sfn ~/.cache/skill-admissions .pytest_cache/d/skill-admissions
+      # The times `changes` dealt the shards by, so this shard's parts are dealt by them too.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: shard-times
+          path: test-times
+      - run: python3 scripts/shard_times.py use test-times
+      # Each shard records its files' times and keeps them; on a merge-queue run, main keeps the
+      # shards' times for the next runs to deal by (test-times.yml, scripts/durations_from_ci.py).
+      # `--shard=i/8`, or a selected shard's test files.
+      - run: scripts/check python-tests --record-durations $TESTS
+        env:
+          TESTS: ${{ matrix.tests }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: engine-test-times-${{ matrix.shard }}
+          path: tests/durations.json
+          retention-days: 30
+
+  desktop:
+    needs: changes
+    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.desktop == 'true' }}
+    name: desktop (${{ matrix.name }})
+    runs-on: ${{ needs.changes.outputs.machine || 'blacksmith-8vcpu-ubuntu-2404' }}
+    # The small checks (types, lint, format, tokens, brand, Markdown) are one quick job that lists
+    # every failure, and the two builds another, beside the test shards rather than in the first.
+    # The tests are four shards, dealt by each file's time (desktop/tests/bun-durations.json), so
+    # each stays under 30 s.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: static, check: desktop-static }
+          - { name: builds, check: desktop-builds }
+          - { name: 1/4, check: desktop-tests --shard=1/4, shard: 1 }
+          - { name: 2/4, check: desktop-tests --shard=2/4, shard: 2 }
+          - { name: 3/4, check: desktop-tests --shard=3/4, shard: 3 }
+          - { name: 4/4, check: desktop-tests --shard=4/4, shard: 4 }
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - uses: ./.github/actions/desktop-packages
+        with:
+          kept: ${{ !needs.changes.outputs.machine }}
+      # The times `changes` chose, so the four test shards deal the desktop's files by the same.
+      - if: ${{ matrix.shard }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: shard-times
+          path: test-times
+      - if: ${{ matrix.shard }}
+        run: python3 scripts/shard_times.py use test-times
+      # A test shard writes its files' results as JUnit and keeps them, so `check` can prove the
+      # shards together ran every test file once, and main keeps their times for the next runs.
+      - run: scripts/check ${{ matrix.check }}
+        env:
+          TEST_JUNIT_DIR: ${{ matrix.shard && format('{0}/desktop-junit', runner.temp) || '' }}
+      - if: ${{ matrix.shard }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-test-results-${{ matrix.shard }}
+          path: ${{ runner.temp }}/desktop-junit
+          if-no-files-found: error
+          retention-days: 30
+
+  # The real app on every PR that changes code, driven as a user would: infra/verify-linux/smoke.sh
+  # brings up a real engine on a scripted model and the built desktop under a virtual screen
+  # (Xvfb), and walks one card through Needs you. Its screenshots and logs are kept with the run.
+  real-app:
+    needs: changes
+    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.real-app == 'true' }}
+    runs-on: ${{ needs.changes.outputs.machine || 'blacksmith-4vcpu-ubuntu-2404' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+      # Ubuntu's mirror served its package lists at 78 kB/s on 2026-11-29 (43 MB in 9 minutes),
+      # which failed this job on every PR for 45 minutes. The packages and lists are kept between
+      # runs, as the engine shards keep theirs, and main refreshes them daily (main-caches.yml):
+      # the job installs from them without the network, and only when they fall short does apt
+      # fetch the lists and what a newer release changed. A changed list starts from the last one's.
+      # Our machine has them installed (infra/ci-runner/setup.sh).
+      - if: ${{ !needs.changes.outputs.machine }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives
+          key: apt-ubuntu-2404-${{ runner.arch }}-real-app-${{ hashFiles('infra/verify-linux/apt-packages.txt') }}-${{ github.run_id }}
+          restore-keys: |
+            apt-ubuntu-2404-${{ runner.arch }}-real-app-${{ hashFiles('infra/verify-linux/apt-packages.txt') }}-
+            apt-ubuntu-2404-${{ runner.arch }}-real-app-
+      - if: ${{ !needs.changes.outputs.machine }}
+        name: install the app's Linux libraries and a virtual screen
+        run: |
+          mkdir -p ~/apt-archives/partial ~/apt-archives/lists/partial
+          kept=(-o Dir::Cache::Archives="$HOME/apt-archives" -o Dir::State::Lists="$HOME/apt-archives/lists" -o Acquire::GzipIndexes=true -o APT::Keep-Downloaded-Packages=true)
+          mapfile -t packages < <(grep -Ev '^[[:space:]]*(#|$)' infra/verify-linux/apt-packages.txt)
+          if ! sudo apt-get install -y --no-download --no-install-recommends "${kept[@]}" "${packages[@]}"; then
+            sudo apt-get update "${kept[@]}"
+            sudo apt-get install -y --no-install-recommends "${kept[@]}" "${packages[@]}"
+          fi
+          sudo chown -R "$USER" ~/apt-archives
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      # Electron's binary, kept between runs: GitHub's download sometimes answers 504. On our
+      # machine it stays in the slot's own ~/.cache/electron.
+      - if: ${{ !needs.changes.outputs.machine }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/bun.lock') }}
+      - uses: ./.github/actions/desktop-packages
+        with:
+          kept: ${{ !needs.changes.outputs.machine }}
+      - run: node desktop/node_modules/electron/install.js
+      - run: uv sync --locked
+      - run: xvfb-run -a --server-args="-screen 0 1920x1200x24" infra/verify-linux/smoke.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: real-app-evidence
+          path: |
+            .verify/*/evidence
+            .verify/*/logs
+          if-no-files-found: ignore
+
+  # The formal models (formal/), checked when a model or its tool changes: TLC runs each TLA+
+  # model and Lean checks each proof, each passes, and each break fails the property or theorem
+  # it names (scripts/formal.py). The pinned Java and TLC are kept between runs; Lean, 2.8 GB
+  # unpacked, is fetched each run (570 MB), which takes less than restoring it.
+  formal:
+    needs: changes
+    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.formal == 'true' }}
+    runs-on: ${{ needs.changes.outputs.machine || 'blacksmith-4vcpu-ubuntu-2404' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      # On our machine they stay in the slot's own ~/.cache/atlas-formal.
+      - if: ${{ !needs.changes.outputs.machine }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/atlas-formal
+            !~/.cache/atlas-formal/7289597a44543246c9227b8cae501767e095ce17f6d448b95fc4a8dc97268f6d
+          key: atlas-formal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/formal.py') }}
+      - run: scripts/check formal
+
+  # One check that stands for this workflow: it passes only when every job above passed, or was
+  # skipped because `changes` said the change can't affect it, so a PR's merge waits on one name
+  # and splitting or adding a job changes nothing else (tests/scripts/test_ci_workflows.py holds
+  # `needs` to every other job). It runs even when a job failed, because a job skipped after a
+  # failure would otherwise read as passed.
+  check:
+    if: ${{ always() && !github.event.pull_request.draft }}
+    needs: [changes, python-static, python-tests, desktop, real-app, formal]
+    # With `changes` failed or skipped there is no machine named, and it runs on Blacksmith.
+    runs-on: ${{ needs.changes.outputs.machine || 'blacksmith-2vcpu-ubuntu-2404' }}
+    timeout-minutes: 5
+    # Reads this run's jobs, to hold each to its budget.
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: every job passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e '.changes.outputs as $runs | all(to_entries[];
+            .value.result == "success" or (.value.result == "skipped" and $runs[.key] == "false"))' > /dev/null
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/ci-budgets.json
+            scripts/ci_budgets.py
+            scripts/ci_times.py
+            scripts/own_runners.py
+            scripts/desktop_shards_ran.py
+            desktop/scripts/test.mjs
+            desktop/tests
+          sparse-checkout-cone-mode: false
+      # Keep it fast: a job over its budget for setup, running or in all fails the run, naming
+      # the job, its time and its budget (.github/ci-budgets.json, scripts/ci_budgets.py).
+      - name: every job within its budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_budgets.py jobs
+      # A test file in no shard would pass unseen: the desktop's shards together ran every test
+      # file the runner covers, each once (scripts/desktop_shards_ran.py).
+      - if: ${{ needs.desktop.result == 'success' }}
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - if: ${{ needs.desktop.result == 'success' }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: desktop-test-results-*
+          path: ${{ runner.temp }}/desktop-junit
+      - if: ${{ needs.desktop.result == 'success' }}
+        name: the desktop's test shards ran every test file once
+        run: python3 scripts/desktop_shards_ran.py "$RUNNER_TEMP/desktop-junit"

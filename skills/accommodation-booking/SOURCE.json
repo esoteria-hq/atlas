@@ -1,0 +1,20 @@
+{
+  "name": "accommodation-booking",
+  "adaptation": "Grok Bot's accommodation-booking skill, copied as captured with only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-bot",
+      "product": "Grok Bot 1.2.3",
+      "skill": "accommodation-booking (managed)",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/updates-2026-11-19/live/skills-all/accommodation-booking.md",
+      "blob": "56337b767ef167812ff6d6cec57a1e1fdbdc88a2",
+      "captured": "2026-11-19",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ]
+    }
+  ]
+}

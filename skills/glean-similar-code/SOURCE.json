@@ -1,0 +1,26 @@
+{
+  "name": "glean-similar-code",
+  "adaptation": "Grok Bot's Glean plugin skill similar-code (plugin 734-glean), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Glean (gleanwork/cursor-plugins)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "734-glean",
+      "skill": "similar-code",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "734-glean/skills/similar-code/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/gleanwork/cursor-plugins/tree/e3bbedb9eeb6df932e798c4a145b635ec0ae253e/glean/skills/similar-code",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6aa7f8ab2ce72c4c549edfdb08ac2d5929cac66e19325e74e66a3a3ac235b04d"
+      }
+    }
+  ]
+}

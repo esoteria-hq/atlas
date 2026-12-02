@@ -1,0 +1,32 @@
+{
+  "name": "atlassian-spec-to-backlog",
+  "adaptation": "Grok Bot's Atlassian plugin skill spec-to-backlog (plugin 717-atlassian), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Atlassian (atlassian/atlassian-mcp-server)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "717-atlassian",
+      "skill": "spec-to-backlog",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "717-atlassian/skills/spec-to-backlog/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/atlassian/atlassian-mcp-server/tree/9de1ab435251042efbb6839a1ca748eacecf4727/skills/spec-to-backlog",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/breakdown-examples.md",
+        "references/epic-templates.md",
+        "references/ticket-writing-guide.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7c2aa5b6327437bfefe77f845d0be4a3a431fb88d5f8e0ca9bf6256df5ac2a89",
+        "references/breakdown-examples.md": "57ff3c616ef0e761911cde849848497028faf570b027c9a16689a2889525eb30",
+        "references/epic-templates.md": "ca1c28239608b0dfef47426ab0420f6ddcf16370f30f6ed6796e0c391ebb5ce8",
+        "references/ticket-writing-guide.md": "fcc9369f54089ac41bd7a2813f8c19b1b6d092d6226cf4b4104d494b03400754"
+      }
+    }
+  ]
+}

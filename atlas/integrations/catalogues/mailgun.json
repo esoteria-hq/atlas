@@ -1,0 +1,1097 @@
+{
+  "source": "https://documentation.mailgun.com/_bundle/docs/mailgun/api-reference/send/mailgun.json",
+  "operations": [
+    {
+      "id": "get_domain",
+      "method": "GET",
+      "path": "/v4/domains/{name}",
+      "reads": true,
+      "about": "Get domain details",
+      "parameters": {
+        "name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "The name of the domain you want to fetch"
+        }
+      },
+      "body": {},
+      "content_type": "application/json",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "send_message",
+      "method": "POST",
+      "path": "/v3/{domain_name}/messages",
+      "reads": false,
+      "about": "Send an email",
+      "parameters": {
+        "domain_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Domain name used to send the message"
+        }
+      },
+      "body": {
+        "from": "string: Email address of the `From` header. Can include a friendly name using the format `\"Friendly Name <email@domain.com>\"`. Note: not required if sending with a template that has a pre-set From header, but will override the template's From header if provided.",
+        "to": "array: Email address of the recipient(s). Supports friendly name format. Example: `\"Bob <bob@host.com>\"`. Use commas to separate multiple recipients. Duplicate addresses are automatically ignored.",
+        "cc": "array: Same as `to` but for carbon copy recipients. Supports friendly name format.",
+        "bcc": "array: Same as `to` but for blind carbon copy recipients. Supports friendly name format.",
+        "subject": "string: Message subject. Note: not required if sending with a template that has a pre-set Subject header, but it will override it if provided.",
+        "text": "string: Body of the message (text version)",
+        "html": "string: Body of the message (HTML version)",
+        "template": "string: Name of a template stored via the Templates API to use to render the email body. See [Templates](https://documentation.mailgun.com/docs/mailgun/user-manual/sending-messages/send-templates) for more information",
+        "t:version": "string: Render a specific version of the given template instead of the latest version. `template` option must also be provided.",
+        "t:variables": "string: A valid JSON-encoded dictionary used as the input for template variable expansion.  See [Templates](https://documentation.mailgun.com/docs/mailgun/user-manual/sending-messages/send-templates) for more information",
+        "o:tag": "array: Tag string.  See [Tagging](https://documentation.mailgun.com/docs/mailgun/user-manual/tracking-messages/track-tagging) for more information",
+        "o:testmode": "string: Enables sending in test mode. Messages are processed normally but not actually delivered to recipients. Useful for testing without sending real emails. See [Sending in Test Mode](https://documentation.mailgun.com/docs/mailgun/user-manual/sending-messages/test-mode)"
+      },
+      "content_type": "multipart/form-data",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "domain_name": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "description": "Email address of the `From` header. Can include a friendly name using the format `\"Friendly Name <email@domain.com>\"`. Note: not required if sending with a template that has a pre-set From header, but will override the template's From header if provided."
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Email address of the recipient(s). Supports friendly name format. Example: `\"Bob <bob@host.com>\"`. Use commas to separate multiple recipients. Duplicate addresses are automatically ignored."
+          },
+          "cc": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Same as `to` but for carbon copy recipients. Supports friendly name format."
+          },
+          "bcc": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Same as `to` but for blind carbon copy recipients. Supports friendly name format."
+          },
+          "subject": {
+            "type": "string",
+            "description": "Message subject. Note: not required if sending with a template that has a pre-set Subject header, but it will override it if provided."
+          },
+          "text": {
+            "type": "string",
+            "description": "Body of the message (text version)"
+          },
+          "html": {
+            "type": "string",
+            "description": "Body of the message (HTML version)"
+          },
+          "template": {
+            "type": "string",
+            "description": "Name of a template stored via the Templates API to use to render the email body. See [Templates](https://documentation.mailgun.com/docs/mailgun/user-manual/sending-messages/send-templates) for more information"
+          },
+          "t:version": {
+            "type": "string",
+            "description": "Render a specific version of the given template instead of the latest version. `template` option must also be provided."
+          },
+          "t:variables": {
+            "type": "string",
+            "description": "A valid JSON-encoded dictionary used as the input for template variable expansion.  See [Templates](https://documentation.mailgun.com/docs/mailgun/user-manual/sending-messages/send-templates) for more information"
+          },
+          "o:tag": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tag string.  See [Tagging](https://documentation.mailgun.com/docs/mailgun/user-manual/tracking-messages/track-tagging) for more information"
+          },
+          "o:testmode": {
+            "type": "string",
+            "enum": [
+              "yes"
+            ],
+            "description": "Enables sending in test mode. Messages are processed normally but not actually delivered to recipients. Useful for testing without sending real emails. See [Sending in Test Mode](https://documentation.mailgun.com/docs/mailgun/user-manual/sending-messages/test-mode)",
+            "x-enumDescriptions": {
+              "yes": "Send in test mode"
+            }
+          }
+        },
+        "required": [
+          "domain_name",
+          "from",
+          "to",
+          "subject"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_events",
+      "method": "GET",
+      "path": "/v3/{domain_name}/events",
+      "reads": true,
+      "about": "Retrieves a paginated list of events",
+      "parameters": {
+        "begin": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "The beginning of the search time range in epoch seconds"
+        },
+        "end": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "The end of the search time range in epoch seconds"
+        },
+        "ascending": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Sort direction by time. Must be provided if the range end time is not specified. Can be either yes or no"
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "The number of entries to return (300 max)"
+        },
+        "event": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by event type"
+        },
+        "list": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by mailing list email address that message was originally sent to"
+        },
+        "attachment": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by the name of an attached file"
+        },
+        "from": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by email address mentioned in the From MIME header"
+        },
+        "message-id": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by Mailgun message id returned by the messages API"
+        },
+        "subject": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by subject line"
+        },
+        "to": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by email address mentioned in the To MIME header"
+        },
+        "size": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by message size. Mostly intended to be used with range filtering expressions"
+        },
+        "recipient": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by email address of a recipient. While messages are addressable to one or more recipients, each event (with one exception) tracks one recipient. See stored events for use of recipients"
+        },
+        "recipients": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Specific to stored events, this field tracks all of the potential message recipients."
+        },
+        "tags": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by user defined tags"
+        },
+        "severity": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by event severity, if exists. Currently for failed events only. See [Tracking Failures](https://documentation.mailgun.com/docs/mailgun/user-manual/tracking-messages/#tracking-failures)"
+        },
+        "domain_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Filter by sending domain"
+        }
+      },
+      "body": {},
+      "content_type": "application/json",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "begin": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "ascending": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no"
+            ],
+            "x-enumDescriptions": {
+              "yes": "Sort by ascending time",
+              "no": "Do not sort"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 300
+          },
+          "event": {
+            "type": "string"
+          },
+          "list": {
+            "type": "string"
+          },
+          "attachment": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "message-id": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "recipients": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "string"
+          },
+          "severity": {
+            "description": "Filter by event severity, if exists. Currently for failed events only. See [Tracking Failures](https://documentation.mailgun.com/docs/mailgun/user-manual/tracking-messages/#tracking-failures)",
+            "type": "string",
+            "enum": [
+              "temporary",
+              "permanent"
+            ],
+            "x-enumDescriptions": {
+              "temporary": "Mailgun could not deliver the email to the recipient email server, but will retry",
+              "permanent": "Mailgun could not deliver the email to the recipient email server, and will drop the message without retrying sending."
+            }
+          },
+          "domain_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_stats",
+      "method": "GET",
+      "path": "/v3/{domain}/stats/total",
+      "reads": true,
+      "about": "Totals for entire domain",
+      "parameters": {
+        "domain": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "The domain name"
+        },
+        "start": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "The start date in RFC 2822 format or unix epoch (default: 7 days ago)"
+        },
+        "end": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "The end date in RFC 2822 format or unix epoch (default: current time) "
+        },
+        "resolution": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "The gregorian resolution the query is for 'day, month, hour` (default: day)"
+        },
+        "duration": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "If duration is provided than it's calculated from the 'end' date and overwrites the 'start' date"
+        },
+        "event": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Name of the event(s) to receive the stats for (Multiple events are allowed). Supported events are: accepted, delivered, failed, opened, clicked, unsubscribed, complained, stored"
+        }
+      },
+      "body": {},
+      "content_type": "application/json",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "resolution": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain",
+          "event"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_bounces",
+      "method": "GET",
+      "path": "/v3/{domain_name}/bounces",
+      "reads": true,
+      "about": "List all bounces",
+      "parameters": {
+        "domain_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Domain to retrieve bounces from"
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": true,
+          "about": "Maximum number of records to return (optional, default: 100, max: 1000)"
+        },
+        "page": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Page direction relative to the above address, can be `next`, `previous` or `last`, if empty, returns the first page"
+        },
+        "term": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Filter records based on addresses that start with the specified substring."
+        }
+      },
+      "body": {},
+      "content_type": "application/json",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "domain_name": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "term": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_name",
+          "limit",
+          "page",
+          "term"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_bounce",
+      "method": "GET",
+      "path": "/v3/{domain_name}/bounces/{address}",
+      "reads": true,
+      "about": "Lookup bounce record",
+      "parameters": {
+        "domain_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Domain to retrieve the bounce from"
+        },
+        "address": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "The address to search for"
+        }
+      },
+      "body": {},
+      "content_type": "application/json",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "domain_name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_name",
+          "address"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_complaints",
+      "method": "GET",
+      "path": "/v3/{domain_name}/complaints",
+      "reads": true,
+      "about": "List all complaints",
+      "parameters": {
+        "domain_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Domain to retrieve complaints from"
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum number of records to return (optional, default: 100, max: 1000)"
+        },
+        "page": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Page direction relative to the above address, can be `next`, `previous` or `last`, if empty, returns the first page"
+        },
+        "address": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "address serving as a \"divider\" between pages"
+        },
+        "term": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Filter records based on addresses that start with the specified substring."
+        }
+      },
+      "body": {},
+      "content_type": "application/json",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "domain_name": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "term": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_name",
+          "address",
+          "term"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_complaint",
+      "method": "GET",
+      "path": "/v3/{domain_name}/complaints/{address}",
+      "reads": true,
+      "about": "Lookup complaint record",
+      "parameters": {
+        "domain_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Domain to retrieve the complaint from"
+        },
+        "address": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "The address to search for"
+        }
+      },
+      "body": {},
+      "content_type": "application/json",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "domain_name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_name",
+          "address"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_unsubscribes",
+      "method": "GET",
+      "path": "/v3/{domain_name}/unsubscribes",
+      "reads": true,
+      "about": "List all unsubscribes",
+      "parameters": {
+        "domain_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Domain to retrieve unsubscribes from"
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum number of records to return (optional, default: 100, max: 1000)"
+        },
+        "page": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Page direction relative to the above address, can be `next`, `previous` or `last`, if empty, returns the first page"
+        },
+        "address": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "address serving as a \"divider\" between pages"
+        },
+        "term": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Filter records based on addresses that start with the specified substring."
+        }
+      },
+      "body": {},
+      "content_type": "application/json",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "domain_name": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "term": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_name",
+          "address",
+          "term"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_unsubscribe",
+      "method": "GET",
+      "path": "/v3/{domain_name}/unsubscribes/{address}",
+      "reads": true,
+      "about": "Lookup unsubscribe record",
+      "parameters": {
+        "domain_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Domain to retrieve the unsubscribe from"
+        },
+        "address": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "The address to search for"
+        }
+      },
+      "body": {},
+      "content_type": "application/json",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "domain_name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_name",
+          "address"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_templates",
+      "method": "GET",
+      "path": "/v3/{domain_name}/templates",
+      "reads": true,
+      "about": "Get templates",
+      "parameters": {
+        "domain_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Domain name to fetch the templates for."
+        },
+        "page": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Name of the page to retrieve. Value can be `first`, `last`, `next`, or `previous`. Defaults to `first`."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Number of templates to retrieve. Default and max limit is 100."
+        },
+        "p": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pivot used to retrieve the next page of templates."
+        }
+      },
+      "body": {},
+      "content_type": "application/json",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "domain_name": {
+            "type": "string"
+          },
+          "page": {
+            "type": "string",
+            "enum": [
+              "first",
+              "last",
+              "next",
+              "previous"
+            ],
+            "x-enumDescriptions": {
+              "first": "Get the first list's page",
+              "last": "Get the last list's page",
+              "next": "Get the next list's page",
+              "previous": "Get the previous list's page"
+            }
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "p": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_template",
+      "method": "GET",
+      "path": "/v3/{domain_name}/templates/{template_name}",
+      "reads": true,
+      "about": "Get template",
+      "parameters": {
+        "domain_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Domain name the template is stored under."
+        },
+        "template_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Template name to fetch."
+        },
+        "active": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "If this flag is set to yes the active version of the template is included in the response."
+        }
+      },
+      "body": {},
+      "content_type": "application/json",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "domain_name": {
+            "type": "string"
+          },
+          "template_name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_name",
+          "template_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_template_versions",
+      "method": "GET",
+      "path": "/v3/{domain_name}/templates/{template_name}/versions",
+      "reads": true,
+      "about": "Get all template versions",
+      "parameters": {
+        "domain_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Domain name to fetch the templates for."
+        },
+        "template_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Template name to fetch the versions for."
+        },
+        "page": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Name of the page to retrieve. Value can be `first`, `last`, `next`, or `previous`. Defaults to `first`."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Number of templates to retrieve. Default and max limit is 100."
+        },
+        "p": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pivot used to retrieve the next page of templates."
+        }
+      },
+      "body": {},
+      "content_type": "application/json",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "domain_name": {
+            "type": "string"
+          },
+          "template_name": {
+            "type": "string"
+          },
+          "page": {
+            "type": "string",
+            "enum": [
+              "first",
+              "last",
+              "next",
+              "previous"
+            ],
+            "x-enumDescriptions": {
+              "first": "Get the first list's page",
+              "last": "Get the last list's page",
+              "next": "Get the next list's page",
+              "previous": "Get the previous list's page"
+            }
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "p": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_name",
+          "template_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_template_version",
+      "method": "GET",
+      "path": "/v3/{domain_name}/templates/{template_name}/versions/{version_name}",
+      "reads": true,
+      "about": "Get a version",
+      "parameters": {
+        "domain_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Domain name the template is stored under."
+        },
+        "template_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Template name the version is for."
+        },
+        "version_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Tag of the version of the template to fetch."
+        }
+      },
+      "body": {},
+      "content_type": "application/json",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "domain_name": {
+            "type": "string"
+          },
+          "template_name": {
+            "type": "string"
+          },
+          "version_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_name",
+          "template_name",
+          "version_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_template",
+      "method": "POST",
+      "path": "/v3/{domain_name}/templates",
+      "reads": false,
+      "about": "Create a template",
+      "parameters": {
+        "domain_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Domain name the template is associated with."
+        }
+      },
+      "body": {
+        "name": "string: Name of the template being stored. Supports utf-8 characters and name will be down cased.",
+        "description": "string: Description of the template being stored",
+        "createdBy": "string: Optional metadata field api user can indicate who created the template.",
+        "template": "string: Content of the template.",
+        "tag": "string: Initial tag of the created version. If the template parameter is provided and the tag is missing, the default value `initial` is used.",
+        "comment": "string: Version comment. This is valid only if a new version is being created. (template parameter is provided.)",
+        "headers": "string: Key value JSON object of headers to be stored with the template. Where key is the header name and value is the header value. The header names `From`, `Subject`, and `Reply-To` are the only ones currently supported.  These headers will be inserted into the MIME at the time we attempt delivery. \n\nHeaders set at the message level will override headers set on the template. e.g. Setting the From header at the time of sending will override the From header saved on the template. Additionally, headers generated by templates are not reflected on the accepted event as they are not prepended to the message until the message is prepped for delivery. if a From header is not provided either in the message or template, we will default to `postmaster@your-sending-domain.tld`"
+      },
+      "content_type": "multipart/form-data",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "domain_name": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the template being stored. Supports utf-8 characters and name will be down cased."
+          },
+          "description": {
+            "type": "string",
+            "description": "Description of the template being stored"
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "Optional metadata field api user can indicate who created the template."
+          },
+          "template": {
+            "type": "string",
+            "description": "Content of the template."
+          },
+          "tag": {
+            "type": "string",
+            "description": "Initial tag of the created version. If the template parameter is provided and the tag is missing, the default value `initial` is used."
+          },
+          "comment": {
+            "type": "string",
+            "description": "Version comment. This is valid only if a new version is being created. (template parameter is provided.)"
+          },
+          "headers": {
+            "type": "string",
+            "description": "Key value JSON object of headers to be stored with the template. Where key is the header name and value is the header value. The header names `From`, `Subject`, and `Reply-To` are the only ones currently supported.  These headers will be inserted into the MIME at the time we attempt delivery. \n\nHeaders set at the message level will override headers set on the template. e.g. Setting the From header at the time of sending will override the From header saved on the template. Additionally, headers generated by templates are not reflected on the accepted event as they are not prepended to the message until the message is prepped for delivery. if a From header is not provided either in the message or template, we will default to `postmaster@your-sending-domain.tld`"
+          }
+        },
+        "required": [
+          "domain_name",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_template_version",
+      "method": "POST",
+      "path": "/v3/{domain_name}/templates/{template_name}/versions",
+      "reads": false,
+      "about": "Create a template version",
+      "parameters": {
+        "domain_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Domain name the template is associated with."
+        },
+        "template_name": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Template name to create the new version for."
+        }
+      },
+      "body": {
+        "template": "string: Content of the template.",
+        "tag": "string: Tag of the version that is being created. Must be unique to the template.",
+        "comment": "string: Comment related to the version that is being created.",
+        "active": "string: If this flag is set to yes, this version becomes active",
+        "headers": "string: Key value JSON object of headers to be stored with the template. Where key is the header name and value is the header value. The header names `From`, `Subject`, and `Reply-To` are the only ones currently supported.  These headers will be inserted into the MIME at the time we attempt delivery. \n\nHeaders set at the message level will override headers set on the template. e.g. Setting the From header at the time of sending will override the From header saved on the template. Additionally, headers generated by templates are not reflected on the accepted event as they are not prepended to the message until the message is prepped for delivery. if a From header is not provided either in the message or template, we will default to `postmaster@your-sending-domain.tld`"
+      },
+      "content_type": "multipart/form-data",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "domain_name": {
+            "type": "string"
+          },
+          "template_name": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string",
+            "description": "Content of the template."
+          },
+          "tag": {
+            "type": "string",
+            "description": "Tag of the version that is being created. Must be unique to the template."
+          },
+          "comment": {
+            "type": "string",
+            "description": "Comment related to the version that is being created."
+          },
+          "active": {
+            "type": "string",
+            "description": "If this flag is set to yes, this version becomes active"
+          },
+          "headers": {
+            "type": "string",
+            "description": "Key value JSON object of headers to be stored with the template. Where key is the header name and value is the header value. The header names `From`, `Subject`, and `Reply-To` are the only ones currently supported.  These headers will be inserted into the MIME at the time we attempt delivery. \n\nHeaders set at the message level will override headers set on the template. e.g. Setting the From header at the time of sending will override the From header saved on the template. Additionally, headers generated by templates are not reflected on the accepted event as they are not prepended to the message until the message is prepped for delivery. if a From header is not provided either in the message or template, we will default to `postmaster@your-sending-domain.tld`"
+          }
+        },
+        "required": [
+          "domain_name",
+          "template_name",
+          "template",
+          "tag"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

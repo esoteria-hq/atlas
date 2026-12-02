@@ -1,0 +1,20 @@
+{
+  "name": "skill-authoring",
+  "adaptation": "Grok Bot's skill-authoring skill, copied as captured with only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-bot",
+      "product": "Grok Bot 0.77.0",
+      "skill": "skill-authoring (managed)",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/managed/skill-authoring/SKILL.md",
+      "blob": "25915679828cb263db88d53b7b8f424dbf2b29d7",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ]
+    }
+  ]
+}

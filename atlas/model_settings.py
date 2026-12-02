@@ -1,0 +1,65 @@
+"""The language model settings models.yaml's `llm:` holds, and their checks: the model, the
+reasoning effort per kind of call, the summaries a run's calls stream, and the compression
+threshold. `atlas.config.language_model` reads them."""
+
+from dataclasses import dataclass
+from typing import Any, Literal, cast, get_args
+
+type Effort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+_EFFORTS: tuple[str, ...] = get_args(Effort.__value__)
+# The reasoning summaries a run's calls ask OpenAI for (its `reasoning.summary`); "none" asks for
+# none, as an organization OpenAI hasn't verified must.
+type ReasoningSummary = Literal["auto", "concise", "detailed", "none"]
+_REASONING_SUMMARIES: tuple[str, ...] = get_args(ReasoningSummary.__value__)
+
+
+@dataclass(frozen=True)
+class Efforts:
+    """The reasoning effort sent with each kind of model call."""
+
+    run: Effort
+    compression_summary: Effort
+    # The hourly memory upkeep, and learning the user's voice.
+    memory_upkeep: Effort
+    title: Effort
+    # Side calls outside a run: offer replies, page suggestions, write-up parts.
+    rolodex: Effort
+    vision: Effort
+    # Short readings of the rep's words: a routine sentence, a Compose app act, a draft revision,
+    # a request's scope.
+    reading: Effort = "low"
+
+
+@dataclass(frozen=True)
+class LanguageModelConfig:
+    """The one model every call uses, its reasoning effort per task, and the request size, in
+    input tokens, at which a session is compressed first."""
+
+    model: str
+    effort: Efforts
+    compress_at_tokens: int
+    # The summaries of its reasoning a run's model calls stream: the step line's thoughts.
+    reasoning_summary: ReasoningSummary = "none"
+
+
+@dataclass(frozen=True)
+class ReviewerModel:
+    """The model Auto Review runs on and the reasoning effort it checks at."""
+
+    model: str
+    effort: Effort
+
+
+def reasoning_summary(value: object) -> ReasoningSummary:
+    if value not in _REASONING_SUMMARIES:
+        raise ValueError(
+            f"models.yaml llm.reasoning_summary is {value!r}, not one of {_REASONING_SUMMARIES}"
+        )
+    return cast(ReasoningSummary, value)
+
+
+def effort(section: dict[str, Any], task: str) -> Effort:
+    value = section.get(task)
+    if value not in _EFFORTS:
+        raise ValueError(f"models.yaml llm.effort.{task} is {value!r}, not one of {_EFFORTS}")
+    return cast(Effort, value)

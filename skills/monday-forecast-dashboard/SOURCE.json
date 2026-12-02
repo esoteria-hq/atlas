@@ -1,0 +1,28 @@
+{
+  "name": "monday-forecast-dashboard",
+  "adaptation": "Grok Bot's monday.com plugin skill forecast-dashboard (plugin 21010834-monday-crm), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (monday.com (mondaycom/mcp)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "21010834-monday-crm",
+      "skill": "forecast-dashboard",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "21010834-monday-crm/skills/forecast-dashboard/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/mondaycom/mcp/tree/1547999db24d5e80a3ab348b443453558cc8f517/plugins/monday-crm/skills/forecast-dashboard",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "examples/01-default-mode-admin.md"
+      ],
+      "sha256": {
+        "SKILL.md": "56784cd5c4c0f97e4d06ff30838134df37fa7ac0aad9708508730cf2859a26cc",
+        "examples/01-default-mode-admin.md": "d3d784f7dc4b1141ce36349dc28ed5a2321819b4cba4e7e9cb5c1e6bdf05f191"
+      }
+    }
+  ]
+}

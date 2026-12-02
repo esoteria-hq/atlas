@@ -1,0 +1,98 @@
+{
+  "name": "read-dashboards-without-a-connector",
+  "adaptation": "Grok Bot's marketplace template Marketing Analyst (marketing-analyst), skill 'connect-accounts', copied as captured with only the edits CHANGES.md lists, and performance-marketer's 'connect-accounts' merged in, and website-ops's 'connect-accounts' merged in, and market-researcher's 'connect-accounts' merged in (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Josh Kim, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "marketing-analyst",
+      "share_id": "1RbG9yW5MpQ55XcQlJ0aQ",
+      "creator": "Josh Kim",
+      "skill": "connect-accounts",
+      "category": "Marketing",
+      "appearances": [
+        "marketing-analyst",
+        "market-researcher",
+        "performance-marketer",
+        "sequencer",
+        "website-ops"
+      ],
+      "path": ".scratch/template-skills/capture/templates/marketing-analyst.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ab6bc32aa3fce0adb38f36bd0fae76cf55ef895021fd68b5cfd456aedc96559b"
+      }
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "performance-marketer",
+      "share_id": "JeNCKNe0ItsLMWYrLiRcb",
+      "creator": "Josh Kim",
+      "skill": "connect-accounts",
+      "category": "Marketing",
+      "appearances": [
+        "performance-marketer"
+      ],
+      "path": ".scratch/template-skills/capture/templates/performance-marketer.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "2999ef74c95c4112cf5a674dcd5cb3191572a419326d8ee3b9377f3cbf6fb9ef"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "website-ops",
+      "share_id": "NYDai_DOI_2pNDIKerrpD",
+      "creator": "Josh Kim",
+      "skill": "connect-accounts",
+      "category": "Marketing",
+      "appearances": [
+        "website-ops"
+      ],
+      "path": ".scratch/template-skills/capture/templates/website-ops.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f27098c1caff2acebaf1b8ca75ec0f5287d80314993f057da1f4f34f880768ce"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "market-researcher",
+      "share_id": "xzkXiUbdYfPd7g30OhLGf",
+      "creator": "Josh Kim",
+      "skill": "connect-accounts",
+      "category": "Marketing",
+      "appearances": [
+        "market-researcher"
+      ],
+      "path": ".scratch/template-skills/capture/templates/market-researcher.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4ea5f0eca649dfe4619a65611fa9aea1fac3a2f8c80190abf593d37e61f09ff0"
+      },
+      "merged": true
+    }
+  ]
+}

@@ -1,0 +1,356 @@
+"""Credential fields require human control even when the agent calls TypeIntoElement."""
+
+import re
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from cdp_use import CDPClient
+from fastapi.testclient import TestClient
+
+from tests import page_view
+from tests.conftest import ASKER, PRODUCTION_BUDGET, apply_page_change, service_on
+
+
+@pytest.fixture
+def service(data_dir: Path) -> Iterator[TestClient]:
+    # The complete privacy retry budget is three seconds, in addition to normal navigation.
+    with service_on(data_dir, give_up_after=10) as client:
+        yield client
+
+
+def test_public_pricing_with_a_cross_origin_widget_is_readable(
+    service: TestClient, pages: str
+) -> None:
+    page = service.post(
+        "/browser/navigate", json={**ASKER, "url": pages + "/public-embedded-frame.html"}
+    )
+    assert page.status_code == 200, page.json()
+    assert "Starter: $14" in page.json()["snapshot"]
+    assert service.post("/browser/picture", json=ASKER).status_code == 200
+
+
+def test_a_document_still_being_parsed_is_not_released(service: TestClient, pages: str) -> None:
+    opened = service.post("/browser/navigate", json={**ASKER, "url": pages + "/half-page"})
+    assert opened.status_code != 200 and "Standard: $14" not in opened.text
+    page = service.post("/browser/snapshot", json=ASKER)
+    assert page.status_code == 409, page.json()
+    assert "A frame is still loading." in page.json()["error"]
+    assert "Standard: $14" not in page.text
+
+
+@pytest.mark.parametrize("file", ["pricing.html", "filled-credential.html"])
+def test_a_transient_chrome_frame_failure_restarts_the_entire_privacy_check(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch, file: str
+) -> None:
+    send = CDPClient.send_raw
+    interrupted = False
+
+    async def chrome(
+        client: CDPClient,
+        method: str,
+        params: dict[str, Any] | None = None,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
+        nonlocal interrupted
+        if (
+            method == "Page.createIsolatedWorld"
+            and params
+            and params.get("worldName") == "atlas-credential-check"
+            and not interrupted
+        ):
+            interrupted = True
+            raise RuntimeError("Cannot find frame with given id")
+        return await send(client, method, params, session_id)
+
+    monkeypatch.setattr(CDPClient, "send_raw", chrome)
+    page = service.post("/browser/navigate", json={**ASKER, "url": pages + "/" + file})
+    assert interrupted, "The external Chrome transport fault must have occurred."
+    if file == "pricing.html":
+        assert page.status_code == 200, page.json()
+        assert "$40 per seat each month" in page.json()["snapshot"]
+    else:
+        assert page.status_code == 409
+        assert "snapshot" not in page.json()
+        assert "935824" not in page.text
+
+
+def test_an_unverifiable_widget_is_not_reported_as_a_sign_in_requirement(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    send = CDPClient.send_raw
+
+    async def chrome(
+        client: CDPClient,
+        method: str,
+        params: dict[str, Any] | None = None,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
+        if method == "DOM.resolveNode" and params and "executionContextId" in params:
+            raise RuntimeError("Cannot inspect the private-shadow root")
+        return await send(client, method, params, session_id)
+
+    monkeypatch.setattr(CDPClient, "send_raw", chrome)
+    page = service.post(
+        "/browser/navigate", json={**ASKER, "url": pages + "/closed-credential.html"}
+    )
+    assert page.status_code == 409
+    assert "could not verify" in page.json()["error"].lower()
+    assert "sign-in" not in page.json()["error"].lower()
+    assert "private-shadow" not in page.text
+
+
+def test_credentials_appearing_during_capture_never_reach_the_caller(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    send = CDPClient.send_raw
+    filled = False
+
+    async def chrome(
+        client: CDPClient,
+        method: str,
+        params: dict[str, Any] | None = None,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
+        nonlocal filled
+        if method == "DOMSnapshot.captureSnapshot" and not filled:
+            result = await send(
+                client,
+                "Runtime.evaluate",
+                {
+                    "expression": "(() => { const field = document.querySelector('input'); "
+                    "if (!field) return false; field.value = 'private-during-capture'; "
+                    "return true; })()",
+                    "returnByValue": True,
+                },
+                session_id,
+            )
+            filled = result.get("result", {}).get("value") is True
+        return await send(client, method, params, session_id)
+
+    monkeypatch.setattr(CDPClient, "send_raw", chrome)
+    page = service.post(
+        "/browser/navigate", json={**ASKER, "url": pages + "/empty-credential.html"}
+    )
+    assert filled, "The external browser must have received the synthetic private input."
+    assert page.status_code == 409
+    assert "snapshot" not in page.json()
+    assert "private-during-capture" not in page.text
+
+
+@pytest.mark.parametrize(
+    "file", ["filled-credential.html", "filled-card.html", "closed-credential.html"]
+)
+def test_cross_origin_protected_widgets_still_refuse_capture(
+    service: TestClient, pages: str, file: str
+) -> None:
+    page = service.post(
+        "/browser/navigate",
+        json={**ASKER, "url": f"{pages}/protected-embedded-frame.html?file={file}"},
+    )
+    assert page.status_code == 409
+    for path in ["/browser/snapshot", "/browser/picture", "/browser/evidence"]:
+        result = service.post(path, json=ASKER)
+        assert result.status_code == 409
+        assert not any(secret in result.text for secret in ["935824", "42424242", "private-shadow"])
+
+
+def test_a_public_cross_origin_frame_navigating_to_private_input_blocks_further_capture(
+    service: TestClient, pages: str, page_signal: str
+) -> None:
+    opened = service.post(
+        "/browser/navigate",
+        json={**ASKER, "url": f"{pages}/changing-public-frame.html?change={page_signal}"},
+    )
+    assert opened.status_code == 200, opened.json()
+
+    apply_page_change(pages, page_signal)
+
+    for path in ["/browser/snapshot", "/browser/picture", "/browser/evidence"]:
+        result = service.post(path, json=ASKER)
+        assert result.status_code == 409
+        assert "935824" not in result.text
+
+
+def test_password_fields_cannot_be_filled_by_atlas(service: TestClient, pages: str) -> None:
+    page = service.post(
+        "/browser/navigate", json={**ASKER, "url": pages + "/empty-credential.html"}
+    ).json()
+    password = next(
+        int(match.group(1))
+        for line in page["snapshot"].splitlines()
+        if "password" in line.lower() and (match := re.search(r"\[(\d+)\]", line))
+    )
+    response = service.post(
+        "/browser/type", json={**ASKER, "ref": password, "text": "private-password"}
+    )
+    assert response.status_code == 409
+    assert "take over" in response.json()["error"].lower()
+
+
+def test_filled_credentials_never_enter_snapshots_or_pictures(
+    service: TestClient, pages: str
+) -> None:
+    page = service.post(
+        "/browser/navigate", json={**ASKER, "url": pages + "/filled-credential.html"}
+    )
+    assert page.status_code == 409
+    assert "935824" not in page.text
+    picture = service.post("/browser/picture", json=ASKER)
+    assert picture.status_code == 409
+    assert "jpeg" not in picture.json()
+
+
+def test_a_page_holding_filled_private_fields_says_so_apart_from_other_refusals(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    send = CDPClient.send_raw
+    armed = False
+
+    async def chrome(
+        client: CDPClient,
+        method: str,
+        params: dict[str, Any] | None = None,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
+        nonlocal armed
+        if armed:
+            armed = False
+            await send(
+                client,
+                "Runtime.evaluate",
+                {"expression": "document.querySelector('input').value = 'filled-by-the-page'"},
+                session_id,
+            )
+        return await send(client, method, params, session_id)
+
+    monkeypatch.setattr(CDPClient, "send_raw", chrome)
+    empty = pages + "/empty-credential.html"
+    page = service.post("/browser/navigate", json={**ASKER, "url": empty})
+    assert page.status_code == 200, page.text
+    armed = True
+    button = page_view.ref(str(page.json()["snapshot"]), "button", "Sign in")
+    looked = service.post("/browser/evidence", json={**ASKER, "ref": button})
+    filled = pages + "/filled-credential.html"
+    opened = service.post("/browser/navigate", json={**ASKER, "url": filled})
+    handed_back = service.post("/screen/hand-back", json={})
+
+    for refused in (looked, opened, handed_back):
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["fields"] == "filled", refused.text
+
+
+def test_custom_frames_and_revealed_credentials_disable_all_model_capture(
+    service: TestClient, pages: str
+) -> None:
+    owner = {
+        "session_id": "credential-surfaces",
+        "task_id": "credential-surfaces",
+        "trigger": "chat",
+    }
+    response = service.post(
+        "/browser/navigate", json={**owner, "url": pages + "/credential-surfaces.html"}
+    )
+    assert response.status_code == 409
+    for path in ["/browser/snapshot", "/browser/picture", "/browser/evidence"]:
+        result = service.post(path, json=owner)
+        assert result.status_code == 409
+        assert "private-" not in result.text
+
+
+def test_card_fields_are_protected_like_credentials(service: TestClient, pages: str) -> None:
+    owner = {"session_id": "card-surfaces", "task_id": "card-surfaces", "trigger": "chat"}
+    page = service.post("/browser/navigate", json={**owner, "url": pages + "/checkout.html"})
+    for field in ("Card number", "Expiry (MM / YY)", "CVC"):
+        ref = page_view.ref(page.json()["snapshot"], "textbox", field)
+        typed = service.post(
+            "/browser/type", json={**owner, "ref": ref, "text": "4242424242424242"}
+        )
+        assert typed.status_code == 409, field
+        assert "take over" in typed.json()["error"].lower()
+
+    filled = service.post("/browser/navigate", json={**owner, "url": pages + "/filled-card.html"})
+    assert filled.status_code == 409
+    for path in ["/browser/snapshot", "/browser/picture", "/browser/evidence"]:
+        result = service.post(path, json=owner)
+        assert result.status_code == 409
+        assert "4242" not in result.text
+
+
+@pytest.mark.parametrize("kind", ["srcdoc", "blank"])
+def test_inherited_frames_keep_readable_same_origin_children(
+    service: TestClient, pages: str, kind: str
+) -> None:
+    response = service.post(
+        "/browser/navigate",
+        json={**ASKER, "url": f"{pages}/nested-readable-frame.html?kind={kind}"},
+    )
+    assert response.status_code == 200, response.json()
+    assert "Open the report" in response.json()["snapshot"]
+
+
+def test_stalled_chrome_privacy_inspection_releases_the_task_without_capturing_content(
+    data_dir: Path, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    import time
+
+    # Chrome never answers the inspection, so only the budget can end it, whatever its length.
+    # The page opened before the stall and read after it share that budget, so it is the
+    # service's own: a one-second budget failed them on a busy CI runner, three seconds 2 runs
+    # of 30 with one Chrome per CPU.
+    with service_on(data_dir, give_up_after=PRODUCTION_BUDGET) as client:
+        assert (
+            client.post(
+                "/browser/navigate", json={**ASKER, "url": pages + "/pricing.html"}
+            ).status_code
+            == 200
+        )
+        send = CDPClient.send_raw
+
+        async def chrome(
+            client: CDPClient,
+            method: str,
+            params: dict[str, Any] | None = None,
+            session_id: str | None = None,
+        ) -> dict[str, Any]:
+            if (
+                method == "Page.createIsolatedWorld"
+                and params
+                and params.get("worldName") == "atlas-credential-check"
+            ):
+                await asyncio.Event().wait()
+            return await send(client, method, params, session_id)
+
+        with monkeypatch.context() as fault:
+            fault.setattr(CDPClient, "send_raw", chrome)
+            started = time.monotonic()
+            response = client.post("/browser/evidence", json=ASKER)
+            elapsed = time.monotonic() - started
+        # Finding the page and checking it each have the budget.
+        assert elapsed < 2 * PRODUCTION_BUDGET
+        assert response.status_code == 409
+        assert "did not finish in time" in response.json()["error"]
+        assert "snapshot" not in response.json()
+        assert "$40" not in response.text
+        assert client.get("/activity").status_code == 200
+        assert client.post("/browser/snapshot", json=ASKER).status_code == 200
+
+
+def test_a_sign_in_page_with_page_filled_hidden_tokens_is_not_filled_credentials(
+    service: TestClient, pages: str
+) -> None:
+    # Sweep prompt J01 (2026-10-21): GitHub's sign-in page carries hidden authenticity_token and
+    # timestamp_secret fields the page fills itself; they read as filled credentials, so the
+    # page couldn't be read and Hand back was refused with nothing typed.
+    owner = {**ASKER, "task_id": "sign-in"}
+    page = service.post(
+        "/browser/navigate", json={**owner, "url": pages + "/sign-in-with-tokens.html"}
+    )
+    assert page.status_code == 200, page.json()
+    assert "8bX2c9Qw" not in page.text
+    taken = service.post("/screen/take-over", json={"task_id": "sign-in"})
+    assert taken.status_code == 200, taken.json()
+    back = service.post("/screen/hand-back", json={"task_id": "sign-in"})
+    assert back.status_code == 200, back.json()

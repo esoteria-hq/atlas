@@ -1,0 +1,28 @@
+{
+  "name": "look-and-size-sheet",
+  "adaptation": "Grok Bot's marketplace template Stills & Clips Desk (image-gen-bot), skill 'Look and size sheet', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Matt Palmer, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "image-gen-bot",
+      "share_id": "V8XugyLxzbQXLM9o5b3B-",
+      "creator": "Matt Palmer",
+      "skill": "Look and size sheet",
+      "category": "Marketing",
+      "appearances": [
+        "image-gen-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/image-gen-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "10e6c056559d21a514fb9c1468c9ed1be481a105c5885a9abebd8aedbb605112"
+      }
+    }
+  ]
+}

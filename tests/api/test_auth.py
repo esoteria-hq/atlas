@@ -1,0 +1,221 @@
+import re
+from collections.abc import Iterator, Sequence
+from pathlib import Path
+
+import pytest
+from fastapi.routing import (
+    APIRoute,
+    APIWebSocketRoute,
+    _IncludedRouter,  # pyright: ignore[reportPrivateUsage] - how FastAPI keeps an included router's routes
+)
+from fastapi.testclient import TestClient
+from starlette.routing import BaseRoute, Route, WebSocketRoute
+from starlette.testclient import WebSocketDenialResponse
+
+from atlas import source_event_route
+from atlas.api import auth
+from atlas.api.app import create_app
+from tests.api.rpc import Rpc
+from tests.fakes.fake_openai import FakeOpenAI
+from tests.fakes.fake_stt import ScriptedSpeechToText
+
+
+def bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_a_request_with_the_profiles_token_is_answered() -> None:
+    auth.save_token("rep-token")
+    client = TestClient(create_app())
+
+    response = client.get("/health", headers=bearer("rep-token"))
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("headers", [{}, bearer("someone-elses-token"), {"Authorization": "x"}])
+def test_a_request_without_the_profiles_token_is_refused(headers: dict[str, str]) -> None:
+    auth.save_token("rep-token")
+    client = TestClient(create_app())
+
+    response = client.get("/health", headers=headers)
+
+    assert response.status_code == 401
+
+
+def test_a_profile_with_no_token_refuses_everything() -> None:
+    client = TestClient(create_app())
+
+    response = client.get("/health", headers=bearer("anything"))
+
+    assert response.status_code == 401
+
+
+def test_a_new_token_replaces_the_old_one_without_a_restart() -> None:
+    auth.save_token("old-token")
+    client = TestClient(create_app())
+
+    auth.save_token("new-token")
+
+    assert client.get("/health", headers=bearer("old-token")).status_code == 401
+    assert client.get("/health", headers=bearer("new-token")).status_code == 200
+
+
+def test_the_voice_socket_accepts_the_token_as_a_subprotocol() -> None:
+    auth.save_token("rep-token")
+    client = TestClient(create_app(speech_to_text=ScriptedSpeechToText()))
+
+    with client.websocket_connect(
+        "/voice/dictate", subprotocols=["atlas-bearer.rep-token"]
+    ) as socket:
+        accepted = socket.accepted_subprotocol
+
+    assert accepted == "atlas-bearer.rep-token"
+
+
+def test_a_voice_socket_with_the_wrong_token_is_refused_before_any_audio() -> None:
+    auth.save_token("rep-token")
+    stt = ScriptedSpeechToText()
+    client = TestClient(create_app(speech_to_text=stt))
+
+    with (
+        pytest.raises(WebSocketDenialResponse) as refused,
+        client.websocket_connect("/voice/dictate", subprotocols=["atlas-bearer.guess"]),
+    ):
+        pass
+
+    assert refused.value.status_code == 401
+    assert stt.streams == []
+
+
+def test_the_stored_token_is_never_kept_in_plain_text(isolated_home: Path) -> None:
+    auth.save_token("rep-token-7f3a")
+
+    stored = [path.read_bytes() for path in isolated_home.rglob("*") if path.is_file()]
+
+    assert stored
+    assert all(b"rep-token-7f3a" not in contents for contents in stored)
+
+
+def test_the_chat_socket_accepts_the_token_as_a_subprotocol(fake_openai: FakeOpenAI) -> None:
+    auth.save_token("rep-token")
+
+    with (
+        TestClient(create_app(openai=fake_openai.client())) as client,
+        client.websocket_connect("/ws", subprotocols=["atlas-bearer.rep-token"]) as socket,
+    ):
+        accepted = socket.accepted_subprotocol
+        answered = Rpc(socket).call("ping")
+
+    assert accepted == "atlas-bearer.rep-token"
+    assert answered == {}
+
+
+@pytest.mark.parametrize(
+    ("headers", "subprotocols"),
+    [
+        ({}, []),
+        ({}, ["atlas-bearer.someone-elses-token"]),
+        ({}, ["atlas-bearer."]),
+        (bearer("someone-elses-token"), []),
+    ],
+)
+def test_a_chat_socket_without_the_profiles_token_is_refused(
+    fake_openai: FakeOpenAI, headers: dict[str, str], subprotocols: list[str]
+) -> None:
+    auth.save_token("rep-token")
+
+    with (
+        TestClient(create_app(openai=fake_openai.client()), headers=headers) as client,
+        pytest.raises(WebSocketDenialResponse) as refused,
+        client.websocket_connect("/ws", subprotocols=subprotocols),
+    ):
+        pass
+
+    assert refused.value.status_code == 401
+
+
+def test_the_device_line_takes_the_token_as_a_subprotocol_and_refuses_any_other() -> None:
+    auth.save_token("rep-token")
+    client = TestClient(create_app())
+
+    with client.websocket_connect("/device", subprotocols=["atlas-bearer.rep-token"]) as socket:
+        accepted = socket.accepted_subprotocol
+    with (
+        pytest.raises(WebSocketDenialResponse) as refused,
+        client.websocket_connect("/device", subprotocols=["atlas-bearer.guess"]),
+    ):
+        pass
+
+    assert accepted == "atlas-bearer.rep-token"
+    assert refused.value.status_code == 401
+
+
+# Routes a request reaches without the desktop, so with no token
+# (`auth.reached_without_the_desktop`): each checks what it brings itself, and the other tests of
+# its area hold that check.
+REACHED_WITHOUT_THE_DESKTOP = {
+    ("GET", "/oauth/callback"): "a sign-in's return; its state is checked (`sign_ins`)",
+    ("GET", "/connect/{token}"): "an admin link; the link is checked (`admin_links`)",
+    ("GET", "/shared/{link}"): "a share's page; its link is checked (`shares`)",
+    **{
+        ("POST", f"/events/{provider}/{{route}}"): "a provider's delivery, signed and verified"
+        for provider in sorted(source_event_route.PROVIDERS)
+    },
+    ("GET", "/events/whatsapp_business/{route}"): "WhatsApp's challenge, verified",
+    ("POST", "/model-relay/{named}/v1/responses"): "a coding job's model call, on its job's token",
+}
+# A path parameter's stand-in: a route id's shape, so a provider's route is reached as it would be.
+_ANY = "0123456789abcdef0123456789abcdef"
+
+
+def _served(routes: Sequence[BaseRoute], prefix: str = "") -> Iterator[tuple[str, str]]:
+    """Each (method, path) the app serves, a socket's method `WS`."""
+    for route in routes:
+        if isinstance(route, _IncludedRouter):
+            nested = route.original_router.routes
+            yield from _served(nested, prefix + route.include_context.prefix)
+        elif isinstance(route, WebSocketRoute | APIWebSocketRoute):
+            yield "WS", prefix + route.path
+        elif isinstance(route, Route | APIRoute):
+            for method in sorted(route.methods or ()):
+                yield method, prefix + route.path
+
+
+def _answered_without_the_token(client: TestClient, method: str, path: str) -> int | None:
+    """The status a request with no token got, or None when a socket was accepted."""
+    reached = re.sub(r"\{[^}]+\}", _ANY, path)
+    if method != "WS":
+        return client.request(method, reached).status_code
+    try:
+        with client.websocket_connect(reached):
+            return None
+    except WebSocketDenialResponse as refused:
+        return refused.status_code
+
+
+def test_every_route_and_socket_refuses_a_request_without_the_profiles_token() -> None:
+    """`RequireProfileToken` refuses a request or socket without the token before any route
+    runs, except the routes reached without the desktop, named above with why
+    (atlas/api/AGENTS.md)."""
+    auth.save_token("profile-token")
+    app = create_app()
+    client = TestClient(app)
+    served = sorted(set(_served(app.routes)))
+
+    answered = [
+        f"{method} {path}: {status or 'accepted'}"
+        for method, path in served
+        if (method, path) not in REACHED_WITHOUT_THE_DESKTOP
+        and (status := _answered_without_the_token(client, method, path)) != 401
+    ]
+
+    assert ("WS", "/ws") in served
+    assert set(REACHED_WITHOUT_THE_DESKTOP) <= set(served), "an exemption no route needs any more"
+    assert answered == [], (
+        f"Answered without the profile's token: {answered}. Leave the token to"
+        " `auth.RequireProfileToken` (added in `app_routes.http_routes`): serve the route at a"
+        " path no `reached_without_the_desktop` test matches, or, for a route a browser or a"
+        " provider reaches with no token, add it to that test and to REACHED_WITHOUT_THE_DESKTOP"
+        " here with how it checks itself"
+    )

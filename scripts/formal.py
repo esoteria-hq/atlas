@@ -1,0 +1,435 @@
+"""Atlas's formal models (`formal/`): installs the pinned model checker, checks each model, shows
+each one can fail, and holds the code each model describes to the model.
+
+Each model is a folder `formal/<name>/` holding the model, a TLA+ spec (`<Model>.tla` and
+`<Model>.cfg`, checked by TLC) or a Lean file (`<Model>.lean`, its proofs checked by Lean),
+with `breaks.json` and `covers.json`, and for a Lean model the `table.json` its `main` prints:
+
+- `breaks.json`: edits to the model, each the way the code could break, and the property TLC
+  must then find violated, or the theorem whose proof must then fail. A model none of whose
+  breaks fail proves nothing.
+- `table.json`: a Lean model's answers on representative cases, which a Python test holds the
+  real code to; `check` fails when it is not what the model prints.
+- `covers.json`: the code the model describes, by file or function, with a hash of each and the
+  commit it was last confirmed against. A covered piece of code that changed fails `covers`
+  until the model is brought in line (`/maintain-formal-verification-skill`) and the record is
+  refreshed with `covers --update`.
+
+    python scripts/formal.py install            pinned Java, TLC and Lean, in ~/.cache/atlas-formal
+    python scripts/formal.py check [model...]   every model passes, and every break fails
+    python scripts/formal.py covers [--update]  the covered code is what each model last described
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import hashlib
+import json
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.request
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MODELS = ROOT / "formal"
+CACHE = Path.home() / ".cache" / "atlas-formal"
+
+
+@dataclass(frozen=True)
+class Download:
+    url: str
+    sha256: str
+
+
+TLC = Download(
+    "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar",
+    "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88",
+)
+_TEMURIN = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/"
+JAVA = {
+    ("Darwin", "arm64"): Download(
+        _TEMURIN + "OpenJDK21U-jre_aarch64_mac_hotspot_21.0.13_9.tar.gz",
+        "225bab0a09491ef06835488cd942f5d2befa9a0410a2484f0c8bbcf7506ec09a",
+    ),
+    ("Darwin", "x86_64"): Download(
+        _TEMURIN + "OpenJDK21U-jre_x64_mac_hotspot_21.0.13_9.tar.gz",
+        "c909674b1c10c261b9a3fb7e9c0efebd303e33f88a4fe84be7135b5e2d711f89",
+    ),
+    ("Linux", "x86_64"): Download(
+        _TEMURIN + "OpenJDK21U-jre_x64_linux_hotspot_21.0.13_9.tar.gz",
+        "a535a1df9c6284d9618872984e026ae0352d1f7e9e0605425c0e6114f47351dd",
+    ),
+    ("Linux", "aarch64"): Download(
+        _TEMURIN + "OpenJDK21U-jre_aarch64_linux_hotspot_21.0.13_9.tar.gz",
+        "b1734db7ade49c3f6acc6ae06233b8c2dd90e3e2f00f67000ae1c972aaa64d8c",
+    ),
+}
+
+
+_LEAN = "https://github.com/leanprover/lean4/releases/download/v4.35.0/lean-4.35.0-"
+LEAN = {
+    ("Darwin", "arm64"): Download(
+        _LEAN + "darwin_aarch64.tar.zst",
+        "c0c6f34f35ba1dcc5c4a5fd106fefab9eb5e8469712624dd2c868d51b63177c2",
+    ),
+    ("Darwin", "x86_64"): Download(
+        _LEAN + "darwin.tar.zst",
+        "0b43be5c7ecfb36016566a41005ab62bdb04743e6bfd5837e45f796ef4750b4e",
+    ),
+    ("Linux", "x86_64"): Download(
+        _LEAN + "linux.tar.zst",
+        "7289597a44543246c9227b8cae501767e095ce17f6d448b95fc4a8dc97268f6d",
+    ),
+    ("Linux", "aarch64"): Download(
+        _LEAN + "linux_aarch64.tar.zst",
+        "c8f0f8a3920e839718b1343e6781fd80a3e9b1024fbcd7078eb30f54e806b028",
+    ),
+}
+
+
+def _pinned(table: dict[tuple[str, str], Download], what: str) -> Download:
+    key = (platform.system(), platform.machine())
+    if key not in table:
+        raise SystemExit(f"formal: no pinned {what} for {key}; add it to scripts/formal.py")
+    return table[key]
+
+
+def _fetched(download: Download) -> Path:
+    """The file `download` names, from the cache or fetched into it, its hash checked."""
+    path = CACHE / download.sha256 / download.url.rsplit("/", 1)[-1]
+    if path.exists():
+        return path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(path.suffix + ".partial")
+    print(f"formal: fetching {download.url}")
+    digest = hashlib.sha256()
+    with urllib.request.urlopen(download.url) as response, partial.open("wb") as out:
+        while chunk := response.read(1 << 20):
+            digest.update(chunk)
+            out.write(chunk)
+    found = digest.hexdigest()
+    if found != download.sha256:
+        partial.unlink()
+        raise SystemExit(f"formal: {download.url} has sha256 {found}, not {download.sha256}")
+    partial.rename(path)
+    return path
+
+
+def _unpacked(download: Download, name: str, unpack: Callable[[Path, Path], None]) -> Path:
+    """The folder `download` unpacks to, from the cache or fetched, unpacked and its archive
+    deleted, so the cache keeps one copy."""
+    folder = CACHE / download.sha256 / name
+    if folder.exists():
+        return folder
+    archive = _fetched(download)
+    partial = folder.with_name(f"{name}.partial")
+    shutil.rmtree(partial, ignore_errors=True)
+    partial.mkdir()
+    unpack(archive, partial)
+    partial.rename(folder)
+    archive.unlink()
+    return folder
+
+
+def _untar(archive: Path, into: Path) -> None:
+    with tarfile.open(archive) as tar:
+        tar.extractall(into, filter="data")
+
+
+def _unzstd(archive: Path, into: Path) -> None:
+    """Python 3.12 can't read zstd, so the `zstd` tool unpacks it."""
+    if shutil.which("zstd") is None:
+        raise SystemExit("formal: Lean's archive needs zstd (brew install zstd)")
+    with subprocess.Popen(["zstd", "-dc", str(archive)], stdout=subprocess.PIPE) as unpacking:
+        subprocess.run(["tar", "-x", "-C", str(into)], stdin=unpacking.stdout, check=True)
+
+
+def install() -> tuple[Path, Path]:
+    """The pinned Java and TLC jar, installed once into the cache."""
+    jre = _unpacked(_pinned(JAVA, "Java"), "jre", _untar)
+    [java] = [path for path in jre.glob("**/bin/java") if path.is_file()]
+    return java, _fetched(TLC)
+
+
+def install_lean() -> Path:
+    """The pinned Lean, installed once into the cache."""
+    unpacked = _unpacked(_pinned(LEAN, "Lean"), "lean", _unzstd)
+    [lean] = [path for path in unpacked.glob("*/bin/lean") if path.is_file()]
+    return lean
+
+
+@dataclass(frozen=True)
+class Result:
+    passed: bool
+    # The properties a TLA+ model violated, or the theorems a Lean proof failed in.
+    violated: frozenset[str]
+    output: str
+
+
+VIOLATED = re.compile(r"Error: Invariant (\w+) is violated")
+
+
+def run_tlc(folder: Path, spec: str, *, workers: str = "auto") -> Result:
+    """TLC on `<spec>.tla` with `<spec>.cfg` in `folder`."""
+    java, jar = install()
+    with tempfile.TemporaryDirectory() as states:
+        done = subprocess.run(
+            [
+                str(java),
+                "-XX:+UseParallelGC",
+                "-cp",
+                str(jar),
+                "tlc2.TLC",
+                "-workers",
+                workers,
+                "-metadir",
+                states,
+                "-config",
+                f"{spec}.cfg",
+                f"{spec}.tla",
+            ],
+            cwd=folder,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    output = done.stdout + done.stderr
+    passed = done.returncode == 0 and "No error has been found" in output
+    return Result(passed, frozenset(VIOLATED.findall(output)), output)
+
+
+LEAN_ERROR = re.compile(r"^[^:\n]+\.lean:(\d+):\d+: error", re.MULTILINE)
+SORRY = "declaration uses 'sorry'"
+
+
+def theorem_at(source: str, line: int) -> str:
+    """The theorem whose text holds `line` (1-based), or "" outside every theorem."""
+    found = ""
+    for text in source.splitlines()[:line]:
+        if match := re.match(r"theorem (\w+)", text):
+            found = match.group(1)
+        elif re.match(r"(def|structure|inductive|namespace|end|/--) ", text):
+            found = ""
+    return found
+
+
+def run_lean(folder: Path, model: str) -> Result:
+    """Lean on `<model>.lean` in `folder`: it passes when every proof checks and none is left
+    unproved (`sorry`)."""
+    done = subprocess.run(
+        [str(install_lean()), f"{model}.lean"],
+        cwd=folder,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    output = done.stdout + done.stderr
+    source = (folder / f"{model}.lean").read_text()
+    failed = {theorem_at(source, int(line)) for line in LEAN_ERROR.findall(output)}
+    passed = done.returncode == 0 and SORRY not in output
+    return Result(passed, frozenset(failed), output)
+
+
+def lean_table(folder: Path, model: str) -> str:
+    """What `<model>.lean`'s `main` prints: the table its tests hold the code to."""
+    return subprocess.run(
+        [str(install_lean()), "--run", f"{model}.lean"],
+        cwd=folder,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+
+
+@dataclass(frozen=True)
+class Break:
+    name: str
+    code: str
+    edits: list[tuple[str, str]]
+    fails: str
+
+
+def breaks(folder: Path) -> list[Break]:
+    return [
+        Break(each["name"], each["code"], [tuple(edit) for edit in each["edits"]], each["fails"])
+        for each in json.loads((folder / "breaks.json").read_text())
+    ]
+
+
+def broken(text: str, edits: list[tuple[str, str]]) -> str:
+    """`text` with each edit made; each edit's old text must appear exactly once."""
+    for old, new in edits:
+        count = text.count(old)
+        if count != 1:
+            raise ValueError(f"the break's text appears {count} times, not once: {old!r}")
+        text = text.replace(old, new)
+    return text
+
+
+def model_file(folder: Path) -> Path:
+    """The folder's one model: a TLA+ spec (with its `.cfg`) or a Lean file."""
+    [model] = [*folder.glob("*.tla"), *folder.glob("*.lean")]
+    return model
+
+
+def spec_name(folder: Path) -> str:
+    return model_file(folder).stem
+
+
+def _checked(folder: Path, model: Path, *, workers: str = "auto") -> Result:
+    if model.suffix == ".lean":
+        return run_lean(folder, model.stem)
+    return run_tlc(folder, model.stem, workers=workers)
+
+
+def check_model(folder: Path) -> bool:
+    model = model_file(folder)
+    result = _checked(folder, model)
+    if not result.passed:
+        print(result.output)
+        failed = ", ".join(sorted(result.violated)) or "nothing named"
+        print(f"formal: {folder.name} FAILS ({failed})")
+        return False
+    print(f"formal: {folder.name} passes")
+    ok = True
+    table = folder / "table.json"
+    printed = lean_table(folder, model.stem) if model.suffix == ".lean" else None
+    if table.exists() and printed != table.read_text():
+        ok = False
+        print(f"formal: {folder.name}'s table.json is not what its model prints: regenerate it")
+    for each in breaks(folder):
+        with tempfile.TemporaryDirectory() as scratch:
+            copy = Path(scratch)
+            (copy / model.name).write_text(broken(model.read_text(), each.edits))
+            for config in folder.glob("*.cfg"):
+                shutil.copy(config, copy)
+            # One worker: an edit that breaks two properties is reported by the same one each run.
+            result = _checked(copy, model, workers="1")
+        if each.fails in result.violated:
+            print(f"formal: {folder.name} catches {each.name!r} ({each.fails} fails)")
+            continue
+        ok = False
+        print(result.output)
+        got = ", ".join(sorted(result.violated)) or ("nothing" if result.passed else "an error")
+        print(f"formal: {folder.name} misses {each.name!r}: wanted {each.fails}, got {got}")
+    return ok
+
+
+def covered_source(root: Path, path: str, name: str) -> str:
+    """The source of `name` in `path` (a function, or Class.method), or the whole file for '*'."""
+    text = (root / path).read_text()
+    if name == "*":
+        return text
+    if not path.endswith(".py"):
+        return _typescript_member(text, path, name)
+    tree = ast.parse(text)
+    scope: list[ast.stmt] = tree.body
+    *outer, last = name.split(".")
+    for part in outer:
+        [found] = [n for n in scope if isinstance(n, ast.ClassDef) and n.name == part]
+        scope = found.body
+    functions = (ast.FunctionDef, ast.AsyncFunctionDef)
+    matches = [n for n in scope if isinstance(n, functions) and n.name == last]
+    if len(matches) != 1:
+        raise LookupError(f"{path} has no single {name}")
+    segment = ast.get_source_segment(text, matches[0])
+    assert segment is not None
+    return segment
+
+
+def _typescript_member(text: str, path: str, name: str) -> str:
+    """`Class.method` in a TypeScript file: from the method's first line to the brace that closes
+    it at the same indent (the formatter's layout)."""
+    cls, method = name.split(".")
+    lines = text.splitlines()
+    starts = [i for i, line in enumerate(lines) if re.match(rf"export class {cls}\b", line)]
+    modifiers = r"(?:(?:private|public|protected|static|async|readonly)\s+)*"
+    head = re.compile(rf"^(\s+){modifiers}{method}[<(]")
+    for i in range(starts[0] + 1, len(lines)) if len(starts) == 1 else ():
+        if lines[i].startswith("}"):
+            break
+        if found := head.match(lines[i]):
+            end = lines.index(f"{found[1]}}}", i)
+            return "\n".join(lines[i : end + 1])
+    raise LookupError(f"{path} has no single {name}")
+
+
+def digest(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def stale(root: Path, covers: dict[str, dict[str, str]]) -> list[str]:
+    """Each covered piece of code whose source no longer has its recorded hash."""
+    found: list[str] = []
+    for path, names in covers.items():
+        for name, recorded in names.items():
+            try:
+                now = digest(covered_source(root, path, name))
+            except (OSError, LookupError, ValueError):
+                now = None
+            if now != recorded:
+                found.append(f"{path} {name}")
+    return found
+
+
+def check_covers(root: Path, *, update: bool) -> bool:
+    ok = True
+    for record in sorted((root / "formal").glob("*/covers.json")):
+        data = json.loads(record.read_text())
+        changed = stale(root, data["covers"])
+        if update:
+            data["covers"] = {
+                path: {name: digest(covered_source(root, path, name)) for name in names}
+                for path, names in data["covers"].items()
+            }
+            data["sync"] = _head(root)
+            record.write_text(json.dumps(data, indent=2) + "\n")
+            continue
+        for each in changed:
+            ok = False
+            print(
+                f"formal: {each} changed since {record.parent.name}'s model last described it "
+                f"(at {data['sync'][:9]}). Bring the model in line "
+                "(/maintain-formal-verification-skill), run `scripts/formal.py check "
+                f"{record.parent.name}`, then `scripts/formal.py covers --update`."
+            )
+    return ok
+
+
+def _head(root: Path) -> str:
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Check Atlas's formal models (formal/).")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("install")
+    check = commands.add_parser("check")
+    check.add_argument("models", nargs="*")
+    covers = commands.add_parser("covers")
+    covers.add_argument("--update", action="store_true")
+    args = parser.parse_args()
+    if args.command == "install":
+        java, jar = install()
+        print(f"formal: {java}\nformal: {jar}\nformal: {install_lean()}")
+        return 0
+    if args.command == "covers":
+        return 0 if check_covers(ROOT, update=args.update) else 1
+    folders = [MODELS / name for name in args.models] or sorted(
+        {model.parent for pattern in ("*/*.tla", "*/*.lean") for model in MODELS.glob(pattern)}
+    )
+    return 0 if all([check_model(folder) for folder in folders]) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

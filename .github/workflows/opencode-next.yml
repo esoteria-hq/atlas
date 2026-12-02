@@ -1,0 +1,77 @@
+name: opencode-next
+# Nightly and blocking nothing: OpenCode's next build (npm's `dev` tag) against the cloud computer's
+# coding job conformance, so a break is seen before a release ships it to the weekly update
+# (docs/adr/2026-11-12-coding-agents-stay-current-through-a-weekly-checked-update.md). It runs only
+# when `dev` moved since the last build it tried, and opens an issue, or comments on the open one,
+# when a build breaks the coding job.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  coding-job:
+    # GitHub's Ubuntu 22.04, for the reason cloud-computer.yml's conformance job gives.
+    runs-on: ubuntu-22.04
+    # Building the stand-in cloud computer takes most of it; one coding job takes about a minute.
+    timeout-minutes: 30
+    steps:
+      - id: next
+        name: OpenCode's next build
+        run: echo "version=$(npm view @opencode/cli@dev version)" >> "$GITHUB_OUTPUT"
+      # Each build tried leaves a cache entry named for it, so a night with no new build stops here.
+      - id: tried
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .opencode-next-tried
+          key: opencode-next-${{ steps.next.outputs.version }}
+          lookup-only: true
+      - if: steps.tried.outputs.cache-hit != 'true'
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - if: steps.tried.outputs.cache-hit != 'true'
+        name: Atlas's coding agent at that build
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          npm install --package-lock-only --save-exact --no-audit --no-fund \
+            --prefix cloud_computer/coding_agent "@opencode/cli@$VERSION"
+          git diff --stat
+      - id: conformance
+        if: steps.tried.outputs.cache-hit != 'true'
+        # A step's own limit fails it, so a build that hangs the job is reported like one that breaks it.
+        timeout-minutes: 20
+        run: infra/cloud-computer/conformance/in-docker.sh --only coding_job.py --agent atlas
+      - if: failure() && steps.conformance.outcome == 'failure'
+        name: say it broke
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.next.outputs.version }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="OpenCode's next build breaks the coding job"
+          body="OpenCode \`$VERSION\` (npm's \`dev\` tag) failed the cloud computer's coding job conformance (\`coding_job.py --agent atlas\`): $RUN. The weekly update will meet this once a release carries it."
+          open="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
+      # Passed or broke, the build was tried: a broken one isn't tried again until `dev` moves.
+      - if: always() && (steps.conformance.outcome == 'success' || steps.conformance.outcome == 'failure')
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: mkdir -p .opencode-next-tried && echo "$VERSION" > .opencode-next-tried/version
+      - if: always() && (steps.conformance.outcome == 'success' || steps.conformance.outcome == 'failure')
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .opencode-next-tried
+          key: opencode-next-${{ steps.next.outputs.version }}

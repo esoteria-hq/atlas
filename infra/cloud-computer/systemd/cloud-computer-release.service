@@ -1,0 +1,16 @@
+# Takes the server's release of the service as the machine boots, before the service starts.
+[Unit]
+Description=Atlas's cloud computer: the server's release of its service
+After=network-online.target cloud-computer-data.service
+Requires=cloud-computer-data.service
+Wants=network-online.target
+Before=cloud-computer.service cloud-computer-terminal.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/cloud-computer/infra/take-release.sh
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

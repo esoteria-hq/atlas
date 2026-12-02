@@ -1,0 +1,128 @@
+"""Google's monitoring health: whether each selected product tells Atlas of a change as it
+happens, is read only as Atlas goes, is still on its first read, or has stopped telling Atlas."""
+
+import json
+import sqlite3
+
+from atlas.api.source_health import (
+    READ_WHILE_WORKING,
+    Health,
+    couldnt_reach,
+    first_read,
+    meanwhile,
+    not_set_up,
+    not_told,
+    stopped,
+    told,
+    unread,
+)
+from atlas.integrations import google_channel_bindings as channels
+from atlas.integrations import google_event_bindings as bindings
+from atlas.store import connections, source_positions, unread_sources
+
+PRODUCTS = {
+    "Gmail": "gmail",
+    "Calendar": "calendar",
+    "Drive": "drive",
+}
+
+
+def describe(
+    database: sqlite3.Connection, account: connections.Connection, product: str, now: float
+) -> Health | None:
+    if account.provider != "google":
+        return None
+    if product in {"Contacts", "Tasks", "Forms", "Chat", "Meet"}:
+        return Health("none", READ_WHILE_WORKING, None, 0)
+    selected = [
+        (route, binding)
+        for route, binding in bindings.for_connection(account.id)
+        if binding.product == PRODUCTS.get(product)
+    ]
+    if not selected:
+        # Nothing was set up to tell Atlas of a change (a run on the user's own computer, or a
+        # setup that never happened; one that failed says why, `instant_sources`). Not a fault
+        # to fix (no stuck card): Atlas reads it as it goes, and only a read that fails is.
+        mail = source_positions.find(database, account.id, "mail") if product == "Gmail" else None
+        read = mail.last_observed_at if mail else None
+        if mail and mail.problem:
+            return Health("interrupted", couldnt_reach(product, mail.problem)[:1000], read, 0)
+        return Health("none", not_set_up(product), read, 0)
+    positions = [
+        source_positions.find(database, account.id, "google-watch:" + route)
+        if binding.product == "gmail"
+        else source_positions.find(database, account.id, "google:" + route + ":" + resource)
+        for route, binding in selected
+        for resource in binding.resources
+    ]
+    found = [position for position in positions if position]
+    observed = max(
+        (position.last_observed_at for position in found if position.last_observed_at is not None),
+        default=None,
+    )
+    problems = [position.problem for position in found if position.problem] + [
+        position.problem
+        for position in [
+            source_positions.find(database, account.id, "google-wakes:" + route)
+            for route, binding in selected
+            if binding.product == "calendar"
+        ]
+        + [source_positions.find(database, account.id, source_positions.collector_key("google"))]
+        if position and position.problem
+    ]
+    if product in unread_sources.products(database, account.id):
+        mail = source_positions.find(database, account.id, "mail") if product == "Gmail" else None
+        why = mail.problem if mail and mail.problem else "; ".join(problems)
+        return Health("interrupted", unread(product, why)[:1000], observed, 0)
+    if problems:
+        return Health(
+            "interrupted", couldnt_reach(product, "; ".join(problems))[:1000], observed, 0
+        )
+    if not found:
+        return Health("needs_setup", first_read(product), None, 0)
+    if product == "Gmail" and (watch := _gmail_watch(found, observed, now)) is not None:
+        return watch
+    push = any(binding.callback_url for _, binding in selected)
+    if not push:
+        # Not a fault to fix (no stuck card): nothing tells Atlas, so it isn't monitoring.
+        return Health("none", not_told(product), observed, 0)
+    if _lapsed_channels(selected, now):
+        # Atlas makes a new notice channel at its next read.
+        return Health("interrupted", stopped("Google", f"changes to {product}", "it"), observed, 0)
+    return Health("monitoring", told(product), observed, 0)
+
+
+def _lapsed_channels(selected: list[tuple[str, bindings.Binding]], now: float) -> list[str]:
+    """The pushed resources no unexpired notice channel covers."""
+    lapsed: list[str] = []
+    for route, binding in selected:
+        # Gmail tells Atlas through its watch (`_gmail_watch`), not channels.
+        if not binding.callback_url or binding.product == "gmail":
+            continue
+        live = {
+            channel.resource for channel in channels.for_route(route) if channel.expires_at > now
+        }
+        lapsed += [resource for resource in binding.resources if resource not in live]
+    return lapsed
+
+
+def _gmail_watch(
+    found: list[source_positions.Position], observed: float | None, now: float
+) -> Health | None:
+    """Gmail's health while its watch isn't verified or has lapsed; None while it holds."""
+    expiries = [
+        int(json.loads(position.marker).get("expiration") or 0) / 1000
+        for position in found
+        if position.marker
+    ]
+    if not any(expiries):
+        return Health(
+            "needs_setup",
+            "Gmail isn't telling Atlas about new mail yet. Atlas is setting that up; meanwhile, "
+            + meanwhile("your mail"),
+            observed,
+            0,
+        )
+    if max(expiries) <= now:
+        return Health("interrupted", stopped("Gmail", "new mail", "your mail"), observed, 0)
+    return None

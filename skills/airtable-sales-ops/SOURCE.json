@@ -1,0 +1,37 @@
+{
+  "name": "airtable-sales-ops",
+  "adaptation": "Grok Bot's Airtable plugin skill sales-ops (plugin 22025095-airtable), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "MIT, as the capture records for this plugin (22025095-airtable/licenses/0-LICENSE.md in plugin-skills-part1.zip and the captured SKILL.md frontmatter (license: MIT)). The text belongs to its owners (Airtable (Airtable/skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "22025095-airtable",
+      "skill": "sales-ops",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "22025095-airtable/skills/sales-ops/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/Airtable/skills/tree/295ab93b7d765912ee1a0dc7f1abb0ecaf73f138/plugins/airtable/skills/sales-ops",
+      "captured": "2026-10-27",
+      "licence": "MIT",
+      "licence_from": "22025095-airtable/licenses/0-LICENSE.md in plugin-skills-part1.zip and the captured SKILL.md frontmatter (license: MIT)",
+      "files": [
+        "SKILL.md",
+        "references/build-shapes.md",
+        "references/integrations.md",
+        "references/schema-shapes.md",
+        "references/sub-workflows.md",
+        "references/vertical-shapes.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7401878527b38ee2f97d9cedbb277113408a858f6c26626cb58591d57bc912dd",
+        "references/build-shapes.md": "9b01c24e3cbefab774d6e6254628e00ba4393843bce650d82a95b2c3a67fae49",
+        "references/integrations.md": "8b4e2c475a26f8f29d50e4535b375ea95dc87665f56ca33fdf909ef09bbcae47",
+        "references/schema-shapes.md": "b2aaffb646e7004757e61b0759b28e1075952e58f5366cc5338d2abc2fccfa67",
+        "references/sub-workflows.md": "f306db656af514624c3ec4c5d490a1b90dcb3ec9d56c63060713a78c64b11c81",
+        "references/vertical-shapes.md": "ea4b95b508a2b963249925faebc2ea5d0a79cf5eb7520a981db0a444a99289a2"
+      }
+    }
+  ]
+}

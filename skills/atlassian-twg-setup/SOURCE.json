@@ -1,0 +1,26 @@
+{
+  "name": "atlassian-twg-setup",
+  "adaptation": "Grok Bot's Atlassian TWG CLI plugin skill twg-setup (plugin 49981383-atlassian-twg-cli), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Atlassian Labs (atlassian-labs/twg-plugins)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "49981383-atlassian-twg-cli",
+      "skill": "twg-setup",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "49981383-atlassian-twg-cli/skills/twg-setup/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/atlassian-labs/twg-plugins/tree/b3336ef63d45e2636ff411a922ed602244e0f3db/skills/twg-setup",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e89689ba1f7b27c93d4cf0ac40544cdf3b5534cc50af5833921a370b0c5d023c"
+      }
+    }
+  ]
+}

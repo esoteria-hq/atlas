@@ -1,0 +1,26 @@
+{
+  "name": "mercury-detect-anomaly",
+  "adaptation": "Grok Bot's Mercury plugin skill mercury-detect-anomaly (plugin 56809980-mercury), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Mercury (mercury/mercury-marketplace)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "56809980-mercury",
+      "skill": "mercury-detect-anomaly",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "56809980-mercury/skills/mercury-detect-anomaly/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/mercury/mercury-marketplace/tree/d2ea9193cfbf8e32ceb3eb27847157be408e15e5/skills/mercury-detect-anomaly",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b5ccc6f371beabe1c104771e2421f2993bf0dcaac0b9c89f5c47fc3c8a33c7b2"
+      }
+    }
+  ]
+}

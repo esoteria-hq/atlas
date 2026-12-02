@@ -1,0 +1,211 @@
+"""Payloads about the rep's cloud computer: what it is doing for a session."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from atlas import computer_lifecycle
+from atlas.api.contracts.request_keys import Keyed
+
+# The cloud computer's lifecycle as the user sees it, as the machine broker last said it
+# (`atlas.computer_lifecycle`, where each stage is described).
+type ComputerLifecycle = computer_lifecycle.ComputerLifecycle
+# What it is doing for a session: a stage of its lifecycle, or, while it is ready,
+# waiting_for_turn (another of Atlas's sessions holds the browser) or rep_has_control (the user
+# took over on the Screen).
+type ComputerState = ComputerLifecycle | computer_lifecycle.ComputerActivity
+
+
+# How the cloud computer's browser reaches sites: the Cloud route, or the Mac route through a
+# Mac's own connection (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md).
+type BrowsingRoute = Literal["cloud", "mac"]
+# Where Atlas browses: its cloud computer, or Atlas's Chrome, a Chrome of its own on the user's
+# own computer (a Self-hosted Atlas with no cloud computer), whose Screen has no picture and whose
+# Take over shows that Chrome in a window of its own.
+type BrowserPlace = Literal["cloud_computer", "atlas_chrome"]
+
+
+def _on_the_cloud_computer(place: BrowserPlace) -> bool:
+    """A hosted Atlas's place, left off the wire so its payloads stay as they were; a window
+    reads a missing `browser` as the cloud computer."""
+    return place == "cloud_computer"
+
+
+type HumanControlPurpose = Literal["sign-in", "verification", "manual"]
+type ScreenContinuation = Literal["not_requested", "not_waiting", "queued", "refused"]
+# Who holds the cloud computer's mouse and keyboard: Atlas, or the user after Take over until
+# their Hand back (on any device).
+type HeldBy = computer_lifecycle.HeldBy
+
+
+class HumanControlRequest(BaseModel):
+    """The step a task asked the user for on the Screen, waited on until Hand back."""
+
+    model_config = ConfigDict(extra="forbid")
+    task_id: str
+    purpose: HumanControlPurpose
+    reason: str
+
+
+class ScreenRequestedPayload(BaseModel):
+    """Atlas asked the user to Take over on the cloud computer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool_call_id: str
+    purpose: HumanControlPurpose
+    reason: str
+    at: float | None = None
+
+
+class ComputerUpdatePayload(BaseModel):
+    """What the user's cloud computer is doing for this session, with a line worded for the user
+    (why, when it can't wake), the page in use, when it is using one, the route its browser
+    reaches sites by now, who holds its mouse and keyboard, as the engine last learnt it, and its
+    lifecycle, as the machine broker last said it. A session that used it hears its last update
+    again, on the new route, whenever the route changes, again whenever the holder of its task
+    changes, and the new stage (its state too, unless it is ready) whenever the lifecycle
+    changes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    state: ComputerState
+    text: str
+    page_title: str | None = None
+    page_url: str | None = None
+    task_id: str | None = None
+    route: BrowsingRoute = "cloud"
+    held_by: HeldBy = "atlas"
+    lifecycle: ComputerLifecycle = "ready"
+    browser: BrowserPlace = Field(default="cloud_computer", exclude_if=_on_the_cloud_computer)
+
+
+# What the user is doing that says they're about to need the cloud computer: typing in a chat
+# (Grok Bot's presence intents, ~/code/atlas-studies/grokbot/changelog/trace-D.md:124-129;
+# opening the Screen only watches, so it is none).
+type ComputerPresence = Literal["typing"]
+
+
+class ComputerPresenceParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    session_id: str
+    intent: ComputerPresence
+
+
+# What the engine did with a presence report, and why (Grok Bot's `intent_action` and
+# `intent_reason`; `atlas.computer_lifecycle`, where each is described and cited).
+type PresenceAction = computer_lifecycle.PresenceAction
+type PresenceReason = computer_lifecycle.PresenceReason
+
+
+class ComputerPresenceResult(BaseModel):
+    """What the engine did with the report and why: nothing (awake already, a chat that never
+    used the cloud computer, or a report less than a minute ago asked already), found a start in
+    flight, woke it early now, or was refused (the month's hours used, or it can't be woken)."""
+
+    model_config = ConfigDict(extra="forbid")
+    action: PresenceAction
+    reason: PresenceReason
+
+
+class ScreenOpenParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    wake: bool = True
+    session_id: str | None = None
+    task_id: str | None = None
+
+
+class ScreenOpenResult(BaseModel):
+    """Opens the Screen once, for a short while: `/screen?ticket=<ticket>` on this engine."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ticket: str
+
+
+class ScreenTakeOverParams(Keyed):
+    """The rep takes the cloud computer's mouse and keyboard on the Screen, in `session_id`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str | None = None
+    task_id: str | None = None
+
+
+class ScreenHandBackParams(Keyed):
+    """Explicit Hand back resumes the session's selected waiting human-step task when requested."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str | None = None
+    task_id: str | None = None
+    continue_session: bool = False
+    # How the user gave it back (Grok Bot's three endings): `done` (I'm done), `skipped` (they
+    # didn't do the step) or `closed` (they closed the screen without handing back).
+    ending: Literal["done", "skipped", "closed"] = "done"
+    # The step that this hand back ends, as its card names it (a chat's `browser_ask_user` call
+    # id, a helper job's task id, or a website card the user chose to send themselves, the
+    # chat's hand-over `screen.state` names): its ending is kept for `screen.endings`. Whatever
+    # it names, the Hand back ends the chat's hand-over: every card it holds keeps the ending and
+    # Atlas checks their pages.
+    ask: str | None = Field(default=None, max_length=200)
+
+
+class ScreenEndingsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    session_id: str
+
+
+class ScreenEnding(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ask: str
+    ending: Literal["done", "skipped", "closed"]
+
+
+class ScreenEndingsResult(BaseModel):
+    """How each step Atlas asked for in a chat's cloud computer ended, oldest first; and the
+    cloud computer's update the engine last told the chat, without its page or task, so a window
+    following it again knows the stage before the next change (None for a chat not told since
+    the engine started)."""
+
+    model_config = ConfigDict(extra="forbid")
+    endings: list[ScreenEnding]
+    computer: ComputerUpdatePayload | None = None
+
+
+class ScreenStateParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    session_id: str
+
+
+class ScreenStateResult(BaseModel):
+    """A chat's Screen now, for a window that opens the chat again or reconnects.
+
+    Such a window hears no `computer.update` from before, so this says what the cloud computer
+    last told the chat (null when nothing since the engine started), who holds its mouse and
+    keyboard (the user from Take over until Hand back, with the task they took it for), whether
+    a website card in the chat waits on a page there, and `ask`: the newest website card the user
+    chose to send themselves (Send it myself), for the window's Hand back to name, until a Hand
+    back ends the hand-over and Atlas checks the page. The holder, its task and `ask` are kept in
+    the profile, so they hold after an engine restart; the last update is the engine's memory and
+    reads null after one.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    computer: ComputerUpdatePayload | None
+    holder: Literal["atlas", "rep"]
+    task_id: str | None
+    card_waiting: bool
+    ask: str | None
+    browser: BrowserPlace = Field(default="cloud_computer", exclude_if=_on_the_cloud_computer)
+
+
+class ScreenControlResult(BaseModel):
+    """The control holder; message_id is retained for compatibility with older clients."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    holder: Literal["atlas", "rep"]
+    message_id: int | None = None
+    task_id: str | None = None
+    continuation: ScreenContinuation = "not_requested"

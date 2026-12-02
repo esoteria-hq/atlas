@@ -1,0 +1,20 @@
+{
+  "name": "code-changes",
+  "adaptation": "Grok Bot's code-changes skill, copied as captured with Cursor's cloud agent made a coding job (.scratch/coding-agents/spec.md, Prompts and skills) and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-bot",
+      "product": "Grok Bot 1.2.3",
+      "skill": "code-changes (managed)",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/updates-2026-11-19/live/skills-all/code-changes.md",
+      "blob": "df5b25e6379317e28a09315c3d474fd4052992df",
+      "captured": "2026-11-19",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+name: main-caches
+# The caches ci.yml's jobs read, written on main. A cache belongs to the branch that wrote it:
+# every PR and merge-queue run reads main's, and a queue run's own stays on its temporary branch,
+# where no PR reads it. CI doesn't run again on main, which takes the very commit the queue checked
+# (docs/adr/2026-11-22-main-takes-the-queues-commit-and-keeps-only-its-caches.md), so this keeps
+# main's caches: on a merge that changes what a key hashes, and daily, for the apt archives' keys
+# (new each run) and before a cache nobody used for a week expires. Each cache step is ci.yml's
+# own, path and key (tests/scripts/test_ci_workflows.py holds them and these paths to ci.yml's).
+on:
+  push:
+    branches: [main]
+    paths:
+      [
+        "desktop/bun.lock", "scripts/install-bun.mjs", "skills/**", "atlas/memory/threats.py",
+        "atlas/instruction_security.py", "atlas/skills/security.py", "uv.lock", "scripts/formal.py",
+        "infra/verify-linux/apt-packages.txt", ".github/workflows/main-caches.yml",
+        ".github/actions/desktop-packages/action.yml",
+      ]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: main-caches
+  cancel-in-progress: false
+
+jobs:
+  # The pinned Bun, the desktop's packages (the action keeps both) and Electron's binary.
+  desktop:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/bun.lock') }}
+      - uses: ./.github/actions/desktop-packages
+      - run: node desktop/node_modules/electron/install.js
+
+  # The document tools' packages and the bundled skills' scan results the engine's tests read.
+  engine:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives
+          key: apt-ubuntu-2404-${{ runner.arch }}-libreoffice-poppler-fonts-${{ github.run_id }}
+          restore-keys: apt-ubuntu-2404-${{ runner.arch }}-libreoffice-poppler-fonts-
+      - name: fetch the document rendering dependencies
+        run: |
+          mkdir -p ~/apt-archives/partial ~/apt-archives/lists/partial
+          kept=(-o Dir::Cache::Archives="$HOME/apt-archives" -o Dir::State::Lists="$HOME/apt-archives/lists" -o Acquire::GzipIndexes=true -o APT::Keep-Downloaded-Packages=true)
+          sudo apt-get update "${kept[@]}"
+          sudo apt-get install -y "${kept[@]}" \
+            libreoffice-writer libreoffice-calc libreoffice-impress poppler-utils fonts-dejavu fonts-liberation ffmpeg
+          sudo chown -R "$USER" ~/apt-archives
+      - run: uv sync --locked
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .pytest_cache/d/skill-admissions
+          key: skill-admissions-${{ hashFiles('skills/**', 'atlas/memory/threats.py', 'atlas/instruction_security.py', 'atlas/skills/security.py', 'uv.lock') }}
+          restore-keys: skill-admissions-
+      # Admits every bundled skill, which writes each one's scan result into the cache's folder.
+      - run: scripts/test.sh tests/skills/test_bundled_skills.py -q
+
+  # The app's Linux libraries and a virtual screen, which ci.yml's real-app job installs.
+  real-app:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives
+          key: apt-ubuntu-2404-${{ runner.arch }}-real-app-${{ hashFiles('infra/verify-linux/apt-packages.txt') }}-${{ github.run_id }}
+          restore-keys: |
+            apt-ubuntu-2404-${{ runner.arch }}-real-app-${{ hashFiles('infra/verify-linux/apt-packages.txt') }}-
+            apt-ubuntu-2404-${{ runner.arch }}-real-app-
+      - name: fetch the app's Linux libraries and a virtual screen
+        run: |
+          mkdir -p ~/apt-archives/partial ~/apt-archives/lists/partial
+          kept=(-o Dir::Cache::Archives="$HOME/apt-archives" -o Dir::State::Lists="$HOME/apt-archives/lists" -o Acquire::GzipIndexes=true -o APT::Keep-Downloaded-Packages=true)
+          mapfile -t packages < <(grep -Ev '^[[:space:]]*(#|$)' infra/verify-linux/apt-packages.txt)
+          sudo apt-get update "${kept[@]}"
+          sudo apt-get install -y --no-install-recommends "${kept[@]}" "${packages[@]}"
+          sudo chown -R "$USER" ~/apt-archives
+
+  # Java and TLC for the formal models; Lean, which ci.yml doesn't keep either, isn't fetched.
+  formal:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/atlas-formal
+            !~/.cache/atlas-formal/7289597a44543246c9227b8cae501767e095ce17f6d448b95fc4a8dc97268f6d
+          key: atlas-formal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/formal.py') }}
+      - run: python3 -c "import sys; sys.path.insert(0, 'scripts'); import formal; formal.install()"

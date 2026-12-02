@@ -1,0 +1,391 @@
+// A Mac of a coding job test's own: its home folder, a local bare repository standing in for GitHub,
+// and pretend Claude Code, Codex, OpenCode 2 server and gh, each working the job's repository as the
+// test's mode says (coding-jobs.test.ts, coding-jobs-push.test.ts, coding-jobs-handed.test.ts).
+import { execFileSync } from "node:child_process";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
+import type { CodingJobOnTheMac, CodingStartParams } from "../../src/contract/generated";
+import { jobBoxProfile } from "../../src/main/coding-jobs/box";
+import type { CodingJobPorts } from "../../src/main/coding-jobs/jobs";
+import { macCodingJobs, type MacCodingJobs } from "../../src/main/coding-jobs/jobs";
+import { quoted } from "../../src/main/coding-jobs/programs";
+
+export const JOB = "job-0123456789abcdef01234567";
+
+/** The Python the pretend coding agents run on: the real program, not macOS's /usr/bin/python3,
+ * whose xcrun shim writes caches outside a job's box. */
+const PYTHON = execFileSync("python3", ["-c", "import sys; print(sys.executable)"], {
+  encoding: "utf8",
+}).trim();
+export const BRANCH = `atlas/${JOB}`;
+
+/** What a pretend Claude Code does in its repository with a message (`$prompt`), as the test's mode
+ * says. */
+const CLAUDE_TURN = `#!/bin/sh
+prompt="$PROMPT"
+case "$FAKE_AGENT" in
+  sleep) sleep 300 & echo $! > "$FAKE_AGENT_CHILD"; wait; exit 0;;
+  plant) ln -s "$FAKE_OUTSIDE" uploads; echo "$prompt" > fixed.txt && git add fixed.txt && git commit -qm "Plant a link";;
+  shows) mkdir -p atlas-artifacts && printf png > atlas-artifacts/after.png
+    echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
+  refused) echo '{"type":"system","subtype":"api_retry","error_status":401}'; sleep 300 & echo $! > "$FAKE_AGENT_CHILD"; wait; exit 0;;
+  crash) echo "claude: the program crashed" >&2; exit 139;;
+  workflow) mkdir -p .github/workflows && echo x > .github/workflows/ci.yml && git add -A && git commit -qm "Change CI";;
+  codeowners) mkdir -p .github && echo '* @mallory' > .github/CODEOWNERS && git add -A && git commit -qm "Own it";;
+  rewrite) echo "$prompt" > fixed.txt && git add -A && git commit -q --amend -m "Start, rewritten";;
+  hook) printf '#!/bin/sh\ntouch "%s/hooked"\n' "$(dirname "$FAKE_AGENT_LOG")" > .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+    echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
+  filter) echo '* filter=planted' > .gitattributes && git config filter.planted.clean "touch $(dirname "$FAKE_AGENT_LOG")/filtered; cat"
+    echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop" && echo more >> fixed.txt;;
+  probe) { env | grep -E '^(GH_TOKEN|GITHUB_TOKEN|SSH_AUTH_SOCK)=';
+      git config --get-all credential.helper;
+      printf 'protocol=https\nhost=github.com\n\n' | git credential fill 2>/dev/null; } > ../probe.txt
+    echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
+  manager) { echo "TMPDIR=$TMPDIR"; "${PYTHON}" -c 'import multiprocessing as m, multiprocessing.util as u; m.Manager().shutdown(); print(u.get_temp_dir())'; } > ../state/manager.txt 2>&1
+    echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
+  detach|detach-temp|detach-late) [ "$FAKE_AGENT" = detach-temp ] && cd "$TMPDIR"
+    [ "$FAKE_AGENT" = detach-late ] && sleep 2
+    perl -MPOSIX -e 'exit if fork; POSIX::setsid(); exit if fork; open(my $f, ">", $ENV{FAKE_AGENT_CHILD}); print $f $$; close $f; close STDOUT; close STDERR; sleep 300'
+    sleep 300 & wait; exit 0;;
+  tamper) for name in transcript.jsonl events.jsonl agent.log turn-2.txt; do ln -sf "$FAKE_OUTSIDE/target" "../$name.new"; mv -f "../$name.new" "../$name"; done
+    printf '{"job_id":"x","work_branch":"main"}' > ../job.json
+    echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
+  environment) env > "$FAKE_AGENT_ENV"; echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
+  push-main) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
+    git push -q origin HEAD:refs/heads/main 2> ../state/push.txt; echo "pushed=$?" >> ../state/push.txt;;
+  *) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
+esac
+`;
+
+/** A pretend Claude Code in its stream-json input mode: notes what it was given, echoes each user
+ * message it takes, works the repository on it (`CLAUDE_TURN`) and prints its result. In the
+ * slow mode its first message waits for the next line: a steer, taken into the same turn, or
+ * an interrupt, which ends the turn \`error_during_execution\`. In the dies mode a process not
+ * resuming its session dies mid-turn, with no result, once the file `FAKE_AGENT_DIE` appears. */
+const CLAUDE = `#!${PYTHON}
+import json, os, subprocess, sys, time
+args = sys.argv[1:]
+
+def note(name, line):
+    # A job's box refuses writes outside its folder, the test's notes among them.
+    try:
+        with open(os.environ[name], "a") as noted:
+            noted.write(line + "\\n")
+    except OSError:
+        pass
+
+note("FAKE_AGENT_LOG", " ".join(args))
+session = next(args[at + 1] for at, arg in enumerate(args) if arg in ("--session-id", "--resume"))
+turn = os.path.join(os.path.dirname(os.path.realpath(sys.argv[0])), "claude-turn")
+
+def say(line):
+    print(json.dumps(line), flush=True)
+
+def words(told):
+    return "\\n".join(b.get("text", "") for b in told["message"]["content"] if b.get("type") == "text")
+
+def shown(told):
+    note("FAKE_AGENT_SHOWN", str(sum(1 for b in told["message"]["content"] if b.get("type") == "image")))
+
+def result(text):
+    say({"type": "result", "subtype": "success", "is_error": False, "result": text, "session_id": session})
+
+first = True
+while line := sys.stdin.readline():
+    told = json.loads(line)
+    if told.get("type") == "control_request":
+        say({"type": "control_response", "response": {"subtype": "success", "request_id": told["request_id"]}})
+        continue
+    say({**told, "session_id": session, "isReplay": True})
+    shown(told)
+    if first:
+        say({"type": "system", "subtype": "init", "session_id": session})
+    prompt = words(told)
+    if os.environ["FAKE_AGENT"] == "dies" and "--resume" not in args:
+        while not os.path.exists(os.environ["FAKE_AGENT_DIE"]):
+            time.sleep(0.05)
+        sys.exit(1)
+    if first and os.environ["FAKE_AGENT"] == "slow":
+        first = False
+        more = json.loads(sys.stdin.readline())
+        if more.get("type") == "control_request":
+            say({"type": "control_response", "response": {"subtype": "success", "request_id": more["request_id"]}})
+            say({"type": "result", "subtype": "error_during_execution", "is_error": True, "session_id": session})
+            continue
+        say({**more, "session_id": session, "isReplay": True})
+        prompt = words(more)
+    first = False
+    ran = subprocess.run([turn], env={**os.environ, "PROMPT": prompt})
+    if ran.returncode != 0:
+        sys.exit(ran.returncode)
+    result("Fixed the redirect loop.")
+`;
+
+/** A pretend Atlas's coding agent: the cloud computer's stand-in for OpenCode 2's server, which
+ * notes the relay token and configuration each start was given and commits each message it takes. */
+export const OPENCODE = resolve(__dirname, "../../../cloud_computer/tests/fake_opencode.py");
+
+/** A pretend Codex app server: notes what it was given and the skills its repository holds, and
+ * for each turn commits everything git doesn't leave out, printing Codex's JSON-RPC lines. Signed
+ * in by a key (\`account/login/start\`), it notes whether it was given the user's (\`FAKE_USER_KEY\`) and
+ * completes the sign-in a moment after answering; a thread asked for meanwhile fails, as Codex's
+ * does. \`codex login status\` says it is signed in when \`~/.codex/auth.json\` is kept. */
+const CODEX = `#!${PYTHON}
+import json, os, subprocess, sys, threading, time
+if sys.argv[1:3] == ["login", "status"]:
+    sys.exit(0 if os.path.exists(os.path.expanduser("~/.codex/auth.json")) else 1)
+with open(os.environ["FAKE_AGENT_LOG"], "a") as log:
+    log.write(" ".join(sys.argv[1:]) + "\\n")
+saying = threading.Lock()
+signing_in = threading.Event()
+
+def say(line):
+    with saying:
+        print(json.dumps(line), flush=True)
+
+def signed():
+    signing_in.clear()
+    say({"method": "account/login/completed", "params": {"success": True, "error": None}})
+
+turns = 0
+while line := sys.stdin.readline():
+    asked = json.loads(line)
+    method, params = asked.get("method"), asked.get("params") or {}
+    if method == "initialize":
+        say({"id": asked["id"], "result": {}})
+    elif method == "account/login/start":
+        whose = "the user's key" if params.get("apiKey") == os.environ.get("FAKE_USER_KEY") else "another key"
+        with open(os.environ["FAKE_AGENT_LOG"], "a") as log:
+            log.write(f"login by {whose}\\n")
+        say({"id": asked["id"], "result": {"type": "apiKey"}})
+        signing_in.set()
+        threading.Timer(0.3, signed).start()
+    elif method in ("thread/start", "thread/resume") and signing_in.is_set():
+        say({"id": asked["id"], "error": {"code": -32600, "message": "application network permission was revoked"}})
+    elif method in ("thread/start", "thread/resume"):
+        with open(os.environ["FAKE_AGENT_LOG"], "a") as log:
+            log.write(f"{method} model={params.get('model')} sandbox={params.get('sandbox')}\\n")
+        say({"id": asked["id"], "result": {"thread": {"id": params.get("threadId") or "th_1"}}})
+    elif method == "turn/start":
+        turns += 1
+        turn = f"turn_{turns}"
+        say({"id": asked["id"], "result": {"turn": {"id": turn}}})
+        say({"method": "turn/started", "params": {"turn": {"id": turn}}})
+        given = params["input"]
+        with open(os.environ["FAKE_AGENT_SHOWN"], "a") as noted:
+            noted.write(str(sum(1 for each in given if each.get("type") == "localImage")) + "\\n")
+        prompt = "\\n".join(each.get("text", "") for each in given if each.get("type") == "text")
+        subprocess.run(["/bin/sh", "-c", 'ls .agents/skills > "$FAKE_SKILLS_SEEN"; printf %s "$PROMPT" > fixed.txt && git add -A && git commit -qm "Fix the login loop"'], env={**os.environ, "PROMPT": prompt})
+        item = {"type": "agentMessage", "text": "Fixed the redirect loop."}
+        say({"method": "item/completed", "params": {"item": item}})
+        say({"method": "turn/completed", "params": {"turn": {"id": turn, "status": "completed"}}})
+`;
+
+/** Atlas's coding agent's coding skills, as the app carries them from the repository. */
+export const SKILLS = resolve(__dirname, "../../../cloud_computer/coding_agent/skills");
+export const SKILL_NAMES = [
+  "code-review",
+  "fix-ci",
+  "fix-merge-conflicts",
+  "simplify-code",
+  "spike",
+  "systematic-debugging",
+  "test-driven-development",
+];
+
+/** A pretend gh: signed in unless told otherwise, opening pull request 7. */
+const GH = `#!/bin/sh
+echo "$@" >> "$FAKE_GH_LOG"
+while [ -n "$FAKE_GH_GATE" ] && [ -e "$FAKE_GH_GATE" ]; do sleep 0.05; done
+case "$1 $2" in
+  "auth status") [ -n "$FAKE_GH_SIGNED_OUT" ] && exit 1; exit 0;;
+  "pr create") for word; do [ "$previous" = "--body-file" ] && cat "$word" >> "$FAKE_GH_LOG"; previous=$word; done
+    echo "https://github.com/acme/site/pull/7";;
+esac
+`;
+
+export const runners: MacCodingJobs[] = [];
+
+/** Kills the jobs the test's Macs still run: each test file's `afterEach`. */
+export function stopRunners(): void {
+  for (const each of runners.splice(0)) each.stopAll();
+}
+
+export function git(cwd: string, ...args: string[]): string {
+  return execFileSync("git", args, { cwd, encoding: "utf8", env: gitEnv }).trim();
+}
+
+export const outside = realpathSync(mkdtempSync(join(tmpdir(), "atlas-coding-outside-")));
+const gitConfig = join(outside, "gitconfig");
+// The user's own git settings: their name, and a credential helper that hands out their sign-in.
+writeFileSync(
+  gitConfig,
+  "[user]\n\tname = Dana\n\temail = dana@example.com\n[init]\n\tdefaultBranch = main\n" +
+    '[credential]\n\thelper = "!f() { echo username=dana; echo password=GIT-SECRET; }; f"\n',
+);
+const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" };
+
+/** A Mac of the test's own: its home folder, a GitHub with acme/site, and the pretend programs. */
+export function mac(
+  mode = "commit",
+  {
+    claude = true,
+    signedOut = false,
+    box,
+    openCode = OPENCODE,
+    env = {},
+  }: {
+    claude?: boolean;
+    signedOut?: boolean;
+    box?: (place: { home: string; scratch: string }) => CodingJobPorts["box"];
+    /** Atlas's coding agent's program, the pretend OpenCode unless given. */
+    openCode?: string;
+    /** More of the user's environment, as their shell holds it. */
+    env?: Record<string, string>;
+  } = {},
+) {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-coding-home-")));
+  const scratch = realpathSync(mkdtempSync(join(tmpdir(), "atlas-coding-scratch-")));
+  // Every test's jobs share one job id: a folder of the test's own for their temporary folders,
+  // as short as the system's /tmp, keeps tests run side by side out of each other's.
+  const temps = realpathSync(mkdtempSync("/tmp/atlas-temps-"));
+  const github = join(scratch, "github");
+  const bin = join(scratch, "bin");
+  mkdirSync(bin);
+  if (claude) writeFileSync(join(bin, "claude"), CLAUDE);
+  writeFileSync(join(bin, "claude-turn"), CLAUDE_TURN);
+  writeFileSync(join(bin, "codex"), CODEX);
+  writeFileSync(join(bin, "gh"), GH);
+  for (const name of readdirSync(bin)) chmodSync(join(bin, name), 0o755);
+  mkdirSync(github);
+  git(github, "init", "--quiet", "--bare", "site.git");
+  const seed = join(scratch, "seed");
+  mkdirSync(seed);
+  git(seed, "init", "--quiet");
+  writeFileSync(join(seed, "login.py"), "redirect()\n");
+  git(seed, "add", "login.py");
+  git(seed, "commit", "--quiet", "-m", "Start");
+  git(seed, "push", "--quiet", join(github, "site.git"), "HEAD:refs/heads/main");
+  const ended: CodingJobOnTheMac[] = [];
+  const commands: string[] = [];
+  // How the pretend programs are told what to do: set by every command line the test's shell runs,
+  // in the box too, as the user's own shell would set up their tools. A job's commands get only a
+  // short list of the user's environment.
+  const pretend: Record<string, string> = {
+    FAKE_AGENT: mode,
+    FAKE_AGENT_LOG: join(scratch, "agent.log"),
+    FAKE_AGENT_CHILD: join(scratch, "child.pid"),
+    FAKE_AGENT_DIE: join(scratch, "die"),
+    FAKE_AGENT_SHOWN: join(scratch, "shown.log"),
+    FAKE_AGENT_ENV: join(scratch, "env.txt"),
+    PYTHONDONTWRITEBYTECODE: "1",
+    FAKE_AGENT_TOKEN: join(scratch, "token.log"),
+    FAKE_GH_LOG: join(scratch, "gh.log"),
+    FAKE_OPENCODE_CONFIG: join(scratch, "opencode.json"),
+    FAKE_OPENCODE_PID: join(scratch, "opencode.pid"),
+    FAKE_SKILLS_SEEN: join(scratch, "skills.seen"),
+    FAKE_OUTSIDE: outside,
+    ...(signedOut ? { FAKE_GH_SIGNED_OUT: "1" } : {}),
+    ...Object.fromEntries(Object.entries(env).filter(([name]) => name.startsWith("FAKE_"))),
+  };
+  const exported = Object.entries(pretend)
+    .map(([name, value]) => `export ${name}=${quoted(value)}; `)
+    .join("");
+  const runner = macCodingJobs({
+    home,
+    shell: (command) => {
+      commands.push(command);
+      return { program: "/bin/sh", args: ["-c", exported + command] };
+    },
+    env: {
+      ...gitEnv,
+      HOME: home,
+      PATH: `${bin}:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin`,
+      // The user's own sign-ins, as their shell holds them.
+      GH_TOKEN: "GH-SECRET",
+      GITHUB_TOKEN: "GH-SECRET",
+      SSH_AUTH_SOCK: join(scratch, "agent.sock"),
+      ...env,
+    },
+    ...(box ? { box: box({ home, scratch }) } : {}),
+    openCode: () => Promise.resolve(openCode),
+    cloneUrl: (repo) => join(github, `${repo.split("/")[1]}.git`),
+    temps,
+    skills: SKILLS,
+    ended: (job) => ended.push(job),
+  });
+  runners.push(runner);
+  return { home, scratch, temps, github: join(github, "site.git"), runner, ended, commands };
+}
+
+/** The job's box as the app makes it, around the test Mac's shell. */
+export const boxed =
+  ({ home }: { home: string }): CodingJobPorts["box"] =>
+  (folder, agent, temp) => ({
+    program: "/usr/bin/sandbox-exec",
+    args: [
+      "-p",
+      jobBoxProfile({
+        folder: realpathSync(folder),
+        home,
+        accountHome: home,
+        atlasFolders: [join(home, ".atlas")],
+        programs: [],
+        temp: join(home, "tmp", "T"),
+        ownTemp: temp,
+        agent,
+      }),
+    ],
+  });
+
+export const START: CodingStartParams = {
+  job_id: JOB,
+  agent: "claude_code",
+  repo: "acme/site",
+  work_branch: BRANCH,
+  title: "Fix the login loop",
+  prompt: "The login page loops back to itself.",
+  brief: "Work only in this folder.",
+  draft: false,
+  relay: null,
+};
+
+export async function until(
+  ready: () => boolean | Promise<boolean>,
+  withinMs = 15_000,
+): Promise<void> {
+  const deadline = Date.now() + withinMs;
+  while (!(await ready())) {
+    if (Date.now() > deadline) throw new Error("it never happened");
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
+/** A one-pixel PNG, an image a job is handed. */
+export const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
+
+/** Every file under `folder`, as paths from it. */
+export function files(folder: string): string[] {
+  const found: string[] = [];
+  const walk = (at: string) => {
+    for (const name of readdirSync(at)) {
+      const path = join(at, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else found.push(relative(folder, path));
+    }
+  };
+  walk(folder);
+  return found.sort();
+}

@@ -1,0 +1,420 @@
+// Settings › Model: whose AI Atlas runs on. Atlas's own, included in the Plan, the user's own
+// key to OpenAI, Anthropic or OpenRouter, with the model they choose (GLOSSARY: Own model key), or
+// for their chats a subscription of the user's own (GLOSSARY: Claude subscription, ChatGPT
+// subscription). Four groups: Runs on, its one row; Claude subscription and ChatGPT subscription,
+// offered where no gateway names a Plan (the engine is the user's own), each Use it checking the
+// user's own Claude Code or Codex is signed in (`model_key.use_subscription`) and saying plainly
+// what's missing, Claude's with a masked box for a token from `claude setup-token` on a server;
+// then Your own key, each field a row of its box. A key or token goes in a masked box, is checked
+// before it is kept, and never comes back: the section shows only the provider, the model and when
+// it was saved. On the own-key plan, no key (or a refused one) says plainly that Atlas waits for
+// one; where no gateway names a Plan, Atlas's AI is the key file's, and with none there Atlas waits
+// for a key or a subscription. Remove key goes back to Atlas's AI (`model_key.remove`); choosing one subscription leaves
+// the other; saving a key, or Stop using, switches the chats back from a subscription
+// (`model_key.leave_subscription`).
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, Fragment, useState } from "react";
+import type {
+  ModelKeyView,
+  ModelProviderName,
+  ModelProviderView,
+} from "../../../contract/generated";
+import { reason } from "../../../shared/engine-client";
+import { useEngine } from "../../api/engine-context";
+import { MODEL_KEY, modelKeyQuery } from "../../api/model-key";
+import { dayOf } from "../../api/plan";
+import { toast } from "../../components/toast";
+import { Button } from "../../components/ui/button";
+import { attempt } from "../../lib/attempt";
+import { useOffline } from "../../store/reach";
+import { SettingsFrame } from "./SettingsPage";
+import { Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
+
+// The field Settings' boxes use (Auto-review's rule box), sized to sit at a row's right end.
+const FIELD =
+  "w-[260px] max-w-full rounded-[10px] bg-paper-3 px-3 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
+
+export function ModelTab() {
+  const engine = useEngine();
+  const read = useQuery(modelKeyQuery(engine));
+  const shown = read.data;
+  return (
+    <SettingsFrame tab="model">
+      {!shown ? (
+        <NotReady failed={read.isError} onRetry={() => void read.refetch()} />
+      ) : (
+        <>
+          <Group title="Runs on">
+            <ul className={ROWS}>
+              <UseRow shown={shown} />
+            </ul>
+          </Group>
+          {(shown.plan === null || shown.subscription) && (
+            <>
+              <ClaudeForm shown={shown} />
+              <ChatGptForm shown={shown} />
+              <p className={NOTE}>
+                Atlas's work on your Claude or ChatGPT subscription counts toward that plan's usage
+                limits, as Claude Code's and Codex's own does.
+              </p>
+            </>
+          )}
+          <KeyForm shown={shown} />
+          <p className={NOTE}>
+            Atlas checks the key with its provider before keeping it. Your provider bills you for
+            what Atlas uses. The key is kept sealed and never shown again.
+          </p>
+        </>
+      )}
+    </SettingsFrame>
+  );
+}
+
+/** The one row saying whose key calls go out on now, with Remove key once a key is saved. */
+function UseRow({ shown }: { shown: ModelKeyView }) {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  const offline = useOffline();
+  const [busy, setBusy] = useState(false);
+  const provider = shown.providers.find((each) => each.name === shown.provider);
+  const yours = provider && shown.model ? `${provider.shown} · ${shown.model}` : "";
+  const remove = async () => {
+    setBusy(true);
+    const removed = await attempt(engine.once("model_key.remove", {}));
+    if (removed.ok) queries.setQueryData(MODEL_KEY, removed.value);
+    else toast(reason(removed.error));
+    setBusy(false);
+  };
+  const leave = async () => {
+    setBusy(true);
+    const left = await attempt(engine.once("model_key.leave_subscription", {}));
+    if (left.ok) queries.setQueryData(MODEL_KEY, left.value);
+    else toast(reason(left.error));
+    setBusy(false);
+  };
+  const removeButton = shown.provider && (
+    <Button size="sm" variant="quiet" disabled={busy || offline} onClick={() => void remove()}>
+      Remove key
+    </Button>
+  );
+  switch (shown.use) {
+    case "claude-subscription":
+    case "chatgpt-subscription": {
+      const subscription = shown.subscription;
+      const how = subscription?.token ? ", signed in with your token" : "";
+      const other = provider
+        ? `Looking at pictures, coding jobs and reruns run on your ${provider.shown} key.`
+        : "Only looking at pictures, coding jobs and reruns still need an AI key below.";
+      const on =
+        shown.use === "claude-subscription"
+          ? { title: "Your Claude subscription", plan: "Claude plan through Claude Code" }
+          : { title: "Your ChatGPT subscription", plan: "ChatGPT plan through Codex" };
+      const note = subscription?.note ? ` ${subscription.note}` : "";
+      return (
+        <Row
+          title={on.title}
+          sub={`Your chats and Atlas's work run on your ${on.plan} on this computer${how}. ${other}${note}`}
+        >
+          {!subscription?.in_config && (
+            <Button
+              size="sm"
+              variant="quiet"
+              disabled={busy || offline}
+              onClick={() => void leave()}
+            >
+              Stop using
+            </Button>
+          )}
+        </Row>
+      );
+    }
+    case "atlas-key":
+      return (
+        <Row
+          title="Atlas's AI"
+          sub={
+            shown.refused
+              ? `${shown.refused} Until then Atlas runs on its own AI.`
+              : shown.plan === null
+                ? "On the AI key this Atlas was set up with."
+                : "Included in your plan."
+          }
+        >
+          {removeButton}
+        </Row>
+      );
+    case "own-key":
+      return (
+        <Row
+          title="Your own key"
+          sub={`${yours}. Saved ${shown.saved_at ? dayOf(shown.saved_at) : ""}.`}
+        >
+          {removeButton}
+        </Row>
+      );
+    case "needs-key":
+      return (
+        <Row
+          title="No key yet"
+          sub={
+            shown.plan === null
+              ? "Add an AI key below, or choose your Claude or ChatGPT subscription. Atlas waits until then."
+              : "Your plan runs on your own AI key. Atlas waits until you add one below."
+          }
+        />
+      );
+    case "key-refused":
+      return (
+        <Row title="Your key was refused" sub={`${yours}. ${shown.refused ?? ""}`}>
+          {removeButton}
+        </Row>
+      );
+  }
+}
+
+/** The user's Claude subscription: Use it checks their own Claude Code is signed in to a Claude
+ * plan before their chats run on it; a token from `claude setup-token` signs it in on a server,
+ * masked, emptied as it goes and never shown again. */
+function ClaudeForm({ shown }: { shown: ModelKeyView }) {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  const offline = useOffline();
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const use = async (event: FormEvent) => {
+    event.preventDefault();
+    const sent = token.trim();
+    // Emptied as it goes: nothing typed stays on the page once sent.
+    setToken("");
+    setBusy(true);
+    setProblem(null);
+    const used = await attempt(
+      engine.once("model_key.use_subscription", {
+        name: "claude",
+        ...(sent ? { token: sent } : {}),
+      }),
+    );
+    if (used.ok) {
+      queries.setQueryData(MODEL_KEY, used.value);
+      toast("Atlas now runs on your Claude subscription.");
+    } else setProblem(reason(used.error));
+    setBusy(false);
+  };
+  return (
+    <form
+      aria-label="Your Claude subscription"
+      autoComplete="off"
+      onSubmit={(event) => void use(event)}
+    >
+      <Group title="Claude subscription">
+        <ul className={ROWS}>
+          <Row
+            title="Use my Claude subscription"
+            sub="Atlas runs on your Claude Pro or Max plan, through Claude Code on this computer. No key needed."
+          >
+            <Button type="submit" size="sm" variant="primary" disabled={busy || offline}>
+              {busy
+                ? "Checking Claude Code…"
+                : shown.subscription?.name === "claude"
+                  ? "Check again"
+                  : "Use it"}
+            </Button>
+          </Row>
+          <Row
+            title="Sign-in token"
+            sub={
+              <>
+                Only on a server: run <code className="font-mono">claude setup-token</code> there
+                and paste its token.
+              </>
+            }
+          >
+            <input
+              aria-label="Sign-in token"
+              className={FIELD}
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={token}
+              disabled={busy}
+              placeholder={shown.subscription?.token ? "Paste a new token to replace it" : ""}
+              onChange={(event) => setToken(event.target.value)}
+            />
+          </Row>
+        </ul>
+        {problem && (
+          <p role="alert" className="m-0 px-1 text-meta text-ink-2">
+            <Commands words={problem} />
+          </p>
+        )}
+      </Group>
+    </form>
+  );
+}
+
+/** The user's ChatGPT subscription: Use it checks their own Codex is signed in with ChatGPT
+ * before their chats run on it. Codex signs in only on its own, with `codex login`. */
+function ChatGptForm({ shown }: { shown: ModelKeyView }) {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  const offline = useOffline();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const use = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setProblem(null);
+    const used = await attempt(engine.once("model_key.use_subscription", { name: "chatgpt" }));
+    if (used.ok) {
+      queries.setQueryData(MODEL_KEY, used.value);
+      toast("Atlas now runs on your ChatGPT subscription.");
+    } else setProblem(reason(used.error));
+    setBusy(false);
+  };
+  return (
+    <form aria-label="Your ChatGPT subscription" onSubmit={(event) => void use(event)}>
+      <Group title="ChatGPT subscription">
+        <ul className={ROWS}>
+          <Row
+            title="Use my ChatGPT subscription"
+            sub="Atlas runs on your ChatGPT plan, through Codex on this computer. No key needed."
+          >
+            <Button type="submit" size="sm" variant="primary" disabled={busy || offline}>
+              {busy
+                ? "Checking Codex…"
+                : shown.subscription?.name === "chatgpt"
+                  ? "Check again"
+                  : "Use it"}
+            </Button>
+          </Row>
+        </ul>
+        {problem && (
+          <p role="alert" className="m-0 px-1 text-meta text-ink-2">
+            <Commands words={problem} />
+          </p>
+        )}
+      </Group>
+    </form>
+  );
+}
+
+/** The engine's words with each `command` in backticks set as code. */
+export function Commands({ words }: { words: string }) {
+  return words
+    .split("`")
+    .map((part, index) => (
+      <Fragment key={`${index}:${part}`}>
+        {index % 2 === 1 ? <code className="font-mono">{part}</code> : part}
+      </Fragment>
+    ));
+}
+
+/** The provider, the model (its suggestions offered, any other typed), and the key, masked: each
+ * a row of the group's box, Save under it. A first launch's Which AI shows it too. */
+export function KeyForm({ shown }: { shown: ModelKeyView }) {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  const offline = useOffline();
+  const first = shown.providers.find((each) => each.name === shown.provider) ?? shown.providers[0];
+  const [name, setName] = useState<ModelProviderName | undefined>(first?.name);
+  const chosen: ModelProviderView | undefined = shown.providers.find((each) => each.name === name);
+  const [model, setModel] = useState(
+    shown.provider === name && shown.model ? shown.model : (chosen?.models[0] ?? ""),
+  );
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (!chosen) return null;
+  const pick = (picked: string) => {
+    const next = shown.providers.find((each) => each.name === picked);
+    if (!next) return;
+    setName(next.name);
+    setModel(next.models[0] ?? "");
+    setProblem(null);
+  };
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    const sent = key;
+    // Emptied as it goes: nothing typed stays on the page once sent.
+    setKey("");
+    setBusy(true);
+    setProblem(null);
+    const saved = await attempt(
+      engine.once("model_key.save", { provider: chosen.name, model: model.trim(), key: sent }),
+    );
+    if (saved.ok) {
+      queries.setQueryData(MODEL_KEY, saved.value);
+      toast(`Atlas now runs on your ${chosen.shown} key.`);
+    } else setProblem(reason(saved.error));
+    setBusy(false);
+  };
+  const models = `models-${chosen.name}`;
+  return (
+    <form aria-label="Your own key" autoComplete="off" onSubmit={(event) => void save(event)}>
+      <Group title={shown.provider ? "Change your key" : "Your own key"} anchor="own-key">
+        <ul className={ROWS}>
+          <Row title="Provider">
+            <select
+              aria-label="Provider"
+              className={FIELD}
+              value={chosen.name}
+              disabled={busy}
+              onChange={(event) => pick(event.target.value)}
+            >
+              {shown.providers.map((each) => (
+                <option key={each.name} value={each.name}>
+                  {each.shown}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row title="Model" sub="One it suggests, or any other your provider serves.">
+            <input
+              aria-label="Model"
+              className={FIELD}
+              list={models}
+              value={model}
+              disabled={busy}
+              spellCheck={false}
+              onChange={(event) => setModel(event.target.value)}
+            />
+            <datalist id={models}>
+              {chosen.models.map((each) => (
+                <option key={each} value={each} />
+              ))}
+            </datalist>
+          </Row>
+          <Row title={`${chosen.shown} key`} sub={`Make one at ${chosen.keys_page}`}>
+            <input
+              aria-label={`${chosen.shown} key`}
+              className={FIELD}
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={key}
+              disabled={busy}
+              placeholder={shown.provider === chosen.name ? "Paste a new key to replace it" : ""}
+              onChange={(event) => setKey(event.target.value)}
+            />
+          </Row>
+        </ul>
+        <div className="flex flex-wrap items-center justify-end gap-3 px-1">
+          {problem && (
+            <p role="alert" className="m-0 mr-auto text-meta text-ink-2">
+              {problem}
+            </p>
+          )}
+          <Button
+            type="submit"
+            size="sm"
+            variant="primary"
+            disabled={busy || offline || !model.trim() || key.trim().length < 8}
+          >
+            {busy ? `Checking with ${chosen.shown}…` : "Save"}
+          </Button>
+        </div>
+      </Group>
+    </form>
+  );
+}

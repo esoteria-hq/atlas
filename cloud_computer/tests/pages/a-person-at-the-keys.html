@@ -1,0 +1,31 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>A person at the keys</title></head><body>
+<label>Note <input id=note></label>
+<label>Message <textarea id=message></textarea></label>
+<button id=go type=button style="margin: 300px 0 0 500px">Go</button>
+<p id=keys>No keys</p>
+<p id=pointer>No clicks</p>
+<script>
+  // What a site watching how it is used sees: each key's press and release, and how the
+  // pointer arrived at a click.
+  const keys = [];
+  let down = {};
+  addEventListener("keydown", (e) => { if (e.isTrusted) down[e.code] = performance.now(); });
+  addEventListener("keyup", (e) => {
+    if (!e.isTrusted || !(e.code in down)) return;
+    keys.push({key: e.key, held: performance.now() - down[e.code]});
+    delete down[e.code];
+    const held = keys.map((k) => k.held);
+    document.getElementById("keys").textContent =
+      `Keys: ${keys.length}, typed ${JSON.stringify(keys.map((k) => k.key).join(""))}, ` +
+      `shortest hold ${Math.round(Math.min(...held))} ms`;
+  });
+  let moves = 0;
+  addEventListener("mousemove", (e) => { if (e.isTrusted) moves += 1; });
+  document.getElementById("go").addEventListener("click", (e) => {
+    document.getElementById("pointer").textContent =
+      `Clicked after ${moves} pointer moves, trusted ${e.isTrusted}`;
+    moves = 0;
+  });
+</script>
+</body></html>

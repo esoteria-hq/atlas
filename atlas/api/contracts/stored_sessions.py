@@ -1,0 +1,335 @@
+"""Stored sessions on the WebSocket: list, history, ratings, search, rename, delete; titles."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from atlas.api.contracts.approvals import ApprovalCard
+from atlas.api.contracts.computer import ScreenRequestedPayload
+from atlas.api.contracts.events import JsonValue, SentFileView, SentMessageType
+from atlas.api.contracts.info_cards import InfoCard, InfoCardsShownPayload
+from atlas.api.contracts.message_files import MessageFileView
+from atlas.api.contracts.request_keys import Keyed
+
+
+class SessionListParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    limit: int = Field(default=100, ge=1, le=500)
+
+
+class SessionListEntry(BaseModel):
+    """One chat session in the rep's list; its title is empty until it is named ("New chat")."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    title: str
+    # The first message on one line, shortened.
+    preview: str
+    # Unix seconds.
+    last_activity_at: float
+    # When Atlas last said something in it, unix seconds: a message it sent, or words it ended
+    # on; null before its first. A step still calling another tool is work under way, so it never
+    # makes the rail mark a chat new.
+    last_reply_at: float | None
+
+
+class SessionListResult(BaseModel):
+    """The rep's chat sessions, most recently active first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sessions: list[SessionListEntry]
+
+
+class SessionHistoryParams(BaseModel):
+    """The whole session, or with `turns` one page of it.
+
+    A page is the newest `turns` of the rep's messages before `before` (a message id; the newest
+    when null) and the replies after them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    turns: int | None = Field(default=None, ge=1, le=500)
+    before: int | None = None
+
+
+# Who an entry of the history is from: the rep, or Atlas (its whole reply).
+type MessageRole = Literal["rep", "atlas"]
+
+
+class HistoryText(BaseModel):
+    """Words Atlas wrote in a reply."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["text"]
+    text: str
+
+
+class HistoryToolStep(BaseModel):
+    """A tool call Atlas made in a reply, and how it went; `ok` is null while it has no result."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["tool"]
+    tool_call_id: str
+    name: str
+    arguments: dict[str, JsonValue]
+    # The step in plain words, never the tool's name: while it runs ("Checking your calendar") and
+    # once it ran ("Checked your calendar"); `atlas.tools.step_words`.
+    doing: str
+    did: str
+    ok: bool | None
+    summary: str
+    # When it finished, or while it has no result when it was called; Unix seconds.
+    at: float | None = None
+    # What a `show_info_cards` step that worked showed under the reply; empty for any other step.
+    info_cards: list[InfoCard] = Field(default_factory=list[InfoCard])
+
+
+class HistoryCorrection(BaseModel):
+    """A message the rep sent while Atlas worked on the reply, where the run took it in."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["correction"]
+    # The rep's message as stored; Atlas reads it from the next model call on.
+    message_id: int
+    text: str
+    files: list[MessageFileView] = Field(default_factory=list[MessageFileView])
+    # The one emoji Atlas reacted to it with (ReactToMessage), null for none.
+    reaction: str | None = None
+
+
+class HistoryApproval(BaseModel):
+    """An approval card a tool step proposed, right after that step, as it stands now."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["approval"]
+    card: ApprovalCard
+
+
+class HistorySentMessage(BaseModel):
+    """A message Atlas sent the user (`message.sent`), where it sent it in the reply."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["message"]
+    tool_call_id: str | None
+    type: SentMessageType
+    content: str
+    images: list[SentFileView]
+    attachment: SentFileView | None
+    # A voice memo: the words the app speaks when the user plays it (`voice_memo.audio`), shown
+    # as its memo bubble; never with images.
+    voice_memo: bool
+    # Where in `content` the lines of the info cards it showed start (the lead before it, which
+    # the chat shows with the cards in their place); null for a message that showed none
+    # (docs/adr/2026-11-07-info-cards-show-by-id.md).
+    cards_at: int | None = None
+    # The coding jobs whose cards show under it (SendToUser `coding_jobs`), by id, in order.
+    coding_jobs: list[str] = Field(default_factory=list[str])
+
+
+class HistoryInfoCards(InfoCardsShownPayload):
+    """The info cards a quiet reply showed, by ShowInfoCards or a message listing their ids."""
+
+    kind: Literal["info_cards"]
+
+
+class HistoryScreenRequest(ScreenRequestedPayload):
+    """The Take over card a quiet reply asked for."""
+
+    kind: Literal["screen_request"]
+
+
+type HistoryPart = (
+    HistoryText
+    | HistoryToolStep
+    | HistoryCorrection
+    | HistoryApproval
+    | HistorySentMessage
+    | HistoryInfoCards
+    | HistoryScreenRequest
+)
+
+# The rep's word on one of Atlas's replies: a thumbs up or a thumbs down. The store's twin is
+# `atlas.store.sessions.Rating`: contracts import nothing outside themselves, so the generated
+# TypeScript reads them alone.
+type ReplyRating = Literal["up", "down"]
+
+
+class HistoryComeback(BaseModel):
+    """What a Comeback came back for, and when Atlas looks at it next.
+
+    The Open item whose due Next check started its turn, by id and in its words, and its next
+    check (Unix seconds). `next_check_at` is null once the item is closed, paused or stopped, has
+    no check ahead, or a later Comeback of it shows in the chat, whose own next check it is then."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    item_id: str
+    item: str
+    next_check_at: float | None
+
+
+class HistoryMessage(BaseModel):
+    """One message as the rep sees it: what they wrote, or Atlas's whole reply to it.
+
+    A reply's `parts` are its words and tool steps in order, as they streamed, with the rep's
+    corrections where the run took them in; its `text` is its answer, the last words Atlas
+    wrote. `interrupted` marks a reply the rep stopped, which ends
+    where it was stopped. The rep's messages have no parts and are never interrupted.
+    `compacted`: compression summarized it (a reply, from its start), so the model no longer reads
+    it and the rep can't edit it; it stays here to read. `rating`: the rep's thumbs on a reply
+    (`reply.rate`), null when they gave none; a rep message never has one.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    role: MessageRole
+    text: str
+    # Unix seconds.
+    created_at: float
+    parts: list[HistoryPart]
+    interrupted: bool
+    compacted: bool
+    # The files the rep sent with it; a reply has none.
+    files: list[MessageFileView] = Field(default_factory=list[MessageFileView])
+    rating: ReplyRating | None = None
+    # A reply's tool calls it shows no step for (a chat's run, which talks through SendToUser), by
+    # id: where a Connect card or Secure Form one of them asked for sits.
+    call_ids: list[str] = Field(default_factory=list[str])
+    # A reply a Comeback started, with what it came back for: nobody asked for its turn, so it
+    # is never asked again. Null for any other message.
+    comeback: HistoryComeback | None = None
+    # The user's message: the one emoji Atlas reacted to it with (ReactToMessage), null for none.
+    reaction: str | None = None
+
+
+class NextLook(BaseModel):
+    """Where a chat says when Atlas next looks at an Open item, and when.
+
+    The Comeback's reply it shows under (`HistoryMessage.id`) and that time (Unix seconds)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reply_id: int
+    at: float
+
+
+class SessionHistoryResult(BaseModel):
+    """The session's conversation in order, compressed parts included, or the page asked for.
+
+    `next_looks` are the whole chat's, whichever page holds each reply: a window that keeps the
+    earlier pages it read moves them there when it reads the newest again."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    messages: list[HistoryMessage]
+    # The `before` that asks for the page ahead of this one; null when this one starts the session.
+    older: int | None = None
+    next_looks: list[NextLook] = Field(default_factory=list[NextLook])
+
+
+class SessionRenameParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    # At least one character that isn't whitespace.
+    title: str = Field(max_length=100, pattern=r"\S")
+
+
+class SessionRenameResult(BaseModel):
+    """The rep's title as stored: whitespace runs collapsed to one space, ends trimmed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str
+
+
+class ReplyRateParams(Keyed):
+    """The rep's thumbs on the reply to one of their messages; null takes them off.
+
+    `message_id` is the rep's message the reply answers: its id in session.history, or from
+    prompt.submit.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    message_id: int
+    rating: ReplyRating | None
+
+
+class ReplyRateResult(BaseModel):
+    """The reply's rating as stored."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rating: ReplyRating | None
+
+
+class SessionTitlePayload(BaseModel):
+    """The session's new title: the model's or the rep's own."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str
+
+
+class SessionSearchParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # The rep's words; nothing in them is read as search syntax.
+    query: str = Field(min_length=1, max_length=500)
+    limit: int = Field(default=50, ge=1, le=200)
+
+
+class SnippetPart(BaseModel):
+    """A run of the matching message's text; `match` when it is one of the searched words."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+    match: bool
+
+
+class SessionSearchHit(BaseModel):
+    """A chat session the search found, as the list shows it, with its best match's snippet."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    title: str
+    preview: str
+    # Unix seconds.
+    last_activity_at: float
+    # As the list says it: when Atlas last said something in it.
+    last_reply_at: float | None
+    snippet: list[SnippetPart]
+
+
+class SessionSearchResult(BaseModel):
+    """The chat sessions holding every word of the query, best match first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sessions: list[SessionSearchHit]
+
+
+class SessionDeleteParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+
+
+class SessionDeleteResult(BaseModel):
+    """The session and its messages are gone."""
+
+    model_config = ConfigDict(extra="forbid")

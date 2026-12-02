@@ -1,0 +1,26 @@
+{
+  "name": "dropbox-clean-up-dropbox-content",
+  "adaptation": "Grok Bot's Dropbox plugin skill clean-up-dropbox-content (plugin 53761261-dropbox), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Dropbox (dropbox/dropbox-ai-plugins)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "53761261-dropbox",
+      "skill": "clean-up-dropbox-content",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "53761261-dropbox/skills/clean-up-dropbox-content/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/dropbox/dropbox-ai-plugins/tree/4900430d6afa76fc2504e00e006895de424f3637/cursor/skills/clean-up-dropbox-content",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "43f8defb8d9014d3df240bbe280ef9da3dd7da9eede93a664fc8c550a4836b29"
+      }
+    }
+  ]
+}

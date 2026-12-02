@@ -1,0 +1,87 @@
+{
+  "name": "documents",
+  "adaptation": "Muse's documents skill and every captured GUIDE and reference file, in the same layout, copied as captured with only the edits CHANGES.md lists. The frontmatter description is the same section's skill.yaml description.",
+  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owners (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "muse",
+      "product": "Muse, workspace captured 2026-10-25",
+      "skill": "documents (/opt/muse/skills/documents/)",
+      "pr": "esoteria-hq/atlas-agent#144",
+      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/14a-skills-batch-A.txt",
+      "sections": [
+        "/opt/muse/skills/documents/SKILL.md",
+        "/opt/muse/skills/documents/document/GUIDE.md",
+        "/opt/muse/skills/documents/document/references/editing.md",
+        "/opt/muse/skills/documents/document/references/visual.md",
+        "/opt/muse/skills/documents/markdown/GUIDE.md",
+        "/opt/muse/skills/documents/pdf/GUIDE.md",
+        "/opt/muse/skills/documents/pdf/references/existing-pdfs.md",
+        "/opt/muse/skills/documents/pdf/references/visual.md",
+        "/opt/muse/skills/documents/pdf/references/workflow.md",
+        "/opt/muse/skills/documents/presentation/GUIDE.md",
+        "/opt/muse/skills/documents/presentation/references/authoring.md",
+        "/opt/muse/skills/documents/presentation/references/design-system.md",
+        "/opt/muse/skills/documents/presentation/references/editing.md",
+        "/opt/muse/skills/documents/presentation/references/image-directive.md",
+        "/opt/muse/skills/documents/presentation/references/theme.md",
+        "/opt/muse/skills/documents/presentation/references/visual.md",
+        "/opt/muse/skills/documents/presentation/references/workflow.md",
+        "/opt/muse/skills/documents/references/orchestration.md",
+        "/opt/muse/skills/documents/references/pipelines.md",
+        "/opt/muse/skills/documents/spreadsheet/GUIDE.md",
+        "/opt/muse/skills/documents/spreadsheet/references/formulas.md",
+        "/opt/muse/skills/documents/spreadsheet/references/visual.md"
+      ],
+      "blob": "e8f23913db598e28b396281ce2d833b108bb54a2",
+      "captured": "2026-10-25",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "document/GUIDE.md",
+        "document/references/editing.md",
+        "document/references/visual.md",
+        "markdown/GUIDE.md",
+        "pdf/GUIDE.md",
+        "pdf/references/existing-pdfs.md",
+        "pdf/references/visual.md",
+        "pdf/references/workflow.md",
+        "presentation/GUIDE.md",
+        "presentation/references/authoring.md",
+        "presentation/references/design-system.md",
+        "presentation/references/editing.md",
+        "presentation/references/image-directive.md",
+        "presentation/references/theme.md",
+        "presentation/references/visual.md",
+        "presentation/references/workflow.md",
+        "references/orchestration.md",
+        "references/pipelines.md",
+        "spreadsheet/GUIDE.md",
+        "spreadsheet/references/formulas.md",
+        "spreadsheet/references/visual.md"
+      ]
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "wtd",
+      "share_id": "Q3VCc_x0Y8lWd4m-rung2",
+      "creator": "Jenna Nanpei",
+      "skill": "Comms source of truth",
+      "category": "Marketing",
+      "appearances": [
+        "wtd"
+      ],
+      "path": ".scratch/template-skills/capture/templates/wtd.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b1c8636c5742f5c50d5e1c89d18dd6bb552b8b52aae5e16532b0f956d39b24a7"
+      },
+      "merged": true
+    }
+  ]
+}

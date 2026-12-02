@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Access check</title>
+<style>
+  body { margin: 0; }
+  /* Drawn so the pointer over it changes nothing: a pixel press checks the picture is unchanged. */
+  #hold { position: absolute; left: 40px; top: 40px; width: 160px; height: 60px;
+          background: #eef; border: 1px solid #446; }
+  #state { position: absolute; left: 40px; top: 140px; }
+</style></head>
+<body>
+<div id="px-captcha"><button id="hold">Press &amp; Hold</button></div>
+<p id="state">Press and hold the button to confirm you are human.</p>
+<script>
+// Clears only when the button is held for two seconds, as HUMAN's Press & Hold does.
+let pressed = 0;
+hold.addEventListener("mousedown", () => { pressed = performance.now(); });
+hold.addEventListener("mouseup", () => {
+  if (performance.now() - pressed >= 2000) {
+    document.getElementById("px-captcha").remove();
+    state.textContent = "Human confirmed: the price list is below.";
+  } else {
+    state.textContent = "Hold longer to confirm.";
+  }
+});
+</script>
+</body></html>

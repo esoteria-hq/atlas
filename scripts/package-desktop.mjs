@@ -1,0 +1,104 @@
+// Build a desktop release with its feed and commit identity sealed inside the signed package.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { desktopIdentity } from "./desktop-identity.mjs";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const desktop = join(root, "desktop");
+const require = createRequire(join(desktop, "package.json"));
+const { build, Platform, Arch } = require("electron-builder");
+const platform = process.platform;
+// One Mac app for Apple chip and Intel alike; Windows is x64.
+const arch = platform === "darwin" ? "universal" : process.arch;
+const smoke = process.argv.includes("--smoke");
+if (!((platform === "darwin" && ["arm64", "x64"].includes(process.arch)) || (platform === "win32" && arch === "x64"))) throw new Error("Build on a Mac or on Windows x64.");
+const version = JSON.parse(readFileSync(join(desktop, "package.json"), "utf8")).version;
+if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw new Error("Use a stable three-part desktop version.");
+const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+const commit = git("rev-parse", "HEAD");
+if (!smoke && git("status", "--porcelain", "--", "desktop", "scripts/package-desktop.mjs", "scripts/desktop-identity.mjs")) throw new Error("Commit desktop changes before building a release.");
+const base = process.env.ATLAS_DESKTOP_UPDATE_URL;
+if (!smoke && (!base || new URL(base).protocol !== "https:" || new URL(base).username || new URL(base).password || new URL(base).search || new URL(base).hash)) throw new Error("ATLAS_DESKTOP_UPDATE_URL must be an HTTPS feed base without credentials or query.");
+const required = !smoke ? (platform === "darwin" ? ["CSC_LINK", "CSC_KEY_PASSWORD", "APPLE_ID", "APPLE_APP_SPECIFIC_PASSWORD", "APPLE_TEAM_ID"] : ["CSC_LINK", "CSC_KEY_PASSWORD", "ATLAS_WINDOWS_PUBLISHER"]) : [];
+for (const name of required) if (!process.env[name]) throw new Error(`Missing release signing setting: ${name}`);
+if (platform === "darwin") execFileSync(join(desktop, "native/mac/build-universal.sh"), { stdio: ["ignore", "ignore", "inherit"] });
+else execFileSync("dotnet", ["publish", join(desktop, "native/windows"), "-c", "Release", "-r", "win-x64", "--self-contained", "true", "-p:PublishSingleFile=true", "-o", join(desktop, "native/windows/bin/publish")], { stdio: "inherit" });
+const helper = platform === "darwin" ? join(desktop, "native/mac/.build/universal/atlas-helper") : join(desktop, "native/windows/bin/publish/atlas-helper.exe");
+if (!existsSync(helper)) throw new Error("Build the release native helper first.");
+const output = join(desktop, "dist", `${platform}-${arch}`);
+if (existsSync(output) && readdirSync(output).length) throw new Error("Use a fresh desktop/dist directory for each release build.");
+const resources = join(desktop, "dist", "identity");
+mkdirSync(resources, { recursive: true });
+// What's new in this version, as the developer reviewed it (scripts/release_notes.py writes it):
+// a release refuses to build without it, or with notes the app would refuse, by the app's own
+// rules (desktop/scripts/check-release-notes.ts, which says how to write them). It goes in the
+// stamp, for this build's own Settings and first launch, and in the feed (releaseNotes), so an
+// older Atlas shows it before it restarts.
+if (!smoke) execFileSync("bun", ["scripts/check-release-notes.ts", "--release"], { cwd: desktop, stdio: "inherit" });
+const notesFile = join(desktop, "release-notes", `${version}.json`);
+const notes = existsSync(notesFile) ? JSON.parse(readFileSync(notesFile, "utf8")) : null;
+// builtAt: when this build was made, so it knows when it is past the most a build may age
+// (MAX_BUILD_AGE_DAYS in src/shared/client-version.ts).
+const stamp = { version, commit, platform, arch, signed: !smoke, builtAt: new Date().toISOString(), notes };
+writeFileSync(join(resources, "atlas-release.json"), JSON.stringify(stamp));
+const nsisIdentity = join(resources, "installer-identity.nsh");
+writeFileSync(nsisIdentity, `!macro customHeader
+VIAddVersionKey /LANG=1033 "Comments" "Atlas:${version}:${commit}"
+!macroend
+`);
+const config = {
+  ...desktopIdentity(!smoke),
+  // pdfjs-dist's optional Node canvas is native and one chip's only; the window draws PDFs itself.
+  // resources/: the menu bar's icon (main/tray.ts), without which its item draws empty.
+  directories: { output }, asar: true, files: ["out/**/*", "resources/**/*", "package.json", "!**/node_modules/@napi-rs/**"],
+  // coding-skills: Atlas's coding agent's coding skills, which a coding job on a Mac is given
+  // (src/main/coding-jobs/skills.ts), the cloud computer's own folder rather than a copy.
+  // install.sh: the installer a first launch runs to set Atlas up on this Mac
+  // (src/main/self-hosting/index.ts), this same commit's, so the app never fetches a script.
+  extraResources: [
+    ...["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"].map(name => ({ from: join(root, name), to: name })),
+    { from: join(desktop, "src/renderer/assets/fonts/PlusJakartaSans-OFL.txt"), to: "PlusJakartaSans-OFL.txt" },
+    { from: helper, to: platform === "darwin" ? "atlas-helper" : "atlas-helper.exe" }, { from: join(resources, "atlas-release.json"), to: "atlas-release.json" }, { from: join(root, "cloud_computer/coding_agent/skills"), to: "coding-skills" }, { from: join(root, "scripts/install.sh"), to: "install.sh" }],
+  forceCodeSigning: !smoke, releaseInfo: { releaseName: commit, ...(notes && { releaseNotes: JSON.stringify(notes) }) },
+  artifactName: `Atlas-${version}-${commit.slice(0, 12)}-${platform}-${arch}.\${ext}`,
+  publish: smoke ? null : { provider: "generic", url: `${base.replace(/\/$/, "")}/stable/${platform}/${arch}/` },
+  mac: {
+    target: smoke ? ["dir"] : ["dmg", "zip"], category: "public.app-category.productivity",
+    // The orb's logo frame on the ink tile, drawn by scripts/make-app-icon.mjs.
+    icon: "build/icon.icns",
+    // A smoke build is signed ad hoc ("-"): macOS ties a permission switch to a signature, so one
+    // not signed at all shows its switch on in System Settings and never gets the permission. No
+    // hardened runtime there: signed ad hoc, it refuses the app's own frameworks and won't open.
+    hardenedRuntime: !smoke, notarize: !smoke, identity: smoke ? "-" : undefined,
+    entitlements: "build/entitlements.mac.plist", entitlementsInherit: "build/entitlements.mac.plist",
+    binaries: ["Contents/Resources/atlas-helper"],
+    extendInfo: { NSMicrophoneUsageDescription: "Atlas uses the microphone for Dictate and Compose.", NSAudioCaptureUsageDescription: "Atlas captures meeting audio only after you choose to record.", NSAppleEventsUsageDescription: "Atlas uses Messages to send the texts and files you approve, Notes to read and add to your notes, and Mail to read your mail and save drafts.", NSContactsUsageDescription: "Atlas finds people in your Contacts when you ask, and names the people in your texts." },
+  },
+  // The DMG is signed here and notarized after the build (`notarizeDmg`); stapling changes its
+  // bytes, so it stays out of latest-mac.yml, which Macs never update from.
+  dmg: { sign: !smoke, writeUpdateInfo: false },
+  win: { target: smoke ? ["dir"] : ["nsis"], verifyUpdateCodeSignature: true, icon: "build/icon.png",
+    signtoolOptions: { publisherName: process.env.ATLAS_WINDOWS_PUBLISHER, signingHashAlgorithms: ["sha256"] },
+  },
+  nsis: { include: nsisIdentity, oneClick: true, perMachine: false, allowElevation: false, runAfterFinish: true, deleteAppDataOnUninstall: false },
+};
+await build({ projectDir: desktop, targets: (platform === "darwin" ? Platform.MAC : Platform.WINDOWS).createTarget(undefined, Arch[arch]), config, publish: "never" });
+const installer = platform === "darwin" && !smoke ? notarizeDmg(output) : undefined;
+writeFileSync(join(output, "release.json"), JSON.stringify(installer ? { ...stamp, installer } : stamp));
+console.log(`Built Atlas ${version} from ${commit} in ${output}`);
+
+// The DMG notarized by Apple and its ticket stapled in, so the downloaded file itself opens with no
+// "Apple cannot check it" warning, even offline; its name and digest for the publisher to check.
+function notarizeDmg(directory) {
+  const [name, ...others] = readdirSync(directory).filter((file) => file.endsWith(".dmg"));
+  if (!name || others.length) throw new Error("Expected exactly one DMG to notarize.");
+  const dmg = join(directory, name);
+  execFileSync("xcrun", ["notarytool", "submit", dmg, "--apple-id", process.env.APPLE_ID, "--password", process.env.APPLE_APP_SPECIFIC_PASSWORD, "--team-id", process.env.APPLE_TEAM_ID, "--wait"], { stdio: "inherit" });
+  execFileSync("xcrun", ["stapler", "staple", dmg], { stdio: "inherit" });
+  const bytes = readFileSync(dmg);
+  return { name, sha512: createHash("sha512").update(bytes).digest("base64"), size: bytes.length };
+}

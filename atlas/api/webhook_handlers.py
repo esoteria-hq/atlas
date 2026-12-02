@@ -1,0 +1,136 @@
+"""Authenticated rep setup returns a webhook secret once and exposes non-secret delivery history."""
+
+from __future__ import annotations
+
+import secrets
+import uuid
+from dataclasses import replace
+from typing import TYPE_CHECKING
+
+from atlas.api import event_choices
+from atlas.api.contracts.registry_webhooks import (
+    WEBHOOK_CREATE,
+    WEBHOOK_HISTORY,
+    WEBHOOK_LIST,
+    WEBHOOK_ROTATE,
+)
+from atlas.api.contracts.rpc import RpcErrorCode
+from atlas.api.contracts.webhooks import (
+    WebhookBindingView,
+    WebhookCreateParams,
+    WebhookField,
+    WebhookHistoryEntry,
+    WebhookHistoryResult,
+    WebhookListParams,
+    WebhookListResult,
+    WebhookParams,
+    WebhookSetupResult,
+)
+from atlas.api.method_answers import answered_by
+from atlas.api.rpc_errors import RpcError
+from atlas.integrations import custom_webhooks
+from atlas.store import routines
+from atlas.store.db import transaction
+
+if TYPE_CHECKING:
+    from atlas.api.ws import RpcConnection
+
+
+def setup_result(route: str, binding: custom_webhooks.Binding) -> WebhookSetupResult:
+    return WebhookSetupResult(route=route, path="/events/custom/" + route, secret=binding.secret)
+
+
+async def create(connection: RpcConnection, params: WebhookCreateParams) -> WebhookSetupResult:
+    routine = routines.find(connection.database, params.routine_id)
+    if routine is None or routine.deleted or routine.enabled:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS, "First save a disabled custom webhook workflow."
+        )
+    import json
+
+    if json.loads(routine.trigger_json).get("source") != "custom.webhook":
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Select custom.webhook for this workflow.")
+    if len({field.name for field in params.fields}) != len(params.fields):
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Select distinct webhook field names.")
+    if len(custom_webhooks.for_routine(routine.id)) >= 4:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS, "This workflow already has four callback bindings."
+        )
+    route = uuid.uuid4().hex
+    binding = custom_webhooks.Binding(
+        routine.id,
+        1,
+        secrets.token_urlsafe(32),
+        tuple(field.model_dump() for field in params.fields),
+    )
+    custom_webhooks.save(route, binding)
+    return setup_result(route, binding)
+
+
+async def rotate(connection: RpcConnection, params: WebhookParams) -> WebhookSetupResult:
+    binding = custom_webhooks.load(params.route)
+    if binding is None:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "That webhook was removed.")
+    binding = replace(binding, generation=binding.generation + 1, secret=secrets.token_urlsafe(32))
+    custom_webhooks.save(params.route, binding)
+    with transaction(connection.database):
+        connection.database.execute(
+            "UPDATE routines SET enabled=0,revision=revision+1 WHERE id=? AND deleted=0",
+            (binding.routine_id,),
+        )
+        event_choices.fence(
+            connection.agent,
+            connection.database,
+            binding.routine_id,
+            connection.accounts.clock().timestamp(),
+        )
+    return setup_result(params.route, binding)
+
+
+async def history(connection: RpcConnection, params: WebhookParams) -> WebhookHistoryResult:
+    binding = custom_webhooks.load(params.route)
+    if binding is None:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "That webhook was removed.")
+    rows = connection.database.execute(
+        "SELECT delivery_id,received_at,generation FROM "
+        "custom_webhook_receipts WHERE route=? ORDER BY received_at DESC,delivery_id LIMIT 20",
+        (params.route,),
+    ).fetchall()
+    return WebhookHistoryResult(
+        verified=any(row[2] == binding.generation for row in rows),
+        generation=binding.generation,
+        deliveries=[
+            WebhookHistoryEntry(delivery_id=row[0], received_at=row[1], generation=row[2])
+            for row in rows
+        ],
+    )
+
+
+async def listing(connection: RpcConnection, params: WebhookListParams) -> WebhookListResult:
+    result: list[WebhookBindingView] = []
+    for route, binding in custom_webhooks.for_routine(params.routine_id):
+        verified = (
+            connection.database.execute(
+                "SELECT 1 FROM custom_webhook_receipts WHERE route=? AND generation=? LIMIT 1",
+                (route, binding.generation),
+            ).fetchone()
+            is not None
+        )
+        result.append(
+            WebhookBindingView(
+                route=route,
+                path="/events/custom/" + route,
+                fields=[WebhookField.model_validate(field) for field in binding.fields],
+                verified=verified,
+                generation=binding.generation,
+            )
+        )
+    return WebhookListResult(webhooks=result)
+
+
+WEBHOOK_ANSWERS = (
+    answered_by(WEBHOOK_LIST, listing),
+    answered_by(WEBHOOK_CREATE, create),
+    answered_by(WEBHOOK_ROTATE, rotate),
+    answered_by(WEBHOOK_HISTORY, history),
+)

@@ -1,0 +1,40 @@
+{
+  "name": "figma-generate-diagram",
+  "adaptation": "Grok Bot's Figma plugin skill figma-generate-diagram (plugin 657-figma), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Figma (figma/mcp-server-guide)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "657-figma",
+      "skill": "figma-generate-diagram",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "657-figma/skills/figma-generate-diagram/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/figma/mcp-server-guide/tree/f0493295acf5f7cbdebcbcc483c06de814420cb1/skills-figquery/figma-generate-diagram",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/architecture.md",
+        "references/erd.md",
+        "references/flowchart.md",
+        "references/gantt.md",
+        "references/sequence.md",
+        "references/state.md",
+        "references/workflow.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7297638dbf2130d1b37bfd85df65d290a4dd0b11a11b54abafcf7d07565922b5",
+        "references/architecture.md": "a7c26be020e5736a6df3c069b01b54f11b647f486d6acce063ed0d133a25a7b5",
+        "references/erd.md": "a71270515061f0dfe7b4a934422796706d472feaead68bc010fcbfe2ad42cecf",
+        "references/flowchart.md": "88f2e7f98ffcc98cf8312066ad52195f865670390cbea01522002879d763cdac",
+        "references/gantt.md": "2dc379c99eaa1bf72310be28505aab75f587c5f614bdfa43e0427c2cc97f2a0f",
+        "references/sequence.md": "23d7d67a4ea4e19dc843ae80aa5920b1f6174cbcfb137f4b18eda401c8df6dd6",
+        "references/state.md": "8b66ae6d74eb71df77e69ab55f184253d4311d7cfc0a85bc3dc81b65b1eda31b",
+        "references/workflow.md": "bb252be5139791acd425e08f3300415153b2f738ae2ce77447dbab9137924741"
+      }
+    }
+  ]
+}

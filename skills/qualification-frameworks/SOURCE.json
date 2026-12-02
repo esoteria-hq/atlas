@@ -1,0 +1,28 @@
+{
+  "name": "qualification-frameworks",
+  "adaptation": "Grok Bot's marketplace template Deal Inspector (deal-qualification), skill 'qualification-frameworks', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Jon Grigull, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "deal-qualification",
+      "share_id": "vZfC76-4UC1XU7qC4m726",
+      "creator": "Jon Grigull",
+      "skill": "qualification-frameworks",
+      "category": "Sales",
+      "appearances": [
+        "deal-qualification"
+      ],
+      "path": ".scratch/template-skills/capture/templates/deal-qualification.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f42816022c82c79992613371515fc5d8be60f2034a008fb3d9f1ecdabf78a0b4"
+      }
+    }
+  ]
+}

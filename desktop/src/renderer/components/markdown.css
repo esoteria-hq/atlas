@@ -1,0 +1,130 @@
+/* Markdown Atlas wrote (a finished answer, a document), in old Atlas's answer face (old Atlas
+   apps/desktop/src/renderer/styles/paper/app-session.css `.ca-a`). An answer's headings are one
+   size, a previewed document's keep theirs; blockquotes are plain. And a code file's numbered
+   lines. ASCII-only comments. */
+@layer components {
+  .markdown {
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+    /* Words to read and copy: the I-beam, though the window's chrome keeps the arrow. */
+    cursor: text;
+  }
+  .markdown :is(p, ul, ol, blockquote, pre, .markdown-table) {
+    margin: 0 0 10px;
+  }
+  .markdown :is(ul, ol) {
+    padding-left: 22px;
+  }
+  .markdown ul {
+    list-style: disc;
+  }
+  .markdown ol {
+    list-style: decimal;
+  }
+  .markdown li::marker {
+    color: var(--color-ink-3);
+  }
+  .markdown li + li {
+    margin-top: 4px;
+  }
+  .markdown :is(h1, h2, h3, h4, h5, h6) {
+    margin: 16px 0 6px;
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  .markdown code {
+    font-size: 0.8125rem;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--color-paper-3);
+  }
+  .markdown pre {
+    padding: 12px 14px;
+    border-radius: var(--radius-paper);
+    background: var(--color-paper-2);
+    box-shadow: inset 0 0 0 1px var(--color-hair-2);
+    overflow: auto;
+  }
+  /* Inside Atlas's grey message box, inline code keeps a chip of its own. */
+  [data-message="atlas"] .markdown code {
+    background: var(--color-paper-2);
+  }
+  .markdown pre code {
+    padding: 0;
+    background: none;
+  }
+  .markdown a {
+    color: var(--color-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--color-ink-4);
+  }
+  .markdown-table {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .markdown table {
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+  }
+  .markdown :is(th, td) {
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--color-hair-2);
+    text-align: left;
+  }
+  .markdown th {
+    color: var(--color-ink-3);
+    font-weight: 500;
+  }
+
+  /* A document (a file Atlas wrote, shown in a preview): its own heading sizes and a reading
+     measure, as Hermes's preview sets them. */
+  .markdown-document {
+    max-width: 68ch;
+    line-height: 1.7;
+  }
+  .markdown-document :is(p, ul, ol, blockquote, pre, .markdown-table) {
+    margin-bottom: 14px;
+  }
+  .markdown-document h1 {
+    font-size: 1.875rem;
+    line-height: 1.2;
+    font-weight: 500;
+    margin: 0 0 16px;
+  }
+  .markdown-document h2 {
+    font-size: 1.5rem;
+    line-height: 1.25;
+    font-weight: 500;
+    margin: 24px 0 12px;
+  }
+  .markdown-document h3 {
+    font-size: 1.25rem;
+    line-height: 1.3;
+    font-weight: 500;
+    margin: 20px 0 10px;
+  }
+  /* The edges last: they outrank every margin above, so an answer ends at its last line. */
+  .markdown > :first-child {
+    margin-top: 0;
+  }
+  .markdown > :last-child {
+    margin-bottom: 0;
+  }
+  .code-lines {
+    counter-reset: line;
+    list-style: none;
+  }
+  .code-lines > li::before {
+    counter-increment: line;
+    content: counter(line);
+    display: inline-block;
+    width: 3.25rem;
+    padding-right: 1rem;
+    text-align: right;
+    color: var(--color-ink-4);
+    user-select: none;
+  }
+}

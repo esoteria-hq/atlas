@@ -1,0 +1,45 @@
+// The git hooks, run by hk (scripts/install-hk.mjs installs the pinned one; .githooks/* call it).
+// pre-commit formats the staged files, stages what it changed, and lints them; unstaged work is set
+// aside under hk's own refs (refs/hk/stash), never on the stash stack every worktree shares.
+// pre-push runs what CI's pull request run would check of the branch's change, the part that fits
+// a push (scripts/check changed, which the Stop hook runs too).
+amends "package://github.com/jdx/hk/releases/download/v2.13.0/hk@2.13.0#/Config.pkl"
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stage = true
+    stash = "git"
+    steps {
+      ["python format"] {
+        glob = List("**/*.py")
+        check = "uv run --quiet ruff format --check --force-exclude {{files}}"
+        fix = "uv run --quiet ruff format --force-exclude {{files}}"
+      }
+      ["python lint"] {
+        glob = List("**/*.py")
+        depends = "python format"
+        check = "uv run --quiet ruff check --force-exclude {{files}}"
+      }
+      ["desktop format"] {
+        dir = "desktop"
+        glob = List("**/*")
+        check = "bun fmt --check --ignore-unknown {{files}}"
+        fix = "bun fmt --ignore-unknown {{files}}"
+      }
+      ["desktop lint"] {
+        dir = "desktop"
+        glob = List("**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.cjs")
+        depends = "desktop format"
+        check = "bun lint --no-script --no-warn-ignored --report-unused-disable-directives-severity=error {{files}}"
+      }
+    }
+  }
+  ["pre-push"] {
+    steps {
+      ["the change's checks"] {
+        check = "scripts/check changed"
+      }
+    }
+  }
+}

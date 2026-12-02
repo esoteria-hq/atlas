@@ -1,0 +1,5 @@
+# Atlas-run campaigns follow the rep's words, not fixed sending rules
+
+A Stackless campaign has no fixed sending limits, verification rule or bounce pause in code or in Atlas's instructions. How many people, how many emails a day, how many mailboxes, whether addresses are checked and when to stop are the rep's to say; where the rep says nothing, Atlas uses its own judgment and shows what it chose on the quote, where the rep can change it before paying. The rep found that fixed defaults made old Atlas rigid, arguing with a rep's ask instead of doing it.
+
+Two things stay in code because neither is a judgment call. The money check: no paid work starts without an accepted quote within the Atlas balance, and nothing is charged past its maximum. And the sending footer: every Stackless campaign email ends with the rep's business postal address and a "reply stop" line, added at send time, and a person who opts out is never emailed again for that rep. US law (CAN-SPAM) requires both, with penalties per email, and the FTC holds the company that sends the email responsible alongside the one promoted, which for Atlas mailboxes is Esoteria.

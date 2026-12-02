@@ -1,0 +1,33 @@
+{
+  "name": "dataverse-dv-query",
+  "adaptation": "Grok Bot's Dataverse plugin skill dv-query (plugin 26156871-dataverse), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "MIT, as the capture records for this plugin (26156871-dataverse/licenses/0-LICENSE in plugin-skills-part1.zip). The text belongs to its owners (Microsoft Corporation (microsoft/Dataverse-skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "26156871-dataverse",
+      "skill": "dv-query",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "26156871-dataverse/skills/dv-query/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/microsoft/Dataverse-skills/tree/1175021761a2f135ea7505208f074ed0fae45255/.github/plugins/dataverse/skills/dv-query",
+      "captured": "2026-10-27",
+      "licence": "MIT",
+      "licence_from": "26156871-dataverse/licenses/0-LICENSE in plugin-skills-part1.zip",
+      "files": [
+        "SKILL.md",
+        "references/jupyter-setup.md",
+        "references/querybuilder.md",
+        "references/web-api-advanced.md"
+      ],
+      "sha256": {
+        "SKILL.md": "692bdf61bbd6e0e01920af4dab13d5e27c7de71871bc40eb36c20a62024c34b2",
+        "references/jupyter-setup.md": "8c3586fb0c10fcd299a38bd2b71d1edba20acdac4f67565cf1f336f9a8ce6520",
+        "references/querybuilder.md": "9e988791ef71ae292ebc75f8b5ec062b413a3bd1175aa95a4430e41c85ce3b50",
+        "references/web-api-advanced.md": "27b0333e1bbd535dd82b5b37cc54bb3e0fe92eb7debce3912f6e7ebe13afa421"
+      }
+    }
+  ]
+}

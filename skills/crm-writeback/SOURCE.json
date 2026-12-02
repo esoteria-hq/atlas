@@ -1,0 +1,28 @@
+{
+  "name": "crm-writeback",
+  "adaptation": "Grok Bot's marketplace template Deal Inspector (deal-qualification), skill 'crm-writeback', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Jon Grigull, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "deal-qualification",
+      "share_id": "vZfC76-4UC1XU7qC4m726",
+      "creator": "Jon Grigull",
+      "skill": "crm-writeback",
+      "category": "Sales",
+      "appearances": [
+        "deal-qualification"
+      ],
+      "path": ".scratch/template-skills/capture/templates/deal-qualification.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4ea620ac59a4f481e05477ca3fac31d3ef169addab6225534c377e5879646354"
+      }
+    }
+  ]
+}

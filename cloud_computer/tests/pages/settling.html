@@ -1,0 +1,13 @@
+<!doctype html><title>Settling</title>
+<button onclick="fetch('/answer-after?ms=300').then(() => { document.querySelector('#saved').textContent = 'Saved to the CRM'; })">Save slowly</button>
+<button onclick="requestAnimationFrame(() => { document.querySelector('#saved').textContent = 'Shown next frame'; })">Show next frame</button>
+<button>Does nothing</button>
+<button onclick="frames[0].document.querySelector('p').textContent = 'Frame updated'">Update the frame</button>
+<button onclick="document.querySelector('#globals').textContent = 'New globals: ' + (Object.getOwnPropertyNames(window).filter((name) => !before.has(name)).join(',') || 'none')">Count globals</button>
+<button onclick="fetch('/never-loads')">Start a long poll</button>
+<a href="next.html">Next page</a>
+<label>Note <input id="note"></label>
+<p id="saved">Not saved</p>
+<p id="globals"></p>
+<iframe title="Notes frame" srcdoc="<p>Frame waiting</p>"></iframe>
+<script>const before = new Set(Object.getOwnPropertyNames(window));</script>

@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Local file export compatibility</title>
+<button id="export">Export leads CSV</button>
+<p id="storage"></p>
+<script>
+const bytes = 'name\nPriya\n';
+document.querySelector('#storage').textContent =
+  navigator.storage && typeof navigator.storage.getDirectory === 'function'
+    ? 'Origin-private storage available' : 'Origin-private storage unavailable';
+document.querySelector('#export').onclick = async () => {
+  const blob = new Blob([bytes], {type: 'text/csv'});
+  if ('showSaveFilePicker' in window) {
+    const handle = await window.showSaveFilePicker({suggestedName: 'leads.csv'});
+    const writer = await handle.createWritable();
+    await writer.write(blob);
+    await writer.close();
+  } else {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'leads.csv';
+    link.click();
+  }
+};
+</script>

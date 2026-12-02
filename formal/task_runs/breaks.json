@@ -1,0 +1,46 @@
+[
+  {
+    "name": "tasks.finish moves from every declared source",
+    "code": "tasks.finish without its `froms` filter (unfinished states and a stopped run's own end): take-up's `await reconcile` returns after the user's Stop, and finish(claimed, \"waiting\") brings the stopped work back waiting",
+    "edits": [
+      [
+        "FinishFroms(to) == {s \\in Sources(to) : s \\in Unfinished \\/ (s = to /\\ to = \"stopped\")}",
+        "FinishFroms(to) == Sources(to)"
+      ]
+    ],
+    "fails": "StopStaysStopped"
+  },
+  {
+    "name": "start-up recovery's fail ignores where the work stands",
+    "code": "tasks.fail as an unfenced `UPDATE tasks SET status='failed' WHERE id=?` (before TASKS.move): a reconcile that raises after the user's Stop turns the Stop into a failure Try again brings back",
+    "edits": [
+      [
+        "    /\\ IF status \\in Sources(\"failed\")\n       THEN /\\ status' = \"failed\"",
+        "    /\\ IF TRUE\n       THEN /\\ status' = \"failed\""
+      ]
+    ],
+    "fails": "StopStaysStopped"
+  },
+  {
+    "name": "the next engine leaves the last one's runs going",
+    "code": "app._profile_database without `run_record.settle_interrupted`: a run the killed engine left has no ending for good",
+    "edits": [
+      [
+        "    /\\ ending' = [r \\in Runs |-> IF ending[r] = \"going\" THEN \"cancelled\" ELSE ending[r]]",
+        "    /\\ UNCHANGED ending"
+      ]
+    ],
+    "fails": "NothingOwnsIdleWork"
+  },
+  {
+    "name": "an allowance's pause leaves the run owning the waiting work",
+    "code": "task_suspension.suspend_family writing `status='waiting'` without `owner=NULL,epoch=epoch+1`: the run that met the budget still holds the work it paused",
+    "edits": [
+      [
+        "            /\\ owner' = NoEngine\n            /\\ epoch' = epoch + 1\n            /\\ leaseLive' = FALSE\n    /\\ UNCHANGED <<stopReq, uncertain, card",
+        "            /\\ UNCHANGED <<owner, epoch>>\n            /\\ leaseLive' = FALSE\n    /\\ UNCHANGED <<stopReq, uncertain, card"
+      ]
+    ],
+    "fails": "NothingOwnsIdleWork"
+  }
+]

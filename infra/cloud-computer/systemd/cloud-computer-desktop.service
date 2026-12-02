@@ -1,0 +1,17 @@
+[Unit]
+Description=The cloud computer's window manager, on its screen
+Requires=cloud-computer-screen.service
+After=cloud-computer-screen.service
+
+[Service]
+User=cc-browser
+Group=cc-browser
+Environment=DISPLAY=:1 XAUTHORITY=/run/cloud-computer-screen/Xauthority HOME=/var/lib/cc-browser
+ExecStartPre=/bin/sh -c 'for _ in $(seq 50); do [ -S /run/cloud-computer-screen/screen.sock ] && exit 0; sleep 0.2; done; exit 1'
+ExecStart=/usr/bin/openbox
+# The shared screen shows the wallpaper; its desktop has no dock (only task displays do).
+ExecStartPost=-/usr/bin/display -window root /opt/cloud-computer/infra/desktop/wallpaper.png
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,520 @@
+== a verify run
+account.billing(0 arguments): invoke atlas:account-billing [] -> "answer on atlas:account-billing"
+account.billing(3 arguments): invoke atlas:account-billing [] -> "answer on atlas:account-billing"
+account.cancelPlan(0 arguments): invoke atlas:account-cancel-plan [null] -> "answer on atlas:account-cancel-plan"
+account.cancelPlan(3 arguments): invoke atlas:account-cancel-plan ["a"] -> "answer on atlas:account-cancel-plan"
+account.emailInvite(0 arguments): invoke atlas:account-email-invite [] -> "answer on atlas:account-email-invite"
+account.emailInvite(3 arguments): invoke atlas:account-email-invite [] -> "answer on atlas:account-email-invite"
+account.get(0 arguments): invoke atlas:account [] -> "answer on atlas:account"
+account.get(3 arguments): invoke atlas:account [] -> "answer on atlas:account"
+account.invite(0 arguments): invoke atlas:account-invite [] -> "answer on atlas:account-invite"
+account.invite(3 arguments): invoke atlas:account-invite [] -> "answer on atlas:account-invite"
+account.keepPlan(0 arguments): invoke atlas:account-keep-plan [] -> "answer on atlas:account-keep-plan"
+account.keepPlan(3 arguments): invoke atlas:account-keep-plan [] -> "answer on atlas:account-keep-plan"
+account.openBilling(0 arguments): invoke atlas:account-open-billing [null] -> "answer on atlas:account-open-billing"
+account.openBilling(3 arguments): invoke atlas:account-open-billing ["a"] -> "answer on atlas:account-open-billing"
+account.openPlan(0 arguments): invoke atlas:account-open-plan [null] -> "answer on atlas:account-open-plan"
+account.openPlan(3 arguments): invoke atlas:account-open-plan ["a"] -> "answer on atlas:account-open-plan"
+account.plan(0 arguments): invoke atlas:account-plan [] -> "answer on atlas:account-plan"
+account.plan(3 arguments): invoke atlas:account-plan [] -> "answer on atlas:account-plan"
+account.signOut(0 arguments): invoke atlas:account-sign-out [null] -> "answer on atlas:account-sign-out"
+account.signOut(3 arguments): invoke atlas:account-sign-out ["a"] -> "answer on atlas:account-sign-out"
+account.startPlan(0 arguments): invoke atlas:account-start-plan [] -> "answer on atlas:account-start-plan"
+account.startPlan(3 arguments): invoke atlas:account-start-plan [] -> "answer on atlas:account-start-plan"
+alerts.deviceId(0 arguments): invoke atlas:alert-device [] -> "answer on atlas:alert-device"
+alerts.deviceId(3 arguments): invoke atlas:alert-device [] -> "answer on atlas:alert-device"
+alerts.onNeedsAct(listener): on atlas:needs-act; main telling it: nothing, heard [["told on atlas:needs-act"]]; unsubscribing: off atlas:needs-act
+alerts.onOpen(listener): on atlas:task-open; main telling it: nothing, heard [["told on atlas:task-open"]]; unsubscribing: off atlas:task-open
+alerts.publishNeeds(0 arguments): send atlas:needs [null] -> undefined
+alerts.publishNeeds(3 arguments): send atlas:needs ["a"] -> undefined
+alerts.show(0 arguments): invoke atlas:task-alert [null] -> "answer on atlas:task-alert"
+alerts.show(3 arguments): invoke atlas:task-alert ["a"] -> "answer on atlas:task-alert"
+as it loads: expose atlas
+as it loads: on atlas:keys-changed
+as it loads: on atlas:update-prepare
+as it loads: sendSync atlas:developer []
+as it loads: sendSync atlas:verify-run []
+audio.choose(0 arguments): invoke atlas:audio-choose [null] -> "answer on atlas:audio-choose"
+audio.choose(3 arguments): invoke atlas:audio-choose ["a"] -> "answer on atlas:audio-choose"
+audio.inputs(0 arguments): invoke atlas:audio-inputs [] -> "answer on atlas:audio-inputs"
+audio.inputs(3 arguments): invoke atlas:audio-inputs [] -> "answer on atlas:audio-inputs"
+audio.read(0 arguments): invoke atlas:audio-read [] -> "answer on atlas:audio-read"
+audio.read(3 arguments): invoke atlas:audio-read [] -> "answer on atlas:audio-read"
+audio.setSounds(0 arguments): invoke atlas:audio-set-sounds [null] -> "answer on atlas:audio-set-sounds"
+audio.setSounds(3 arguments): invoke atlas:audio-set-sounds ["a"] -> "answer on atlas:audio-set-sounds"
+audio.sounds(0 arguments): invoke atlas:audio-sounds [] -> "answer on atlas:audio-sounds"
+audio.sounds(3 arguments): invoke atlas:audio-sounds [] -> "answer on atlas:audio-sounds"
+canvases.savePdf(0 arguments): invoke atlas:canvas-save-pdf [null] -> "answer on atlas:canvas-save-pdf"
+canvases.savePdf(3 arguments): invoke atlas:canvas-save-pdf ["a"] -> "answer on atlas:canvas-save-pdf"
+canvases.serve(0 arguments): invoke atlas:canvas-serve [null] -> "answer on atlas:canvas-serve"
+canvases.serve(3 arguments): invoke atlas:canvas-serve ["a"] -> "answer on atlas:canvas-serve"
+capsule.act(0 arguments): send capsule:action [null] -> undefined
+capsule.act(3 arguments): send capsule:action ["a"] -> undefined
+capsule.onCue(listener): on capsule:cue; main telling it: nothing, heard [["told on capsule:cue"]]; unsubscribing: off capsule:cue
+capsule.onMic(listener): on capsule:mic-command; main telling it: nothing, heard [["told on capsule:mic-command"]]; unsubscribing: off capsule:mic-command
+capsule.onSounds(listener): on capsule:sounds; main telling it: nothing, heard [["told on capsule:sounds"]]; unsubscribing: off capsule:sounds
+capsule.onView(listener): on capsule:view; main telling it: nothing, heard [["told on capsule:view"]]; unsubscribing: off capsule:view
+capsule.sendMic(0 arguments): send capsule:mic-event [null] -> undefined
+capsule.sendMic(3 arguments): send capsule:mic-event ["a"] -> undefined
+capsuleRecordings.read(0 arguments): invoke atlas:capsule-recordings [] -> "answer on atlas:capsule-recordings"
+capsuleRecordings.read(3 arguments): invoke atlas:capsule-recordings [] -> "answer on atlas:capsule-recordings"
+capsuleRecordings.set(0 arguments): invoke atlas:capsule-recordings-set [null] -> "answer on atlas:capsule-recordings-set"
+capsuleRecordings.set(3 arguments): invoke atlas:capsule-recordings-set ["a"] -> "answer on atlas:capsule-recordings-set"
+clipboard.readText(0 arguments): invoke atlas:clipboard-text [] -> "answer on atlas:clipboard-text"
+clipboard.readText(3 arguments): invoke atlas:clipboard-text [] -> "answer on atlas:clipboard-text"
+clipboard.writeText(0 arguments): invoke atlas:clipboard-write-text [null] -> false
+clipboard.writeText(3 arguments): invoke atlas:clipboard-write-text ["a"] -> false
+compose.onCapsuleHolds(listener): on compose:capsule-holds; main telling it: nothing, heard [["told on compose:capsule-holds"]]; unsubscribing: off compose:capsule-holds
+compose.onHeard(listener): on compose:heard; on compose:drop; main telling it: send compose:taken ["w1"]; send compose:outcome ["w1",{"kind":"done"}], heard [[{"words":"draft it","confirmed":false}]]; unsubscribing: off compose:heard; off compose:drop
+compose.onPressing(listener): on compose:pressing; main telling it: nothing, heard [["told on compose:pressing"]]; unsubscribing: off compose:pressing
+compose.takesKey(0 arguments): send compose:takes-key [null] -> undefined
+compose.takesKey(3 arguments): send compose:takes-key ["a"] -> undefined
+connection(0 arguments): invoke atlas:connection [] -> "answer on atlas:connection"
+connection(3 arguments): invoke atlas:connection [] -> "answer on atlas:connection"
+developer is true
+dock.setBadge(0 arguments): send dock:badge [null] -> undefined
+dock.setBadge(3 arguments): send dock:badge ["a"] -> undefined
+drafts.read(0 arguments): sendSync atlas:drafts-read [] -> {"drafts":{"a":{"text":"t","files":[]}},"error":null}
+drafts.read(3 arguments): sendSync atlas:drafts-read [] -> {"drafts":{"a":{"text":"t","files":[]}},"error":null}
+drafts.setFiles(0 arguments): invoke atlas:drafts-files [null,null] -> "answer on atlas:drafts-files"
+drafts.setFiles(3 arguments): invoke atlas:drafts-files ["a","b"] -> "answer on atlas:drafts-files"
+drafts.setText(0 arguments): invoke atlas:drafts-text [null,null] -> "answer on atlas:drafts-text"
+drafts.setText(3 arguments): invoke atlas:drafts-text ["a","b"] -> "answer on atlas:drafts-text"
+files.saveToDownloads(0 arguments): invoke atlas:save-download [null,null] -> "answer on atlas:save-download"
+files.saveToDownloads(3 arguments): invoke atlas:save-download ["a","b"] -> "answer on atlas:save-download"
+grants.ask(0 arguments): invoke atlas:grant-ask [null] -> "answer on atlas:grant-ask"
+grants.ask(3 arguments): invoke atlas:grant-ask ["a"] -> "answer on atlas:grant-ask"
+grants.letLostGo(0 arguments): invoke atlas:grants-lost-let-go [] -> "answer on atlas:grants-lost-let-go"
+grants.letLostGo(3 arguments): invoke atlas:grants-lost-let-go [] -> "answer on atlas:grants-lost-let-go"
+grants.lost(0 arguments): invoke atlas:grants-lost [] -> "answer on atlas:grants-lost"
+grants.lost(3 arguments): invoke atlas:grants-lost [] -> "answer on atlas:grants-lost"
+grants.onLost(listener): on atlas:grants-lost; main telling it: nothing, heard [["told on atlas:grants-lost"]]; unsubscribing: off atlas:grants-lost
+grants.openSettings(0 arguments): invoke atlas:grant-settings [null] -> "answer on atlas:grant-settings"
+grants.openSettings(3 arguments): invoke atlas:grant-settings ["a"] -> "answer on atlas:grant-settings"
+grants.read(0 arguments): invoke atlas:grants [null] -> "answer on atlas:grants"
+grants.read(3 arguments): invoke atlas:grants ["a"] -> "answer on atlas:grants"
+grants.reopen(0 arguments): invoke atlas:reopen [] -> "answer on atlas:reopen"
+grants.reopen(3 arguments): invoke atlas:reopen [] -> "answer on atlas:reopen"
+keys.capture(0 arguments): send atlas:keys-capture [null] -> undefined
+keys.capture(3 arguments): send atlas:keys-capture ["a"] -> undefined
+keys.choose(0 arguments):  -> throws TypeError with its message
+keys.choose(3 arguments): invoke atlas:keys-choose [{"dictate":{"code":"Fn","keycode":63,"modifiers":[]},"compose":{"code":"KeyK","keycode":40,"modifiers":["option","command"]},"dictate_mode":"hold","compose_mode":"hold"}] -> "answer on atlas:keys-choose"
+keys.fixGlobeKey(0 arguments): invoke atlas:keys-fix-globe [] -> "answer on atlas:keys-fix-globe"
+keys.fixGlobeKey(3 arguments): invoke atlas:keys-fix-globe [] -> "answer on atlas:keys-fix-globe"
+keys.health(0 arguments): invoke atlas:keys-health [] -> "answer on atlas:keys-health"
+keys.health(3 arguments): invoke atlas:keys-health [] -> "answer on atlas:keys-health"
+keys.now(0 arguments):  -> {"dictate":"fn","compose":{"code":"Space","keycode":49,"modifiers":["option"]},"dictateMode":"hold","composeMode":"hold"}
+keys.now(3 arguments):  -> {"dictate":"fn","compose":{"code":"Space","keycode":49,"modifiers":["option"]},"dictateMode":"hold","composeMode":"hold"}
+keys.onChange(listener): on atlas:keys-changed; main telling it: nothing, heard [[{"dictate":"fn","compose":{"code":"Space","keycode":49,"modifiers":["option"]},"dictateMode":"hold","composeMode":"hold"}]]; unsubscribing: off atlas:keys-changed
+keys.onHealth(listener): on atlas:keys-health-changed; main telling it: nothing, heard [["told on atlas:keys-health-changed"]]; unsubscribing: off atlas:keys-health-changed
+keys.retry(0 arguments): invoke atlas:keys-retry [] -> "answer on atlas:keys-retry"
+keys.retry(3 arguments): invoke atlas:keys-retry [] -> "answer on atlas:keys-retry"
+links.open(0 arguments): send atlas:open-link [null] -> undefined
+links.open(3 arguments): send atlas:open-link ["a"] -> undefined
+links.openDriveFile(0 arguments): send atlas:open-drive-file [null] -> undefined
+links.openDriveFile(3 arguments): send atlas:open-drive-file ["a"] -> undefined
+logs.onSent(listener): on logs:sent; main telling it: nothing, heard [["told on logs:sent"]]; unsubscribing: off logs:sent
+mac.file(0 arguments): invoke atlas:mac-file [null] -> "answer on atlas:mac-file"
+mac.file(3 arguments): invoke atlas:mac-file ["a"] -> "answer on atlas:mac-file"
+mac.glances(0 arguments): invoke atlas:mac-glances [] -> "answer on atlas:mac-glances"
+mac.glances(3 arguments): invoke atlas:mac-glances [] -> "answer on atlas:mac-glances"
+mac.holdGlances(0 arguments): invoke atlas:mac-glances-hold [] -> "answer on atlas:mac-glances-hold"
+mac.holdGlances(3 arguments): invoke atlas:mac-glances-hold [] -> "answer on atlas:mac-glances-hold"
+mac.openFile(0 arguments): invoke atlas:mac-open-file [null,null] -> "answer on atlas:mac-open-file"
+mac.openFile(3 arguments): invoke atlas:mac-open-file ["a","b"] -> "answer on atlas:mac-open-file"
+mac.openSettings(0 arguments): invoke atlas:mac-settings [null] -> "answer on atlas:mac-settings"
+mac.openSettings(3 arguments): invoke atlas:mac-settings ["a"] -> "answer on atlas:mac-settings"
+mac.read(0 arguments): invoke atlas:mac-connectors [] -> "answer on atlas:mac-connectors"
+mac.read(3 arguments): invoke atlas:mac-connectors [] -> "answer on atlas:mac-connectors"
+mac.readFile(0 arguments): invoke atlas:mac-read-file [null] -> "answer on atlas:mac-read-file"
+mac.readFile(3 arguments): invoke atlas:mac-read-file ["a"] -> "answer on atlas:mac-read-file"
+mac.readQuietly(0 arguments): invoke atlas:mac-connectors-quietly [] -> "answer on atlas:mac-connectors-quietly"
+mac.readQuietly(3 arguments): invoke atlas:mac-connectors-quietly [] -> "answer on atlas:mac-connectors-quietly"
+mac.releaseGlances(0 arguments): invoke atlas:mac-glances-release [] -> "answer on atlas:mac-glances-release"
+mac.releaseGlances(3 arguments): invoke atlas:mac-glances-release [] -> "answer on atlas:mac-glances-release"
+mac.reopen(0 arguments): invoke atlas:mac-reopen [] -> "answer on atlas:mac-reopen"
+mac.reopen(3 arguments): invoke atlas:mac-reopen [] -> "answer on atlas:mac-reopen"
+mac.route(0 arguments): invoke atlas:mac-route [] -> "answer on atlas:mac-route"
+mac.route(3 arguments): invoke atlas:mac-route [] -> "answer on atlas:mac-route"
+mac.switchFolder(0 arguments): invoke atlas:mac-switch-folder [null,null] -> "answer on atlas:mac-switch-folder"
+mac.switchFolder(3 arguments): invoke atlas:mac-switch-folder ["a","b"] -> "answer on atlas:mac-switch-folder"
+mac.switchGlances(0 arguments): invoke atlas:mac-glances-switch [null] -> "answer on atlas:mac-glances-switch"
+mac.switchGlances(3 arguments): invoke atlas:mac-glances-switch ["a"] -> "answer on atlas:mac-glances-switch"
+mac.switchOff(0 arguments): invoke atlas:mac-switch-off [null] -> "answer on atlas:mac-switch-off"
+mac.switchOff(3 arguments): invoke atlas:mac-switch-off ["a"] -> "answer on atlas:mac-switch-off"
+mac.switchOn(0 arguments): invoke atlas:mac-switch-on [null] -> "answer on atlas:mac-switch-on"
+mac.switchOn(3 arguments): invoke atlas:mac-switch-on ["a"] -> "answer on atlas:mac-switch-on"
+mac.switchRoute(0 arguments): invoke atlas:mac-route-switch [null] -> "answer on atlas:mac-route-switch"
+mac.switchRoute(3 arguments): invoke atlas:mac-route-switch ["a"] -> "answer on atlas:mac-route-switch"
+main tells atlas:keys-changed as it loads: nothing
+main tells atlas:update-prepare as it loads: send atlas:update-prepared ["told on atlas:update-prepare",null]
+mainWindow.isFullScreen(0 arguments): invoke main-window:is-full-screen [] -> "answer on main-window:is-full-screen"
+mainWindow.isFullScreen(3 arguments): invoke main-window:is-full-screen [] -> "answer on main-window:is-full-screen"
+mainWindow.isShown(0 arguments): invoke main-window:is-shown [] -> "answer on main-window:is-shown"
+mainWindow.isShown(3 arguments): invoke main-window:is-shown [] -> "answer on main-window:is-shown"
+mainWindow.onFullScreen(listener): on main-window:full-screen; main telling it: nothing, heard [["told on main-window:full-screen"]]; unsubscribing: off main-window:full-screen
+mainWindow.onNavigate(listener): on main-window:navigate; main telling it: nothing, heard [["told on main-window:navigate"]]; unsubscribing: off main-window:navigate
+mainWindow.onShown(listener): on main-window:shown; main telling it: nothing, heard [["told on main-window:shown"]]; unsubscribing: off main-window:shown
+mainWindow.openChat(0 arguments): send main-window:open-chat [null] -> undefined
+mainWindow.openChat(3 arguments): send main-window:open-chat ["a"] -> undefined
+mainWindow.started(0 arguments): send main-window:started [] -> undefined
+mainWindow.started(3 arguments): send main-window:started [] -> undefined
+mainWindow.takeNavigation(0 arguments): invoke main-window:take-navigation [] -> "answer on main-window:take-navigation"
+mainWindow.takeNavigation(3 arguments): invoke main-window:take-navigation [] -> "answer on main-window:take-navigation"
+meetings.onState(listener): on meetings:state; main telling it: nothing, heard [["told on meetings:state"]]; unsubscribing: off meetings:state
+meetings.start(0 arguments): invoke meetings:start [null] -> "answer on meetings:start"
+meetings.start(3 arguments): invoke meetings:start ["a"] -> "answer on meetings:start"
+meetings.state(0 arguments): invoke meetings:state [] -> "answer on meetings:state"
+meetings.state(3 arguments): invoke meetings:state [] -> "answer on meetings:state"
+meetings.stop(0 arguments): invoke meetings:stop [] -> "answer on meetings:stop"
+meetings.stop(3 arguments): invoke meetings:stop [] -> "answer on meetings:stop"
+menu.onCommand(listener): on menu:command; main telling it: nothing, heard [["told on menu:command"]]; unsubscribing: off menu:command
+menu.setGo(0 arguments): send menu:set-go [null] -> undefined
+menu.setGo(3 arguments): send menu:set-go ["a"] -> undefined
+menu.setNav(0 arguments): send menu:set-nav [null,null] -> undefined
+menu.setNav(3 arguments): send menu:set-nav ["a","b"] -> undefined
+menu.setUndo(0 arguments): send menu:set-undo [null,null] -> undefined
+menu.setUndo(3 arguments): send menu:set-undo ["a","b"] -> undefined
+obsidian.connect(0 arguments): invoke atlas:obsidian-connect [] -> "answer on atlas:obsidian-connect"
+obsidian.connect(3 arguments): invoke atlas:obsidian-connect [] -> "answer on atlas:obsidian-connect"
+obsidian.disconnect(0 arguments): invoke atlas:obsidian-disconnect [] -> "answer on atlas:obsidian-disconnect"
+obsidian.disconnect(3 arguments): invoke atlas:obsidian-disconnect [] -> "answer on atlas:obsidian-disconnect"
+obsidian.read(0 arguments): invoke atlas:obsidian-state [] -> "answer on atlas:obsidian-state"
+obsidian.read(3 arguments): invoke atlas:obsidian-state [] -> "answer on atlas:obsidian-state"
+onboarding.finish(0 arguments): invoke atlas:onboarding-finish [] -> "answer on atlas:onboarding-finish"
+onboarding.finish(3 arguments): invoke atlas:onboarding-finish [] -> "answer on atlas:onboarding-finish"
+onboarding.isFinished(0 arguments): invoke atlas:onboarding [] -> "answer on atlas:onboarding"
+onboarding.isFinished(3 arguments): invoke atlas:onboarding [] -> "answer on atlas:onboarding"
+openAtLogin.read(0 arguments): invoke atlas:open-at-login [] -> "answer on atlas:open-at-login"
+openAtLogin.read(3 arguments): invoke atlas:open-at-login [] -> "answer on atlas:open-at-login"
+openAtLogin.set(0 arguments): invoke atlas:open-at-login-set [null] -> "answer on atlas:open-at-login-set"
+openAtLogin.set(3 arguments): invoke atlas:open-at-login-set ["a"] -> "answer on atlas:open-at-login-set"
+openSignIn(0 arguments): invoke atlas:open-sign-in [null,null] -> "answer on atlas:open-sign-in"
+openSignIn(3 arguments): invoke atlas:open-sign-in ["a","b"] -> "answer on atlas:open-sign-in"
+pageCopy.erase(0 arguments): invoke atlas:page-copy-erase [] -> "answer on atlas:page-copy-erase"
+pageCopy.erase(3 arguments): invoke atlas:page-copy-erase [] -> "answer on atlas:page-copy-erase"
+pages.serve(0 arguments): invoke atlas:page-serve [null] -> "answer on atlas:page-serve"
+pages.serve(3 arguments): invoke atlas:page-serve ["a"] -> "answer on atlas:page-serve"
+pages.serveApp(0 arguments): invoke atlas:app-page-serve [null,null] -> "answer on atlas:app-page-serve"
+pages.serveApp(3 arguments): invoke atlas:app-page-serve ["a","b"] -> "answer on atlas:app-page-serve"
+passkey.create(0 arguments): invoke atlas:passkey-create [] -> "answer on atlas:passkey-create"
+passkey.create(3 arguments): invoke atlas:passkey-create [] -> "answer on atlas:passkey-create"
+passkey.sign(0 arguments): invoke atlas:passkey-sign [null] -> "answer on atlas:passkey-sign"
+passkey.sign(3 arguments): invoke atlas:passkey-sign ["a"] -> "answer on atlas:passkey-sign"
+platform is "darwin"
+power.onWake(listener): on atlas:wake; main telling it: nothing, heard [["told on atlas:wake"]]; unsubscribing: off atlas:wake
+reach.now(0 arguments): invoke atlas:reach [] -> "answer on atlas:reach"
+reach.now(3 arguments): invoke atlas:reach [] -> "answer on atlas:reach"
+reach.onChange(listener): on atlas:reach-changed; main telling it: nothing, heard [["told on atlas:reach-changed"]]; unsubscribing: off atlas:reach-changed
+reach.report(0 arguments): send atlas:reach-report [null] -> undefined
+reach.report(3 arguments): send atlas:reach-report ["a"] -> undefined
+selfHosting.cancelPlanSignIn(0 arguments): invoke atlas:self-hosting-cancel-plan-sign-in [null] -> "answer on atlas:self-hosting-cancel-plan-sign-in"
+selfHosting.cancelPlanSignIn(3 arguments): invoke atlas:self-hosting-cancel-plan-sign-in ["a"] -> "answer on atlas:self-hosting-cancel-plan-sign-in"
+selfHosting.chooseCloud(0 arguments): invoke atlas:self-hosting-choose-cloud [] -> "answer on atlas:self-hosting-choose-cloud"
+selfHosting.chooseCloud(3 arguments): invoke atlas:self-hosting-choose-cloud [] -> "answer on atlas:self-hosting-choose-cloud"
+selfHosting.getAppleTools(0 arguments): invoke atlas:self-hosting-apple-tools [] -> "answer on atlas:self-hosting-apple-tools"
+selfHosting.getAppleTools(3 arguments): invoke atlas:self-hosting-apple-tools [] -> "answer on atlas:self-hosting-apple-tools"
+selfHosting.installPlan(0 arguments): invoke atlas:self-hosting-install-plan [null] -> "answer on atlas:self-hosting-install-plan"
+selfHosting.installPlan(3 arguments): invoke atlas:self-hosting-install-plan ["a"] -> "answer on atlas:self-hosting-install-plan"
+selfHosting.onSetUp(listener): on self-hosting:set-up; main telling it: nothing, heard [["told on self-hosting:set-up"]]; unsubscribing: off self-hosting:set-up
+selfHosting.openPlanSignIn(0 arguments): invoke atlas:self-hosting-open-plan-sign-in [null] -> "answer on atlas:self-hosting-open-plan-sign-in"
+selfHosting.openPlanSignIn(3 arguments): invoke atlas:self-hosting-open-plan-sign-in ["a"] -> "answer on atlas:self-hosting-open-plan-sign-in"
+selfHosting.plan(0 arguments): invoke atlas:self-hosting-plan [null] -> "answer on atlas:self-hosting-plan"
+selfHosting.plan(3 arguments): invoke atlas:self-hosting-plan ["a"] -> "answer on atlas:self-hosting-plan"
+selfHosting.setUp(0 arguments): invoke atlas:self-hosting-set-up [] -> "answer on atlas:self-hosting-set-up"
+selfHosting.setUp(3 arguments): invoke atlas:self-hosting-set-up [] -> "answer on atlas:self-hosting-set-up"
+selfHosting.setUpNow(0 arguments): invoke atlas:self-hosting-set-up-now [] -> "answer on atlas:self-hosting-set-up-now"
+selfHosting.setUpNow(3 arguments): invoke atlas:self-hosting-set-up-now [] -> "answer on atlas:self-hosting-set-up-now"
+selfHosting.signInPlan(0 arguments): invoke atlas:self-hosting-sign-in-plan [null] -> "answer on atlas:self-hosting-sign-in-plan"
+selfHosting.signInPlan(3 arguments): invoke atlas:self-hosting-sign-in-plan ["a"] -> "answer on atlas:self-hosting-sign-in-plan"
+selfHosting.signedInWithEsoteria(0 arguments): invoke atlas:self-hosting-signed-in [] -> "answer on atlas:self-hosting-signed-in"
+selfHosting.signedInWithEsoteria(3 arguments): invoke atlas:self-hosting-signed-in [] -> "answer on atlas:self-hosting-signed-in"
+signIn.cancel(0 arguments): invoke atlas:sign-in-cancel [] -> "answer on atlas:sign-in-cancel"
+signIn.cancel(3 arguments): invoke atlas:sign-in-cancel [] -> "answer on atlas:sign-in-cancel"
+signIn.check(0 arguments): invoke atlas:sign-in [] -> "answer on atlas:sign-in"
+signIn.check(3 arguments): invoke atlas:sign-in [] -> "answer on atlas:sign-in"
+signIn.reopen(0 arguments): invoke atlas:reopen [] -> "answer on atlas:reopen"
+signIn.reopen(3 arguments): invoke atlas:reopen [] -> "answer on atlas:reopen"
+signIn.signOut(0 arguments): invoke atlas:sign-out [] -> "answer on atlas:sign-out"
+signIn.signOut(3 arguments): invoke atlas:sign-out [] -> "answer on atlas:sign-out"
+signIn.start(0 arguments): invoke atlas:sign-in-start [null] -> "answer on atlas:sign-in-start"
+signIn.start(3 arguments): invoke atlas:sign-in-start ["a"] -> "answer on atlas:sign-in-start"
+thisDevice(0 arguments): invoke atlas:this-device [] -> "answer on atlas:this-device"
+thisDevice(3 arguments): invoke atlas:this-device [] -> "answer on atlas:this-device"
+updates.check(0 arguments): invoke atlas:update-check [] -> "answer on atlas:update-check"
+updates.check(3 arguments): invoke atlas:update-check [] -> "answer on atlas:update-check"
+updates.install(0 arguments): invoke atlas:update-install [] -> "answer on atlas:update-install"
+updates.install(3 arguments): invoke atlas:update-install [] -> "answer on atlas:update-install"
+updates.onPrepare(listener): ; main telling it: nothing, heard []; unsubscribing: 
+updates.onState(listener): on atlas:update-state; main telling it: nothing, heard [["told on atlas:update-state"]]; unsubscribing: off atlas:update-state
+updates.prepared(0 arguments): send atlas:update-prepared [null,null] -> undefined
+updates.prepared(3 arguments): send atlas:update-prepared ["a","b"] -> undefined
+updates.state(0 arguments): invoke atlas:update-state [] -> "answer on atlas:update-state"
+updates.state(3 arguments): invoke atlas:update-state [] -> "answer on atlas:update-state"
+verify.capsuleHolds(0 arguments): invoke atlas:verify-capsule-holds [null] -> "answer on atlas:verify-capsule-holds"
+verify.capsuleHolds(3 arguments): invoke atlas:verify-capsule-holds ["a"] -> "answer on atlas:verify-capsule-holds"
+verify.capsulePressing(0 arguments): invoke atlas:verify-capsule-pressing [null] -> "answer on atlas:verify-capsule-pressing"
+verify.capsulePressing(3 arguments): invoke atlas:verify-capsule-pressing ["a"] -> "answer on atlas:verify-capsule-pressing"
+verify.capsuleShow(0 arguments): invoke atlas:verify-capsule-show [null] -> "answer on atlas:verify-capsule-show"
+verify.capsuleShow(3 arguments): invoke atlas:verify-capsule-show ["a"] -> "answer on atlas:verify-capsule-show"
+verify.capsuleState(0 arguments): invoke atlas:verify-capsule-state [] -> "answer on atlas:verify-capsule-state"
+verify.capsuleState(3 arguments): invoke atlas:verify-capsule-state [] -> "answer on atlas:verify-capsule-state"
+verify.menuItem(0 arguments): invoke atlas:verify-menu-item [null] -> "answer on atlas:verify-menu-item"
+verify.menuItem(3 arguments): invoke atlas:verify-menu-item ["a"] -> "answer on atlas:verify-menu-item"
+verify.say(0 arguments): invoke atlas:verify-say [null,null] -> "answer on atlas:verify-say"
+verify.say(3 arguments): invoke atlas:verify-say ["a","b"] -> "answer on atlas:verify-say"
+views.onOut(listener): on views:out; main telling it: nothing, heard [["told on views:out"]]; unsubscribing: off views:out
+== a user's run
+account.billing(0 arguments): invoke atlas:account-billing [] -> "answer on atlas:account-billing"
+account.billing(3 arguments): invoke atlas:account-billing [] -> "answer on atlas:account-billing"
+account.cancelPlan(0 arguments): invoke atlas:account-cancel-plan [null] -> "answer on atlas:account-cancel-plan"
+account.cancelPlan(3 arguments): invoke atlas:account-cancel-plan ["a"] -> "answer on atlas:account-cancel-plan"
+account.emailInvite(0 arguments): invoke atlas:account-email-invite [] -> "answer on atlas:account-email-invite"
+account.emailInvite(3 arguments): invoke atlas:account-email-invite [] -> "answer on atlas:account-email-invite"
+account.get(0 arguments): invoke atlas:account [] -> "answer on atlas:account"
+account.get(3 arguments): invoke atlas:account [] -> "answer on atlas:account"
+account.invite(0 arguments): invoke atlas:account-invite [] -> "answer on atlas:account-invite"
+account.invite(3 arguments): invoke atlas:account-invite [] -> "answer on atlas:account-invite"
+account.keepPlan(0 arguments): invoke atlas:account-keep-plan [] -> "answer on atlas:account-keep-plan"
+account.keepPlan(3 arguments): invoke atlas:account-keep-plan [] -> "answer on atlas:account-keep-plan"
+account.openBilling(0 arguments): invoke atlas:account-open-billing [null] -> "answer on atlas:account-open-billing"
+account.openBilling(3 arguments): invoke atlas:account-open-billing ["a"] -> "answer on atlas:account-open-billing"
+account.openPlan(0 arguments): invoke atlas:account-open-plan [null] -> "answer on atlas:account-open-plan"
+account.openPlan(3 arguments): invoke atlas:account-open-plan ["a"] -> "answer on atlas:account-open-plan"
+account.plan(0 arguments): invoke atlas:account-plan [] -> "answer on atlas:account-plan"
+account.plan(3 arguments): invoke atlas:account-plan [] -> "answer on atlas:account-plan"
+account.signOut(0 arguments): invoke atlas:account-sign-out [null] -> "answer on atlas:account-sign-out"
+account.signOut(3 arguments): invoke atlas:account-sign-out ["a"] -> "answer on atlas:account-sign-out"
+account.startPlan(0 arguments): invoke atlas:account-start-plan [] -> "answer on atlas:account-start-plan"
+account.startPlan(3 arguments): invoke atlas:account-start-plan [] -> "answer on atlas:account-start-plan"
+alerts.deviceId(0 arguments): invoke atlas:alert-device [] -> "answer on atlas:alert-device"
+alerts.deviceId(3 arguments): invoke atlas:alert-device [] -> "answer on atlas:alert-device"
+alerts.onNeedsAct(listener): on atlas:needs-act; main telling it: nothing, heard [["told on atlas:needs-act"]]; unsubscribing: off atlas:needs-act
+alerts.onOpen(listener): on atlas:task-open; main telling it: nothing, heard [["told on atlas:task-open"]]; unsubscribing: off atlas:task-open
+alerts.publishNeeds(0 arguments): send atlas:needs [null] -> undefined
+alerts.publishNeeds(3 arguments): send atlas:needs ["a"] -> undefined
+alerts.show(0 arguments): invoke atlas:task-alert [null] -> "answer on atlas:task-alert"
+alerts.show(3 arguments): invoke atlas:task-alert ["a"] -> "answer on atlas:task-alert"
+as it loads: expose atlas
+as it loads: on atlas:keys-changed
+as it loads: on atlas:update-prepare
+as it loads: sendSync atlas:developer []
+as it loads: sendSync atlas:verify-run []
+audio.choose(0 arguments): invoke atlas:audio-choose [null] -> "answer on atlas:audio-choose"
+audio.choose(3 arguments): invoke atlas:audio-choose ["a"] -> "answer on atlas:audio-choose"
+audio.inputs(0 arguments): invoke atlas:audio-inputs [] -> "answer on atlas:audio-inputs"
+audio.inputs(3 arguments): invoke atlas:audio-inputs [] -> "answer on atlas:audio-inputs"
+audio.read(0 arguments): invoke atlas:audio-read [] -> "answer on atlas:audio-read"
+audio.read(3 arguments): invoke atlas:audio-read [] -> "answer on atlas:audio-read"
+audio.setSounds(0 arguments): invoke atlas:audio-set-sounds [null] -> "answer on atlas:audio-set-sounds"
+audio.setSounds(3 arguments): invoke atlas:audio-set-sounds ["a"] -> "answer on atlas:audio-set-sounds"
+audio.sounds(0 arguments): invoke atlas:audio-sounds [] -> "answer on atlas:audio-sounds"
+audio.sounds(3 arguments): invoke atlas:audio-sounds [] -> "answer on atlas:audio-sounds"
+canvases.savePdf(0 arguments): invoke atlas:canvas-save-pdf [null] -> "answer on atlas:canvas-save-pdf"
+canvases.savePdf(3 arguments): invoke atlas:canvas-save-pdf ["a"] -> "answer on atlas:canvas-save-pdf"
+canvases.serve(0 arguments): invoke atlas:canvas-serve [null] -> "answer on atlas:canvas-serve"
+canvases.serve(3 arguments): invoke atlas:canvas-serve ["a"] -> "answer on atlas:canvas-serve"
+capsule.act(0 arguments): send capsule:action [null] -> undefined
+capsule.act(3 arguments): send capsule:action ["a"] -> undefined
+capsule.onCue(listener): on capsule:cue; main telling it: nothing, heard [["told on capsule:cue"]]; unsubscribing: off capsule:cue
+capsule.onMic(listener): on capsule:mic-command; main telling it: nothing, heard [["told on capsule:mic-command"]]; unsubscribing: off capsule:mic-command
+capsule.onSounds(listener): on capsule:sounds; main telling it: nothing, heard [["told on capsule:sounds"]]; unsubscribing: off capsule:sounds
+capsule.onView(listener): on capsule:view; main telling it: nothing, heard [["told on capsule:view"]]; unsubscribing: off capsule:view
+capsule.sendMic(0 arguments): send capsule:mic-event [null] -> undefined
+capsule.sendMic(3 arguments): send capsule:mic-event ["a"] -> undefined
+capsuleRecordings.read(0 arguments): invoke atlas:capsule-recordings [] -> "answer on atlas:capsule-recordings"
+capsuleRecordings.read(3 arguments): invoke atlas:capsule-recordings [] -> "answer on atlas:capsule-recordings"
+capsuleRecordings.set(0 arguments): invoke atlas:capsule-recordings-set [null] -> "answer on atlas:capsule-recordings-set"
+capsuleRecordings.set(3 arguments): invoke atlas:capsule-recordings-set ["a"] -> "answer on atlas:capsule-recordings-set"
+clipboard.readText(0 arguments): invoke atlas:clipboard-text [] -> "answer on atlas:clipboard-text"
+clipboard.readText(3 arguments): invoke atlas:clipboard-text [] -> "answer on atlas:clipboard-text"
+clipboard.writeText(0 arguments): invoke atlas:clipboard-write-text [null] -> false
+clipboard.writeText(3 arguments): invoke atlas:clipboard-write-text ["a"] -> false
+compose.onCapsuleHolds(listener): on compose:capsule-holds; main telling it: nothing, heard [["told on compose:capsule-holds"]]; unsubscribing: off compose:capsule-holds
+compose.onHeard(listener): on compose:heard; on compose:drop; main telling it: send compose:taken ["w1"]; send compose:outcome ["w1",{"kind":"done"}], heard [[{"words":"draft it","confirmed":false}]]; unsubscribing: off compose:heard; off compose:drop
+compose.onPressing(listener): on compose:pressing; main telling it: nothing, heard [["told on compose:pressing"]]; unsubscribing: off compose:pressing
+compose.takesKey(0 arguments): send compose:takes-key [null] -> undefined
+compose.takesKey(3 arguments): send compose:takes-key ["a"] -> undefined
+connection(0 arguments): invoke atlas:connection [] -> "answer on atlas:connection"
+connection(3 arguments): invoke atlas:connection [] -> "answer on atlas:connection"
+developer is false
+dock.setBadge(0 arguments): send dock:badge [null] -> undefined
+dock.setBadge(3 arguments): send dock:badge ["a"] -> undefined
+drafts.read(0 arguments): sendSync atlas:drafts-read [] -> {"drafts":{"a":{"text":"t","files":[]}},"error":null}
+drafts.read(3 arguments): sendSync atlas:drafts-read [] -> {"drafts":{"a":{"text":"t","files":[]}},"error":null}
+drafts.setFiles(0 arguments): invoke atlas:drafts-files [null,null] -> "answer on atlas:drafts-files"
+drafts.setFiles(3 arguments): invoke atlas:drafts-files ["a","b"] -> "answer on atlas:drafts-files"
+drafts.setText(0 arguments): invoke atlas:drafts-text [null,null] -> "answer on atlas:drafts-text"
+drafts.setText(3 arguments): invoke atlas:drafts-text ["a","b"] -> "answer on atlas:drafts-text"
+files.saveToDownloads(0 arguments): invoke atlas:save-download [null,null] -> "answer on atlas:save-download"
+files.saveToDownloads(3 arguments): invoke atlas:save-download ["a","b"] -> "answer on atlas:save-download"
+grants.ask(0 arguments): invoke atlas:grant-ask [null] -> "answer on atlas:grant-ask"
+grants.ask(3 arguments): invoke atlas:grant-ask ["a"] -> "answer on atlas:grant-ask"
+grants.letLostGo(0 arguments): invoke atlas:grants-lost-let-go [] -> "answer on atlas:grants-lost-let-go"
+grants.letLostGo(3 arguments): invoke atlas:grants-lost-let-go [] -> "answer on atlas:grants-lost-let-go"
+grants.lost(0 arguments): invoke atlas:grants-lost [] -> "answer on atlas:grants-lost"
+grants.lost(3 arguments): invoke atlas:grants-lost [] -> "answer on atlas:grants-lost"
+grants.onLost(listener): on atlas:grants-lost; main telling it: nothing, heard [["told on atlas:grants-lost"]]; unsubscribing: off atlas:grants-lost
+grants.openSettings(0 arguments): invoke atlas:grant-settings [null] -> "answer on atlas:grant-settings"
+grants.openSettings(3 arguments): invoke atlas:grant-settings ["a"] -> "answer on atlas:grant-settings"
+grants.read(0 arguments): invoke atlas:grants [null] -> "answer on atlas:grants"
+grants.read(3 arguments): invoke atlas:grants ["a"] -> "answer on atlas:grants"
+grants.reopen(0 arguments): invoke atlas:reopen [] -> "answer on atlas:reopen"
+grants.reopen(3 arguments): invoke atlas:reopen [] -> "answer on atlas:reopen"
+keys.capture(0 arguments): send atlas:keys-capture [null] -> undefined
+keys.capture(3 arguments): send atlas:keys-capture ["a"] -> undefined
+keys.choose(0 arguments):  -> throws TypeError with its message
+keys.choose(3 arguments): invoke atlas:keys-choose [{"dictate":{"code":"Fn","keycode":63,"modifiers":[]},"compose":{"code":"KeyK","keycode":40,"modifiers":["option","command"]},"dictate_mode":"hold","compose_mode":"hold"}] -> "answer on atlas:keys-choose"
+keys.fixGlobeKey(0 arguments): invoke atlas:keys-fix-globe [] -> "answer on atlas:keys-fix-globe"
+keys.fixGlobeKey(3 arguments): invoke atlas:keys-fix-globe [] -> "answer on atlas:keys-fix-globe"
+keys.health(0 arguments): invoke atlas:keys-health [] -> "answer on atlas:keys-health"
+keys.health(3 arguments): invoke atlas:keys-health [] -> "answer on atlas:keys-health"
+keys.now(0 arguments):  -> {"dictate":"fn","compose":{"code":"Space","keycode":49,"modifiers":["option"]},"dictateMode":"hold","composeMode":"hold"}
+keys.now(3 arguments):  -> {"dictate":"fn","compose":{"code":"Space","keycode":49,"modifiers":["option"]},"dictateMode":"hold","composeMode":"hold"}
+keys.onChange(listener): on atlas:keys-changed; main telling it: nothing, heard [[{"dictate":"fn","compose":{"code":"Space","keycode":49,"modifiers":["option"]},"dictateMode":"hold","composeMode":"hold"}]]; unsubscribing: off atlas:keys-changed
+keys.onHealth(listener): on atlas:keys-health-changed; main telling it: nothing, heard [["told on atlas:keys-health-changed"]]; unsubscribing: off atlas:keys-health-changed
+keys.retry(0 arguments): invoke atlas:keys-retry [] -> "answer on atlas:keys-retry"
+keys.retry(3 arguments): invoke atlas:keys-retry [] -> "answer on atlas:keys-retry"
+links.open(0 arguments): send atlas:open-link [null] -> undefined
+links.open(3 arguments): send atlas:open-link ["a"] -> undefined
+links.openDriveFile(0 arguments): send atlas:open-drive-file [null] -> undefined
+links.openDriveFile(3 arguments): send atlas:open-drive-file ["a"] -> undefined
+logs.onSent(listener): on logs:sent; main telling it: nothing, heard [["told on logs:sent"]]; unsubscribing: off logs:sent
+mac.file(0 arguments): invoke atlas:mac-file [null] -> "answer on atlas:mac-file"
+mac.file(3 arguments): invoke atlas:mac-file ["a"] -> "answer on atlas:mac-file"
+mac.glances(0 arguments): invoke atlas:mac-glances [] -> "answer on atlas:mac-glances"
+mac.glances(3 arguments): invoke atlas:mac-glances [] -> "answer on atlas:mac-glances"
+mac.holdGlances(0 arguments): invoke atlas:mac-glances-hold [] -> "answer on atlas:mac-glances-hold"
+mac.holdGlances(3 arguments): invoke atlas:mac-glances-hold [] -> "answer on atlas:mac-glances-hold"
+mac.openFile(0 arguments): invoke atlas:mac-open-file [null,null] -> "answer on atlas:mac-open-file"
+mac.openFile(3 arguments): invoke atlas:mac-open-file ["a","b"] -> "answer on atlas:mac-open-file"
+mac.openSettings(0 arguments): invoke atlas:mac-settings [null] -> "answer on atlas:mac-settings"
+mac.openSettings(3 arguments): invoke atlas:mac-settings ["a"] -> "answer on atlas:mac-settings"
+mac.read(0 arguments): invoke atlas:mac-connectors [] -> "answer on atlas:mac-connectors"
+mac.read(3 arguments): invoke atlas:mac-connectors [] -> "answer on atlas:mac-connectors"
+mac.readFile(0 arguments): invoke atlas:mac-read-file [null] -> "answer on atlas:mac-read-file"
+mac.readFile(3 arguments): invoke atlas:mac-read-file ["a"] -> "answer on atlas:mac-read-file"
+mac.readQuietly(0 arguments): invoke atlas:mac-connectors-quietly [] -> "answer on atlas:mac-connectors-quietly"
+mac.readQuietly(3 arguments): invoke atlas:mac-connectors-quietly [] -> "answer on atlas:mac-connectors-quietly"
+mac.releaseGlances(0 arguments): invoke atlas:mac-glances-release [] -> "answer on atlas:mac-glances-release"
+mac.releaseGlances(3 arguments): invoke atlas:mac-glances-release [] -> "answer on atlas:mac-glances-release"
+mac.reopen(0 arguments): invoke atlas:mac-reopen [] -> "answer on atlas:mac-reopen"
+mac.reopen(3 arguments): invoke atlas:mac-reopen [] -> "answer on atlas:mac-reopen"
+mac.route(0 arguments): invoke atlas:mac-route [] -> "answer on atlas:mac-route"
+mac.route(3 arguments): invoke atlas:mac-route [] -> "answer on atlas:mac-route"
+mac.switchFolder(0 arguments): invoke atlas:mac-switch-folder [null,null] -> "answer on atlas:mac-switch-folder"
+mac.switchFolder(3 arguments): invoke atlas:mac-switch-folder ["a","b"] -> "answer on atlas:mac-switch-folder"
+mac.switchGlances(0 arguments): invoke atlas:mac-glances-switch [null] -> "answer on atlas:mac-glances-switch"
+mac.switchGlances(3 arguments): invoke atlas:mac-glances-switch ["a"] -> "answer on atlas:mac-glances-switch"
+mac.switchOff(0 arguments): invoke atlas:mac-switch-off [null] -> "answer on atlas:mac-switch-off"
+mac.switchOff(3 arguments): invoke atlas:mac-switch-off ["a"] -> "answer on atlas:mac-switch-off"
+mac.switchOn(0 arguments): invoke atlas:mac-switch-on [null] -> "answer on atlas:mac-switch-on"
+mac.switchOn(3 arguments): invoke atlas:mac-switch-on ["a"] -> "answer on atlas:mac-switch-on"
+mac.switchRoute(0 arguments): invoke atlas:mac-route-switch [null] -> "answer on atlas:mac-route-switch"
+mac.switchRoute(3 arguments): invoke atlas:mac-route-switch ["a"] -> "answer on atlas:mac-route-switch"
+main tells atlas:keys-changed as it loads: nothing
+main tells atlas:update-prepare as it loads: send atlas:update-prepared ["told on atlas:update-prepare",null]
+mainWindow.isFullScreen(0 arguments): invoke main-window:is-full-screen [] -> "answer on main-window:is-full-screen"
+mainWindow.isFullScreen(3 arguments): invoke main-window:is-full-screen [] -> "answer on main-window:is-full-screen"
+mainWindow.isShown(0 arguments): invoke main-window:is-shown [] -> "answer on main-window:is-shown"
+mainWindow.isShown(3 arguments): invoke main-window:is-shown [] -> "answer on main-window:is-shown"
+mainWindow.onFullScreen(listener): on main-window:full-screen; main telling it: nothing, heard [["told on main-window:full-screen"]]; unsubscribing: off main-window:full-screen
+mainWindow.onNavigate(listener): on main-window:navigate; main telling it: nothing, heard [["told on main-window:navigate"]]; unsubscribing: off main-window:navigate
+mainWindow.onShown(listener): on main-window:shown; main telling it: nothing, heard [["told on main-window:shown"]]; unsubscribing: off main-window:shown
+mainWindow.openChat(0 arguments): send main-window:open-chat [null] -> undefined
+mainWindow.openChat(3 arguments): send main-window:open-chat ["a"] -> undefined
+mainWindow.started(0 arguments): send main-window:started [] -> undefined
+mainWindow.started(3 arguments): send main-window:started [] -> undefined
+mainWindow.takeNavigation(0 arguments): invoke main-window:take-navigation [] -> "answer on main-window:take-navigation"
+mainWindow.takeNavigation(3 arguments): invoke main-window:take-navigation [] -> "answer on main-window:take-navigation"
+meetings.onState(listener): on meetings:state; main telling it: nothing, heard [["told on meetings:state"]]; unsubscribing: off meetings:state
+meetings.start(0 arguments): invoke meetings:start [null] -> "answer on meetings:start"
+meetings.start(3 arguments): invoke meetings:start ["a"] -> "answer on meetings:start"
+meetings.state(0 arguments): invoke meetings:state [] -> "answer on meetings:state"
+meetings.state(3 arguments): invoke meetings:state [] -> "answer on meetings:state"
+meetings.stop(0 arguments): invoke meetings:stop [] -> "answer on meetings:stop"
+meetings.stop(3 arguments): invoke meetings:stop [] -> "answer on meetings:stop"
+menu.onCommand(listener): on menu:command; main telling it: nothing, heard [["told on menu:command"]]; unsubscribing: off menu:command
+menu.setGo(0 arguments): send menu:set-go [null] -> undefined
+menu.setGo(3 arguments): send menu:set-go ["a"] -> undefined
+menu.setNav(0 arguments): send menu:set-nav [null,null] -> undefined
+menu.setNav(3 arguments): send menu:set-nav ["a","b"] -> undefined
+menu.setUndo(0 arguments): send menu:set-undo [null,null] -> undefined
+menu.setUndo(3 arguments): send menu:set-undo ["a","b"] -> undefined
+obsidian.connect(0 arguments): invoke atlas:obsidian-connect [] -> "answer on atlas:obsidian-connect"
+obsidian.connect(3 arguments): invoke atlas:obsidian-connect [] -> "answer on atlas:obsidian-connect"
+obsidian.disconnect(0 arguments): invoke atlas:obsidian-disconnect [] -> "answer on atlas:obsidian-disconnect"
+obsidian.disconnect(3 arguments): invoke atlas:obsidian-disconnect [] -> "answer on atlas:obsidian-disconnect"
+obsidian.read(0 arguments): invoke atlas:obsidian-state [] -> "answer on atlas:obsidian-state"
+obsidian.read(3 arguments): invoke atlas:obsidian-state [] -> "answer on atlas:obsidian-state"
+onboarding.finish(0 arguments): invoke atlas:onboarding-finish [] -> "answer on atlas:onboarding-finish"
+onboarding.finish(3 arguments): invoke atlas:onboarding-finish [] -> "answer on atlas:onboarding-finish"
+onboarding.isFinished(0 arguments): invoke atlas:onboarding [] -> "answer on atlas:onboarding"
+onboarding.isFinished(3 arguments): invoke atlas:onboarding [] -> "answer on atlas:onboarding"
+openAtLogin.read(0 arguments): invoke atlas:open-at-login [] -> "answer on atlas:open-at-login"
+openAtLogin.read(3 arguments): invoke atlas:open-at-login [] -> "answer on atlas:open-at-login"
+openAtLogin.set(0 arguments): invoke atlas:open-at-login-set [null] -> "answer on atlas:open-at-login-set"
+openAtLogin.set(3 arguments): invoke atlas:open-at-login-set ["a"] -> "answer on atlas:open-at-login-set"
+openSignIn(0 arguments): invoke atlas:open-sign-in [null,null] -> "answer on atlas:open-sign-in"
+openSignIn(3 arguments): invoke atlas:open-sign-in ["a","b"] -> "answer on atlas:open-sign-in"
+pageCopy.erase(0 arguments): invoke atlas:page-copy-erase [] -> "answer on atlas:page-copy-erase"
+pageCopy.erase(3 arguments): invoke atlas:page-copy-erase [] -> "answer on atlas:page-copy-erase"
+pages.serve(0 arguments): invoke atlas:page-serve [null] -> "answer on atlas:page-serve"
+pages.serve(3 arguments): invoke atlas:page-serve ["a"] -> "answer on atlas:page-serve"
+pages.serveApp(0 arguments): invoke atlas:app-page-serve [null,null] -> "answer on atlas:app-page-serve"
+pages.serveApp(3 arguments): invoke atlas:app-page-serve ["a","b"] -> "answer on atlas:app-page-serve"
+passkey.create(0 arguments): invoke atlas:passkey-create [] -> "answer on atlas:passkey-create"
+passkey.create(3 arguments): invoke atlas:passkey-create [] -> "answer on atlas:passkey-create"
+passkey.sign(0 arguments): invoke atlas:passkey-sign [null] -> "answer on atlas:passkey-sign"
+passkey.sign(3 arguments): invoke atlas:passkey-sign ["a"] -> "answer on atlas:passkey-sign"
+platform is "darwin"
+power.onWake(listener): on atlas:wake; main telling it: nothing, heard [["told on atlas:wake"]]; unsubscribing: off atlas:wake
+reach.now(0 arguments): invoke atlas:reach [] -> "answer on atlas:reach"
+reach.now(3 arguments): invoke atlas:reach [] -> "answer on atlas:reach"
+reach.onChange(listener): on atlas:reach-changed; main telling it: nothing, heard [["told on atlas:reach-changed"]]; unsubscribing: off atlas:reach-changed
+reach.report(0 arguments): send atlas:reach-report [null] -> undefined
+reach.report(3 arguments): send atlas:reach-report ["a"] -> undefined
+selfHosting.cancelPlanSignIn(0 arguments): invoke atlas:self-hosting-cancel-plan-sign-in [null] -> "answer on atlas:self-hosting-cancel-plan-sign-in"
+selfHosting.cancelPlanSignIn(3 arguments): invoke atlas:self-hosting-cancel-plan-sign-in ["a"] -> "answer on atlas:self-hosting-cancel-plan-sign-in"
+selfHosting.chooseCloud(0 arguments): invoke atlas:self-hosting-choose-cloud [] -> "answer on atlas:self-hosting-choose-cloud"
+selfHosting.chooseCloud(3 arguments): invoke atlas:self-hosting-choose-cloud [] -> "answer on atlas:self-hosting-choose-cloud"
+selfHosting.getAppleTools(0 arguments): invoke atlas:self-hosting-apple-tools [] -> "answer on atlas:self-hosting-apple-tools"
+selfHosting.getAppleTools(3 arguments): invoke atlas:self-hosting-apple-tools [] -> "answer on atlas:self-hosting-apple-tools"
+selfHosting.installPlan(0 arguments): invoke atlas:self-hosting-install-plan [null] -> "answer on atlas:self-hosting-install-plan"
+selfHosting.installPlan(3 arguments): invoke atlas:self-hosting-install-plan ["a"] -> "answer on atlas:self-hosting-install-plan"
+selfHosting.onSetUp(listener): on self-hosting:set-up; main telling it: nothing, heard [["told on self-hosting:set-up"]]; unsubscribing: off self-hosting:set-up
+selfHosting.openPlanSignIn(0 arguments): invoke atlas:self-hosting-open-plan-sign-in [null] -> "answer on atlas:self-hosting-open-plan-sign-in"
+selfHosting.openPlanSignIn(3 arguments): invoke atlas:self-hosting-open-plan-sign-in ["a"] -> "answer on atlas:self-hosting-open-plan-sign-in"
+selfHosting.plan(0 arguments): invoke atlas:self-hosting-plan [null] -> "answer on atlas:self-hosting-plan"
+selfHosting.plan(3 arguments): invoke atlas:self-hosting-plan ["a"] -> "answer on atlas:self-hosting-plan"
+selfHosting.setUp(0 arguments): invoke atlas:self-hosting-set-up [] -> "answer on atlas:self-hosting-set-up"
+selfHosting.setUp(3 arguments): invoke atlas:self-hosting-set-up [] -> "answer on atlas:self-hosting-set-up"
+selfHosting.setUpNow(0 arguments): invoke atlas:self-hosting-set-up-now [] -> "answer on atlas:self-hosting-set-up-now"
+selfHosting.setUpNow(3 arguments): invoke atlas:self-hosting-set-up-now [] -> "answer on atlas:self-hosting-set-up-now"
+selfHosting.signInPlan(0 arguments): invoke atlas:self-hosting-sign-in-plan [null] -> "answer on atlas:self-hosting-sign-in-plan"
+selfHosting.signInPlan(3 arguments): invoke atlas:self-hosting-sign-in-plan ["a"] -> "answer on atlas:self-hosting-sign-in-plan"
+selfHosting.signedInWithEsoteria(0 arguments): invoke atlas:self-hosting-signed-in [] -> "answer on atlas:self-hosting-signed-in"
+selfHosting.signedInWithEsoteria(3 arguments): invoke atlas:self-hosting-signed-in [] -> "answer on atlas:self-hosting-signed-in"
+signIn.cancel(0 arguments): invoke atlas:sign-in-cancel [] -> "answer on atlas:sign-in-cancel"
+signIn.cancel(3 arguments): invoke atlas:sign-in-cancel [] -> "answer on atlas:sign-in-cancel"
+signIn.check(0 arguments): invoke atlas:sign-in [] -> "answer on atlas:sign-in"
+signIn.check(3 arguments): invoke atlas:sign-in [] -> "answer on atlas:sign-in"
+signIn.reopen(0 arguments): invoke atlas:reopen [] -> "answer on atlas:reopen"
+signIn.reopen(3 arguments): invoke atlas:reopen [] -> "answer on atlas:reopen"
+signIn.signOut(0 arguments): invoke atlas:sign-out [] -> "answer on atlas:sign-out"
+signIn.signOut(3 arguments): invoke atlas:sign-out [] -> "answer on atlas:sign-out"
+signIn.start(0 arguments): invoke atlas:sign-in-start [null] -> "answer on atlas:sign-in-start"
+signIn.start(3 arguments): invoke atlas:sign-in-start ["a"] -> "answer on atlas:sign-in-start"
+thisDevice(0 arguments): invoke atlas:this-device [] -> "answer on atlas:this-device"
+thisDevice(3 arguments): invoke atlas:this-device [] -> "answer on atlas:this-device"
+updates.check(0 arguments): invoke atlas:update-check [] -> "answer on atlas:update-check"
+updates.check(3 arguments): invoke atlas:update-check [] -> "answer on atlas:update-check"
+updates.install(0 arguments): invoke atlas:update-install [] -> "answer on atlas:update-install"
+updates.install(3 arguments): invoke atlas:update-install [] -> "answer on atlas:update-install"
+updates.onPrepare(listener): ; main telling it: nothing, heard []; unsubscribing: 
+updates.onState(listener): on atlas:update-state; main telling it: nothing, heard [["told on atlas:update-state"]]; unsubscribing: off atlas:update-state
+updates.prepared(0 arguments): send atlas:update-prepared [null,null] -> undefined
+updates.prepared(3 arguments): send atlas:update-prepared ["a","b"] -> undefined
+updates.state(0 arguments): invoke atlas:update-state [] -> "answer on atlas:update-state"
+updates.state(3 arguments): invoke atlas:update-state [] -> "answer on atlas:update-state"
+views.onOut(listener): on views:out; main telling it: nothing, heard [["told on views:out"]]; unsubscribing: off views:out

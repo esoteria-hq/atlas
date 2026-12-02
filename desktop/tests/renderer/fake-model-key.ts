@@ -1,0 +1,181 @@
+// The fake engine's Settings › Model, as atlas/api/model_key_handlers.py carries it out: a key in
+// `takes` is kept (the key itself only in `saved`, as the engine seals it), any other is refused in
+// the provider's name; Remove goes back to Atlas's key, or to waiting for one on the own-key plan.
+// The Claude subscription is chosen once the user's Claude Code (`claude`) is found signed in, or a
+// token in `takesTokens` is pasted (kept only in `token`); the ChatGPT subscription once their
+// Codex (`codex`) is found signed in with ChatGPT, named when it isn't the version Atlas was
+// proven with (`codexNote`). Choosing one leaves the other; saving a key or leaving switches back.
+import {
+  type ModelKeyView,
+  type ModelPlan,
+  type ModelProviderView,
+  RPC_ERROR_CODES,
+  type SubscriptionName,
+} from "../../src/contract/generated";
+import type { FakeEngine } from "./fake-engine";
+
+type Handlers = FakeEngine["handlers"];
+type Method =
+  | "model_key.get"
+  | "model_key.save"
+  | "model_key.remove"
+  | "model_key.use_subscription"
+  | "model_key.leave_subscription";
+
+/** What the check finds of the user's own Claude Code. */
+type ClaudeCode = "signed-in" | "signed-out" | "missing";
+/** What the check finds of the user's own Codex. */
+type Codex = "signed-in" | "signed-out" | "api-key" | "missing";
+
+const NOT_INSTALLED =
+  "Atlas can't find Claude Code on this computer. Install Claude Code, run `claude` once to sign in with your Claude plan, then try again.";
+const NOT_SIGNED_IN =
+  "Claude Code isn't signed in. Run `claude` once on this computer to sign in with your Claude plan, then try again. On a server, run `claude setup-token` and paste the token it gives below.";
+const TOKEN_REFUSED =
+  "Claude didn't take that token. Run `claude setup-token` again and paste the whole token it gives.";
+const CODEX_WORDS: Record<Exclude<Codex, "signed-in">, string> = {
+  missing:
+    "Atlas can't find Codex on this computer. Install Codex (`npm install -g @openai/codex`), run `codex login` once to sign in with ChatGPT, then try again.",
+  "signed-out":
+    "Codex isn't signed in. Run `codex login` once on this computer and sign in with ChatGPT, then try again.",
+  "api-key":
+    "Codex here is signed in with an API key, not a ChatGPT plan. Run `codex logout`, then `codex login` and sign in with ChatGPT, then try again.",
+};
+
+const NOW = 1_791_550_000;
+
+const PROVIDERS: ModelProviderView[] = [
+  {
+    name: "openai",
+    shown: "OpenAI",
+    models: ["gpt-6-luna", "gpt-5.6-luna"],
+    keys_page: "https://platform.openai.com/api-keys",
+  },
+  {
+    name: "anthropic",
+    shown: "Anthropic",
+    models: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
+    keys_page: "https://platform.claude.com/settings/keys",
+  },
+  {
+    name: "openrouter",
+    shown: "OpenRouter",
+    models: ["anthropic/claude-sonnet-5.5", "anthropic/claude-opus-5.5"],
+    keys_page: "https://openrouter.ai/settings/keys",
+  },
+];
+
+export class FakeModelKey {
+  /** The keys the providers take. */
+  readonly takes = new Set<string>();
+  /** The key kept, as the engine seals it; null when none is. */
+  saved: string | null = null;
+  plan: ModelPlan | null = null;
+  claude: ClaudeCode = "signed-in";
+  /** The tokens from `claude setup-token` Claude takes. */
+  readonly takesTokens = new Set<string>();
+  /** The sign-in token kept, as the engine seals it; null when none is. */
+  token: string | null = null;
+  codex: Codex = "signed-in";
+  /** What Settings says of the user's Codex when it isn't the version Atlas was proven with. */
+  codexNote: string | null = null;
+  /** Atlas's key file holds a model key: with no gateway naming a plan, Atlas's AI runs on it. */
+  keyFile = true;
+  view: ModelKeyView = this.atlasKey();
+
+  private atlasKey(): ModelKeyView {
+    const waits = this.plan === "own-key" || (this.plan === null && !this.keyFile);
+    return {
+      use: waits ? "needs-key" : "atlas-key",
+      plan: this.plan,
+      provider: null,
+      model: null,
+      saved_at: null,
+      refused: null,
+      providers: PROVIDERS,
+      subscription: null,
+    };
+  }
+
+  /** The Plan the gateway named: on the own-key plan with no key, Atlas waits for one. */
+  onPlan(plan: ModelPlan): void {
+    this.plan = plan;
+    this.view = this.saved ? { ...this.view, plan } : this.atlasKey();
+  }
+
+  /** No gateway and no model key in Atlas's key file: Atlas waits for the user's key or plan. */
+  noKeyFile(): void {
+    this.keyFile = false;
+    this.view = this.saved ? this.view : this.atlasKey();
+  }
+
+  readonly handlers: Pick<Handlers, Method> = {
+    "model_key.get": (_params, { answer }) => answer(structuredClone(this.view)),
+    "model_key.save": ({ provider, model, key }, { answer, refuse }) => {
+      const shown = PROVIDERS.find((each) => each.name === provider)?.shown ?? provider;
+      if (!this.takes.has(key))
+        return refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message: `${shown} refused that key. Check you copied all of it, or make a new one.`,
+        });
+      this.saved = key;
+      this.view = {
+        use: "own-key",
+        plan: this.plan,
+        provider,
+        model,
+        saved_at: NOW,
+        refused: null,
+        providers: PROVIDERS,
+        subscription: null,
+      };
+      this.token = null;
+      answer(structuredClone(this.view));
+    },
+    "model_key.remove": (_params, { answer }) => {
+      this.saved = null;
+      const on = this.view.subscription?.name;
+      this.view = { ...this.atlasKey(), ...(on && this.onSubscription(on)) };
+      answer(structuredClone(this.view));
+    },
+    "model_key.use_subscription": ({ name, token }, { answer, refuse }) => {
+      const words = name === "chatgpt" ? this.codexRefusal() : this.refusal(token ?? null);
+      if (words) return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: words });
+      if (name === "chatgpt") this.token = null;
+      else if (token) this.token = token;
+      this.view = { ...this.view, ...this.onSubscription(name) };
+      answer(structuredClone(this.view));
+    },
+    "model_key.leave_subscription": (_params, { answer }) => {
+      this.token = null;
+      this.view = this.saved
+        ? { ...this.view, use: "own-key", subscription: null }
+        : this.atlasKey();
+      answer(structuredClone(this.view));
+    },
+  };
+
+  private refusal(token: string | null): string | null {
+    if (this.claude === "missing") return NOT_INSTALLED;
+    const signIn = token ?? this.token;
+    if (signIn) return this.takesTokens.has(signIn) ? null : TOKEN_REFUSED;
+    return this.claude === "signed-out" ? NOT_SIGNED_IN : null;
+  }
+
+  private codexRefusal(): string | null {
+    return this.codex === "signed-in" ? null : CODEX_WORDS[this.codex];
+  }
+
+  private onSubscription(name: SubscriptionName): Pick<ModelKeyView, "use" | "subscription"> {
+    return {
+      use: name === "claude" ? "claude-subscription" : "chatgpt-subscription",
+      subscription: {
+        name,
+        since: NOW,
+        token: name === "claude" && this.token !== null,
+        in_config: false,
+        note: name === "chatgpt" ? this.codexNote : null,
+      },
+    };
+  }
+}

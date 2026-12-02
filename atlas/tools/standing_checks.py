@@ -1,0 +1,96 @@
+"""The user's standing checks in HEARTBEAT.md: Atlas reads them, adds one when the user asks it to
+keep an eye out for something, and takes one out when asked (`store.heartbeat_file`). As with
+memory, only the user's own words change them: a run someone else's message or Atlas itself
+started (`ToolContext.memory_writes` "heard": a round, a Wake-up) only reads them, so a message it
+reads can't change what the user asked Atlas to watch."""
+
+import json
+
+from atlas.store import heartbeat_file
+from atlas.tools.registry import AsItRuns, Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.untrusted import carries_a_secret
+
+_NOT_THEIRS = (
+    "Only the user's own words change their standing checks; work someone else's message or Atlas "
+    "itself started can read them but not add or remove one."
+)
+
+
+def add_check(check: str) -> list[str]:
+    """Add the user's standing check, as their chat and Settings' What Atlas brings you both do,
+    and return the checks. Raises ValueError, adding nothing, for one holding a secret or one
+    the file has no room for."""
+    if carries_a_secret(check):
+        raise ValueError("Keep credentials out of standing checks.")
+    return heartbeat_file.add(check)
+
+
+def standing_checks(args: JsonObject, context: ToolContext) -> str:
+    action, check = args.get("action"), str(args.get("check", ""))
+    if action in ("add", "remove") and context.memory_writes != "full":
+        return tool_error(_NOT_THEIRS, category="not_permitted", success=False)
+    if carries_a_secret(check):
+        return tool_error("Keep credentials out of standing checks.")
+    try:
+        if action == "read":
+            found = heartbeat_file.checks()
+        elif action == "add":
+            found = add_check(check)
+        elif action == "remove":
+            found = heartbeat_file.remove(check)
+        else:
+            return tool_error("Choose read, add or remove.")
+    except ValueError as error:
+        return tool_error(str(error))
+    return json.dumps({"checks": found}, ensure_ascii=False)
+
+
+def _reads_or_removes(arguments: JsonObject) -> bool:
+    """Whether the call reads or removes a check rather than adding one, which Auto Review leaves
+    alone."""
+    return arguments.get("action") != "add"
+
+
+register(
+    "UpdateStandingChecks",
+    {
+        "description": (
+            "HEARTBEAT.md, the user's standing checks: watches with no end, such as \"watch for "
+            'any charge over $100" or "tell me if a big customer goes quiet". Every round runs '
+            "each one. Add one only when the user asks you to keep an eye out for something, "
+            "in their words, one short line; first read the checks and the Open items "
+            "(UpdateOpenItems read), and reuse "
+            "an item, its check or a routine that already covers it. Not for something with an "
+            "end: that is an Open item (UpdateOpenItems). Remove one when the user says to stop "
+            "watching. Returns every standing check as it now reads."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["read", "add", "remove"],
+                    "description": "Required. read the checks, add one or remove one.",
+                },
+                "check": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": (
+                        "For add and remove: the check, one short line in the user's words."
+                    ),
+                },
+            },
+            "required": ["action"],
+        },
+    },
+    standing_checks,
+    namespace="atlas",
+    step=("check", "standing checks"),
+    # A watch with no end that every hourly round runs, as unwatched as a routine's run.
+    effects=Effects(
+        auto_review=AsItRuns(
+            "saves a standing check: a watch with no end that every hourly round runs, unattended",
+            only_looks=_reads_or_removes,
+        )
+    ),
+)

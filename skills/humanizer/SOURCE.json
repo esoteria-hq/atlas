@@ -1,0 +1,124 @@
+{
+  "name": "humanizer",
+  "adaptation": "Grok Bot's marketplace template GTM Loop Closer (follow-through-agent), skill 'humanizer', copied as captured with only the edits CHANGES.md lists, and sequencer's 'humanizer' merged in, and product-marketer's 'anti-slop' merged in, and webby's 'Strip AI-isms' merged in (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its authors, Jon Grigull, Simon Lackowski, Josh Kim, Farzad, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "follow-through-agent",
+      "share_id": "gj3IlHOOpzecm6xpmPJOt",
+      "creator": "Jon Grigull",
+      "skill": "humanizer",
+      "category": "Sales",
+      "appearances": [
+        "follow-through-agent",
+        "account-research",
+        "hiring-activity-monitor",
+        "pipeline-health-and-forecast",
+        "prospector",
+        "warm-intro-finder"
+      ],
+      "path": ".scratch/template-skills/capture/templates/follow-through-agent.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3c56ce73a783c194868b430cb16c8c9390017e0f77736638448148e302461ef6"
+      }
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "sequencer",
+      "share_id": "6xnxd_CHg0cXVMQCwnRrZ",
+      "creator": "Simon Lackowski",
+      "skill": "humanizer",
+      "category": "Sales",
+      "appearances": [
+        "sequencer"
+      ],
+      "path": ".scratch/template-skills/capture/templates/sequencer.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "920a304f292504187537657e2eb7f5ced856e6880d64bd9dc02a92b0f85d5c01"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "product-marketer",
+      "share_id": "nXp4Rp2trKV8AK-RC1Ohf",
+      "creator": "Josh Kim",
+      "skill": "anti-slop",
+      "category": "Marketing",
+      "appearances": [
+        "product-marketer"
+      ],
+      "path": ".scratch/template-skills/capture/templates/product-marketer.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ae4db79cd802d50ee35ef898ecb3bda840b7c28faa3be591052f315e0a39847d"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "webby",
+      "share_id": "BX4-kOUI2CzphgiYLZ1hb",
+      "creator": "Farzad",
+      "skill": "Strip AI-isms",
+      "category": "Personal",
+      "appearances": [
+        "webby"
+      ],
+      "path": ".scratch/template-skills/capture/templates/webby.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6e33f0d841cdfa83d0232a3d28a06cd500fae5d25a55f29e4718033a5ae400ec"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "human-copywriter",
+      "share_id": "YwxIbVEWqXN-HYCxiMCoB",
+      "creator": "Massimo De Luisa",
+      "skill": "Anti-slop pass",
+      "category": "Marketing",
+      "appearances": [
+        "human-copywriter"
+      ],
+      "path": ".scratch/template-skills/capture/templates/human-copywriter.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5ca047a831b47fb45937a5fa9de93fdcb4a91ddef7a5d107b956df54bd4df224"
+      },
+      "merged": true
+    }
+  ],
+  "replaces": [
+    "anti-slop-pass"
+  ]
+}

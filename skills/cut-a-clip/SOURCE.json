@@ -1,0 +1,28 @@
+{
+  "name": "cut-a-clip",
+  "adaptation": "Grok Bot's marketplace template Clip Bot (clip-bot), skill 'Cut a clip', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, This Week in AI, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "clip-bot",
+      "share_id": "-L1yFJ5mtwPgn3O_iYUo_",
+      "creator": "This Week in AI",
+      "skill": "Cut a clip",
+      "category": "Marketing",
+      "appearances": [
+        "clip-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/clip-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ff1152582773fe4ae717f844e0c389c0ab1f5d8ddfe517143901a9c646045376"
+      }
+    }
+  ]
+}

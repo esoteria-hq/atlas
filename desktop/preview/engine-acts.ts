@@ -1,0 +1,115 @@
+// What the preview's fake engine does on its own, where a test would drive it: a chat gets a canned
+// answer streamed back, an approved card goes out a moment later with what each kind says once done,
+// and a website card has a picture of its page.
+import type { ApprovalCard } from "../src/contract/generated";
+import type { FakeEngine } from "../tests/renderer/fake-engine";
+
+const ANSWER =
+  "(Preview) This is the fake engine: there's no model behind it. In the real app Atlas answers " +
+  "here, and anything it would send waits for your yes.";
+
+/** Answers every message sent in chat, word by word, so a chat never hangs on the fake. */
+async function answerChats(engine: FakeEngine): Promise<never> {
+  for (;;) {
+    const run = await engine.nextRun();
+    for (const word of ANSWER.split(/(?<= )/)) {
+      run.delta(word);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    run.complete();
+  }
+}
+
+/** The card done, as the engine says once it went. */
+function goOut(engine: FakeEngine, card: ApprovalCard): void {
+  if (card.purchase)
+    return engine.movePurchase(card.id, "sent", {
+      status: "Paid",
+      outcome: "SaaStr confirmed the order.",
+      confirmation: "Order SA-27-0412: 1 x SaaStr Annual 2027 ticket.",
+    });
+  if (card.finance)
+    return engine.settleFinance(card.id, "sent", `${card.finance.app} made the change.`);
+  if (card.campaign)
+    return engine.settleCampaign(
+      card.id,
+      "sent",
+      `Sending: “${card.campaign.campaign}” is active.`,
+    );
+  if (card.spend) {
+    const said = `Looked up ${card.spend.count} people: found ${card.spend.count - 4} emails.`;
+    return engine.settleSpend(card.id, "sent", {
+      said,
+      credits_spent: card.spend.count - 4,
+      balance: (card.spend.balance ?? 0) - (card.spend.count - 4),
+    });
+  }
+  if (card.app_action)
+    return engine.settleAppAction(card.id, "sent", {
+      said: `Ran ${card.app_action.action} in ${card.app_action.app}: 1 credit spent.`,
+      answer: '{ "email": "anna.weber@fourthcoffee.com", "score": 94 }',
+      credits_spent: 1,
+      balance: (card.app_action.balance ?? 1) - 1,
+    });
+  if (card.app_launch)
+    return engine.settleAppLaunch(card.id, "sent", {
+      said: `Ran ${card.app_launch.action} in ${card.app_launch.app}.`,
+      answer: '{ "status": "active" }',
+    });
+  const link = card.slack ? "https://northwind.slack.com/archives/C0DEALS/p1791558000" : null;
+  engine.settleCard(card.id, "sent", null, link);
+}
+
+/** An approved card goes out after a moment, as the real engine reports it. */
+function sendApproved(engine: FakeEngine): void {
+  const decide = engine.handlers["approval.decide"];
+  engine.handlers["approval.decide"] = (params, exchange) => {
+    decide(params, exchange);
+    if (params.decision !== "approve") return;
+    setTimeout(() => {
+      const card = engine.cards.get(params.approval_id);
+      if (card?.status === "sending") goOut(engine, card);
+    }, 1500);
+  };
+}
+
+/** A picture of the page a website card would press Send on, drawn as its fields stand. */
+function pagePicture(card: ApprovalCard): string | null {
+  const canvas = document.createElement("canvas");
+  const pen = canvas.getContext("2d");
+  if (!pen || !card.browser) return null;
+  canvas.width = 640;
+  canvas.height = 360;
+  pen.fillStyle = "#f3f2ef";
+  pen.fillRect(0, 0, 640, 360);
+  pen.fillStyle = "#ffffff";
+  pen.fillRect(40, 30, 560, 300);
+  pen.fillStyle = "#1d1d1f";
+  pen.font = "600 18px system-ui";
+  pen.fillText(card.browser.title, 64, 70);
+  pen.font = "14px system-ui";
+  card.browser.fields.forEach((field, i) => {
+    const top = 100 + i * 80;
+    pen.fillStyle = "#666666";
+    pen.fillText(field.label, 64, top);
+    pen.strokeStyle = "#c8c8c8";
+    pen.strokeRect(64, top + 8, 512, 48);
+    pen.fillStyle = "#1d1d1f";
+    pen.fillText(field.value.split("\n")[0] ?? "", 76, top + 38);
+  });
+  pen.fillStyle = "#0a66c2";
+  pen.fillRect(496, 282, 80, 32);
+  pen.fillStyle = "#ffffff";
+  pen.fillText(card.browser.button, 516, 303);
+  return canvas.toDataURL("image/jpeg", 0.85).split(",")[1] ?? null;
+}
+
+/** Sets the fake engine acting on its own, as the real one would. */
+export function actLikeTheEngine(engine: FakeEngine): void {
+  void answerChats(engine);
+  sendApproved(engine);
+  for (const card of engine.cards.values()) {
+    const picture = card.browser ? pagePicture(card) : null;
+    if (picture) engine.pictures.set(card.id, picture);
+  }
+}

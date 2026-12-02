@@ -1,0 +1,28 @@
+{
+  "name": "read-a-thread-or-post",
+  "adaptation": "Grok Bot's marketplace template X Brief (x-brief), skill 'Read a thread or post', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Dan McAteer, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "x-brief",
+      "share_id": "RO8GwQZFXL9O95i13epqF",
+      "creator": "Dan McAteer",
+      "skill": "Read a thread or post",
+      "category": "Marketing",
+      "appearances": [
+        "x-brief"
+      ],
+      "path": ".scratch/template-skills/capture/templates/x-brief.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ad40d048316512ae5f016413732b6e64d6db7b8aa02456442a067a82786fa331"
+      }
+    }
+  ]
+}

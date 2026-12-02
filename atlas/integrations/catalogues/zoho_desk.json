@@ -1,0 +1,5327 @@
+{
+  "source": "https://github.com/zoho/zohodesk-oas/tree/75e1ba570236a06c964d05759dbabd7497248d09/v1.0",
+  "operations": [
+    {
+      "id": "get_current_agent",
+      "method": "GET",
+      "path": "/myinfo",
+      "about": "Retrieves details of the currently logged-in agent.",
+      "reads": true,
+      "parameters": {
+        "include": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Secondary information related to the agent<p><b>Possible values</b>: profile, role, associatedDepartments, associatedChatDepartments</p>"
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "include": {
+            "type": "string",
+            "description": "Comma-separated values. Secondary information related to the agent<p><b>Possible values</b>: profile, role, associatedDepartments, associatedChatDepartments</p>"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_organization",
+      "method": "GET",
+      "path": "/organizations/{organizationId}",
+      "about": "Retrieves the details of an organization from the help desk.",
+      "reads": true,
+      "parameters": {
+        "includeCustomDomain": {
+          "in": "query",
+          "type": [
+            "boolean"
+          ],
+          "required": false,
+          "about": "Indicates whether the customDomain field must be included in the response <p><b>Possible values:</b>  - true = includes the customDomain field in the response   - false = excludes the customDomain field from the response</p>"
+        },
+        "organizationId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "required": true,
+          "about": ""
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "includeCustomDomain": {
+            "type": [
+              "boolean"
+            ]
+          },
+          "organizationId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64",
+            "description": "Unique ID of the organization"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "organizationId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_departments",
+      "method": "GET",
+      "path": "/departments",
+      "about": "Retrieves departments, with pagination support.",
+      "reads": true,
+      "parameters": {
+        "chatStatus": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "Chat status used to filter departments <p><b>Possible values:</b> AVAILABLE, DISABLED, NOT_CREATED, ${UNAVAILABLE}<b></p><p> Note:</b>${UNAVAILABLE} refers to departments that are not available for chat</p>"
+        },
+        "searchStr": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "Search string used to match the first name, last name, or email ID <p><b>  Note:</b>  - string* searches for values that start with the string   - *string* searches for values that contain the string   - string searches for exact matches   - The string must contain at least one character</p>"
+        },
+        "isEnabled": {
+          "in": "query",
+          "type": [
+            "boolean"
+          ],
+          "required": false,
+          "about": "Indicates whether departments must be filtered by enabled status <p><b>Possible values:</b>\u2022 true = returns enabled departments   \u2022 false = returns disabled departments</p>"
+        },
+        "limit": {
+          "in": "query",
+          "type": [
+            "integer"
+          ],
+          "required": false,
+          "about": "Number of agents to fetch"
+        },
+        "from": {
+          "in": "query",
+          "type": [
+            "integer"
+          ],
+          "required": false,
+          "about": "Index number from which the agents must be listed"
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "chatStatus": {
+            "type": [
+              "string"
+            ],
+            "enum": [
+              "AVAILABLE",
+              "DISABLED",
+              "NOT_CREATED",
+              "${UNAVAILABLE}"
+            ]
+          },
+          "searchStr": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 100,
+            "minLength": 1
+          },
+          "isEnabled": {
+            "type": [
+              "boolean"
+            ]
+          },
+          "limit": {
+            "type": [
+              "integer"
+            ],
+            "format": "int32",
+            "maximum": 200,
+            "minimum": 0
+          },
+          "from": {
+            "type": [
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_agents",
+      "method": "GET",
+      "path": "/agents",
+      "about": "Retrieves a particular number of agents based on the specified limit, with pagination support.",
+      "reads": true,
+      "parameters": {
+        "include": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Secondary information related to agents<p><b>Possible values</b>: profile, role</p>"
+        },
+        "roleIds": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated array of role IDs<p><b>Note</b>: The maximum number of IDs allowed is 50.</p>"
+        },
+        "searchStr": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "Searches agents by first name, last name, or email ID"
+        },
+        "cfSearchStr": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "Searches agents by custom field"
+        },
+        "cfFieldName": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "API name of the custom field used for searching and listing agents"
+        },
+        "fieldName": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "Field used for searching and listing agents<p><b>Possible values</b>: firstName, lastName, name, emailId</p>"
+        },
+        "isLightAgent": {
+          "in": "query",
+          "type": [
+            "boolean"
+          ],
+          "required": false,
+          "about": "Indicates whether light or non-light agents must be returned<p><b>Possible values</b>: true = light agents, false = non-light agents</p>"
+        },
+        "sortOrder": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "Sorts the list of agents<p><b>Possible values</b>: asc, desc</p>"
+        },
+        "limit": {
+          "in": "query",
+          "type": [
+            "integer"
+          ],
+          "required": false,
+          "about": "Number of agents to fetch; default value is 10 and maximum value is 200"
+        },
+        "rolePermissionType": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "Filters agents by role and permission type<p><b>Possible values</b>: AgentPublic, AgentPersonal, AgentTeamPersonal, Admin, Light, Custom, ${NON_LIGHT}</p>"
+        },
+        "profileIds": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated array of profile IDs<p><b>Note</b>: The maximum number of IDs allowed is 50.</p>"
+        },
+        "from": {
+          "in": "query",
+          "type": [
+            "integer"
+          ],
+          "required": false,
+          "about": "Index number, starting from which the deleted agents must be fetched"
+        },
+        "isConfirmed": {
+          "in": "query",
+          "type": [
+            "boolean"
+          ],
+          "required": false,
+          "about": "Filters Confirmed & Unconfirmed agents"
+        },
+        "departmentIds": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated array of department IDs<p><b>Note</b>: The maximum number of IDs allowed is 50.</p>"
+        },
+        "status": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "Filters agents by activation status<p><b>Possible values</b>: ACTIVE, DISABLED, DELETED, IMPORTED</p>"
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "include": {
+            "type": "string",
+            "description": "Comma-separated values. Secondary information related to agents<p><b>Possible values</b>: profile, role</p>"
+          },
+          "roleIds": {
+            "type": "string",
+            "description": "Comma-separated values. Comma-separated array of role IDs<p><b>Note</b>: The maximum number of IDs allowed is 50.</p>"
+          },
+          "searchStr": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 100,
+            "minLength": 1
+          },
+          "cfSearchStr": {
+            "type": [
+              "string"
+            ],
+            "minLength": 1
+          },
+          "cfFieldName": {
+            "type": [
+              "string"
+            ]
+          },
+          "fieldName": {
+            "type": [
+              "string"
+            ],
+            "enum": [
+              "firstName",
+              "lastName",
+              "emailId",
+              "name"
+            ]
+          },
+          "isLightAgent": {
+            "type": [
+              "boolean"
+            ]
+          },
+          "sortOrder": {
+            "type": [
+              "string"
+            ],
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "limit": {
+            "type": [
+              "integer"
+            ],
+            "format": "int32",
+            "description": "Number of agents to fetch. The default value is 10 and the maximum value supported is 200.",
+            "maximum": 200,
+            "minimum": 0
+          },
+          "rolePermissionType": {
+            "type": [
+              "string"
+            ],
+            "enum": [
+              "AgentPublic",
+              "AgentPersonal",
+              "AgentTeamPersonal",
+              "Admin",
+              "Custom",
+              "Light"
+            ]
+          },
+          "profileIds": {
+            "type": "string",
+            "description": "Comma-separated values. Comma-separated array of profile IDs<p><b>Note</b>: The maximum number of IDs allowed is 50.</p>"
+          },
+          "from": {
+            "type": [
+              "integer"
+            ],
+            "format": "int32",
+            "description": "Index number, starting from which the agents must be fetched",
+            "minimum": 0
+          },
+          "isConfirmed": {
+            "type": [
+              "boolean"
+            ],
+            "description": "Key that denotes if the agents must be confirmed or unconfirmed."
+          },
+          "departmentIds": {
+            "type": "string",
+            "description": "Comma-separated values. Comma-separated array of department IDs<p><b>Note</b>: The maximum number of IDs allowed is 50.</p>"
+          },
+          "status": {
+            "type": [
+              "string"
+            ],
+            "description": "Key that filters agents based on their activation status: ACTIVE, DISABLED, DELETED or IMPORTED",
+            "enum": [
+              "ACTIVE",
+              "DISABLED",
+              "DELETED",
+              "IMPORTED"
+            ]
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_threads",
+      "method": "GET",
+      "path": "/tickets/{ticketId}/threads",
+      "about": "This API lists all threads in your helpdesk.",
+      "reads": true,
+      "parameters": {
+        "ticketId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ],
+          "required": true,
+          "about": ""
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        },
+        "limit": {
+          "in": "query",
+          "type": [
+            "string",
+            "null",
+            "integer"
+          ],
+          "required": false,
+          "about": "Number of threads to fetch"
+        },
+        "from": {
+          "in": "query",
+          "type": [
+            "string",
+            "null",
+            "integer"
+          ],
+          "required": false,
+          "about": "Index number, starting from which the threads must be fetched"
+        },
+        "sortBy": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Key that sorts the threads by sendDateTime.<br>If the value of sortBy key is: <br> <ul><li> \"<b>sendDateTime</b>\" - sorting will be done in <b> ascending </b> order</li> <li> \"<b>-sendDateTime </b>\" - (prefix the value with a \"-\") sorting will be done in <b>descending</b> order</li></ul> <br> <b>Note:</b> If this sortBy key is not specified, the sorting will be done in descending order by default based on sendDateTime."
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticketId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": ""
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "limit": {
+            "type": [
+              "string",
+              "null",
+              "integer"
+            ],
+            "format": "int32",
+            "description": "Number of threads to fetch"
+          },
+          "from": {
+            "type": [
+              "string",
+              "null",
+              "integer"
+            ],
+            "format": "int32",
+            "description": "Index number, starting from which the threads must be fetched"
+          },
+          "sortBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Key that sorts the threads by sendDateTime.<br>If the value of sortBy key is: <br> <ul><li> \"<b>sendDateTime</b>\" - sorting will be done in <b> ascending </b> order</li> <li> \"<b>-sendDateTime </b>\" - (prefix the value with a \"-\") sorting will be done in <b>descending</b> order</li></ul> <br> <b>Note:</b> If this sortBy key is not specified, the sorting will be done in descending order by default based on sendDateTime.",
+            "enum": [
+              "sendDateTime"
+            ],
+            "maxLength": 100,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "ticketId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_thread",
+      "method": "GET",
+      "path": "/tickets/{ticketId}/threads/{threadId}",
+      "about": "This API fetches a single thread from your help desk portal.",
+      "reads": true,
+      "parameters": {
+        "threadId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ],
+          "required": true,
+          "about": ""
+        },
+        "ticketId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ],
+          "required": true,
+          "about": ""
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        },
+        "include": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "Content of the thread in plain text format. Value allowed is plainText."
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": ""
+          },
+          "ticketId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": ""
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "include": {
+            "type": [
+              "string"
+            ],
+            "enum": [
+              "plainText"
+            ],
+            "description": "Content of the thread in plain text format. Value allowed is plainText."
+          }
+        },
+        "required": [
+          "threadId",
+          "ticketId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "send_reply",
+      "method": "POST",
+      "path": "/tickets/{ticketId}/sendReply",
+      "about": "This API sends an email reply. The from address in the email must be a from address configured in your help desk portal.",
+      "reads": false,
+      "parameters": {
+        "isPrivate": {
+          "in": "query",
+          "type": [
+            "boolean"
+          ],
+          "required": false,
+          "about": "Specify whether the thread is Private"
+        },
+        "sendImmediately": {
+          "in": "query",
+          "type": [
+            "boolean"
+          ],
+          "required": false,
+          "about": "Specify whether the reply has to sent immediately"
+        },
+        "ticketId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ],
+          "required": true,
+          "about": ""
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {
+        "channel": "['string', 'null']: Channel through which the thread originated. Values supported are @FACEBOOK@, @TWITTER@, @EMAIL@ and @FORUMS@ .",
+        "content": "['string', 'null']: Content of the thread",
+        "contentType": "['string', 'null']: Formatting type of the content. Applicable only for the @EMAIL@ channel. Values supported are @html@ and @plainText@ (default).",
+        "isPrivate": "['boolean', 'null']: Specifies whether the thread is Private or Public. Forwarded threads are always private.",
+        "inReplyToThreadId": "['string', 'integer', 'null']: ID of the thread to which current thread is a reply, applicable only for @EMAIL@ channel",
+        "direction": "['string', 'null']: Key that returns whether the thread is incoming or outgoing",
+        "cc": "['string', 'null']: Email ID to be CC-ed. Applicable only for @EMAIL@ channel",
+        "bcc": "['string', 'null']: Email ID to be BCC-ed. Applicable only for @EMAIL@ channel",
+        "hasAttach": "['boolean', 'null']: States whether the thread has attachments",
+        "sendAsEmailMode": "['string', 'null']: States whether the Send As Email should retain ticket number or not in the subject of the email.",
+        "layoutId": "['string', 'integer', 'null']: Layout of Thread",
+        "cf": "['object', 'null']: Custom fields related to the thread",
+        "ticketStatus": "['string', 'null']: Status of the ticket. Includes the custom statuses configured in your help desk portal.",
+        "to": "['string', 'null']: To email ID in the thread, applicable only for @EMAIL@ channel",
+        "fromEmailAddress": "['string', 'null']: Mandatory parameter for creating an email thread. Applicable for @EMAIL@, @ONLINE_CHAT@, @OFFLINE_CHAT@, @CUSTOMERPORTAL@, and @FORUMS@ channels.",
+        "isForward": "['boolean', 'null']: Key that returns if the thread was sent as a forward. Applicable only for the @EMAIL@ channel."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "isPrivate": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Specifies whether the thread is Private or Public. Forwarded threads are always private."
+          },
+          "sendImmediately": {
+            "type": [
+              "boolean"
+            ]
+          },
+          "ticketId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": ""
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "channel": {
+            "type": "string",
+            "const": "EMAIL"
+          },
+          "content": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Content of the thread",
+            "maxLength": 16000000,
+            "minLength": 0
+          },
+          "contentType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Formatting type of the content. Applicable only for the @EMAIL@ channel. Values supported are @html@ and @plainText@ (default).",
+            "enum": [
+              "html",
+              "plainText"
+            ]
+          },
+          "inReplyToThreadId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "ID of the thread to which current thread is a reply, applicable only for @EMAIL@ channel"
+          },
+          "direction": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Key that returns whether the thread is incoming or outgoing",
+            "enum": [
+              "in",
+              "out"
+            ]
+          },
+          "cc": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email ID to be CC-ed. Applicable only for @EMAIL@ channel",
+            "maxLength": 13000
+          },
+          "bcc": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email ID to be BCC-ed. Applicable only for @EMAIL@ channel",
+            "maxLength": 13000
+          },
+          "hasAttach": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "States whether the thread has attachments"
+          },
+          "sendAsEmailMode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "States whether the Send As Email should retain ticket number or not in the subject of the email.",
+            "enum": [
+              "includeTicketNumber",
+              "removeTicketNumber"
+            ]
+          },
+          "layoutId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Layout of Thread"
+          },
+          "cf": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Custom fields related to the thread",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "integer"
+              ],
+              "format": "int64"
+            }
+          },
+          "ticketStatus": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Status of the ticket. Includes the custom statuses configured in your help desk portal."
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "To email ID in the thread, applicable only for @EMAIL@ channel",
+            "maxLength": 13000
+          },
+          "fromEmailAddress": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mandatory parameter for creating an email thread. Applicable for @EMAIL@, @ONLINE_CHAT@, @OFFLINE_CHAT@, @CUSTOMERPORTAL@, and @FORUMS@ channels.",
+            "maxLength": 300
+          },
+          "isForward": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Key that returns if the thread was sent as a forward. Applicable only for the @EMAIL@ channel."
+          }
+        },
+        "required": [
+          "ticketId",
+          "content",
+          "channel",
+          "fromEmailAddress"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_comments",
+      "method": "GET",
+      "path": "/tickets/{ticketId}/comments",
+      "about": "This API lists a particular number of comments recorded on a ticket, based on the limit specified.",
+      "reads": true,
+      "parameters": {
+        "include": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Secondary information related to the comments The allowed values are @mentions@ and @plainText@. In the API request, you can pass @mention@, @plainText@, or both by using commas to separate them."
+        },
+        "limit": {
+          "in": "query",
+          "type": [
+            "integer"
+          ],
+          "required": false,
+          "about": "Number of comment activities to fetch"
+        },
+        "from": {
+          "in": "query",
+          "type": [
+            "integer"
+          ],
+          "required": false,
+          "about": "Index number, starting from which the comment activities must be fetched"
+        },
+        "sortBy": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "Sort by the @commentedTime@ attribute. The default sorting order is ascending. A @-@ prefix denotes descending order of sorting."
+        },
+        "ticketId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "required": true,
+          "about": ""
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "include": {
+            "type": "string",
+            "description": "Comma-separated values. Secondary information related to the comments The allowed values are @mentions@ and @plainText@. In the API request, you can pass @mention@, @plainText@, or both by using commas to separate them."
+          },
+          "limit": {
+            "type": [
+              "integer"
+            ],
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "from": {
+            "type": [
+              "integer"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "sortBy": {
+            "type": [
+              "string"
+            ],
+            "enum": [
+              "commentedTime"
+            ]
+          },
+          "ticketId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "ticketId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_comment",
+      "method": "GET",
+      "path": "/tickets/{ticketId}/comments/{commentId}",
+      "about": "This API fetches a ticket comment from your help desk portal.",
+      "reads": true,
+      "parameters": {
+        "include": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Secondary information related to the comments The allowed values are @mentions@ and @plainText@. In the API request, you can pass @mention@, @plainText@, or both by using commas to separate them."
+        },
+        "commentId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "required": true,
+          "about": ""
+        },
+        "ticketId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "required": true,
+          "about": ""
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "include": {
+            "type": "string",
+            "description": "Comma-separated values. Secondary information related to the comments The allowed values are @mentions@ and @plainText@. In the API request, you can pass @mention@, @plainText@, or both by using commas to separate them."
+          },
+          "commentId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "ticketId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "commentId",
+          "ticketId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "add_comment",
+      "method": "POST",
+      "path": "/tickets/{ticketId}/comments",
+      "about": "This API adds a comment to a ticket. To include an _@mention_, follow this format: _zsu[@user:{zuid}]zsu_.",
+      "reads": false,
+      "parameters": {
+        "ticketId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "required": true,
+          "about": ""
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {
+        "isPublic": "['boolean']: ",
+        "contentType": "['string']: ",
+        "content": "['string']: "
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticketId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "isPublic": {
+            "type": [
+              "boolean"
+            ]
+          },
+          "contentType": {
+            "type": [
+              "string"
+            ],
+            "enum": [
+              "plainText",
+              "html"
+            ]
+          },
+          "content": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 32000
+          }
+        },
+        "required": [
+          "ticketId",
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_tickets",
+      "method": "GET",
+      "path": "/tickets",
+      "about": "Retrieves a list of tickets, with pagination support.",
+      "reads": true,
+      "parameters": {
+        "include": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": ""
+        },
+        "departmentIds": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Departments from which the tickets need to be queried. _Note_ : @For Predefined Views@ and @All Department Views@: You must specify the departmentId for which the tickets need to be fetched. Otherwise, it will fetch all tickets accessible across departments. For @Single Department Custom View@: You must specify the departmentId of the department for which the Custom View was created. The tickets will be fetched from that department."
+        },
+        "priority": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Key that filters tickets by priority. Multiple priority levels can be passed as comma-separated values."
+        },
+        "departmentId": {
+          "in": "query",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "required": false,
+          "about": "ID of the department from which tickets must be fetched"
+        },
+        "limit": {
+          "in": "query",
+          "type": [
+            "integer"
+          ],
+          "required": false,
+          "about": "Number of tickets to fetch"
+        },
+        "channel": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": ""
+        },
+        "from": {
+          "in": "query",
+          "type": [
+            "integer"
+          ],
+          "required": false,
+          "about": "Index number, starting from which the tickets must be listed"
+        },
+        "sortBy": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": ""
+        },
+        "assignee": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ID of the assignee. Possible values: Unassigned: Tickets not assigned to any agent. {assigneeId}: Valid assigneeId Note: Multiple values can be provided by separating them with commas"
+        },
+        "teamIds": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": ""
+        },
+        "receivedInDays": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "Time period (in days) for fetching tickets based on customerResponseTime. Possible values: 15, 30, 90 days"
+        },
+        "status": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Status of the ticket Note: Multiple values can be provided by separating them with commas"
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        },
+        "viewId": {
+          "in": "query",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "required": false,
+          "about": "ID of the view based on which tickets must be fetched"
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Key that returns the values of mentioned fields (both pre-defined and custom) in your portal. All field types except multi-text are supported. Standard, non-editable fields are supported too. These fields include: @statusType@, @webUrl@, @layoutId@. Maximum of 30 fields is supported as comma separated values."
+        },
+        "filters": {
+          "in": "query",
+          "type": [
+            "object"
+          ],
+          "required": false,
+          "about": "Filters tickets based on the values of the selected fields. Maximum number of fields: 25"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "include": {
+            "type": "string",
+            "description": "Comma-separated values. "
+          },
+          "departmentIds": {
+            "type": "string",
+            "description": "Comma-separated values. Departments from which the tickets need to be queried. _Note_ : @For Predefined Views@ and @All Department Views@: You must specify the departmentId for which the tickets need to be fetched. Otherwise, it will fetch all tickets accessible across departments. For @Single Department Custom View@: You must specify the departmentId of the department for which the Custom View was created. The tickets will be fetched from that department."
+          },
+          "priority": {
+            "type": "string",
+            "description": "Comma-separated values. Key that filters tickets by priority. Multiple priority levels can be passed as comma-separated values."
+          },
+          "departmentId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "limit": {
+            "type": [
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "channel": {
+            "type": "string",
+            "description": "Comma-separated values. "
+          },
+          "from": {
+            "type": [
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "sortBy": {
+            "type": [
+              "string"
+            ],
+            "enum": [
+              "dueDate",
+              "createdTime",
+              "recentThread"
+            ]
+          },
+          "assignee": {
+            "type": "string",
+            "description": "Comma-separated values. ID of the assignee. Possible values: Unassigned: Tickets not assigned to any agent. {assigneeId}: Valid assigneeId Note: Multiple values can be provided by separating them with commas"
+          },
+          "teamIds": {
+            "type": "string",
+            "description": "Comma-separated values. "
+          },
+          "receivedInDays": {
+            "type": [
+              "string"
+            ],
+            "enum": [
+              "15",
+              "30",
+              "90",
+              "-1"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "Comma-separated values. Status of the ticket Note: Multiple values can be provided by separating them with commas"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "viewId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "fields": {
+            "type": "string",
+            "description": "Comma-separated values. Key that returns the values of mentioned fields (both pre-defined and custom) in your portal. All field types except multi-text are supported. Standard, non-editable fields are supported too. These fields include: @statusType@, @webUrl@, @layoutId@. Maximum of 30 fields is supported as comma separated values."
+          },
+          "filters": {
+            "type": [
+              "object"
+            ],
+            "maxLength": 4500,
+            "properties": {
+              "Status": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "Priority": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "Mode": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "Agent": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "Permission": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "View": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "Department": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "AuthorArticles": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "Topic": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string",
+                    "integer"
+                  ],
+                  "format": "int64"
+                }
+              },
+              "Closed Time": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "enum": [
+                    "today",
+                    "yesterday",
+                    "currentWeek",
+                    "currentMonth",
+                    "last3days",
+                    "last7days",
+                    "last15days",
+                    "last30days"
+                  ]
+                }
+              },
+              "Due Date": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ]
+                }
+              },
+              "criteria": {
+                "type": [
+                  "object"
+                ],
+                "properties": {
+                  "fieldConditions": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "object"
+                      ],
+                      "properties": {
+                        "field": {
+                          "type": [
+                            "string"
+                          ],
+                          "description": "APIName of the fields"
+                        },
+                        "data": {
+                          "type": [
+                            "array"
+                          ],
+                          "description": "Value for the Filter Fields",
+                          "items": {
+                            "type": [
+                              "string"
+                            ],
+                            "maxLength": 500
+                          },
+                          "minItems": 0,
+                          "maxItems": 500
+                        },
+                        "con": {
+                          "type": [
+                            "string"
+                          ],
+                          "enum": [
+                            "is"
+                          ],
+                          "description": "Condition for the Filter",
+                          "maxLength": 20
+                        }
+                      }
+                    },
+                    "minItems": 0,
+                    "maxItems": 80
+                  }
+                }
+              }
+            }
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_ticket",
+      "method": "GET",
+      "path": "/tickets/{ticketId}",
+      "about": "Retrieves a specific ticket and its associated details based on the provided ticket ID.",
+      "reads": true,
+      "parameters": {
+        "include": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Additional information to include in the response. Possible values: contacts, products, assignee, departments, contract, isRead, team, skills. Note: Multiple values can be provided by separating them with commas"
+        },
+        "ticketId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "required": true,
+          "about": ""
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "include": {
+            "type": "string",
+            "description": "Comma-separated values. Additional information to include in the response. Possible values: contacts, products, assignee, departments, contract, isRead, team, skills. Note: Multiple values can be provided by separating them with commas"
+          },
+          "ticketId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "ticketId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_ticket",
+      "method": "POST",
+      "path": "/tickets",
+      "about": "Creates a new ticket using the data provided in the request payload.",
+      "reads": false,
+      "parameters": {
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {
+        "productId": "['string', 'integer', 'null']: ID of the product to associate the ticket",
+        "phone": "['string']: ",
+        "subject": "['string']: Subject of the ticket",
+        "dueDate": "['string', 'null']: Due date for resolving the ticket",
+        "channel": "['string', 'null']: Channel through which the ticket is being created.",
+        "language": "['string', 'null']: Language preference of the ticket",
+        "priority": "['string', 'null']: Priority of the ticket",
+        "assigneeId": "['string', 'integer', 'null']: ID of the agent to assign the ticket",
+        "email": "['string', 'null']: Email ID of the ticket",
+        "subCategory": "['string', 'null']: ",
+        "cf": "['object', 'null']: ",
+        "customFields": "['object', 'null']: ",
+        "description": "['string', 'null']: ",
+        "classification": "['string', 'null']: ",
+        "category": "['string', 'null']: ",
+        "status": "['string']: ",
+        "sourceTicket": "['object']: The source ticket for this operation. Only a locked ticket can be specified as the source ticket.",
+        "contactId": "['string', 'integer']: ID of the contact Note: The contactId is mandatory for creating a ticket. If the contact does not already exist, include the contact JSON object to create the contact during ticket creation.",
+        "departmentId": "['string', 'integer']: ID of the department to associate the ticket",
+        "contact": "['object']: ",
+        "accountId": "['string', 'integer']: ",
+        "resolution": "['string']: ",
+        "responseDueDate": "['string']: ",
+        "webUrl": "['string']: ",
+        "sharedDepartments": "['array']: ",
+        "teamId": "['string', 'integer']: ",
+        "secondaryContacts": "['array']: ",
+        "entitySkills": "['array']: ",
+        "ticketCreationType": "['string']: ",
+        "clonedTicketId": "['string', 'integer']: ",
+        "layoutId": "['string', 'integer']: ",
+        "parentTicket": "['object']: ",
+        "blueprint": "['object']: Blueprint associated with the ticket"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "productId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "ID of the product to associate the ticket"
+          },
+          "phone": {
+            "type": [
+              "string"
+            ]
+          },
+          "subject": {
+            "type": [
+              "string"
+            ],
+            "description": "Subject of the ticket",
+            "maxLength": 1000
+          },
+          "dueDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Due date for resolving the ticket",
+            "maxLength": 100
+          },
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Channel through which the ticket is being created."
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Language preference of the ticket"
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Priority of the ticket"
+          },
+          "assigneeId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "ID of the agent to assign the ticket"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email ID of the ticket",
+            "maxLength": 150
+          },
+          "subCategory": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cf": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": [
+                "string",
+                "integer",
+                "null"
+              ],
+              "maxLength": 255,
+              "minLength": 0
+            }
+          },
+          "customFields": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": [
+                "string",
+                "integer",
+                "null"
+              ],
+              "maxLength": 255,
+              "minLength": 0
+            }
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 65535
+          },
+          "classification": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string"
+            ]
+          },
+          "sourceTicket": {
+            "type": [
+              "object"
+            ],
+            "description": "The source ticket for this operation. Only a locked ticket can be specified as the source ticket.",
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "format": "int64"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "contactId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64",
+            "description": "ID of the contact Note: The contactId is mandatory for creating a ticket. If the contact does not already exist, include the contact JSON object to create the contact during ticket creation."
+          },
+          "departmentId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64",
+            "description": "ID of the department to associate the ticket"
+          },
+          "contact": {
+            "type": [
+              "object"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "lastName": {
+                "type": [
+                  "string"
+                ],
+                "description": "Last name of the contact",
+                "maxLength": 200,
+                "minLength": 0
+              },
+              "email": {
+                "type": [
+                  "string"
+                ],
+                "description": "Email ID of the contact",
+                "maxLength": 255,
+                "minLength": 0
+              },
+              "firstName": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "First name of the contact",
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "email",
+              "lastName"
+            ]
+          },
+          "accountId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64",
+            "maxLength": 350
+          },
+          "resolution": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 65535
+          },
+          "responseDueDate": {
+            "type": [
+              "string"
+            ],
+            "enum": [
+              "null"
+            ]
+          },
+          "webUrl": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 5000
+          },
+          "sharedDepartments": {
+            "type": [
+              "array"
+            ],
+            "items": {
+              "type": [
+                "string"
+              ],
+              "maxLength": 500
+            },
+            "minItems": 0,
+            "maxItems": 10
+          },
+          "teamId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "secondaryContacts": {
+            "type": [
+              "array"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "integer"
+              ],
+              "format": "int64"
+            },
+            "maxLength": 500,
+            "minItems": 0,
+            "maxItems": 20
+          },
+          "entitySkills": {
+            "type": [
+              "array"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "integer"
+              ],
+              "format": "int64"
+            },
+            "maxLength": 500,
+            "minItems": 0,
+            "maxItems": 10
+          },
+          "ticketCreationType": {
+            "type": [
+              "string"
+            ],
+            "enum": [
+              "sendAsEmail",
+              "clone"
+            ],
+            "maxItems": 1
+          },
+          "clonedTicketId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "layoutId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "parentTicket": {
+            "type": [
+              "object"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "format": "int64"
+              }
+            }
+          },
+          "blueprint": {
+            "type": [
+              "object"
+            ],
+            "description": "Blueprint associated with the ticket",
+            "additionalProperties": true,
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "format": "int64"
+              },
+              "state": {
+                "type": [
+                  "object"
+                ],
+                "properties": {
+                  "type": {
+                    "type": [
+                      "string"
+                    ],
+                    "description": "State type"
+                  },
+                  "id": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ],
+                    "format": "int64",
+                    "description": "State id"
+                  },
+                  "dueDate": {
+                    "type": [
+                      "string"
+                    ],
+                    "description": "State due date"
+                  }
+                }
+              },
+              "transitions": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "integer"
+                      ],
+                      "description": "Transition id",
+                      "format": "int64"
+                    },
+                    "name": {
+                      "type": [
+                        "string"
+                      ],
+                      "description": "Transition name",
+                      "maxLength": 500
+                    },
+                    "owners": {
+                      "type": [
+                        "array"
+                      ],
+                      "description": "Transition owners",
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "items": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "departmentId": {
+                            "type": [
+                              "string",
+                              "integer"
+                            ],
+                            "format": "int64",
+                            "description": "ID of the department to which the owner belongs"
+                          },
+                          "deptSharingType": {
+                            "type": [
+                              "string"
+                            ],
+                            "description": "Sharing type",
+                            "enum": [
+                              "NO_SHARING",
+                              "READ_ONLY",
+                              "READ_WRITE",
+                              "RESTRICTED_ACCESS"
+                            ]
+                          },
+                          "agentIds": {
+                            "type": [
+                              "array"
+                            ],
+                            "description": "IDs of the agents who are the owners of the transition",
+                            "minItems": 1,
+                            "maxItems": 10,
+                            "items": {
+                              "type": [
+                                "string",
+                                "integer"
+                              ],
+                              "format": "int64"
+                            }
+                          },
+                          "teamIds": {
+                            "type": [
+                              "array"
+                            ],
+                            "description": "IDs of the teams who are the owners of the transition",
+                            "minItems": 1,
+                            "maxItems": 10,
+                            "items": {
+                              "type": [
+                                "string",
+                                "integer"
+                              ],
+                              "format": "int64"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "departmentId",
+          "contactId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_ticket",
+      "method": "PATCH",
+      "path": "/tickets/{ticketId}",
+      "about": "Updates an existing ticket using the data provided in the request payload.",
+      "reads": false,
+      "parameters": {
+        "disableClosureNotification": {
+          "in": "query",
+          "type": [
+            "boolean"
+          ],
+          "required": false,
+          "about": "Key that enables or disables sending notifications to the corresponding contact when a ticket is closed"
+        },
+        "ticketId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "required": true,
+          "about": ""
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {
+        "productId": "['string', 'integer', 'null']: ID of the product to associate the ticket",
+        "phone": "['string', 'null']: Phone number of the ticket",
+        "subject": "['string']: Subject of the ticket",
+        "dueDate": "['string', 'null']: Due date for resolving the ticket",
+        "channel": "['string', 'null']: Channel through which the ticket is being created.",
+        "language": "['string', 'null']: Language preference of the ticket",
+        "priority": "['string', 'null']: Priority of the ticket",
+        "assigneeId": "['string', 'integer', 'null']: ID of the agent to assign the ticket",
+        "email": "['string', 'null']: Email ID of the ticket",
+        "subCategory": "['string', 'null']: ",
+        "cf": "['object', 'null']: ",
+        "customFields": "['object', 'null']: ",
+        "description": "['string', 'null']: ",
+        "classification": "['string', 'null']: ",
+        "category": "['string', 'null']: ",
+        "status": "['string']: ",
+        "sourceTicket": "['object']: The source ticket for this operation. Only a locked ticket can be specified as the source ticket.",
+        "contactId": "['string', 'integer']: ID of the contact Note: The contactId is mandatory for creating a ticket. If the contact does not already exist, include the contact JSON object to create the contact during ticket creation.",
+        "resolution": "['string']: Resolution notes of the ticket",
+        "sharedDepartments": "['array']: ",
+        "departmentId": "['string', 'integer']: ",
+        "contact": "['object']: ",
+        "accountId": "['string', 'integer']: ",
+        "responseDueDate": "['string']: ",
+        "webUrl": "['string']: ",
+        "teamId": "['string', 'integer']: ",
+        "secondaryContacts": "['array']: ",
+        "entitySkills": "['array']: ",
+        "ticketCreationType": "['string']: ",
+        "clonedTicketId": "['string', 'integer']: ",
+        "layoutId": "['string', 'integer']: ",
+        "parentTicket": "['object']: "
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "disableClosureNotification": {
+            "type": [
+              "boolean"
+            ]
+          },
+          "ticketId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "productId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "ID of the product to associate the ticket"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Phone number of the ticket",
+            "maxLength": 120
+          },
+          "subject": {
+            "type": [
+              "string"
+            ],
+            "description": "Subject of the ticket",
+            "maxLength": 1000
+          },
+          "dueDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Due date for resolving the ticket",
+            "maxLength": 100
+          },
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Channel through which the ticket is being created."
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Language preference of the ticket"
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Priority of the ticket"
+          },
+          "assigneeId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "ID of the agent to assign the ticket"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email ID of the ticket",
+            "maxLength": 150
+          },
+          "subCategory": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cf": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": [
+                "string",
+                "integer",
+                "null"
+              ],
+              "maxLength": 255,
+              "minLength": 0
+            }
+          },
+          "customFields": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": [
+                "string",
+                "integer",
+                "null"
+              ],
+              "maxLength": 255,
+              "minLength": 0
+            }
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 65535
+          },
+          "classification": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string"
+            ]
+          },
+          "sourceTicket": {
+            "type": [
+              "object"
+            ],
+            "description": "The source ticket for this operation. Only a locked ticket can be specified as the source ticket.",
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "format": "int64"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "contactId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64",
+            "description": "ID of the contact Note: The contactId is mandatory for creating a ticket. If the contact does not already exist, include the contact JSON object to create the contact during ticket creation."
+          },
+          "resolution": {
+            "type": [
+              "string"
+            ],
+            "description": "Resolution notes of the ticket",
+            "maxLength": 65535,
+            "minLength": 0
+          },
+          "sharedDepartments": {
+            "type": [
+              "array"
+            ],
+            "items": {
+              "type": [
+                "object"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": [
+                    "string",
+                    "integer"
+                  ],
+                  "format": "int64"
+                },
+                "type": {
+                  "type": [
+                    "string"
+                  ],
+                  "enum": [
+                    "READ_ONLY",
+                    "READ_WRITE",
+                    "RESTRICTED_ACCESS"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "type"
+              ]
+            },
+            "uniqueItems": false
+          },
+          "departmentId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "contact": {
+            "type": [
+              "object"
+            ],
+            "properties": {
+              "firstName": {
+                "type": [
+                  "string"
+                ],
+                "maxLength": 100
+              },
+              "lastName": {
+                "type": [
+                  "string"
+                ],
+                "maxLength": 200
+              },
+              "email": {
+                "type": [
+                  "string"
+                ],
+                "maxLength": 255
+              },
+              "phone": {
+                "type": [
+                  "string"
+                ],
+                "maxLength": 100
+              }
+            },
+            "maxLength": 1000
+          },
+          "accountId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64",
+            "maxLength": 350
+          },
+          "responseDueDate": {
+            "type": [
+              "string"
+            ],
+            "enum": [
+              "null"
+            ]
+          },
+          "webUrl": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 5000
+          },
+          "teamId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "secondaryContacts": {
+            "type": [
+              "array"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "integer"
+              ],
+              "format": "int64"
+            },
+            "maxLength": 500,
+            "minItems": 0,
+            "maxItems": 20
+          },
+          "entitySkills": {
+            "type": [
+              "array"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "integer"
+              ],
+              "format": "int64"
+            },
+            "maxLength": 500,
+            "minItems": 0,
+            "maxItems": 10
+          },
+          "ticketCreationType": {
+            "type": [
+              "string"
+            ],
+            "enum": [
+              "sendAsEmail",
+              "clone"
+            ],
+            "maxItems": 1
+          },
+          "clonedTicketId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "layoutId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "parentTicket": {
+            "type": [
+              "object"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "format": "int64"
+              }
+            }
+          }
+        },
+        "required": [
+          "ticketId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_tickets",
+      "method": "GET",
+      "path": "/tickets/search",
+      "about": "This API searches for tickets in your help desk. You can provide multiple values separated by commas, and the search will be performed on the field using any of the provided values.  Learn more about search and how it works.",
+      "reads": true,
+      "parameters": {
+        "email": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "The corresponding email address associated with the ticket. example: 1. email=jack* 2.email=${notempty} 3.email=${empty} !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "phone": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "The phone number provided in the ticket !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "ticketNumber": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "The ticket's serial number !@exact match@!"
+        },
+        "accountName": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Name of the account associated with the ticket !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "subject": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Subject of the ticket !@wildcard search@!"
+        },
+        "departmentId": {
+          "in": "query",
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ],
+          "required": false,
+          "about": "ID of the department from which the entity must be fetched. If the ID is not passed, then searches in all permitted departments !@exact match@!"
+        },
+        "productName": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Name of the product associated with the ticket !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "_all": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "Key that includes all the columns in the tickets module for search !@wildcard search@!"
+        },
+        "limit": {
+          "in": "query",
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Specifies the number of tickets to be fetched. !@default : 10@!"
+        },
+        "from": {
+          "in": "query",
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "The starting index for fetching results. !@default : 0@! !@starts from 0@!"
+        },
+        "dueDateRange": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Key that filters tickets due in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! dueDateRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z"
+        },
+        "id": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ID of the ticket !@exact match@! "
+        },
+        "productId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ID of the product associated with the ticket !@exact match@!"
+        },
+        "contactId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ID of the contact who raised the ticket !@exact match@! "
+        },
+        "createdTimeRange": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Key that filters tickets created in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! createdTimeRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z"
+        },
+        "priority": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Priority of the ticket !@exact match@!"
+        },
+        "assigneeId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ID of the agent who is assigned to resolve the ticket !@exact match@!"
+        },
+        "accountId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ID of the account associated with the ticket !@exact match@!"
+        },
+        "modifiedTimeRange": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Key that filters tickets modified in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! modifiedTimeRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z"
+        },
+        "status": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Status of the ticket inclusive of custom status. example: 1. status=open,in progress 2. status=${open}  !@exact match@!"
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        },
+        "customField1": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format.!@customfield1=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField2": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield2=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField3": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield3=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results.  !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField4": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield4=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results.  !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField5": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield5=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results.  !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField6": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield6=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results.  !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField7": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield7=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results.  !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField8": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield8=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results.  !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField9": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield9=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results.  !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField10": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield10=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results.  !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "channel": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "The channel through which the ticket was received !@exact match@! !@empty check@! !@not empty check@!"
+        },
+        "customerResponseTimeRange": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Key that filters tickets in which customer responses were recorded in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! customerResponseTimeRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z2017-11-05T13:15:30.000Z,2018-09-05T13:15:30.000Z"
+        },
+        "description": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Description of the ticket !@wildcard search@!"
+        },
+        "sortBy": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "SortBy can be: !@relevance@,! !@modifiedTime@,! !@createdTime@,!  !@customerResponseTime@! To specify sorting order, use as given below: !For descending order: sortBy=@-@modifiedTime! !For ascending order: sortBy=modifiedTime!"
+        },
+        "tag": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "The tag associated with the ticket !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "contactName": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "The name of the contact who raised the ticket !@wildcard search@!"
+        },
+        "category": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "The category of the ticket !@wildcard search@! !@empty check@! !@not empty check@!"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Comma-separated values. The corresponding email address associated with the ticket. example: 1. email=jack* 2.email=${notempty} 3.email=${empty} !@wildcard search@! !@empty check@! !@not empty check@!"
+          },
+          "phone": {
+            "type": "string",
+            "description": "Comma-separated values. The phone number provided in the ticket !@wildcard search@! !@empty check@! !@not empty check@!"
+          },
+          "ticketNumber": {
+            "type": "string",
+            "description": "Comma-separated values. The ticket's serial number !@exact match@!"
+          },
+          "accountName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500,
+            "minLength": 3,
+            "description": "Name of the account associated with the ticket !@wildcard search@! !@empty check@! !@not empty check@!"
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000,
+            "minLength": 3,
+            "description": "Subject of the ticket !@wildcard search@!"
+          },
+          "departmentId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "ID of the department from which the entity must be fetched. If the ID is not passed, then searches in all permitted departments !@exact match@!"
+          },
+          "productName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500,
+            "minLength": 3,
+            "description": "Name of the product associated with the ticket !@wildcard search@! !@empty check@! !@not empty check@!"
+          },
+          "_all": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 100,
+            "minLength": 3
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Specifies the number of tickets to be fetched. !@default : 10@!"
+          },
+          "from": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 999,
+            "description": "The starting index for fetching results. !@default : 0@! !@starts from 0@!"
+          },
+          "dueDateRange": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "Key that filters tickets due in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! dueDateRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z",
+            "minLength": 0
+          },
+          "id": {
+            "type": "string",
+            "description": "Comma-separated values. ID of the ticket !@exact match@! "
+          },
+          "productId": {
+            "type": "string",
+            "description": "Comma-separated values. ID of the product associated with the ticket !@exact match@!"
+          },
+          "contactId": {
+            "type": "string",
+            "description": "Comma-separated values. ID of the contact who raised the ticket !@exact match@! "
+          },
+          "createdTimeRange": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "Key that filters tickets created in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! createdTimeRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z",
+            "minLength": 0
+          },
+          "priority": {
+            "type": "string",
+            "description": "Comma-separated values. Priority of the ticket !@exact match@!"
+          },
+          "assigneeId": {
+            "type": "string",
+            "description": "Comma-separated values. ID of the agent who is assigned to resolve the ticket !@exact match@!"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Comma-separated values. ID of the account associated with the ticket !@exact match@!"
+          },
+          "modifiedTimeRange": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "Key that filters tickets modified in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! modifiedTimeRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z",
+            "minLength": 0
+          },
+          "status": {
+            "type": "string",
+            "description": "Comma-separated values. Status of the ticket inclusive of custom status. example: 1. status=open,in progress 2. status=${open}  !@exact match@!"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "customField1": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField2": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField3": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField4": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField5": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField6": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField7": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField8": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField9": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField10": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The channel through which the ticket was received !@exact match@! !@empty check@! !@not empty check@!"
+          },
+          "customerResponseTimeRange": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Key that filters tickets in which customer responses were recorded in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! customerResponseTimeRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z2017-11-05T13:15:30.000Z,2018-09-05T13:15:30.000Z",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Description of the ticket !@wildcard search@!",
+            "maxLength": 65535,
+            "minLength": 0
+          },
+          "sortBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SortBy can be: !@relevance@,! !@modifiedTime@,! !@createdTime@,!  !@customerResponseTime@! To specify sorting order, use as given below: !For descending order: sortBy=@-@modifiedTime! !For ascending order: sortBy=modifiedTime!",
+            "enum": [
+              "relevance",
+              "modifiedTime",
+              "createdTime",
+              "customerResponseTime"
+            ],
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The tag associated with the ticket !@wildcard search@! !@empty check@! !@not empty check@!",
+            "maxLength": 100,
+            "minLength": 3
+          },
+          "contactName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of the contact who raised the ticket !@wildcard search@!",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The category of the ticket !@wildcard search@! !@empty check@! !@not empty check@!"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_contacts",
+      "method": "GET",
+      "path": "/contacts",
+      "about": "This API lists a particular number of contacts, based on the limit specified. ",
+      "reads": true,
+      "parameters": {
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Key that returns the values of mentioned fields (both pre-defined and custom) in your portal. All field types except multi-text are supported. Standard, non-editable fields are supported too. These fields include:  @photoURL@, @webUrl@. Maximum of 30 fields is supported as comma separated values."
+        },
+        "viewId": {
+          "in": "query",
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": ""
+        },
+        "limit": {
+          "in": "query",
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Number of contacts to fetch"
+        },
+        "from": {
+          "in": "query",
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Index number, starting from which the contacts must be listed"
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        },
+        "filterId": {
+          "in": "query",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "required": false,
+          "about": "ID of the SavedFilter to filter the records"
+        },
+        "include": {
+          "in": "query",
+          "type": [
+            "null",
+            "array"
+          ],
+          "required": false,
+          "about": ""
+        },
+        "sortBy": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": ""
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "description": "Comma-separated values. Key that returns the values of mentioned fields (both pre-defined and custom) in your portal. All field types except multi-text are supported. Standard, non-editable fields are supported too. These fields include:  @photoURL@, @webUrl@. Maximum of 30 fields is supported as comma separated values."
+          },
+          "viewId": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
+            "description": "Number of contacts to fetch"
+          },
+          "from": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Index number, starting from which the contacts must be listed"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "filterId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "include": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "accounts"
+              ],
+              "maxLength": 100,
+              "minLength": 0
+            },
+            "uniqueItems": true
+          },
+          "sortBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "firstName",
+              "lastName",
+              "phone",
+              "email",
+              "account",
+              "createdTime",
+              "modifiedTime"
+            ],
+            "maxLength": 100,
+            "minLength": 0
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_contact",
+      "method": "GET",
+      "path": "/contacts/{contactId}",
+      "about": "This API fetches a single contact from your help desk portal.",
+      "reads": true,
+      "parameters": {
+        "contactId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ],
+          "required": true,
+          "about": ""
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        },
+        "include": {
+          "in": "query",
+          "type": [
+            "null",
+            "array"
+          ],
+          "required": false,
+          "about": "Allowed values are :  @accounts@ , @owner@"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "include": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "description": "Allowed values are :  @accounts@ , @owner@",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "accounts",
+                "owner"
+              ],
+              "maxLength": 100,
+              "minLength": 0
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "contactId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_contact",
+      "method": "POST",
+      "path": "/contacts",
+      "about": "This API creates a contact in your help desk portal.",
+      "reads": false,
+      "parameters": {
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {
+        "lastName": "['string', 'null']: Last name of the contact",
+        "accountId": "['string', 'integer', 'null']: Account to which the contact is mapped",
+        "firstName": "['string', 'null']: First name of the contact",
+        "secondaryEmail": "['string', 'null']: Secondary email ID of the contact",
+        "phone": "['string', 'null']: Phone number of the contact",
+        "mobile": "['string']: Mobile number of the contact",
+        "ownerId": "['string', 'integer', 'null']: ID of the user who creates the contact",
+        "type": "['string', 'null']: Contact type",
+        "email": "['string', 'null']: Email ID of the contact",
+        "zip": "['string', 'integer']: Zip code",
+        "country": "['string']: Contact's country of residence",
+        "twitter": "['string']: Twitter ID of the contact",
+        "cf": "['object']: ",
+        "city": "['string']: Contact's city of residence",
+        "customFields": "['object']: ",
+        "street": "['string']: Contact's address",
+        "facebook": "['string']: Facebook ID of the contact",
+        "description": "['string']: Contact description",
+        "state": "['string']: Contact's state of residence",
+        "title": "['string']: Contact title",
+        "layoutId": "['string', 'integer']: ",
+        "language": "['string']: "
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "lastName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last name of the contact",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "accountId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Account to which the contact is mapped"
+          },
+          "firstName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "First name of the contact",
+            "maxLength": 40,
+            "minLength": 0
+          },
+          "secondaryEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Secondary email ID of the contact",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Phone number of the contact",
+            "maxLength": 50,
+            "minLength": 0
+          },
+          "mobile": {
+            "type": [
+              "string"
+            ],
+            "description": "Mobile number of the contact",
+            "maxLength": 50,
+            "minLength": 0
+          },
+          "ownerId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "ID of the user who creates the contact"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Contact type"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email ID of the contact",
+            "maxLength": 255,
+            "minLength": 0
+          },
+          "zip": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int32",
+            "description": "Zip code"
+          },
+          "country": {
+            "type": [
+              "string"
+            ],
+            "description": "Contact's country of residence",
+            "maxLength": 100
+          },
+          "twitter": {
+            "type": [
+              "string"
+            ],
+            "description": "Twitter ID of the contact",
+            "maxLength": 100
+          },
+          "cf": {
+            "type": [
+              "object"
+            ],
+            "additionalProperties": {
+              "type": [
+                "string"
+              ],
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          "city": {
+            "type": [
+              "string"
+            ],
+            "description": "Contact's city of residence",
+            "maxLength": 100
+          },
+          "customFields": {
+            "type": [
+              "object"
+            ],
+            "additionalProperties": {
+              "type": [
+                "string"
+              ],
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          "street": {
+            "type": [
+              "string"
+            ],
+            "description": "Contact's address",
+            "maxLength": 250
+          },
+          "facebook": {
+            "type": [
+              "string"
+            ],
+            "description": "Facebook ID of the contact",
+            "maxLength": 100
+          },
+          "description": {
+            "type": [
+              "string"
+            ],
+            "description": "Contact description",
+            "maxLength": 65535
+          },
+          "state": {
+            "type": [
+              "string"
+            ],
+            "description": "Contact's state of residence",
+            "maxLength": 100
+          },
+          "title": {
+            "type": [
+              "string"
+            ],
+            "description": "Contact title",
+            "maxLength": 100
+          },
+          "layoutId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "language": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 255
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_contact",
+      "method": "PATCH",
+      "path": "/contacts/{contactId}",
+      "about": "This API updates details of an existing contact.",
+      "reads": false,
+      "parameters": {
+        "contactId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ],
+          "required": true,
+          "about": ""
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {
+        "lastName": "['string', 'null']: Last name of the contact",
+        "accountId": "['string', 'integer', 'null']: Account to which the contact is mapped",
+        "firstName": "['string', 'null']: First name of the contact",
+        "secondaryEmail": "['string', 'null']: Secondary email ID of the contact",
+        "phone": "['string', 'null']: Phone number of the contact",
+        "mobile": "['string']: Mobile number of the contact",
+        "ownerId": "['string', 'integer', 'null']: ID of the user who creates the contact",
+        "type": "['string', 'null']: Contact type",
+        "email": "['string', 'null']: Email ID of the contact",
+        "zip": "['string', 'integer']: Zip code",
+        "country": "['string']: Contact's country of residence",
+        "twitter": "['string']: Twitter ID of the contact",
+        "cf": "['object']: ",
+        "city": "['string']: Contact's city of residence",
+        "customFields": "['object']: ",
+        "street": "['string']: Contact's address",
+        "facebook": "['string']: Facebook ID of the contact",
+        "description": "['string']: Contact description",
+        "state": "['string']: Contact's state of residence",
+        "title": "['string']: Contact title",
+        "layoutId": "['string', 'integer']: ",
+        "language": "['string']: "
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "lastName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last name of the contact",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "accountId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Account to which the contact is mapped"
+          },
+          "firstName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "First name of the contact",
+            "maxLength": 40,
+            "minLength": 0
+          },
+          "secondaryEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Secondary email ID of the contact",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Phone number of the contact",
+            "maxLength": 50,
+            "minLength": 0
+          },
+          "mobile": {
+            "type": [
+              "string"
+            ],
+            "description": "Mobile number of the contact",
+            "maxLength": 50,
+            "minLength": 0
+          },
+          "ownerId": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "ID of the user who creates the contact"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Contact type"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email ID of the contact",
+            "maxLength": 255,
+            "minLength": 0
+          },
+          "zip": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int32",
+            "description": "Zip code"
+          },
+          "country": {
+            "type": [
+              "string"
+            ],
+            "description": "Contact's country of residence",
+            "maxLength": 30,
+            "minLength": 0
+          },
+          "twitter": {
+            "type": [
+              "string"
+            ],
+            "description": "Twitter ID of the contact",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "cf": {
+            "type": [
+              "object"
+            ],
+            "additionalProperties": {
+              "type": [
+                "string"
+              ],
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          "city": {
+            "type": [
+              "string"
+            ],
+            "description": "Contact's city of residence",
+            "maxLength": 30,
+            "minLength": 0
+          },
+          "customFields": {
+            "type": [
+              "object"
+            ],
+            "additionalProperties": {
+              "type": [
+                "string"
+              ],
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          "street": {
+            "type": [
+              "string"
+            ],
+            "description": "Contact's address",
+            "maxLength": 250,
+            "minLength": 0
+          },
+          "facebook": {
+            "type": [
+              "string"
+            ],
+            "description": "Facebook ID of the contact",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "description": {
+            "type": [
+              "string"
+            ],
+            "description": "Contact description",
+            "maxLength": 65535,
+            "minLength": 0
+          },
+          "state": {
+            "type": [
+              "string"
+            ],
+            "description": "Contact's state of residence",
+            "maxLength": 30,
+            "minLength": 0
+          },
+          "title": {
+            "type": [
+              "string"
+            ],
+            "description": "Contact title",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "layoutId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "language": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "contactId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_contacts",
+      "method": "GET",
+      "path": "/contacts/search",
+      "about": "This API searches for contacts in your help desk. You can provide multiple values separated by commas, and the search will be performed on the field using any of the provided values.  Learn more about search and how it works.",
+      "reads": true,
+      "parameters": {
+        "email": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Email ID of the contact !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "phone": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Phone number of the contact  !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "mobile": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Mobile number of the contact  !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "accountName": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Name of the account associated with the ticket !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "createdTimeRange": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Key that filters tickets created in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! createdTimeRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z"
+        },
+        "limit": {
+          "in": "query",
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Specifies the number of tickets to be fetched. !@default : 10@!"
+        },
+        "from": {
+          "in": "query",
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "The starting index for fetching results. !@default : 0@! !@starts from 0@!"
+        },
+        "modifiedTimeRange": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Key that filters tickets modified in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! modifiedTimeRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z"
+        },
+        "id": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ID of the ticket !@exact match@! "
+        },
+        "_all": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Key that includes all the columns in the tickets module for search !@wildcard search@!"
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        },
+        "customField1": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield1=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! e.g customField1=cf_mappedWithAccount:true !@empty check@! e.g customField1=cf_mappedWithAccount:${empty} !@not empty check@!"
+        },
+        "customField2": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield2=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@! e.g customField2=cf_mappedWithAccount:${notempty}"
+        },
+        "customField3": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield3=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField4": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield4=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField5": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield5=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField6": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield6=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField7": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield7=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField8": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield8=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField9": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield9=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField10": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield10=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "lastName": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Last name of the contact !@wildcard search@!"
+        },
+        "firstName": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "First name of the contact !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "fullName": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Full name of the contact !@wildcard search@!"
+        },
+        "sortBy": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "SortBy can be: !@relevance@,!  !@modifiedTime@,!  !@createdTime@,!  !@lastName@,!  !@firstName@! To specify sorting order, use as given below: !For descending order: sortBy=@-@modifiedTime! !For ascending order: sortBy=modifiedTime!"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Comma-separated values. Email ID of the contact !@wildcard search@! !@empty check@! !@not empty check@!"
+          },
+          "phone": {
+            "type": "string",
+            "description": "Comma-separated values. Phone number of the contact  !@wildcard search@! !@empty check@! !@not empty check@!"
+          },
+          "mobile": {
+            "type": "string",
+            "description": "Comma-separated values. Mobile number of the contact  !@wildcard search@! !@empty check@! !@not empty check@!"
+          },
+          "accountName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500,
+            "minLength": 3,
+            "description": "Name of the account associated with the ticket !@wildcard search@! !@empty check@! !@not empty check@!"
+          },
+          "createdTimeRange": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "Key that filters tickets created in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! createdTimeRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z",
+            "minLength": 0
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Specifies the number of tickets to be fetched. !@default : 10@!"
+          },
+          "from": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 999,
+            "description": "The starting index for fetching results. !@default : 0@! !@starts from 0@!"
+          },
+          "modifiedTimeRange": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "Key that filters tickets modified in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! modifiedTimeRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z",
+            "minLength": 0
+          },
+          "id": {
+            "type": "string",
+            "description": "Comma-separated values. ID of the ticket !@exact match@! "
+          },
+          "_all": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000,
+            "minLength": 3,
+            "description": "Key that includes all the columns in the tickets module for search !@wildcard search@!"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "customField1": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField2": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField3": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField4": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField5": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField6": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField7": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField8": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField9": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField10": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "lastName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last name of the contact !@wildcard search@!",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "firstName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "First name of the contact !@wildcard search@! !@empty check@! !@not empty check@!",
+            "maxLength": 40,
+            "minLength": 0
+          },
+          "fullName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Full name of the contact !@wildcard search@!",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "sortBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SortBy can be: !@relevance@,!  !@modifiedTime@,!  !@createdTime@,!  !@lastName@,!  !@firstName@! To specify sorting order, use as given below: !For descending order: sortBy=@-@modifiedTime! !For ascending order: sortBy=modifiedTime!",
+            "enum": [
+              "relevance",
+              "modifiedTime",
+              "createdTime",
+              "lastName",
+              "firstName"
+            ],
+            "maxLength": 100,
+            "minLength": 0
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_accounts",
+      "method": "GET",
+      "path": "/accounts",
+      "about": "This API lists a particular number of accounts, based on the limit specified.\u00a0",
+      "reads": true,
+      "parameters": {
+        "viewId": {
+          "in": "query",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "required": false,
+          "about": "ID of the view to apply while fetching the resources"
+        },
+        "limit": {
+          "in": "query",
+          "type": [
+            "integer"
+          ],
+          "required": false,
+          "about": "Number of accounts to fetch"
+        },
+        "from": {
+          "in": "query",
+          "type": [
+            "integer"
+          ],
+          "required": false,
+          "about": "Index number, starting from which the accounts must be fetched"
+        },
+        "sortBy": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": ""
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Key that returns the values of mentioned fields (both pre-defined and custom) in your portal. All field types except multi-text are supported. Standard, non-editable fields are supported too. These fields include: @photoURL@, @webUrl@. Maximum of 30 fields is supported as comma separated values."
+        },
+        "filters": {
+          "in": "query",
+          "type": [
+            "object"
+          ],
+          "required": false,
+          "about": "To fetch the accounts based on the filters specified in the criteria JSON, which includes the field and its conditions."
+        },
+        "filterId": {
+          "in": "query",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "required": false,
+          "about": "ID of the SavedFilter to filter the records"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "viewId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "limit": {
+            "type": [
+              "integer"
+            ],
+            "format": "int32",
+            "description": "Number of accounts to list",
+            "maximum": 100,
+            "minimum": 1
+          },
+          "from": {
+            "type": [
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "sortBy": {
+            "type": [
+              "string"
+            ],
+            "enum": [
+              "website",
+              "email",
+              "phone",
+              "accountName",
+              "createdTime",
+              "modifiedTime"
+            ]
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "fields": {
+            "type": "string",
+            "description": "Comma-separated values. Key that returns the values of mentioned fields (both pre-defined and custom) in your portal. All field types except multi-text are supported. Standard, non-editable fields are supported too. These fields include: @photoURL@, @webUrl@. Maximum of 30 fields is supported as comma separated values."
+          },
+          "filters": {
+            "type": [
+              "object"
+            ],
+            "maxLength": 4500,
+            "properties": {
+              "Status": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "Priority": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "Mode": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "Agent": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "Permission": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "View": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "Department": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "AuthorArticles": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "maxLength": 120
+                }
+              },
+              "Topic": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string",
+                    "integer"
+                  ],
+                  "format": "int64"
+                }
+              },
+              "Closed Time": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ],
+                  "enum": [
+                    "today",
+                    "yesterday",
+                    "currentWeek",
+                    "currentMonth",
+                    "last3days",
+                    "last7days",
+                    "last15days",
+                    "last30days"
+                  ]
+                }
+              },
+              "Due Date": {
+                "type": [
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "string"
+                  ]
+                }
+              },
+              "criteria": {
+                "type": [
+                  "object"
+                ],
+                "properties": {
+                  "fieldConditions": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "object"
+                      ],
+                      "properties": {
+                        "field": {
+                          "type": [
+                            "string"
+                          ],
+                          "description": "APIName of the fields"
+                        },
+                        "data": {
+                          "type": [
+                            "array"
+                          ],
+                          "description": "Value for the Filter Fields",
+                          "items": {
+                            "type": [
+                              "string"
+                            ],
+                            "maxLength": 500
+                          },
+                          "minItems": 0,
+                          "maxItems": 500
+                        },
+                        "con": {
+                          "type": [
+                            "string"
+                          ],
+                          "enum": [
+                            "is"
+                          ],
+                          "description": "Condition for the Filter",
+                          "maxLength": 20
+                        }
+                      }
+                    },
+                    "minItems": 0,
+                    "maxItems": 80
+                  }
+                }
+              }
+            }
+          },
+          "filterId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_account",
+      "method": "GET",
+      "path": "/accounts/{accountId}",
+      "about": "This API fetches an account from your help desk portal.",
+      "reads": true,
+      "parameters": {
+        "include": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "Allowed values are :  @owner@"
+        },
+        "accountId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "required": true,
+          "about": "Unique ID of the account"
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "include": {
+            "type": [
+              "string"
+            ],
+            "items": {
+              "type": [
+                "string"
+              ],
+              "enum": [
+                "owner"
+              ]
+            },
+            "uniqueItems": true,
+            "enum": [
+              "owner"
+            ]
+          },
+          "accountId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "accountId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_account",
+      "method": "POST",
+      "path": "/accounts",
+      "about": "This API creates an account in your help desk portal.",
+      "reads": false,
+      "parameters": {
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {
+        "website": "['string', 'null']: Website of the account",
+        "accountName": "['string', 'null']: Name of the account",
+        "phone": "['string', 'null']: Phone number of the account",
+        "email": "['string', 'null']: Email ID of the account",
+        "country": "['string']: Country in which the account is based",
+        "code": "['string']: Zip code",
+        "cf": "['object']: ",
+        "city": "['string']: City in which the account is based",
+        "customFields": "['object']: ",
+        "street": "['string']: Address of the account",
+        "annualrevenue": "['string']: Annual revenue of the account",
+        "description": "['string']: A short description of the account",
+        "industry": "['string']: Industry in which the account operates",
+        "state": "['string']: State in which the account is based",
+        "ownerId": "['string', 'integer']: ID of account owner",
+        "fax": "['string']: Fax number of the account",
+        "associatedSLAIds": "['array']: ",
+        "layoutId": "['string', 'integer']: "
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Website of the account",
+            "maxLength": 120
+          },
+          "accountName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the account",
+            "maxLength": 200
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Phone number of the account",
+            "maxLength": 30
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email ID of the account",
+            "maxLength": 255
+          },
+          "country": {
+            "type": [
+              "string"
+            ],
+            "description": "Country in which the account is based",
+            "maxLength": 100
+          },
+          "code": {
+            "type": [
+              "string"
+            ],
+            "description": "Zip code",
+            "maxLength": 30
+          },
+          "cf": {
+            "type": [
+              "object"
+            ],
+            "additionalProperties": {
+              "type": [
+                "string"
+              ],
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          "city": {
+            "type": [
+              "string"
+            ],
+            "description": "City in which the account is based",
+            "maxLength": 100
+          },
+          "customFields": {
+            "type": [
+              "object"
+            ],
+            "additionalProperties": {
+              "type": [
+                "string"
+              ],
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          "street": {
+            "type": [
+              "string"
+            ],
+            "description": "Address of the account",
+            "maxLength": 250
+          },
+          "annualrevenue": {
+            "type": [
+              "string"
+            ],
+            "description": "Annual revenue of the account",
+            "maxLength": 100
+          },
+          "description": {
+            "type": [
+              "string"
+            ],
+            "description": "A short description of the account",
+            "maxLength": 65535
+          },
+          "industry": {
+            "type": [
+              "string"
+            ],
+            "description": "Industry in which the account operates",
+            "maxLength": 120
+          },
+          "state": {
+            "type": [
+              "string"
+            ],
+            "description": "State in which the account is based",
+            "maxLength": 100
+          },
+          "ownerId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64",
+            "description": "ID of account owner"
+          },
+          "fax": {
+            "type": [
+              "string"
+            ],
+            "description": "Fax number of the account",
+            "maxLength": 30
+          },
+          "associatedSLAIds": {
+            "type": [
+              "array"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "integer"
+              ],
+              "format": "int64"
+            }
+          },
+          "layoutId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_account",
+      "method": "PATCH",
+      "path": "/accounts/{accountId}",
+      "about": "This API updates details of an existing account.",
+      "reads": false,
+      "parameters": {
+        "accountId": {
+          "in": "path",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "required": true,
+          "about": "Unique ID of the account"
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        }
+      },
+      "body": {
+        "website": "['string', 'null']: Website of the account",
+        "accountName": "['string', 'null']: Name of the account",
+        "phone": "['string', 'null']: Phone number of the account",
+        "email": "['string', 'null']: Email ID of the account",
+        "country": "['string']: Country in which the account is based",
+        "code": "['string']: Zip code",
+        "cf": "['object']: ",
+        "city": "['string']: City in which the account is based",
+        "customFields": "['object']: ",
+        "street": "['string']: Address of the account",
+        "annualrevenue": "['string']: Annual revenue of the account",
+        "description": "['string']: A short description of the account",
+        "industry": "['string']: Industry in which the account operates",
+        "state": "['string']: State in which the account is based",
+        "ownerId": "['string', 'integer']: ID of account owner",
+        "fax": "['string']: Fax number of the account",
+        "associatedSLAIds": "['array']: ",
+        "layoutId": "['string', 'integer']: "
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Website of the account",
+            "maxLength": 120
+          },
+          "accountName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the account",
+            "maxLength": 200
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Phone number of the account",
+            "maxLength": 30
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email ID of the account",
+            "maxLength": 255
+          },
+          "country": {
+            "type": [
+              "string"
+            ],
+            "description": "Country in which the account is based",
+            "maxLength": 30,
+            "minLength": 0
+          },
+          "code": {
+            "type": [
+              "string"
+            ],
+            "description": "Zip code",
+            "maxLength": 30,
+            "minLength": 0
+          },
+          "cf": {
+            "type": [
+              "object"
+            ],
+            "additionalProperties": {
+              "type": [
+                "string"
+              ],
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          "city": {
+            "type": [
+              "string"
+            ],
+            "description": "City in which the account is based",
+            "maxLength": 30,
+            "minLength": 0
+          },
+          "customFields": {
+            "type": [
+              "object"
+            ],
+            "additionalProperties": {
+              "type": [
+                "string"
+              ],
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          "street": {
+            "type": [
+              "string"
+            ],
+            "description": "Address of the account",
+            "maxLength": 250,
+            "minLength": 0
+          },
+          "annualrevenue": {
+            "type": [
+              "string"
+            ],
+            "description": "Annual revenue of the account",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "description": {
+            "type": [
+              "string"
+            ],
+            "description": "A short description of the account",
+            "maxLength": 65535,
+            "minLength": 0
+          },
+          "industry": {
+            "type": [
+              "string"
+            ],
+            "description": "Industry in which the account operates",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "state": {
+            "type": [
+              "string"
+            ],
+            "description": "State in which the account is based",
+            "maxLength": 30,
+            "minLength": 0
+          },
+          "ownerId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64",
+            "description": "ID of account owner"
+          },
+          "fax": {
+            "type": [
+              "string"
+            ],
+            "description": "Fax number of the account",
+            "maxLength": 30,
+            "minLength": 0
+          },
+          "associatedSLAIds": {
+            "type": [
+              "array"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "integer"
+              ],
+              "format": "int64"
+            }
+          },
+          "layoutId": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "accountId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_accounts",
+      "method": "GET",
+      "path": "/accounts/search",
+      "about": "This API searches for accounts in your help desk. You can provide multiple values separated by commas, and the search will be performed on the field using any of the provided values.  Learn more about search and how it works.",
+      "reads": true,
+      "parameters": {
+        "accountName": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Name of the account associated with the ticket !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "createdTimeRange": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Key that filters tickets created in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! createdTimeRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z"
+        },
+        "limit": {
+          "in": "query",
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Specifies the number of tickets to be fetched. !@default : 10@!"
+        },
+        "from": {
+          "in": "query",
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "The starting index for fetching results. !@default : 0@! !@starts from 0@!"
+        },
+        "modifiedTimeRange": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Key that filters tickets modified in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! modifiedTimeRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z"
+        },
+        "id": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ID of the ticket !@exact match@! "
+        },
+        "_all": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "Key that includes all the columns in the tickets module for search !@wildcard search@!"
+        },
+        "orgId": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Unique ID of the organization"
+        },
+        "customField1": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield1=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! e.g customField1=cf_activeAccount:true !@empty check@! e.g customField1=cf_activeAccount:${empty} !@not empty check@!"
+        },
+        "customField2": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield2=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@! e.g customField2=cf_activeAccount:${notempty}"
+        },
+        "customField3": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield3=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField4": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield4=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField5": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield5=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField6": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield6=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField7": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield7=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField8": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield8=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField9": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield9=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "customField10": {
+          "in": "query",
+          "type": [
+            "string"
+          ],
+          "required": false,
+          "about": "To search for the values in a field, use the below format. !@customfield10=Field ApiName:search value@! This will compare the specified search values with the field's value and retrieve the matching results. !@wildcard search@! !@empty check@! !@not empty check@!"
+        },
+        "sortBy": {
+          "in": "query",
+          "type": [
+            "string",
+            "null"
+          ],
+          "required": false,
+          "about": "SortBy can be: !@relevance@,!  !@modifiedTime@,!  !@createdTime@,!  !@accountName@! To specify sorting order, use as given below: !For descending order: sortBy=@-@modifiedTime! !For ascending order: sortBy=modifiedTime!"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "accountName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500,
+            "minLength": 3,
+            "description": "Name of the account associated with the ticket !@wildcard search@! !@empty check@! !@not empty check@!"
+          },
+          "createdTimeRange": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "Key that filters tickets created in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! createdTimeRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z",
+            "minLength": 0
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Specifies the number of tickets to be fetched. !@default : 10@!"
+          },
+          "from": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 999,
+            "description": "The starting index for fetching results. !@default : 0@! !@starts from 0@!"
+          },
+          "modifiedTimeRange": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "Key that filters tickets modified in a particular period of time. !Enter the from and to dates in the ISO date format of yyyy-MM-ddThh:mm:ss.SSSZ;! !For example,! modifiedTimeRange=2017-11-05T00:00:00.000Z,2018-09-05T23:59:00.000Z",
+            "minLength": 0
+          },
+          "id": {
+            "type": "string",
+            "description": "Comma-separated values. ID of the ticket !@exact match@! "
+          },
+          "_all": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000,
+            "minLength": 3,
+            "description": "Key that includes all the columns in the tickets module for search !@wildcard search@!"
+          },
+          "orgId": {
+            "type": "string",
+            "format": "int32"
+          },
+          "customField1": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField2": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField3": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField4": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField5": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField6": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField7": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField8": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField9": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "customField10": {
+            "type": [
+              "string"
+            ],
+            "maxLength": 1000
+          },
+          "sortBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SortBy can be: !@relevance@,!  !@modifiedTime@,!  !@createdTime@,!  !@accountName@! To specify sorting order, use as given below: !For descending order: sortBy=@-@modifiedTime! !For ascending order: sortBy=modifiedTime!",
+            "enum": [
+              "relevance",
+              "modifiedTime",
+              "createdTime",
+              "accountName"
+            ],
+            "maxLength": 100,
+            "minLength": 0
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

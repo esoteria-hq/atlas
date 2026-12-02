@@ -1,0 +1,379 @@
+"""Calendar, retained recordings, transcript downloads and a meeting's Page ask."""
+
+from datetime import datetime, timedelta
+from typing import Literal, Self
+from uuid import UUID, uuid4
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from atlas.api.contracts.approvals import ApprovalCard, DecisionBy
+from atlas.api.contracts.compose import OnScreen
+from atlas.api.contracts.request_keys import Keyed
+
+
+class Wire(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+type MeetingBriefState = Literal["absent", "drafting", "ready", "failed"]
+# Why a recording has no write-up of its own: nobody spoke on it (its write-up, when there is one,
+# is only the note saying so).
+type WhyUnwritten = Literal["no_speech"]
+# Why a meeting has no write-up: its recording's why, or Atlas couldn't transcribe the recording.
+type WhyMeetingUnwritten = WhyUnwritten | Literal["failed"]
+
+
+class CalendarAccount(Wire):
+    id: str
+    provider: Literal["google", "microsoft"]
+    address: str
+
+
+class CalendarSelectParams(Keyed, Wire):
+    connection_id: str
+
+
+class CalendarSelectResult(Wire):
+    connection_id: str
+
+
+class Meeting(Wire):
+    id: str
+    connection_id: str | None = None
+    title: str
+    start: datetime
+    end: datetime
+    attendees: list[str]
+    # The organiser's address as the calendar names it; "" when it names none.
+    organizer: str = ""
+    join_url: str | None = None
+    all_day: bool = False
+    location: str = ""
+    agenda: str = ""
+    declined: bool = False
+    accepted: bool = False
+    off_calendar: bool = False
+    briefs_enabled: bool = False
+    brief_id: str | None = None
+    write_up_id: str | None = None
+    brief_state: MeetingBriefState = "absent"
+    write_up_state: MeetingBriefState = "absent"
+    transcript_state: Literal["absent", "pending", "transcribing", "ready", "failed"] = "absent"
+    unwritten: WhyMeetingUnwritten | None = None
+
+
+class CalendarListParams(Wire):
+    start: AwareDatetime
+    end: AwareDatetime
+    connection_id: str | None = None
+
+    @model_validator(mode="after")
+    def ordered(self) -> Self:
+        if self.end <= self.start or (self.end - self.start).days > 93:
+            raise ValueError("Choose an end after the start, within three months.")
+        return self
+
+
+class CalendarListResult(Wire):
+    calendar: Literal["connected", "off"]
+    connection_id: str | None = None
+    accounts: list[CalendarAccount]
+    meetings: list[Meeting]
+    incomplete: bool = False
+    calendar_problem: str | None = None
+
+
+class CalendarCreateParams(CalendarListParams):
+    request_id: UUID = Field(default_factory=uuid4)
+    title: str = Field(min_length=1, max_length=300)
+    attendees: list[str] = Field(default_factory=list, max_length=100)
+    location: str = Field(default="", max_length=2000)
+    agenda: str = Field(default="", max_length=10000)
+    conference: bool = True
+    # Who decided it: the user's click, or Find a time's "Send the invite" said through Compose;
+    # either sends it. Not part of the invitation's identity.
+    by: DecisionBy = "pressed"
+
+    @field_validator("title")
+    @classmethod
+    def titled(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Give the meeting a title.")
+        return value.strip()
+
+    @field_validator("attendees")
+    @classmethod
+    def addresses(cls, values: list[str]) -> list[str]:
+        if any("@" not in v or any(c.isspace() for c in v.strip()) for v in values):
+            raise ValueError("Use an email address for each attendee.")
+        return list(dict.fromkeys(v.strip().lower() for v in values))
+
+
+class CalendarCreateResult(Wire):
+    # The meeting made; None when the invite waits on its card instead.
+    meeting: Meeting | None = None
+    # A spoken invite the floor holds (more than ten guests): pending, nothing sent yet.
+    card: ApprovalCard | None = None
+
+
+class BusySpan(Wire):
+    start: datetime
+    end: datetime
+
+
+class CalendarFreeBusyParams(Wire):
+    """Find a time's busy read, of at most 20 guests over at most 62 days.
+
+    That is what Microsoft's getSchedule answers in one ask, and well inside Google's freeBusy
+    limit of 50 calendars."""
+
+    start: AwareDatetime
+    end: AwareDatetime
+    attendees: list[str] = Field(default_factory=list, max_length=20)
+    connection_id: str | None = None
+
+    @model_validator(mode="after")
+    def ordered(self) -> Self:
+        if self.end <= self.start or self.end - self.start > timedelta(days=62):
+            raise ValueError("Choose an end after the start, within 62 days.")
+        return self
+
+    @field_validator("attendees")
+    @classmethod
+    def addresses(cls, values: list[str]) -> list[str]:
+        return CalendarCreateParams.addresses(values)
+
+
+class CalendarFreeBusyResult(Wire):
+    """Busy times for Find a time, null wherever Atlas couldn't see them.
+
+    `mine` is null when none of the rep's own calendars could say (no free time is vouched for); a
+    guest is null when Atlas can't see their calendar. `incomplete` when any calendar of the rep's
+    couldn't answer, each named in `problems`."""
+
+    connection_id: str | None = None
+    mine: list[BusySpan] | None
+    guests: dict[str, list[BusySpan] | None]
+    problems: list[str] = Field(default_factory=list)
+    incomplete: bool = False
+
+
+class MeetingParams(Wire):
+    meeting_id: str = Field(min_length=1, max_length=100)
+
+
+class TranscriptTurn(Wire):
+    at_sec: float = Field(ge=0)
+    speaker: str
+    text: str
+
+
+class SpeakerTurn(Wire):
+    start: float = Field(ge=0)
+    end: float = Field(gt=0)
+    speaker: int = Field(ge=0, le=31)
+
+    @model_validator(mode="after")
+    def ordered(self) -> Self:
+        if self.end <= self.start:
+            raise ValueError("A speaker turn ends after it starts.")
+        return self
+
+
+class TimeSpan(Wire):
+    """Seconds from the recording's start."""
+
+    start: float = Field(ge=0)
+    end: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def ordered(self) -> Self:
+        if self.end <= self.start:
+            raise ValueError("A span ends after it starts.")
+        return self
+
+
+class RecordingRegisterParams(Wire):
+    recording_id: UUID
+    meeting_id: str | None = Field(default=None, max_length=100)
+    title: str = Field(min_length=1, max_length=300)
+    started_at: AwareDatetime
+    ended_at: AwareDatetime
+    sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    speakers: list[SpeakerTurn] = Field(
+        default_factory=lambda: list[SpeakerTurn](), max_length=200000
+    )
+    ended_by: Literal["schedule", "quit", "external"] | None = None
+    capture_loss_ms: int = Field(default=0, ge=0)
+    stalled_ms: int = Field(default=0, ge=0)
+    mic_silent: bool = False
+    # When the rep was talking to Atlas itself (Dictate or Talk to Atlas listening) during the
+    # recording: their mic words then are left out of the meeting's transcript.
+    asides: list[TimeSpan] = Field(default_factory=lambda: list[TimeSpan](), max_length=5000)
+
+    @model_validator(mode="after")
+    def ordered(self) -> Self:
+        if self.ended_at <= self.started_at:
+            raise ValueError("The recording ends after it starts.")
+        return self
+
+
+class MeetingPromise(Wire):
+    """Something promised in the meeting, with the transcript's words it was said in."""
+
+    # Its place among the write-up's promises, which an answer about it names.
+    index: int
+    # The user's own, someone else's, or no one's for sure.
+    whose: Literal["user", "theirs", "unclear"]
+    # The other side of it as the write-up names them: whom the rep promised, or who promised.
+    who: str
+    task: str
+    quote: str
+    # A condition or hedge as said ("if legal signs off"); null for a firm promise.
+    condition: str | None
+    # A YYYY-MM-DD day, or the words it was said in ("next week").
+    due: str | None
+    # For the rep's own: Atlas can do it when asked, or only the rep can.
+    doer: Literal["atlas", "you"] | None
+    # What Atlas needs from the rep before it can.
+    needs: str | None
+    # Asked of Atlas (Tell Atlas), and where it stands (`promise_states`): Atlas on it, waiting on
+    # the user (a card or question in its chat, or the chat ended with nothing done), done once
+    # something of it went out or was made, or failed or stopped with nothing done.
+    filed: Literal["pending", "waiting", "done", "failed"] | None = None
+
+
+class MeetingRisk(Wire):
+    """What could still go wrong or stays open, raised in the meeting or Atlas's own reading."""
+
+    text: str
+    # "said": someone in the meeting raised it, in the transcript's words (quote); "inferred":
+    # Atlas's own reading of the transcript (no quote).
+    basis: Literal["said", "inferred"]
+    quote: str | None
+
+
+class UnbackedLine(Wire):
+    """A line of the write-up the transcript doesn't back, taken out of its parts."""
+
+    section: Literal["decisions", "actions"]
+    line: str
+
+
+class WriteUpParts(Wire):
+    """The meeting's newest write-up in parts, each decision and promise backed by the
+    transcript."""
+
+    write_up_id: str
+    summary: str
+    decisions: list[str]
+    risks: list[MeetingRisk]
+    promises: list[MeetingPromise]
+    unbacked: list[UnbackedLine]
+    # The rep's thumbs up or down on this write-up.
+    verdict: Literal["up", "down"] | None = None
+    # It is a rewrite, and the write-up it replaced can be put back.
+    rewritten: bool = False
+    # Questions that find a moment in the transcript, each backed by its words; none when the
+    # meeting holds nothing worth finding, null for a write-up read before Atlas wrote them.
+    moments: list[str] | None = None
+
+
+class Recording(Wire):
+    id: str
+    meeting_id: str
+    title: str
+    started_at: datetime
+    ended_at: datetime
+    state: Literal["pending", "transcribing", "ready", "failed"]
+    problem: str | None = None
+    turns: list[TranscriptTurn]
+    ended_by: Literal["schedule", "quit", "external"] | None = None
+    capture_loss_ms: int = 0
+    stalled_ms: int = 0
+    mic_silent: bool = False
+    # Its transcript found the far end coming back through the user's speakers into their mic
+    # (GLOSSARY, Speaker bleed): the page suggests headphones next time.
+    speaker_bleed: bool = False
+    # Transcribed, and not one turn with words.
+    skipped: WhyUnwritten | None = None
+    # The meeting's write-up in parts; null until it is written and read, or when it couldn't be
+    # read into parts (its words are the write-up document).
+    write_up: WriteUpParts | None = None
+
+
+class MeetingGetResult(Wire):
+    meeting: Meeting | None = None
+    recording: Recording | None = None
+
+
+class RecordingRegisterResult(Wire):
+    recording: Recording
+
+
+class RecordingParams(Wire):
+    recording_id: UUID
+
+
+class RecordingChangeParams(Keyed, RecordingParams):
+    """RecordingParams for a method that changes something: with its request key."""
+
+
+class RecordingRenameParams(Keyed, RecordingParams):
+    title: str = Field(min_length=1, max_length=120)
+
+    @field_validator("title")
+    @classmethod
+    def titled(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Give the meeting a name.")
+        return " ".join(value.split())
+
+
+class SpeakerRenameParams(Keyed, RecordingParams):
+    from_name: str = Field(min_length=1, max_length=80)
+    to_name: str = Field(min_length=1, max_length=80)
+
+
+class TranscriptDownloadResult(Wire):
+    name: str
+    text: str
+
+
+class MeetingAskParams(Keyed, MeetingParams):
+    text: str = Field(min_length=1, max_length=32000)
+    # Said over Atlas's window, not typed: what the window showed.
+    on_screen: OnScreen | None = None
+
+
+class MeetingAnswerResult(Wire):
+    text: str
+    status: Literal["complete", "streaming"] = "complete"
+    session_id: str | None = None
+    task_id: str | None = None
+
+
+class AnsweredAsk(Wire):
+    question: str
+    answer: str
+
+
+class MeetingHistoryResult(Wire):
+    asks: list[AnsweredAsk]
+    session_id: str | None = None
+
+
+class RecordingUploadResult(Wire):
+    recording_id: str
+    stored: bool
+
+
+class MeetingCaptureState(Wire):
+    state: Literal["idle", "starting", "recording", "saving"] = "idle"
+    meeting_id: str | None = None
+    title: str = ""
+    started_at: str | None = None
+    problem: str | None = None
+    # The last start was refused for the microphone: the Record key offers its settings.
+    needs_mic: bool = False
+    pending_uploads: int = 0

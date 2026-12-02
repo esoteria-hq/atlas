@@ -1,0 +1,117 @@
+{
+  "about": "Each CI job's ceiling in seconds, and each named check's inside its job: ci.yml's check job fails a job over its own (scripts/ci_budgets.py jobs), and scripts/check and desktop/scripts/checks.mjs fail a check over its own on CI. Setup is a job's start to its first checking step, running its checking steps, total its start to its end (waiting for a runner is the queue's, not the job's). Each budget is the job's p95 over recent runs (scripts/ci_times.py, 2026-11-22) with room for a runner at half speed; `target` is the brief's ceiling where the budget is still above it. A check's budget is in seconds of its own CPU time, user and system, its children's included, not the clock's: a slow runner or the checks running beside it make a check wait, not cost more (merge-queue run 44975277827 failed lint at 2.9 s on the clock, every check there twice its usual time). Each is about twice the most a check cost over CI runs on 2026-11-22 (five of the desktop checks, which spread 15% at most; three of the engine's, 30%).",
+  "jobs": {
+    "changes": {
+      "setup": 15,
+      "running": 10,
+      "total": 37,
+      "why": "total: its usual 25 s and the routing step's 12 s deadline, where a slow GitHub is asked again rather than sending the run to Blacksmith (scripts/own_runners.py)"
+    },
+    "python-static": {
+      "setup": 25,
+      "running": 80,
+      "total": 100,
+      "target": {
+        "setup": 15,
+        "running": 50,
+        "total": 70
+      },
+      "why": "on our own machine's 12 cores (PR #676, 30 Nov) pyright takes 38 s, 25 s on Blacksmith's 16, and the part 54 s; its setup took 12-16 s in the merge queue once each job checked out into an empty folder (runs 46399394251 and 46400506143)"
+    },
+    "python-tests (shard)": {
+      "setup": 70,
+      "running": 230,
+      "total": 300,
+      "target": {
+        "setup": 15
+      },
+      "why": "setup p95 45 s: LibreOffice and its fonts from the apt cache, uv sync, the desktop's packages; running p95 154 s"
+    },
+    "python-tests (own shard)": {
+      "setup": 70,
+      "running": 230,
+      "total": 300,
+      "target": {
+        "setup": 15
+      },
+      "why": "a shard on our own machine (scripts/own_runners.py), held apart so neither hardware's times hide the other's; not measured yet, so the Blacksmith shard's numbers until its first week's p95 replaces them"
+    },
+    "desktop (static)": {
+      "setup": 25,
+      "running": 10,
+      "total": 30,
+      "target": {
+        "setup": 15
+      },
+      "why": "setup on our own machine: Bun fetched over the network each job (PR #676, 30 Nov: 7-8 s, the shards' 9-14 s)"
+    },
+    "desktop (builds)": {
+      "setup": 25,
+      "running": 40,
+      "total": 60,
+      "target": {
+        "setup": 15
+      },
+      "why": "setup on our own machine: Bun fetched over the network each job (PR #676, 30 Nov: 7-8 s, the shards' 9-14 s)"
+    },
+    "desktop (shard)": {
+      "setup": 25,
+      "running": 45,
+      "total": 70,
+      "target": {
+        "setup": 15,
+        "running": 30
+      },
+      "why": "running p95 27 s on Blacksmith; a runner at half speed takes 42-48 s. On our own machine (PR #676, 30 Nov) setup took 9-14 s, Bun and the shard times fetched over the network each job, running 25-33 s, total 40-53 s"
+    },
+    "real-app": {
+      "setup": 90,
+      "running": 70,
+      "total": 160,
+      "target": {
+        "setup": 15
+      },
+      "why": "setup p95 49-59 s: the app's Linux libraries and a virtual screen from apt, Electron, uv sync"
+    },
+    "formal": {
+      "setup": 20,
+      "running": 210,
+      "total": 240,
+      "target": {
+        "setup": 15
+      },
+      "why": "setup p95 12 s, so 15 s leaves no room for a slow runner; running p95 142 s"
+    }
+  },
+  "checks": {
+    "python format": {
+      "budget": 4.5,
+      "target": 1,
+      "why": "CPU: 1.1-1.3 s over Blacksmith's runs (0.1 s on the clock, on every core), 2.1-2.2 s on our own machine (PR #676, 30 Nov)"
+    },
+    "python lint": {
+      "budget": 4,
+      "target": 1,
+      "why": "CPU: 0.9-1.2 s over Blacksmith's runs (0.1 s on the clock), 1.8-1.9 s on our own machine (PR #676, 30 Nov)"
+    },
+    "python types": {
+      "budget": 800,
+      "target": 5,
+      "why": "CPU: pyright over the whole engine on every core, 304-396 s over CI runs (20-26 s on the clock)"
+    },
+    "desktop format": 1,
+    "desktop lint": {
+      "budget": 18,
+      "target": 1,
+      "why": "CPU: bun lint over the desktop, 3.8-4.3 s over Blacksmith's runs (1.2 s on the clock), 8.8 s on our own machine, whose slot runs it on 12 threads (PR #676, 30 Nov)"
+    },
+    "desktop types": {
+      "budget": 13,
+      "target": 5,
+      "why": "CPU: 2.6-3.1 s over Blacksmith's runs (0.7-0.8 s on the clock), 6.3 s on our own machine's 12 threads (PR #676, 30 Nov)"
+    }
+  },
+  "unbudgeted": {
+    "check": "it is the job that reads the others' times, and is still running when it does"
+  }
+}

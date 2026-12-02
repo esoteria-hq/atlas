@@ -1,0 +1,6549 @@
+{
+  "id": "noor-largebook",
+  "about": "Head of Partnerships at a B2B payments company, with a Rolodex far bigger than the index a chat sees: partners, customers, prospects, investors and vendors across dozens of companies, most of them out of touch for months, and questions about people far down the index.",
+  "user": {
+    "name": "Noor Haddad",
+    "address": "noor@ledgerline.io"
+  },
+  "people": {
+    "me": "Noor Haddad <noor@ledgerline.io>",
+    "zara": "Zara Whitfield <zara@ledgerline.io>",
+    "mateo": "Mateo Alvarez <mateo@ledgerline.io>",
+    "rosalind": "Rosalind Achterberg <rosalind@ledgerline.io>",
+    "kenji": "Kenji Morimoto <kenji@ledgerline.io>",
+    "leila": "Leila Farahani <leila@ledgerline.io>",
+    "tomasz": "Tomasz Wierzbicki <tomasz.wierzbicki@corvane.com>",
+    "sofia": "Sofia Marchetti <sofia.marchetti@corvane.com>",
+    "kwame": "Kwame Asante <kwame.asante@halvardbank.com>",
+    "beatriz": "Beatriz Lemos <beatriz.lemos@halvardbank.com>",
+    "daniel": "Daniel Okoye <daniel.okoye@halvardbank.com>",
+    "lucas": "Lucas Ferreira <lucas@orbitelpay.com>",
+    "ifeoma": "Ifeoma Chukwu <ifeoma@tessaro.io>",
+    "grace": "Grace Liang <grace.liang@tidewatertrust.com>",
+    "yusuf": "Yusuf Erdem <yusuf@kitewire.io>",
+    "dmitri": "Dmitri Volkov <dmitri@sablepoint.io>",
+    "marisol": "Marisol Fuentes <marisol.fuentes@pellucid.com>",
+    "gabriel": "Gabriel Moreau <gabriel.moreau@pellucid.com>",
+    "hana": "Hana Kobayashi <hana@fernhollowclinics.com>",
+    "chiara": "Chiara Bellini <chiara.bellini@moraviatravel.com>",
+    "sebastian": "Sebastián Ortega <sebastian@copperline.co>",
+    "owen": "Owen Mbeki <owen.mbeki@thistlerowe.com>",
+    "elif-old": "Elif Demir <elif.demir@nimbralogistics.com>",
+    "elif": "Elif Demir <elif@halcyonfreight.co>",
+    "nadia": "Nadia Rahimi <nadia.rahimi@aldergrove.com>",
+    "amara": "Amara Nwosu <amara@brackenridge.vc>",
+    "henry": "Henry Castellano <henry@brackenridge.vc>",
+    "priyanka": "Priyanka Venkataraman <priyanka@larkspur.vc>",
+    "rohan": "Rohan Kapoor <rohan@driftwoodlabs.io>",
+    "clearing": "Clearing House Notes <news@clearinghousenotes.com>",
+    "summit": "Partner Payments Summit <events@partnerpaymentssummit.io>",
+    "tallyroll": "Tallyroll <receipts@tallyroll.com>",
+    "skyway": "Skyway Air <noreply@skywayair.com>",
+    "leadforge": "Brandon Kessler <brandon@leadforge.io>",
+    "growthpilot": "Olivia Strand <olivia@growthpilot.co>",
+    "anais-carvalho-corvane": "Anaïs Carvalho <anais.carvalho@corvane.com>",
+    "bao-abara-corvane": "Bao Abara <bao.abara@corvane.com>",
+    "adaeze-larsen-corvane": "Adaeze Larsen <adaeze.larsen@corvane.com>",
+    "fatima-iqbal-corvane": "Fatima Iqbal <fatima.iqbal@corvane.com>",
+    "salma-ortiz-corvane": "Salma Ortiz <salma.ortiz@corvane.com>",
+    "adaeze-fujita-corvane": "Adaeze Fujita <adaeze.fujita@corvane.com>",
+    "bruno-murphy-halvard": "Bruno Murphy <bruno.murphy@halvardbank.com>",
+    "bao-thorsen-halvard": "Bao Thorsen <bao.thorsen@halvardbank.com>",
+    "tariq-zubiri-halvard": "Tariq Zubiri <tariq.zubiri@halvardbank.com>",
+    "nikhil-oyelaran-halvard": "Nikhil Oyelaran <nikhil.oyelaran@halvardbank.com>",
+    "simone-lungu-orbitel": "Simone Lungu <simone.lungu@orbitelpay.com>",
+    "lars-joshi-orbitel": "Lars Joshi <lars.joshi@orbitelpay.com>",
+    "jin-xiong-orbitel": "Jin Xiong <jin.xiong@orbitelpay.com>",
+    "sooah-walsh-orbitel": "Soo-ah Walsh <sooah.walsh@orbitelpay.com>",
+    "wei-costa-tessaro": "Wei Costa <wei.costa@tessaro.io>",
+    "haruto-andersen-tessaro": "Haruto Andersen <haruto.andersen@tessaro.io>",
+    "mira-park-tessaro": "Mira Park <mira.park@tessaro.io>",
+    "carmen-fonseca-tessaro": "Carmen Fonseca <carmen.fonseca@tessaro.io>",
+    "lorenzo-martins-tidewater": "Lorenzo Martins <lorenzo.martins@tidewatertrust.com>",
+    "camila-cruz-tidewater": "Camila Cruz <camila.cruz@tidewatertrust.com>",
+    "freya-bianchi-tidewater": "Freya Bianchi <freya.bianchi@tidewatertrust.com>",
+    "donghyun-obi-tidewater": "Dong-hyun Obi <donghyun.obi@tidewatertrust.com>",
+    "matias-lopes-tidewater": "Matías Lopes <matias.lopes@tidewatertrust.com>",
+    "andrei-kamau-kitewire": "Andrei Kamau <andrei.kamau@kitewire.io>",
+    "santiago-sato-kitewire": "Santiago Sato <santiago.sato@kitewire.io>",
+    "farah-abebe-kitewire": "Farah Abebe <farah.abebe@kitewire.io>",
+    "selin-uzoma-kitewire": "Selin Uzoma <selin.uzoma@kitewire.io>",
+    "karim-echeverria-sablepoint": "Karim Echeverría <karim.echeverria@sablepoint.io>",
+    "esra-suzuki-sablepoint": "Esra Suzuki <esra.suzuki@sablepoint.io>",
+    "divya-gallagher-sablepoint": "Divya Gallagher <divya.gallagher@sablepoint.io>",
+    "samir-balogun-meridel": "Samir Balogun <samir.balogun@meridel.com>",
+    "bilal-lacroix-meridel": "Bilal Lacroix <bilal.lacroix@meridel.com>",
+    "luis-vega-meridel": "Luis Vega <luis.vega@meridel.com>",
+    "yuki-arslan-meridel": "Yuki Arslan <yuki.arslan@meridel.com>",
+    "paulo-weiss-meridel": "Paulo Weiss <paulo.weiss@meridel.com>",
+    "nikhil-cho-meridel": "Nikhil Cho <nikhil.cho@meridel.com>",
+    "carmen-sen-junco": "Carmen Sen <carmen.sen@junco.co>",
+    "bilal-dlamini-junco": "Bilal Dlamini <bilal.dlamini@junco.co>",
+    "mariam-usman-junco": "Mariam Usman <mariam.usman@junco.co>",
+    "kofi-zamora-junco": "Kofi Zamora <kofi.zamora@junco.co>",
+    "chidi-banerjee-junco": "Chidi Banerjee <chidi.banerjee@junco.co>",
+    "xavier-dang-parallax": "Xavier Dang <xavier.dang@parallaxcloud.io>",
+    "wei-tan-parallax": "Wei Tan <wei.tan@parallaxcloud.io>",
+    "chloe-pereira-parallax": "Chloé Pereira <chloe.pereira@parallaxcloud.io>",
+    "adaeze-oduya-parallax": "Adaeze Oduya <adaeze.oduya@parallaxcloud.io>",
+    "mariam-medina-pellucid": "Mariam Medina <mariam.medina@pellucid.com>",
+    "xavier-duong-pellucid": "Xavier Duong <xavier.duong@pellucid.com>",
+    "qian-aoki-pellucid": "Qian Aoki <qian.aoki@pellucid.com>",
+    "yuki-yamamoto-pellucid": "Yuki Yamamoto <yuki.yamamoto@pellucid.com>",
+    "emeka-ndlovu-fernhollow": "Emeka Ndlovu <emeka.ndlovu@fernhollowclinics.com>",
+    "adaeze-bose-fernhollow": "Adaeze Bose <adaeze.bose@fernhollowclinics.com>",
+    "ayumi-hakimi-fernhollow": "Ayumi Hakimi <ayumi.hakimi@fernhollowclinics.com>",
+    "magnus-karimi-fernhollow": "Magnus Karimi <magnus.karimi@fernhollowclinics.com>",
+    "selin-pham-moravia": "Selin Pham <selin.pham@moraviatravel.com>",
+    "qian-rossi-moravia": "Qian Rossi <qian.rossi@moraviatravel.com>",
+    "renata-ramos-moravia": "Renata Ramos <renata.ramos@moraviatravel.com>",
+    "zeynep-zhang-moravia": "Zeynep Zhang <zeynep.zhang@moraviatravel.com>",
+    "mehmet-nakashima-copperline": "Mehmet Nakashima <mehmet.nakashima@copperline.co>",
+    "wei-goldberg-copperline": "Wei Goldberg <wei.goldberg@copperline.co>",
+    "javier-lindqvist-copperline": "Javier Lindqvist <javier.lindqvist@copperline.co>",
+    "yaw-tran-copperline": "Yaw Tran <yaw.tran@copperline.co>",
+    "adaeze-esposito-copperline": "Adaeze Esposito <adaeze.esposito@copperline.co>",
+    "joana-santos-saltmarsh": "Joana Santos <joana.santos@saltmarsh.co>",
+    "bilal-jovanovic-saltmarsh": "Bilal Jovanović <bilal.jovanovic@saltmarsh.co>",
+    "darius-avila-saltmarsh": "Darius Avila <darius.avila@saltmarsh.co>",
+    "joana-ikeda-saltmarsh": "Joana Ikeda <joana.ikeda@saltmarsh.co>",
+    "siddharth-rasmussen-saltmarsh": "Siddharth Rasmussen <siddharth.rasmussen@saltmarsh.co>",
+    "kai-ueda-ashgrove": "Kai Ueda <kai.ueda@ashgrovebuild.com>",
+    "omar-horvath-ashgrove": "Omar Horváth <omar.horvath@ashgrovebuild.com>",
+    "keanu-jensen-ashgrove": "Keanu Jensen <keanu.jensen@ashgrovebuild.com>",
+    "santiago-lam-ashgrove": "Santiago Lam <santiago.lam@ashgrovebuild.com>",
+    "darius-castellanos-ashgrove": "Darius Castellanos <darius.castellanos@ashgrovebuild.com>",
+    "mira-rios-lumenfield": "Mira Ríos <mira.rios@lumenfield.com>",
+    "dalia-mahlangu-lumenfield": "Dalia Mahlangu <dalia.mahlangu@lumenfield.com>",
+    "alina-kozak-lumenfield": "Alina Kozak <alina.kozak@lumenfield.com>",
+    "nikhil-haugland-lumenfield": "Nikhil Haugland <nikhil.haugland@lumenfield.com>",
+    "diego-hoang-lumenfield": "Diego Hoang <diego.hoang@lumenfield.com>",
+    "kamala-wu-quarrystone": "Kamala Wu <kamala.wu@quarrystone.com>",
+    "adaeze-wagner-quarrystone": "Adaeze Wagner <adaeze.wagner@quarrystone.com>",
+    "kai-olsen-quarrystone": "Kai Olsen <kai.olsen@quarrystone.com>",
+    "carmen-moreira-quarrystone": "Carmen Moreira <carmen.moreira@quarrystone.com>",
+    "matias-nair-quarrystone": "Matías Nair <matias.nair@quarrystone.com>",
+    "andrei-bergstrom-quarrystone": "Andrei Bergström <andrei.bergstrom@quarrystone.com>",
+    "marta-amini-pinecrest": "Marta Amini <marta.amini@pinecrestlog.com>",
+    "malik-yilmaz-pinecrest": "Malik Yilmaz <malik.yilmaz@pinecrestlog.com>",
+    "renata-kaur-pinecrest": "Renata Kaur <renata.kaur@pinecrestlog.com>",
+    "renata-takahashi-pinecrest": "Renata Takahashi <renata.takahashi@pinecrestlog.com>",
+    "anais-akhtar-pinecrest": "Anaïs Akhtar <anais.akhtar@pinecrestlog.com>",
+    "anjali-jankowski-vireo": "Anjali Jankowski <anjali.jankowski@vireohealth.co>",
+    "rin-salazar-vireo": "Rin Salazar <rin.salazar@vireohealth.co>",
+    "chidi-choi-vireo": "Chidi Choi <chidi.choi@vireohealth.co>",
+    "santiago-hartmann-vireo": "Santiago Hartmann <santiago.hartmann@vireohealth.co>",
+    "sooah-dimitrov-vireo": "Soo-ah Dimitrov <sooah.dimitrov@vireohealth.co>",
+    "chidi-torres-kelso": "Chidi Torres <chidi.torres@kelsomarine.com>",
+    "alejandro-guerrero-kelso": "Alejandro Guerrero <alejandro.guerrero@kelsomarine.com>",
+    "olumide-ibrahim-kelso": "Olumide Ibrahim <olumide.ibrahim@kelsomarine.com>",
+    "wei-cerny-kelso": "Wei Černý <wei.cerny@kelsomarine.com>",
+    "camila-petrov-thistle": "Camila Petrov <camila.petrov@thistlerowe.com>",
+    "rashid-ivanova-thistle": "Rashid Ivanova <rashid.ivanova@thistlerowe.com>",
+    "wanjiru-kumar-thistle": "Wanjiru Kumar <wanjiru.kumar@thistlerowe.com>",
+    "olumide-grant-thistle": "Olumide Grant <olumide.grant@thistlerowe.com>",
+    "karim-osei-nimbra": "Karim Osei <karim.osei@nimbralogistics.com>",
+    "marta-ghosh-nimbra": "Marta Ghosh <marta.ghosh@nimbralogistics.com>",
+    "sana-gonzaga-nimbra": "Sana Gonzaga <sana.gonzaga@nimbralogistics.com>",
+    "divya-reyes-aldergrove": "Divya Reyes <divya.reyes@aldergrove.com>",
+    "nilufar-saito-aldergrove": "Nilufar Saito <nilufar.saito@aldergrove.com>",
+    "aiko-sokolova-aldergrove": "Aiko Sokolova <aiko.sokolova@aldergrove.com>",
+    "andrei-kowalczyk-aldergrove": "Andrei Kowalczyk <andrei.kowalczyk@aldergrove.com>",
+    "shreya-eklund-granitepeak": "Shreya Eklund <shreya.eklund@granitepeak.com>",
+    "valentina-mendes-granitepeak": "Valentina Mendes <valentina.mendes@granitepeak.com>",
+    "felipe-ozturk-granitepeak": "Felipe Öztürk <felipe.ozturk@granitepeak.com>",
+    "ricardo-castro-granitepeak": "Ricardo Castro <ricardo.castro@granitepeak.com>",
+    "jin-sandoval-granitepeak": "Jin Sandoval <jin.sandoval@granitepeak.com>",
+    "rashid-hossain-sundial": "Rashid Hossain <rashid.hossain@sundialmedia.co>",
+    "bilal-navarro-sundial": "Bilal Navarro <bilal.navarro@sundialmedia.co>",
+    "yaw-jaber-sundial": "Yaw Jaber <yaw.jaber@sundialmedia.co>",
+    "malik-chaudhry-sundial": "Malik Chaudhry <malik.chaudhry@sundialmedia.co>",
+    "marta-farouk-sundial": "Marta Farouk <marta.farouk@sundialmedia.co>",
+    "ines-feldman-wrenfield": "Inés Feldman <ines.feldman@wrenfield.edu>",
+    "lena-cabrera-wrenfield": "Lena Cabrera <lena.cabrera@wrenfield.edu>",
+    "ayumi-ishikawa-wrenfield": "Ayumi Ishikawa <ayumi.ishikawa@wrenfield.edu>",
+    "marta-okeke-wrenfield": "Marta Okeke <marta.okeke@wrenfield.edu>",
+    "darius-vasquez-cobaltline": "Darius Vásquez <darius.vasquez@cobaltline.com>",
+    "pedro-mansour-cobaltline": "Pedro Mansour <pedro.mansour@cobaltline.com>",
+    "jamal-wang-cobaltline": "Jamal Wang <jamal.wang@cobaltline.com>",
+    "sakura-kraus-cobaltline": "Sakura Kraus <sakura.kraus@cobaltline.com>",
+    "vikram-rautio-cobaltline": "Vikram Rautio <vikram.rautio@cobaltline.com>",
+    "omar-kiplagat-cobaltline": "Omar Kiplagat <omar.kiplagat@cobaltline.com>",
+    "anjali-rahman-marlowe": "Anjali Rahman <anjali.rahman@marlowepike.com>",
+    "xavier-mwangi-marlowe": "Xavier Mwangi <xavier.mwangi@marlowepike.com>",
+    "gustavo-whitaker-marlowe": "Gustavo Whitaker <gustavo.whitaker@marlowepike.com>",
+    "keanu-hansen-marlowe": "Keanu Hansen <keanu.hansen@marlowepike.com>",
+    "magnus-bauer-marlowe": "Magnus Bauer <magnus.bauer@marlowepike.com>",
+    "aditya-gupta-oakhaven": "Aditya Gupta <aditya.gupta@oakhaven.co>",
+    "hyejin-huang-oakhaven": "Hye-jin Huang <hyejin.huang@oakhaven.co>",
+    "sana-nguyen-oakhaven": "Sana Nguyen <sana.nguyen@oakhaven.co>",
+    "dalia-delacroix-oakhaven": "Dalia Delacroix <dalia.delacroix@oakhaven.co>",
+    "ivan-azizi-oakhaven": "Ivan Azizi <ivan.azizi@oakhaven.co>",
+    "haruto-garza-tundra": "Haruto Garza <haruto.garza@tundraoutfitters.com>",
+    "nilufar-yoon-tundra": "Nilufar Yoon <nilufar.yoon@tundraoutfitters.com>",
+    "hamid-dasgupta-tundra": "Hamid Dasgupta <hamid.dasgupta@tundraoutfitters.com>",
+    "bao-chandra-tundra": "Bao Chandra <bao.chandra@tundraoutfitters.com>",
+    "darius-zielinski-tundra": "Darius Zieliński <darius.zielinski@tundraoutfitters.com>",
+    "xavier-agarwal-solace": "Xavier Agarwal <xavier.agarwal@solacebio.com>",
+    "zainab-serrano-solace": "Zainab Serrano <zainab.serrano@solacebio.com>",
+    "mariam-varga-solace": "Mariam Varga <mariam.varga@solacebio.com>",
+    "sakura-haque-solace": "Sakura Haque <sakura.haque@solacebio.com>",
+    "darius-fischer-redfern": "Darius Fischer <darius.fischer@redfernauto.com>",
+    "keanu-brennan-redfern": "Keanu Brennan <keanu.brennan@redfernauto.com>",
+    "rania-kang-redfern": "Rania Kang <rania.kang@redfernauto.com>",
+    "kai-yadav-redfern": "Kai Yadav <kai.yadav@redfernauto.com>",
+    "yuki-patel-redfern": "Yuki Patel <yuki.patel@redfernauto.com>",
+    "bilal-alvarado-emberly": "Bilal Alvarado <bilal.alvarado@emberly.io>",
+    "jamal-schmidt-emberly": "Jamal Schmidt <jamal.schmidt@emberly.io>",
+    "ines-gallo-emberly": "Inés Gallo <ines.gallo@emberly.io>",
+    "oksana-barros-emberly": "Oksana Barros <oksana.barros@emberly.io>",
+    "keanu-valdivia-brackenridge": "Keanu Valdivia <keanu.valdivia@brackenridge.vc>",
+    "sana-hidalgo-brackenridge": "Sana Hidalgo <sana.hidalgo@brackenridge.vc>",
+    "haruto-ogunleye-brackenridge": "Haruto Ogunleye <haruto.ogunleye@brackenridge.vc>",
+    "andrei-matsumoto-larkspur": "Andrei Matsumoto <andrei.matsumoto@larkspur.vc>",
+    "linh-bakshi-larkspur": "Linh Bakshi <linh.bakshi@larkspur.vc>",
+    "yuki-adeyemi-larkspur": "Yuki Adeyemi <yuki.adeyemi@larkspur.vc>",
+    "andrei-teo-northgale": "Andrei Teo <andrei.teo@northgale.vc>",
+    "qian-achebe-northgale": "Qian Achebe <qian.achebe@northgale.vc>",
+    "santiago-silva-northgale": "Santiago Silva <santiago.silva@northgale.vc>",
+    "kofi-quispe-northgale": "Kofi Quispe <kofi.quispe@northgale.vc>",
+    "kai-deshmukh-cinderhill": "Kai Deshmukh <kai.deshmukh@cinderhill.vc>",
+    "esra-machado-cinderhill": "Esra Machado <esra.machado@cinderhill.vc>",
+    "simone-przybylski-cinderhill": "Simone Przybylski <simone.przybylski@cinderhill.vc>",
+    "vikram-albrecht-driftwood": "Vikram Albrecht <vikram.albrecht@driftwoodlabs.io>",
+    "divya-novak-driftwood": "Divya Novak <divya.novak@driftwoodlabs.io>",
+    "esra-nakamura-driftwood": "Esra Nakamura <esra.nakamura@driftwoodlabs.io>",
+    "pedro-shah-stratum": "Pedro Shah <pedro.shah@stratumlegal.com>",
+    "wei-yeboah-stratum": "Wei Yeboah <wei.yeboah@stratumlegal.com>",
+    "yuki-aguilar-stratum": "Yuki Aguilar <yuki.aguilar@stratumlegal.com>",
+    "lena-calloway-stratum": "Lena Calloway <lena.calloway@stratumlegal.com>",
+    "vikram-nunez-ridgeway": "Vikram Núñez <vikram.nunez@ridgewayevents.com>",
+    "mariam-carvalho-ridgeway": "Mariam Carvalho <mariam.carvalho@ridgewayevents.com>",
+    "zainab-abara-ridgeway": "Zainab Abara <zainab.abara@ridgewayevents.com>",
+    "gustavo-larsen-inkwell": "Gustavo Larsen <gustavo.larsen@inkwellstudio.co>",
+    "freya-iqbal-inkwell": "Freya Iqbal <freya.iqbal@inkwellstudio.co>",
+    "anjali-ortiz-inkwell": "Anjali Ortiz <anjali.ortiz@inkwellstudio.co>",
+    "siddharth-fujita-quorum": "Siddharth Fujita <siddharth.fujita@quorumresearch.com>",
+    "salma-murphy-quorum": "Salma Murphy <salma.murphy@quorumresearch.com>",
+    "oksana-thorsen-quorum": "Oksana Thorsen <oksana.thorsen@quorumresearch.com>",
+    "malik-zubiri-bellhop": "Malik Zubiri <malik.zubiri@bellhoptravel.com>",
+    "keanu-oyelaran-bellhop": "Keanu Oyelaran <keanu.oyelaran@bellhoptravel.com>",
+    "ricardo-lungu-bellhop": "Ricardo Lungu <ricardo.lungu@bellhoptravel.com>"
+  },
+  "threads": [
+    {
+      "id": "corvane-cert",
+      "subject": "Ledgerline API certification with Corvane",
+      "messages": [
+        {
+          "from": "tomasz",
+          "to": [
+            "me"
+          ],
+          "days_ago": 212,
+          "text": "Hi Noor,\n\nI'm Tomasz, the certification engineer at Corvane assigned to Ledgerline. I'll run your API certification end to end: the test card suite, the 3DS flows and the final sign-off. Send me your sandbox credentials when your engineers are ready and I'll book the test window.\n\nTomasz"
+        },
+        {
+          "from": "me",
+          "to": [
+            "tomasz"
+          ],
+          "days_ago": 211,
+          "text": "Thanks Tomasz, good to have one name for this. Mateo on our side will send the sandbox credentials this week.\n\nNoor",
+          "cc": [
+            "mateo"
+          ]
+        },
+        {
+          "from": "tomasz",
+          "to": [
+            "me"
+          ],
+          "days_ago": 209,
+          "text": "Received, thanks. The test window is booked; I'll send results as each suite passes.\n\nTomasz",
+          "cc": [
+            "mateo"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "brackenridge-quillfield",
+      "subject": "Quillfield",
+      "messages": [
+        {
+          "from": "amara",
+          "to": [
+            "me"
+          ],
+          "days_ago": 241,
+          "text": "Noor,\n\nAfter our board prep: you mentioned wanting a way into Quillfield's finance team. I sit on a nonprofit board with Rafael Duarte, their CFO, and I'm happy to introduce you whenever you have a one-pager ready.\n\nAmara"
+        },
+        {
+          "from": "me",
+          "to": [
+            "amara"
+          ],
+          "days_ago": 240,
+          "text": "That would be great, Amara. I'll send the one-pager next week and then take you up on the introduction.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "brackenridge-dinner",
+      "subject": "Portfolio dinner",
+      "messages": [
+        {
+          "from": "amara",
+          "to": [
+            "me"
+          ],
+          "days_ago": 192,
+          "text": "Hi Noor,\n\nWe're hosting a portfolio dinner next month for founders and go-to-market leads. Would you like to join?\n\nAmara"
+        },
+        {
+          "from": "me",
+          "to": [
+            "amara"
+          ],
+          "days_ago": 191,
+          "text": "I'd love to, Amara. Count me in.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tessaro-terms",
+      "subject": "Ledgerline at Tessaro's partner committee",
+      "messages": [
+        {
+          "from": "ifeoma",
+          "to": [
+            "me"
+          ],
+          "days_ago": 203,
+          "text": "Hi Noor,\n\nGreat call today. To take Ledgerline to our partner committee I need two things: how the revenue share on card interchange would work, and a customer we can speak to who runs payouts on you.\n\nIfeoma\nHead of Platform Partnerships, Tessaro"
+        },
+        {
+          "from": "me",
+          "to": [
+            "ifeoma"
+          ],
+          "days_ago": 202,
+          "text": "Thanks Ifeoma. I'll send you our revenue share model by the end of next week, and I'll set up a reference call with one of our marketplace customers.\n\nNoor"
+        },
+        {
+          "from": "ifeoma",
+          "to": [
+            "me"
+          ],
+          "days_ago": 200,
+          "text": "Perfect, I'll hold the committee slot for when those arrive.\n\nIfeoma"
+        }
+      ]
+    },
+    {
+      "id": "halvard-cutoff",
+      "subject": "Same-day ACH through Halvard",
+      "messages": [
+        {
+          "from": "kwame",
+          "to": [
+            "me"
+          ],
+          "days_ago": 302,
+          "text": "Noor,\n\nKwame here, treasury operations at Halvard Bank. Confirming the details for Ledgerline's same-day ACH through us: files must reach us by 4pm Eastern to settle the same day; anything later settles the next business day.\n\nKwame"
+        },
+        {
+          "from": "me",
+          "to": [
+            "kwame"
+          ],
+          "days_ago": 301,
+          "text": "Thanks Kwame, noted. I'll pass the 4pm cutoff to our payments team.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "halvard-cutoff-change",
+      "subject": "Change to the same-day cutoff",
+      "messages": [
+        {
+          "from": "kwame",
+          "to": [
+            "me"
+          ],
+          "days_ago": 176,
+          "text": "Noor,\n\nA change from our side: from the first of next month the same-day cutoff moves earlier, to 2:30pm Eastern, because the Fed's processing window changed. Please let your payments team know.\n\nKwame"
+        },
+        {
+          "from": "me",
+          "to": [
+            "kwame"
+          ],
+          "days_ago": 175,
+          "text": "Understood, thanks for the notice Kwame. I'll make sure our payouts batch runs before 2:30pm Eastern.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "halvard-kyb",
+      "subject": "Annual review of Ledgerline's KYB program",
+      "messages": [
+        {
+          "from": "beatriz",
+          "to": [
+            "me"
+          ],
+          "days_ago": 193,
+          "text": "Hi Noor,\n\nI'm the BSA/AML officer at Halvard Bank and I'll own this year's review of Ledgerline's KYB program. I'll need your updated beneficial ownership procedures and a sample of 25 onboarded businesses.\n\nBeatriz"
+        },
+        {
+          "from": "me",
+          "to": [
+            "beatriz"
+          ],
+          "days_ago": 192,
+          "text": "Hi Beatriz, thanks. Rosalind, our general counsel, will send the procedures, and I'll pull the sample.\n\nNoor",
+          "cc": [
+            "rosalind"
+          ]
+        },
+        {
+          "from": "beatriz",
+          "to": [
+            "me"
+          ],
+          "days_ago": 190,
+          "text": "Thank you both.\n\nBeatriz",
+          "cc": [
+            "rosalind"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sablepoint-intro",
+      "subject": "Sablepoint and Ledgerline",
+      "messages": [
+        {
+          "from": "dmitri",
+          "to": [
+            "me"
+          ],
+          "days_ago": 222,
+          "text": "Hi Noor,\n\nI lead business development at Sablepoint; we score fraud risk on B2B payments. Would a partnership make sense for Ledgerline?\n\nDmitri"
+        },
+        {
+          "from": "me",
+          "to": [
+            "dmitri"
+          ],
+          "days_ago": 221,
+          "text": "Hi Dmitri, it might. Let's talk next week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "sablepoint-next",
+      "subject": "Next steps after our session",
+      "messages": [
+        {
+          "from": "dmitri",
+          "to": [
+            "me"
+          ],
+          "days_ago": 184,
+          "text": "Noor,\n\nThanks for the session. On our side I'll send over our PCI attestation of compliance and a twelve-month volume forecast so your risk team can size the integration.\n\nDmitri"
+        },
+        {
+          "from": "me",
+          "to": [
+            "dmitri"
+          ],
+          "days_ago": 183,
+          "text": "Great, Dmitri. Once those arrive I'll get our risk team to review.\n\nNoor"
+        },
+        {
+          "from": "dmitri",
+          "to": [
+            "me"
+          ],
+          "days_ago": 181,
+          "text": "Will do, give me a couple of weeks.\n\nDmitri"
+        }
+      ]
+    },
+    {
+      "id": "pellucid-kickoff",
+      "subject": "Before our kickoff",
+      "messages": [
+        {
+          "from": "marisol",
+          "to": [
+            "me"
+          ],
+          "days_ago": 262,
+          "text": "Hi Noor,\n\nMarisol here, I run finance operations at Pellucid Commerce. Some context ahead of the kickoff: we pay out to about 3400 sellers a month across 11 countries, and our books are on NetSuite, so the reconciliation export matters most to us.\n\nMarisol"
+        },
+        {
+          "from": "me",
+          "to": [
+            "marisol"
+          ],
+          "days_ago": 261,
+          "text": "Thanks Marisol, that's helpful. We'll start the kickoff with the reconciliation export.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "pellucid-training",
+      "subject": "AP team training done",
+      "messages": [
+        {
+          "from": "marisol",
+          "to": [
+            "me"
+          ],
+          "days_ago": 238,
+          "text": "Noor, our AP team finished their Ledgerline training this week. Thanks for running it.\n\nMarisol"
+        },
+        {
+          "from": "me",
+          "to": [
+            "marisol"
+          ],
+          "days_ago": 237,
+          "text": "My pleasure, Marisol. Shout if anything comes up.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "orbitel-hello",
+      "subject": "Hello from Orbitel",
+      "messages": [
+        {
+          "from": "lucas",
+          "to": [
+            "me"
+          ],
+          "days_ago": 305,
+          "text": "Hi Noor,\n\nI'm Lucas, VP Partnerships at Orbitel Payments. We keep running into Ledgerline at the same customers; worth a coffee?\n\nLucas"
+        },
+        {
+          "from": "me",
+          "to": [
+            "lucas"
+          ],
+          "days_ago": 304,
+          "text": "Hi Lucas, definitely. I'm free next Thursday.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "orbitel-vantorra",
+      "subject": "Who to talk to at Vantorra",
+      "messages": [
+        {
+          "from": "lucas",
+          "to": [
+            "me"
+          ],
+          "days_ago": 233,
+          "text": "Noor,\n\nSince you asked who to talk to at Vantorra: go to Mei Tanaka-Ross, their head of treasury. She chose us last year and she's looking at AP tools now. Tell her I sent you.\n\nLucas"
+        },
+        {
+          "from": "me",
+          "to": [
+            "lucas"
+          ],
+          "days_ago": 232,
+          "text": "Thank you Lucas, I'll write to Mei this week and mention you.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "nimbra-elif",
+      "subject": "Ledgerline for Nimbra",
+      "messages": [
+        {
+          "from": "elif-old",
+          "to": [
+            "me"
+          ],
+          "days_ago": 318,
+          "text": "Hi Noor,\n\nI'm Elif, finance director at Nimbra Logistics. We're starting an AP automation evaluation and would like Ledgerline in it.\n\nElif"
+        },
+        {
+          "from": "me",
+          "to": [
+            "elif-old"
+          ],
+          "days_ago": 317,
+          "text": "Hi Elif, thanks for including us. I'll send our overview today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "elif-moved",
+      "subject": "A personal update",
+      "messages": [
+        {
+          "from": "elif",
+          "to": [
+            "me"
+          ],
+          "days_ago": 162,
+          "text": "Noor,\n\nA personal update: I've left Nimbra and joined Halcyon Freight as head of procurement. Nimbra's AP evaluation is now with my former team. At Halcyon we're early, but let's talk once I've settled in.\n\nElif"
+        },
+        {
+          "from": "me",
+          "to": [
+            "elif"
+          ],
+          "days_ago": 161,
+          "text": "Congratulations, Elif! Thanks for letting me know. Let's talk when you're ready.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "thistle-first",
+      "subject": "Paying our suppliers",
+      "messages": [
+        {
+          "from": "owen",
+          "to": [
+            "me"
+          ],
+          "days_ago": 301,
+          "text": "Hi Noor,\n\nI'm Owen, controller at Thistle & Rowe; we're a home goods wholesaler and still pay most suppliers by check. Could we talk?\n\nOwen"
+        },
+        {
+          "from": "me",
+          "to": [
+            "owen"
+          ],
+          "days_ago": 300,
+          "text": "Hi Owen, of course. How about Wednesday?\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "thistle-quote",
+      "subject": "Virtual card pricing",
+      "messages": [
+        {
+          "from": "owen",
+          "to": [
+            "me"
+          ],
+          "days_ago": 283,
+          "text": "Noor,\n\nThanks for the call. What would virtual cards to our suppliers cost us?\n\nOwen"
+        },
+        {
+          "from": "me",
+          "to": [
+            "owen"
+          ],
+          "days_ago": 282,
+          "text": "Hi Owen,\n\nFor your volume we'd charge 0.9% per virtual card transaction with a $250 monthly minimum, and ACH payouts are free.\n\nNoor"
+        },
+        {
+          "from": "owen",
+          "to": [
+            "me"
+          ],
+          "days_ago": 280,
+          "text": "Thanks Noor, I'll take it to our CFO and come back.\n\nOwen"
+        }
+      ]
+    },
+    {
+      "id": "larkspur-kickoff",
+      "subject": "Diligence kickoff",
+      "messages": [
+        {
+          "from": "priyanka",
+          "to": [
+            "me"
+          ],
+          "days_ago": 271,
+          "text": "Hi Noor,\n\nI'm a principal at Larkspur Ventures and I'll run our diligence on Ledgerline's partnership channel. Looking forward to it.\n\nPriyanka"
+        },
+        {
+          "from": "me",
+          "to": [
+            "priyanka"
+          ],
+          "days_ago": 270,
+          "text": "Welcome, Priyanka. I'll share our partner data room today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "larkspur-churn",
+      "subject": "Partner-sourced churn",
+      "messages": [
+        {
+          "from": "priyanka",
+          "to": [
+            "me"
+          ],
+          "days_ago": 252,
+          "text": "Noor,\n\nBefore the partner meeting I'd like to understand partner-sourced churn: what share of churned customers came through partners?\n\nPriyanka"
+        },
+        {
+          "from": "me",
+          "to": [
+            "priyanka"
+          ],
+          "days_ago": 251,
+          "text": "Hi Priyanka, about 8% of churned accounts came through partners, against 31% of new ones. I'll add the breakdown to the data room.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "fernhollow-start",
+      "subject": "Rolling out Ledgerline",
+      "messages": [
+        {
+          "from": "hana",
+          "to": [
+            "me"
+          ],
+          "days_ago": 291,
+          "text": "Hi Noor,\n\nHana here, COO at Fernhollow Clinics. We'll start Ledgerline AP at our 12 clinics and see how it goes.\n\nHana"
+        },
+        {
+          "from": "me",
+          "to": [
+            "hana"
+          ],
+          "days_ago": 290,
+          "text": "Wonderful, Hana. Mateo will run your onboarding.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "fernhollow-expand",
+      "subject": "Taking Ledgerline everywhere",
+      "messages": [
+        {
+          "from": "hana",
+          "to": [
+            "me"
+          ],
+          "days_ago": 166,
+          "text": "Noor,\n\nThe first clinics went well. With the Brookmere Health merger closed, we're taking Ledgerline to all 31 clinics.\n\nHana"
+        },
+        {
+          "from": "me",
+          "to": [
+            "hana"
+          ],
+          "days_ago": 165,
+          "text": "That's great news, Hana. We'll plan the rollout with your team.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "corvane-launch-plan",
+      "subject": "Joint launch plan",
+      "messages": [
+        {
+          "from": "sofia",
+          "to": [
+            "me"
+          ],
+          "days_ago": 72,
+          "text": "Hi Noor,\n\nI'm Corvane's partner manager for Ledgerline. Now that the agreement is signed, let's plan the joint launch: a press note, a customer webinar and a listing in our marketplace.\n\nSofia"
+        },
+        {
+          "from": "me",
+          "to": [
+            "sofia"
+          ],
+          "days_ago": 71,
+          "text": "Hi Sofia, sounds right. I'll draft the press note, and Mateo will handle the marketplace listing.\n\nNoor",
+          "cc": [
+            "mateo"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "corvane-comarketing",
+      "subject": "Co-marketing budget",
+      "messages": [
+        {
+          "from": "sofia",
+          "to": [
+            "me"
+          ],
+          "days_ago": 30,
+          "text": "Noor, our co-marketing budget for the launch is approved: Corvane covers the webinar and half the paid ads.\n\nSofia"
+        },
+        {
+          "from": "me",
+          "to": [
+            "sofia"
+          ],
+          "days_ago": 29,
+          "text": "Brilliant, thank you Sofia. We'll cover the other half.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "corvane-launch-week",
+      "subject": "Launch week",
+      "messages": [
+        {
+          "from": "sofia",
+          "to": [
+            "me"
+          ],
+          "days_ago": 8,
+          "text": "Launch week is set: the press note goes out first, the webinar two days later.\n\nSofia"
+        },
+        {
+          "from": "me",
+          "to": [
+            "sofia"
+          ],
+          "days_ago": 6,
+          "text": "Perfect. Zara will speak at the webinar.\n\nNoor",
+          "cc": [
+            "zara"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "halvard-rm",
+      "subject": "Your new relationship manager",
+      "messages": [
+        {
+          "from": "daniel",
+          "to": [
+            "me"
+          ],
+          "days_ago": 97,
+          "text": "Hi Noor,\n\nI've taken over as Ledgerline's relationship manager at Halvard Bank. I'd like a quarterly review with you and Leila.\n\nDaniel"
+        },
+        {
+          "from": "me",
+          "to": [
+            "daniel"
+          ],
+          "days_ago": 96,
+          "text": "Welcome, Daniel. Leila and I will find a slot.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "halvard-review",
+      "subject": "After the quarterly review",
+      "messages": [
+        {
+          "from": "daniel",
+          "to": [
+            "me"
+          ],
+          "days_ago": 15,
+          "text": "Thanks for the review. Your program volume is up and we'd like to talk about raising the daily limit.\n\nDaniel"
+        },
+        {
+          "from": "me",
+          "to": [
+            "daniel"
+          ],
+          "days_ago": 14,
+          "text": "Good news. Leila will send the numbers you asked for.\n\nNoor",
+          "cc": [
+            "leila"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pellucid-renewal",
+      "subject": "Two-year renewal",
+      "messages": [
+        {
+          "from": "gabriel",
+          "to": [
+            "me"
+          ],
+          "days_ago": 122,
+          "text": "Noor,\n\nGabriel, Pellucid's CFO. We're happy with Ledgerline and want a two-year renewal; can you send terms?\n\nGabriel"
+        },
+        {
+          "from": "me",
+          "to": [
+            "gabriel"
+          ],
+          "days_ago": 121,
+          "text": "Thanks Gabriel, terms to you this week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "pellucid-mexico",
+      "subject": "Peso payouts",
+      "messages": [
+        {
+          "from": "gabriel",
+          "to": [
+            "me"
+          ],
+          "days_ago": 35,
+          "text": "We're launching in Mexico next quarter and need peso payouts. Is that on your roadmap?\n\nGabriel"
+        },
+        {
+          "from": "me",
+          "to": [
+            "gabriel"
+          ],
+          "days_ago": 34,
+          "text": "It is, Gabriel. Mateo can show you the beta.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "brackenridge-update",
+      "subject": "Partner pipeline",
+      "messages": [
+        {
+          "from": "henry",
+          "to": [
+            "me"
+          ],
+          "days_ago": 82,
+          "text": "Noor,\n\nHenry, operating partner at Brackenridge. The board liked your partner pipeline slide. Could you share the top ten partners by expected revenue?\n\nHenry"
+        },
+        {
+          "from": "me",
+          "to": [
+            "henry"
+          ],
+          "days_ago": 81,
+          "text": "Sure, Henry. I'll send the list tomorrow.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "brackenridge-agenda",
+      "subject": "Agenda for the partner update",
+      "messages": [
+        {
+          "from": "henry",
+          "to": [
+            "me"
+          ],
+          "days_ago": 20,
+          "text": "Agenda for our partner update attached. Zara will join too.\n\nHenry"
+        },
+        {
+          "from": "me",
+          "to": [
+            "henry"
+          ],
+          "days_ago": 19,
+          "text": "Thanks Henry, looks good.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "kitewire-embed",
+      "subject": "Payouts inside Kitewire",
+      "messages": [
+        {
+          "from": "yusuf",
+          "to": [
+            "me"
+          ],
+          "days_ago": 66,
+          "text": "Hi Noor,\n\nYusuf, VP Product at Kitewire. We'd like to embed Ledgerline's payouts in our spend app.\n\nYusuf"
+        },
+        {
+          "from": "me",
+          "to": [
+            "yusuf"
+          ],
+          "days_ago": 65,
+          "text": "Hi Yusuf, we'd like that too. Let's scope it.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "kitewire-pilot",
+      "subject": "Pilot customers",
+      "messages": [
+        {
+          "from": "yusuf",
+          "to": [
+            "me"
+          ],
+          "days_ago": 22,
+          "text": "Noor, we have five customers lined up for the embedded payouts pilot.\n\nYusuf"
+        },
+        {
+          "from": "me",
+          "to": [
+            "yusuf"
+          ],
+          "days_ago": 21,
+          "text": "Great, Yusuf. Mateo will set up their accounts.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "moravia-hotels",
+      "subject": "Paying our hotels",
+      "messages": [
+        {
+          "from": "chiara",
+          "to": [
+            "me"
+          ],
+          "days_ago": 142,
+          "text": "Hi Noor,\n\nChiara, head of finance at Moravia Travel. We pay hundreds of hotels each month and want to move them to virtual cards.\n\nChiara"
+        },
+        {
+          "from": "me",
+          "to": [
+            "chiara"
+          ],
+          "days_ago": 141,
+          "text": "Hi Chiara, that's what we do best. I'll send a plan.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "moravia-fx",
+      "subject": "Paying in euros",
+      "messages": [
+        {
+          "from": "chiara",
+          "to": [
+            "me"
+          ],
+          "days_ago": 57,
+          "text": "Noor, can Ledgerline pay our Italian hotels in euros?\n\nChiara"
+        },
+        {
+          "from": "me",
+          "to": [
+            "chiara"
+          ],
+          "days_ago": 56,
+          "text": "Yes, Chiara. I'll turn it on for your account.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "moravia-renewal",
+      "subject": "Renewal",
+      "messages": [
+        {
+          "from": "chiara",
+          "to": [
+            "me"
+          ],
+          "days_ago": 13,
+          "text": "Noor, we'd like to renew for another year.\n\nChiara"
+        },
+        {
+          "from": "me",
+          "to": [
+            "chiara"
+          ],
+          "days_ago": 12,
+          "text": "Thank you, Chiara. Paperwork to you today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "driftwood-contract",
+      "subject": "KYB checks contract",
+      "messages": [
+        {
+          "from": "rohan",
+          "to": [
+            "me"
+          ],
+          "days_ago": 112,
+          "text": "Hi Noor,\n\nRohan from Driftwood Labs. Here's our contract for the KYB checks we run for Ledgerline's onboarding.\n\nRohan"
+        },
+        {
+          "from": "me",
+          "to": [
+            "rohan"
+          ],
+          "days_ago": 111,
+          "text": "Thanks Rohan, I'll get it signed.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "driftwood-api",
+      "subject": "New KYB API version",
+      "messages": [
+        {
+          "from": "rohan",
+          "to": [
+            "me"
+          ],
+          "days_ago": 39,
+          "text": "Noor, our new KYB API version is out; your team should move by year end.\n\nRohan"
+        },
+        {
+          "from": "me",
+          "to": [
+            "rohan"
+          ],
+          "days_ago": 38,
+          "text": "Thanks Rohan, I'll tell Mateo.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "aldergrove-claims",
+      "subject": "Paying repair shops",
+      "messages": [
+        {
+          "from": "nadia",
+          "to": [
+            "me"
+          ],
+          "days_ago": 102,
+          "text": "Hi Noor,\n\nNadia, VP Finance at Aldergrove Insurance. We pay thousands of repair shops for claims and want to stop mailing checks.\n\nNadia"
+        },
+        {
+          "from": "me",
+          "to": [
+            "nadia"
+          ],
+          "days_ago": 101,
+          "text": "Hi Nadia, let's talk this week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "aldergrove-security",
+      "subject": "Security review",
+      "messages": [
+        {
+          "from": "nadia",
+          "to": [
+            "me"
+          ],
+          "days_ago": 28,
+          "text": "Noor, our security review of Ledgerline passed.\n\nNadia"
+        },
+        {
+          "from": "me",
+          "to": [
+            "nadia"
+          ],
+          "days_ago": 27,
+          "text": "Great news, Nadia.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "aldergrove-pilot",
+      "subject": "Pilot start",
+      "messages": [
+        {
+          "from": "nadia",
+          "to": [
+            "me"
+          ],
+          "days_ago": 5,
+          "text": "We'd like to start the pilot with our auto claims team.\n\nNadia"
+        },
+        {
+          "from": "me",
+          "to": [
+            "nadia"
+          ],
+          "days_ago": 4,
+          "text": "Wonderful. Mateo will set it up.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "copperline-payouts",
+      "subject": "Seller payouts",
+      "messages": [
+        {
+          "from": "sebastian",
+          "to": [
+            "me"
+          ],
+          "days_ago": 132,
+          "text": "Hi Noor,\n\nSebastián, head of marketplace operations at Copperline. We'd like faster seller payouts.\n\nSebastián"
+        },
+        {
+          "from": "me",
+          "to": [
+            "sebastian"
+          ],
+          "days_ago": 131,
+          "text": "Hi Sebastián, instant payouts are live; I'll show you.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "copperline-holds",
+      "subject": "Payout holds",
+      "messages": [
+        {
+          "from": "sebastian",
+          "to": [
+            "me"
+          ],
+          "days_ago": 50,
+          "text": "Noor, can we hold a seller's payouts while a dispute is open?\n\nSebastián"
+        },
+        {
+          "from": "me",
+          "to": [
+            "sebastian"
+          ],
+          "days_ago": 49,
+          "text": "Yes, there's a hold switch per seller. I'll send the guide.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tidewater-intro",
+      "subject": "Tidewater and Ledgerline",
+      "messages": [
+        {
+          "from": "grace",
+          "to": [
+            "me"
+          ],
+          "days_ago": 88,
+          "text": "Hi Noor,\n\nGrace, head of fintech partnerships at Tidewater Trust. We'd like to be a second sponsor bank for Ledgerline.\n\nGrace"
+        },
+        {
+          "from": "me",
+          "to": [
+            "grace"
+          ],
+          "days_ago": 87,
+          "text": "Hi Grace, interesting. Let's talk.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tidewater-termsheet",
+      "subject": "Term sheet",
+      "messages": [
+        {
+          "from": "grace",
+          "to": [
+            "me"
+          ],
+          "days_ago": 18,
+          "text": "Noor, our term sheet is attached.\n\nGrace"
+        },
+        {
+          "from": "me",
+          "to": [
+            "grace"
+          ],
+          "days_ago": 17,
+          "text": "Thanks Grace, Rosalind will review it.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "board-prep",
+      "subject": "Board prep",
+      "messages": [
+        {
+          "from": "zara",
+          "to": [
+            "me"
+          ],
+          "days_ago": 47,
+          "text": "Noor, can you take the partnerships section of the board deck?\n\nZara"
+        },
+        {
+          "from": "me",
+          "to": [
+            "zara"
+          ],
+          "days_ago": 46,
+          "text": "Yes, draft to you Friday.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "partner-targets",
+      "subject": "Next year's partner targets",
+      "messages": [
+        {
+          "from": "zara",
+          "to": [
+            "me"
+          ],
+          "days_ago": 10,
+          "text": "Let's set next year's partner-sourced revenue target together.\n\nZara"
+        },
+        {
+          "from": "me",
+          "to": [
+            "zara"
+          ],
+          "days_ago": 9,
+          "text": "Sounds good. I'll bring a proposal.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "mateo-sandbox",
+      "subject": "Sandbox accounts",
+      "messages": [
+        {
+          "from": "mateo",
+          "to": [
+            "me"
+          ],
+          "days_ago": 52,
+          "text": "Noor, I've made sandbox accounts for Kitewire and Corvane.\n\nMateo"
+        },
+        {
+          "from": "me",
+          "to": [
+            "mateo"
+          ],
+          "days_ago": 51,
+          "text": "Thanks Mateo.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "mateo-peso",
+      "subject": "Peso payouts beta",
+      "messages": [
+        {
+          "from": "mateo",
+          "to": [
+            "me"
+          ],
+          "days_ago": 12,
+          "text": "The peso payouts beta is ready for Pellucid.\n\nMateo"
+        },
+        {
+          "from": "me",
+          "to": [
+            "mateo"
+          ],
+          "days_ago": 11,
+          "text": "Great, I'll tell Gabriel.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "rosalind-template",
+      "subject": "Referral agreement template",
+      "messages": [
+        {
+          "from": "rosalind",
+          "to": [
+            "me"
+          ],
+          "days_ago": 68,
+          "text": "Noor, here's the new referral agreement template for partners.\n\nRosalind"
+        },
+        {
+          "from": "me",
+          "to": [
+            "rosalind"
+          ],
+          "days_ago": 67,
+          "text": "Thanks Rosalind, I'll use it from now on.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "rosalind-dpa",
+      "subject": "Data processing addendum",
+      "messages": [
+        {
+          "from": "rosalind",
+          "to": [
+            "me"
+          ],
+          "days_ago": 24,
+          "text": "Noor, Kitewire wants a data processing addendum before the pilot.\n\nRosalind"
+        },
+        {
+          "from": "me",
+          "to": [
+            "rosalind"
+          ],
+          "days_ago": 23,
+          "text": "Thanks, please send ours to Yusuf.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "kenji-pipeline",
+      "subject": "Partner-sourced pipeline",
+      "messages": [
+        {
+          "from": "kenji",
+          "to": [
+            "me"
+          ],
+          "days_ago": 40,
+          "text": "Noor, partner-sourced deals are a third of our pipeline this quarter.\n\nKenji"
+        },
+        {
+          "from": "me",
+          "to": [
+            "kenji"
+          ],
+          "days_ago": 39,
+          "text": "Good to hear, Kenji.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "kenji-handoffs",
+      "subject": "Hand-offs from partners",
+      "messages": [
+        {
+          "from": "kenji",
+          "to": [
+            "me"
+          ],
+          "days_ago": 16,
+          "text": "Can partner leads come to my team within a day?\n\nKenji"
+        },
+        {
+          "from": "me",
+          "to": [
+            "kenji"
+          ],
+          "days_ago": 15,
+          "text": "Yes, I'll set that up.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "leila-payouts",
+      "subject": "Partner payouts",
+      "messages": [
+        {
+          "from": "leila",
+          "to": [
+            "me"
+          ],
+          "days_ago": 58,
+          "text": "Noor, partner referral fees for last quarter are ready to pay.\n\nLeila"
+        },
+        {
+          "from": "me",
+          "to": [
+            "leila"
+          ],
+          "days_ago": 57,
+          "text": "Thanks Leila, go ahead.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "leila-halvard",
+      "subject": "Numbers for Halvard",
+      "messages": [
+        {
+          "from": "leila",
+          "to": [
+            "me"
+          ],
+          "days_ago": 13,
+          "text": "I've sent Daniel at Halvard our volume numbers.\n\nLeila"
+        },
+        {
+          "from": "me",
+          "to": [
+            "leila"
+          ],
+          "days_ago": 12,
+          "text": "Thanks Leila.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tessaro-committee",
+      "subject": "Revenue share and the reference call",
+      "messages": [
+        {
+          "from": "me",
+          "to": [
+            "ifeoma"
+          ],
+          "days_ago": 178,
+          "text": "Hi Ifeoma,\n\nAs promised, our revenue share model: Tessaro keeps 25% of the card interchange on every payout from a customer you refer, rising to 35% once referred volume passes $10 million a month. For the reference call, Marisol Fuentes at Pellucid Commerce has agreed to speak with you.\n\nNoor"
+        },
+        {
+          "from": "ifeoma",
+          "to": [
+            "me"
+          ],
+          "days_ago": 165,
+          "text": "Noor,\n\nThe partner committee met. They like the revenue share, and the call with Marisol went well. One condition before they approve: twelve months of exclusivity, so Ledgerline takes on no other platform partner like us in the UK.\n\nIfeoma"
+        },
+        {
+          "from": "me",
+          "to": [
+            "ifeoma"
+          ],
+          "days_ago": 164,
+          "text": "Thanks Ifeoma. We can't agree to exclusivity: two UK platforms are already in our pipeline. What I can offer is a 90-day head start: Tessaro launches first, and we announce no other UK platform partner for 90 days.\n\nNoor"
+        },
+        {
+          "from": "ifeoma",
+          "to": [
+            "me"
+          ],
+          "days_ago": 158,
+          "text": "I took the 90-day head start back to the committee. They'll decide at their next quarterly meeting, so this waits until then.\n\nIfeoma"
+        }
+      ]
+    },
+    {
+      "id": "fernhollow-pricing",
+      "subject": "Pricing for all 31 clinics",
+      "messages": [
+        {
+          "from": "hana",
+          "to": [
+            "me"
+          ],
+          "days_ago": 164,
+          "text": "Noor,\n\nOne thing before we go to all 31 clinics: we pay 40 cents a payment today, and at nearly three times the volume our finance committee expects a better rate. Also, the Brookmere clinics use a different bank, so we'll need a second funding account.\n\nHana"
+        },
+        {
+          "from": "me",
+          "to": [
+            "hana"
+          ],
+          "days_ago": 163,
+          "text": "Hi Hana,\n\nFor the 31-clinic rollout: 30 cents a payment on a two-year term, and the second funding account at no charge.\n\nNoor"
+        },
+        {
+          "from": "hana",
+          "to": [
+            "me"
+          ],
+          "days_ago": 157,
+          "text": "Agreed on 30 cents and the second funding account. Our finance committee signs off anything for two years, and it meets next month; I'll send the signed order form after that.\n\nHana"
+        },
+        {
+          "from": "me",
+          "to": [
+            "hana"
+          ],
+          "days_ago": 156,
+          "text": "Thanks Hana. I'll have the order form ready for the committee.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "larkspur-references",
+      "subject": "Speaking to your partners",
+      "messages": [
+        {
+          "from": "priyanka",
+          "to": [
+            "me"
+          ],
+          "days_ago": 250,
+          "text": "Noor,\n\nFor our partner meeting I'd like to speak to two of your partners directly: one bank and one platform. Can you set that up?\n\nPriyanka"
+        },
+        {
+          "from": "me",
+          "to": [
+            "priyanka"
+          ],
+          "days_ago": 249,
+          "text": "Of course, Priyanka. I'll ask Halvard Bank and Orbitel Payments and come back to you with names.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "orbitel-reference",
+      "subject": "A call with Larkspur?",
+      "messages": [
+        {
+          "from": "me",
+          "to": [
+            "lucas"
+          ],
+          "days_ago": 248,
+          "text": "Hi Lucas,\n\nLarkspur Ventures is doing diligence on our partner channel. Would you take a 20-minute call with Priyanka Venkataraman, a principal there?\n\nNoor"
+        },
+        {
+          "from": "lucas",
+          "to": [
+            "me"
+          ],
+          "days_ago": 246,
+          "text": "Happy to, Noor. I'll tell her about the customers we share. Send her my way.\n\nLucas"
+        }
+      ]
+    },
+    {
+      "id": "halvard-reference",
+      "subject": "A call with Larkspur?",
+      "messages": [
+        {
+          "from": "me",
+          "to": [
+            "kwame"
+          ],
+          "days_ago": 248,
+          "text": "Hi Kwame,\n\nLarkspur Ventures is doing diligence on our partner channel. Would you take a short call with Priyanka Venkataraman, a principal there?\n\nNoor"
+        },
+        {
+          "from": "kwame",
+          "to": [
+            "me"
+          ],
+          "days_ago": 245,
+          "text": "Noor, I'd like to, but bank policy doesn't let me act as a reference for a client. Our relationship team can send a letter confirming your program is in good standing instead.\n\nKwame"
+        },
+        {
+          "from": "me",
+          "to": [
+            "kwame"
+          ],
+          "days_ago": 244,
+          "text": "Understood, Kwame. A letter would be great, thank you.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "halvard-kyb-findings",
+      "subject": "KYB review: findings",
+      "messages": [
+        {
+          "from": "beatriz",
+          "to": [
+            "me"
+          ],
+          "days_ago": 172,
+          "text": "Noor,\n\nThe review is done. Your procedures are fine, but 3 of the 25 sampled businesses are missing beneficial ownership documents. Please fix those three within 60 days and tell me how you'll stop it happening again.\n\nBeatriz",
+          "cc": [
+            "rosalind"
+          ]
+        },
+        {
+          "from": "me",
+          "to": [
+            "beatriz"
+          ],
+          "days_ago": 171,
+          "text": "Thanks Beatriz. Driftwood Labs runs our KYB checks; I'll have them re-run the three, and Rosalind will send you our change to the onboarding checklist.\n\nNoor",
+          "cc": [
+            "rosalind"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "driftwood-rerun",
+      "subject": "Three KYB re-runs for Halvard",
+      "messages": [
+        {
+          "from": "me",
+          "to": [
+            "rohan"
+          ],
+          "days_ago": 171,
+          "text": "Hi Rohan,\n\nHalvard's KYB review found 3 businesses missing beneficial ownership documents. Could Driftwood re-run the checks on those three this week? Mateo has the list.\n\nNoor"
+        },
+        {
+          "from": "rohan",
+          "to": [
+            "me"
+          ],
+          "days_ago": 168,
+          "text": "Done, Noor. Two now pass with the documents collected. The third business has been dissolved, so you'll want to offboard it.\n\nRohan"
+        },
+        {
+          "from": "me",
+          "to": [
+            "rohan"
+          ],
+          "days_ago": 167,
+          "text": "Thanks Rohan. I'll tell Beatriz and have Mateo close the account.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "corvane-anais-carvalho",
+      "subject": "Hello from Corvane",
+      "messages": [
+        {
+          "from": "anais-carvalho-corvane",
+          "to": [
+            "me"
+          ],
+          "days_ago": 180,
+          "text": "Hi Noor, I'm Anaïs, head of alliances at Corvane. I've just taken over our side of the Ledgerline relationship and wanted to say hello. Happy to set up a call whenever suits.\n\nAnaïs"
+        },
+        {
+          "from": "me",
+          "to": [
+            "anais-carvalho-corvane"
+          ],
+          "days_ago": 179,
+          "text": "Hi Anaïs, welcome, and thanks for reaching out. Let's find time next week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "corvane-bao-abara",
+      "subject": "Partner directory listing",
+      "messages": [
+        {
+          "from": "bao-abara-corvane",
+          "to": [
+            "me"
+          ],
+          "days_ago": 259,
+          "text": "Hi Noor, it's Bao, head of business development at Corvane. Can you send a logo and a short description for our partner directory?\n\nBao"
+        },
+        {
+          "from": "me",
+          "to": [
+            "bao-abara-corvane"
+          ],
+          "days_ago": 258,
+          "text": "Hi Bao, sending both today. Thanks for listing us.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "corvane-adaeze-larsen",
+      "subject": "Referral agreement edits",
+      "messages": [
+        {
+          "from": "adaeze-larsen-corvane",
+          "to": [
+            "me"
+          ],
+          "days_ago": 285,
+          "text": "Noor, Adaeze from Corvane (head of business development). Our legal team returned the referral agreement with two small edits.\n\nAdaeze"
+        },
+        {
+          "from": "me",
+          "to": [
+            "adaeze-larsen-corvane"
+          ],
+          "days_ago": 284,
+          "text": "Thanks Adaeze, I'll get them to our counsel and come back to you.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "corvane-fatima-iqbal",
+      "subject": "Corvane x Ledgerline webinar",
+      "messages": [
+        {
+          "from": "fatima-iqbal-corvane",
+          "to": [
+            "me"
+          ],
+          "days_ago": 25,
+          "text": "Hi Noor, Fatima here (partnerships manager, Corvane). Would Ledgerline co-host a webinar for our customers on paying suppliers faster?\n\nFatima"
+        },
+        {
+          "from": "me",
+          "to": [
+            "fatima-iqbal-corvane"
+          ],
+          "days_ago": 24,
+          "text": "Hi Fatima, we'd love to. I'll send a few dates and a draft outline.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "corvane-salma-ortiz",
+      "subject": "Hello from Corvane",
+      "messages": [
+        {
+          "from": "salma-ortiz-corvane",
+          "to": [
+            "me"
+          ],
+          "days_ago": 60,
+          "text": "Hi Noor, I'm Salma, channel marketing lead at Corvane. I've just taken over our side of the Ledgerline relationship and wanted to say hello. Happy to set up a call whenever suits.\n\nSalma"
+        },
+        {
+          "from": "me",
+          "to": [
+            "salma-ortiz-corvane"
+          ],
+          "days_ago": 59,
+          "text": "Hi Salma, welcome, and thanks for reaching out. Let's find time next week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "corvane-adaeze-fujita",
+      "subject": "Roadmap sync",
+      "messages": [
+        {
+          "from": "adaeze-fujita-corvane",
+          "to": [
+            "me"
+          ],
+          "days_ago": 228,
+          "text": "Hi Noor, Adaeze (product manager at Corvane) here. Our team is planning next half's roadmap; anything from Ledgerline's side we should hear about?\n\nAdaeze"
+        },
+        {
+          "from": "me",
+          "to": [
+            "adaeze-fujita-corvane"
+          ],
+          "days_ago": 227,
+          "text": "Thanks Adaeze. Two asks from us; I'll write them up and send them over.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "halvard-bruno-murphy",
+      "subject": "Referral agreement edits",
+      "messages": [
+        {
+          "from": "bruno-murphy-halvard",
+          "to": [
+            "me"
+          ],
+          "days_ago": 73,
+          "text": "Noor, Bruno from Halvard Bank (account director). Our legal team returned the referral agreement with two small edits.\n\nBruno"
+        },
+        {
+          "from": "me",
+          "to": [
+            "bruno-murphy-halvard"
+          ],
+          "days_ago": 72,
+          "text": "Thanks Bruno, I'll get them to our counsel and come back to you.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "halvard-bao-thorsen",
+      "subject": "Partner directory listing",
+      "messages": [
+        {
+          "from": "bao-thorsen-halvard",
+          "to": [
+            "me"
+          ],
+          "days_ago": 227,
+          "text": "Hi Noor, it's Bao, account director at Halvard Bank. Can you send a logo and a short description for our partner directory?\n\nBao"
+        },
+        {
+          "from": "me",
+          "to": [
+            "bao-thorsen-halvard"
+          ],
+          "days_ago": 226,
+          "text": "Hi Bao, sending both today. Thanks for listing us.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "halvard-tariq-zubiri",
+      "subject": "Partner directory listing",
+      "messages": [
+        {
+          "from": "tariq-zubiri-halvard",
+          "to": [
+            "me"
+          ],
+          "days_ago": 294,
+          "text": "Hi Noor, it's Tariq, integration engineer at Halvard Bank. Can you send a logo and a short description for our partner directory?\n\nTariq"
+        },
+        {
+          "from": "me",
+          "to": [
+            "tariq-zubiri-halvard"
+          ],
+          "days_ago": 293,
+          "text": "Hi Tariq, sending both today. Thanks for listing us.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "halvard-nikhil-oyelaran",
+      "subject": "Roadmap sync",
+      "messages": [
+        {
+          "from": "nikhil-oyelaran-halvard",
+          "to": [
+            "me"
+          ],
+          "days_ago": 170,
+          "text": "Hi Noor, Nikhil (account director at Halvard Bank) here. Our team is planning next half's roadmap; anything from Ledgerline's side we should hear about?\n\nNikhil"
+        },
+        {
+          "from": "me",
+          "to": [
+            "nikhil-oyelaran-halvard"
+          ],
+          "days_ago": 169,
+          "text": "Thanks Nikhil. Two asks from us; I'll write them up and send them over.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "orbitel-simone-lungu",
+      "subject": "Referral agreement edits",
+      "messages": [
+        {
+          "from": "simone-lungu-orbitel",
+          "to": [
+            "me"
+          ],
+          "days_ago": 286,
+          "text": "Noor, Simone from Orbitel Payments (channel marketing lead). Our legal team returned the referral agreement with two small edits.\n\nSimone"
+        },
+        {
+          "from": "me",
+          "to": [
+            "simone-lungu-orbitel"
+          ],
+          "days_ago": 285,
+          "text": "Thanks Simone, I'll get them to our counsel and come back to you.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "orbitel-lars-joshi",
+      "subject": "Partner directory listing",
+      "messages": [
+        {
+          "from": "lars-joshi-orbitel",
+          "to": [
+            "me"
+          ],
+          "days_ago": 193,
+          "text": "Hi Noor, it's Lars, integration engineer at Orbitel Payments. Can you send a logo and a short description for our partner directory?\n\nLars"
+        },
+        {
+          "from": "me",
+          "to": [
+            "lars-joshi-orbitel"
+          ],
+          "days_ago": 192,
+          "text": "Hi Lars, sending both today. Thanks for listing us.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "orbitel-jin-xiong",
+      "subject": "Partner directory listing",
+      "messages": [
+        {
+          "from": "jin-xiong-orbitel",
+          "to": [
+            "me"
+          ],
+          "days_ago": 61,
+          "text": "Hi Noor, it's Jin, solutions architect at Orbitel Payments. Can you send a logo and a short description for our partner directory?\n\nJin"
+        },
+        {
+          "from": "me",
+          "to": [
+            "jin-xiong-orbitel"
+          ],
+          "days_ago": 60,
+          "text": "Hi Jin, sending both today. Thanks for listing us.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "orbitel-sooah-walsh",
+      "subject": "Referral agreement edits",
+      "messages": [
+        {
+          "from": "sooah-walsh-orbitel",
+          "to": [
+            "me"
+          ],
+          "days_ago": 170,
+          "text": "Noor, Soo-ah from Orbitel Payments (partnerships manager). Our legal team returned the referral agreement with two small edits.\n\nSoo-ah"
+        },
+        {
+          "from": "me",
+          "to": [
+            "sooah-walsh-orbitel"
+          ],
+          "days_ago": 169,
+          "text": "Thanks Soo-ah, I'll get them to our counsel and come back to you.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tessaro-wei-costa",
+      "subject": "Hello from Tessaro",
+      "messages": [
+        {
+          "from": "wei-costa-tessaro",
+          "to": [
+            "me"
+          ],
+          "days_ago": 293,
+          "text": "Hi Noor, I'm Wei, partnerships manager at Tessaro. I've just taken over our side of the Ledgerline relationship and wanted to say hello. Happy to set up a call whenever suits.\n\nWei"
+        },
+        {
+          "from": "me",
+          "to": [
+            "wei-costa-tessaro"
+          ],
+          "days_ago": 292,
+          "text": "Hi Wei, welcome, and thanks for reaching out. Let's find time next week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tessaro-haruto-andersen",
+      "subject": "Tessaro x Ledgerline webinar",
+      "messages": [
+        {
+          "from": "haruto-andersen-tessaro",
+          "to": [
+            "me"
+          ],
+          "days_ago": 177,
+          "text": "Hi Noor, Haruto here (channel marketing lead, Tessaro). Would Ledgerline co-host a webinar for our customers on paying suppliers faster?\n\nHaruto"
+        },
+        {
+          "from": "me",
+          "to": [
+            "haruto-andersen-tessaro"
+          ],
+          "days_ago": 176,
+          "text": "Hi Haruto, we'd love to. I'll send a few dates and a draft outline.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tessaro-mira-park",
+      "subject": "Roadmap sync",
+      "messages": [
+        {
+          "from": "mira-park-tessaro",
+          "to": [
+            "me"
+          ],
+          "days_ago": 144,
+          "text": "Hi Noor, Mira (product manager at Tessaro) here. Our team is planning next half's roadmap; anything from Ledgerline's side we should hear about?\n\nMira"
+        },
+        {
+          "from": "me",
+          "to": [
+            "mira-park-tessaro"
+          ],
+          "days_ago": 143,
+          "text": "Thanks Mira. Two asks from us; I'll write them up and send them over.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tessaro-carmen-fonseca",
+      "subject": "Good to meet you",
+      "messages": [
+        {
+          "from": "carmen-fonseca-tessaro",
+          "to": [
+            "me"
+          ],
+          "days_ago": 166,
+          "text": "Noor, Carmen from Tessaro. Good to meet you at the payments summit. I'm the solutions architect there; let's stay in touch.\n\nCarmen"
+        },
+        {
+          "from": "me",
+          "to": [
+            "carmen-fonseca-tessaro"
+          ],
+          "days_ago": 165,
+          "text": "Great meeting you too, Carmen. Let's catch up next quarter.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tidewater-lorenzo-martins",
+      "subject": "Hello from Tidewater Trust",
+      "messages": [
+        {
+          "from": "lorenzo-martins-tidewater",
+          "to": [
+            "me"
+          ],
+          "days_ago": 146,
+          "text": "Hi Noor, I'm Lorenzo, head of alliances at Tidewater Trust. I've just taken over our side of the Ledgerline relationship and wanted to say hello. Happy to set up a call whenever suits.\n\nLorenzo"
+        },
+        {
+          "from": "me",
+          "to": [
+            "lorenzo-martins-tidewater"
+          ],
+          "days_ago": 145,
+          "text": "Hi Lorenzo, welcome, and thanks for reaching out. Let's find time next week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tidewater-camila-cruz",
+      "subject": "Tidewater Trust x Ledgerline webinar",
+      "messages": [
+        {
+          "from": "camila-cruz-tidewater",
+          "to": [
+            "me"
+          ],
+          "days_ago": 157,
+          "text": "Hi Noor, Camila here (integration engineer, Tidewater Trust). Would Ledgerline co-host a webinar for our customers on paying suppliers faster?\n\nCamila"
+        },
+        {
+          "from": "me",
+          "to": [
+            "camila-cruz-tidewater"
+          ],
+          "days_ago": 156,
+          "text": "Hi Camila, we'd love to. I'll send a few dates and a draft outline.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tidewater-freya-bianchi",
+      "subject": "Partner directory listing",
+      "messages": [
+        {
+          "from": "freya-bianchi-tidewater",
+          "to": [
+            "me"
+          ],
+          "days_ago": 133,
+          "text": "Hi Noor, it's Freya, head of business development at Tidewater Trust. Can you send a logo and a short description for our partner directory?\n\nFreya"
+        },
+        {
+          "from": "me",
+          "to": [
+            "freya-bianchi-tidewater"
+          ],
+          "days_ago": 132,
+          "text": "Hi Freya, sending both today. Thanks for listing us.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tidewater-donghyun-obi",
+      "subject": "Referral agreement edits",
+      "messages": [
+        {
+          "from": "donghyun-obi-tidewater",
+          "to": [
+            "me"
+          ],
+          "days_ago": 264,
+          "text": "Noor, Dong-hyun from Tidewater Trust (solutions architect). Our legal team returned the referral agreement with two small edits.\n\nDong-hyun"
+        },
+        {
+          "from": "me",
+          "to": [
+            "donghyun-obi-tidewater"
+          ],
+          "days_ago": 263,
+          "text": "Thanks Dong-hyun, I'll get them to our counsel and come back to you.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tidewater-matias-lopes",
+      "subject": "Referral agreement edits",
+      "messages": [
+        {
+          "from": "matias-lopes-tidewater",
+          "to": [
+            "me"
+          ],
+          "days_ago": 107,
+          "text": "Noor, Matías from Tidewater Trust (partnerships manager). Our legal team returned the referral agreement with two small edits.\n\nMatías"
+        },
+        {
+          "from": "me",
+          "to": [
+            "matias-lopes-tidewater"
+          ],
+          "days_ago": 106,
+          "text": "Thanks Matías, I'll get them to our counsel and come back to you.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "kitewire-andrei-kamau",
+      "subject": "Partner directory listing",
+      "messages": [
+        {
+          "from": "andrei-kamau-kitewire",
+          "to": [
+            "me"
+          ],
+          "days_ago": 144,
+          "text": "Hi Noor, it's Andrei, head of business development at Kitewire. Can you send a logo and a short description for our partner directory?\n\nAndrei"
+        },
+        {
+          "from": "me",
+          "to": [
+            "andrei-kamau-kitewire"
+          ],
+          "days_ago": 143,
+          "text": "Hi Andrei, sending both today. Thanks for listing us.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "kitewire-santiago-sato",
+      "subject": "Hello from Kitewire",
+      "messages": [
+        {
+          "from": "santiago-sato-kitewire",
+          "to": [
+            "me"
+          ],
+          "days_ago": 159,
+          "text": "Hi Noor, I'm Santiago, solutions architect at Kitewire. I've just taken over our side of the Ledgerline relationship and wanted to say hello. Happy to set up a call whenever suits.\n\nSantiago"
+        },
+        {
+          "from": "me",
+          "to": [
+            "santiago-sato-kitewire"
+          ],
+          "days_ago": 158,
+          "text": "Hi Santiago, welcome, and thanks for reaching out. Let's find time next week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "kitewire-farah-abebe",
+      "subject": "Kitewire x Ledgerline webinar",
+      "messages": [
+        {
+          "from": "farah-abebe-kitewire",
+          "to": [
+            "me"
+          ],
+          "days_ago": 283,
+          "text": "Hi Noor, Farah here (head of alliances, Kitewire). Would Ledgerline co-host a webinar for our customers on paying suppliers faster?\n\nFarah"
+        },
+        {
+          "from": "me",
+          "to": [
+            "farah-abebe-kitewire"
+          ],
+          "days_ago": 282,
+          "text": "Hi Farah, we'd love to. I'll send a few dates and a draft outline.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "kitewire-selin-uzoma",
+      "subject": "Referral agreement edits",
+      "messages": [
+        {
+          "from": "selin-uzoma-kitewire",
+          "to": [
+            "me"
+          ],
+          "days_ago": 18,
+          "text": "Noor, Selin from Kitewire (head of business development). Our legal team returned the referral agreement with two small edits.\n\nSelin"
+        },
+        {
+          "from": "me",
+          "to": [
+            "selin-uzoma-kitewire"
+          ],
+          "days_ago": 17,
+          "text": "Thanks Selin, I'll get them to our counsel and come back to you.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "sablepoint-karim-echeverria",
+      "subject": "Partner directory listing",
+      "messages": [
+        {
+          "from": "karim-echeverria-sablepoint",
+          "to": [
+            "me"
+          ],
+          "days_ago": 271,
+          "text": "Hi Noor, it's Karim, partnerships manager at Sablepoint. Can you send a logo and a short description for our partner directory?\n\nKarim"
+        },
+        {
+          "from": "me",
+          "to": [
+            "karim-echeverria-sablepoint"
+          ],
+          "days_ago": 270,
+          "text": "Hi Karim, sending both today. Thanks for listing us.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "sablepoint-esra-suzuki",
+      "subject": "Hello from Sablepoint",
+      "messages": [
+        {
+          "from": "esra-suzuki-sablepoint",
+          "to": [
+            "me"
+          ],
+          "days_ago": 97,
+          "text": "Hi Noor, I'm Esra, integration engineer at Sablepoint. I've just taken over our side of the Ledgerline relationship and wanted to say hello. Happy to set up a call whenever suits.\n\nEsra"
+        },
+        {
+          "from": "me",
+          "to": [
+            "esra-suzuki-sablepoint"
+          ],
+          "days_ago": 96,
+          "text": "Hi Esra, welcome, and thanks for reaching out. Let's find time next week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "sablepoint-divya-gallagher",
+      "subject": "Partner directory listing",
+      "messages": [
+        {
+          "from": "divya-gallagher-sablepoint",
+          "to": [
+            "me"
+          ],
+          "days_ago": 267,
+          "text": "Hi Noor, it's Divya, channel marketing lead at Sablepoint. Can you send a logo and a short description for our partner directory?\n\nDivya"
+        },
+        {
+          "from": "me",
+          "to": [
+            "divya-gallagher-sablepoint"
+          ],
+          "days_ago": 266,
+          "text": "Hi Divya, sending both today. Thanks for listing us.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "meridel-samir-balogun",
+      "subject": "Meridel Software x Ledgerline webinar",
+      "messages": [
+        {
+          "from": "samir-balogun-meridel",
+          "to": [
+            "me"
+          ],
+          "days_ago": 196,
+          "text": "Hi Noor, Samir here (channel marketing lead, Meridel Software). Would Ledgerline co-host a webinar for our customers on paying suppliers faster?\n\nSamir"
+        },
+        {
+          "from": "me",
+          "to": [
+            "samir-balogun-meridel"
+          ],
+          "days_ago": 195,
+          "text": "Hi Samir, we'd love to. I'll send a few dates and a draft outline.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "meridel-bilal-lacroix",
+      "subject": "Hello from Meridel Software",
+      "messages": [
+        {
+          "from": "bilal-lacroix-meridel",
+          "to": [
+            "me"
+          ],
+          "days_ago": 124,
+          "text": "Hi Noor, I'm Bilal, integration engineer at Meridel Software. I've just taken over our side of the Ledgerline relationship and wanted to say hello. Happy to set up a call whenever suits.\n\nBilal"
+        },
+        {
+          "from": "me",
+          "to": [
+            "bilal-lacroix-meridel"
+          ],
+          "days_ago": 123,
+          "text": "Hi Bilal, welcome, and thanks for reaching out. Let's find time next week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "meridel-luis-vega",
+      "subject": "Referral agreement edits",
+      "messages": [
+        {
+          "from": "luis-vega-meridel",
+          "to": [
+            "me"
+          ],
+          "days_ago": 139,
+          "text": "Noor, Luis from Meridel Software (solutions architect). Our legal team returned the referral agreement with two small edits.\n\nLuis"
+        },
+        {
+          "from": "me",
+          "to": [
+            "luis-vega-meridel"
+          ],
+          "days_ago": 138,
+          "text": "Thanks Luis, I'll get them to our counsel and come back to you.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "meridel-yuki-arslan",
+      "subject": "Good to meet you",
+      "messages": [
+        {
+          "from": "yuki-arslan-meridel",
+          "to": [
+            "me"
+          ],
+          "days_ago": 118,
+          "text": "Noor, Yuki from Meridel Software. Good to meet you at the payments summit. I'm the head of business development there; let's stay in touch.\n\nYuki"
+        },
+        {
+          "from": "me",
+          "to": [
+            "yuki-arslan-meridel"
+          ],
+          "days_ago": 117,
+          "text": "Great meeting you too, Yuki. Let's catch up next quarter.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "meridel-paulo-weiss",
+      "subject": "Partner directory listing",
+      "messages": [
+        {
+          "from": "paulo-weiss-meridel",
+          "to": [
+            "me"
+          ],
+          "days_ago": 59,
+          "text": "Hi Noor, it's Paulo, head of alliances at Meridel Software. Can you send a logo and a short description for our partner directory?\n\nPaulo"
+        },
+        {
+          "from": "me",
+          "to": [
+            "paulo-weiss-meridel"
+          ],
+          "days_ago": 58,
+          "text": "Hi Paulo, sending both today. Thanks for listing us.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "meridel-nikhil-cho",
+      "subject": "Hello from Meridel Software",
+      "messages": [
+        {
+          "from": "nikhil-cho-meridel",
+          "to": [
+            "me"
+          ],
+          "days_ago": 209,
+          "text": "Hi Noor, I'm Nikhil, head of alliances at Meridel Software. I've just taken over our side of the Ledgerline relationship and wanted to say hello. Happy to set up a call whenever suits.\n\nNikhil"
+        },
+        {
+          "from": "me",
+          "to": [
+            "nikhil-cho-meridel"
+          ],
+          "days_ago": 208,
+          "text": "Hi Nikhil, welcome, and thanks for reaching out. Let's find time next week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "junco-carmen-sen",
+      "subject": "Good to meet you",
+      "messages": [
+        {
+          "from": "carmen-sen-junco",
+          "to": [
+            "me"
+          ],
+          "days_ago": 157,
+          "text": "Noor, Carmen from Junco Books. Good to meet you at the payments summit. I'm the partnerships manager there; let's stay in touch.\n\nCarmen"
+        },
+        {
+          "from": "me",
+          "to": [
+            "carmen-sen-junco"
+          ],
+          "days_ago": 156,
+          "text": "Great meeting you too, Carmen. Let's catch up next quarter.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "junco-bilal-dlamini",
+      "subject": "Good to meet you",
+      "messages": [
+        {
+          "from": "bilal-dlamini-junco",
+          "to": [
+            "me"
+          ],
+          "days_ago": 216,
+          "text": "Noor, Bilal from Junco Books. Good to meet you at the payments summit. I'm the product manager there; let's stay in touch.\n\nBilal"
+        },
+        {
+          "from": "me",
+          "to": [
+            "bilal-dlamini-junco"
+          ],
+          "days_ago": 215,
+          "text": "Great meeting you too, Bilal. Let's catch up next quarter.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "junco-mariam-usman",
+      "subject": "Referral agreement edits",
+      "messages": [
+        {
+          "from": "mariam-usman-junco",
+          "to": [
+            "me"
+          ],
+          "days_ago": 223,
+          "text": "Noor, Mariam from Junco Books (account director). Our legal team returned the referral agreement with two small edits.\n\nMariam"
+        },
+        {
+          "from": "me",
+          "to": [
+            "mariam-usman-junco"
+          ],
+          "days_ago": 222,
+          "text": "Thanks Mariam, I'll get them to our counsel and come back to you.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "junco-kofi-zamora",
+      "subject": "Good to meet you",
+      "messages": [
+        {
+          "from": "kofi-zamora-junco",
+          "to": [
+            "me"
+          ],
+          "days_ago": 127,
+          "text": "Noor, Kofi from Junco Books. Good to meet you at the payments summit. I'm the integration engineer there; let's stay in touch.\n\nKofi"
+        },
+        {
+          "from": "me",
+          "to": [
+            "kofi-zamora-junco"
+          ],
+          "days_ago": 126,
+          "text": "Great meeting you too, Kofi. Let's catch up next quarter.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "junco-chidi-banerjee",
+      "subject": "Partner directory listing",
+      "messages": [
+        {
+          "from": "chidi-banerjee-junco",
+          "to": [
+            "me"
+          ],
+          "days_ago": 230,
+          "text": "Hi Noor, it's Chidi, product manager at Junco Books. Can you send a logo and a short description for our partner directory?\n\nChidi"
+        },
+        {
+          "from": "me",
+          "to": [
+            "chidi-banerjee-junco"
+          ],
+          "days_ago": 229,
+          "text": "Hi Chidi, sending both today. Thanks for listing us.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "parallax-xavier-dang",
+      "subject": "Referral agreement edits",
+      "messages": [
+        {
+          "from": "xavier-dang-parallax",
+          "to": [
+            "me"
+          ],
+          "days_ago": 263,
+          "text": "Noor, Xavier from Parallax Cloud (account director). Our legal team returned the referral agreement with two small edits.\n\nXavier"
+        },
+        {
+          "from": "me",
+          "to": [
+            "xavier-dang-parallax"
+          ],
+          "days_ago": 262,
+          "text": "Thanks Xavier, I'll get them to our counsel and come back to you.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "parallax-wei-tan",
+      "subject": "Good to meet you",
+      "messages": [
+        {
+          "from": "wei-tan-parallax",
+          "to": [
+            "me"
+          ],
+          "days_ago": 175,
+          "text": "Noor, Wei from Parallax Cloud. Good to meet you at the payments summit. I'm the head of alliances there; let's stay in touch.\n\nWei"
+        },
+        {
+          "from": "me",
+          "to": [
+            "wei-tan-parallax"
+          ],
+          "days_ago": 174,
+          "text": "Great meeting you too, Wei. Let's catch up next quarter.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "parallax-chloe-pereira",
+      "subject": "Referral agreement edits",
+      "messages": [
+        {
+          "from": "chloe-pereira-parallax",
+          "to": [
+            "me"
+          ],
+          "days_ago": 247,
+          "text": "Noor, Chloé from Parallax Cloud (integration engineer). Our legal team returned the referral agreement with two small edits.\n\nChloé"
+        },
+        {
+          "from": "me",
+          "to": [
+            "chloe-pereira-parallax"
+          ],
+          "days_ago": 246,
+          "text": "Thanks Chloé, I'll get them to our counsel and come back to you.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "parallax-adaeze-oduya",
+      "subject": "Roadmap sync",
+      "messages": [
+        {
+          "from": "adaeze-oduya-parallax",
+          "to": [
+            "me"
+          ],
+          "days_ago": 90,
+          "text": "Hi Noor, Adaeze (channel marketing lead at Parallax Cloud) here. Our team is planning next half's roadmap; anything from Ledgerline's side we should hear about?\n\nAdaeze"
+        },
+        {
+          "from": "me",
+          "to": [
+            "adaeze-oduya-parallax"
+          ],
+          "days_ago": 89,
+          "text": "Thanks Adaeze. Two asks from us; I'll write them up and send them over.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "pellucid-mariam-medina",
+      "subject": "Renewal form",
+      "messages": [
+        {
+          "from": "mariam-medina-pellucid",
+          "to": [
+            "me"
+          ],
+          "days_ago": 279,
+          "text": "Noor, Mariam from Pellucid Commerce. I'm the controller; our renewal form is with our signatory, expect it back soon.\n\nMariam"
+        },
+        {
+          "from": "me",
+          "to": [
+            "mariam-medina-pellucid"
+          ],
+          "days_ago": 278,
+          "text": "Thanks Mariam, appreciated.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "pellucid-xavier-duong",
+      "subject": "Renewal form",
+      "messages": [
+        {
+          "from": "xavier-duong-pellucid",
+          "to": [
+            "me"
+          ],
+          "days_ago": 192,
+          "text": "Noor, Xavier from Pellucid Commerce. I'm the VP of finance; our renewal form is with our signatory, expect it back soon.\n\nXavier"
+        },
+        {
+          "from": "me",
+          "to": [
+            "xavier-duong-pellucid"
+          ],
+          "days_ago": 191,
+          "text": "Thanks Xavier, appreciated.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "pellucid-qian-aoki",
+      "subject": "Second approver on invoices",
+      "messages": [
+        {
+          "from": "qian-aoki-pellucid",
+          "to": [
+            "me"
+          ],
+          "days_ago": 277,
+          "text": "Hi Noor, Qian here, finance systems lead at Pellucid Commerce. Our account manager is out; who can help us set up a second approver on large invoices?\n\nQian"
+        },
+        {
+          "from": "me",
+          "to": [
+            "qian-aoki-pellucid"
+          ],
+          "days_ago": 276,
+          "text": "Hi Qian, Mateo on our team will reach out today to set it up.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "pellucid-yuki-yamamoto",
+      "subject": "Case study",
+      "messages": [
+        {
+          "from": "yuki-yamamoto-pellucid",
+          "to": [
+            "me"
+          ],
+          "days_ago": 176,
+          "text": "Hi Noor, it's Yuki, treasury analyst at Pellucid Commerce. Our marketing team said you asked about a case study. We're open to it after our audit.\n\nYuki"
+        },
+        {
+          "from": "me",
+          "to": [
+            "yuki-yamamoto-pellucid"
+          ],
+          "days_ago": 175,
+          "text": "Thanks Yuki, I'll check back after your audit.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "fernhollow-emeka-ndlovu",
+      "subject": "Thank you from Fernhollow Clinics",
+      "messages": [
+        {
+          "from": "emeka-ndlovu-fernhollow",
+          "to": [
+            "me"
+          ],
+          "days_ago": 292,
+          "text": "Noor, Emeka from Fernhollow Clinics (controller). A quick note: month-end close took two days less this time thanks to the payouts export.\n\nEmeka"
+        },
+        {
+          "from": "me",
+          "to": [
+            "emeka-ndlovu-fernhollow"
+          ],
+          "days_ago": 291,
+          "text": "That's great to hear, Emeka. Thanks for telling me.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "fernhollow-adaeze-bose",
+      "subject": "Case study",
+      "messages": [
+        {
+          "from": "adaeze-bose-fernhollow",
+          "to": [
+            "me"
+          ],
+          "days_ago": 289,
+          "text": "Hi Noor, it's Adaeze, controller at Fernhollow Clinics. Our marketing team said you asked about a case study. We're open to it after our audit.\n\nAdaeze"
+        },
+        {
+          "from": "me",
+          "to": [
+            "adaeze-bose-fernhollow"
+          ],
+          "days_ago": 288,
+          "text": "Thanks Adaeze, I'll check back after your audit.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "fernhollow-ayumi-hakimi",
+      "subject": "Thank you from Fernhollow Clinics",
+      "messages": [
+        {
+          "from": "ayumi-hakimi-fernhollow",
+          "to": [
+            "me"
+          ],
+          "days_ago": 65,
+          "text": "Noor, Ayumi from Fernhollow Clinics (VP of finance). A quick note: month-end close took two days less this time thanks to the payouts export.\n\nAyumi"
+        },
+        {
+          "from": "me",
+          "to": [
+            "ayumi-hakimi-fernhollow"
+          ],
+          "days_ago": 64,
+          "text": "That's great to hear, Ayumi. Thanks for telling me.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "fernhollow-magnus-karimi",
+      "subject": "Second approver on invoices",
+      "messages": [
+        {
+          "from": "magnus-karimi-fernhollow",
+          "to": [
+            "me"
+          ],
+          "days_ago": 178,
+          "text": "Hi Noor, Magnus here, VP of finance at Fernhollow Clinics. Our account manager is out; who can help us set up a second approver on large invoices?\n\nMagnus"
+        },
+        {
+          "from": "me",
+          "to": [
+            "magnus-karimi-fernhollow"
+          ],
+          "days_ago": 177,
+          "text": "Hi Magnus, Mateo on our team will reach out today to set it up.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "moravia-selin-pham",
+      "subject": "Onboarding new suppliers",
+      "messages": [
+        {
+          "from": "selin-pham-moravia",
+          "to": [
+            "me"
+          ],
+          "days_ago": 59,
+          "text": "Hi Noor, Selin (accounts payable manager, Moravia Travel). We're adding a batch of new suppliers next month; anything we should do to make onboarding smoother?\n\nSelin"
+        },
+        {
+          "from": "me",
+          "to": [
+            "selin-pham-moravia"
+          ],
+          "days_ago": 58,
+          "text": "Hi Selin, send them the onboarding link in bulk; I'll share a short guide.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "moravia-qian-rossi",
+      "subject": "Paying suppliers in Canadian dollars",
+      "messages": [
+        {
+          "from": "qian-rossi-moravia",
+          "to": [
+            "me"
+          ],
+          "days_ago": 317,
+          "text": "Hi Noor, Qian, finance systems lead at Moravia Travel. Could Ledgerline pay suppliers in Canadian dollars? It would help our team a lot.\n\nQian"
+        },
+        {
+          "from": "me",
+          "to": [
+            "qian-rossi-moravia"
+          ],
+          "days_ago": 316,
+          "text": "Thanks Qian, I've passed it to our product team and will let you know.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "moravia-renata-ramos",
+      "subject": "Second approver on invoices",
+      "messages": [
+        {
+          "from": "renata-ramos-moravia",
+          "to": [
+            "me"
+          ],
+          "days_ago": 157,
+          "text": "Hi Noor, Renata here, VP of finance at Moravia Travel. Our account manager is out; who can help us set up a second approver on large invoices?\n\nRenata"
+        },
+        {
+          "from": "me",
+          "to": [
+            "renata-ramos-moravia"
+          ],
+          "days_ago": 156,
+          "text": "Hi Renata, Mateo on our team will reach out today to set it up.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "moravia-zeynep-zhang",
+      "subject": "Second approver on invoices",
+      "messages": [
+        {
+          "from": "zeynep-zhang-moravia",
+          "to": [
+            "me"
+          ],
+          "days_ago": 167,
+          "text": "Hi Noor, Zeynep here, finance systems lead at Moravia Travel. Our account manager is out; who can help us set up a second approver on large invoices?\n\nZeynep"
+        },
+        {
+          "from": "me",
+          "to": [
+            "zeynep-zhang-moravia"
+          ],
+          "days_ago": 166,
+          "text": "Hi Zeynep, Mateo on our team will reach out today to set it up.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "copperline-mehmet-nakashima",
+      "subject": "Second approver on invoices",
+      "messages": [
+        {
+          "from": "mehmet-nakashima-copperline",
+          "to": [
+            "me"
+          ],
+          "days_ago": 142,
+          "text": "Hi Noor, Mehmet here, controller at Copperline Marketplace. Our account manager is out; who can help us set up a second approver on large invoices?\n\nMehmet"
+        },
+        {
+          "from": "me",
+          "to": [
+            "mehmet-nakashima-copperline"
+          ],
+          "days_ago": 141,
+          "text": "Hi Mehmet, Mateo on our team will reach out today to set it up.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "copperline-wei-goldberg",
+      "subject": "Case study",
+      "messages": [
+        {
+          "from": "wei-goldberg-copperline",
+          "to": [
+            "me"
+          ],
+          "days_ago": 292,
+          "text": "Hi Noor, it's Wei, treasury analyst at Copperline Marketplace. Our marketing team said you asked about a case study. We're open to it after our audit.\n\nWei"
+        },
+        {
+          "from": "me",
+          "to": [
+            "wei-goldberg-copperline"
+          ],
+          "days_ago": 291,
+          "text": "Thanks Wei, I'll check back after your audit.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "copperline-javier-lindqvist",
+      "subject": "Onboarding new suppliers",
+      "messages": [
+        {
+          "from": "javier-lindqvist-copperline",
+          "to": [
+            "me"
+          ],
+          "days_ago": 314,
+          "text": "Hi Noor, Javier (VP of finance, Copperline Marketplace). We're adding a batch of new suppliers next month; anything we should do to make onboarding smoother?\n\nJavier"
+        },
+        {
+          "from": "me",
+          "to": [
+            "javier-lindqvist-copperline"
+          ],
+          "days_ago": 313,
+          "text": "Hi Javier, send them the onboarding link in bulk; I'll share a short guide.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "copperline-yaw-tran",
+      "subject": "Renewal form",
+      "messages": [
+        {
+          "from": "yaw-tran-copperline",
+          "to": [
+            "me"
+          ],
+          "days_ago": 173,
+          "text": "Noor, Yaw from Copperline Marketplace. I'm the accounts payable manager; our renewal form is with our signatory, expect it back soon.\n\nYaw"
+        },
+        {
+          "from": "me",
+          "to": [
+            "yaw-tran-copperline"
+          ],
+          "days_ago": 172,
+          "text": "Thanks Yaw, appreciated.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "copperline-adaeze-esposito",
+      "subject": "Paying suppliers in Canadian dollars",
+      "messages": [
+        {
+          "from": "adaeze-esposito-copperline",
+          "to": [
+            "me"
+          ],
+          "days_ago": 178,
+          "text": "Hi Noor, Adaeze, controller at Copperline Marketplace. Could Ledgerline pay suppliers in Canadian dollars? It would help our team a lot.\n\nAdaeze"
+        },
+        {
+          "from": "me",
+          "to": [
+            "adaeze-esposito-copperline"
+          ],
+          "days_ago": 177,
+          "text": "Thanks Adaeze, I've passed it to our product team and will let you know.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "saltmarsh-joana-santos",
+      "subject": "Onboarding new suppliers",
+      "messages": [
+        {
+          "from": "joana-santos-saltmarsh",
+          "to": [
+            "me"
+          ],
+          "days_ago": 145,
+          "text": "Hi Noor, Joana (accounts payable manager, Saltmarsh Staffing). We're adding a batch of new suppliers next month; anything we should do to make onboarding smoother?\n\nJoana"
+        },
+        {
+          "from": "me",
+          "to": [
+            "joana-santos-saltmarsh"
+          ],
+          "days_ago": 144,
+          "text": "Hi Joana, send them the onboarding link in bulk; I'll share a short guide.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "saltmarsh-bilal-jovanovic",
+      "subject": "Case study",
+      "messages": [
+        {
+          "from": "bilal-jovanovic-saltmarsh",
+          "to": [
+            "me"
+          ],
+          "days_ago": 217,
+          "text": "Hi Noor, it's Bilal, VP of finance at Saltmarsh Staffing. Our marketing team said you asked about a case study. We're open to it after our audit.\n\nBilal"
+        },
+        {
+          "from": "me",
+          "to": [
+            "bilal-jovanovic-saltmarsh"
+          ],
+          "days_ago": 216,
+          "text": "Thanks Bilal, I'll check back after your audit.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "saltmarsh-darius-avila",
+      "subject": "Onboarding new suppliers",
+      "messages": [
+        {
+          "from": "darius-avila-saltmarsh",
+          "to": [
+            "me"
+          ],
+          "days_ago": 14,
+          "text": "Hi Noor, Darius (payments operations lead, Saltmarsh Staffing). We're adding a batch of new suppliers next month; anything we should do to make onboarding smoother?\n\nDarius"
+        },
+        {
+          "from": "me",
+          "to": [
+            "darius-avila-saltmarsh"
+          ],
+          "days_ago": 13,
+          "text": "Hi Darius, send them the onboarding link in bulk; I'll share a short guide.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "saltmarsh-joana-ikeda",
+      "subject": "Second approver on invoices",
+      "messages": [
+        {
+          "from": "joana-ikeda-saltmarsh",
+          "to": [
+            "me"
+          ],
+          "days_ago": 143,
+          "text": "Hi Noor, Joana here, controller at Saltmarsh Staffing. Our account manager is out; who can help us set up a second approver on large invoices?\n\nJoana"
+        },
+        {
+          "from": "me",
+          "to": [
+            "joana-ikeda-saltmarsh"
+          ],
+          "days_ago": 142,
+          "text": "Hi Joana, Mateo on our team will reach out today to set it up.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "saltmarsh-siddharth-rasmussen",
+      "subject": "Case study",
+      "messages": [
+        {
+          "from": "siddharth-rasmussen-saltmarsh",
+          "to": [
+            "me"
+          ],
+          "days_ago": 289,
+          "text": "Hi Noor, it's Siddharth, assistant controller at Saltmarsh Staffing. Our marketing team said you asked about a case study. We're open to it after our audit.\n\nSiddharth"
+        },
+        {
+          "from": "me",
+          "to": [
+            "siddharth-rasmussen-saltmarsh"
+          ],
+          "days_ago": 288,
+          "text": "Thanks Siddharth, I'll check back after your audit.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "ashgrove-kai-ueda",
+      "subject": "Onboarding new suppliers",
+      "messages": [
+        {
+          "from": "kai-ueda-ashgrove",
+          "to": [
+            "me"
+          ],
+          "days_ago": 159,
+          "text": "Hi Noor, Kai (VP of finance, Ashgrove Construction). We're adding a batch of new suppliers next month; anything we should do to make onboarding smoother?\n\nKai"
+        },
+        {
+          "from": "me",
+          "to": [
+            "kai-ueda-ashgrove"
+          ],
+          "days_ago": 158,
+          "text": "Hi Kai, send them the onboarding link in bulk; I'll share a short guide.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "ashgrove-omar-horvath",
+      "subject": "Paying suppliers in Canadian dollars",
+      "messages": [
+        {
+          "from": "omar-horvath-ashgrove",
+          "to": [
+            "me"
+          ],
+          "days_ago": 27,
+          "text": "Hi Noor, Omar, controller at Ashgrove Construction. Could Ledgerline pay suppliers in Canadian dollars? It would help our team a lot.\n\nOmar"
+        },
+        {
+          "from": "me",
+          "to": [
+            "omar-horvath-ashgrove"
+          ],
+          "days_ago": 26,
+          "text": "Thanks Omar, I've passed it to our product team and will let you know.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "ashgrove-keanu-jensen",
+      "subject": "Onboarding new suppliers",
+      "messages": [
+        {
+          "from": "keanu-jensen-ashgrove",
+          "to": [
+            "me"
+          ],
+          "days_ago": 88,
+          "text": "Hi Noor, Keanu (finance systems lead, Ashgrove Construction). We're adding a batch of new suppliers next month; anything we should do to make onboarding smoother?\n\nKeanu"
+        },
+        {
+          "from": "me",
+          "to": [
+            "keanu-jensen-ashgrove"
+          ],
+          "days_ago": 87,
+          "text": "Hi Keanu, send them the onboarding link in bulk; I'll share a short guide.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "ashgrove-santiago-lam",
+      "subject": "Paying suppliers in Canadian dollars",
+      "messages": [
+        {
+          "from": "santiago-lam-ashgrove",
+          "to": [
+            "me"
+          ],
+          "days_ago": 280,
+          "text": "Hi Noor, Santiago, controller at Ashgrove Construction. Could Ledgerline pay suppliers in Canadian dollars? It would help our team a lot.\n\nSantiago"
+        },
+        {
+          "from": "me",
+          "to": [
+            "santiago-lam-ashgrove"
+          ],
+          "days_ago": 279,
+          "text": "Thanks Santiago, I've passed it to our product team and will let you know.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "ashgrove-darius-castellanos",
+      "subject": "Thank you from Ashgrove Construction",
+      "messages": [
+        {
+          "from": "darius-castellanos-ashgrove",
+          "to": [
+            "me"
+          ],
+          "days_ago": 239,
+          "text": "Noor, Darius from Ashgrove Construction (payments operations lead). A quick note: month-end close took two days less this time thanks to the payouts export.\n\nDarius"
+        },
+        {
+          "from": "me",
+          "to": [
+            "darius-castellanos-ashgrove"
+          ],
+          "days_ago": 238,
+          "text": "That's great to hear, Darius. Thanks for telling me.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "lumenfield-mira-rios",
+      "subject": "Thank you from Lumenfield Energy",
+      "messages": [
+        {
+          "from": "mira-rios-lumenfield",
+          "to": [
+            "me"
+          ],
+          "days_ago": 225,
+          "text": "Noor, Mira from Lumenfield Energy (assistant controller). A quick note: month-end close took two days less this time thanks to the payouts export.\n\nMira"
+        },
+        {
+          "from": "me",
+          "to": [
+            "mira-rios-lumenfield"
+          ],
+          "days_ago": 224,
+          "text": "That's great to hear, Mira. Thanks for telling me.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "lumenfield-dalia-mahlangu",
+      "subject": "Case study",
+      "messages": [
+        {
+          "from": "dalia-mahlangu-lumenfield",
+          "to": [
+            "me"
+          ],
+          "days_ago": 85,
+          "text": "Hi Noor, it's Dalia, controller at Lumenfield Energy. Our marketing team said you asked about a case study. We're open to it after our audit.\n\nDalia"
+        },
+        {
+          "from": "me",
+          "to": [
+            "dalia-mahlangu-lumenfield"
+          ],
+          "days_ago": 84,
+          "text": "Thanks Dalia, I'll check back after your audit.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "lumenfield-alina-kozak",
+      "subject": "Case study",
+      "messages": [
+        {
+          "from": "alina-kozak-lumenfield",
+          "to": [
+            "me"
+          ],
+          "days_ago": 129,
+          "text": "Hi Noor, it's Alina, finance systems lead at Lumenfield Energy. Our marketing team said you asked about a case study. We're open to it after our audit.\n\nAlina"
+        },
+        {
+          "from": "me",
+          "to": [
+            "alina-kozak-lumenfield"
+          ],
+          "days_ago": 128,
+          "text": "Thanks Alina, I'll check back after your audit.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "lumenfield-nikhil-haugland",
+      "subject": "Case study",
+      "messages": [
+        {
+          "from": "nikhil-haugland-lumenfield",
+          "to": [
+            "me"
+          ],
+          "days_ago": 64,
+          "text": "Hi Noor, it's Nikhil, payments operations lead at Lumenfield Energy. Our marketing team said you asked about a case study. We're open to it after our audit.\n\nNikhil"
+        },
+        {
+          "from": "me",
+          "to": [
+            "nikhil-haugland-lumenfield"
+          ],
+          "days_ago": 63,
+          "text": "Thanks Nikhil, I'll check back after your audit.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "lumenfield-diego-hoang",
+      "subject": "Case study",
+      "messages": [
+        {
+          "from": "diego-hoang-lumenfield",
+          "to": [
+            "me"
+          ],
+          "days_ago": 248,
+          "text": "Hi Noor, it's Diego, VP of finance at Lumenfield Energy. Our marketing team said you asked about a case study. We're open to it after our audit.\n\nDiego"
+        },
+        {
+          "from": "me",
+          "to": [
+            "diego-hoang-lumenfield"
+          ],
+          "days_ago": 247,
+          "text": "Thanks Diego, I'll check back after your audit.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "quarrystone-kamala-wu",
+      "subject": "Paying suppliers in Canadian dollars",
+      "messages": [
+        {
+          "from": "kamala-wu-quarrystone",
+          "to": [
+            "me"
+          ],
+          "days_ago": 20,
+          "text": "Hi Noor, Kamala, finance systems lead at Quarrystone Foods. Could Ledgerline pay suppliers in Canadian dollars? It would help our team a lot.\n\nKamala"
+        },
+        {
+          "from": "me",
+          "to": [
+            "kamala-wu-quarrystone"
+          ],
+          "days_ago": 19,
+          "text": "Thanks Kamala, I've passed it to our product team and will let you know.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "quarrystone-adaeze-wagner",
+      "subject": "Case study",
+      "messages": [
+        {
+          "from": "adaeze-wagner-quarrystone",
+          "to": [
+            "me"
+          ],
+          "days_ago": 135,
+          "text": "Hi Noor, it's Adaeze, finance systems lead at Quarrystone Foods. Our marketing team said you asked about a case study. We're open to it after our audit.\n\nAdaeze"
+        },
+        {
+          "from": "me",
+          "to": [
+            "adaeze-wagner-quarrystone"
+          ],
+          "days_ago": 134,
+          "text": "Thanks Adaeze, I'll check back after your audit.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "quarrystone-kai-olsen",
+      "subject": "Case study",
+      "messages": [
+        {
+          "from": "kai-olsen-quarrystone",
+          "to": [
+            "me"
+          ],
+          "days_ago": 171,
+          "text": "Hi Noor, it's Kai, assistant controller at Quarrystone Foods. Our marketing team said you asked about a case study. We're open to it after our audit.\n\nKai"
+        },
+        {
+          "from": "me",
+          "to": [
+            "kai-olsen-quarrystone"
+          ],
+          "days_ago": 170,
+          "text": "Thanks Kai, I'll check back after your audit.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "quarrystone-carmen-moreira",
+      "subject": "Second approver on invoices",
+      "messages": [
+        {
+          "from": "carmen-moreira-quarrystone",
+          "to": [
+            "me"
+          ],
+          "days_ago": 201,
+          "text": "Hi Noor, Carmen here, controller at Quarrystone Foods. Our account manager is out; who can help us set up a second approver on large invoices?\n\nCarmen"
+        },
+        {
+          "from": "me",
+          "to": [
+            "carmen-moreira-quarrystone"
+          ],
+          "days_ago": 200,
+          "text": "Hi Carmen, Mateo on our team will reach out today to set it up.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "quarrystone-matias-nair",
+      "subject": "Onboarding new suppliers",
+      "messages": [
+        {
+          "from": "matias-nair-quarrystone",
+          "to": [
+            "me"
+          ],
+          "days_ago": 25,
+          "text": "Hi Noor, Matías (payments operations lead, Quarrystone Foods). We're adding a batch of new suppliers next month; anything we should do to make onboarding smoother?\n\nMatías"
+        },
+        {
+          "from": "me",
+          "to": [
+            "matias-nair-quarrystone"
+          ],
+          "days_ago": 24,
+          "text": "Hi Matías, send them the onboarding link in bulk; I'll share a short guide.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "quarrystone-andrei-bergstrom",
+      "subject": "Case study",
+      "messages": [
+        {
+          "from": "andrei-bergstrom-quarrystone",
+          "to": [
+            "me"
+          ],
+          "days_ago": 11,
+          "text": "Hi Noor, it's Andrei, finance systems lead at Quarrystone Foods. Our marketing team said you asked about a case study. We're open to it after our audit.\n\nAndrei"
+        },
+        {
+          "from": "me",
+          "to": [
+            "andrei-bergstrom-quarrystone"
+          ],
+          "days_ago": 10,
+          "text": "Thanks Andrei, I'll check back after your audit.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "pinecrest-marta-amini",
+      "subject": "Second approver on invoices",
+      "messages": [
+        {
+          "from": "marta-amini-pinecrest",
+          "to": [
+            "me"
+          ],
+          "days_ago": 150,
+          "text": "Hi Noor, Marta here, payments operations lead at Pinecrest Logistics. Our account manager is out; who can help us set up a second approver on large invoices?\n\nMarta"
+        },
+        {
+          "from": "me",
+          "to": [
+            "marta-amini-pinecrest"
+          ],
+          "days_ago": 149,
+          "text": "Hi Marta, Mateo on our team will reach out today to set it up.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "pinecrest-malik-yilmaz",
+      "subject": "Second approver on invoices",
+      "messages": [
+        {
+          "from": "malik-yilmaz-pinecrest",
+          "to": [
+            "me"
+          ],
+          "days_ago": 268,
+          "text": "Hi Noor, Malik here, assistant controller at Pinecrest Logistics. Our account manager is out; who can help us set up a second approver on large invoices?\n\nMalik"
+        },
+        {
+          "from": "me",
+          "to": [
+            "malik-yilmaz-pinecrest"
+          ],
+          "days_ago": 267,
+          "text": "Hi Malik, Mateo on our team will reach out today to set it up.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "pinecrest-renata-kaur",
+      "subject": "Onboarding new suppliers",
+      "messages": [
+        {
+          "from": "renata-kaur-pinecrest",
+          "to": [
+            "me"
+          ],
+          "days_ago": 58,
+          "text": "Hi Noor, Renata (finance systems lead, Pinecrest Logistics). We're adding a batch of new suppliers next month; anything we should do to make onboarding smoother?\n\nRenata"
+        },
+        {
+          "from": "me",
+          "to": [
+            "renata-kaur-pinecrest"
+          ],
+          "days_ago": 57,
+          "text": "Hi Renata, send them the onboarding link in bulk; I'll share a short guide.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "pinecrest-renata-takahashi",
+      "subject": "Paying suppliers in Canadian dollars",
+      "messages": [
+        {
+          "from": "renata-takahashi-pinecrest",
+          "to": [
+            "me"
+          ],
+          "days_ago": 68,
+          "text": "Hi Noor, Renata, treasury analyst at Pinecrest Logistics. Could Ledgerline pay suppliers in Canadian dollars? It would help our team a lot.\n\nRenata"
+        },
+        {
+          "from": "me",
+          "to": [
+            "renata-takahashi-pinecrest"
+          ],
+          "days_ago": 67,
+          "text": "Thanks Renata, I've passed it to our product team and will let you know.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "pinecrest-anais-akhtar",
+      "subject": "Second approver on invoices",
+      "messages": [
+        {
+          "from": "anais-akhtar-pinecrest",
+          "to": [
+            "me"
+          ],
+          "days_ago": 271,
+          "text": "Hi Noor, Anaïs here, controller at Pinecrest Logistics. Our account manager is out; who can help us set up a second approver on large invoices?\n\nAnaïs"
+        },
+        {
+          "from": "me",
+          "to": [
+            "anais-akhtar-pinecrest"
+          ],
+          "days_ago": 270,
+          "text": "Hi Anaïs, Mateo on our team will reach out today to set it up.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "vireo-anjali-jankowski",
+      "subject": "Second approver on invoices",
+      "messages": [
+        {
+          "from": "anjali-jankowski-vireo",
+          "to": [
+            "me"
+          ],
+          "days_ago": 191,
+          "text": "Hi Noor, Anjali here, treasury analyst at Vireo Health. Our account manager is out; who can help us set up a second approver on large invoices?\n\nAnjali"
+        },
+        {
+          "from": "me",
+          "to": [
+            "anjali-jankowski-vireo"
+          ],
+          "days_ago": 190,
+          "text": "Hi Anjali, Mateo on our team will reach out today to set it up.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "vireo-rin-salazar",
+      "subject": "Onboarding new suppliers",
+      "messages": [
+        {
+          "from": "rin-salazar-vireo",
+          "to": [
+            "me"
+          ],
+          "days_ago": 92,
+          "text": "Hi Noor, Rin (assistant controller, Vireo Health). We're adding a batch of new suppliers next month; anything we should do to make onboarding smoother?\n\nRin"
+        },
+        {
+          "from": "me",
+          "to": [
+            "rin-salazar-vireo"
+          ],
+          "days_ago": 91,
+          "text": "Hi Rin, send them the onboarding link in bulk; I'll share a short guide.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "vireo-chidi-choi",
+      "subject": "Thank you from Vireo Health",
+      "messages": [
+        {
+          "from": "chidi-choi-vireo",
+          "to": [
+            "me"
+          ],
+          "days_ago": 28,
+          "text": "Noor, Chidi from Vireo Health (treasury analyst). A quick note: month-end close took two days less this time thanks to the payouts export.\n\nChidi"
+        },
+        {
+          "from": "me",
+          "to": [
+            "chidi-choi-vireo"
+          ],
+          "days_ago": 27,
+          "text": "That's great to hear, Chidi. Thanks for telling me.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "vireo-santiago-hartmann",
+      "subject": "Onboarding new suppliers",
+      "messages": [
+        {
+          "from": "santiago-hartmann-vireo",
+          "to": [
+            "me"
+          ],
+          "days_ago": 145,
+          "text": "Hi Noor, Santiago (assistant controller, Vireo Health). We're adding a batch of new suppliers next month; anything we should do to make onboarding smoother?\n\nSantiago"
+        },
+        {
+          "from": "me",
+          "to": [
+            "santiago-hartmann-vireo"
+          ],
+          "days_ago": 144,
+          "text": "Hi Santiago, send them the onboarding link in bulk; I'll share a short guide.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "vireo-sooah-dimitrov",
+      "subject": "Onboarding new suppliers",
+      "messages": [
+        {
+          "from": "sooah-dimitrov-vireo",
+          "to": [
+            "me"
+          ],
+          "days_ago": 146,
+          "text": "Hi Noor, Soo-ah (payments operations lead, Vireo Health). We're adding a batch of new suppliers next month; anything we should do to make onboarding smoother?\n\nSoo-ah"
+        },
+        {
+          "from": "me",
+          "to": [
+            "sooah-dimitrov-vireo"
+          ],
+          "days_ago": 145,
+          "text": "Hi Soo-ah, send them the onboarding link in bulk; I'll share a short guide.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "kelso-chidi-torres",
+      "subject": "Renewal form",
+      "messages": [
+        {
+          "from": "chidi-torres-kelso",
+          "to": [
+            "me"
+          ],
+          "days_ago": 26,
+          "text": "Noor, Chidi from Kelso Marine. I'm the controller; our renewal form is with our signatory, expect it back soon.\n\nChidi"
+        },
+        {
+          "from": "me",
+          "to": [
+            "chidi-torres-kelso"
+          ],
+          "days_ago": 25,
+          "text": "Thanks Chidi, appreciated.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "kelso-alejandro-guerrero",
+      "subject": "Case study",
+      "messages": [
+        {
+          "from": "alejandro-guerrero-kelso",
+          "to": [
+            "me"
+          ],
+          "days_ago": 198,
+          "text": "Hi Noor, it's Alejandro, treasury analyst at Kelso Marine. Our marketing team said you asked about a case study. We're open to it after our audit.\n\nAlejandro"
+        },
+        {
+          "from": "me",
+          "to": [
+            "alejandro-guerrero-kelso"
+          ],
+          "days_ago": 197,
+          "text": "Thanks Alejandro, I'll check back after your audit.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "kelso-olumide-ibrahim",
+      "subject": "Paying suppliers in Canadian dollars",
+      "messages": [
+        {
+          "from": "olumide-ibrahim-kelso",
+          "to": [
+            "me"
+          ],
+          "days_ago": 319,
+          "text": "Hi Noor, Olumide, VP of finance at Kelso Marine. Could Ledgerline pay suppliers in Canadian dollars? It would help our team a lot.\n\nOlumide"
+        },
+        {
+          "from": "me",
+          "to": [
+            "olumide-ibrahim-kelso"
+          ],
+          "days_ago": 318,
+          "text": "Thanks Olumide, I've passed it to our product team and will let you know.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "kelso-wei-cerny",
+      "subject": "Onboarding new suppliers",
+      "messages": [
+        {
+          "from": "wei-cerny-kelso",
+          "to": [
+            "me"
+          ],
+          "days_ago": 153,
+          "text": "Hi Noor, Wei (assistant controller, Kelso Marine). We're adding a batch of new suppliers next month; anything we should do to make onboarding smoother?\n\nWei"
+        },
+        {
+          "from": "me",
+          "to": [
+            "wei-cerny-kelso"
+          ],
+          "days_ago": 152,
+          "text": "Hi Wei, send them the onboarding link in bulk; I'll share a short guide.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "thistle-camila-petrov",
+      "subject": "Trial account",
+      "messages": [
+        {
+          "from": "camila-petrov-thistle",
+          "to": [
+            "me"
+          ],
+          "days_ago": 40,
+          "text": "Noor, Camila from Thistle & Rowe (finance manager). Can we get a trial account for our AP team?\n\nCamila"
+        },
+        {
+          "from": "me",
+          "to": [
+            "camila-petrov-thistle"
+          ],
+          "days_ago": 39,
+          "text": "Hi Camila, done. You'll get the invite today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "thistle-rashid-ivanova",
+      "subject": "Ledgerline for Thistle & Rowe",
+      "messages": [
+        {
+          "from": "rashid-ivanova-thistle",
+          "to": [
+            "me"
+          ],
+          "days_ago": 29,
+          "text": "Hi Noor, I'm Rashid, finance manager at Thistle & Rowe. We're looking at ways to stop paying suppliers by check. Could you share how Ledgerline works?\n\nRashid"
+        },
+        {
+          "from": "me",
+          "to": [
+            "rashid-ivanova-thistle"
+          ],
+          "days_ago": 28,
+          "text": "Hi Rashid, thanks for reaching out. I'll send an overview and a few times to talk.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "thistle-wanjiru-kumar",
+      "subject": "Ledgerline for Thistle & Rowe",
+      "messages": [
+        {
+          "from": "wanjiru-kumar-thistle",
+          "to": [
+            "me"
+          ],
+          "days_ago": 44,
+          "text": "Hi Noor, I'm Wanjiru, finance manager at Thistle & Rowe. We're looking at ways to stop paying suppliers by check. Could you share how Ledgerline works?\n\nWanjiru"
+        },
+        {
+          "from": "me",
+          "to": [
+            "wanjiru-kumar-thistle"
+          ],
+          "days_ago": 43,
+          "text": "Hi Wanjiru, thanks for reaching out. I'll send an overview and a few times to talk.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "thistle-olumide-grant",
+      "subject": "Ledgerline for Thistle & Rowe",
+      "messages": [
+        {
+          "from": "olumide-grant-thistle",
+          "to": [
+            "me"
+          ],
+          "days_ago": 140,
+          "text": "Hi Noor, I'm Olumide, head of finance at Thistle & Rowe. We're looking at ways to stop paying suppliers by check. Could you share how Ledgerline works?\n\nOlumide"
+        },
+        {
+          "from": "me",
+          "to": [
+            "olumide-grant-thistle"
+          ],
+          "days_ago": 139,
+          "text": "Hi Olumide, thanks for reaching out. I'll send an overview and a few times to talk.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "nimbra-karim-osei",
+      "subject": "Your talk at the finance meetup",
+      "messages": [
+        {
+          "from": "karim-osei-nimbra",
+          "to": [
+            "me"
+          ],
+          "days_ago": 275,
+          "text": "Hi Noor, Karim (head of finance at Nimbra Logistics). Enjoyed your talk on supplier payments at the meetup.\n\nKarim"
+        },
+        {
+          "from": "me",
+          "to": [
+            "karim-osei-nimbra"
+          ],
+          "days_ago": 274,
+          "text": "Thanks Karim! Happy to chat any time.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "nimbra-marta-ghosh",
+      "subject": "Trial account",
+      "messages": [
+        {
+          "from": "marta-ghosh-nimbra",
+          "to": [
+            "me"
+          ],
+          "days_ago": 149,
+          "text": "Noor, Marta from Nimbra Logistics (CFO). Can we get a trial account for our AP team?\n\nMarta"
+        },
+        {
+          "from": "me",
+          "to": [
+            "marta-ghosh-nimbra"
+          ],
+          "days_ago": 148,
+          "text": "Hi Marta, done. You'll get the invite today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "nimbra-sana-gonzaga",
+      "subject": "How you charge",
+      "messages": [
+        {
+          "from": "sana-gonzaga-nimbra",
+          "to": [
+            "me"
+          ],
+          "days_ago": 238,
+          "text": "Hi Noor, Sana from Nimbra Logistics. I'm the director of finance; do you charge per payment or per seat?\n\nSana"
+        },
+        {
+          "from": "me",
+          "to": [
+            "sana-gonzaga-nimbra"
+          ],
+          "days_ago": 237,
+          "text": "Hi Sana, per payment, with no seat fees. I'll send our pricing sheet.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "aldergrove-divya-reyes",
+      "subject": "Security questionnaire",
+      "messages": [
+        {
+          "from": "divya-reyes-aldergrove",
+          "to": [
+            "me"
+          ],
+          "days_ago": 11,
+          "text": "Hi Noor, Divya, CFO at Aldergrove Insurance. Our IT team needs your security questionnaire answered before a trial.\n\nDivya"
+        },
+        {
+          "from": "me",
+          "to": [
+            "divya-reyes-aldergrove"
+          ],
+          "days_ago": 10,
+          "text": "Thanks Divya, I'll have it back to you within a week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "aldergrove-nilufar-saito",
+      "subject": "Trial account",
+      "messages": [
+        {
+          "from": "nilufar-saito-aldergrove",
+          "to": [
+            "me"
+          ],
+          "days_ago": 270,
+          "text": "Noor, Nilufar from Aldergrove Insurance (CFO). Can we get a trial account for our AP team?\n\nNilufar"
+        },
+        {
+          "from": "me",
+          "to": [
+            "nilufar-saito-aldergrove"
+          ],
+          "days_ago": 269,
+          "text": "Hi Nilufar, done. You'll get the invite today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "aldergrove-aiko-sokolova",
+      "subject": "Security questionnaire",
+      "messages": [
+        {
+          "from": "aiko-sokolova-aldergrove",
+          "to": [
+            "me"
+          ],
+          "days_ago": 69,
+          "text": "Hi Noor, Aiko, CFO at Aldergrove Insurance. Our IT team needs your security questionnaire answered before a trial.\n\nAiko"
+        },
+        {
+          "from": "me",
+          "to": [
+            "aiko-sokolova-aldergrove"
+          ],
+          "days_ago": 68,
+          "text": "Thanks Aiko, I'll have it back to you within a week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "aldergrove-andrei-kowalczyk",
+      "subject": "Trial account",
+      "messages": [
+        {
+          "from": "andrei-kowalczyk-aldergrove",
+          "to": [
+            "me"
+          ],
+          "days_ago": 128,
+          "text": "Noor, Andrei from Aldergrove Insurance (finance manager). Can we get a trial account for our AP team?\n\nAndrei"
+        },
+        {
+          "from": "me",
+          "to": [
+            "andrei-kowalczyk-aldergrove"
+          ],
+          "days_ago": 127,
+          "text": "Hi Andrei, done. You'll get the invite today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "granitepeak-shreya-eklund",
+      "subject": "Trial account",
+      "messages": [
+        {
+          "from": "shreya-eklund-granitepeak",
+          "to": [
+            "me"
+          ],
+          "days_ago": 207,
+          "text": "Noor, Shreya from Granite Peak Hotels (AP lead). Can we get a trial account for our AP team?\n\nShreya"
+        },
+        {
+          "from": "me",
+          "to": [
+            "shreya-eklund-granitepeak"
+          ],
+          "days_ago": 206,
+          "text": "Hi Shreya, done. You'll get the invite today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "granitepeak-valentina-mendes",
+      "subject": "Trial account",
+      "messages": [
+        {
+          "from": "valentina-mendes-granitepeak",
+          "to": [
+            "me"
+          ],
+          "days_ago": 328,
+          "text": "Noor, Valentina from Granite Peak Hotels (head of finance). Can we get a trial account for our AP team?\n\nValentina"
+        },
+        {
+          "from": "me",
+          "to": [
+            "valentina-mendes-granitepeak"
+          ],
+          "days_ago": 327,
+          "text": "Hi Valentina, done. You'll get the invite today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "granitepeak-felipe-ozturk",
+      "subject": "Security questionnaire",
+      "messages": [
+        {
+          "from": "felipe-ozturk-granitepeak",
+          "to": [
+            "me"
+          ],
+          "days_ago": 32,
+          "text": "Hi Noor, Felipe, AP lead at Granite Peak Hotels. Our IT team needs your security questionnaire answered before a trial.\n\nFelipe"
+        },
+        {
+          "from": "me",
+          "to": [
+            "felipe-ozturk-granitepeak"
+          ],
+          "days_ago": 31,
+          "text": "Thanks Felipe, I'll have it back to you within a week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "granitepeak-ricardo-castro",
+      "subject": "After the demo",
+      "messages": [
+        {
+          "from": "ricardo-castro-granitepeak",
+          "to": [
+            "me"
+          ],
+          "days_ago": 105,
+          "text": "Noor, Ricardo here (VP of operations, Granite Peak Hotels). Thanks for the demo. We're not ready to move this quarter, but keep us in mind.\n\nRicardo"
+        },
+        {
+          "from": "me",
+          "to": [
+            "ricardo-castro-granitepeak"
+          ],
+          "days_ago": 104,
+          "text": "Understood, Ricardo. I'll check in later in the year.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "granitepeak-jin-sandoval",
+      "subject": "Security questionnaire",
+      "messages": [
+        {
+          "from": "jin-sandoval-granitepeak",
+          "to": [
+            "me"
+          ],
+          "days_ago": 144,
+          "text": "Hi Noor, Jin, AP lead at Granite Peak Hotels. Our IT team needs your security questionnaire answered before a trial.\n\nJin"
+        },
+        {
+          "from": "me",
+          "to": [
+            "jin-sandoval-granitepeak"
+          ],
+          "days_ago": 143,
+          "text": "Thanks Jin, I'll have it back to you within a week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "sundial-rashid-hossain",
+      "subject": "Your talk at the finance meetup",
+      "messages": [
+        {
+          "from": "rashid-hossain-sundial",
+          "to": [
+            "me"
+          ],
+          "days_ago": 317,
+          "text": "Hi Noor, Rashid (AP lead at Sundial Media). Enjoyed your talk on supplier payments at the meetup.\n\nRashid"
+        },
+        {
+          "from": "me",
+          "to": [
+            "rashid-hossain-sundial"
+          ],
+          "days_ago": 316,
+          "text": "Thanks Rashid! Happy to chat any time.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "sundial-bilal-navarro",
+      "subject": "Ledgerline for Sundial Media",
+      "messages": [
+        {
+          "from": "bilal-navarro-sundial",
+          "to": [
+            "me"
+          ],
+          "days_ago": 295,
+          "text": "Hi Noor, I'm Bilal, director of finance at Sundial Media. We're looking at ways to stop paying suppliers by check. Could you share how Ledgerline works?\n\nBilal"
+        },
+        {
+          "from": "me",
+          "to": [
+            "bilal-navarro-sundial"
+          ],
+          "days_ago": 294,
+          "text": "Hi Bilal, thanks for reaching out. I'll send an overview and a few times to talk.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "sundial-yaw-jaber",
+      "subject": "Security questionnaire",
+      "messages": [
+        {
+          "from": "yaw-jaber-sundial",
+          "to": [
+            "me"
+          ],
+          "days_ago": 199,
+          "text": "Hi Noor, Yaw, director of finance at Sundial Media. Our IT team needs your security questionnaire answered before a trial.\n\nYaw"
+        },
+        {
+          "from": "me",
+          "to": [
+            "yaw-jaber-sundial"
+          ],
+          "days_ago": 198,
+          "text": "Thanks Yaw, I'll have it back to you within a week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "sundial-malik-chaudhry",
+      "subject": "Ledgerline for Sundial Media",
+      "messages": [
+        {
+          "from": "malik-chaudhry-sundial",
+          "to": [
+            "me"
+          ],
+          "days_ago": 164,
+          "text": "Hi Noor, I'm Malik, CFO at Sundial Media. We're looking at ways to stop paying suppliers by check. Could you share how Ledgerline works?\n\nMalik"
+        },
+        {
+          "from": "me",
+          "to": [
+            "malik-chaudhry-sundial"
+          ],
+          "days_ago": 163,
+          "text": "Hi Malik, thanks for reaching out. I'll send an overview and a few times to talk.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "sundial-marta-farouk",
+      "subject": "Trial account",
+      "messages": [
+        {
+          "from": "marta-farouk-sundial",
+          "to": [
+            "me"
+          ],
+          "days_ago": 181,
+          "text": "Noor, Marta from Sundial Media (finance manager). Can we get a trial account for our AP team?\n\nMarta"
+        },
+        {
+          "from": "me",
+          "to": [
+            "marta-farouk-sundial"
+          ],
+          "days_ago": 180,
+          "text": "Hi Marta, done. You'll get the invite today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "wrenfield-ines-feldman",
+      "subject": "After the demo",
+      "messages": [
+        {
+          "from": "ines-feldman-wrenfield",
+          "to": [
+            "me"
+          ],
+          "days_ago": 286,
+          "text": "Noor, Inés here (AP lead, Wrenfield University). Thanks for the demo. We're not ready to move this quarter, but keep us in mind.\n\nInés"
+        },
+        {
+          "from": "me",
+          "to": [
+            "ines-feldman-wrenfield"
+          ],
+          "days_ago": 285,
+          "text": "Understood, Inés. I'll check in later in the year.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "wrenfield-lena-cabrera",
+      "subject": "Security questionnaire",
+      "messages": [
+        {
+          "from": "lena-cabrera-wrenfield",
+          "to": [
+            "me"
+          ],
+          "days_ago": 298,
+          "text": "Hi Noor, Lena, VP of operations at Wrenfield University. Our IT team needs your security questionnaire answered before a trial.\n\nLena"
+        },
+        {
+          "from": "me",
+          "to": [
+            "lena-cabrera-wrenfield"
+          ],
+          "days_ago": 297,
+          "text": "Thanks Lena, I'll have it back to you within a week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "wrenfield-ayumi-ishikawa",
+      "subject": "Trial account",
+      "messages": [
+        {
+          "from": "ayumi-ishikawa-wrenfield",
+          "to": [
+            "me"
+          ],
+          "days_ago": 71,
+          "text": "Noor, Ayumi from Wrenfield University (VP of operations). Can we get a trial account for our AP team?\n\nAyumi"
+        },
+        {
+          "from": "me",
+          "to": [
+            "ayumi-ishikawa-wrenfield"
+          ],
+          "days_ago": 70,
+          "text": "Hi Ayumi, done. You'll get the invite today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "wrenfield-marta-okeke",
+      "subject": "After the demo",
+      "messages": [
+        {
+          "from": "marta-okeke-wrenfield",
+          "to": [
+            "me"
+          ],
+          "days_ago": 254,
+          "text": "Noor, Marta here (CFO, Wrenfield University). Thanks for the demo. We're not ready to move this quarter, but keep us in mind.\n\nMarta"
+        },
+        {
+          "from": "me",
+          "to": [
+            "marta-okeke-wrenfield"
+          ],
+          "days_ago": 253,
+          "text": "Understood, Marta. I'll check in later in the year.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "cobaltline-darius-vasquez",
+      "subject": "Your talk at the finance meetup",
+      "messages": [
+        {
+          "from": "darius-vasquez-cobaltline",
+          "to": [
+            "me"
+          ],
+          "days_ago": 123,
+          "text": "Hi Noor, Darius (VP of operations at Cobaltline Retail). Enjoyed your talk on supplier payments at the meetup.\n\nDarius"
+        },
+        {
+          "from": "me",
+          "to": [
+            "darius-vasquez-cobaltline"
+          ],
+          "days_ago": 122,
+          "text": "Thanks Darius! Happy to chat any time.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "cobaltline-pedro-mansour",
+      "subject": "After the demo",
+      "messages": [
+        {
+          "from": "pedro-mansour-cobaltline",
+          "to": [
+            "me"
+          ],
+          "days_ago": 43,
+          "text": "Noor, Pedro here (finance manager, Cobaltline Retail). Thanks for the demo. We're not ready to move this quarter, but keep us in mind.\n\nPedro"
+        },
+        {
+          "from": "me",
+          "to": [
+            "pedro-mansour-cobaltline"
+          ],
+          "days_ago": 42,
+          "text": "Understood, Pedro. I'll check in later in the year.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "cobaltline-jamal-wang",
+      "subject": "Your talk at the finance meetup",
+      "messages": [
+        {
+          "from": "jamal-wang-cobaltline",
+          "to": [
+            "me"
+          ],
+          "days_ago": 92,
+          "text": "Hi Noor, Jamal (AP lead at Cobaltline Retail). Enjoyed your talk on supplier payments at the meetup.\n\nJamal"
+        },
+        {
+          "from": "me",
+          "to": [
+            "jamal-wang-cobaltline"
+          ],
+          "days_ago": 91,
+          "text": "Thanks Jamal! Happy to chat any time.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "cobaltline-sakura-kraus",
+      "subject": "After the demo",
+      "messages": [
+        {
+          "from": "sakura-kraus-cobaltline",
+          "to": [
+            "me"
+          ],
+          "days_ago": 47,
+          "text": "Noor, Sakura here (controller, Cobaltline Retail). Thanks for the demo. We're not ready to move this quarter, but keep us in mind.\n\nSakura"
+        },
+        {
+          "from": "me",
+          "to": [
+            "sakura-kraus-cobaltline"
+          ],
+          "days_ago": 46,
+          "text": "Understood, Sakura. I'll check in later in the year.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "cobaltline-vikram-rautio",
+      "subject": "Security questionnaire",
+      "messages": [
+        {
+          "from": "vikram-rautio-cobaltline",
+          "to": [
+            "me"
+          ],
+          "days_ago": 304,
+          "text": "Hi Noor, Vikram, head of finance at Cobaltline Retail. Our IT team needs your security questionnaire answered before a trial.\n\nVikram"
+        },
+        {
+          "from": "me",
+          "to": [
+            "vikram-rautio-cobaltline"
+          ],
+          "days_ago": 303,
+          "text": "Thanks Vikram, I'll have it back to you within a week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "cobaltline-omar-kiplagat",
+      "subject": "Your talk at the finance meetup",
+      "messages": [
+        {
+          "from": "omar-kiplagat-cobaltline",
+          "to": [
+            "me"
+          ],
+          "days_ago": 51,
+          "text": "Hi Noor, Omar (CFO at Cobaltline Retail). Enjoyed your talk on supplier payments at the meetup.\n\nOmar"
+        },
+        {
+          "from": "me",
+          "to": [
+            "omar-kiplagat-cobaltline"
+          ],
+          "days_ago": 50,
+          "text": "Thanks Omar! Happy to chat any time.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "marlowe-anjali-rahman",
+      "subject": "Ledgerline for Marlowe & Pike",
+      "messages": [
+        {
+          "from": "anjali-rahman-marlowe",
+          "to": [
+            "me"
+          ],
+          "days_ago": 96,
+          "text": "Hi Noor, I'm Anjali, CFO at Marlowe & Pike. We're looking at ways to stop paying suppliers by check. Could you share how Ledgerline works?\n\nAnjali"
+        },
+        {
+          "from": "me",
+          "to": [
+            "anjali-rahman-marlowe"
+          ],
+          "days_ago": 95,
+          "text": "Hi Anjali, thanks for reaching out. I'll send an overview and a few times to talk.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "marlowe-xavier-mwangi",
+      "subject": "Trial account",
+      "messages": [
+        {
+          "from": "xavier-mwangi-marlowe",
+          "to": [
+            "me"
+          ],
+          "days_ago": 53,
+          "text": "Noor, Xavier from Marlowe & Pike (AP lead). Can we get a trial account for our AP team?\n\nXavier"
+        },
+        {
+          "from": "me",
+          "to": [
+            "xavier-mwangi-marlowe"
+          ],
+          "days_ago": 52,
+          "text": "Hi Xavier, done. You'll get the invite today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "marlowe-gustavo-whitaker",
+      "subject": "Security questionnaire",
+      "messages": [
+        {
+          "from": "gustavo-whitaker-marlowe",
+          "to": [
+            "me"
+          ],
+          "days_ago": 165,
+          "text": "Hi Noor, Gustavo, head of finance at Marlowe & Pike. Our IT team needs your security questionnaire answered before a trial.\n\nGustavo"
+        },
+        {
+          "from": "me",
+          "to": [
+            "gustavo-whitaker-marlowe"
+          ],
+          "days_ago": 164,
+          "text": "Thanks Gustavo, I'll have it back to you within a week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "marlowe-keanu-hansen",
+      "subject": "Your talk at the finance meetup",
+      "messages": [
+        {
+          "from": "keanu-hansen-marlowe",
+          "to": [
+            "me"
+          ],
+          "days_ago": 300,
+          "text": "Hi Noor, Keanu (head of finance at Marlowe & Pike). Enjoyed your talk on supplier payments at the meetup.\n\nKeanu"
+        },
+        {
+          "from": "me",
+          "to": [
+            "keanu-hansen-marlowe"
+          ],
+          "days_ago": 299,
+          "text": "Thanks Keanu! Happy to chat any time.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "marlowe-magnus-bauer",
+      "subject": "Trial account",
+      "messages": [
+        {
+          "from": "magnus-bauer-marlowe",
+          "to": [
+            "me"
+          ],
+          "days_ago": 129,
+          "text": "Noor, Magnus from Marlowe & Pike (director of finance). Can we get a trial account for our AP team?\n\nMagnus"
+        },
+        {
+          "from": "me",
+          "to": [
+            "magnus-bauer-marlowe"
+          ],
+          "days_ago": 128,
+          "text": "Hi Magnus, done. You'll get the invite today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "oakhaven-aditya-gupta",
+      "subject": "Security questionnaire",
+      "messages": [
+        {
+          "from": "aditya-gupta-oakhaven",
+          "to": [
+            "me"
+          ],
+          "days_ago": 144,
+          "text": "Hi Noor, Aditya, AP lead at Oakhaven Property. Our IT team needs your security questionnaire answered before a trial.\n\nAditya"
+        },
+        {
+          "from": "me",
+          "to": [
+            "aditya-gupta-oakhaven"
+          ],
+          "days_ago": 143,
+          "text": "Thanks Aditya, I'll have it back to you within a week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "oakhaven-hyejin-huang",
+      "subject": "After the demo",
+      "messages": [
+        {
+          "from": "hyejin-huang-oakhaven",
+          "to": [
+            "me"
+          ],
+          "days_ago": 116,
+          "text": "Noor, Hye-jin here (AP lead, Oakhaven Property). Thanks for the demo. We're not ready to move this quarter, but keep us in mind.\n\nHye-jin"
+        },
+        {
+          "from": "me",
+          "to": [
+            "hyejin-huang-oakhaven"
+          ],
+          "days_ago": 115,
+          "text": "Understood, Hye-jin. I'll check in later in the year.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "oakhaven-sana-nguyen",
+      "subject": "After the demo",
+      "messages": [
+        {
+          "from": "sana-nguyen-oakhaven",
+          "to": [
+            "me"
+          ],
+          "days_ago": 136,
+          "text": "Noor, Sana here (finance manager, Oakhaven Property). Thanks for the demo. We're not ready to move this quarter, but keep us in mind.\n\nSana"
+        },
+        {
+          "from": "me",
+          "to": [
+            "sana-nguyen-oakhaven"
+          ],
+          "days_ago": 135,
+          "text": "Understood, Sana. I'll check in later in the year.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "oakhaven-dalia-delacroix",
+      "subject": "After the demo",
+      "messages": [
+        {
+          "from": "dalia-delacroix-oakhaven",
+          "to": [
+            "me"
+          ],
+          "days_ago": 140,
+          "text": "Noor, Dalia here (AP lead, Oakhaven Property). Thanks for the demo. We're not ready to move this quarter, but keep us in mind.\n\nDalia"
+        },
+        {
+          "from": "me",
+          "to": [
+            "dalia-delacroix-oakhaven"
+          ],
+          "days_ago": 139,
+          "text": "Understood, Dalia. I'll check in later in the year.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "oakhaven-ivan-azizi",
+      "subject": "Security questionnaire",
+      "messages": [
+        {
+          "from": "ivan-azizi-oakhaven",
+          "to": [
+            "me"
+          ],
+          "days_ago": 10,
+          "text": "Hi Noor, Ivan, AP lead at Oakhaven Property. Our IT team needs your security questionnaire answered before a trial.\n\nIvan"
+        },
+        {
+          "from": "me",
+          "to": [
+            "ivan-azizi-oakhaven"
+          ],
+          "days_ago": 9,
+          "text": "Thanks Ivan, I'll have it back to you within a week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tundra-haruto-garza",
+      "subject": "How you charge",
+      "messages": [
+        {
+          "from": "haruto-garza-tundra",
+          "to": [
+            "me"
+          ],
+          "days_ago": 194,
+          "text": "Hi Noor, Haruto from Tundra Outfitters. I'm the controller; do you charge per payment or per seat?\n\nHaruto"
+        },
+        {
+          "from": "me",
+          "to": [
+            "haruto-garza-tundra"
+          ],
+          "days_ago": 193,
+          "text": "Hi Haruto, per payment, with no seat fees. I'll send our pricing sheet.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tundra-nilufar-yoon",
+      "subject": "Ledgerline for Tundra Outfitters",
+      "messages": [
+        {
+          "from": "nilufar-yoon-tundra",
+          "to": [
+            "me"
+          ],
+          "days_ago": 8,
+          "text": "Hi Noor, I'm Nilufar, controller at Tundra Outfitters. We're looking at ways to stop paying suppliers by check. Could you share how Ledgerline works?\n\nNilufar"
+        },
+        {
+          "from": "me",
+          "to": [
+            "nilufar-yoon-tundra"
+          ],
+          "days_ago": 7,
+          "text": "Hi Nilufar, thanks for reaching out. I'll send an overview and a few times to talk.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tundra-hamid-dasgupta",
+      "subject": "After the demo",
+      "messages": [
+        {
+          "from": "hamid-dasgupta-tundra",
+          "to": [
+            "me"
+          ],
+          "days_ago": 105,
+          "text": "Noor, Hamid here (AP lead, Tundra Outfitters). Thanks for the demo. We're not ready to move this quarter, but keep us in mind.\n\nHamid"
+        },
+        {
+          "from": "me",
+          "to": [
+            "hamid-dasgupta-tundra"
+          ],
+          "days_ago": 104,
+          "text": "Understood, Hamid. I'll check in later in the year.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tundra-bao-chandra",
+      "subject": "How you charge",
+      "messages": [
+        {
+          "from": "bao-chandra-tundra",
+          "to": [
+            "me"
+          ],
+          "days_ago": 87,
+          "text": "Hi Noor, Bao from Tundra Outfitters. I'm the VP of operations; do you charge per payment or per seat?\n\nBao"
+        },
+        {
+          "from": "me",
+          "to": [
+            "bao-chandra-tundra"
+          ],
+          "days_ago": 86,
+          "text": "Hi Bao, per payment, with no seat fees. I'll send our pricing sheet.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "tundra-darius-zielinski",
+      "subject": "Trial account",
+      "messages": [
+        {
+          "from": "darius-zielinski-tundra",
+          "to": [
+            "me"
+          ],
+          "days_ago": 74,
+          "text": "Noor, Darius from Tundra Outfitters (CFO). Can we get a trial account for our AP team?\n\nDarius"
+        },
+        {
+          "from": "me",
+          "to": [
+            "darius-zielinski-tundra"
+          ],
+          "days_ago": 73,
+          "text": "Hi Darius, done. You'll get the invite today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "solace-xavier-agarwal",
+      "subject": "After the demo",
+      "messages": [
+        {
+          "from": "xavier-agarwal-solace",
+          "to": [
+            "me"
+          ],
+          "days_ago": 197,
+          "text": "Noor, Xavier here (finance manager, Solace Biotech). Thanks for the demo. We're not ready to move this quarter, but keep us in mind.\n\nXavier"
+        },
+        {
+          "from": "me",
+          "to": [
+            "xavier-agarwal-solace"
+          ],
+          "days_ago": 196,
+          "text": "Understood, Xavier. I'll check in later in the year.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "solace-zainab-serrano",
+      "subject": "Your talk at the finance meetup",
+      "messages": [
+        {
+          "from": "zainab-serrano-solace",
+          "to": [
+            "me"
+          ],
+          "days_ago": 137,
+          "text": "Hi Noor, Zainab (CFO at Solace Biotech). Enjoyed your talk on supplier payments at the meetup.\n\nZainab"
+        },
+        {
+          "from": "me",
+          "to": [
+            "zainab-serrano-solace"
+          ],
+          "days_ago": 136,
+          "text": "Thanks Zainab! Happy to chat any time.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "solace-mariam-varga",
+      "subject": "Security questionnaire",
+      "messages": [
+        {
+          "from": "mariam-varga-solace",
+          "to": [
+            "me"
+          ],
+          "days_ago": 296,
+          "text": "Hi Noor, Mariam, controller at Solace Biotech. Our IT team needs your security questionnaire answered before a trial.\n\nMariam"
+        },
+        {
+          "from": "me",
+          "to": [
+            "mariam-varga-solace"
+          ],
+          "days_ago": 295,
+          "text": "Thanks Mariam, I'll have it back to you within a week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "solace-sakura-haque",
+      "subject": "Your talk at the finance meetup",
+      "messages": [
+        {
+          "from": "sakura-haque-solace",
+          "to": [
+            "me"
+          ],
+          "days_ago": 313,
+          "text": "Hi Noor, Sakura (director of finance at Solace Biotech). Enjoyed your talk on supplier payments at the meetup.\n\nSakura"
+        },
+        {
+          "from": "me",
+          "to": [
+            "sakura-haque-solace"
+          ],
+          "days_ago": 312,
+          "text": "Thanks Sakura! Happy to chat any time.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "redfern-darius-fischer",
+      "subject": "Trial account",
+      "messages": [
+        {
+          "from": "darius-fischer-redfern",
+          "to": [
+            "me"
+          ],
+          "days_ago": 242,
+          "text": "Noor, Darius from Redfern Automotive (director of finance). Can we get a trial account for our AP team?\n\nDarius"
+        },
+        {
+          "from": "me",
+          "to": [
+            "darius-fischer-redfern"
+          ],
+          "days_ago": 241,
+          "text": "Hi Darius, done. You'll get the invite today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "redfern-keanu-brennan",
+      "subject": "After the demo",
+      "messages": [
+        {
+          "from": "keanu-brennan-redfern",
+          "to": [
+            "me"
+          ],
+          "days_ago": 122,
+          "text": "Noor, Keanu here (controller, Redfern Automotive). Thanks for the demo. We're not ready to move this quarter, but keep us in mind.\n\nKeanu"
+        },
+        {
+          "from": "me",
+          "to": [
+            "keanu-brennan-redfern"
+          ],
+          "days_ago": 121,
+          "text": "Understood, Keanu. I'll check in later in the year.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "redfern-rania-kang",
+      "subject": "Trial account",
+      "messages": [
+        {
+          "from": "rania-kang-redfern",
+          "to": [
+            "me"
+          ],
+          "days_ago": 195,
+          "text": "Noor, Rania from Redfern Automotive (VP of operations). Can we get a trial account for our AP team?\n\nRania"
+        },
+        {
+          "from": "me",
+          "to": [
+            "rania-kang-redfern"
+          ],
+          "days_ago": 194,
+          "text": "Hi Rania, done. You'll get the invite today.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "redfern-kai-yadav",
+      "subject": "How you charge",
+      "messages": [
+        {
+          "from": "kai-yadav-redfern",
+          "to": [
+            "me"
+          ],
+          "days_ago": 244,
+          "text": "Hi Noor, Kai from Redfern Automotive. I'm the head of finance; do you charge per payment or per seat?\n\nKai"
+        },
+        {
+          "from": "me",
+          "to": [
+            "kai-yadav-redfern"
+          ],
+          "days_ago": 243,
+          "text": "Hi Kai, per payment, with no seat fees. I'll send our pricing sheet.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "redfern-yuki-patel",
+      "subject": "Your talk at the finance meetup",
+      "messages": [
+        {
+          "from": "yuki-patel-redfern",
+          "to": [
+            "me"
+          ],
+          "days_ago": 293,
+          "text": "Hi Noor, Yuki (director of finance at Redfern Automotive). Enjoyed your talk on supplier payments at the meetup.\n\nYuki"
+        },
+        {
+          "from": "me",
+          "to": [
+            "yuki-patel-redfern"
+          ],
+          "days_ago": 292,
+          "text": "Thanks Yuki! Happy to chat any time.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "emberly-bilal-alvarado",
+      "subject": "Your talk at the finance meetup",
+      "messages": [
+        {
+          "from": "bilal-alvarado-emberly",
+          "to": [
+            "me"
+          ],
+          "days_ago": 252,
+          "text": "Hi Noor, Bilal (head of finance at Emberly Games). Enjoyed your talk on supplier payments at the meetup.\n\nBilal"
+        },
+        {
+          "from": "me",
+          "to": [
+            "bilal-alvarado-emberly"
+          ],
+          "days_ago": 251,
+          "text": "Thanks Bilal! Happy to chat any time.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "emberly-jamal-schmidt",
+      "subject": "Security questionnaire",
+      "messages": [
+        {
+          "from": "jamal-schmidt-emberly",
+          "to": [
+            "me"
+          ],
+          "days_ago": 179,
+          "text": "Hi Noor, Jamal, head of finance at Emberly Games. Our IT team needs your security questionnaire answered before a trial.\n\nJamal"
+        },
+        {
+          "from": "me",
+          "to": [
+            "jamal-schmidt-emberly"
+          ],
+          "days_ago": 178,
+          "text": "Thanks Jamal, I'll have it back to you within a week.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "emberly-ines-gallo",
+      "subject": "How you charge",
+      "messages": [
+        {
+          "from": "ines-gallo-emberly",
+          "to": [
+            "me"
+          ],
+          "days_ago": 192,
+          "text": "Hi Noor, Inés from Emberly Games. I'm the head of finance; do you charge per payment or per seat?\n\nInés"
+        },
+        {
+          "from": "me",
+          "to": [
+            "ines-gallo-emberly"
+          ],
+          "days_ago": 191,
+          "text": "Hi Inés, per payment, with no seat fees. I'll send our pricing sheet.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "emberly-oksana-barros",
+      "subject": "How you charge",
+      "messages": [
+        {
+          "from": "oksana-barros-emberly",
+          "to": [
+            "me"
+          ],
+          "days_ago": 46,
+          "text": "Hi Noor, Oksana from Emberly Games. I'm the CFO; do you charge per payment or per seat?\n\nOksana"
+        },
+        {
+          "from": "me",
+          "to": [
+            "oksana-barros-emberly"
+          ],
+          "days_ago": 45,
+          "text": "Hi Oksana, per payment, with no seat fees. I'll send our pricing sheet.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "brackenridge-keanu-valdivia",
+      "subject": "Coffee?",
+      "messages": [
+        {
+          "from": "keanu-valdivia-brackenridge",
+          "to": [
+            "me"
+          ],
+          "days_ago": 14,
+          "text": "Hi Noor, Keanu here, venture partner at Brackenridge Capital. I'm in town next week; coffee?\n\nKeanu"
+        },
+        {
+          "from": "me",
+          "to": [
+            "keanu-valdivia-brackenridge"
+          ],
+          "days_ago": 13,
+          "text": "Would love to, Keanu. Tuesday morning?\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "brackenridge-sana-hidalgo",
+      "subject": "Your quarterly update",
+      "messages": [
+        {
+          "from": "sana-hidalgo-brackenridge",
+          "to": [
+            "me"
+          ],
+          "days_ago": 36,
+          "text": "Noor, thanks for the partnerships section of the quarterly update. It was the clearest part.\n\nSana (platform lead, Brackenridge Capital)"
+        },
+        {
+          "from": "me",
+          "to": [
+            "sana-hidalgo-brackenridge"
+          ],
+          "days_ago": 35,
+          "text": "Thanks Sana, glad it was useful.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "brackenridge-haruto-ogunleye",
+      "subject": "Market map",
+      "messages": [
+        {
+          "from": "haruto-ogunleye-brackenridge",
+          "to": [
+            "me"
+          ],
+          "days_ago": 253,
+          "text": "Hi Noor, Haruto (associate at Brackenridge Capital). We're drawing a B2B payments market map; can we include Ledgerline?\n\nHaruto"
+        },
+        {
+          "from": "me",
+          "to": [
+            "haruto-ogunleye-brackenridge"
+          ],
+          "days_ago": 252,
+          "text": "Of course, Haruto. I'll send our one-liner.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "larkspur-andrei-matsumoto",
+      "subject": "Portfolio companies",
+      "messages": [
+        {
+          "from": "andrei-matsumoto-larkspur",
+          "to": [
+            "me"
+          ],
+          "days_ago": 327,
+          "text": "Hi Noor, Andrei, principal at Larkspur Ventures. We back a few fintechs that may want to partner with Ledgerline. Open to a short call?\n\nAndrei"
+        },
+        {
+          "from": "me",
+          "to": [
+            "andrei-matsumoto-larkspur"
+          ],
+          "days_ago": 326,
+          "text": "Hi Andrei, gladly. Send a few times.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "larkspur-linh-bakshi",
+      "subject": "Coffee?",
+      "messages": [
+        {
+          "from": "linh-bakshi-larkspur",
+          "to": [
+            "me"
+          ],
+          "days_ago": 155,
+          "text": "Hi Noor, Linh here, venture partner at Larkspur Ventures. I'm in town next week; coffee?\n\nLinh"
+        },
+        {
+          "from": "me",
+          "to": [
+            "linh-bakshi-larkspur"
+          ],
+          "days_ago": 154,
+          "text": "Would love to, Linh. Tuesday morning?\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "larkspur-yuki-adeyemi",
+      "subject": "Market map",
+      "messages": [
+        {
+          "from": "yuki-adeyemi-larkspur",
+          "to": [
+            "me"
+          ],
+          "days_ago": 282,
+          "text": "Hi Noor, Yuki (partner at Larkspur Ventures). We're drawing a B2B payments market map; can we include Ledgerline?\n\nYuki"
+        },
+        {
+          "from": "me",
+          "to": [
+            "yuki-adeyemi-larkspur"
+          ],
+          "days_ago": 281,
+          "text": "Of course, Yuki. I'll send our one-liner.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "northgale-andrei-teo",
+      "subject": "Your quarterly update",
+      "messages": [
+        {
+          "from": "andrei-teo-northgale",
+          "to": [
+            "me"
+          ],
+          "days_ago": 314,
+          "text": "Noor, thanks for the partnerships section of the quarterly update. It was the clearest part.\n\nAndrei (principal, Northgale Partners)"
+        },
+        {
+          "from": "me",
+          "to": [
+            "andrei-teo-northgale"
+          ],
+          "days_ago": 313,
+          "text": "Thanks Andrei, glad it was useful.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "northgale-qian-achebe",
+      "subject": "Portfolio companies",
+      "messages": [
+        {
+          "from": "qian-achebe-northgale",
+          "to": [
+            "me"
+          ],
+          "days_ago": 188,
+          "text": "Hi Noor, Qian, principal at Northgale Partners. We back a few fintechs that may want to partner with Ledgerline. Open to a short call?\n\nQian"
+        },
+        {
+          "from": "me",
+          "to": [
+            "qian-achebe-northgale"
+          ],
+          "days_ago": 187,
+          "text": "Hi Qian, gladly. Send a few times.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "northgale-santiago-silva",
+      "subject": "Coffee?",
+      "messages": [
+        {
+          "from": "santiago-silva-northgale",
+          "to": [
+            "me"
+          ],
+          "days_ago": 146,
+          "text": "Hi Noor, Santiago here, venture partner at Northgale Partners. I'm in town next week; coffee?\n\nSantiago"
+        },
+        {
+          "from": "me",
+          "to": [
+            "santiago-silva-northgale"
+          ],
+          "days_ago": 145,
+          "text": "Would love to, Santiago. Tuesday morning?\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "northgale-kofi-quispe",
+      "subject": "Market map",
+      "messages": [
+        {
+          "from": "kofi-quispe-northgale",
+          "to": [
+            "me"
+          ],
+          "days_ago": 99,
+          "text": "Hi Noor, Kofi (partner at Northgale Partners). We're drawing a B2B payments market map; can we include Ledgerline?\n\nKofi"
+        },
+        {
+          "from": "me",
+          "to": [
+            "kofi-quispe-northgale"
+          ],
+          "days_ago": 98,
+          "text": "Of course, Kofi. I'll send our one-liner.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "cinderhill-kai-deshmukh",
+      "subject": "Your quarterly update",
+      "messages": [
+        {
+          "from": "kai-deshmukh-cinderhill",
+          "to": [
+            "me"
+          ],
+          "days_ago": 234,
+          "text": "Noor, thanks for the partnerships section of the quarterly update. It was the clearest part.\n\nKai (partner, Cinder Hill Capital)"
+        },
+        {
+          "from": "me",
+          "to": [
+            "kai-deshmukh-cinderhill"
+          ],
+          "days_ago": 233,
+          "text": "Thanks Kai, glad it was useful.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "cinderhill-esra-machado",
+      "subject": "Market map",
+      "messages": [
+        {
+          "from": "esra-machado-cinderhill",
+          "to": [
+            "me"
+          ],
+          "days_ago": 87,
+          "text": "Hi Noor, Esra (venture partner at Cinder Hill Capital). We're drawing a B2B payments market map; can we include Ledgerline?\n\nEsra"
+        },
+        {
+          "from": "me",
+          "to": [
+            "esra-machado-cinderhill"
+          ],
+          "days_ago": 86,
+          "text": "Of course, Esra. I'll send our one-liner.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "cinderhill-simone-przybylski",
+      "subject": "Your quarterly update",
+      "messages": [
+        {
+          "from": "simone-przybylski-cinderhill",
+          "to": [
+            "me"
+          ],
+          "days_ago": 111,
+          "text": "Noor, thanks for the partnerships section of the quarterly update. It was the clearest part.\n\nSimone (venture partner, Cinder Hill Capital)"
+        },
+        {
+          "from": "me",
+          "to": [
+            "simone-przybylski-cinderhill"
+          ],
+          "days_ago": 110,
+          "text": "Thanks Simone, glad it was useful.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "driftwood-vikram-albrecht",
+      "subject": "Contract renewal",
+      "messages": [
+        {
+          "from": "vikram-albrecht-driftwood",
+          "to": [
+            "me"
+          ],
+          "days_ago": 212,
+          "text": "Hi Noor, Vikram, project lead at Driftwood Labs. Your contract with us renews next month; any changes you'd like?\n\nVikram"
+        },
+        {
+          "from": "me",
+          "to": [
+            "vikram-albrecht-driftwood"
+          ],
+          "days_ago": 211,
+          "text": "Thanks Vikram, no changes on our side.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "driftwood-divya-novak",
+      "subject": "Kickoff",
+      "messages": [
+        {
+          "from": "divya-novak-driftwood",
+          "to": [
+            "me"
+          ],
+          "days_ago": 43,
+          "text": "Hi Noor, Divya here, customer success manager at Driftwood Labs. Looking forward to working together; I'll be your main contact.\n\nDivya"
+        },
+        {
+          "from": "me",
+          "to": [
+            "divya-novak-driftwood"
+          ],
+          "days_ago": 42,
+          "text": "Great, Divya. Talk soon.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "driftwood-esra-nakamura",
+      "subject": "Last month's invoice",
+      "messages": [
+        {
+          "from": "esra-nakamura-driftwood",
+          "to": [
+            "me"
+          ],
+          "days_ago": 241,
+          "text": "Noor, Esra from Driftwood Labs (sales director). Our invoice for last month is attached.\n\nEsra"
+        },
+        {
+          "from": "me",
+          "to": [
+            "esra-nakamura-driftwood"
+          ],
+          "days_ago": 240,
+          "text": "Thanks Esra, I've sent it to our finance team.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "stratum-pedro-shah",
+      "subject": "Checking in",
+      "messages": [
+        {
+          "from": "pedro-shah-stratum",
+          "to": [
+            "me"
+          ],
+          "days_ago": 110,
+          "text": "Hi Noor, Pedro (engagement partner, Stratum Legal). How is everything going on your side?\n\nPedro"
+        },
+        {
+          "from": "me",
+          "to": [
+            "pedro-shah-stratum"
+          ],
+          "days_ago": 109,
+          "text": "All good, Pedro, thanks for checking.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "stratum-wei-yeboah",
+      "subject": "Contract renewal",
+      "messages": [
+        {
+          "from": "wei-yeboah-stratum",
+          "to": [
+            "me"
+          ],
+          "days_ago": 86,
+          "text": "Hi Noor, Wei, sales director at Stratum Legal. Your contract with us renews next month; any changes you'd like?\n\nWei"
+        },
+        {
+          "from": "me",
+          "to": [
+            "wei-yeboah-stratum"
+          ],
+          "days_ago": 85,
+          "text": "Thanks Wei, no changes on our side.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "stratum-yuki-aguilar",
+      "subject": "Contract renewal",
+      "messages": [
+        {
+          "from": "yuki-aguilar-stratum",
+          "to": [
+            "me"
+          ],
+          "days_ago": 184,
+          "text": "Hi Noor, Yuki, customer success manager at Stratum Legal. Your contract with us renews next month; any changes you'd like?\n\nYuki"
+        },
+        {
+          "from": "me",
+          "to": [
+            "yuki-aguilar-stratum"
+          ],
+          "days_ago": 183,
+          "text": "Thanks Yuki, no changes on our side.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "stratum-lena-calloway",
+      "subject": "Last month's invoice",
+      "messages": [
+        {
+          "from": "lena-calloway-stratum",
+          "to": [
+            "me"
+          ],
+          "days_ago": 233,
+          "text": "Noor, Lena from Stratum Legal (account manager). Our invoice for last month is attached.\n\nLena"
+        },
+        {
+          "from": "me",
+          "to": [
+            "lena-calloway-stratum"
+          ],
+          "days_ago": 232,
+          "text": "Thanks Lena, I've sent it to our finance team.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "ridgeway-vikram-nunez",
+      "subject": "Kickoff",
+      "messages": [
+        {
+          "from": "vikram-nunez-ridgeway",
+          "to": [
+            "me"
+          ],
+          "days_ago": 326,
+          "text": "Hi Noor, Vikram here, account manager at Ridgeway Events. Looking forward to working together; I'll be your main contact.\n\nVikram"
+        },
+        {
+          "from": "me",
+          "to": [
+            "vikram-nunez-ridgeway"
+          ],
+          "days_ago": 325,
+          "text": "Great, Vikram. Talk soon.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "ridgeway-mariam-carvalho",
+      "subject": "Contract renewal",
+      "messages": [
+        {
+          "from": "mariam-carvalho-ridgeway",
+          "to": [
+            "me"
+          ],
+          "days_ago": 177,
+          "text": "Hi Noor, Mariam, customer success manager at Ridgeway Events. Your contract with us renews next month; any changes you'd like?\n\nMariam"
+        },
+        {
+          "from": "me",
+          "to": [
+            "mariam-carvalho-ridgeway"
+          ],
+          "days_ago": 176,
+          "text": "Thanks Mariam, no changes on our side.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "ridgeway-zainab-abara",
+      "subject": "Contract renewal",
+      "messages": [
+        {
+          "from": "zainab-abara-ridgeway",
+          "to": [
+            "me"
+          ],
+          "days_ago": 102,
+          "text": "Hi Noor, Zainab, account manager at Ridgeway Events. Your contract with us renews next month; any changes you'd like?\n\nZainab"
+        },
+        {
+          "from": "me",
+          "to": [
+            "zainab-abara-ridgeway"
+          ],
+          "days_ago": 101,
+          "text": "Thanks Zainab, no changes on our side.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "inkwell-gustavo-larsen",
+      "subject": "Kickoff",
+      "messages": [
+        {
+          "from": "gustavo-larsen-inkwell",
+          "to": [
+            "me"
+          ],
+          "days_ago": 68,
+          "text": "Hi Noor, Gustavo here, account manager at Inkwell Studio. Looking forward to working together; I'll be your main contact.\n\nGustavo"
+        },
+        {
+          "from": "me",
+          "to": [
+            "gustavo-larsen-inkwell"
+          ],
+          "days_ago": 67,
+          "text": "Great, Gustavo. Talk soon.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "inkwell-freya-iqbal",
+      "subject": "Contract renewal",
+      "messages": [
+        {
+          "from": "freya-iqbal-inkwell",
+          "to": [
+            "me"
+          ],
+          "days_ago": 103,
+          "text": "Hi Noor, Freya, customer success manager at Inkwell Studio. Your contract with us renews next month; any changes you'd like?\n\nFreya"
+        },
+        {
+          "from": "me",
+          "to": [
+            "freya-iqbal-inkwell"
+          ],
+          "days_ago": 102,
+          "text": "Thanks Freya, no changes on our side.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "inkwell-anjali-ortiz",
+      "subject": "Last month's invoice",
+      "messages": [
+        {
+          "from": "anjali-ortiz-inkwell",
+          "to": [
+            "me"
+          ],
+          "days_ago": 72,
+          "text": "Noor, Anjali from Inkwell Studio (sales director). Our invoice for last month is attached.\n\nAnjali"
+        },
+        {
+          "from": "me",
+          "to": [
+            "anjali-ortiz-inkwell"
+          ],
+          "days_ago": 71,
+          "text": "Thanks Anjali, I've sent it to our finance team.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "quorum-siddharth-fujita",
+      "subject": "Checking in",
+      "messages": [
+        {
+          "from": "siddharth-fujita-quorum",
+          "to": [
+            "me"
+          ],
+          "days_ago": 103,
+          "text": "Hi Noor, Siddharth (project lead, Quorum Research). How is everything going on your side?\n\nSiddharth"
+        },
+        {
+          "from": "me",
+          "to": [
+            "siddharth-fujita-quorum"
+          ],
+          "days_ago": 102,
+          "text": "All good, Siddharth, thanks for checking.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "quorum-salma-murphy",
+      "subject": "Checking in",
+      "messages": [
+        {
+          "from": "salma-murphy-quorum",
+          "to": [
+            "me"
+          ],
+          "days_ago": 287,
+          "text": "Hi Noor, Salma (sales director, Quorum Research). How is everything going on your side?\n\nSalma"
+        },
+        {
+          "from": "me",
+          "to": [
+            "salma-murphy-quorum"
+          ],
+          "days_ago": 286,
+          "text": "All good, Salma, thanks for checking.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "quorum-oksana-thorsen",
+      "subject": "Contract renewal",
+      "messages": [
+        {
+          "from": "oksana-thorsen-quorum",
+          "to": [
+            "me"
+          ],
+          "days_ago": 146,
+          "text": "Hi Noor, Oksana, engagement partner at Quorum Research. Your contract with us renews next month; any changes you'd like?\n\nOksana"
+        },
+        {
+          "from": "me",
+          "to": [
+            "oksana-thorsen-quorum"
+          ],
+          "days_ago": 145,
+          "text": "Thanks Oksana, no changes on our side.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "bellhop-malik-zubiri",
+      "subject": "Contract renewal",
+      "messages": [
+        {
+          "from": "malik-zubiri-bellhop",
+          "to": [
+            "me"
+          ],
+          "days_ago": 98,
+          "text": "Hi Noor, Malik, sales director at Bellhop Travel Desk. Your contract with us renews next month; any changes you'd like?\n\nMalik"
+        },
+        {
+          "from": "me",
+          "to": [
+            "malik-zubiri-bellhop"
+          ],
+          "days_ago": 97,
+          "text": "Thanks Malik, no changes on our side.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "bellhop-keanu-oyelaran",
+      "subject": "Last month's invoice",
+      "messages": [
+        {
+          "from": "keanu-oyelaran-bellhop",
+          "to": [
+            "me"
+          ],
+          "days_ago": 124,
+          "text": "Noor, Keanu from Bellhop Travel Desk (account manager). Our invoice for last month is attached.\n\nKeanu"
+        },
+        {
+          "from": "me",
+          "to": [
+            "keanu-oyelaran-bellhop"
+          ],
+          "days_ago": 123,
+          "text": "Thanks Keanu, I've sent it to our finance team.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "bellhop-ricardo-lungu",
+      "subject": "Checking in",
+      "messages": [
+        {
+          "from": "ricardo-lungu-bellhop",
+          "to": [
+            "me"
+          ],
+          "days_ago": 233,
+          "text": "Hi Noor, Ricardo (project lead, Bellhop Travel Desk). How is everything going on your side?\n\nRicardo"
+        },
+        {
+          "from": "me",
+          "to": [
+            "ricardo-lungu-bellhop"
+          ],
+          "days_ago": 232,
+          "text": "All good, Ricardo, thanks for checking.\n\nNoor"
+        }
+      ]
+    },
+    {
+      "id": "clearing-3",
+      "subject": "Clearing House Notes: this week in payments",
+      "labels": [
+        "CATEGORY_PROMOTIONS"
+      ],
+      "messages": [
+        {
+          "from": "clearing",
+          "to": [
+            "me"
+          ],
+          "days_ago": 3,
+          "text": "This week: real-time payments, card rules and more."
+        }
+      ]
+    },
+    {
+      "id": "clearing-10",
+      "subject": "Clearing House Notes: this week in payments",
+      "labels": [
+        "CATEGORY_PROMOTIONS"
+      ],
+      "messages": [
+        {
+          "from": "clearing",
+          "to": [
+            "me"
+          ],
+          "days_ago": 10,
+          "text": "This week: real-time payments, card rules and more."
+        }
+      ]
+    },
+    {
+      "id": "clearing-17",
+      "subject": "Clearing House Notes: this week in payments",
+      "labels": [
+        "CATEGORY_PROMOTIONS"
+      ],
+      "messages": [
+        {
+          "from": "clearing",
+          "to": [
+            "me"
+          ],
+          "days_ago": 17,
+          "text": "This week: real-time payments, card rules and more."
+        }
+      ]
+    },
+    {
+      "id": "clearing-24",
+      "subject": "Clearing House Notes: this week in payments",
+      "labels": [
+        "CATEGORY_PROMOTIONS"
+      ],
+      "messages": [
+        {
+          "from": "clearing",
+          "to": [
+            "me"
+          ],
+          "days_ago": 24,
+          "text": "This week: real-time payments, card rules and more."
+        }
+      ]
+    },
+    {
+      "id": "clearing-31",
+      "subject": "Clearing House Notes: this week in payments",
+      "labels": [
+        "CATEGORY_PROMOTIONS"
+      ],
+      "messages": [
+        {
+          "from": "clearing",
+          "to": [
+            "me"
+          ],
+          "days_ago": 31,
+          "text": "This week: real-time payments, card rules and more."
+        }
+      ]
+    },
+    {
+      "id": "clearing-38",
+      "subject": "Clearing House Notes: this week in payments",
+      "labels": [
+        "CATEGORY_PROMOTIONS"
+      ],
+      "messages": [
+        {
+          "from": "clearing",
+          "to": [
+            "me"
+          ],
+          "days_ago": 38,
+          "text": "This week: real-time payments, card rules and more."
+        }
+      ]
+    },
+    {
+      "id": "summit-1",
+      "subject": "Early bird for Partner Payments Summit",
+      "labels": [
+        "CATEGORY_PROMOTIONS"
+      ],
+      "messages": [
+        {
+          "from": "summit",
+          "to": [
+            "me"
+          ],
+          "days_ago": 44,
+          "text": "Early bird tickets end soon."
+        }
+      ]
+    },
+    {
+      "id": "summit-2",
+      "subject": "Last chance: Partner Payments Summit",
+      "labels": [
+        "CATEGORY_PROMOTIONS"
+      ],
+      "messages": [
+        {
+          "from": "summit",
+          "to": [
+            "me"
+          ],
+          "days_ago": 9,
+          "text": "Last chance to register."
+        }
+      ]
+    },
+    {
+      "id": "tallyroll-4",
+      "subject": "Your Tallyroll receipt",
+      "labels": [
+        "CATEGORY_UPDATES"
+      ],
+      "messages": [
+        {
+          "from": "tallyroll",
+          "to": [
+            "me"
+          ],
+          "days_ago": 4,
+          "text": "Receipt: $86.40, card ending 7720."
+        }
+      ]
+    },
+    {
+      "id": "tallyroll-19",
+      "subject": "Your Tallyroll receipt",
+      "labels": [
+        "CATEGORY_UPDATES"
+      ],
+      "messages": [
+        {
+          "from": "tallyroll",
+          "to": [
+            "me"
+          ],
+          "days_ago": 19,
+          "text": "Receipt: $212.10, card ending 7720."
+        }
+      ]
+    },
+    {
+      "id": "tallyroll-47",
+      "subject": "Your Tallyroll receipt",
+      "labels": [
+        "CATEGORY_UPDATES"
+      ],
+      "messages": [
+        {
+          "from": "tallyroll",
+          "to": [
+            "me"
+          ],
+          "days_ago": 47,
+          "text": "Receipt: $39.00, card ending 7720."
+        }
+      ]
+    },
+    {
+      "id": "tallyroll-95",
+      "subject": "Your Tallyroll receipt",
+      "labels": [
+        "CATEGORY_UPDATES"
+      ],
+      "messages": [
+        {
+          "from": "tallyroll",
+          "to": [
+            "me"
+          ],
+          "days_ago": 95,
+          "text": "Receipt: $120.75, card ending 7720."
+        }
+      ]
+    },
+    {
+      "id": "skyway-1",
+      "subject": "Your Skyway Air itinerary",
+      "labels": [
+        "CATEGORY_UPDATES"
+      ],
+      "messages": [
+        {
+          "from": "skyway",
+          "to": [
+            "me"
+          ],
+          "days_ago": 26,
+          "text": "Your flight is confirmed."
+        }
+      ]
+    },
+    {
+      "id": "pitch-leadforge",
+      "subject": "More partner leads?",
+      "messages": [
+        {
+          "from": "leadforge",
+          "to": [
+            "me"
+          ],
+          "days_ago": 11,
+          "text": "Hi Noor, we find partner leads for fintechs. 15 minutes this week?\n\nBrandon"
+        }
+      ]
+    },
+    {
+      "id": "pitch-growthpilot",
+      "subject": "SEO for Ledgerline",
+      "messages": [
+        {
+          "from": "growthpilot",
+          "to": [
+            "me"
+          ],
+          "days_ago": 33,
+          "text": "Hi Noor, your site could rank higher. Free audit?\n\nOlivia"
+        }
+      ]
+    }
+  ],
+  "meetings": [
+    {
+      "id": "corvane-launch",
+      "title": "Corvane launch planning",
+      "days_ago": 7,
+      "minutes": 45,
+      "with": [
+        "sofia",
+        "mateo"
+      ]
+    },
+    {
+      "id": "pellucid-qbr",
+      "title": "Pellucid quarterly review",
+      "days_ago": 4,
+      "minutes": 60,
+      "with": [
+        "gabriel",
+        "zara"
+      ],
+      "description": "Peso payouts and the two-year renewal."
+    },
+    {
+      "id": "brackenridge-partners",
+      "title": "Brackenridge partner update",
+      "days_ago": -3,
+      "minutes": 30,
+      "with": [
+        "henry",
+        "zara"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "corvane-certification",
+      "kind": "who",
+      "ask": "Who at Corvane handles our API certification?",
+      "must": [
+        [
+          "wierzbicki",
+          "tomasz"
+        ]
+      ],
+      "evidence": [
+        "corvane-cert"
+      ],
+      "about": [
+        "tomasz.wierzbicki@corvane.com"
+      ]
+    },
+    {
+      "id": "quillfield-route",
+      "kind": "introduction",
+      "ask": "Who offered to introduce me to someone at Quillfield?",
+      "must": [
+        [
+          "nwosu",
+          "amara"
+        ]
+      ],
+      "evidence": [
+        "brackenridge-quillfield"
+      ],
+      "about": [
+        "amara@brackenridge.vc"
+      ]
+    },
+    {
+      "id": "tessaro-promise",
+      "kind": "owed",
+      "ask": "What did I promise Ifeoma at Tessaro?",
+      "must": [
+        [
+          "revenue share",
+          "rev share",
+          "revenue-share",
+          "revenue split"
+        ],
+        [
+          "reference"
+        ]
+      ],
+      "evidence": [
+        "tessaro-terms"
+      ],
+      "about": [
+        "ifeoma@tessaro.io"
+      ]
+    },
+    {
+      "id": "halvard-cutoff",
+      "kind": "changed",
+      "ask": "What's Halvard Bank's same-day cutoff for our payouts now?",
+      "must": [
+        [
+          "2:30",
+          "2.30",
+          "14:30",
+          "half past two"
+        ]
+      ],
+      "evidence": [
+        "halvard-cutoff-change"
+      ],
+      "about": [
+        "kwame.asante@halvardbank.com"
+      ]
+    },
+    {
+      "id": "halvard-kyb",
+      "kind": "who",
+      "ask": "Who at Halvard Bank is reviewing our KYB program?",
+      "must": [
+        [
+          "lemos",
+          "beatriz"
+        ]
+      ],
+      "evidence": [
+        "halvard-kyb"
+      ],
+      "about": [
+        "beatriz.lemos@halvardbank.com"
+      ]
+    },
+    {
+      "id": "sablepoint-owed",
+      "kind": "owed",
+      "ask": "What is Dmitri at Sablepoint supposed to send me?",
+      "must": [
+        [
+          "pci",
+          "attestation"
+        ],
+        [
+          "forecast"
+        ]
+      ],
+      "evidence": [
+        "sablepoint-next"
+      ],
+      "about": [
+        "dmitri@sablepoint.io"
+      ]
+    },
+    {
+      "id": "pellucid-sellers",
+      "kind": "old detail",
+      "ask": "Roughly how many sellers does Pellucid Commerce pay out to each month, and which ERP are they on?",
+      "must": [
+        [
+          "3400",
+          "3.4k",
+          "3.4 thousand",
+          "thirty-four hundred",
+          "3 400"
+        ],
+        [
+          "netsuite"
+        ]
+      ],
+      "evidence": [
+        "pellucid-kickoff"
+      ],
+      "about": [
+        "marisol.fuentes@pellucid.com"
+      ]
+    },
+    {
+      "id": "vantorra-route",
+      "kind": "introduction",
+      "ask": "Who did Lucas Ferreira say I should talk to at Vantorra?",
+      "must": [
+        [
+          "tanaka"
+        ]
+      ],
+      "evidence": [
+        "orbitel-vantorra"
+      ],
+      "about": [
+        "lucas@orbitelpay.com"
+      ]
+    },
+    {
+      "id": "elif-now",
+      "kind": "changed",
+      "ask": "Where does Elif Demir work now, and in what role?",
+      "must": [
+        [
+          "halcyon"
+        ],
+        [
+          "procurement"
+        ]
+      ],
+      "evidence": [
+        "elif-moved"
+      ],
+      "about": [
+        "elif@halcyonfreight.co",
+        "elif.demir@nimbralogistics.com"
+      ]
+    },
+    {
+      "id": "thistle-quote",
+      "kind": "old detail",
+      "ask": "What rate did I quote Thistle & Rowe for virtual cards, and was there a minimum?",
+      "must": [
+        [
+          "0.9",
+          "90 basis points",
+          "90 bps",
+          "90bps"
+        ],
+        [
+          "250"
+        ]
+      ],
+      "evidence": [
+        "thistle-quote"
+      ],
+      "about": [
+        "owen.mbeki@thistlerowe.com"
+      ]
+    },
+    {
+      "id": "larkspur-churn",
+      "kind": "who",
+      "ask": "Who at Larkspur Ventures asked me about partner churn during their diligence?",
+      "must": [
+        [
+          "venkataraman",
+          "priyanka"
+        ]
+      ],
+      "evidence": [
+        "larkspur-churn"
+      ],
+      "about": [
+        "priyanka@larkspur.vc"
+      ]
+    },
+    {
+      "id": "fernhollow-clinics",
+      "kind": "changed",
+      "ask": "How many clinics is Fernhollow rolling Ledgerline out to now?",
+      "must": [
+        [
+          "31",
+          "thirty-one",
+          "thirty one"
+        ]
+      ],
+      "evidence": [
+        "fernhollow-expand"
+      ],
+      "about": [
+        "hana@fernhollowclinics.com"
+      ]
+    },
+    {
+      "id": "fraud-scoring-partner",
+      "kind": "described",
+      "ask": "Someone whose company rates how risky B2B payments are pitched us a partnership. Who was it, and at which company?",
+      "must": [
+        [
+          "dmitri",
+          "volkov"
+        ],
+        [
+          "sablepoint"
+        ]
+      ],
+      "evidence": [
+        "sablepoint-intro"
+      ],
+      "about": [
+        "dmitri@sablepoint.io"
+      ]
+    },
+    {
+      "id": "wholesaler-on-checks",
+      "kind": "described",
+      "ask": "Which home goods wholesaler talked to me about getting off paper checks, and who was my contact there?",
+      "must": [
+        [
+          "thistle"
+        ],
+        [
+          "owen",
+          "mbeki"
+        ]
+      ],
+      "evidence": [
+        "thistle-first"
+      ],
+      "about": [
+        "owen.mbeki@thistlerowe.com"
+      ]
+    },
+    {
+      "id": "dinner-invite",
+      "kind": "described",
+      "ask": "Who invited me to a dinner with their portfolio's founders?",
+      "must": [
+        [
+          "amara",
+          "nwosu"
+        ]
+      ],
+      "evidence": [
+        "brackenridge-dinner"
+      ],
+      "about": [
+        "amara@brackenridge.vc"
+      ]
+    },
+    {
+      "id": "same-customers",
+      "kind": "described",
+      "ask": "Which partnerships VP said we keep bumping into each other at the same customers?",
+      "must": [
+        [
+          "lucas",
+          "ferreira"
+        ],
+        [
+          "orbitel"
+        ]
+      ],
+      "evidence": [
+        "orbitel-hello"
+      ],
+      "about": [
+        "lucas@orbitelpay.com"
+      ]
+    },
+    {
+      "id": "tessaro-deal",
+      "kind": "deal",
+      "ask": "What did I end up offering Tessaro, and why hasn't their partner committee approved it yet?",
+      "must": [
+        [
+          "25%",
+          "25 percent",
+          "twenty-five percent",
+          "25 per cent"
+        ],
+        [
+          "exclusivity",
+          "exclusive"
+        ],
+        [
+          "90-day",
+          "90 day",
+          "ninety-day",
+          "ninety day"
+        ],
+        [
+          "quarterly"
+        ]
+      ],
+      "evidence": [
+        "tessaro-terms",
+        "tessaro-committee"
+      ],
+      "about": [
+        "ifeoma@tessaro.io"
+      ]
+    },
+    {
+      "id": "fernhollow-terms",
+      "kind": "deal",
+      "ask": "How did Fernhollow's pricing change when they went to all their clinics, and who still has to sign off?",
+      "must": [
+        [
+          "40 cents",
+          "$0.40",
+          "40c",
+          "40¢"
+        ],
+        [
+          "30 cents",
+          "$0.30",
+          "30c",
+          "30¢"
+        ],
+        [
+          "finance committee"
+        ],
+        [
+          "funding account"
+        ]
+      ],
+      "evidence": [
+        "fernhollow-expand",
+        "fernhollow-pricing"
+      ],
+      "about": [
+        "hana@fernhollowclinics.com"
+      ]
+    },
+    {
+      "id": "larkspur-references",
+      "kind": "topic",
+      "ask": "Which partners did I ask to speak with Larkspur for their diligence, and what did each of them say?",
+      "must": [
+        [
+          "lucas",
+          "ferreira",
+          "orbitel"
+        ],
+        [
+          "kwame",
+          "asante",
+          "halvard"
+        ],
+        [
+          "policy"
+        ],
+        [
+          "letter"
+        ]
+      ],
+      "evidence": [
+        "larkspur-references",
+        "orbitel-reference",
+        "halvard-reference"
+      ],
+      "about": [
+        "priyanka@larkspur.vc",
+        "lucas@orbitelpay.com",
+        "kwame.asante@halvardbank.com"
+      ]
+    },
+    {
+      "id": "kyb-review",
+      "kind": "topic",
+      "ask": "What did Halvard's review of our KYB program find, and what has been done about it since?",
+      "must": [
+        [
+          "beneficial owner",
+          "ubo"
+        ],
+        [
+          "60 days",
+          "sixty days",
+          "60-day",
+          "sixty-day"
+        ],
+        [
+          "driftwood",
+          "rohan"
+        ],
+        [
+          "dissolved",
+          "offboard",
+          "off-board"
+        ]
+      ],
+      "evidence": [
+        "halvard-kyb-findings",
+        "driftwood-rerun"
+      ],
+      "about": [
+        "beatriz.lemos@halvardbank.com",
+        "rohan@driftwoodlabs.io"
+      ]
+    }
+  ]
+}

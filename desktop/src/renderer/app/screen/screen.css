@@ -1,0 +1,63 @@
+/* The Screen beside the transcript (brand v5: ink on chalk; the rep holding it is an ink ring,
+   the pre-v5 cyan is retired). ASCII only: Tailwind v4 drops rules after a non-ASCII one. */
+.screen-pane {
+  display: flex;
+  flex-direction: column;
+  width: 46%;
+  min-width: min(420px, 100%);
+  border-left: 1px solid var(--color-hair-2);
+  padding: 12px;
+  gap: 8px;
+}
+.screen-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.screen-title {
+  margin: 0;
+  font-weight: 500;
+  color: var(--color-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.screen-url,
+.screen-status {
+  margin: 0;
+  color: var(--color-ink-3);
+  font-size: 0.8em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.screen-view {
+  flex: 1;
+  min-height: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--color-ink);
+}
+.screen-hidden {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.screen-note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-ink-3);
+}
+.screen-actions {
+  display: flex;
+  gap: 8px;
+}
+.screen-view[data-holder="user"] {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}

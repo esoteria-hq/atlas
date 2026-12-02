@@ -1,0 +1,4 @@
+# Bun's settings for the desktop. `bun fmt` formats in Prettier's style at this line length;
+# it leaves out what desktop/.gitignore lists.
+[fmt]
+printWidth = 100

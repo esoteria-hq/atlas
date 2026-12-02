@@ -1,0 +1,26 @@
+{
+  "name": "slack-docs",
+  "adaptation": "Grok Bot's Slack plugin skill slack-docs (plugin 674-slack), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Slack Technologies (slackapi/slack-mcp-plugin)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "674-slack",
+      "skill": "slack-docs",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "674-slack/skills/slack-docs/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/slackapi/slack-mcp-plugin/tree/64c3f33fa13beb98c96d736390f80f3454a93a88/skills/slack-docs",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e77cf7647c45a8751b3ccd1219d1cdf459fcf561bc02f77330accf987526941e"
+      }
+    }
+  ]
+}

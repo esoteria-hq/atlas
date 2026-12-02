@@ -1,0 +1,28 @@
+{
+  "name": "next-step-repair",
+  "adaptation": "Grok Bot's marketplace template Sales Call Coach (sales-call-coach), skill 'Next step repair', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Daniel Brill, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "sales-call-coach",
+      "share_id": "yZ5MFQFdl32vHt6fcIJAc",
+      "creator": "Daniel Brill",
+      "skill": "Next step repair",
+      "category": "Sales",
+      "appearances": [
+        "sales-call-coach"
+      ],
+      "path": ".scratch/template-skills/capture/templates/sales-call-coach.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b30ec24533104696856b846d7f378ab08257fd9e2893b9c896f84dd9b68045e7"
+      }
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+# Config
+
+`atlas.config`: `config/models.yaml`, the profile's `config.yaml` and every setting read from it, secrets and the test fakes that stand in for each provider, the lines the engine writes, and the cloud computer's address and key. Moved from `atlas/AGENTS.md`. A code path in it that doesn't start at the repo root (`store/vault.py`, `api/rounds.py`) is under `atlas/`.
+
+- Config: `atlas.config` reads `config/models.yaml` (`language_model()`: model, effort per task,
+  `rolodex` (side calls outside a run) among them, and the compression threshold;
+  `reviewer_model()`: `llm.reviewer`, Auto Review's own model and effort;
+  `subagent_models()`: `llm.subagents`, each Subagent type's own model (one on another API whose
+  key isn't set runs on `llm.model`; `atlas model-ready` checks each but the video types');
+  `model_api(model)`: the API `llm.apis` names for a model, `openai`, `kimi` or `deepseek`, whose address,
+  key name and differences `harness/model_apis.py` holds; models.yaml names Atlas's own models
+  only: a user's Own model key (Settings › Model, `store/model_keys.py`) replaces the model and
+  key per call while it works, with no restart, through `harness/own_model.py` and the provider
+  table `atlas/model_providers.py`
+  (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md);
+  Settings › Model's Claude or ChatGPT subscription (`store/model_keys.py`'s `model_subscription`
+  row, named `claude` or `chatgpt`), or the profile's `config.yaml` saying
+  `model: claude-subscription` or `model: chatgpt-subscription` (the way in without the app,
+  which Settings can't undo; `harness/subscription_choice.py` reads both, config.yaml first),
+  runs a Self-hosted Atlas's runs and model calls on the user's Claude login (`harness/claude_subscription.py`,
+  docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md) or their
+  own Codex signed in with ChatGPT (`harness/codex_subscription.py`, `chatgpt_model:` naming
+  another model than `codex_program.MODEL`,
+  docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md);
+  `speech_to_text()`) and the profile's optional `config.yaml` (`profile_name()`, `voice:`,
+  `rep_timezone()`, `rolodex_settings()`: the `rolodex:` keys over
+  `reading_settings.RolodexSettings`, `reading_time` (21:00 on the user's clock, HH:MM: the
+  first hourly reading at or after it is the day's, which reads Slack and lints),
+  `first_fill_usd` (100) and `daily_usd` (5), a limit that isn't a finite positive number or a
+  time that isn't HH:MM raising ValueError; `prospects()`: a prospect list's most
+  people, `max_per_list` 1000, and rows a page, `page` 25; `instantly()`: `stop_on_reply`, true,
+  the user's setting for Atlas's campaigns, never offered to the model; `clay()`: `poll_every`, 30
+  seconds, and `give_up_after`, 12 hours, each a number of seconds or `30s`, `5m`, `12h`;
+  `finance_switched_on(provider)`: `finance.providers`, each finance provider `on` or `off` over
+  `FINANCE_SWITCHES` (each native connector's `finance_switch` and Zoho Books' `App.finance_switch`,
+  in the Finance shelf's order), Brex, Mercury, Expensify, Navan, Xero and Zoho Books on, the rest
+  off; read on every ask, so a
+  switch needs no restart; `config_coding_agents.users_coding_agents_on()`: `coding_agents:`, the user's own Claude
+  Code (`claude_code`) and Codex (`codex`), each off unless `on`, until a legal OK
+  (`docs/adr/2026-11-13-the-users-own-coding-agents-are-off-until-a-legal-ok.md`), part of the
+  prompt version, so a switch re-pins every session at its next run; `proactivity_settings()`: the `proactivity:` keys, `enabled` (true;
+  false pauses source collection, proactive investigation and rounds, keeping receipts for
+  resume; no app is checked on a timer of its own but a quiet Gmail or Google Calendar,
+  `api/quiet_sources.py`), `catchup_days` (7, 1 to 30,
+  how far back a lost or new source position reads) and `rounds` (`every_minutes` 60, 5 to 1440;
+  `day_start_hour` 8 and `day_end_hour` 20, 24 for midnight: a round every interval through the
+  user's own day, `api/rounds.py`); `end_of_day_hour` is deprecated, accepted and ignored: a
+  config that sets it still loads and nothing reads it (`check_seconds` likewise);
+  `writing_first()`: the user's `writing_first:` line, which `SetWritingFirst` writes from their
+  words (`config_proactivity.WritingFirst`; a part that isn't valid counts as not given, and is
+  logged), with two fields: `hours`, start and end on their
+  clock, outside which no notice Atlas raised without them in the turn is claimed
+  (`may_write_first`, which holds nothing until their time zone is saved); and
+  `notifications_a_day`, which `bringing.notifications_a_day()` reads in place of the default
+  when given (docs/adr/2026-11-09-the-users-word-on-writing-first-is-a-setting.md);
+  `bringing.level()` (`atlas/bringing.py`): the user's `bringing:` line, their level (`quiet`, `balanced` or `eager`;
+  Balanced when absent or not a level, logged), which `SetWritingFirst` and Settings' What Atlas
+  brings you write: it tells a run of Atlas's own work the bar the user set
+  (`harness/lessons_note.BAR`) and is `bringing.default_notifications_a_day()` when they gave no number
+  (3, `proactivity.daily_notifications`, 20); it moves no Decision model threshold;
+  `price_list()`: the server's `price_list:`, each
+  unit Atlas supplies (`blitz_result`, `instantly_mailbox_month`, `instantly_domain_year`) with
+  dated entries of its supplier cost and user price,
+  `PriceList.price(unit, on)` the one in effect in exact millionths of a dollar, None when missing
+  or invalid; `blitz_share()`: the operator's `blitz_share:`, this Profile's share of Esoteria's
+  one Blitz key, `requests_a_second` (a fraction for less than one) and `records_a_month`, None
+  when missing or invalid, and then Atlas's own lookups aren't offered); secrets come from
+  `secret(name)`, e.g.
+  the configured model's key (`DEEPSEEK_API_KEY` for the default `deepseek-flash`, `OPENAI_API_KEY` for gpt-6-luna, `MOONSHOT_API_KEY` for Kimi; `OPENAI_API_KEY` also makes pictures, on `image_model()`, models.yaml's `images.model`: `integrations.openai_images`, whose `http_client` a test replaces with `tests/fakes/fake_openai_images.py`), and `TAVILY_API_KEY` for web search and page reads (`create_app(web=)` takes the test's
+  fake Tavily, `tests/fakes/fake_tavily.py`, as it takes `providers=`), `PERPLEXITY_API_KEY`
+  for web search's results (`integrations.perplexity_search`, which the fake Tavily takes as
+  `searcher=`, `tests/fakes/fake_perplexity.py`'s `searcher()`) and a routine's web watch, and
+  `DEEPGRAM_API_KEY`
+  for speech to text: Dictate's stream, meetings' recordings, and a recording the user sends in
+  chat (`integrations.deepgram`, read as the engine starts; `create_app(transcriber=)` takes a
+  test's fake) and for a voice memo's speech (`integrations.deepgram_speak`, in `speech_voice()`,
+  models.yaml's `tts.voice`; a test replaces its `http_client`), `TYPESAFE_API_KEY` for the Decision model, TypeSafe's Jev (`create_app(decider=)` takes the test's fake), and `BLITZ_API_KEY` for Atlas's own lookups
+  (`create_app(blitz=)` takes `tests/fakes/fake_blitz.py`). The engine writes
+  `calendar_connection:` for the selected primary calendar, `timezone:` (`save_rep_timezone`, the
+  user's time zone by its current IANA name from `atlas.time_zones`, written when a Device's own
+  zone changes), `calendar_timezone:` (`save_calendar_timezone`, the zone the user's primary
+  calendar is set to as the calendar tools last read it: shown beside the user's, never their
+  clock) and `rep_name:` (`save_rep_name`), editing just that line so the rest of the file
+  stays as it is.
+
+- A Self-hosted Atlas installed with `scripts/install.sh` keeps its code apart from the profile:
+  the checkout, Atlas's own uv and Python, `settings` (the `--from`, `--ref` and `--port` it was
+  last run with) and `install.log` in `~/.local/share/atlas` (`ATLAS_INSTALL_DIR`), the profile in
+  `ATLAS_HOME`, made by `atlas setup` only when it has neither `client.json` nor a token. The
+  profile's key file, `keys.env` (0600), gets an `ATLAS_VAULT_KEY` the first time it has none
+  and is never rewritten after. The engine runs as `atlas serve --host 127.0.0.1 --port <port>`
+  under a launchd agent (`~/Library/LaunchAgents/ai.esoteria.atlas.engine.plist`, which holds no
+  key: its `/bin/sh` sources `keys.env`, then `exec`s the engine; its log in
+  `~/Library/Logs/Atlas/`) or a systemd user unit
+  (`~/.config/systemd/user/atlas.service`, whose `EnvironmentFile` is `keys.env`), with
+  `ATLAS_HOME` set (docs/adr/2026-11-29-a-self-hosted-atlas-installs-with-one-command.md).
+
+- The outbound watchdog's `outbound_check:` (`integrations.outbound_watchdog.outbound_check()`,
+  read as `atlas serve` and `atlas worker` start, and only under a unit with `WatchdogSec=`):
+  `address` (Google's certificates, `https://www.googleapis.com/oauth2/v1/certs`), `every` (60),
+  `gives_up_after` (300: only this process has failed that long, while a fresh connection reaches
+  the address) and `outage_gives_up_after` (7200: nothing has reached it from here that long; each process adds
+  its own random wait of up to 600, so a server's profiles don't all restart at once),
+  each in seconds; a value that isn't a positive number keeps its default. The engine reads
+  systemd's `NOTIFY_SOCKET`, `WATCHDOG_USEC` and `WATCHDOG_PID` for it, the only variables beside
+  `ATLAS_HOME` and secrets it reads
+  (`docs/adr/2026-11-25-an-atlas-that-cant-reach-out-restarts.md`).
+
+- Cloud config: `atlas.config` also reads the computer address and capacity;
+  `config/models.yaml` holds model effort and compression settings; `speech_to_text()`) and the profile's optional `config.yaml`
+  (`profile_name()`, `voice:`, `rep_timezone()`, `cloud_computer_address()`); secrets come from
+  `secret(name)`, e.g. `DEEPSEEK_API_KEY` (the configured model's key), and `TAVILY_API_KEY` for web search (`create_app(web=)`
+  takes the test's fake Tavily, `tests/fakes/fake_tavily.py`, as it takes `providers=`). The user's cloud computer is named by `cloud_computer:`
+  (its service's address); the cloud computer's key is `paths.cloud_computer_key()` in the profile's
+  credentials; profilectl writes both through `atlas cloud-computer set` (`save_cloud_computer`), and
+  on a Self-hosted Atlas `atlas cloud-computer docker` writes them for the machine it runs in Docker.
+  A Self-hosted Atlas with no cloud computer browses with Atlas's Chrome, a browser-only copy of
+  the cloud computer's service on the user's own computer: `atlas_chrome: http://127.0.0.1:<port>`
+  names it and `paths.atlas_chrome_key()` (`credentials/atlas-chrome.key`) holds its key. `atlas
+  chrome set-up --port <n>` writes both, making the key once and keeping it on a rerun, and the
+  key's SHA-256 in hex as `key.sha256` in its service's folder, `paths.atlas_chrome_dir()`
+  (`<ATLAS_HOME>/atlas-chrome`, 0700); running it again ends the same. Where Atlas browses is one
+  of three, `browsing_place.where_atlas_browses()`: `cloud_computer` (which wins when both are set),
+  `atlas_chrome` or `none`. `has_cloud_computer()` (`cloud_computer_configured()`) still means a
+  whole cloud computer; `browsing_place.has_browser()` (`browser_configured()`) means either.
+  The engine writes `calendar_connection:` for the selected primary calendar,
+  `timezone:` (`save_rep_timezone`), `calendar_timezone:` (`save_calendar_timezone`) and
+  `rep_name:` (`save_rep_name`); each write edits just its own line, so the rest of the file
+  stays as it is.

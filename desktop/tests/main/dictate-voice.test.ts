@@ -1,0 +1,124 @@
+// One take's voice socket from main: the server's transcript events end the take as it says, and
+// anything the server sends that isn't a transcript fails the take with its code.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { voiceOpener } from "../../src/main/dictate/voice";
+
+/** The voice socket main opens: it opens on the next microtask, and the test plays the server. */
+class ServerSocket {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSED = 3;
+  static opened: ServerSocket[] = [];
+  readyState = ServerSocket.CONNECTING;
+  binaryType = "blob";
+  readonly sent: unknown[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((message: { data: unknown }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+
+  constructor(readonly url: string) {
+    ServerSocket.opened.push(this);
+    queueMicrotask(() => {
+      this.readyState = ServerSocket.OPEN;
+      this.onopen?.();
+    });
+  }
+
+  send(frame: unknown): void {
+    this.sent.push(frame);
+  }
+
+  close(): void {
+    this.readyState = ServerSocket.CLOSED;
+    this.onclose?.();
+  }
+
+  /** Server → main, as the text of one frame. */
+  says(text: string): void {
+    this.onmessage?.({ data: text });
+  }
+}
+
+const SERVER = { serverUrl: "https://atlas.esoteria.ai", token: "mac-key" };
+
+function openTake() {
+  const failures: string[] = [];
+  const partials: string[] = [];
+  const take = voiceOpener(() => SERVER)(
+    { takeId: "take-1", app: null },
+    { onPartial: (text) => partials.push(text), onFailure: (code) => failures.push(code) },
+  );
+  const socket = ServerSocket.opened.at(-1);
+  if (!socket) throw new Error("no voice socket opened");
+  return { take, socket, failures, partials };
+}
+
+beforeEach(() => {
+  ServerSocket.opened = [];
+  vi.stubGlobal("WebSocket", ServerSocket);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the voice socket's events", () => {
+  it("an error in a code this app doesn't know fails the take with that code", async () => {
+    const { take, socket, failures } = openTake();
+    const stopped = take.stop();
+
+    socket.says(JSON.stringify({ type: "error", code: "quota_exceeded" }));
+    socket.close();
+
+    await expect(stopped).rejects.toThrow("quota_exceeded");
+    expect(failures).toEqual(["quota_exceeded"]);
+  });
+
+  it("an event this app doesn't know fails the take with its code", async () => {
+    const { take, socket, failures } = openTake();
+    const stopped = take.stop();
+
+    socket.says(JSON.stringify({ type: "take.moved", code: "moved" }));
+    socket.close();
+
+    await expect(stopped).rejects.toThrow("moved");
+    expect(failures).toEqual(["moved"]);
+  });
+
+  it("a final text without its take's id still ends the take with the words", async () => {
+    const { take, socket, failures } = openTake();
+    const stopped = take.stop();
+
+    socket.says(JSON.stringify({ type: "transcript.final", text: "Draft a note to Acme" }));
+
+    await expect(stopped).resolves.toBe("Draft a note to Acme");
+    expect(failures).toEqual([]);
+  });
+
+  it("a frame that isn't JSON is passed over, and the take goes on", async () => {
+    const { take, socket, failures, partials } = openTake();
+
+    socket.says("{ not json");
+    socket.says(JSON.stringify({ type: "transcript.partial", text: "Draft" }));
+    const stopped = take.stop();
+    socket.says(JSON.stringify({ type: "transcript.final", take_id: "take-1", text: "Draft it" }));
+
+    await expect(stopped).resolves.toBe("Draft it");
+    expect(partials).toEqual(["Draft"]);
+    expect(failures).toEqual([]);
+  });
+
+  it.each([
+    ["a list", "[]"],
+    ["text", '"transcript.final"'],
+    ["a final whose words aren't text", JSON.stringify({ type: "transcript.final", text: 5 })],
+  ])("a frame in another shape fails the take: %s", async (_, text) => {
+    const { take, socket, failures } = openTake();
+    const stopped = take.stop();
+
+    socket.says(text);
+    socket.close();
+
+    await expect(stopped).rejects.toThrow();
+    expect(failures).toHaveLength(1);
+    expect(failures).not.toEqual(["disconnected"]);
+  });
+});

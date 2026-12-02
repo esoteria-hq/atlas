@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "resolveJsonModule": true,
+    "composite": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedModules": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "electron.vite.config.ts",
+    "tests/lab/vite.lab.config.ts",
+    "renderer-react.ts",
+    "scripts/check-release-notes.ts",
+    "src/main/**/*",
+    "src/preload/**/*",
+    "src/contract/**/*",
+    "src/shared/**/*",
+    "tests/main/**/*",
+    "tests/*.ts",
+    "src/renderer/lib/attempt.ts",
+    "tests/renderer/fake-socket.ts"
+  ]
+}

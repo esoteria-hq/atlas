@@ -1,0 +1,28 @@
+{
+  "name": "motion-and-prototype-notes",
+  "adaptation": "Grok Bot's marketplace template figma bro (figma-bro), skill 'Motion and prototype notes', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, John Bai, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "figma-bro",
+      "share_id": "pXNvc_U2cGyZmheYrUuF_",
+      "creator": "John Bai",
+      "skill": "Motion and prototype notes",
+      "category": "Design",
+      "appearances": [
+        "figma-bro"
+      ],
+      "path": ".scratch/template-skills/capture/templates/figma-bro.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "05c16ec21ad0995cda34fd92f113bcf281930c176568954aca6d6936a4e0920f"
+      }
+    }
+  ]
+}

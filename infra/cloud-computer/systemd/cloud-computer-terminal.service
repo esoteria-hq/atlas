@@ -1,0 +1,27 @@
+[Unit]
+Description=Atlas's terminal: runs Atlas's commands as their own user, in the home folder
+After=cloud-computer-control.service
+Wants=cloud-computer-control.service
+
+[Service]
+User=cc-terminal
+Group=cc-shared
+UMask=0007
+RuntimeDirectory=cloud-computer-terminal
+RuntimeDirectoryMode=0750
+WorkingDirectory=/data/home
+Environment=HOME=/data/home
+Environment=http_proxy=http://127.0.0.1:8888 https_proxy=http://127.0.0.1:8888
+Environment=HTTP_PROXY=http://127.0.0.1:8888 HTTPS_PROXY=http://127.0.0.1:8888
+ExecStart=/opt/cloud-computer/current/.venv/bin/cloud-computer terminal-runner --socket /run/cloud-computer-terminal/terminal.sock --work /data/work --sandbox
+ExecStartPre=+/opt/cloud-computer/current/.venv/bin/python -m cloud_computer.workload_keeper --drain-terminal
+Restart=always
+KillMode=control-group
+TimeoutStopSec=15
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/data/home /data/work /data/tasks /data/commands /data/projects /data/repository-transfers /data/cli-logins
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,42 @@
+{
+  "name": "apify-actor-development",
+  "adaptation": "Grok Bot's Apify plugin skill apify-actor-development (plugin 32913266-apify), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Apify (apify/apify-cursor-plugin)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "32913266-apify",
+      "skill": "apify-actor-development",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "32913266-apify/skills/apify-actor-development/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/apify/apify-cursor-plugin/tree/2d191083883fa31bde4a477527bf6223a23fd18e/apify/skills/apify-actor-development",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/actor-json.md",
+        "references/actor-readme.md",
+        "references/dataset-schema.md",
+        "references/input-schema.md",
+        "references/key-value-store-schema.md",
+        "references/logging.md",
+        "references/output-schema.md",
+        "references/standby-mode.md"
+      ],
+      "sha256": {
+        "SKILL.md": "dc2b16f8e7ec66cf8a98b5e2035ee980fcda33ae48624b354437f9391727c475",
+        "references/actor-json.md": "668c913ae253f4e01947677d8a3d220edbdb45ce1169bee5f7e16ea751a95c79",
+        "references/actor-readme.md": "7bd6b9ee3489159aa6202975b1f265654bc56b755639ecef3fcaf45969715bb4",
+        "references/dataset-schema.md": "8f6da3e533b42110ac45073c8846c0a5f2a067a9e50e9760a7e3ac2e36784018",
+        "references/input-schema.md": "a2d3ff3a86409e73235b31fb2e900978ede7fe83645cd380a974c6e714e608b1",
+        "references/key-value-store-schema.md": "5038000166d95cedc45c6a152d63a3af91576f4a769b82ab549428edc7f6d590",
+        "references/logging.md": "e4f2815a6d269c5ebe01299ccb20d82d79de6f3c9e0c63a36371df14ecf1d2b8",
+        "references/output-schema.md": "f45fd91f56e424d02434314076f622ec57b9bd484c0f769de4bb064db0df066e",
+        "references/standby-mode.md": "6f9f4cb4c2bc03719c9a4a29f828bf0cbc8086c31bcd0af72e9a6a4bb7165936"
+      }
+    }
+  ]
+}

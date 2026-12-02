@@ -1,0 +1,3 @@
+<!doctype html><title>Held export</title>
+<button onclick="const a=document.createElement('a');a.href='/held-export?signal='+new URLSearchParams(location.search).get('signal');a.download='earlier.csv';a.click();">Schedule export</button>
+<button onclick="document.querySelector('p').textContent='Panel open';fetch('/page-signals/'+new URLSearchParams(location.search).get('signal'),{method:'POST'});">Open panel</button><p>Closed</p>

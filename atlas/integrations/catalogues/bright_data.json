@@ -1,0 +1,98 @@
+{
+  "source": "https://docs.brightdata.com/api-reference/openapi.json",
+  "operations": [
+    {
+      "id": "get_account",
+      "method": "GET",
+      "path": "/status",
+      "about": "Read account status and customer identity",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_zones",
+      "method": "GET",
+      "path": "/zone/get_all_zones",
+      "about": "Read product zone identities and status",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "serp_search",
+      "method": "POST",
+      "path": "/request",
+      "about": "Search one Google result page using the connected SERP zone",
+      "reads": true,
+      "parameters": {},
+      "query_defaults": {
+        "async": "false"
+      },
+      "body": {
+        "query": "string",
+        "url": "string",
+        "zone": "string"
+      },
+      "sends": {
+        "format": "json",
+        "method": "GET"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "read_public_page",
+      "method": "POST",
+      "path": "/request",
+      "about": "Read one public HTTPS page using the connected Web Unlocker zone",
+      "reads": true,
+      "parameters": {},
+      "query_defaults": {
+        "async": "false"
+      },
+      "body": {
+        "url": "string",
+        "zone": "string"
+      },
+      "sends": {
+        "format": "raw",
+        "method": "GET"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

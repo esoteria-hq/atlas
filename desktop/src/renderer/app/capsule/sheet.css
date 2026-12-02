@@ -1,0 +1,557 @@
+/* The sheet above the capsule (old Atlas styles/pill.css; ADR-1790; FIX-SPEC-PILL P7): chalk with an
+   ink ring and depth, 18px corners and ink text at 15px, for Compose's answer, its card and its
+   questions (never a Status line: that is the bar's). Content first, its keys at the foot. As wide
+   as what is in it, from 336px to the display's widest (420 or 480, main says), never taller than
+   the display allows: its body scrolls. Values from capsule-tokens.css. Keep comments ASCII. */
+
+/* The sheet and the light behind it while a card in it waits. The light is a sibling under the
+   sheet, never its own pseudo-element: a sheet that forms a stacking context (rising, leaving)
+   would paint its own negative layers over its chalk. */
+.sheet-wrap {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet {
+  position: relative;
+  width: max-content;
+  min-width: 140px;
+  max-width: 420px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  padding: 16px 18px 14px;
+  box-sizing: border-box;
+  background: var(--chalk);
+  border: 0;
+  box-shadow:
+    0 0 0 1px rgba(18, 17, 23, 0.14),
+    0 24px 60px -24px rgba(18, 17, 23, 0.42),
+    0 2px 10px rgba(18, 17, 23, 0.1),
+    inset 0 1px 0 #fff;
+  color: var(--ink);
+  font-family: var(--font);
+  letter-spacing: 0;
+  animation: sheet-rise 250ms var(--ease);
+  transform-origin: bottom center;
+}
+
+@keyframes sheet-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+
+.sheet[data-kind="answer"],
+.sheet[data-kind="questions"] {
+  min-width: 336px;
+}
+
+/* The measuring mirror: the line on one row in the text's own type, drawn from `data-line` so it
+   is never read as words on the page, and fixed off screen so it never takes the sheet's room. */
+.sheet-mirror {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre;
+  font: 400 15px var(--font);
+  letter-spacing: 0;
+}
+
+.sheet-mirror::before {
+  content: attr(data-line);
+}
+
+/* Held under a follow-up press (P29): kept on screen, chalk and whole (never see-through, D3),
+   inert, with no foot; its words step back to the muted ink and its depth to the ring and a lift. */
+.sheet[data-held] {
+  pointer-events: none;
+  box-shadow:
+    0 0 0 1px rgba(18, 17, 23, 0.14),
+    0 2px 10px rgba(18, 17, 23, 0.1);
+}
+
+.sheet[data-held] .sheet-text {
+  color: var(--muted);
+}
+
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  user-select: text;
+  cursor: text;
+}
+
+/* More below the cut (P40): the body's last 20px fade while it overflows and is not at its end. */
+.sheet-body[data-more] {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
+}
+
+.sheet-text,
+.sheet-lead,
+.sheet-question legend {
+  margin: 0;
+  font: 400 15px/22px var(--font);
+  letter-spacing: 0;
+  color: rgba(18, 17, 23, 0.92);
+  overflow-wrap: anywhere;
+}
+
+.sheet-text,
+.sheet-lead {
+  white-space: pre-wrap;
+}
+
+/* One line under what Atlas wrote, such as a card waiting in Needs you. */
+.sheet-line {
+  margin: 10px 0 0;
+  font: 500 13px/18px var(--font);
+  color: var(--ink);
+}
+
+.sheet-line:first-child {
+  margin-top: 0;
+}
+
+/* The foot: one row 30px tall, 12px under the content, no rule. Left, the way the answer goes on
+   (Tab and the app it types into); right, Copy and close as quiet glyph keys. */
+.sheet-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  margin-top: 12px;
+  user-select: none;
+}
+
+.sheet-foot-start {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sheet-puts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 12px/1 var(--font);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sheet-actions {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+
+/* A keycap on chalk: Tab, the user's own Compose key. */
+.sheet-cap {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgba(18, 17, 23, 0.24);
+  font: 500 12px/1 var(--font);
+  letter-spacing: 0;
+  color: rgba(18, 17, 23, 0.72);
+}
+
+/* A glyph key (Copy, close): 28px, quiet until pointed at or focused. */
+.sheet-key {
+  position: relative;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.sheet-key:hover,
+.sheet-key:focus-visible {
+  opacity: 1;
+  background: rgba(18, 17, 23, 0.07);
+}
+
+/* A settled answer (P22): the user is back in their app, so the close key is the way out, at full
+   strength. */
+.sheet[data-settled] .sheet-key[aria-label="Close"] {
+  opacity: 1;
+}
+
+.sheet-glyph {
+  flex: none;
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The look row (P17, P18): an eye and the name, 12px muted, one row; when Atlas did not look, the
+   words in ink at 0.86 (this one matters), never an alert colour, and `Allow` at its end. */
+.sheet-seen {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 18px;
+  margin: 10px 0 0;
+  font: 500 12px/18px var(--font);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sheet-seen > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-seen[data-unseen] {
+  color: rgba(18, 17, 23, 0.86);
+}
+
+.sheet-seen .sheet-key-words {
+  margin-left: auto;
+}
+
+.sheet-foot .sheet-seen {
+  margin: 0;
+}
+
+/* The card (R5's grammar): its summary with its figure at the end in its book's ink, what became
+   of it, then its keys at the foot (Not now, then the main key last) and the one invitation. */
+.sheet-card {
+  margin-top: 0;
+}
+
+.sheet-line + .sheet-card,
+article + .sheet-card {
+  margin-top: 10px;
+}
+
+.sheet-summary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+
+.sheet-figure {
+  flex: none;
+  font: 500 15px/22px var(--font);
+  color: var(--ink);
+}
+
+.sheet-figure[data-book="grow"] {
+  color: #2440ff;
+}
+
+.sheet-figure[data-book="save"] {
+  color: #5a1f22;
+}
+
+.sheet-foot-card {
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.sheet-card .sheet-foot-card {
+  margin-top: 12px;
+}
+
+.sheet-keys {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* A text key (Not now, Retry dictation, Open in Atlas, Allow, Connect): the window's ghost key
+   (P-R197 as amended; R24 retired the outlined key): no fill and no edge at rest, a tint when
+   touched. More contrast and forced colours keep a 1px edge (capsule-v5.css). */
+.sheet-key-words {
+  appearance: none;
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  font: 500 13px/1 var(--font);
+  color: rgba(18, 17, 23, 0.8);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sheet-key-words:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sheet-act {
+  appearance: none;
+  flex: none;
+  height: 30px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  font: 500 13px/1 var(--font);
+  color: var(--chalk);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sheet-act:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* The yes of a card this press did not draft (P-R197 as amended at checkpoint 35): the window's
+   quiet key (paper.css .btn-quiet, --btn-paper), written out because the capsule loads no theme,
+   in the same place and box as the main key. A white raised key on the chalk sheet. It is never
+   the main key. tests/renderer/capsule-paint.test.ts pins these equal to paper.css's. */
+.sheet-act[data-quiet] {
+  background: #fff;
+  color: #3f3d46;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -1px 0 rgba(18, 17, 23, 0.04),
+    0 0 0 1px rgba(18, 17, 23, 0.14),
+    0 1px 2px rgba(18, 17, 23, 0.07),
+    0 3px 8px -4px rgba(18, 17, 23, 0.1);
+}
+
+/* The quiet key's raised shadow reaches below its box; the sheet's body scrolls and would clip it
+   when the key is the card's last row (capture i2). Room for it. */
+.sheet-card:has(.sheet-act[data-quiet]) {
+  padding-bottom: 4px;
+}
+
+.sheet-act[data-quiet]:not(:disabled):active {
+  background: #f0eff3;
+  box-shadow:
+    inset 0 1px 2px rgba(18, 17, 23, 0.12),
+    0 0 0 1px rgba(18, 17, 23, 0.18);
+}
+
+.sheet-chip:active,
+.sheet-key-words:not(:disabled):active,
+.sheet-act:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.sheet-key-words:not(:disabled):active {
+  background: rgba(18, 17, 23, 0.09);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sheet-key-words:not(:disabled):hover {
+    background: rgba(18, 17, 23, 0.05);
+    color: var(--ink);
+  }
+  .sheet-chip:hover {
+    background: rgba(18, 17, 23, 0.06);
+  }
+  .sheet-act[data-quiet]:not(:disabled):hover {
+    background: #fff;
+    color: var(--ink);
+    box-shadow:
+      inset 0 1px 0 #fff,
+      inset 0 -1px 0 rgba(18, 17, 23, 0.04),
+      0 0 0 1px rgba(18, 17, 23, 0.2),
+      0 2px 3px rgba(18, 17, 23, 0.08),
+      0 8px 16px -8px rgba(18, 17, 23, 0.18);
+  }
+  .sheet-chip[aria-checked="true"]:hover,
+  .sheet-act:not(:disabled):hover {
+    background: #000;
+  }
+}
+
+/* The sheet's one printed invitation: the user's key and what to say. */
+.sheet-invite {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font: 400 12px/18px var(--font);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* A spoken yes being confirmed (P-R204): the engine's question, weight 500, above the keys. */
+.sheet-question-asked {
+  margin-top: 12px;
+  font-weight: 500;
+}
+
+/* The reading clock in its last seconds: a 1px hairline along the sheet's foot. */
+.time-left[data-hairline] {
+  left: 18px;
+  right: 18px;
+  bottom: 0;
+  height: 1px;
+  background: transparent;
+}
+
+.time-left[data-hairline] .time-left-run {
+  background: rgba(18, 17, 23, 0.32);
+}
+
+/* The questions: Atlas's words, then each question with its options as keys; a picked option is
+   filled in ink. */
+.sheet-lead {
+  margin: 0 0 10px;
+  font-weight: 500;
+}
+
+.sheet-line + .sheet-questions {
+  margin-top: 10px;
+}
+
+.sheet-questions {
+  display: grid;
+  gap: 12px;
+}
+
+.sheet-question {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.sheet-question legend {
+  padding: 0;
+}
+
+.sheet-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sheet-chip {
+  appearance: none;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(18, 17, 23, 0.24);
+  font: 500 13px/1 var(--font);
+  color: var(--ink);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.sheet-chip[aria-checked="true"] {
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--chalk);
+}
+
+/* A link in an answer is ink with a hairline under it, as in the main window: no colour. */
+.sheet-md a {
+  color: var(--ink);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgba(18, 17, 23, 0.45);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}
+
+/* The time card (P48): times as rows to choose, best first; a filled ink dot when everyone is
+   free, a hollow one with a conflict, the reason in words beside it. Ink only; no book colour. */
+.time-card-rows {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.time-card-row {
+  appearance: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.time-card-row[aria-checked="true"] {
+  background: rgba(18, 17, 23, 0.07);
+}
+
+.time-card-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.time-card-row[data-free] .time-card-dot {
+  background: var(--ink);
+}
+
+.time-card-when {
+  display: grid;
+  gap: 2px;
+  font: 500 13px/20px var(--font);
+}
+
+.time-card-theirs,
+.time-card-reason {
+  font: 400 12px/18px var(--font);
+  color: var(--muted);
+}

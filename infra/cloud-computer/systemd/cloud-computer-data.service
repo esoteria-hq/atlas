@@ -1,0 +1,13 @@
+# The data disk at /data (Chrome's profile, downloads, the terminal's work folder), formatted the
+# first time the machine boots. A rebuild replaces only the system disk, so sign-ins and files stay.
+[Unit]
+Description=Atlas's cloud computer: its data disk
+Before=cloud-computer-release.service cloud-computer.service cloud-computer-terminal.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/cloud-computer/infra/provision.sh data-disk
+
+[Install]
+WantedBy=multi-user.target

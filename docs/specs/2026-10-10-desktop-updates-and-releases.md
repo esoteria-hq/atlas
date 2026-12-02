@@ -1,0 +1,213 @@
+# Desktop updates and releases
+
+Users install Atlas once from a signed Mac DMG or a signed per-user Windows NSIS installer.
+Atlas checks its embedded HTTPS feed at launch, every 15 minutes and when focused after a minute.
+A published newer version downloads in the background; its card in the rail and Settings → Updates
+show its progress (What's new, below).
+Once ready, **Restart to update** saves drafts, verifies the package and restarts Atlas. Ordinary
+**Quit Atlas** installs a ready update without reopening. Closing the window only hides it.
+A ready update also installs by itself while the user is away: the screen locked and the
+computer idle ten minutes (`docs/adr/2026-11-02-a-ready-update-installs-while-the-user-is-away.md`).
+OS shutdown never starts an install. Active Dictate, Compose, meeting recording or a Device ask
+holds an update restart; an ordinary quit during that work leaves the update for another launch.
+
+Text and attachment copies are saved atomically in `~/.atlas/drafts.json` by main through
+`window.atlas.drafts`. Main asks the renderer to finish pending copies before an ordinary quit or
+update restart. A save or signature failure leaves Atlas open with a visible, retryable reason.
+Preferences and sign-in already live outside the app; the installer leaves that data alone.
+The next launch compares `~/.atlas/update-receipt.json` with the version and commit in the signed
+package's `Resources/atlas-release.json`. Installer exit status alone is not success.
+
+The feed is independent of the hosted profile. A signed-out computer still shows its available
+update. A server outage cannot prevent installing a downloaded package. Developer builds have
+no updater and say so. Mac signature staging occurs immediately before the install transaction;
+background download alone never hands the payload to Squirrel. Drafts finish saving and the window
+is held before native staging. Shutdown/work guards are checked again after each preparation.
+Shutdown never initiates a new native handoff; a previously requested native install cannot be
+safely cancelled once handed off. NSIS validates the publisher while
+downloading. Both use electron-updater's checksums and refuse downgrades. Before readiness, the driver compares
+the Mac bundle resource or signed NSIS Comments resource with the feed's version and full commit.
+
+Atlas's coding agent on a Mac (OpenCode) comes with these updates: its version is the one
+`cloud_computer/coding_agent/package-lock.json` pins, built into the app, so a new OpenCode
+reaches the Mac only with a desktop release. The first coding job after the update downloads it
+into the app's data folder, checked against the lockfile, and deletes the earlier version's
+download (`docs/adr/2026-11-12-coding-agents-stay-current-through-a-weekly-checked-update.md`).
+The user's own Claude Code and Codex on the Mac are theirs and update as they do.
+
+## What's new
+
+Every version says what changed, as T3 Code's app does. A newer build shows as a card above the
+account row in the rail: Getting Atlas X with its progress while it downloads, then Atlas X is ready
+with the first New line, See what's new, Restart to update and Later. Later keeps the card away
+for the rest of the user's day, across restarts; Restart to update then waits in the account menu.
+The first launch of a version the updater installed shows You're on Atlas X once, and Settings ›
+Updates shows the running version's notes. A screen with no rail (Welcome, Signed out, the plan)
+shows a newer build as a note at its top right instead, Atlas X is available with Restart to
+update, as the top bar did before the card. The too-old notice stays the whole window's.
+
+A version's notes are `desktop/release-notes/<version>.json`: `{new: [{name, sentence}], fixed:
+[sentence], more_fixes: N}`. When bumping the version (`desktop/package.json`, `pyproject.toml`,
+`uv.lock`), the developer runs `uv run --script scripts/release_notes.py X.Y.Z` with their own
+Anthropic key in `ANTHROPIC_API_KEY`: it reads the pull requests main merged since the last
+`desktop-vX.Y.Z` tag (titles, labels, the start of each description) and has Claude pick the lines
+by T3 Code's rules adapted to Atlas: New only for what lets the user do something they couldn't,
+removes a real limit, or cuts meaningful steps or wait time from a common task; Fixed only for lost
+work or a broken everyday task, routine fixes left in the count; at most five of each, one
+sentence of at most 20 words each, describing what shipped at the end of the range, no hype,
+internals or dev-only features, nothing when nothing qualifies. A pull request's kind (bug or
+enhancement) is its Linear issue's, from its labels; about a quarter carry none, and for those
+Claude judges the kind from the title and description. Claude also names the pull requests the
+user can't see. The script, as T3's does, counts the rest in code: each bug no line covers and
+the user can see, and each line past five, is one of "Plus N smaller fixes." The developer reads
+and edits the file and commits it with the version bump. The script runs on the developer's
+computer because the release workflow holds no Anthropic key, and a reviewed file in the repo is
+what the release reads.
+
+The file is held to the app's own rules (`shared/release-notes.ts`: a name of at most 40
+characters, a sentence of at most 160 characters and 20 words, a count up to 999; a line past the
+fifth of its kind passes and is counted as a smaller fix) by one check,
+`desktop/scripts/check-release-notes.ts`, at three points: `scripts/check`'s desktop checks, so
+the pull request that bumps the version fails without its notes, and any change with wrong ones;
+the release workflow, before it builds the tag; and `scripts/package-desktop.mjs`. Its error says
+how to write the file. An urgent fix with no time for notes commits it empty (`{"new": [],
+"fixed": [], "more_fixes": 0}`), which passes, and goes out with no What's new link. The package
+step seals the
+notes in two places: the package's `atlas-release.json` (`notes`), so this build has its own for
+Settings and its first launch whichever way it was installed, and the feed's `latest-mac.yml`
+(`releaseNotes`, as JSON text, which electron-updater hands main in `UpdateInfo`), so an older
+Atlas shows them before it restarts: the repo is private and users can't open GitHub. Main reads
+both at the edge (`shared/release-notes.ts`); a feed without notes, or with notes it can't read,
+offers the update with no highlight and no See what's new, never an error.
+
+## Independent server compatibility
+
+Desktop versions come from `desktop/package.json`; server versions and commits come from the
+engine and its `RELEASE` stamp. Each profile can configure:
+
+```yaml
+desktop:
+  min_version: 0.1.0
+```
+
+The default is `0.0.0` (no floor). With a floor set, old, malformed and unversioned HTTP requests
+and WebSockets receive 426 before their route runs. Sockets carry `atlas-client.<version>` beside
+the existing bearer subprotocol; HTTP clients send `X-Atlas-Client-Version`. Authenticated
+`/health` and `/client/compatibility` stay available, and `/oauth/callback` retains its one-time
+state authorization, as admin links (`/connect/…`) and provider event deliveries keep their own
+checks. A compatibility response names `min_version`, engine `version` and `build`;
+health reports engine `version` and actual `build`. The desktop's blocking notice names the floor,
+which can differ from the newest desktop version. Publish and verify supported packages before
+raising a floor. A floor change affects new requests and sockets, not an already-open socket.
+
+A build also has a most it may age, as Grok Bot's does: once it is `MAX_BUILD_AGE_DAYS` (14) days
+old and the feed offers a newer version, the same blocking notice takes the window until it
+updates ("This version (…) is more than 14 days old, and Atlas … is out."). A build's age runs
+from `builtAt` in `atlas-release.json`, the time `scripts/package-desktop.mjs` built it; a build
+stamped before it was kept, or a developer build, never ages. With nothing newer published, no
+build is held, however old.
+
+Admins still use `scripts/deploy`, independently of desktop releases. Provisioning pins each
+systemd service's executable to an immutable release directory, then restarts it. Conformance
+compares the running PID's executable command with that requested release; a moved `current`
+symlink is insufficient. Additive migrations and automatic server rollback remain unchanged.
+Server deployment interrupts active runs, as before; schedule it when users are quiet.
+
+## Release setup
+
+No push or merge publishes a desktop. `.github/workflows/desktop-release.yml` is manually dispatched
+against a pushed `desktop-vX.Y.Z` tag on `main` (refused otherwise) matching `desktop/package.json`. It builds one universal Mac
+app, Apple chip and Intel in one (`desktop/native/mac/build-universal.sh` joins the helper's two
+builds), from that commit (Windows x64 waits for a Windows signing certificate; the workflow's matrix says
+how to add it back), signs packages, notarizes Mac packages, launches each packaged
+process in isolation and runs native helper conformance. `desktop-signing` supplies build secrets,
+to the one step that builds the signed packages alone, never the install, the tests or an outside
+action; `desktop-release` gates promotion. Configure required reviewers on that environment before
+use. Both environments deploy only from `main` (a run uses the workflow on its own ref, so one
+dispatched from a pushed branch or tag could otherwise bring its own steps to the secrets): dispatch
+the release from `main`, naming the tag (`gh workflow run desktop-release.yml -f
+tag=desktop-vX.Y.Z`).
+
+Repository/environment variables:
+
+| Variable | Meaning |
+|---|---|
+| `ATLAS_DESKTOP_UPDATE_URL` | Public HTTPS base, such as `https://downloads.example.com/atlas`; no credentials/query |
+| `ATLAS_WINDOWS_PUBLISHER` | Exact certificate publisher expected by the Windows updater |
+| `DESKTOP_PUBLISH_ROLE` | AWS OIDC role limited to the release bucket/prefix |
+| `AWS_REGION` | Release bucket region |
+| `DESKTOP_RELEASE_BUCKET` | Existing S3 bucket served by the HTTPS feed |
+| `DESKTOP_RELEASE_PREFIX` | Bucket key prefix corresponding to the feed base, such as `atlas` |
+
+Secrets: `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`,
+`APPLE_TEAM_ID`, `WINDOWS_CSC_LINK`, `WINDOWS_CSC_KEY_PASSWORD`. Use the same Mac Developer ID team
+and Windows publisher across releases. Certificates must permit unattended signing; a hardware
+signing service would require adapting the signing configuration. Keep secrets in GitHub, never
+in the repo. The workflow creates no bucket, distribution, role or certificate:
+`scripts/setup-releases-and-payments.sh` walks an admin through making them, the GitHub
+environments and secrets, and Stripe.
+
+The base maps to `stable/darwin/universal` and, once Windows is signed, `stable/win32/x64`. Each gets
+`latest-mac.yml` or `latest.yml`; payload names include version, commit and architecture, and each
+update has its `.blockmap`, so an update downloads only what changed. Macs update from the zip, so
+`latest-mac.yml` lists the zip alone: the DMG is signed, then notarized by Apple and its ticket
+stapled in after the build, which changes its bytes, and `release.json` names it with its digest
+for the publisher to check. The publisher
+validates every target it's given (`--targets`, the Mac by default), identities and SHA-512
+checksums before changing S3. It uploads immutable payloads first, conditional channel manifests
+next, and last copies the Mac DMG to `stable/darwin/universal/Atlas-latest.dmg` (no-cache, saved as
+`Atlas.dmg`): the fixed address esoteria.ai's Download for Mac button and the server's download
+page (`/download`, `atlas.gateway.downloads`) link, always the newest. Existing payloads
+cannot change bytes; existing versions cannot change commit; stable cannot go backwards.
+CloudFront must respect `no-cache,max-age=0` for manifests (minimum TTL zero); payloads may cache
+for a year. Public artifacts contain desktop code only, never profile data or engine secrets.
+
+S3 cannot atomically replace three objects: a failed promotion can advance only some feeds.
+Rerun the same staged release to finish and verify every feed before raising the server floor.
+Conditional ETags refuse competing promotions. Repair a faulty desktop with a higher version;
+server rollback is a separate admin operation. Automatic desktop rollback is not provided.
+
+## Release verification and migration
+
+Before approving promotion, test two signed versions on a real Apple chip Mac, an Intel Mac and Windows x64
+using an isolated HTTPS feed base and the same signing identities. Build both with
+`bun run --cwd desktop package` and that test feed in `ATLAS_DESKTOP_UPDATE_URL`; gather the
+three output folders and use `scripts/publish_desktop.py` against the test bucket/prefix.
+Start A, save sign-in/preferences, type unsent words and attach a file, publish B, watch background
+download, then use Restart to update. Confirm B's version/commit, sign-in, settings, words and
+attachment bytes. Repeat for ordinary quit (no relaunch), bad signature/checksum, unavailable feed,
+active Dictate/Compose, repeated clicks, failed draft save and OS shutdown. Verify permissions still
+belong to Atlas. Production builds use the production feed and receive the same package checks.
+Record the upgrade evidence in the release approval. Automated logic tests do not replace this.
+
+The packaged probe can verify an installed or staged process without reading a profile:
+
+```sh
+python3 scripts/verify-desktop-package.py /Applications/Atlas.app/Contents/MacOS/Atlas \
+  --version X.Y.Z --commit <full-commit>
+```
+
+On Windows pass the installed `Atlas.exe` path. It uses a temporary Electron data directory and
+reports the actual running package version, commit, bundled helper and Atlas's coding skills
+(`cloud_computer/coding_agent/skills/`, carried as `coding-skills`). This is an identity and
+launch check, not an installer upgrade test. For a local unsigned Mac bundle: build the release
+helper, run `bun run --cwd desktop build`, then `node scripts/package-desktop.mjs --smoke`.
+Smoke output cannot be promoted. Release packaging refuses an uncommitted desktop tree. Only the
+signed release is Atlas (`ai.esoteria.atlas`); a smoke build, signed by hand or not, is Atlas Dev
+(`ai.esoteria.atlas.dev`, `scripts/desktop-identity.mjs`), so its switches in System Settings'
+permission lists are its own rows and never pass for Atlas's (live 2026-11-08: a test build's
+Input Monitoring row read on beside the real Atlas's, which stayed off).
+
+Old Atlas used a custom manifest and thin installer; it cannot consume this feed or payload layout.
+Start migration with a one-time signed DMG/NSIS installation and set up the new server connection.
+Keep the new feed separate from the old manifest namespace. Do not point old clients at this feed,
+copy an old token to a different profile, or assume an old install can use an automatic updater
+bridge. The Mac bundle id remains `ai.esoteria.atlas`, but signing identity changes can still prompt
+for permissions. Do not claim old Atlas's ad-hoc grants survive the first Developer ID installation.
+
+Sources for the independent implementation:
+[Old Atlas map](../old-atlas.md), local Hermes updater patterns,
+[electron-builder v26 update contract](https://www.electron.build/v26/docs/features/auto-update/),
+[GitHub runner labels](https://docs.github.com/en/actions/reference/runners/github-hosted-runners),
+and [S3 conditional writes](https://docs.aws.amazon.com/cli/latest/reference/s3api/put-object.html).
+No Hermes source was copied.

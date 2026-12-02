@@ -1,0 +1,12 @@
+<!doctype html><title>Public pricing with changing widget</title>
+<h1>Starter pricing</h1><iframe id="widget" title="Help"></iframe>
+<script>
+const signal = new URLSearchParams(location.search).get('change');
+widget.src = `http://localhost:${location.port}/public-help.html`;
+const watch = setInterval(async () => {
+  if ((await (await fetch(`/page-signals/${signal}`)).text()) !== 'go') return;
+  clearInterval(watch);
+  widget.onload = () => fetch(`/page-signals/${signal}/applied`, {method:'POST'});
+  widget.src = `http://localhost:${location.port}/filled-credential.html`;
+}, 30);
+</script>

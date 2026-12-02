@@ -1,0 +1,340 @@
+"""Custom MCP discovery and calls keep live selected contracts and existing task authority."""
+
+import hashlib
+import json
+from dataclasses import replace
+from typing import cast
+
+import httpx
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import ValidationError
+
+from atlas import hosted_mcp_catalog as hosted
+from atlas.authority import AuthorityChanged, guarded
+from atlas.connections import custom_mcp as live
+from atlas.integrations import mcp
+from atlas.integrations.custom_mcp import endpoint
+from atlas.integrations.errors import ProviderError
+from atlas.integrations.providers import Providers
+from atlas.source_refs import record_source
+from atlas.store import custom_mcp, tasks
+from atlas.store.custom_mcp import SavedMcp
+from atlas.tools import mcp_app_cards
+from atlas.tools.action_decision import levels
+from atlas.tools.action_review import propose
+from atlas.tools.connected import using
+from atlas.tools.registry import JsonObject, ToolContext, tool_error, within_scope
+from atlas.tools.saved import answered
+from atlas.tools.skill_guides import usage_reference
+
+
+def available(context: ToolContext) -> list[SavedMcp]:
+    """Selected profile slots within inherited limits."""
+    return [connection for connection, status in listed(context) if status == "ready"]
+
+
+def listed(context: ToolContext) -> list[tuple[SavedMcp, str]]:
+    """Every connection within inherited limits, with its status as GetDynamicTools reports its
+    namespace: "ready" to use, "needsAuth" until the user reconnects it, "error" when its server
+    is no longer one Atlas may reach."""
+    if context.task is None:
+        return []
+    allowed = using(context).connection_ids
+    return [
+        (c, _status(c))
+        for c in custom_mcp.listing(context.database)
+        if allowed is None or c.id in allowed
+    ]
+
+
+def _status(connection: SavedMcp) -> str:
+    try:
+        hosted.require_url(connection.url, connection.preset_id)
+    except ValueError:
+        return "error"
+    return "ready" if connection.state == "connected" else "needsAuth"
+
+
+def _names(connection: SavedMcp) -> set[str]:
+    names = {"custom_mcp", connection.id}
+    if preset := hosted.at(connection.url):
+        names |= {preset.id, preset.service_id}
+    return names
+
+
+def matches(named: str | None, context: ToolContext) -> bool:
+    """Dispatch by provider or stable ID; user labels never shadow built-in identifiers."""
+    return named == "custom_mcp" or any(named in _names(c) for c in available(context))
+
+
+async def search(args: JsonObject, context: ToolContext) -> list[JsonObject]:
+    """Offer cached selected contracts; listing capabilities grants no execution authority."""
+    query = str(args.get("query", "")).casefold().split()
+    named, selected = args.get("app"), args.get("connection")
+    result: list[JsonObject] = []
+    for connection in available(context):
+        if selected and selected != connection.id:
+            continue
+        if named and named not in _names(connection) | {connection.name}:
+            continue
+        preset = hosted.at(connection.url)
+        guide = usage_reference(context, preset.guide, preset.reference) if preset else None
+        for tool in connection.tools:
+            if not tool["enabled"]:
+                continue
+            words = " ".join(
+                (connection.name, preset.name if preset else "", tool["name"], tool["description"])
+            ).casefold()
+            if not query or any(word in words for word in query):
+                result.append(
+                    {
+                        "app": "custom_mcp",
+                        "connection": connection.id,
+                        "name": connection.name,
+                        "action": tool["name"],
+                        "about": tool["description"],
+                        "input_schema": tool["input_schema"],
+                        "runs": "inspect",
+                        "server": connection.url,
+                    }
+                )
+                if preset and guide:
+                    result[-1]["usage_guide"] = guide
+                    result[-1]["service"] = preset.id
+    return result[:15]
+
+
+def chosen_connection(args: JsonObject, context: ToolContext) -> SavedMcp:
+    """The connection the call names (`app`, `connection`) among those this run may use. Raises
+    ValueError unless exactly one fits."""
+    choices = [
+        c
+        for c in available(context)
+        if context.action_connection_id in (None, c.id)
+        and (not args.get("connection") or c.id == args["connection"])
+    ]
+    if args.get("app") != "custom_mcp":
+        choices = [c for c in choices if args.get("app") in _names(c) | {c.name}]
+    if len(choices) != 1:
+        raise ValueError(
+            "Name the exact custom MCP connection id; no account is selected implicitly."
+        )
+    return choices[0]
+
+
+def _binding(connection: SavedMcp, tool: JsonObject, arguments: JsonObject) -> str:
+    """What one run is fenced on: the sign-in and selection it started under, too."""
+    return hashlib.sha256(
+        json.dumps(
+            [
+                connection.id,
+                connection.url,
+                connection.generation,
+                connection.revision,
+                tool["digest"],
+                arguments,
+            ],
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()
+
+
+def _reviewed(connection: SavedMcp, tool: JsonObject, arguments: JsonObject) -> str:
+    """What a card's yes is to: this connection's tool contract and arguments, not its sign-in, so
+    a yes the user gives after a Reconnect that kept the tool runs it."""
+    return hashlib.sha256(
+        json.dumps(
+            [connection.id, connection.url, tool["digest"], arguments], sort_keys=True
+        ).encode()
+    ).hexdigest()
+
+
+async def call(args: JsonObject, context: ToolContext) -> str:
+    """Refresh contracts and check effect/scope; writes need exact review and never replay."""
+    sent = False
+    mutates = False
+    current: SavedMcp | None = None
+    providers = context.providers
+    if not isinstance(providers, Providers):
+        return tool_error("The connection's transport is unavailable.")
+    try:
+        chosen = chosen_connection(args, context)
+        current = await live.refresh(
+            context.database, providers, chosen.id, context.clock().timestamp()
+        )
+        tool = next(
+            (t for t in current.tools if t["name"] == args.get("action") and t["enabled"]), None
+        )
+        if tool is None:
+            raise ValueError(
+                "This tool is disabled, changed or no longer available. Review it in Connectors."
+            )
+        arguments = args.get("arguments", {})
+        if not isinstance(arguments, dict):
+            raise ValueError("Tool arguments must be an object.")
+        arguments = cast(JsonObject, arguments)
+        Draft202012Validator(tool["input_schema"]).validate(arguments)  # pyright: ignore[reportUnknownMemberType] - jsonschema leaves validate's arguments untyped
+        binding = _binding(current, tool, arguments)
+        reviewed = _reviewed(current, tool, arguments)
+        effect = await _effect(current, tool, arguments, reviewed, context)
+        mutates = effect["kind"] != "read"
+        evidence = {
+            "provider": "custom_mcp",
+            "connection_id": current.id,
+            "account": current.name,
+            "server": current.url,
+            "tool_contract": tool,
+            "effect": effect,
+            "requires_exact_review": True,
+        }
+        checked = await within_scope(
+            "RunAppAction", args, replace(context, action_evidence=evidence)
+        )
+        if isinstance(checked, str):
+            return tool_error(checked)
+        if (mutates or levels.waits_on_its_card(checked)) and not context.run.decided_card:
+            canonical = {
+                "app": "custom_mcp",
+                "connection": current.id,
+                "action": tool["name"],
+                "arguments": arguments,
+            }
+            return propose(
+                "RunAppAction",
+                canonical,
+                replace(checked, expected_evidence=reviewed),
+                account=current.name,
+                connection_id=current.id,
+            )
+
+        def guard() -> None:
+            _guard(current, tool, arguments, binding, checked)
+
+        with guarded(guard):
+            guard()
+            sent = True
+            result = await mcp.call_tool_result(
+                providers.custom_http,
+                current.url,
+                await live.token(context.database, providers, current, context.clock().timestamp()),
+                tool["name"],
+                arguments,
+                server=current.name,
+                strict=True,
+            )
+        answer = mcp.tool_answer(result, current.name)
+        await mcp_app_cards.capture(context, current, tool, arguments, result)
+        return _result(current, tool, effect, answer, checked)
+    except (ValueError, ValidationError, AuthorityChanged) as error:
+        return tool_error(str(error), uncertain=sent and mutates)
+    except ProviderError as error:
+        if error.kind == "token_refused" and current is not None:
+            try:
+                repair = await live.repair_refusal(
+                    context.database, providers, current, context.clock().timestamp()
+                )
+            except ValueError as changed:
+                return tool_error(str(changed))
+            except (ProviderError, httpx.HTTPError):
+                return tool_error(
+                    "Authorization could not be refreshed. Try again from Connectors."
+                )
+            return tool_error(repair)
+        return tool_error(str(error), uncertain=sent and mutates and error.kind == "failed")
+    except httpx.HTTPError:
+        return tool_error(
+            "The custom MCP server did not answer. Try again later.", uncertain=sent and mutates
+        )
+
+
+async def _effect(
+    current: SavedMcp, tool: JsonObject, arguments: JsonObject, reviewed: str, context: ToolContext
+) -> JsonObject:
+    if context.reviewed_card_id:
+        if context.expected_evidence != reviewed:
+            raise ValueError(
+                f"This action changed in {current.name} after its card was made, so it didn't "
+                "run. Ask Atlas for it again to see a new card."
+            )
+        effect = (context.action_evidence or {}).get("effect", {})
+    else:
+        if context.inspect_action is None:
+            raise ValueError("Atlas cannot inspect this tool's effect here.")
+        effect = await context.inspect_action(
+            "custom_mcp",
+            {
+                "connection_id": current.id,
+                "server": current.url,
+                "tool_contract": {k: tool[k] for k in ("name", "description", "input_schema")},
+                "arguments": arguments,
+            },
+            context,
+        )
+    if effect.get("kind") not in {"read", "change", "send", "spend"}:
+        raise ValueError(
+            "Atlas needs to establish an allowed concrete effect before this tool can run."
+        )
+    if (
+        effect["kind"] != "read"
+        and context.task
+        and tasks.root(context.database, context.task).trigger == "compose"
+    ):
+        raise ValueError("Compose only reads custom connections. Ask for this action in chat.")
+    return effect
+
+
+def _guard(
+    current: SavedMcp, tool: JsonObject, arguments: JsonObject, binding: str, context: ToolContext
+) -> None:
+    if context.authority_guard:
+        context.authority_guard()
+    endpoint(current.url)
+    hosted.require_url(current.url, current.preset_id)
+    now = custom_mcp.get(context.database, current.id)
+    active = next((t for t in now.tools if t["name"] == tool["name"] and t["enabled"]), None)
+    allowed = {c.id for c in available(context)}
+    if (
+        current.id not in allowed
+        or active is None
+        or _binding(now, active, arguments) != binding
+        or now.state != "connected"
+    ):
+        raise AuthorityChanged("This connection or tool changed. Inspect it again.")
+
+
+def _result(
+    current: SavedMcp,
+    tool: JsonObject,
+    effect: JsonObject,
+    answer: JsonObject,
+    context: ToolContext,
+) -> str:
+    if answer.get("unsupported_content"):
+        return tool_error(
+            "The server returned media or resource content Atlas cannot read. "
+            + (
+                "The action may have completed; check its outcome before doing anything again."
+                if effect["kind"] != "read"
+                else "Ask for a tool with text or structured results."
+            ),
+            uncertain=effect["kind"] != "read",
+        )
+    record_source(
+        connection_id=current.id,
+        provider="custom_mcp",
+        account=current.name,
+        resource=tool["name"],
+    )
+    return json.dumps(
+        {
+            "message": f"{effect['summary']} in {current.name}.",
+            "source": {
+                "provider": "custom_mcp",
+                "connection_id": current.id,
+                "account": current.name,
+                "action": tool["name"],
+                "observed_at": context.clock().isoformat(),
+            },
+            **answered(context, f"{current.name} {tool['name']}", answer, 20000),
+        }
+    )

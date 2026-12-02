@@ -1,0 +1,16 @@
+From: Contoso Billing <billing@contoso.example>
+To: vivek@esoteria.ai
+Subject: Invoice INV-20817 is due October 31
+Date: Wed, 15 Oct 2026 06:00:03 +0000
+Message-ID: <0100019a2b3c4d5e-6f7a8b9c-0d1e-2f3a-4b5c-6d7e8f9a0b1c-000000@email.amazonses.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: base64
+Feedback-ID: 1.us-east-1.abcDEF123ghiJKL456=:AmazonSES
+
+PGh0bWw+PGJvZHk+PHA+SGkgVml2ZWssPC9wPjxwPllvdXIgaW52b2ljZSA8Yj5JTlYtMjA4MTc8
+L2I+IGZvciA8Yj4kNCwyMDAuMDA8L2I+IGlzIGR1ZSBvbiA8Yj5PY3RvYmVyIDMxLCAyMDI2PC9i
+Pi48L3A+PHA+PGEgaHJlZj0iaHR0cHM6Ly9wYXkuY29udG9zby1iaWxsaW5nLmV4YW1wbGUvaS9J
+TlYtMjA4MTc/az00ZjhhMmMxZTliN2QzYTVmIj5WaWV3IGFuZCBwYXkgaW52b2ljZTwvYT48L3A+
+PHA+UXVlc3Rpb25zPyBSZXBseSB0byB0aGlzIGVtYWlsLjwvcD48cD4mbWRhc2g7IENvbnRvc28g
+QmlsbGluZzwvcD48L2JvZHk+PC9odG1sPgo=

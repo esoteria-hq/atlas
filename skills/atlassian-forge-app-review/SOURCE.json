@@ -1,0 +1,32 @@
+{
+  "name": "atlassian-forge-app-review",
+  "adaptation": "Grok Bot's Atlassian Forge plugin skill forge-app-review (plugin 6391-forge-skills), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Atlassian (atlassian/forge-skills)). The capture holds no licence file and no frontmatter licence for this skill, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "6391-forge-skills",
+      "skill": "forge-app-review",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "6391-forge-skills/skills/forge-app-review/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/atlassian/forge-skills/tree/4f04ae02879435f23808a4798da28f75d3ab74c3/skills/forge-app-review",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        ".gitignore",
+        "README.md",
+        "SKILL.md",
+        "modules/connector-review.md"
+      ],
+      "sha256": {
+        ".gitignore": "0d4644293634dbe03103359105b0b39dfd919d320740fe9291233f8263d8a5b0",
+        "README.md": "6612fa2d78598c730afb342586b73aede1d3f5f6dbd937cf37b1cd036606fea1",
+        "SKILL.md": "c830942585bf03201107c86e4a964bb40c649781e1814f53095064a069574f87",
+        "modules/connector-review.md": "bc79ac16782e7023a173cf6fde1c6f7afd276a56cffa3ae215cf3e8f973eed52"
+      }
+    }
+  ]
+}

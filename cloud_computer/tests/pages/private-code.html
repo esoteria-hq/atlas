@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Enter your code</title></head>
+<body>
+  <form id="verify" action="private-code-accepted.html">
+    <label>Verification code <input id="code" name="code" inputmode="numeric" maxlength="6"></label>
+    <button type="submit">Verify</button>
+  </form>
+  <script>
+    document.getElementById("verify").onsubmit = (event) => {
+      event.preventDefault();
+      const right = document.getElementById("code").value === "482913";
+      location.href = "private-code-accepted.html#" + (right ? "right" : "wrong");
+    };
+  </script>
+</body>
+</html>

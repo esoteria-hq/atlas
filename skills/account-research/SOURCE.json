@@ -1,0 +1,59 @@
+{
+  "name": "account-research",
+  "adaptation": "Atlas Stacked workflow; selected methodology paraphrased and adapted; no upstream execution infrastructure or unreviewed helper imported.",
+  "sources": [
+    {
+      "repo": "anthropic",
+      "path": "sales/skills/account-research/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/account-research/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "sales/skills/account-context/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/account-context/SKILL.md"
+    },
+    {
+      "repo": "marketing",
+      "path": "skills/prospecting/references/account-research.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/prospecting/references/account-research.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "enterprise-search/skills/search-strategy/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/enterprise-search/skills/search-strategy/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "enterprise-search/skills/knowledge-synthesis/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/enterprise-search/skills/knowledge-synthesis/SKILL.md"
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "account-research",
+      "share_id": "B6nsTFJlkGP4R-BbdIzeV",
+      "creator": "Stefan Markarian",
+      "skill": "account-research",
+      "category": "Sales",
+      "appearances": [
+        "account-research"
+      ],
+      "path": ".scratch/template-skills/capture/templates/account-research.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "01be6c9185c4c0dcec6caf845ad4d43d93d1eb8113b43c9b30dd755aae8a0358"
+      },
+      "merged": true
+    }
+  ],
+  "shipped_support": "Only authored Atlas references and explicitly reviewed helper assets. Upstream supporting files are not automatically shipped."
+}

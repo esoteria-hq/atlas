@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Sign in to Acme</title></head>
+<body>
+  <h1>Sign in to Acme</h1>
+  <form id="login">
+    <label for="email">Email</label>
+    <input type="email" id="email" name="email">
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password">
+    <button type="submit">Sign in</button>
+  </form>
+  <script>
+    // Signs in only with the test's login, written encoded so that no read finds it in this
+    // source; the page never shows what was typed.
+    document.getElementById("login").onsubmit = (event) => {
+      event.preventDefault();
+      const right = document.getElementById("email").value === atob("ZGFuYUBhY21lLmNvbQ==") &&
+        document.getElementById("password").value === atob("Y29ycmVjdC1ob3JzZS1iYXR0ZXJ5LTk=");
+      location.href = right ? "vault-signed-in.html" : "vault-login.html?wrong";
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+---
+title: "A new email, its Wake-up, and the check that comes back"
+---
+stateDiagram-v2
+  direction LR
+  state "Legend" as legend {
+    lg0: Atlas works
+    lg1: waiting to start
+    lg2: quiet
+  }
+  class lg0 blue
+  class lg1 yellow
+  class lg2 tan
+  state "At the same time" as all {
+    state "The new email" as r0 {
+      s0: No new email
+      s1: The Decision model judges it
+      s2: Left asleep
+      s3: Wake-up waits to start
+      s4: Atlas works on it
+      s5: Landed: a Finding in Today's output
+      s6: Landed: a card on Needs you
+      s7: Ended showing nothing
+      s8: Landed: a result in Today's output
+      [*] --> s0
+      s0 --> s1: a new email arrives
+      s1 --> s2: the Decision model leaves Atlas asleep
+      s1 --> s3: it wakes Atlas
+      s3 --> s4: Atlas picks it up
+      s3 --> s2: the Decision model leaves Atlas asleep
+      s4 --> s5: it notes a Finding
+      s4 --> s6: it leaves you a card
+      s4 --> s7: it ends with nothing to show
+      s4 --> s8: it acts and records the result
+    }
+    --
+    state "The item's Next check" as r1 {
+      s9: No check: waits for news
+      s10: Item closed
+      s11: Next check set for later
+      s12: Next check due
+      s13: Check's Wake-up waits to start
+      s14: Comeback waits for its turn
+      s15: Atlas checks the item
+      s16: Atlas comes back in your chat
+      [*] --> s9
+      s9 --> s10: the run closes the item [when Atlas works on it]
+      s9 --> s11: the run sets a later check [when Atlas works on it]
+      s11 --> s12: time passes
+      s12 --> s13: it starts a Wake-up
+      s12 --> s14: it comes back in your chat
+      s13 --> s15: Atlas picks the check up [unless Atlas works on it]
+      s14 --> s16: Atlas picks the check up [unless Atlas works on it]
+      s15 --> s9: the check ends
+      s15 --> s11: the check fails: it tries again later
+      s16 --> s9: the check ends
+      s16 --> s11: the check fails: it tries again later
+    }
+  }
+  class s0 tan
+  class s1 yellow
+  class s2 tan
+  class s3 yellow
+  class s4 blue
+  class s15 blue
+  class s16 blue

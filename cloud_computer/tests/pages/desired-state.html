@@ -1,0 +1,35 @@
+<!doctype html><title>Desired control state</title>
+<label>Contact permitted <input id="allowed" type="checkbox" checked onchange="changes.textContent='Changes: '+(++window.count)"></label>
+<p id="changes">Changes: 0</p><script>window.count=0;</script>
+<label>Primary <input id="primary" type="radio" name="contact" checked></label>
+
+<div id="custom" role="checkbox" tabindex="0" aria-checked="false" onclick="this.setAttribute('aria-checked',this.getAttribute('aria-checked')==='true'?'false':'true')">Include archived</div>
+<label>Mixed <input id="mixed" type="checkbox"></label><script>mixed.indeterminate=true;</script>
+<fieldset id="plansGroup"><label>Plans <select id="plans" multiple onchange="selectionChanges.textContent='Selection changes: '+(++window.selectionCount)"><option value="monthly">Monthly</option><option value="yearly" selected>Annual</option><option value="trial">Trial</option></select></label></fieldset>
+<p id="selectionChanges">Selection changes: 0</p><script>window.selectionCount=0;</script>
+<select id="single"><option value="a">Only one</option></select>
+<select id="duplicates" multiple><option value="a">Shared</option><option value="b">Shared</option></select>
+
+<div id="cover" hidden style="position:fixed;inset:0;z-index:10000;background:white">Covered</div>
+<script src="/page-signals.js"></script><script>
+if(location.search.includes('inherited-disabled')){
+ const group=document.createElement('div');group.setAttribute('aria-disabled','true');
+ document.body.append(group);
+ const parent=location.search.includes('shadow') ? group.attachShadow({mode:'open'}) : group;
+ custom.setAttribute('onclick',"this.setAttribute('aria-checked','true'); changes.textContent='Changes: '+(++window.count)");
+ parent.append(custom);
+ if(new URLSearchParams(location.search).has('change')){
+  group.setAttribute('aria-disabled','false');
+  onPageChange(()=>group.setAttribute('aria-disabled','true'));
+ }
+} else {
+ onPageChange(() => {
+  if (new URLSearchParams(location.search).has('disabled')) plansGroup.disabled=true;
+  else cover.hidden=false;
+ });
+}
+</script>
+<fieldset disabled>
+ <legend><label>Legend choice <input id="legendChoice" type="checkbox" onchange="changes.textContent='Changes: '+(++window.count)"></label></legend>
+ <label>Disabled descendant <input id="disabledDescendant" type="checkbox"></label>
+</fieldset>

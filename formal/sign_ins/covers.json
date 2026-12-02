@@ -1,0 +1,70 @@
+{
+  "sync": "957fb91394cf42f24123ddd8feec5b4755a16a8e",
+  "covers": {
+    "atlas/api/secure_forms.py": {
+      "submit": "ae5c1d47af328ab7",
+      "_submitted": "95f8573707b3c2ab",
+      "dismiss": "24c41b5502ab2eaa",
+      "end_waiting": "c7c4c5c8f7018a48",
+      "on_screen": "ed8d91722ff43e66",
+      "_on_screen": "33fd007a7f66e231",
+      "_answering": "1c7e4791fe863403",
+      "_waiting": "3ffee80841345939",
+      "_settled": "b17adc9d920631a5",
+      "_carry_on": "c484f1406f8eb3c9"
+    },
+    "atlas/api/saved_logins.py": {
+      "allow": "eaee546c69e1cd2d",
+      "_carry_on": "2dc364e9e22474a3"
+    },
+    "atlas/api/sign_in_answers.py": {
+      "*": "1821615705efe7c9"
+    },
+    "atlas/approvals/secure_form_fills.py": {
+      "fill": "30b78405e6fc316a",
+      "remap": "ad7d3b6f0bac099e",
+      "drop": "8805d90be1bf74ad",
+      "drop_ended": "567a480cfceabb75",
+      "_filled": "e4f6c0c25cc3e9eb",
+      "_hold": "d5c8927955616f9d"
+    },
+    "atlas/store/secure_forms.py": {
+      "settle": "bcb190b1863715e5",
+      "begin_submission": "ffeda37c406f1540",
+      "submission_refused": "13f850e5025ca18f"
+    },
+    "atlas/tools/secure_form.py": {
+      "secure_form_remap": "3fe52761ff8a5384"
+    },
+    "atlas/api/screen_control.py": {
+      "take_over": "b00c4d666ebf90ec",
+      "hand_back": "7fb887eea69b6f7f"
+    },
+    "atlas/store/screen_hand_overs.py": {
+      "taken": "f728fca6569cd57a",
+      "handed_back": "5f553cceb53149f4"
+    },
+    "atlas/api/connect_cards.py": {
+      "not_now": "5d3fe4d1cd722a26",
+      "carry_on_connected": "3091dd84df9f172d",
+      "reply": "34c2629566f311f1",
+      "_once_done": "2e6a4289044e4434",
+      "_resume": "af8806d9107a9b29"
+    },
+    "atlas/store/connect_cards.py": {
+      "settle": "d825d417de2d2101",
+      "current_request": "384f4327f7678512"
+    },
+    "atlas/api/task_admission.py": {
+      "take_in_message": "9e8bc841a9f9fd4d",
+      "resume_answer": "7967ff2c93a78d51",
+      "resume_with_message": "29743624ab67b0b2"
+    },
+    "atlas/store/tasks.py": {
+      "continue_task": "5f54725e1c5b0bd6",
+      "claim": "bb7ef48d2ba4eb00",
+      "pause": "e27efcdfc5437dfb",
+      "stop": "6add3b282e0ba3d7"
+    }
+  }
+}

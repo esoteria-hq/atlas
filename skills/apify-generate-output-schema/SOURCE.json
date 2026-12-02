@@ -1,0 +1,26 @@
+{
+  "name": "apify-generate-output-schema",
+  "adaptation": "Grok Bot's Apify plugin skill apify-generate-output-schema (plugin 32913266-apify), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Apify (apify/apify-cursor-plugin)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "32913266-apify",
+      "skill": "apify-generate-output-schema",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "32913266-apify/skills/apify-generate-output-schema/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/apify/apify-cursor-plugin/tree/2d191083883fa31bde4a477527bf6223a23fd18e/apify/skills/apify-generate-output-schema",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f25ebb6d4f80ac391ffbbc31a4218a2ff48a862e3b6911844867bdf2f80c41a3"
+      }
+    }
+  ]
+}

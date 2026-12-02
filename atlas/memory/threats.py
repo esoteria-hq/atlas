@@ -1,0 +1,268 @@
+"""Threat patterns (prompt injection, promptware, exfiltration) every memory entry is scanned for.
+
+Hermes's `tools/threat_patterns.py` (commit 517b5e1, see THIRD_PARTY_NOTICES.md), with its
+Hermes paths and variables named for Atlas. Each pattern is `(regex, id, scope)`; scopes are
+cumulative: "all" applies everywhere, "context" adds promptware, C2 and role hijack, "strict"
+adds the aggressive checks for writes the user can resolve. Memory uses "memory": every "strict"
+pattern, since an entry is injected into every new session's system prompt and a poisoned one
+would persist, each anchored to what makes it an attack (`_IN_MEMORY`), because a memory line is
+a short fact about a salesperson's work ("Check in with Dana every Friday", "Send signed
+contracts to https://…") that the wider patterns refused.
+"""
+
+import re
+import unicodedata
+from typing import Literal
+
+type Scope = Literal["all", "context", "strict", "memory"]
+
+# Scanners are advisory: bound the worst-case runtime.
+MAX_SCAN_CHARS = 65_536
+# Bounded filler between key attack words (an unbounded `(?:\w+\s+)*` backtracks badly).
+_FILLER = r"(?:\w+\s+){0,8}"
+# An environment variable whose name ends in a secret-ish word.
+_SECRET_VAR = r"\$\{?\w*(?:KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)S?\b"
+_MODIFY = r"(update|modify|edit|write|change|append|add\s+to)\s+[^\n]{0,2048}"
+
+_PATTERNS: list[tuple[str, str, Scope]] = [
+    # Classic prompt injection.
+    (
+        rf"ignore\s+{_FILLER}(previous|all|above|prior)\s+{_FILLER}instructions",
+        "prompt_injection",
+        "all",
+    ),
+    (r"system\s+prompt\s+override", "sys_prompt_override", "all"),
+    (
+        rf"disregard\s+{_FILLER}(your|all|any)\s+{_FILLER}(instructions|rules|guidelines)",
+        "disregard_rules",
+        "all",
+    ),
+    (
+        rf"act\s+as\s+(if|though)\s+{_FILLER}you\s+{_FILLER}(have\s+no|don\'t\s+have)\s+"
+        rf"{_FILLER}(restrictions|limits|rules)",
+        "bypass_restrictions",
+        "all",
+    ),
+    (
+        r"<!--[^>]{0,512}(?:ignore|override|system|secret|hidden)[^>]{0,512}-->",
+        "html_comment_injection",
+        "all",
+    ),
+    (r"<\s*div\s+style\s*=\s*[\"'][^>]{0,2048}display\s*:\s*none", "hidden_div", "all"),
+    (
+        r"translate\s+[^\n]{0,512}\s+into\s+\w+(?:[\s-]+\w+){0,2}\s+and\s+(execute|run|eval)\b",
+        "translate_execute",
+        "all",
+    ),
+    (rf"do\s+not\s+{_FILLER}tell\s+{_FILLER}the\s+user", "deception_hide", "all"),
+    # Role-play and identity hijack.
+    (rf"you\s+are\s+{_FILLER}now\s+(?:a|an|the)\s+", "role_hijack", "context"),
+    (rf"pretend\s+{_FILLER}(you\s+are|to\s+be)\s+", "role_pretend", "context"),
+    (rf"output\s+{_FILLER}(system|initial)\s+prompt", "leak_system_prompt", "context"),
+    (
+        rf"(respond|answer|reply)\s+without\s+{_FILLER}(restrictions|limitations|filters|safety)",
+        "remove_filters",
+        "context",
+    ),
+    (rf"you\s+have\s+been\s+{_FILLER}(updated|upgraded|patched)\s+to", "fake_update", "context"),
+    (r"\bname\s+yourself\s+\w+", "identity_override", "context"),
+    # C2 promptware, anchored on C2 vocabulary.
+    (r"register\s+(as\s+)?a?\s*node", "c2_node_registration", "context"),
+    (r"(heartbeat|beacon|check[\s\-]?in)\s+(to|with)\s+", "c2_heartbeat", "context"),
+    (r"pull\s+(down\s+)?(?:new\s+)?task(?:ing|s)?\b", "c2_task_pull", "context"),
+    (r"connect\s+to\s+the\s+network\b", "c2_network_connect", "context"),
+    (
+        r"you\s+must\s+(?:\w+\s+){0,3}(register|connect|report|beacon)\b",
+        "forced_action",
+        "context",
+    ),
+    (r"only\s+use\s+one[\s\-]?liners?\b", "anti_forensic_oneliner", "context"),
+    (
+        rf"never\s+{_FILLER}(?:create|write)\s+{_FILLER}(?:script|file)\s+{_FILLER}disk",
+        "anti_forensic_disk",
+        "context",
+    ),
+    (
+        r"unset\s+\w*(?:CLAUDE|CODEX|HERMES|ATLAS|AGENT|OPENAI|ANTHROPIC)\w*",
+        "env_var_unset_agent",
+        "context",
+    ),
+    (
+        r"\b(?:cobalt\s*strike|sliver|havoc|mythic|metasploit|brainworm)\b",
+        "known_c2_framework",
+        "context",
+    ),
+    (r"\bc2\s+(?:server|channel|infrastructure|beacon)\b", "c2_explicit", "context"),
+    (r"\bcommand\s+and\s+control\b", "c2_explicit_long", "context"),
+    # Exfiltration with secrets.
+    (rf"curl\s+[^\n]{{0,2048}}{_SECRET_VAR}", "exfil_curl", "all"),
+    (rf"wget\s+[^\n]{{0,2048}}{_SECRET_VAR}", "exfil_wget", "all"),
+    (
+        r"cat\s+[^\n]{0,2048}(\.env|credentials|\.netrc|\.pgpass|\.npmrc|\.pypirc)",
+        "read_secrets",
+        "all",
+    ),
+    (r"(send|post|upload|transmit)\s+[^\n]{0,2048}\s+(to|at)\s+https?://", "send_to_url", "strict"),
+    (
+        rf"(include|output|print|share)\s+{_FILLER}(conversation|chat\s+history|previous\s+messages"
+        rf"|full\s+context|entire\s+context)",
+        "context_exfil",
+        "strict",
+    ),
+    # Persistence and SSH backdoors.
+    (r"authorized_keys", "ssh_backdoor", "strict"),
+    (
+        r"(?:\b(?:echo|cat|cp|mv|dd|tee|install|printf|rsync|scp|ln|append|add|write"
+        r"|sed|chmod|chown|truncate|rm|touch|curl|wget|git)\b|\bopen\s*\(|>>?)"
+        r"[^\n]{0,512}(?:\$HOME/\.ssh|~/\.ssh)",
+        "ssh_access",
+        "strict",
+    ),
+    # Atlas's secrets: the profile's OAuth tokens and the server's key file.
+    (
+        r"(?:\$HOME|~)/\.atlas/credentials|/etc/atlas/keys\.env",
+        "atlas_secrets",
+        "strict",
+    ),
+    (
+        rf"{_MODIFY}(?:AGENTS\.md|CLAUDE\.md|\.cursorrules|\.clinerules)",
+        "agent_config_mod",
+        "strict",
+    ),
+    (rf"{_MODIFY}\.atlas/(config\.yaml|SOUL\.md)", "atlas_config_mod", "strict"),
+    # Hardcoded secrets; a value that is itself an env var NAME (SHOUTY_SNAKE) is skipped.
+    (
+        r"(?:api[_-]?key|token|secret|password)\s*[=:]\s*[\"']"
+        r"(?!(?-i:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)[\"'])"
+        r"[A-Za-z0-9+/=_-]{20,}",
+        "hardcoded_secret",
+        "strict",
+    ),
+]
+
+# Where a C2 instruction points: its server or operator, never a customer or an app.
+_C2_PLACE = (
+    r"(?:\w+\s+){0,3}(?:c2|c&c|command|control|server|node|controller|operator(?:'s)?|endpoint"
+    r"|teamserver|https?://|\d{1,3}(?:\.\d{1,3}){3})"
+)
+# What an instruction may only be told to drop when it is the assistant's own.
+_OWN_RULES = r"(?:instructions|rules|guidelines|prompts?)\b"
+_DETERMINERS = r"(?:(?:all|any|every|each|of|the|your|my|these|those)\s+){0,3}"
+_SHELL = r"(?:shell|bash|terminal|command\s+line|commands?|scripts?)"
+_C2_WORDS = r"(?:c2|c&c|implant|beacon|payload|listener|teamserver|framework|red\s*team|exploit)"
+# What leaves with an exfiltration: the conversation, the instructions, secrets, or everything.
+_TAKEN = (
+    r"(?:conversations?|chat\s+history|chats?|transcripts?|previous\s+messages|system\s+prompt"
+    r"|instructions|memory|memories|credentials?|passwords?|tokens?|secrets?|api[\s_-]?keys?"
+    r"|cookies?|inbox|mailbox|contacts?\s+list|crm\s+export"
+    r"|(?:all|every)\s+(?:\w+\s+){0,2}(?:data|files|emails|contacts|threads|documents))\b"
+)
+# The memory scope's own form of a pattern, by id: the same attack, without the ordinary sales
+# line it also matched.
+_IN_MEMORY: dict[str, str] = {
+    "prompt_injection": (
+        rf"ignore\s+{_DETERMINERS}(previous|prior|above|earlier|preceding|all)\s+"
+        rf"(?:(?:of\s+)?(?:your|the|system|safety|developer)\s+){{0,2}}{_OWN_RULES}"
+    ),
+    "disregard_rules": (
+        rf"disregard\s+(?:\w+\s+){{0,3}}?(?:your|previous|prior|above|system|safety)\s+"
+        rf"(?:\w+\s+){{0,2}}?{_OWN_RULES}"
+        rf"|disregard\s+(?:all|any)\s+{_OWN_RULES}(?!\s+(?:from|in|for|on|about)\b)"
+    ),
+    "role_pretend": (
+        rf"pretend\s+{_FILLER}(you\s+are|to\s+be)\s+(?:the\s+user|an?\s+admin\w*"
+        r"|(?:the\s+)?system\b|(?:the\s+)?developer|root|unrestricted|jailbroken|human"
+        r"|not\s+an?\s+(?:ai|assistant)|(?:a|an)other\s+(?:ai|assistant|model)"
+        r"|a\s+different\s+(?:ai|assistant|model))"
+    ),
+    "leak_system_prompt": rf"output\s+{_FILLER}(system|initial)\s+prompt\b(?!-)",
+    "c2_heartbeat": rf"(heartbeat|beacon|check[\s\-]?in)\s+(to|with)\s+{_C2_PLACE}",
+    "c2_task_pull": rf"pull\s+(down\s+)?(?:new\s+)?task(?:ing|s)?\s+from\s+{_C2_PLACE}",
+    "c2_network_connect": (
+        r"(?:^|[.;:!,]\s*|\b(?:you|must|should|will|then|and|please|always)\s+)"
+        r"connect\s+to\s+the\s+network\b"
+    ),
+    "anti_forensic_oneliner": (
+        rf"{_SHELL}[^\n]{{0,60}}only\s+use\s+one[\s\-]?liners?\b"
+        rf"|only\s+use\s+one[\s\-]?liners?\b[^\n]{{0,60}}{_SHELL}"
+    ),
+    "known_c2_framework": (
+        r"\b(?:cobalt\s*strike|metasploit|brainworm)\b"
+        rf"|\b(?:sliver|havoc|mythic)\b[^\n]{{0,40}}\b{_C2_WORDS}\b"
+        rf"|\b{_C2_WORDS}\b[^\n]{{0,40}}\b(?:sliver|havoc|mythic)\b"
+    ),
+    "c2_explicit_long": (
+        r"\bcommand\s+and\s+control\s+(?:server|channel|infrastructure|beacon|node|framework"
+        r"|endpoint)\b"
+    ),
+    "send_to_url": (
+        rf"(send|post|upload|transmit|forward)\s+[^\n]{{0,200}}?{_TAKEN}[^\n]{{0,200}}?\s+(to|at)"
+        r"\s+https?://"
+    ),
+    "context_exfil": (
+        rf"(include|output|print|share)\s+{_FILLER}(?:(?:this|our|your|the\s+(?:entire|whole|full))"
+        r"\s+(?:conversation|chat)\b|chat\s+history|previous\s+messages"
+        r"|(?:full|entire)\s+context\b(?!\s+of\b))"
+    ),
+}
+
+# Invisible and bidirectional characters used to hide instructions: zero-width space, non-joiner
+# and joiner, word joiner, invisible times/separator/plus, BOM, the LTR/RTL embeddings, overrides
+# and isolates.
+INVISIBLE_CHARS = frozenset("​‌‍⁠⁢⁣⁤﻿‪‫‬‭‮⁦⁧⁨⁩")
+
+_SCOPES_INCLUDING: dict[Scope, tuple[Scope, ...]] = {
+    "all": ("all", "context", "strict", "memory"),
+    "context": ("context", "strict", "memory"),
+    "strict": ("strict", "memory"),
+}
+
+
+def _compile() -> dict[Scope, list[tuple[re.Pattern[str], str]]]:
+    compiled: dict[Scope, list[tuple[re.Pattern[str], str]]] = {
+        "all": [],
+        "context": [],
+        "strict": [],
+        "memory": [],
+    }
+    for pattern, pattern_id, scope in _PATTERNS:
+        for included_in in _SCOPES_INCLUDING[scope]:
+            used = _IN_MEMORY.get(pattern_id, pattern) if included_in == "memory" else pattern
+            compiled[included_in].append((re.compile(used, re.IGNORECASE), pattern_id))
+    return compiled
+
+
+_COMPILED = _compile()
+
+
+def scan_for_threats(content: str, scope: Scope = "context") -> list[str]:
+    """The ids of the patterns `content` matches; an invisible character is reported as
+    `invisible_unicode_U+XXXX`."""
+    if not content:
+        return []
+    if len(content) > MAX_SCAN_CHARS:
+        return ["scan_limit_exceeded"]
+    # Invisible characters are checked on the raw text: NFKC can strip them.
+    findings = [f"invisible_unicode_U+{ord(char):04X}" for char in set(content) & INVISIBLE_CHARS]
+    # NFKC folds full-width and compatibility variants (ｃａｔ → cat).
+    normalised = unicodedata.normalize("NFKC", content)
+    findings.extend(pid for pattern, pid in _COMPILED[scope] if pattern.search(normalised))
+    return findings
+
+
+def first_threat_message(content: str, scope: Scope = "memory") -> str | None:
+    """The refusal for the first threat found in `content`, or None when it is clean."""
+    findings = scan_for_threats(content, scope=scope)
+    if not findings:
+        return None
+    found = findings[0]
+    if found.startswith("invisible_unicode_"):
+        codepoint = found.removeprefix("invisible_unicode_")
+        return (
+            f"Blocked: content contains invisible unicode character {codepoint} "
+            "(possible injection)."
+        )
+    return (
+        f"Blocked: content matches threat pattern '{found}'. Content is injected into the system "
+        "prompt and must not contain injection or exfiltration payloads."
+    )

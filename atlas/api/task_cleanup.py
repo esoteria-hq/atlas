@@ -1,0 +1,292 @@
+"""Revoke task families before deletion; retry cloud cleanup and owed Stops without waking a
+sleeping machine, nor knocking on one the broker wakes once a call found it asleep and no word of
+it being ready came since, and give an owed Stop up rather than try it forever. A deleted chat's
+paid Sales quotes settle first (`sales_quotes.settle_chat`): their money and supplier records are
+the Atlas balance's and outlive it."""
+
+import asyncio
+import logging
+import sqlite3
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from atlas.api import coding_job_stops
+from atlas.api.live_sessions import LiveSessions
+from atlas.approvals import sales_quotes
+from atlas.connections import campaign_controls
+from atlas.connections.reach import Using
+from atlas.harness import sent_pictures
+from atlas.harness.agent import Agent
+from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
+from atlas.integrations.cloud_computer_answers import Asleep, StopRefused, Unreachable
+from atlas.store import campaigns, comebacks, message_files, owed_mac_coding_stops, tasks
+from atlas.store import sessions as stored
+from atlas.store.db import transaction
+
+logger = logging.getLogger(__name__)
+
+# An owed Stop that fails for a reason that may clear is tried at most this often, waiting this
+# long after its first failure and twice as long after each one after, never longer than the
+# last: Grok Bot's bounded retry (atlas-studies/grokbot changelog/trace-C.md:263,
+# fastRetryBaseDelayMs 5e3, fastRetryMaxDelayMs 6e4, fastRetryMaxAttempts 5).
+STOP_TRIES = 5
+FIRST_WAIT = 5.0
+LONGEST_WAIT = 60.0
+
+# Owed Stops and cleanups in flight at once: all a delete's own cleanups, and the upkeep's width.
+# The machine answers one in about a millisecond, so the engine's wait on each is its trip there
+# and back.
+AT_ONCE = 8
+# Seconds of each upkeep pass spent sending owed Stops, and as many sending owed cleanups, so the
+# queues a reset leaves drain in minutes without holding up its renewals and metering for long.
+PASS_BUDGET = 5.0
+
+
+@dataclass(frozen=True)
+class Budget:
+    """How long one upkeep pass keeps starting owed Stops or cleanups, read on the upkeep's own
+    `clock`: none starts once `PASS_BUDGET` seconds have passed since it began, and those in
+    flight then run past it, up to one more answer each."""
+
+    clock: Callable[[], datetime]
+
+    def spent_from_now(self) -> Callable[[], bool]:
+        """A check of whether the budget, starting now, is spent."""
+        ends = self.clock() + timedelta(seconds=PASS_BUDGET)
+
+        def spent() -> bool:
+            return self.clock() >= ends
+
+        return spent
+
+
+async def forget_session(
+    database: sqlite3.Connection,
+    agent: Agent,
+    sessions: LiveSessions,
+    computer: CloudComputer | None,
+    session_id: str,
+    now: float,
+    *,
+    using: Using,
+) -> None:
+    """Delete a stored session as the rep's Delete does: stop and revoke its task families, settle
+    its paid Sales quotes, then delete its messages and saved results and the files sent in it,
+    and drop it from the live registry and the pictures kept for it (`sent_pictures`). An Open
+    item whose due check a Comeback there took is checked again (`comebacks.hand_back`)."""
+    held = comebacks.leaving(database, session_id)
+    for task in tasks.list_tasks(database, session_id):
+        if tasks.find(database, task.id):
+            await delete_task(
+                database,
+                agent,
+                sessions,
+                computer,
+                task.id,
+                now,
+                using=using,
+                preserve_routines=True,
+            )
+    sales_quotes.settle_chat(database, session_id, now=now)
+    stored.delete_session(database, session_id)
+    message_files.delete_session(database, session_id)
+    comebacks.hand_back(database, held, now=now)
+    sessions.forget(session_id)
+    sent_pictures.forget(session_id)
+
+
+async def delete_task(
+    database: sqlite3.Connection,
+    agent: Agent,
+    sessions: LiveSessions,
+    computer: CloudComputer | None,
+    task_id: str,
+    now: float,
+    *,
+    using: Using,
+    preserve_routines: bool = False,
+) -> bool:
+    """Delete a task as the rep's Delete does: first stop it as Stop does, its campaigns and their
+    provider queues included, since deleting the task takes away the Stop button with it, and
+    a hand-over under it ends with it."""
+    ids = tasks.stop(database, task_id, now=now, cancel_routines=not preserve_routines)
+    if not ids:
+        return False
+    campaign_ids = campaigns.stop_tasks(database, ids, now=now)
+    agent.stop_descendants(task_id)
+    family = [task for each in ids if (task := tasks.find(database, each))]
+    with transaction(database):
+        database.executemany(
+            "INSERT INTO task_cleanup(task_id,session_id,trigger,epoch) VALUES(?,?,?,?) "
+            "ON CONFLICT(task_id) DO UPDATE SET epoch=MAX(epoch,excluded.epoch),retry_at=0",
+            [(t.id, t.session_id, t.trigger, t.epoch) for t in family],
+        )
+    for task in family:
+        if session := sessions.get(task.session_id):
+            session.interrupt()
+            await session.aclose()
+    for campaign_id in campaign_ids:
+        await campaign_controls.pause(campaign_id, using)
+    # Its coding jobs go with the task's row: their Stops are sent while they are still kept, and
+    # one a Mac still owes outlives it, since that Mac may be away.
+    await coding_job_stops.send(database, computer, None, now)
+    with transaction(database):
+        owed_mac_coding_stops.keep(database, ids)
+        database.execute("DELETE FROM tasks WHERE id=?", (task_id,))
+    for task in family:
+        if not tasks.list_tasks(database, task.session_id):
+            sales_quotes.settle_chat(database, task.session_id, now=now)
+            stored.delete_session(database, task.session_id)
+            sessions.forget(task.session_id)
+            sent_pictures.forget(task.session_id)
+    await retry_cleanup(database, computer, now)
+    return True
+
+
+async def retry_cleanup(
+    database: sqlite3.Connection,
+    computer: CloudComputer | None,
+    now: float,
+    *,
+    budget: Budget | None = None,
+) -> None:
+    """Send the cleanups of deleted tasks due by `now` by `budget` (`_send_each`), each failure
+    waiting longer. One waiting for the machine to wake isn't tried and doesn't count."""
+    if computer is None:
+        return
+    due = database.execute(
+        "SELECT task_id,session_id,trigger,epoch,attempts FROM task_cleanup "
+        "WHERE retry_at<=? ORDER BY retry_at LIMIT ?",
+        (now, _how_many(budget)),
+    ).fetchall()
+
+    async def send(row: tuple[str, str, str, int, int]) -> bool:
+        task_id, session_id, trigger, epoch, attempts = row
+        try:
+            await computer.delete_task(Asker(session_id, trigger, task_id, epoch))
+        except Asleep:
+            return False
+        except CloudComputerError:
+            with transaction(database):
+                database.execute(
+                    "UPDATE task_cleanup SET attempts=attempts+1,retry_at=? WHERE task_id=?",
+                    (now + min(300, 2 ** min(attempts + 1, 8)), task_id),
+                )
+        else:
+            with transaction(database):
+                database.execute("DELETE FROM task_cleanup WHERE task_id=?", (task_id,))
+        return True
+
+    await _send_each(due, send, budget)
+
+
+async def _send_each[Row](
+    rows: Sequence[Row], send: Callable[[Row], Awaitable[bool]], budget: Budget | None
+) -> None:
+    """`send` each of `rows`, `AT_ONCE` at a time, the next as one ends, until none is left, one
+    found the machine asleep (`send` gives False), or `budget` is spent, the ones already sent
+    then answering; with no budget (None, a delete's own), the rows are the first `AT_ONCE` due
+    (`_how_many`), sent at once. Each counts as use on the machine and keeps it awake, so a queue
+    a reset left goes in minutes, not one at a time for hours. An error `send` raises stops the
+    sends still going before it is raised, so none outlives the caller."""
+    pending = iter(rows)
+    spent = _never_spent if budget is None else budget.spent_from_now()
+    asleep = False
+
+    async def lane() -> None:
+        nonlocal asleep
+        while not asleep and not spent():
+            row = next(pending, None)
+            if row is None:
+                return
+            asleep = not await send(row)
+
+    try:
+        async with asyncio.TaskGroup() as lanes:
+            for _ in range(AT_ONCE):
+                lanes.create_task(lane())
+    except ExceptionGroup as failed:
+        raise failed.exceptions[0] from failed
+
+
+def _never_spent() -> bool:
+    return False
+
+
+def _how_many(budget: Budget | None) -> int:
+    """How many due rows a send reads: all of them (-1) for the upkeep's `budget`, the first
+    `AT_ONCE` without one."""
+    return AT_ONCE if budget is None else -1
+
+
+async def retry_revocations(
+    database: sqlite3.Connection,
+    computer: CloudComputer | None,
+    *,
+    now: float,
+    budget: Budget | None = None,
+) -> None:
+    """Send the owed Stops due by `now` by `budget` (`_send_each`). No Stop is tried forever:
+    each counts as use on the cloud computer and resets its idle clock, so one sent every pass
+    kept a machine awake for days (2026-11-03, a Round's Stop it refused 13,360 times).
+    One the machine refuses is given up at once, as Grok Bot stops retrying "on deleted or
+    protected items" (atlas-studies/grokbot changelog/grok-bot-changelog-2026-10-27.md:279); one
+    that fails otherwise after `STOP_TRIES`, each wait longer. The machine lets a task's claim
+    lapse by itself within 90 s of its last renewal, so a given-up Stop leaves nothing held. One
+    waiting for the machine to wake isn't tried and doesn't count."""
+    if computer is None:
+        return
+    rows = database.execute(
+        "SELECT r.task_id,r.epoch,r.session_id,r.trigger,COALESCE(t.tries,0) "
+        "FROM task_revocations r LEFT JOIN task_revocation_tries t USING(task_id,epoch) "
+        "WHERE COALESCE(t.retry_at,0)<=? LIMIT ?",
+        (now, _how_many(budget)),
+    ).fetchall()
+
+    async def send(row: tuple[str, int, str, str, int]) -> bool:
+        task_id, epoch, session_id, trigger, tries = row
+        try:
+            await computer.revoke_task(Asker(session_id, trigger, task_id, epoch))
+        except Asleep:
+            return False
+        except Unreachable:
+            return True
+        except StopRefused as refused:
+            logger.warning(
+                "gave up the cloud Stop of task %s (epoch %s): the cloud computer refused it "
+                "(HTTP %s)",
+                task_id,
+                epoch,
+                refused.status,
+            )
+        except CloudComputerError:
+            if tries + 1 < STOP_TRIES:
+                _try_again(database, task_id, epoch, tries + 1, now)
+                return True
+            logger.warning(
+                "gave up the cloud Stop of task %s (epoch %s) after %s tries",
+                task_id,
+                epoch,
+                STOP_TRIES,
+            )
+        with transaction(database):
+            database.execute(
+                "DELETE FROM task_revocations WHERE task_id=? AND epoch=?", (task_id, epoch)
+            )
+        return True
+
+    await _send_each(rows, send, budget)
+
+
+def _try_again(
+    database: sqlite3.Connection, task_id: str, epoch: int, tries: int, now: float
+) -> None:
+    wait = min(LONGEST_WAIT, FIRST_WAIT * 2 ** (tries - 1))
+    with transaction(database):
+        database.execute(
+            "INSERT INTO task_revocation_tries(task_id,epoch,tries,retry_at) VALUES(?,?,?,?) "
+            "ON CONFLICT(task_id,epoch) DO UPDATE SET tries=excluded.tries,"
+            "retry_at=excluded.retry_at",
+            (task_id, epoch, tries, now + wait),
+        )

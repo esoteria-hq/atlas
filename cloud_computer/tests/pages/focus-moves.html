@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Focus moves</title></head><body>
+<label>Note <input id=note></label>
+<button id=publish type=button>Publish</button>
+<p id=pressed>Pressed: 0</p>
+<script>
+  // A page that takes the focus away mid-typing (a widget grabbing it after the third letter):
+  // a space typed after that would press the button that took it.
+  const note = document.getElementById("note"), publish = document.getElementById("publish");
+  let pressed = 0;
+  note.addEventListener("input", () => { if (note.value.length >= 3) publish.focus(); });
+  publish.addEventListener("click", () => {
+    pressed += 1;
+    document.getElementById("pressed").textContent = `Pressed: ${pressed}`;
+  });
+</script>
+</body></html>

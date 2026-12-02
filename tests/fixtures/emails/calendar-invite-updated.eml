@@ -1,0 +1,143 @@
+MIME-Version: 1.0
+Reply-To: Akash Rao <akash@northwind.io>
+Sender: Google Calendar <calendar-notification@google.com>
+Message-ID: <calendar-9a8b7c6d-5e4f-3a2b-1c0d-e9f8a7b6c5d4@google.com>
+Date: Tue, 27 Oct 2026 10:15:02 +0000
+Subject: Updated invitation: Daily catch-up, Northwind pilot @ Daily from
+ 9:30pm to 10:30pm (IST) (vivek@esoteria.ai)
+From: Akash Rao <akash@northwind.io>
+To: vivek@esoteria.ai
+Content-Type: multipart/mixed; boundary="===============6786321235175203547=="
+
+--===============6786321235175203547==
+Content-Type: multipart/alternative;
+ boundary="===============2218921410643160400=="
+
+--===============2218921410643160400==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+This event has been updated
+Changed: time
+
+Daily catch-up, Northwind pilot
+Daily from 9:30pm to 10:30pm
+India Standard Time - Kolkata
+Daily from 10:30pm to 11:30pm
+
+Join with Google Meet: https://meet.google.com/qrs-tuvw-xyz
+
+Daily catch-up on the Northwind pilot.
+
+Invitation from Google Calendar: https://calendar.google.com/calendar/
+
+--===============2218921410643160400==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<div style=3D"font-family:Roboto,Helvetica,Arial,sans-serif"><p style=3D"colo=
+r:#3c4043">This
+event has been updated</p><p style=3D"color:#d93025">Changed: time</p><h2 sty=
+le=3D"font-weight:400">Daily
+catch-up, Northwind pilot</h2><div>Daily from 9:30pm to 10:30pm<br>India Stan=
+dard Time - Kolkata
+<br><span style=3D"text-decoration:line-through">Daily from 10:30pm to 11:30p=
+m</span></div><p><a
+href=3D"https://meet.google.com/qrs-tuvw-xyz">Join with Google Meet</a></p><p=
+>Daily catch-up on the
+Northwind pilot.</p><p style=3D"font-size:12px;color:#70757a">Invitation from=
+ Google Calendar</p></div>
+
+--===============2218921410643160400==
+Content-Transfer-Encoding: quoted-printable
+Content-Type: text/calendar; charset="utf-8"; method="REQUEST"
+MIME-Version: 1.0
+
+BEGIN:VCALENDAR
+PRODID:-//Google Inc//Google Calendar 70.9054//EN
+VERSION:2.0
+CALSCALE:GREGORIAN
+METHOD:REQUEST
+BEGIN:VTIMEZONE
+TZID:America/New_York
+X-LIC-LOCATION:America/New_York
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0400
+TZNAME:EDT
+DTSTART:19700308T020000
+RRULE:FREQ=3DYEARLY;BYMONTH=3D3;BYDAY=3D2SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0400
+TZOFFSETTO:-0500
+TZNAME:EST
+DTSTART:19701101T020000
+RRULE:FREQ=3DYEARLY;BYMONTH=3D11;BYDAY=3D1SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTART;TZID=3DAmerica/New_York:20261020T120000
+DTEND;TZID=3DAmerica/New_York:20261020T130000
+RRULE:FREQ=3DDAILY
+DTSTAMP:20261027T101502Z
+ORGANIZER;CN=3DAkash Rao:mailto:akash@northwind.io
+UID:3h8k2m9q4r1s7t0u5v6w@google.com
+ATTENDEE;CUTYPE=3DINDIVIDUAL;ROLE=3DREQ-PARTICIPANT;PARTSTAT=3DACCEPTED;RSVP=
+=3DTRUE
+ ;CN=3DAkash Rao;X-NUM-GUESTS=3D0:mailto:akash@northwind.io
+ATTENDEE;CUTYPE=3DINDIVIDUAL;ROLE=3DREQ-PARTICIPANT;PARTSTAT=3DACCEPTED;RSVP=
+=3DTRUE
+ ;CN=3Dvivek@esoteria.ai;X-NUM-GUESTS=3D0:mailto:vivek@esoteria.ai
+CREATED:20261015T140000Z
+DESCRIPTION:Daily catch-up on the Northwind pilot.\n\nJoin with Google Meet: =
+https://meet.google.com/qrs-tuvw-xyz
+LAST-MODIFIED:20261027T101502Z
+LOCATION:
+SEQUENCE:1
+STATUS:CONFIRMED
+SUMMARY:Daily catch-up\, Northwind pilot
+TRANSP:OPAQUE
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:This is an event reminder
+TRIGGER:-P0DT0H10M0S
+END:VALARM
+END:VEVENT
+END:VCALENDAR
+
+--===============2218921410643160400==--
+
+--===============6786321235175203547==
+Content-Type: application/ics
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="invite.ics"
+MIME-Version: 1.0
+
+QkVHSU46VkNBTEVOREFSClBST0RJRDotLy9Hb29nbGUgSW5jLy9Hb29nbGUgQ2FsZW5kYXIgNzAu
+OTA1NC8vRU4KVkVSU0lPTjoyLjAKQ0FMU0NBTEU6R1JFR09SSUFOCk1FVEhPRDpSRVFVRVNUCkJF
+R0lOOlZUSU1FWk9ORQpUWklEOkFtZXJpY2EvTmV3X1lvcmsKWC1MSUMtTE9DQVRJT046QW1lcmlj
+YS9OZXdfWW9yawpCRUdJTjpEQVlMSUdIVApUWk9GRlNFVEZST006LTA1MDAKVFpPRkZTRVRUTzot
+MDQwMApUWk5BTUU6RURUCkRUU1RBUlQ6MTk3MDAzMDhUMDIwMDAwClJSVUxFOkZSRVE9WUVBUkxZ
+O0JZTU9OVEg9MztCWURBWT0yU1UKRU5EOkRBWUxJR0hUCkJFR0lOOlNUQU5EQVJEClRaT0ZGU0VU
+RlJPTTotMDQwMApUWk9GRlNFVFRPOi0wNTAwClRaTkFNRTpFU1QKRFRTVEFSVDoxOTcwMTEwMVQw
+MjAwMDAKUlJVTEU6RlJFUT1ZRUFSTFk7QllNT05USD0xMTtCWURBWT0xU1UKRU5EOlNUQU5EQVJE
+CkVORDpWVElNRVpPTkUKQkVHSU46VkVWRU5UCkRUU1RBUlQ7VFpJRD1BbWVyaWNhL05ld19Zb3Jr
+OjIwMjYxMDIwVDEyMDAwMApEVEVORDtUWklEPUFtZXJpY2EvTmV3X1lvcms6MjAyNjEwMjBUMTMw
+MDAwClJSVUxFOkZSRVE9REFJTFkKRFRTVEFNUDoyMDI2MTAyN1QxMDE1MDJaCk9SR0FOSVpFUjtD
+Tj1Ba2FzaCBSYW86bWFpbHRvOmFrYXNoQG5vcnRod2luZC5pbwpVSUQ6M2g4azJtOXE0cjFzN3Qw
+dTV2NndAZ29vZ2xlLmNvbQpBVFRFTkRFRTtDVVRZUEU9SU5ESVZJRFVBTDtST0xFPVJFUS1QQVJU
+SUNJUEFOVDtQQVJUU1RBVD1BQ0NFUFRFRDtSU1ZQPVRSVUUKIDtDTj1Ba2FzaCBSYW87WC1OVU0t
+R1VFU1RTPTA6bWFpbHRvOmFrYXNoQG5vcnRod2luZC5pbwpBVFRFTkRFRTtDVVRZUEU9SU5ESVZJ
+RFVBTDtST0xFPVJFUS1QQVJUSUNJUEFOVDtQQVJUU1RBVD1BQ0NFUFRFRDtSU1ZQPVRSVUUKIDtD
+Tj12aXZla0Blc290ZXJpYS5haTtYLU5VTS1HVUVTVFM9MDptYWlsdG86dml2ZWtAZXNvdGVyaWEu
+YWkKQ1JFQVRFRDoyMDI2MTAxNVQxNDAwMDBaCkRFU0NSSVBUSU9OOkRhaWx5IGNhdGNoLXVwIG9u
+IHRoZSBOb3J0aHdpbmQgcGlsb3QuXG5cbkpvaW4gd2l0aCBHb29nbGUgTWVldDogaHR0cHM6Ly9t
+ZWV0Lmdvb2dsZS5jb20vcXJzLXR1dncteHl6CkxBU1QtTU9ESUZJRUQ6MjAyNjEwMjdUMTAxNTAy
+WgpMT0NBVElPTjoKU0VRVUVOQ0U6MQpTVEFUVVM6Q09ORklSTUVEClNVTU1BUlk6RGFpbHkgY2F0
+Y2gtdXBcLCBOb3J0aHdpbmQgcGlsb3QKVFJBTlNQOk9QQVFVRQpCRUdJTjpWQUxBUk0KQUNUSU9O
+OkRJU1BMQVkKREVTQ1JJUFRJT046VGhpcyBpcyBhbiBldmVudCByZW1pbmRlcgpUUklHR0VSOi1Q
+MERUMEgxME0wUwpFTkQ6VkFMQVJNCkVORDpWRVZFTlQKRU5EOlZDQUxFTkRBUgo=
+
+--===============6786321235175203547==--

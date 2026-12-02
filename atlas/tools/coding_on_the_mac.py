@@ -1,0 +1,414 @@
+"""A coding job on the user's Mac (`CodingAgent` with where mac): any of the three coding agents,
+run there by the desktop app as one long-running job in an Atlas folder of its own
+(`~/Atlas/coding-jobs/<job id>`), never in the user's own copy of the repository; the repository
+cloned there and its Work branch pushed with the user's own GitHub sign-in on the Mac, its pull
+request opened with their `gh` when that is signed in
+(docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md). The job is approved once when
+it starts, by that computer's Execution setting: Never allow refuses it, Ask every time puts the
+whole job on one card, and Always allow lets Auto Review check it as it runs
+(`auto_review_gate`). The Mac tells the engine when it ends (`api.mac_coding_jobs`), which wakes
+the run as for the cloud computer; a follow-up, a read of how it stands (`get`), a dump and a
+cancel go to the Mac it runs on. A
+Mac asleep or with Atlas closed, and a Windows computer, fail the launch saying so and offering the
+cloud computer. Images and files go with the start or follow-up (`coding_attachments.for_the_mac`)
+into the job's repository there, and the desktop gives the coding agent Atlas's coding skills in
+the job's folder, which the brief names as on the cloud computer."""
+
+import hashlib
+import json
+
+from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, CodingAgentName
+from atlas.coding_job_results import ASK_THE_USER, ENDED, SHOW_IT_AND_SUM_UP, from_the_mac
+from atlas.connections import coding_job_github
+from atlas.connections.coding_job_github import NotPicked
+from atlas.connections.reach import NotConnected
+from atlas.devices.devices import Devices, OnTheLine
+from atlas.integrations.coding_agents import model_relay_address
+from atlas.store import coding_job_tokens, coding_jobs, mac_execution
+from atlas.store.coding_jobs import Job
+from atlas.tools import coding_attachments
+from atlas.tools.arguments import flag, text
+from atlas.tools.cloud_computer_asks import saved_secrets
+from atlas.tools.coding_job_views import (
+    LONGEST_JOB,
+    READ_ALLOWANCE,
+    SHOW_ITS_CARD,
+    follow,
+    launch_message,
+    reply_mode,
+    shown,
+    title_of,
+)
+from atlas.tools.computer_commands import COMMANDS
+from atlas.tools.connected import using
+from atlas.tools.mac_shell import ASKED_IN_A_CHAT, NEVER_ALLOWED
+from atlas.tools.on_the_mac import ask_mac, on_mac
+from atlas.tools.registry import JsonObject, ToolContext
+from atlas.tools.tool_outcome import tool_error
+
+CODING_AGENT = "CodingAgent"
+# How long the Mac has to take a start, a follow-up or a stop: the clone and the coding agent run
+# after it answers.
+_ANSWER_S = 60
+# How long the Mac has to say how a job stands: its counts are git's read of the job's folder.
+_STATUS_S = 30
+_OFFER = " Offer to run it on the cloud computer instead (launch again with where: cloud_computer)."
+_WINDOWS = (
+    "Coding jobs run only on a Mac, and the user's computer with Commands on is a Windows PC, so"
+    " nothing started."
+)
+_NO_RELAY = (
+    "Atlas's coding agent can't reach Atlas's model from the user's Mac: this server has no public"
+    " address for its model relay."
+)
+# The coding skills a coding job is given wherever it runs (cloud_computer/coding_agent/skills/,
+# which the desktop app carries too), named in its brief.
+_SKILLS = (
+    " Your coding skills fit this work: systematic-debugging, test-driven-development,"
+    " code-review, simplify-code, spike, fix-ci and fix-merge-conflicts."
+)
+# How a job on the Mac takes its screenshots: Chrome's own sandbox can't start inside the Mac's
+# box (desktop/src/main/coding-jobs/box.ts), and Docker and other daemons are refused there.
+_BROWSER = (
+    " Take screenshots with headless Chrome or Chromium started with --no-sandbox (Playwright"
+    " does this itself); its own sandbox can't start inside the Mac's."
+)
+# What a job on the Mac is told beside the user's task: the same work as on the cloud computer,
+# kept in its own folder, with the push rules the server can't enforce there.
+_BRIEF = (
+    "Atlas, the user's assistant, handed you this coding job on the user's Mac. The repository is"
+    " the folder you work in, a folder of Atlas's own, on its Work branch {branch}. Work only in"
+    " it: the Mac refuses a write anywhere else but its temporary folders and build caches, the"
+    " user's own copies of their repositories included. Find the cause before you"
+    " change anything, make the change the task asks for, run the tests, and commit your work on"
+    " this branch with clear messages as you go; don't switch branches or rewrite commits already"
+    " made." + _SKILLS + SHOW_IT_AND_SUM_UP + _BROWSER + ASK_THE_USER
+)
+_PUSHED = (
+    " When you're done, Atlas pushes this branch with the user's own GitHub sign-in on this Mac"
+    " and opens its pull request from your summary. You have no GitHub sign-in here, so don't"
+    " push or open one yourself. Only this Work branch is pushed, never with force, so don't amend"
+    " or rebase what you committed, and nothing is pushed when a commit changes anything under"
+    " .github/."
+)
+_STAYS = (
+    " This repository is new and stays in its folder on the user's Mac; there is nothing to push."
+)
+
+
+async def launch(
+    args: JsonObject,
+    agent: CodingAgentName,
+    context: ToolContext,
+    *,
+    model: str | None = None,
+    secrets: dict[str, str] | None = None,
+) -> str:
+    """Start the job on the user's Mac once its Execution setting lets it: the card first under
+    Ask every time, nothing under Never allow. The user's own coding agent runs on `model` when
+    they named one; Atlas's coding agent gets the user's named `secrets` in its environment
+    there."""
+    task = context.task
+    if task is None:
+        return tool_error("A coding job needs a task to belong to.")
+    computer = _computer(args, context)
+    if isinstance(computer, str):
+        return computer
+    held = _held(computer, context)
+    if held is not None:
+        return held
+    attachments = await _attachments(args, context)
+    if isinstance(attachments, str):
+        return attachments
+    if context.reviewed_card_id is None and _mode(computer, context) == "ask":
+        if context.prepare_review is None:
+            return tool_error(ASKED_IN_A_CHAT.format(mac=computer.name) + _OFFER)
+        named = {**args, "where": "mac", "device_id": computer.device_id}
+        return await context.prepare_review(CODING_AGENT, named, context)
+    try:
+        repo = await _picked_repository(args, context)
+    except (NotPicked, NotConnected) as error:
+        return tool_error(str(error))
+    job_id = "job-" + hashlib.sha256(f"{task.id}\0{context.tool_call_id}".encode()).hexdigest()[:24]
+    branch = f"atlas/{job_id}"
+    now = context.clock().timestamp()
+    relay = await _relay(agent, job_id, context, now)
+    if isinstance(relay, str):
+        return relay
+    prompt = text(args, "prompt") or ""
+    title = text(args, "title") or title_of(prompt)
+    params: JsonObject = {
+        "job_id": job_id,
+        "agent": agent,
+        "repo": repo,
+        "work_branch": branch,
+        "title": title,
+        "prompt": prompt,
+        "brief": _BRIEF.format(branch=branch) + (_PUSHED if repo else _STAYS),
+        "draft": flag(args, "draft"),
+        "relay": relay,
+        "attachments": attachments,
+        "model": model,
+        "secrets": secrets or {},
+    }
+    answered = await ask_mac(
+        context,
+        COMMANDS,
+        "coding.start",
+        params,
+        within_s=_ANSWER_S,
+        device_id=computer.device_id,
+        changes=True,
+    )
+    # A new project's code is in the folder's `repo`, beside the job's record and transcript.
+    job = Job(
+        job_id,
+        task.id,
+        agent,
+        MAC,
+        repo or f"~/Atlas/coding-jobs/{job_id}/repo",
+        title,
+        branch,
+        now,
+        None,
+        tool_call_id=context.tool_call_id,
+        device_id=computer.device_id,
+        model=model,
+        secret_names=tuple(secrets or {}),
+    )
+    if isinstance(answered, str):
+        return _not_started(answered, job, context)
+    follow(job, context)
+    result = from_the_mac(agent, answered.result)
+    coding_jobs.heard(context.database, job_id, result, now=now)
+    return json.dumps(
+        {
+            **on_mac(answered),
+            **shown(job, result),
+            "message": launch_message(
+                title,
+                KINDS[agent].name,
+                f"on {answered.device_name}, in its own folder there",
+                result,
+            )
+            + SHOW_ITS_CARD,
+        },
+        ensure_ascii=False,
+    )
+
+
+async def _picked_repository(args: JsonObject, context: ToolContext) -> str | None:
+    """The Repository the job works in, as GitHub names it; None for a new project. Raises
+    `NotPicked` or `NotConnected` when Atlas can't reach the one named."""
+    repo = text(args, "repo")
+    if repo is None or flag(args, "new_repo"):
+        return None
+    return (await coding_job_github.picked(using(context), repo)).full_name
+
+
+def _not_started(answered: str, job: Job, context: ToolContext) -> str:
+    """Why the Mac didn't take the start, offering the cloud computer. When it may have started,
+    its end is taken when the Mac tells it, or, when the user's Stop cut the ask short, its token
+    ends and its Stop is owed there; otherwise its token ends now."""
+    now = job.started_at
+    refused = json.loads(answered)
+    if refused.get("uncertain"):
+        follow(job, context)
+        if context.stopped is not None and context.stopped.is_set():
+            coding_jobs.stopped(context.database, job.job_id, now=now)
+    else:
+        coding_job_tokens.revoke(context.database, job_id=job.job_id, now=now)
+    offer = _OFFER if job.agent == ATLAS else _OFFER[:-1] + " or Atlas's coding agent."
+    return json.dumps({**refused, "error": refused["error"] + offer}, ensure_ascii=False)
+
+
+async def get(job: Job, context: ToolContext) -> str:
+    """How the job stands: while it works, its Mac's read of it now (its change counts and the
+    screenshots and recordings saved so far, as the cloud computer's status gives); once it ended,
+    or when its Mac can't say, what the Mac last told."""
+    last: JsonObject = {**shown(job, job.result), "where": "mac"}
+    if job.result is not None and job.result.ended:
+        return json.dumps(last, ensure_ascii=False)
+    answered = await ask_mac(
+        context,
+        COMMANDS,
+        "coding.status",
+        {"job_id": job.job_id},
+        within_s=_STATUS_S,
+        device_id=job.device_id,
+        changes=False,
+    )
+    if isinstance(answered, str):
+        why = json.loads(answered).get("error", "")
+        note = f"The user's Mac couldn't say how far it got now ({why}); this is what it last said."
+        return json.dumps({**last, "note": note}, ensure_ascii=False)
+    result = from_the_mac(job.agent, answered.result)
+    coding_jobs.heard(context.database, job.job_id, result, now=context.clock().timestamp())
+    said = answered.result
+    return json.dumps(
+        {
+            **on_mac(answered),
+            **shown(job, result),
+            "where": "mac",
+            "changes": said.get("changes"),
+            "artifacts": said.get("artifacts") or [],
+        },
+        ensure_ascii=False,
+    )
+
+
+async def reply(job: Job, args: JsonObject, context: ToolContext) -> str:
+    """Send the job more work on its Mac; a job whose turn ended starts again and is the replying
+    task's from then on, so that run is woken when it ends."""
+    task = context.task
+    if task is None:
+        return tool_error("A follow-up needs a task to belong to.")
+    computer = _computer({"device_id": job.device_id}, context)
+    if isinstance(computer, str):
+        return computer
+    held = _held(computer, context)
+    if held is not None:
+        return held
+    attachments = await _attachments(args, context)
+    if isinstance(attachments, str):
+        return attachments
+    now = context.clock().timestamp()
+    relay = await _relay(job.agent, job.job_id, context, now)
+    if isinstance(relay, str):
+        return relay
+    saved = saved_secrets(context) if job.secret_names else {}
+    params: JsonObject = {
+        "job_id": job.job_id,
+        "prompt": text(args, "prompt") or "",
+        "mode": reply_mode(args) or "queue",
+        "relay": relay,
+        "attachments": attachments,
+        "secrets": {name: saved[name] for name in job.secret_names if name in saved},
+    }
+    answered = await ask_mac(
+        context,
+        COMMANDS,
+        "coding.reply",
+        params,
+        within_s=_ANSWER_S,
+        device_id=computer.device_id,
+        changes=True,
+    )
+    if isinstance(answered, str):
+        if relay is not None:
+            coding_job_tokens.revoke_one(context.database, str(relay["token"]), now=now)
+        return answered
+    if job.result is not None or job.state in ENDED or answered.result.get("restarted"):
+        coding_jobs.followed_up(
+            context.database,
+            job.job_id,
+            task_id=task.id,
+            give_up_at=now + LONGEST_JOB + READ_ALLOWANCE,
+        )
+    again = coding_jobs.find(context.database, job.job_id)
+    assert again is not None
+    return json.dumps(
+        {
+            **on_mac(answered),
+            **shown(again, None),
+            "message": f"Sent the follow-up to the coding job “{again.title}” on"
+            f" {answered.device_name}. It carries on on its own branch: you're woken with its"
+            " result when it ends, so don't poll it with get. Tell the user what you sent.",
+        },
+        ensure_ascii=False,
+    )
+
+
+async def cancel(job: Job, context: ToolContext) -> str:
+    """End the job on its Mac: its coding agent's whole process group is killed there."""
+    answered = await ask_mac(
+        context,
+        COMMANDS,
+        "coding.stop",
+        {"job_id": job.job_id},
+        within_s=_ANSWER_S,
+        device_id=job.device_id,
+        changes=True,
+    )
+    if isinstance(answered, str):
+        return answered
+    result = from_the_mac(job.agent, answered.result)
+    coding_jobs.heard(context.database, job.job_id, result, now=context.clock().timestamp())
+    return json.dumps({**on_mac(answered), **shown(job, result)}, ensure_ascii=False)
+
+
+async def dump(job: Job, context: ToolContext) -> str:
+    """The job's full transcript in a file in its folder on the Mac, written now."""
+    answered = await ask_mac(
+        context,
+        COMMANDS,
+        "coding.dump",
+        {"job_id": job.job_id},
+        within_s=_ANSWER_S,
+        device_id=job.device_id,
+    )
+    if isinstance(answered, str):
+        return answered
+    return json.dumps(
+        {
+            **on_mac(answered),
+            "job_id": job.job_id,
+            "path": answered.result["path"],
+            "bytes": answered.result["bytes"],
+            "message": "Written on the user's Mac, in the job's folder: read it with Read and the"
+            " Mac's machineId (JSONL, the coding agent's own events, one a line; its final report"
+            " is near the end). A command on it is refused, as anything in the job's folder.",
+        },
+        ensure_ascii=False,
+    )
+
+
+def _computer(args: JsonObject, context: ToolContext) -> OnTheLine | str:
+    """The Mac the job goes to: the one its card was decided for or the call names, else the one
+    with Commands on the user used last; else why there is none, offering the cloud computer."""
+    devices = context.devices
+    if not isinstance(devices, Devices):
+        return tool_error("This Atlas can't reach the user's computers." + _OFFER)
+    named = context.reviewed_device_id or text(args, "device_id")
+    on = devices.switched_on(COMMANDS)
+    chosen = next((d for d in on if d.device_id == named), None) if named else next(iter(on), None)
+    if chosen is None:
+        return tool_error(devices.unreachable(COMMANDS, named) + _OFFER)
+    if chosen.platform == "windows":
+        return tool_error(_WINDOWS + _OFFER)
+    return chosen
+
+
+async def _attachments(args: JsonObject, context: ToolContext) -> list[JsonObject] | str:
+    """The call's images and files, read and checked to go with it to the Mac."""
+    named = coding_attachments.named(args)
+    if isinstance(named, str):
+        return named
+    return await coding_attachments.for_the_mac(*named, context)
+
+
+def _mode(computer: OnTheLine, context: ToolContext) -> str:
+    return mac_execution.mode(context.database, computer.device_id)
+
+
+def _held(computer: OnTheLine, context: ToolContext) -> str | None:
+    """Why the computer's Execution setting refuses the job: Never allow holds even for a card
+    decided earlier."""
+    if _mode(computer, context) == "never":
+        return tool_error(NEVER_ALLOWED.format(mac=computer.name) + _OFFER)
+    return None
+
+
+async def _relay(
+    agent: CodingAgentName, job_id: str, context: ToolContext, now: float
+) -> JsonObject | str | None:
+    """The model relay with a fresh token, for Atlas's coding agent only; the error when the
+    relay has no public address."""
+    if not KINDS[agent].relayed:
+        return None
+    address = await model_relay_address()
+    task = context.task
+    if address is None or task is None:
+        return tool_error(_NO_RELAY + _OFFER)
+    token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task.id, now=now)
+    return {"base_url": address, "token": token}

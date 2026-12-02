@@ -1,0 +1,72 @@
+{
+  "name": "weekly-marketing-report",
+  "adaptation": "Grok Bot's marketplace template Marketing Analyst (marketing-analyst), skill 'weekly-report', copied as captured with only the edits CHANGES.md lists, and tally's 'Weekly paid media report' merged in, and tally's 'What moved and why' merged in (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its authors, Josh Kim, Miguel Cruz, Miguel Cruz, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "marketing-analyst",
+      "share_id": "1RbG9yW5MpQ55XcQlJ0aQ",
+      "creator": "Josh Kim",
+      "skill": "weekly-report",
+      "category": "Marketing",
+      "appearances": [
+        "marketing-analyst"
+      ],
+      "path": ".scratch/template-skills/capture/templates/marketing-analyst.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e724736a1ebb5a348be94efe96616270667313ba2f737f55c4a65c2e9b3aef9b"
+      }
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "tally",
+      "share_id": "qBFjPRQ3IbHG69qIFHblE",
+      "creator": "Miguel Cruz",
+      "skill": "Weekly paid media report",
+      "category": "Marketing",
+      "appearances": [
+        "tally"
+      ],
+      "path": ".scratch/template-skills/capture/templates/tally.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6b87e4316bdb70be90b3f1d5125b96ded38ffb26c7eef1c60acdf2aa57528725"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "tally",
+      "share_id": "qBFjPRQ3IbHG69qIFHblE",
+      "creator": "Miguel Cruz",
+      "skill": "What moved and why",
+      "category": "Marketing",
+      "appearances": [
+        "tally"
+      ],
+      "path": ".scratch/template-skills/capture/templates/tally.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d660c1e10a26266b2b7448afdc31500b857fc34ca339bc47375ddfb941301c8e"
+      },
+      "merged": true
+    }
+  ]
+}

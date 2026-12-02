@@ -1,0 +1,449 @@
+{
+  "source": "https://docs.apify.com/api/openapi.json",
+  "operations": [
+    {
+      "id": "get_user",
+      "method": "GET",
+      "path": "/users/me",
+      "about": "Read the connected account identity",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_actors",
+      "method": "GET",
+      "path": "/store",
+      "about": "Search marketplace Actors without launching them",
+      "reads": true,
+      "parameters": {
+        "search": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "query_defaults": {
+        "limit": 50
+      }
+    },
+    {
+      "id": "get_actor",
+      "method": "GET",
+      "path": "/actors/{actorId}",
+      "about": "Read Actor details and declared permissions",
+      "reads": true,
+      "parameters": {
+        "actorId": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "actorId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "actorId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_default_build",
+      "method": "GET",
+      "path": "/actors/{actorId}/builds/default",
+      "about": "Read Actor default build and input schema",
+      "reads": true,
+      "parameters": {
+        "actorId": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "actorId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "actorId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_tasks",
+      "method": "GET",
+      "path": "/actor-tasks",
+      "about": "List saved tasks without running them",
+      "reads": true,
+      "parameters": {
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "query_defaults": {
+        "limit": 50
+      }
+    },
+    {
+      "id": "get_task",
+      "method": "GET",
+      "path": "/actor-tasks/{actorTaskId}",
+      "about": "Read a saved task and options",
+      "reads": true,
+      "parameters": {
+        "actorTaskId": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "actorTaskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "actorTaskId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_task_input",
+      "method": "GET",
+      "path": "/actor-tasks/{actorTaskId}/input",
+      "about": "Read the saved input of one task",
+      "reads": true,
+      "parameters": {
+        "actorTaskId": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "actorTaskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "actorTaskId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_runs",
+      "method": "GET",
+      "path": "/actor-runs",
+      "about": "List account runs",
+      "reads": true,
+      "parameters": {
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "query_defaults": {
+        "limit": 50
+      }
+    },
+    {
+      "id": "get_run",
+      "method": "GET",
+      "path": "/actor-runs/{runId}",
+      "about": "Read a run status and its output storage identifiers",
+      "reads": true,
+      "parameters": {
+        "runId": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_dataset",
+      "method": "GET",
+      "path": "/datasets/{datasetId}",
+      "about": "Read dataset metadata",
+      "reads": true,
+      "parameters": {
+        "datasetId": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "datasetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "datasetId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_dataset_items",
+      "method": "GET",
+      "path": "/datasets/{datasetId}/items",
+      "about": "Read up to fifty dataset records under research admission",
+      "reads": true,
+      "parameters": {
+        "datasetId": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "datasetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "datasetId"
+        ],
+        "additionalProperties": false
+      },
+      "query_defaults": {
+        "limit": 50
+      }
+    },
+    {
+      "id": "list_storage_entries",
+      "method": "GET",
+      "path": "/key-value-stores/{storeId}/keys",
+      "about": "List stored output filenames",
+      "reads": true,
+      "parameters": {
+        "storeId": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "exclusiveStartKey": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "exclusiveStartKey": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "storeId"
+        ],
+        "additionalProperties": false
+      },
+      "query_defaults": {
+        "limit": 50
+      }
+    },
+    {
+      "id": "get_storage_record",
+      "method": "GET",
+      "path": "/key-value-stores/{storeId}/records/{recordKey}",
+      "about": "Read one bounded JSON or text output record",
+      "reads": true,
+      "parameters": {
+        "storeId": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        "recordKey": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "recordKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "storeId",
+          "recordKey"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

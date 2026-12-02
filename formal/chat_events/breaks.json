@@ -1,0 +1,57 @@
+[
+  {
+    "name": "a window shows an event that comes ahead of its cursor",
+    "code": "FollowedSessions.take moving the cursor to any later event, as EngineClient.dispatch did: a card or title before the catch-up's answer makes the window drop what the drop missed",
+    "edits": [
+      [
+        "    LET ready == (held \\cup events) \\ (1..cursor)\n        through == Reach(cursor, ready)\n        now == (cursor + 1)..through\n    IN /\\ shown' = shown \\cup now\n       /\\ twice' = (twice \\/ now \\cap shown # {})\n       /\\ cursor' = through\n       /\\ held' = {k \\in ready : k > through}",
+        "    LET now == {k \\in events : k > cursor}\n    IN /\\ shown' = shown \\cup now\n       /\\ twice' = (twice \\/ now \\cap shown # {})\n       /\\ cursor' = IF now = {} THEN cursor ELSE CHOOSE m \\in now : \\A k \\in now : k <= m\n       /\\ held' = held"
+      ]
+    ],
+    "fails": "ShownInOrder"
+  },
+  {
+    "name": "a catch-up doesn't attach the socket",
+    "code": "_session_events_since without `connection.attach(session)`: the window hears only cards and titles after a reconnect",
+    "edits": [
+      [
+        "    /\\ attached' = TRUE\n    /\\ wire' = Append(wire, Since(asking))",
+        "    /\\ attached' = attached\n    /\\ wire' = Append(wire, Since(asking))"
+      ]
+    ],
+    "fails": "CaughtUp"
+  },
+  {
+    "name": "a catch-up the buffer no longer reaches is answered whole",
+    "code": "RecentEvents.since without its `_dropped_through <= last_seen` check: the answer leaves out the events the buffer dropped",
+    "edits": [
+      [
+        "    IF dropped <= lastSeen /\\ lastSeen <= latest",
+        "    IF lastSeen <= latest"
+      ]
+    ],
+    "fails": "CaughtUp"
+  },
+  {
+    "name": "a window ignores a truncated catch-up",
+    "code": "EngineClient.replay without its `truncated` branch: nobody reloads the chat",
+    "edits": [
+      [
+        "         ELSE IF f.truncated THEN Reload(f.through)",
+        "         ELSE IF f.truncated THEN Take({})"
+      ]
+    ],
+    "fails": "CaughtUp"
+  },
+  {
+    "name": "a restart numbers events from 1 again",
+    "code": "LiveSession numbering from 0 after a restart instead of from atlas.store.event_numbers: the window takes the new events for ones it showed",
+    "edits": [
+      [
+        "    /\\ dropped' = latest\n    /\\ restarts' = restarts + 1\n    /\\ UNCHANGED <<latest, cursor, shown, held, twice, drops>>",
+        "    /\\ latest' = 0 /\\ dropped' = 0\n    /\\ restarts' = restarts + 1\n    /\\ UNCHANGED <<cursor, shown, held, twice, drops>>"
+      ]
+    ],
+    "fails": "CaughtUp"
+  }
+]

@@ -1,0 +1,28 @@
+{
+  "name": "stakeholder-map",
+  "adaptation": "Grok Bot's marketplace template Account Research Desk (account-book), skill 'Stakeholder map', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Anoop Baliga, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "account-book",
+      "share_id": "O3iqVd_ZrdRtrDJpxcKss",
+      "creator": "Anoop Baliga",
+      "skill": "Stakeholder map",
+      "category": "Sales",
+      "appearances": [
+        "account-book"
+      ],
+      "path": ".scratch/template-skills/capture/templates/account-book.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "23956cb2e1d964a1cb9730d7378d5c55e8763cd0e93df0b38933fe49be05faef"
+      }
+    }
+  ]
+}

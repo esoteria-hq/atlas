@@ -1,0 +1,321 @@
+/* The capsule (old Atlas styles/pill.css; ADR-345, ADR-1790): a void bar 36px tall with a lit rim,
+   as wide as what is on it: the orb, a little space and the 14-bar wave, or one line of words.
+   Values from capsule-tokens.css. Keep comments ASCII. */
+
+html.capsule-shell,
+html.capsule-shell body {
+  background: transparent;
+  margin: 0;
+  overflow: hidden;
+  font-synthesis: none;
+}
+
+/* The window is sized to what shows (main/capsule.ts) and holds the shadows and the light inside
+   it (old Atlas ADR-1523; P32): 38px of glass under the capsule, so its shadow fades instead of
+   ending in a line, and 40px over the top, so the light is never cut. Capsule.tsx reports the same
+   room. The glass passes clicks through to the app behind (P-R206). */
+html.capsule-shell #root {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 40px 0 38px;
+  box-sizing: border-box;
+}
+
+/* The stack stands at its content's own height whatever the window's, laid out from the foot: a
+   stack taller than its window for a frame or two (a line just written, before main grows the
+   window) runs up into the light's room over it, never squeezing the sheet (Capsule.tsx's
+   height report). */
+.capsule-stack {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* Parked (old Atlas ADR-1426, ADR-1754): nothing is drawn, so the first frame of every show is
+   empty, and nothing moves; the orb holds its frame through its own `paused`. */
+/* Going to rest the stack fades (a bead whose press was spoiled before it began leaves this way,
+   CAPSULE_FADE_MS 100); coming back it is there at once, its view's own entrance doing the rest. */
+/* The capsule's one live region (P14): read by a screen reader, never seen. */
+.capsule-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.capsule-stack[data-rest] {
+  opacity: 0;
+  transition: opacity 100ms linear;
+}
+
+.capsule-stack[data-rest] *,
+.capsule-stack[data-rest] *::before,
+.capsule-stack[data-rest] *::after {
+  animation-play-state: paused !important;
+}
+
+/* The void bar with a lit rim (D3: solid, never see-through): an inner chalk hairline all round
+   and a brighter top edge, so its boundary holds over a black app; a tight contact shadow only, as
+   a wide one would wash over the halo's dots. */
+.capsule {
+  --bar-count: 14; /* BAR_COUNT in wave.ts */
+  --bar-w: 3px;
+  --bar-gap: 3px;
+  --wave-w: calc(var(--bar-count) * var(--bar-w) + (var(--bar-count) - 1) * var(--bar-gap));
+  /* The closed length the capsule unfurls from and furls to: the orb between equal paddings,
+     48px against a 36px height, so it stays a small capsule and never a circle. */
+  --mark-pad: 13px;
+  --closed-w: calc(var(--mark-pad) * 2 + 22px);
+  position: relative;
+  flex: none;
+  width: max-content;
+  height: 36px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 14px 0 7px;
+  box-sizing: border-box;
+  background: var(--void);
+  border: 0;
+  box-shadow:
+    inset 0 0 0 1px rgba(237, 235, 240, 0.46),
+    inset 0 1px 0 rgba(237, 235, 240, 0.5),
+    0 3px 10px rgba(9, 9, 13, 0.28);
+}
+
+/* The orb's slot, and the done check drawn over it (exit.css). */
+.capsule-mark {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.capsule-orb {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+/* The lane is what narrows and widens on the open and the exit, so it clips the bars. */
+.capsule-lane {
+  flex: none;
+  width: var(--wave-w);
+  height: 14px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.capsule-wave {
+  display: flex;
+  align-items: center;
+  gap: var(--bar-gap);
+  height: 14px;
+}
+
+.capsule-bar {
+  flex: none;
+  width: var(--bar-w);
+  border-radius: 2px;
+  background: var(--ink-on-void);
+  opacity: 0.95;
+  transition: height 45ms linear;
+}
+
+/* From release on the mic is down, so the wave rests flat and dim and the orb alone says what
+   Atlas is doing. */
+.capsule:not([data-view="listening"]) .capsule-bar {
+  opacity: 0.3;
+}
+
+/* The mic isn't up yet (old Atlas's late mic): the capsule shows at the press, but the mic can take
+   seconds to open, and a resting wave looks like a quiet room. So the wave stays down and breathes
+   once a second until the mic is live. The breath is the lane's, never per bar: a staggered wave
+   would claim a mic that isn't there. */
+.capsule[data-mic="opening"] .capsule-bar {
+  opacity: 0.3;
+}
+
+.capsule[data-mic="opening"] .capsule-wave {
+  animation: wave-waking 1100ms ease-in-out infinite;
+}
+
+@keyframes wave-waking {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* The line (FIX-SPEC-PILL P3): while Atlas works its Status line sits in the bar, one row, up to
+   288px (the bar stays 380 or under with its esc keycap), cut at its end; its measured width eases from one line to the next. */
+.capsule-line {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  max-width: 288px;
+  overflow: hidden;
+  font: 500 13px/36px var(--font);
+  letter-spacing: 0;
+  color: rgba(237, 235, 240, 0.86);
+  white-space: nowrap;
+  transition: width 200ms var(--ease);
+}
+
+.capsule-line-words {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* What Atlas heard (P10): quieter than a Status line, and cut at its start so the last words
+   show (the box runs right to left; the words inside stay left to right). */
+.capsule-line[data-heard] {
+  font-weight: 400;
+  color: rgba(237, 235, 240, 0.66);
+}
+
+.capsule-heard-words {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+
+/* The gesture on the first presses (P11): beside the wave, quiet. */
+.capsule-line[data-teach] {
+  font-weight: 400;
+  color: rgba(237, 235, 240, 0.66);
+}
+
+/* A notice that names the key: how, its keycaps, the rest, on one row. */
+.capsule-named-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.capsule-named-key .capsule-cap {
+  animation: none;
+}
+
+/* The measuring mirror: the words on one row in the line's own type, never seen. */
+.capsule-mirror {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre;
+  font: 500 13px var(--font);
+  letter-spacing: 0;
+}
+
+.capsule-mirror::before {
+  content: attr(data-line);
+}
+
+/* A keycap in the bar: the `esc` that stops work, the keys a notice names. */
+.capsule-cap {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgba(237, 235, 240, 0.3);
+  font: 500 12px/1 var(--font);
+  letter-spacing: 0;
+  color: rgba(237, 235, 240, 0.7);
+  animation: cap-in 150ms var(--ease);
+}
+
+@keyframes cap-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A notice (old Atlas ADR-333, ADR-1923) is read whole: up to 380px and as many lines as it takes,
+   the orb on its first line. One line is the same 36px bar. */
+.capsule[data-view="notice"] {
+  width: auto;
+  max-width: 380px;
+  height: auto;
+  min-height: 36px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  align-items: flex-start;
+}
+
+.capsule-notice {
+  flex: 1;
+  min-width: 0;
+  font: 500 13px/22px var(--font);
+  letter-spacing: 0;
+  color: rgba(237, 235, 240, 0.86);
+  overflow-wrap: anywhere;
+}
+
+/* A notice's one key (P8): 24px tall inside the 36px bar, its press taking 28px. */
+.capsule-key {
+  position: relative;
+  flex: none;
+  align-self: center;
+  appearance: none;
+  height: 24px;
+  margin: -1px 0 -1px 2px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(237, 235, 240, 0.4);
+  font: 500 12px/1 var(--font);
+  letter-spacing: 0;
+  color: var(--ink-on-void);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.capsule-key::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+}
+
+.capsule-key:hover,
+.capsule-key:focus-visible {
+  background: rgba(237, 235, 240, 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capsule-bar,
+  .capsule-line {
+    transition: none;
+  }
+  .capsule-cap {
+    animation: none;
+  }
+  /* The waking capsule keeps its down wave and loses only the breath. */
+  .capsule[data-mic="opening"] .capsule-wave {
+    animation: none;
+    opacity: 0.45;
+  }
+}

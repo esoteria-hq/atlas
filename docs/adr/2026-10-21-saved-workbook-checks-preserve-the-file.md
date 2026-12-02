@@ -1,0 +1,3 @@
+# Saved workbook checks preserve the file
+
+Retained XLSX formula values may be stale or manually supplied, and office conversion alone can preserve those caches. Independently recalculate a disposable copy with cleared caches, compare its results against the retained file during inspection and cloud publication, and keep the original bytes with explicit failed or unavailable checks. Native conversion makes a new checked copy from a validated XLSX source; legacy or uninspectable spreadsheet sources require an authorized custom workflow, and volatile results retain an unavailable comparison rather than a false failure.

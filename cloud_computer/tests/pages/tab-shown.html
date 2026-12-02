@@ -1,0 +1,8 @@
+<!doctype html><title>Shown or not</title>
+<p id="shown"></p>
+<script>
+  // Whether this tab is the one in front: a tab behind runs its timers throttled.
+  const say = () => { shown.textContent = `This tab is ${document.visibilityState}`; };
+  say();
+  document.addEventListener("visibilitychange", say);
+</script>

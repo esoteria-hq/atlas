@@ -1,0 +1,28 @@
+{
+  "name": "software-engineering-router",
+  "adaptation": "Grok Bot's marketplace template SWE (seed-a91e4c), skill 'swe-bot', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Cursor, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "seed-a91e4c",
+      "share_id": "sd4474cf03cd8552905ff",
+      "creator": "Cursor",
+      "skill": "swe-bot",
+      "category": "Engineering",
+      "appearances": [
+        "seed-a91e4c"
+      ],
+      "path": ".scratch/template-skills/capture/templates/seed-a91e4c.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c7a68152bea09ba0db4b7a47a00faa248467be372f09029763b180ab0734d493"
+      }
+    }
+  ]
+}

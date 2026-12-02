@@ -1,0 +1,218 @@
+"""Secret request cards over the socket (GLOSSARY: Secret): `secret_request.list`, `.submit` and
+`.dismiss`, and the `secret_request.card` event, as Grok Bot's `secret-request` works.
+
+Submit carries the user's value on its own request, never in the chat's messages: it is saved at
+once (`store.cloud_secrets`), for every later command of every task, and the chat carries on
+told only that NAME is saved, as the user's answer. Dismiss carries it on as declined. The chat's
+run resumes when nothing runs there; otherwise the answer is its task's next direction, as a
+Secure Form's is (`api.secure_forms`)."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+from atlas.api.contracts.cloud_secrets import (
+    SecretRequest,
+    SecretRequestListParams,
+    SecretRequestListResult,
+    SecretRequestParams,
+    SecretRequestPayload,
+    SecretRequestResult,
+    SecretRequestSubmitParams,
+)
+from atlas.api.contracts.registry_cloud_secrets import (
+    SECRET_REQUEST_DISMISS,
+    SECRET_REQUEST_LIST,
+    SECRET_REQUEST_SUBMIT,
+)
+from atlas.api.contracts.rpc import RpcErrorCode
+from atlas.api.live_sessions import LiveSession
+from atlas.api.method_answers import answered_by
+from atlas.api.rpc_errors import RpcError
+from atlas.api.task_admission import resume_answer
+from atlas.harness.agent import Run
+from atlas.store import cloud_secrets, secret_requests, task_directions, tasks
+from atlas.store.cloud_secrets import SecretRefused
+from atlas.store.db import transaction
+from atlas.store.secret_requests import State
+from atlas.store.sessions import Message, add_message
+from atlas.store.vault import VaultUnavailable
+
+if TYPE_CHECKING:
+    from atlas.api.ws import RpcConnection
+
+_NO_LONGER = "This card no longer waits."
+
+
+def view(request: secret_requests.SecretRequest) -> SecretRequest:
+    return SecretRequest(
+        id=request.id,
+        session_id=request.session_id,
+        tool_call_id=request.tool_call_id,
+        name=request.name,
+        label=request.label,
+        description=request.description,
+        state=request.state,
+        asked_at=request.asked_at,
+        settled_at=request.settled_at,
+    )
+
+
+def asked_by(database: sqlite3.Connection) -> Callable[[str, str], SecretRequest | None]:
+    """The Secret request a tool call made, by session and call id, as live runs publish it."""
+
+    def asked(session_id: str, call_id: str) -> SecretRequest | None:
+        request = secret_requests.of_call(database, session_id, call_id)
+        return view(request) if request else None
+
+    return asked
+
+
+async def list_requests(
+    connection: RpcConnection, params: SecretRequestListParams
+) -> SecretRequestListResult:
+    return SecretRequestListResult(
+        requests=[
+            view(each)
+            for each in secret_requests.of_session(connection.database, params.session_id)
+        ]
+    )
+
+
+async def submit(
+    connection: RpcConnection, params: SecretRequestSubmitParams
+) -> SecretRequestResult:
+    request, task = _waiting(connection, params.request_id)
+    now = connection.accounts.clock().timestamp()
+    told = (
+        f"The user saved {request.name} ({request.label}). Every command on the cloud computer "
+        f"now has it as ${request.name}; you never see its value. Carry on with the work, using "
+        f"${request.name} in commands; never print, copy or send it."
+    )
+    session = connection.sessions.open(request.session_id)
+    try:
+        with transaction(connection.database):
+            cloud_secrets.save(connection.database, request.name, params.value, now=now)
+            settled = _settled(connection, request, "saved", now)
+            run = _carry_on(connection, session, task, "Saved.", told, now)
+    except SecretRefused as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    return _publish_answer(session, settled, "Saved.", run)
+
+
+async def dismiss(connection: RpcConnection, params: SecretRequestParams) -> SecretRequestResult:
+    request, task = _waiting(connection, params.request_id)
+    now = connection.accounts.clock().timestamp()
+    told = (
+        f"The user dismissed the request for {request.name} ({request.label}): they declined. "
+        "Don't ask for it again now; carry on with what can be done without it, or say what's "
+        "left."
+    )
+    session = connection.sessions.open(request.session_id)
+    with transaction(connection.database):
+        settled = _settled(connection, request, "declined", now)
+        run = _carry_on(connection, session, task, "Not now.", told, now)
+    return _publish_answer(session, settled, "Not now.", run)
+
+
+def _publish_answer(
+    session: LiveSession, request: secret_requests.SecretRequest, shown: str, run: Run | None
+) -> SecretRequestResult:
+    result = view(request)
+    session.publish(SecretRequestPayload(request=result))
+    if run is not None:
+        session.start_run(shown, run)
+    return SecretRequestResult(request=result)
+
+
+def _waiting(
+    connection: RpcConnection, request_id: str
+) -> tuple[secret_requests.SecretRequest, tasks.Task]:
+    """The waiting request and the work waiting on it; refused when either no longer waits, and
+    the request, if it still waited, ends."""
+    request = secret_requests.find(connection.database, request_id)
+    if request is None or request.state != "waiting":
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_LONGER)
+    task = _waiting_on(connection.database, request)
+    if task is None:
+        settled = _settled(connection, request, "ended", connection.accounts.clock().timestamp())
+        _publish_answer(connection.sessions.open(request.session_id), settled, "", None)
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_LONGER)
+    return request, task
+
+
+def _waiting_on(
+    database: sqlite3.Connection, request: secret_requests.SecretRequest
+) -> tasks.Task | None:
+    """The task waiting on `request`: still waiting on the answer, its latest step the ask."""
+    task = tasks.find(database, request.task_id) if request.task_id else None
+    if (
+        task is None
+        or task.status != "waiting"
+        or task.wait_reason != "answer"
+        or task.stop_requested
+        or task.superseded
+    ):
+        return None
+    latest = database.execute(
+        "SELECT call_id FROM task_steps WHERE task_id=? AND status='completed' "
+        "ORDER BY rowid DESC LIMIT 1",
+        (task.id,),
+    ).fetchone()
+    return task if latest and latest[0] == request.tool_call_id else None
+
+
+def _settled(
+    connection: RpcConnection, request: secret_requests.SecretRequest, state: State, now: float
+) -> secret_requests.SecretRequest:
+    if not secret_requests.settle(connection.database, request.id, state, now):
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_LONGER)
+    settled = secret_requests.find(connection.database, request.id)
+    assert settled is not None
+    return settled
+
+
+def _carry_on(
+    connection: RpcConnection,
+    session: LiveSession,
+    task: tasks.Task,
+    shown: str,
+    told: str,
+    now: float,
+) -> Run | None:
+    """Record the answer and resume intent in the same transaction as the card decision."""
+    database = connection.database
+    if task.parent_id is None and task.trigger == "chat" and not session.running:
+        claimed = resume_answer(connection, session.id)
+        if claimed is None:
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_LONGER)
+        return connection.agent.run(
+            session.id,
+            shown,
+            trigger="chat",
+            toolset=task.toolset,
+            resume_task=claimed,
+            answer_text=shown,
+            model_text=told,
+        )
+    task_directions.add_authority(database, tasks.root(database, task).id, told, now=now)
+    add_message(
+        database,
+        task.session_id,
+        Message("user", shown, api_content=told),
+        now=now,
+        task_id=task.id,
+    )
+    tasks.continue_task(database, task.id, now=now)
+    return None
+
+
+SECRET_REQUEST_ANSWERS = (
+    answered_by(SECRET_REQUEST_LIST, list_requests),
+    answered_by(SECRET_REQUEST_SUBMIT, submit),
+    answered_by(SECRET_REQUEST_DISMISS, dismiss),
+)

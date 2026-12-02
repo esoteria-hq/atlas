@@ -1,0 +1,317 @@
+"""The first time a request has Atlas use an app on the user's Mac, a chat card asks first ("Let
+Atlas use Notes on your Mac?"): the call waits on it, Allow lets the app be used for the rest of the
+request, Always allow for good (listed in Settings, where it can be removed), and Don't allow
+refuses it; Auto Review still checks each change (.scratch/card-parity/issues/13)."""
+
+import json
+import time
+from contextlib import closing
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from atlas.store import approvals
+from atlas.store.db import connect
+from tests.api.fake_mac import FakeMac, mac_on_the_line
+from tests.api.model_calls import at_rest
+from tests.api.rpc import Rpc, RpcError
+from tests.fakes.clock import MovableClock
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_sent
+from tests.fakes.reviewer import allowed, proposed, review, reviewed
+from tests.fakes.side_calls import is_side_call
+from tests.waits import HANG_GUARD
+
+type Json = dict[str, Any]
+
+NOTES = {
+    "name": "Notes",
+    "pid": 412,
+    "bundle_id": "com.apple.Notes",
+    "checks_bundle_id": True,
+    "active": False,
+}
+WINDOW = {"id": 7, "title": "Acme call", "x": 100.0, "y": 80.0, "width": 900.0, "height": 600.0}
+STATE = {
+    "app": {**NOTES, "hidden": False},
+    "window": WINDOW,
+    "scale": 1.4,
+    "windows": [WINDOW],
+    "snapshot": "s1",
+    "elements": [
+        {
+            "id": 6,
+            "role": "AXButton",
+            "title": "Open Acme note",
+            "frame": {"x": 280, "y": 100, "width": 80, "height": 40},
+        }
+    ],
+    "truncated": False,
+}
+NOT_ALLOWED = (
+    "The user didn't allow Atlas to use Notes on their Mac. Don't retry it; do the job another"
+    " way or ask what they'd like."
+)
+
+
+@pytest.fixture
+def app_options() -> dict[str, Any]:
+    return {"look_every": 0.01}
+
+
+def _child(body: Json) -> bool:
+    return "Your assignment:" in prompt_sent(body)
+
+
+def _parent(body: Json) -> bool:
+    return not _child(body) and not is_side_call(body)
+
+
+def _start(prompt: str) -> ToolCall:
+    return ToolCall(
+        "subagent_start",
+        {"subagent_type": "userComputerUse", "description": "Acme note", "prompt": prompt},
+        call_id="start",
+    )
+
+
+def _until(rpc: Rpc, done: Any, what: str) -> Any:
+    deadline = time.monotonic() + HANG_GUARD
+    while not (found := done()):
+        assert time.monotonic() < deadline, what
+        time.sleep(0.05)
+    return found
+
+
+def _card(rpc: Rpc) -> Json:
+    def asked() -> list[Json]:
+        return [c for c in rpc.call("approval.list")["cards"] if c["kind"] == "mac_app.use"]
+
+    return _until(rpc, asked, "no app card")[-1]
+
+
+def _card_now(card_id: str) -> approvals.Card:
+    with closing(connect()) as database:
+        card = approvals.find_card(database, card_id)
+    assert card is not None
+    return card
+
+
+def _asked_in(session: str) -> int:
+    with closing(connect()) as database:
+        return database.execute(
+            "SELECT COUNT(*) FROM approvals WHERE session_id=? AND kind='mac_app.use'", (session,)
+        ).fetchone()[0]
+
+
+def _settled(rpc: Rpc) -> None:
+    _until(
+        rpc,
+        lambda: at_rest(rpc.call("task.list")["tasks"]),
+        "tasks still running",
+    )
+
+
+def _output(fake_openai: FakeOpenAI, call_id: str) -> Json:
+    return json.loads(
+        next(
+            item["output"]
+            for body in fake_openai.requests
+            for item in conversation(body)
+            if item.get("call_id") == call_id and item["type"] == "function_call_output"
+        )
+    )
+
+
+def _lists_notes(mac: FakeMac) -> None:
+    listed = mac.next_ask()
+    assert listed["method"] == "apps.list"
+    mac.answer(listed, {"apps": [{**NOTES, "hidden": False}]})
+
+
+def _asks_for_notes(fake_openai: FakeOpenAI, *after: ToolCall | str) -> None:
+    """A chat whose Subagent lists the apps, reads Notes' window, and then does `after`."""
+    fake_openai.reply(_start("In Notes, open the Acme call note."), when=_parent)
+    fake_openai.reply("On it.", when=_parent)
+    fake_openai.reply(ToolCall("mac_app_list", {}, call_id="list"), when=_child)
+    fake_openai.reply(ToolCall("mac_app_state", {"pid": 412}, call_id="state"), when=_child)
+    for each in after:
+        fake_openai.reply(each, when=_child)
+    fake_openai.fallback_reply("The Acme note is open.", when=_parent)
+
+
+def test_the_first_use_of_an_app_asks_and_allow_lets_the_call_run_with_changes_still_reviewed(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    click = {"pid": 412, "x": 300, "y": 120}
+    review(fake_openai, allowed(), allowed())
+    _asks_for_notes(
+        fake_openai,
+        ToolCall("mac_app_state", {"pid": 412}, call_id="again"),
+        ToolCall("mac_app_click", click, call_id="click"),
+        "Status: done\nThe note is open.",
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(client, "mac_apps") as mac:
+        rpc.submit(session, "Open my Acme call note in Notes")
+        _lists_notes(mac)
+        card = _card(rpc)
+        assert (card["session_id"], card["place"], card["status"]) == (session, "chat", "pending")
+        assert card["heading"] == "Let Atlas use Notes on your Mac?"
+        assert card["summary"] == "Atlas can see Notes and click and type in it"
+        assert (card["no_word"], card["yes_word"], card["always_allow"]) == (
+            "Don't allow",
+            "Allow",
+            True,
+        )
+        assert card["mac_app"] == {"app": "Notes"}
+
+        rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
+        read = mac.next_ask()
+        mac.answer(read, STATE)
+        clicked = mac.next_ask()
+        mac.answer(clicked, {"via": "ax_press"})
+        _settled(rpc)
+
+    assert (read["method"], clicked["method"]) == ("apps.state", "apps.click")
+    assert _output(fake_openai, "state")["approval_id"] == card["id"]
+    assert _card_now(card["id"]).status == "sent"
+    # Allowed, the app's click was still reviewed: the grant isn't a review.
+    assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == [
+        "Task",
+        "ClickInMacApp",
+    ]
+    assert _asked_in(session) == 1
+
+
+def test_always_allow_keeps_the_app_allowed_listed_in_settings_until_the_user_removes_it(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    _asks_for_notes(
+        fake_openai,
+        ToolCall("mac_app_state", {"pid": 412}, call_id="again"),
+        "Status: done\nRead it.",
+    )
+    first = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(client, "mac_apps") as mac:
+        rpc.submit(first, "Read my Acme call note in Notes")
+        _lists_notes(mac)
+        card = _card(rpc)
+        spoken = {"approval_id": card["id"], "decision": "always_allow", "by": "spoken"}
+        with pytest.raises(RpcError, match="needs a click"):
+            rpc.call("approval.decide", spoken)
+        rpc.call("approval.decide", {"approval_id": card["id"], "decision": "always_allow"})
+        mac.answer(mac.next_ask(), STATE)
+        _settled(rpc)
+
+        listed = rpc.call("mac_app_grants.list")["apps"]
+        assert [(each["app"], each["bundle_id"]) for each in listed] == [
+            ("Notes", "com.apple.Notes")
+        ]
+        assert _card_now(card["id"]).outcome == {
+            "said": "The user allowed Atlas to use Notes on their Mac from now on. Nothing has run"
+            " yet: make the exact same ReadMacAppState call again now, with the same arguments."
+            " Auto Review still checks each change.",
+            "always": True,
+        }
+
+        # Another request uses Notes at once.
+        _asks_for_notes(fake_openai, "Status: done\nRead it.")
+        second = rpc.call("session.create")["session_id"]
+        rpc.submit(second, "Read my Acme call note in Notes again")
+        _lists_notes(mac)
+        read = mac.next_ask()
+        assert read["method"] == "apps.state"
+        mac.answer(read, STATE)
+        _settled(rpc)
+        assert _asked_in(second) == 0
+
+        rpc.call("mac_app_grants.remove", {"bundle_id": "com.apple.Notes"})
+        assert rpc.call("mac_app_grants.list")["apps"] == []
+        _asks_for_notes(fake_openai, "Status: blocked\nWaiting for the user.")
+        third = rpc.call("session.create")["session_id"]
+        rpc.submit(third, "And once more")
+        _lists_notes(mac)
+        _until(rpc, lambda: _asked_in(third) == 1, "removed, it asks again")
+
+
+def test_dont_allow_is_the_calls_refusal_and_the_request_never_asks_for_that_app_again(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    _asks_for_notes(
+        fake_openai,
+        ToolCall("mac_app_state", {"pid": 412}, call_id="again"),
+        "Status: blocked\nThe user didn't allow Notes.",
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(client, "mac_apps") as mac:
+        rpc.submit(session, "Open my Acme call note in Notes")
+        _lists_notes(mac)
+        card = _card(rpc)
+        rpc.call("approval.decide", {"approval_id": card["id"], "decision": "dismiss"})
+        _settled(rpc)
+
+    resumed = [body for body in fake_openai.requests if _child(body)][-2]
+    assert NOT_ALLOWED in json.dumps(resumed)
+    assert _output(fake_openai, "again") == {"error": NOT_ALLOWED, "category": "denied"}
+    assert _card_now(card["id"]).status == "dismissed"
+    assert _asked_in(session) == 1
+
+
+def test_a_pid_no_app_call_named_is_refused_before_anything_is_asked(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.reply(_start("In Notes, open the Acme call note."), when=_parent)
+    fake_openai.reply("On it.", when=_parent)
+    fake_openai.reply(ToolCall("mac_app_state", {"pid": 412}, call_id="state"), when=_child)
+    fake_openai.reply("Status: blocked\nI don't know the app.", when=_child)
+    fake_openai.fallback_reply("I couldn't tell which app.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(client, "mac_apps"):
+        rpc.submit(session, "Open my Acme call note in Notes")
+        _settled(rpc)
+
+    assert "ListMacApps or FindMacApp first" in _output(fake_openai, "state")["error"]
+    assert _asked_in(session) == 0
+
+
+def test_an_ask_left_unanswered_expires_in_ten_minutes(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+) -> None:
+    _asks_for_notes(fake_openai, "Status: blocked\nNo answer.")
+    session = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(client, "mac_apps") as mac:
+        rpc.submit(session, "Open my Acme call note in Notes")
+        _lists_notes(mac)
+        card = _card(rpc)
+        clock.now = clock.now + timedelta(minutes=9)
+        time.sleep(0.2)
+        assert _card_now(card["id"]).status == "pending"
+        clock.now = clock.now + timedelta(minutes=2)
+        _until(rpc, lambda: _card_now(card["id"]).status == "dismissed", "not expired")
+
+    assert _card_now(card["id"]).problem == (
+        "The request to use Notes on the user's Mac went unanswered, so nothing ran."
+    )
+
+
+def test_the_users_next_message_cancels_the_ask(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    _asks_for_notes(fake_openai, "Status: blocked\nNo answer.")
+    session = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(client, "mac_apps") as mac:
+        rpc.submit(session, "Open my Acme call note in Notes")
+        _lists_notes(mac)
+        card = _card(rpc)
+        rpc.submit(session, "Never mind")
+        _until(rpc, lambda: _card_now(card["id"]).status == "dismissed", "not cancelled")
+
+    assert "new message" in (_card_now(card["id"]).problem or "")

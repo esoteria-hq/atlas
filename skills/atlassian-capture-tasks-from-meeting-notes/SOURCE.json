@@ -1,0 +1,28 @@
+{
+  "name": "atlassian-capture-tasks-from-meeting-notes",
+  "adaptation": "Grok Bot's Atlassian plugin skill capture-tasks-from-meeting-notes (plugin 717-atlassian), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Atlassian (atlassian/atlassian-mcp-server)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "717-atlassian",
+      "skill": "capture-tasks-from-meeting-notes",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "717-atlassian/skills/capture-tasks-from-meeting-notes/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/atlassian/atlassian-mcp-server/tree/9de1ab435251042efbb6839a1ca748eacecf4727/skills/capture-tasks-from-meeting-notes",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/action-item-patterns.md"
+      ],
+      "sha256": {
+        "SKILL.md": "10603589f81d61908094f573cc6218308b95f6d7ce14498c3cf208ceee7435c1",
+        "references/action-item-patterns.md": "b630fd46b06d348803de5b97b8180269c1f9b51ea3121dfa1e9e50ce0dbb6195"
+      }
+    }
+  ]
+}

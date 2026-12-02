@@ -1,0 +1,13 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Saved card checkout</title></head>
+<body>
+  <h1>Pay with your saved card</h1>
+  <form><label for="email">Email</label> <input id="email" value="rep@acme.com">
+  <button type="button" id="pay">Pay $20.00</button></form>
+  <p id="paid">Not paid</p>
+  <script>document.getElementById("pay").onclick = () => {
+    document.getElementById("paid").textContent = "Paid";
+  };</script>
+</body>
+</html>

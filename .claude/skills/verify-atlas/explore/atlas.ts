@@ -1,0 +1,123 @@
+// The rules Bombadil checks at every step of `explore`, and how it moves through Atlas's main window.
+// A rule here is a promise AGENTS.md makes about what the user sees; every exported formula is
+// checked and every exported generator is used (https://antithesishq.github.io/bombadil/).
+import { always, eventually, now } from "@antithesishq/bombadil";
+import { isAction, type Range } from "@antithesishq/bombadil/actions";
+import { actions, extract, weighted, type Point } from "@antithesishq/bombadil/browser";
+import {
+  clicks,
+  inputs,
+  navigation,
+  scroll,
+  waitOnce,
+} from "@antithesishq/bombadil/browser/defaults/actions";
+// Written beside this file by `explore`: the engine's registered tool names.
+import toolNames from "./tool-names.json" with { type: "json" };
+
+export {
+  noConsoleErrors,
+  noHttpErrorCodes,
+  noUncaughtExceptions,
+  noUnhandledPromiseRejections,
+} from "@antithesishq/bombadil/browser/defaults/properties";
+
+// textContent runs a tag into the words beside it ("Post in #dealsAnswerNeeds your yes").
+const TAG = /(Grow|Save|Answer)(?![a-z])/;
+
+/** Every card open on Needs you and still waiting on the user carries its Grow, Save or Answer tag
+ * (AGENTS.md, Proactive work). A row ends in its money or nothing, since Answer is the open card's
+ * word, so rows aren't held to it. A card with a state ("Sending…", "Didn't send") shows that state
+ * in the tag's place (CardStatePill), so only waiting ones are. */
+const untagged = extract((state) => {
+  const text = (element: Element) => (element.textContent ?? "").replace(/\s+/g, " ").trim();
+  const waiting = (element: Element) => !element.querySelector("[data-card-state]");
+  return Array.from(state.document.querySelectorAll("[data-need]"))
+    .filter(waiting)
+    .flatMap((need) => {
+      const top = need.querySelector("[data-card-top]");
+      return top ? [text(top)] : [];
+    })
+    .filter((words) => !TAG.test(words))
+    .slice(0, 5);
+});
+
+export const cardsCarryTheirTag = always(() => untagged.current.length === 0);
+
+/** The words on screen, but never what the user typed (fields, their own messages) or a
+ * developer's record of a task's steps. */
+function shownWords(document: Document): string {
+  const skip = 'input, textarea, [contenteditable], [aria-label="Recorded task steps"]';
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const words: string[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.parentElement?.closest(skip)) words.push(node.textContent ?? "");
+  }
+  return words.join(" ");
+}
+
+// Two or more joined words ("SendToUser"): one-word names ("Read", "Shell") are ordinary words.
+const TOOL_NAME = new RegExp(
+  `\\b(${(toolNames as string[]).filter((name) => /^(?:[A-Z][a-z0-9]+){2,}$/.test(name)).join("|")})\\b`,
+);
+const RAW_VALUE = /\b(undefined|NaN)\b|\[object Object\]|Invalid Date/;
+
+const leaks = extract((state) => {
+  const words = shownWords(state.document);
+  return {
+    toolName: TOOL_NAME.exec(words)?.[0] ?? null,
+    rawValue: RAW_VALUE.exec(words)?.[0] ?? null,
+  };
+});
+
+/** Atlas's work shows as its messages, cards and Status line, in the engine's words for each step,
+ * never a tool's name (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md). */
+export const noToolNamesShown = always(() => leaks.current.toolName === null);
+
+/** No value the code failed to fill in reaches the screen. */
+export const noRawValuesShown = always(() => leaks.current.rawValue === null);
+
+const working = extract((state) =>
+  Array.from(state.document.querySelectorAll("[data-card]"))
+    .filter((card) => card.querySelector('[data-card-state="working"]'))
+    .map((card) => card.getAttribute("data-card") ?? ""),
+);
+
+/** A card the user pressed (Send, Allow, Book) is working, and settles within a minute. */
+export const workingCardsSettle = always(() => {
+  const pressed = working.current;
+  return now(() => pressed.length === 0).or(
+    eventually(() => pressed.every((id) => !working.current.includes(id))).within(60, "seconds"),
+  );
+});
+
+// Clicks that would end the run rather than test Atlas.
+const ENDS_THE_RUN = /\b(sign out|log out|quit|restart|reset|uninstall)\b/i;
+
+const offLimits = extract((state) =>
+  Array.from(state.document.querySelectorAll("button, a, [role=button], [role=menuitem]"))
+    .filter((element) =>
+      ENDS_THE_RUN.test(`${element.getAttribute("aria-label") ?? ""} ${element.textContent ?? ""}`),
+    )
+    .map((element) => {
+      const { left, top, right, bottom } = element.getBoundingClientRect();
+      return { left, top, right, bottom };
+    }),
+);
+
+function offLimitsAt({ x, y }: Point<Range>): boolean {
+  if (typeof x !== "number" || typeof y !== "number") return false;
+  return offLimits.current.some(
+    (box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
+  );
+}
+
+/** Mostly clicks and typing; a reload about once a minute, so it gets deep into a page first. */
+export const moves = weighted([
+  [100, clicks.filter((action) => !(isAction(action, "Click") && offLimitsAt(action.Click.point)))],
+  [60, inputs],
+  [20, scroll],
+  [5, waitOnce],
+  [1, navigation],
+  // A page just reloaded can have nothing to press yet: waiting is always a move.
+  [2, actions(() => ["Wait"])],
+]);

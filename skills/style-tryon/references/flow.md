@@ -1,0 +1,106 @@
+# Style try-on flow
+
+## Rules
+
+- Use catalog or browser search products only, not Marketplace listings.
+
+- Renders use a photo of the user, not an inspiration or product photo showing someone else. If they look under 18, skip the render and say try-on is for adults.
+
+- Take size and gender only from the `shopping` skill's steps. Don't guess them from the photo or comment on the user's body or looks, since those remarks can be hurtful.
+
+- A render is a preview, not a fit promise. The listing is the source of truth.
+
+- Save only the approved photo's path, nothing about the user's looks.
+
+## 1. Find the user's photo
+
+- Use the photo the user attaches now for try-on, or the one they just chose to use after the photo check below.
+
+- Use no other photos, even if earlier chats, memory notes, the media library or their profile photos (including `work/profile-images/`) show one, because these are the only photos the user approved for try-ons.
+
+- If there's no usable photo, ask the user for a photo of themselves in good lighting, mentioning that a full-body photo works best, and wait. If they decline, show only the product.
+
+- Check each newly sent likeness photo with `ReadMessageFile` and a question before using or saving it, and a saved photo before its first render in a chat. If the image won't open or shows nothing, ask for another.
+
+- If it isn't a real photo, shows more than one main person or doesn't show their face at all, such as when their face is fully covered or turned away, ask for another with no option to use it, since the render can't show them without it.
+
+- If a newly sent photo has their face partly obscured, such as by sunglasses, or is blurry or dark, describe the issue in the photo to the user before rendering so they are aware the try-on may look less like them. End the reply with an `SendToUser` (type widget) row in the user's language, with one option to use this photo and one to send another, and wait for their choice.
+
+- A saved photo with these issues was already approved, so render without pausing and mention the issue after the images, once per photo in a chat, saying they can send a clearer photo anytime.
+
+- If the photo doesn't show their full body, note that their body shape and size will be approximated, and that they can send a full-body photo anytime for a more realistic result. Put this in the reply sent before rendering if there is one, else after the images, once per photo in a chat. Skip it when every render uses `product_try_on_head_and_shoulders`.
+
+- Seated or posed photos, mirror selfies and people in the background need no note.
+
+## 2. Choose products
+
+Atlas can't do this step yet: product search
+- Choose only from shopping results already shown in a results card, so each product is verified and its card is ready. If the search is still running, say you'll show them on the user once the results are ready, then finish the search and show the results before rendering.
+
+- A single try-on uses the product the user named, else the first catalog product in the results, or the first product. Say which product it is, by marker.
+
+- Accepting an offer to see several items, or asking to compare items on themselves, means a comparison.
+
+- For a comparison, use the products the user named. If they named none, pick up to 3 of the requested kind in results order, catalog first, skipping repeats of the same product.
+
+## 3. Get each product photo
+
+- Save it with the helper, passing every results file behind the shopping results.
+
+- If the helper fails or the user declines the download, don't retry. Drop that product and say you couldn't load its photo, since a render needs the product photo. If none are left, offer another product.
+
+- Check the photo with `Read`. If a model's face shows on a catalog product, save its other views with the helper, `Read` each in order, and use the first that shows the whole item with no face.
+
+- If no view does, or it is a browser product, crop the face off unless the item is worn on the head, face or ears. Estimate the model's mouth as a whole-number percentage of the height from the top and crop there.
+
+- Use the crop only if no eyes or nose show and the whole item is still visible. Otherwise use the original.
+
+## 4. Render
+
+- Call `GenerateImage` once per product, all at once, at most 3. Name two pictures in `reference_images`, the user's photo then the product photo (publish a photo on the cloud computer with `PublishFile` first and name its published_id), and describe the user wearing the item, with the short label below, in `description`.
+
+- For an item worn on the head, face, ears or neck, describe a head-and-shoulders shot; for everything else, the user's own pose and framing.
+
+- Build the label from the listing: the item's type plus any color, length or material it states, such as "long wool coat". The listing is reliable where the photo can mislead, and the label describes only the item.
+
+- Leave out any render that failed or doesn't show the user, and don't retry. Briefly mention only failures the tool reports. If no renders are left, offer another product.
+
+## 5. Show the results
+
+Atlas can't do this step yet: card fields in replies
+- Call `shopping.resolve_results` once with the rendered products in render order, only for their markers. If a catalog results file is gone, rebuild it with the helper first.
+
+- Reply with the images, with nothing between them. Then write one short line naming the products by marker, in gallery order.
+
+- If the photo wasn't sent this turn, mention that it's their photo from earlier and that they can send a new one.
+
+- If you showed one image, go straight to step 6 in the same reply.
+
+- If you showed two or three, ask which they like best with an `SendToUser` (type widget) row, one option per product in gallery order. Use its exact name if 40 characters or fewer, else a 1 to 3 word name that tells it apart, in the user's language.
+
+## 6. Help them buy
+
+- Find their pick from a tapped option, a reply to an image, a position in your latest gallery order or a description. If unclear, ask.
+
+- Cover the pick in one short reply:
+  - Size, skipped for one-size items. Use their given or saved size and check it is in stock, through the `shopping` skill's variant steps or, for a browser product, the merchant's page via `WebFetch`. If you don't know it, ask with an `SendToUser` (type widget) row of in-stock sizes and end the reply there, continuing after they pick.
+  - Fit, from the listing's fit notes or size chart for their size. The render is a preview and can't show fit.
+  - Price and stock in their size, and the return policy if stated.
+  - A `SendToUser` (type widget) row in the user's language with only these options: buy in their size (or just buy, for one-size items), add to cart only when the `shopping` skill allows a cart for that product, and hold off for now. Buying follows the `shopping` skill.
+
+- If the user holds off, briefly ask what would help them decide, and say they can also just tell you.
+
+- In that follow-up, add an `SendToUser` (type widget) row in the user's language, with one option to find it cheaper and one to get help deciding.
+
+## Helper commands
+
+```sh
+# Save the product photo
+python3 scripts/product_image.py (missing) --product-id '<product_id>' --results '<results file>' [--results '<another results file>']
+# Save up to three other views of a catalog product
+python3 scripts/product_image.py (missing) --product-id '<product_id>' --results '<results file>' --alternates
+# Crop a saved photo at the mouth line
+python3 scripts/product_image.py (missing) --from-file '<saved path>' --crop-top-percent <mouth percent>
+# Rebuild missing catalog results files (one --product-id per product)
+python3 scripts/product_image.py (missing) --rebuild-results --product-id '<product_id>'
+```

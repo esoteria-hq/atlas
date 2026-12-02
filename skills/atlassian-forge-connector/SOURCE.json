@@ -1,0 +1,41 @@
+{
+  "name": "atlassian-forge-connector",
+  "adaptation": "Grok Bot's Atlassian Forge plugin skill forge-connector (plugin 6391-forge-skills), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Apache-2.0, as the captured SKILL.md frontmatter declares for this skill (license: Apache-2.0). The text belongs to its owners (Atlassian (atlassian/forge-skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "6391-forge-skills",
+      "skill": "forge-connector",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "6391-forge-skills/skills/forge-connector/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/atlassian/forge-skills/tree/4f04ae02879435f23808a4798da28f75d3ab74c3/skills/forge-connector",
+      "captured": "2026-10-27",
+      "licence": "Apache-2.0",
+      "licence_from": "the captured SKILL.md frontmatter (license: Apache-2.0)",
+      "files": [
+        "README.md",
+        "SKILL.md",
+        "scripts/__init__.py",
+        "scripts/forge_env.py",
+        "scripts/scaffold_connector.py",
+        "tests/__init__.py",
+        "tests/test_forge_env.py",
+        "tests/test_scaffold_connector.py"
+      ],
+      "sha256": {
+        "README.md": "72e24dec54ec9f0ffec6e56da4c670b914018798a6400eb1be18c8ce4ed56afb",
+        "SKILL.md": "a9b1289f899d9e1e0c6ec8ae15e9b6758a5ff447bd13c78a4d1ec783983a7048",
+        "scripts/__init__.py": "1f216ea1c9a8eeb321d8ee402aa42546445a7fb1def12abc144cecc8c464fddf",
+        "scripts/forge_env.py": "203726fc24e96398dc1350dec3e1bb0d9b7c059525db107f8d3405a55b7e1c65",
+        "scripts/scaffold_connector.py": "9c1e5d92d23b69de81b09b5a1befe16154a24fae10f481acf74ef883e05deab5",
+        "tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tests/test_forge_env.py": "221b3dc1ad9e23022aed6b73c59aa7e68a19ed530674b00690bfad07abf65fa1",
+        "tests/test_scaffold_connector.py": "bd42e25932440466af97d4a335f6786576e2e9e07d7ab195ce2e15b044599614"
+      }
+    }
+  ]
+}

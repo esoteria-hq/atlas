@@ -1,0 +1,29 @@
+{
+  "sync": "957fb91394cf42f24123ddd8feec5b4755a16a8e",
+  "covers": {
+    "desktop/src/shared/followed-sessions.ts": {
+      "*": "4c2d3c6e170b945c"
+    },
+    "desktop/src/shared/engine-client.ts": {
+      "EngineClient.opened": "4a3923b0010bc0be",
+      "EngineClient.catchUp": "efb579a226bba546",
+      "EngineClient.replay": "2c23afc683365bf4",
+      "EngineClient.follow": "d64a27700a6d2080",
+      "EngineClient.dispatch": "8f71ce4e60e89dd3"
+    },
+    "atlas/api/session_follow.py": {
+      "_session_events_since": "47779b103a56cd21"
+    },
+    "atlas/api/event_buffers.py": {
+      "RecentEvents.add": "001f3eeef8cbf59c",
+      "RecentEvents.since": "513b88a9f11caa4b"
+    },
+    "atlas/api/live_sessions.py": {
+      "LiveSession.attach": "af902895c4161e1b",
+      "LiveSession._send": "b391aa0982cf9953"
+    },
+    "atlas/api/ws.py": {
+      "_answer_into": "bfb186a8b8aacf35"
+    }
+  }
+}

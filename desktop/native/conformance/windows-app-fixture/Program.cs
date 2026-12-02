@@ -1,0 +1,127 @@
+// A throwaway app for the Windows app-* conformance checks: a field, a password, a button, a long text, behind every other window.
+//
+// It never activates: its window opens without taking the foreground and goes to the bottom of
+// the z-order, so the checks drive an app in the background the way Atlas does, out of the user's
+// way. A label shows the long text's first visible line, so a check can see it scroll. It prints
+// "ready" once its window is up and quits when stdin closes.
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+        Application.EnableVisualStyles();
+        Application.Run(new Fixture());
+    }
+}
+
+internal sealed class Fixture : Form
+{
+    private static readonly IntPtr Bottom = new(1);
+    private const uint NoMoveSizeOrActivate = 0x0002 | 0x0001 | 0x0010;
+    private const uint FirstVisibleLine = 0x00CE;
+    private readonly Label label = new() { Text = "Pressed 0", Bounds = new Rectangle(460, 22, 160, 20) };
+    private int presses;
+    private string request = "startup";
+
+    public Fixture()
+    {
+        Text = "Atlas conformance fixture";
+        StartPosition = FormStartPosition.Manual;
+        Location = new Point(120, 120);
+        ClientSize = new Size(640, 400);
+        var field = new DelayedEdit { AccessibleName = "Type here", Bounds = new Rectangle(20, 20, 300, 24) };
+        var secret = new TextBox
+        {
+            AccessibleName = "Secret", UseSystemPasswordChar = true, Text = "fixture-password",
+            Bounds = new Rectangle(20, 56, 300, 24),
+        };
+        var button = new Button { Text = "Count", Bounds = new Rectangle(340, 18, 100, 28) };
+        button.Click += (_, _) => label.Text = $"Pressed {++presses}";
+        var text = new TextBox
+        {
+            AccessibleName = "Long text", Multiline = true, ScrollBars = ScrollBars.Both, WordWrap = false,
+            Bounds = new Rectangle(20, 120, 600, 260),
+            Text = string.Join("\r\n", Enumerable.Range(0, 300).Select(n => $"Atlas conformance line {n}")),
+        };
+        var readOnly = new TextBox
+        {
+            AccessibleName = "Read only", ReadOnly = true, Text = "Keep this value",
+            Bounds = new Rectangle(20, 86, 300, 24),
+        };
+        var disabledButton = new Button
+        {
+            Text = "Disabled", Enabled = false, Bounds = new Rectangle(340, 86, 100, 24),
+        };
+        disabledButton.Click += (_, _) => label.Text = $"Pressed {++presses}";
+        var top = new Label { Text = "Top line 0", Bounds = new Rectangle(340, 58, 280, 20) };
+        var left = new Label { Text = "Left position 0", Bounds = new Rectangle(460, 86, 160, 24) };
+        var watch = new System.Windows.Forms.Timer { Interval = 50 };
+        watch.Tick += (_, _) =>
+        {
+            top.Text = $"Top line {SendMessage(text.Handle, FirstVisibleLine, 0, 0)}";
+            left.Text = $"Left position {GetScrollPos(text.Handle, 0)}";
+        };
+        watch.Start();
+        Controls.AddRange([field, secret, button, label, top, text, readOnly, disabledButton, left]);
+    }
+
+    protected override bool ShowWithoutActivation => true;
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        SetWindowPos(Handle, Bottom, 0, 0, 0, 0, NoMoveSizeOrActivate);
+        Console.WriteLine("ready");
+        Console.Out.Flush();
+        new Thread(() =>
+        {
+            while (Console.ReadLine() is { } line)
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    Volatile.Write(ref request, line);
+                    Console.WriteLine($"watch {line}");
+                    Console.Out.Flush();
+                }));
+            }
+            BeginInvoke(new Action(Close));
+        }) { IsBackground = true }.Start();
+    }
+
+    protected override void OnActivated(EventArgs e)
+    {
+        Console.WriteLine($"activated {Volatile.Read(ref request)}");
+        Console.Out.Flush();
+        base.OnActivated(e);
+    }
+
+    [DllImport("user32.dll")]
+    private static extern int GetScrollPos(IntPtr window, int bar);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int width, int height, uint flags);
+}
+
+// The first native insertion completes after the helper's send timeout: confirmation must read
+// the original effect, never send the insertion again.
+internal sealed class DelayedEdit : TextBox
+{
+    private bool delayed;
+
+    protected override void WndProc(ref Message message)
+    {
+        if (message.Msg == 0x00C2 && !delayed)
+        {
+            delayed = true;
+            Thread.Sleep(650);
+        }
+        base.WndProc(ref message);
+    }
+}

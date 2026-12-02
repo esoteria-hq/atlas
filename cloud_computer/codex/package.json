@@ -1,0 +1,8 @@
+{
+  "name": "atlas-codex",
+  "private": true,
+  "description": "The user's Codex on the cloud computer: installed from this lockfile in the home folder of a user who picks it, at first use, never in the image (about 412 MB that most users never run)",
+  "dependencies": {
+    "@openai/codex": "0.167.0"
+  }
+}

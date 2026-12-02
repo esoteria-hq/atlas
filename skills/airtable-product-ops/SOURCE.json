@@ -1,0 +1,33 @@
+{
+  "name": "airtable-product-ops",
+  "adaptation": "Grok Bot's Airtable plugin skill product-ops (plugin 22025095-airtable), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "MIT, as the capture records for this plugin (22025095-airtable/licenses/0-LICENSE.md in plugin-skills-part1.zip and the captured SKILL.md frontmatter (license: MIT)). The text belongs to its owners (Airtable (Airtable/skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "22025095-airtable",
+      "skill": "product-ops",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "22025095-airtable/skills/product-ops/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/Airtable/skills/tree/295ab93b7d765912ee1a0dc7f1abb0ecaf73f138/plugins/airtable/skills/product-ops",
+      "captured": "2026-10-27",
+      "licence": "MIT",
+      "licence_from": "22025095-airtable/licenses/0-LICENSE.md in plugin-skills-part1.zip and the captured SKILL.md frontmatter (license: MIT)",
+      "files": [
+        "SKILL.md",
+        "references/build-shapes.md",
+        "references/schema-shapes.md",
+        "references/sub-workflows.md"
+      ],
+      "sha256": {
+        "SKILL.md": "711eceef98a31ab5e9fd3a063a467e22e723b8706bc73e7e3c263cab1a61ceed",
+        "references/build-shapes.md": "89753d0f8e9dcdefb2f2f29a8e1b2a2d935b4fb82452ee67197e2ae7ffe21e10",
+        "references/schema-shapes.md": "685b1830de6e77520a6ff1b2a561fcf0d46ce60642c9931b53574fac63778549",
+        "references/sub-workflows.md": "9cca95ee1a88ef6417b2e64152f7dfe9514edf7094e85dab0faf76e2fcde0a82"
+      }
+    }
+  ]
+}

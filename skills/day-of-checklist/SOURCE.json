@@ -1,0 +1,28 @@
+{
+  "name": "day-of-checklist",
+  "adaptation": "Grok Bot's marketplace template Event Producer (event-producer), skill 'Day-of checklist', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Jenna Nanpei, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "event-producer",
+      "share_id": "wtEIGNZ8oipDDVQTDHMPB",
+      "creator": "Jenna Nanpei",
+      "skill": "Day-of checklist",
+      "category": "Marketing",
+      "appearances": [
+        "event-producer"
+      ],
+      "path": ".scratch/template-skills/capture/templates/event-producer.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d0f6db6cbb9191c28d79a021e9d4e376467ad94c23f6ef5a99b5ace8c467c144"
+      }
+    }
+  ]
+}

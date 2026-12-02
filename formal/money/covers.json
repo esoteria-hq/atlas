@@ -1,0 +1,64 @@
+{
+  "sync": "957fb91394cf42f24123ddd8feec5b4755a16a8e",
+  "covers": {
+    "atlas/api/approval_cards.py": {
+      "ApprovalDesk.decide": "648843b317df916c",
+      "ApprovalDesk._try_again": "f0755d444d7a15a4",
+      "ApprovalDesk.dismiss": "d7ed244d57efde2e",
+      "ApprovalDesk._execute": "7e1802cb45bbd6bc",
+      "ApprovalDesk._carry_out": "85c217aa96bd9539"
+    },
+    "atlas/approvals/approvals.py": {
+      "approve": "fb5ce18d303cdb78",
+      "dismiss": "da83481bb91a69ab",
+      "bring_back": "c12255cbad39a624",
+      "execute": "8b23d10929640b50",
+      "settle_interrupted": "93a2b20eca762ad2"
+    },
+    "atlas/approvals/approval_authority.py": {
+      "check_approval": "cc1e8f8b32f6b906"
+    },
+    "atlas/approvals/spend_approval.py": {
+      "check": "c6b5ac11dc755ac6"
+    },
+    "atlas/store/passkeys.py": {
+      "take": "ad5b5e22c7c31a10"
+    },
+    "atlas/store/approvals.py": {
+      "start_sending": "a320e07c99c13ea3",
+      "dismiss": "3be6628e33a07f02",
+      "undismiss": "2368549c110a0306",
+      "finish": "2151231c4df96890",
+      "settle_interrupted": "2ece07976c194da3"
+    },
+    "atlas/store/failed_cards.py": {
+      "*": "84ea0195d1605c57"
+    },
+    "atlas/store/action_reviews.py": {
+      "resolve": "3ca0fdb7649fcbe8"
+    },
+    "atlas/store/purchases.py": {
+      "settle_waiting": "0dcfd75f3999b79d",
+      "settle_left_paying": "404e46d63d13358e"
+    },
+    "atlas/approvals/carrying.py": {
+      "finish": "81c90072f9283c49"
+    },
+    "atlas/approvals/ramp_purchases.py": {
+      "execute": "8fe44ec2448cbd7c"
+    },
+    "atlas/approvals/link_purchases.py": {
+      "*": "59cb1935eb296657"
+    },
+    "atlas/approvals/checkouts.py": {
+      "pay": "6ad81e23b8d637ea",
+      "_settled": "b676c7368c7339c1"
+    },
+    "atlas/integrations/cloud_computer.py": {
+      "CloudComputer.fill_and_pay": "bb2b449bde744eac"
+    },
+    "atlas/proactive/worker.py": {
+      "Worker._run_held": "625128a712db14e4"
+    }
+  }
+}

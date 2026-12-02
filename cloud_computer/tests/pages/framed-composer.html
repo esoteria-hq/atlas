@@ -1,0 +1,24 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Framed chat</title></head>
+<body>
+  <!-- ?same: the chat box sits in a frame from this site, written in and focused; ?other: in a frame from
+       another site (localhost, where this page is 127.0.0.1), the frame focused. -->
+  <iframe id="chat" title="Chat" width="600" height="300"></iframe>
+  <script>
+    localStorage.removeItem("chat");
+    const params = new URLSearchParams(location.search);
+    const frame = document.getElementById("chat");
+    const host = params.has("other") ? "localhost" : location.hostname;
+    frame.src = `http://${host}:${location.port}/composer.html?framed`;
+    window.addEventListener("load", () => {
+      if (params.has("other")) {
+        frame.focus();
+      } else {
+        const box = frame.contentDocument.getElementById("box");
+        box.textContent = "Hi Priya";
+        box.focus();
+      }
+    });
+  </script>
+</body>
+</html>

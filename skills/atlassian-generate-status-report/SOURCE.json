@@ -1,0 +1,32 @@
+{
+  "name": "atlassian-generate-status-report",
+  "adaptation": "Grok Bot's Atlassian plugin skill generate-status-report (plugin 717-atlassian), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Atlassian (atlassian/atlassian-mcp-server)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "717-atlassian",
+      "skill": "generate-status-report",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "717-atlassian/skills/generate-status-report/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/atlassian/atlassian-mcp-server/tree/9de1ab435251042efbb6839a1ca748eacecf4727/skills/generate-status-report",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/jql-patterns.md",
+        "references/report-templates.md",
+        "scripts/jql_builder.py"
+      ],
+      "sha256": {
+        "SKILL.md": "e9fd30be0ae63f07daf60d5c02271f56177d78f156e97c496c56bd06940db960",
+        "references/jql-patterns.md": "bac0cc8f2cff9cbff8a715f4900803968b5984a33086f612ee788a05a8e9f649",
+        "references/report-templates.md": "618ac02868d47504db18147543b69577105a47bc3dff7116fa5067f3a6b21cf1",
+        "scripts/jql_builder.py": "7ebf59034972cdf04d73b30f885885d6a6359609778fa584c06759ae03c5f303"
+      }
+    }
+  ]
+}

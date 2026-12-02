@@ -1,0 +1,23 @@
+{
+  "name": "media-library",
+  "adaptation": "Muse's media-library skill, copied as captured with only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owner (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "muse",
+      "product": "Muse (Meta), current skills as of the capture date",
+      "skill": "media-library (/opt/muse/skills/media-library/)",
+      "pr": "esoteria-hq/atlas-agent#144",
+      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/14b-skills-batch-B.txt",
+      "sections": [
+        "/opt/muse/skills/media-library/SKILL.md"
+      ],
+      "description_from": "/opt/muse/skills/media-library/skill.yaml",
+      "captured": "2026-10-25",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ]
+    }
+  ]
+}

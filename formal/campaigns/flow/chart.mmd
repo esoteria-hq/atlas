@@ -1,0 +1,72 @@
+---
+title: "A campaign email, from its card to sent, with your Pause, Resume and Stop"
+---
+stateDiagram-v2
+  direction LR
+  state "Legend" as legend {
+    lg0: to do
+    lg1: going
+    lg2: sent
+    lg3: stuck
+  }
+  class lg0 blue
+  class lg1 purple
+  class lg2 teal
+  class lg3 orange
+  state "At the same time" as all {
+    state "Campaign" as r0 {
+      s0: Draft
+      s1: Paused
+      s2: Stopped
+      s3: Running
+      s4: Done
+      [*] --> s0
+      s0 --> s3: Atlas drafts the email
+      s1 --> s3: you resume
+      s1 --> s2: you stop
+      s3 --> s1: you pause
+      s3 --> s2: you stop
+      s3 --> s4: nothing left to send [when Sent]
+    }
+    --
+    state "Email" as r1 {
+      s5: Not drafted
+      s6: Card waiting for you
+      s7: Dropped before its card
+      s8: Card from before your pause
+      s9: Dismissed
+      s10: Approved, waiting its turn
+      s11: Didn't go
+      s12: Going out
+      s13: Not sure it went
+      s14: Sent
+      [*] --> s5
+      s5 --> s6: Atlas shows you its card [when Running]
+      s5 --> s7: Atlas drops it: the campaign changed [unless Draft]
+      s5 --> s8: Atlas shows you its card [unless Draft]
+      s6 --> s8: you pause or you stop
+      s6 --> s9: you dismiss
+      s6 --> s10: you approve
+      s8 --> s9: you dismiss
+      s10 --> s11: the check refuses it
+      s10 --> s12: it goes out [when Running]
+      s12 --> s13: the answer is lost
+      s13 --> s11: Atlas doesn't find it
+      s12 --> s11: Gmail refuses it
+      s12 --> s14: Gmail sends it
+      s11 --> s10: you press Try again [when Running]
+      s13 --> s14: Atlas finds it in Sent
+    }
+  }
+  class s0 blue
+  class s4 teal
+  class s5 blue
+  class s6 blue
+  class s7 blue
+  class s8 blue
+  class s9 orange
+  class s10 purple
+  class s11 orange
+  class s12 purple
+  class s13 orange
+  class s14 teal

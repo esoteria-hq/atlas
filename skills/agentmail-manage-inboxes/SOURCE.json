@@ -1,0 +1,28 @@
+{
+  "name": "agentmail-manage-inboxes",
+  "adaptation": "Grok Bot's AgentMail plugin skill manage-inboxes (plugin 48668144-agentmail), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (AgentMail (agentmail-to/agentmail-plugins)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "48668144-agentmail",
+      "skill": "manage-inboxes",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "48668144-agentmail/skills/manage-inboxes/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/agentmail-to/agentmail-plugins/tree/aebd7653dcb868c624330a05cc1717327fa8f271/skills/manage-inboxes",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml"
+      ],
+      "sha256": {
+        "SKILL.md": "247788808af5896f5527fe35ab09a96c849e56cbcd77e2d4c27012515e7a4b62",
+        "agents/openai.yaml": "5f3150ef06ba03f4a5a22f42d598b075e73dc51e879ef3f1c6bd7b5ce4250824"
+      }
+    }
+  ]
+}

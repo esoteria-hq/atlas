@@ -1,0 +1,153 @@
+[
+  {
+    "name": "a second click carries the card out again",
+    "code": "approvals.approve without `waiting_card`, and cards.start_sending without `status = 'pending'`: a double click, or a typed \"send it\" racing a click, starts a second _execute; once one ends turned back the card waits again while the other goes",
+    "edits": [
+      [
+        "Approve ==\n    /\\ status = \"pending\"",
+        "Approve ==\n    /\\ status \\in {\"pending\", \"sending\"}"
+      ]
+    ],
+    "fails": "NothingGoesWithoutYes"
+  },
+  {
+    "name": "Try again sends without looking first",
+    "code": "checked_sends.before_trying without its look for an email tried before: the new try goes while the failed one may still land",
+    "edits": [
+      [
+        "    /\\ (kind = \"email\" /\\ tried) => (inAir = 0 /\\ went = 0)\n",
+        ""
+      ]
+    ],
+    "fails": "NothingGoesWithoutYes"
+  },
+  {
+    "name": "Try again takes a card that may have gone",
+    "code": "failed_cards._SHOWN taking `unknown` as well as `failed`: Try again on a held action that went",
+    "edits": [
+      [
+        "    /\\ status = \"failed\"\n    /\\ yeses < MaxYes",
+        "    /\\ status \\in {\"failed\", \"unknown\"}\n    /\\ yeses < MaxYes"
+      ]
+    ],
+    "fails": "SentAtMostOnce"
+  },
+  {
+    "name": "a restart carries on a card left sending",
+    "code": "approvals.settle_interrupted with every sending card in `carrying_on`: ApprovalDesk.carry_on carries it out again while the request a restart cut off may still land, and once that ends turned back the card waits again with a try in the air",
+    "edits": [
+      [
+        "LET s == IF status = \"sending\" THEN \"unknown\" ELSE status",
+        "LET s == status"
+      ],
+      [
+        "    /\\ starting' = 0 /\\ calling' = 0 /\\ looking' = 0",
+        "    /\\ starting' = IF status = \"sending\" THEN 1 ELSE 0\n    /\\ calling' = 0 /\\ looking' = 0"
+      ]
+    ],
+    "fails": "NothingGoesWithoutYes"
+  },
+  {
+    "name": "a Deny lands on a card already on its way",
+    "code": "approvals.dismiss without `waiting_card`, and cards.dismiss with `sending` among its sources: the card reads dismissed while its send goes",
+    "edits": [
+      [
+        "    /\\ status = \"pending\"\n    /\\ NewOutcome(\"dismissed\", TRUE, TRUE)",
+        "    /\\ status \\in {\"pending\", \"sending\"}\n    /\\ NewOutcome(\"dismissed\", TRUE, TRUE)"
+      ]
+    ],
+    "fails": "NothingGoesWithoutYes"
+  },
+  {
+    "name": "a send turned back while it may still land",
+    "code": "returned_cards.turn_back on an email whose failed try may still land: the card waits for the user again while its try is in the air",
+    "edits": [
+      [
+        "<<\"returned\", 0, 0>>}\n    ELSE",
+        "<<\"returned\", 0, 0>>, <<\"returned\", 0, 1>>}\n    ELSE"
+      ]
+    ],
+    "fails": "NothingGoesWithoutYes"
+  },
+  {
+    "name": "a wake's turn hears the outcome again",
+    "code": "chat_wakes._admit without `approvals.heard`: the woken turn is also told the card as news",
+    "edits": [
+      [
+        "    THEN /\\ turn' = \"going\"\n         /\\ reported' = TRUE",
+        "    THEN /\\ turn' = \"going\"\n         /\\ reported' = reported"
+      ],
+      [
+        "       THEN /\\ turn' = \"going\"\n            /\\ reported' = TRUE",
+        "       THEN /\\ turn' = \"going\"\n            /\\ reported' = reported"
+      ]
+    ],
+    "fails": "ToldOnce"
+  },
+  {
+    "name": "a send that settled never wakes Atlas",
+    "code": "ApprovalDesk._execute without `self._wake(done)`: the user's Send goes and Atlas says nothing",
+    "edits": [
+      [
+        "    THEN NewOutcome(r, FALSE, r # \"unknown\")",
+        "    THEN NewOutcome(r, FALSE, FALSE)"
+      ]
+    ],
+    "fails": "WokenWithItsOutcome"
+  },
+  {
+    "name": "a turn's end wakes nothing",
+    "code": "Agent._task_events without `self._turn_ended(task.session_id)` (ApprovalDesk.turn_ended): a Send that settles during the turn's last model call is never told",
+    "edits": [
+      [
+        "    /\\ IF Unheard(status, byUser)\n       THEN /\\ reported' = TRUE",
+        "    /\\ IF FALSE\n       THEN /\\ reported' = TRUE"
+      ]
+    ],
+    "fails": "WokenWithItsOutcome"
+  },
+  {
+    "name": "a send found after it was told unknown stays heard",
+    "code": "cards.settle_unknown without clearing `reported_at`: Atlas heard the card was unknown, so no turn hears it went",
+    "edits": [
+      [
+        "            /\\ reported' = FALSE\n            /\\ UNCHANGED turn",
+        "            /\\ UNCHANGED <<turn, reported>>"
+      ]
+    ],
+    "fails": "WokenWithItsOutcome"
+  },
+  {
+    "name": "the look at start wakes nothing",
+    "code": "ApprovalDesk._recover_send without `self._wake(looked)`: a send a restart cut off settles and the chat never hears",
+    "edits": [
+      [
+        "    /\\ recovering' = recovering - 1\n    /\\ Looked(TRUE)",
+        "    /\\ recovering' = recovering - 1\n    /\\ Looked(FALSE)"
+      ]
+    ],
+    "fails": "WokenWithItsOutcome"
+  },
+  {
+    "name": "a wake tells an outcome Atlas already heard",
+    "code": "chat_wakes.wake without `approvals.unheard`: two looks for one send after a restart wake the chat twice",
+    "edits": [
+      [
+        "    IF Unheard(s, by) /\\ turn = \"idle\"",
+        "    IF ~chatGone /\\ Waking(s, by) /\\ turn = \"idle\""
+      ]
+    ],
+    "fails": "ToldOnce"
+  },
+  {
+    "name": "a Deny never wakes Atlas",
+    "code": "ApprovalDesk.dismiss without `loop.call_soon(self._wake, card)`: a held action's Deny never reaches the chat",
+    "edits": [
+      [
+        "    /\\ NewOutcome(\"dismissed\", TRUE, TRUE)",
+        "    /\\ NewOutcome(\"dismissed\", TRUE, FALSE)"
+      ]
+    ],
+    "fails": "WokenWithItsOutcome"
+  }
+]

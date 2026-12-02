@@ -1,0 +1,8 @@
+{
+  "name": "atlas-claude-code",
+  "private": true,
+  "description": "The user's Claude Code on the cloud computer: installed from this lockfile in the home folder of a user who picks it, at first use, never in the image (Anthropic's proprietary program)",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.319"
+  }
+}

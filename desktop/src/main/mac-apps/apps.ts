@@ -1,0 +1,168 @@
+// Apps on this computer (`apps.*`): each ask one of the Helper's app-* commands, which drive one app
+// in the background (native/contract.md, "Driving one app in the background"), and each Helper
+// failure refused in the user's words, a missing Accessibility or Screen Recording by name
+// (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md).
+import type { DeviceMethods, DeviceRefusalCode } from "../../contract/generated";
+import { type DeviceHandlers, DeviceRefused } from "../device/asks";
+import type { HelperRequest } from "../helper/client";
+import type { HelperReply } from "../helper/protocol";
+import {
+  BadReply,
+  readActed,
+  readList,
+  readPermissions,
+  readResolved,
+  readScreenshot,
+  readState,
+} from "./replies";
+
+export type AppsMethod = Extract<keyof DeviceMethods, `apps.${string}`>;
+
+/** The Helper as Apps uses it: one request, its reply. */
+export interface AppsHelper {
+  request(request: HelperRequest): Promise<HelperReply>;
+}
+
+/** The Helper command each ask is. */
+const COMMANDS: Record<AppsMethod, string> = {
+  "apps.list": "app-list",
+  "apps.resolve": "app-resolve",
+  "apps.permissions": "permissions",
+  "apps.state": "app-state",
+  "apps.screenshot": "app-screenshot",
+  "apps.click": "app-click",
+  "apps.drag": "app-drag",
+  "apps.move": "app-move",
+  "apps.scroll": "app-scroll",
+  "apps.key": "app-key",
+  "apps.type": "app-type",
+  "apps.set_value": "app-set-value",
+  "apps.action": "app-action",
+  "apps.wait": "app-wait",
+};
+
+const SETTINGS = "System Settings, Privacy & Security";
+/** Each Helper failure as the engine is told it: its code there, and why in the user's words. */
+const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
+  accessibility_denied: [
+    "accessibility_denied",
+    `This computer doesn't let Atlas use its apps yet: in ${SETTINGS}, turn on Atlas under Accessibility.`,
+  ],
+  screen_recording_denied: [
+    "screen_recording_denied",
+    `This computer doesn't let Atlas see its apps' windows yet: in ${SETTINGS}, turn on Atlas under Screen Recording, then reopen Atlas.`,
+  ],
+  bad_request: ["bad_request", "The app couldn't take that request as it was given."],
+  unknown_key: ["bad_request", "That isn't a key Atlas can press."],
+  app_not_found: ["not_found", "No app by that name is on this computer."],
+  app_changed: ["changed", "That process is now a different app. Find the app again by name."],
+  app_not_running: ["not_found", "That app isn't running now: find it again by its name."],
+  launch_failed: ["failed", "The app didn't open."],
+  no_window: [
+    "not_found",
+    "The app shows no window here: none is open, all are minimized, or they're on another desktop.",
+  ],
+  window_not_found: ["not_found", "That window isn't one of the app's windows on the screen now."],
+  snapshot_expired: [
+    "changed",
+    "The app's elements were read again since that snapshot: read its state again for fresh ids.",
+  ],
+  element_not_found: ["not_found", "No element has that id in that snapshot."],
+  element_offscreen: ["bad_request", "That element is outside the window: scroll to it first."],
+  outside_window: ["bad_request", "That point is outside the app's window."],
+  no_focused_field: ["not_found", "No field is selected in the app: click one first."],
+  secure_field: ["off_limits", "That's a password field: the user types it themselves."],
+  not_insertable: ["failed", "The field didn't take the words."],
+  not_confirmed: [
+    "failed",
+    "What the field holds now doesn't read back as asked: look before trying again.",
+  ],
+  not_settable: ["bad_request", "That element's value can't be set."],
+  action_unsupported: ["bad_request", "That element doesn't have that action."],
+  action_failed: ["failed", "The app didn't do that action."],
+  input_failed: ["failed", "The input couldn't be sent to the app."],
+  capture_failed: ["failed", "The window's picture couldn't be taken."],
+  unknown_command: ["failed", "Atlas on this computer can't drive apps yet."],
+  helper_missing: ["failed", "Atlas's helper isn't running on this computer, so nothing was done."],
+  helper_exited: [
+    "failed",
+    "Atlas's helper on this computer stopped before it answered: it may or may not have done it, so look before trying again.",
+  ],
+  helper_timeout: [
+    "failed",
+    "Atlas's helper on this computer didn't answer in time: it may or may not have done it, so look before trying again.",
+  ],
+};
+
+const ATLAS_ITSELF: [DeviceRefusalCode, string] = [
+  "off_limits",
+  "That's Atlas itself: it never drives its own window.",
+];
+
+/** Each ask as its Helper command. Atlas's own window is never one of them: an app's pid that
+ * is Atlas's (`process.pid`, the app with the Dock icon) is left out of the list, found by no
+ * name, and refused, so nothing driving apps can read or press Atlas's own cards. */
+export function macApps(helper: AppsHelper): Pick<DeviceHandlers, AppsMethod> {
+  const ask =
+    <M extends AppsMethod>(
+      method: M,
+      read: (reply: Record<string, unknown>) => DeviceMethods[M]["result"],
+    ) =>
+    async (params: DeviceMethods[M]["params"]): Promise<DeviceMethods[M]["result"]> => {
+      if ("pid" in params && params.pid === process.pid) throw new DeviceRefused(...ATLAS_ITSELF);
+      const reply = await helper.request({ cmd: COMMANDS[method], ...fields(params) });
+      if (!reply.ok) throw refusal(reply.error);
+      try {
+        return read(reply);
+      } catch (error) {
+        if (!(error instanceof BadReply)) throw error;
+        throw new DeviceRefused("failed", "Atlas's helper answered in a shape it doesn't know.");
+      }
+    };
+  return {
+    "apps.list": ask("apps.list", (reply) => {
+      const listed = readList(reply);
+      return { apps: listed.apps.filter((app) => app.pid !== process.pid) };
+    }),
+    "apps.resolve": ask("apps.resolve", (reply) => {
+      const resolved = readResolved(reply);
+      if (resolved.app.pid === process.pid) throw new DeviceRefused(...ATLAS_ITSELF);
+      return resolved;
+    }),
+    // `permissions` answers Input Monitoring too, which Apps doesn't use.
+    "apps.permissions": ask("apps.permissions", readPermissions),
+    "apps.state": ask("apps.state", readState),
+    "apps.screenshot": ask("apps.screenshot", readScreenshot),
+    "apps.click": ask("apps.click", readActed),
+    "apps.drag": ask("apps.drag", readActed),
+    "apps.move": ask("apps.move", readActed),
+    "apps.scroll": ask("apps.scroll", readActed),
+    "apps.key": ask("apps.key", readActed),
+    "apps.type": ask("apps.type", readActed),
+    "apps.set_value": ask("apps.set_value", readActed),
+    "apps.action": ask("apps.action", readActed),
+    "apps.wait": ask("apps.wait", () => ({})),
+  };
+}
+
+/** Whether this computer lets Atlas drive and see apps: Accessibility and Screen Recording both. */
+export async function appsAccess(helper: AppsHelper): Promise<"allowed" | "needs_permission"> {
+  const reply = await helper.request({ cmd: "permissions" });
+  return reply.ok && reply["accessibility"] === true && reply["screen_recording"] === true
+    ? "allowed"
+    : "needs_permission";
+}
+
+/** The ask's params as the Helper takes them: a field left null left out, a drag's `start` and
+ * `end` its `from` and `to`. */
+function fields(params: object): Record<string, unknown> {
+  const given = Object.entries(params).filter(([, value]) => value !== null && value !== undefined);
+  return Object.fromEntries(
+    given.map(([name, value]) => [name === "start" ? "from" : name === "end" ? "to" : name, value]),
+  );
+}
+
+function refusal(error: string): DeviceRefused {
+  const [code, words] = REFUSALS[error] ?? ["failed", `The app couldn't do that (${error}).`];
+  return new DeviceRefused(code, words);
+}

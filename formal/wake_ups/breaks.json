@@ -1,0 +1,123 @@
+[
+  {
+    "name": "an enqueue that admits a change already admitted",
+    "code": "events.enqueue without `if receipt.admitted: return`: a second delivery of the email, or a pass reading it again, starts a second Wake-up",
+    "edits": [
+      [
+        "    /\\ eRow = \"pending\"\n    /\\ eRow' = \"admitted\"",
+        "    /\\ eRow # \"none\"\n    /\\ eRow' = \"admitted\""
+      ]
+    ],
+    "fails": "OneWakeUpPerEmail"
+  },
+  {
+    "name": "work waiting on its helpers holds nothing",
+    "code": "open_item_runs._at_work_on without waits.ON_ITS_WAY (its helpers, a command): the Round's Wake-up writes the item while a check's run waits on its helpers",
+    "edits": [
+      [
+        "    \\/ status[t] \\in {\"running\", \"busy\"}\n    \\/ retries /\\ status[t] = \"ready\" /\\ t \\in retrying\n",
+        "    \\/ status[t] = \"running\"\n    \\/ status[t] = \"busy\" /\\ t \\in retrying\n    \\/ retries /\\ status[t] = \"ready\" /\\ t \\in retrying\n"
+      ]
+    ],
+    "fails": "OneRunAtATime"
+  },
+  {
+    "name": "a call naming the item runs without asking who is at work on it",
+    "code": "dispatch without `open_item_runs.touch`: a Comeback the user's answer carried on (resume_with_message claims it, past pickup's hold) writes the item beside the Round's Wake-up",
+    "edits": [
+      [
+        "ItemHeldFor(t) == t # U /\\ \\E o \\in Own \\ {t} : CountsAsAtWork(o, TRUE) /\\ \"item\" \\in Keys(o)",
+        "ItemHeldFor(t) == FALSE"
+      ]
+    ],
+    "fails": "OneRunAtATime"
+  },
+  {
+    "name": "a cut lets the waiting Comeback go and keeps its check",
+    "code": "comebacks.cut_away without `hand_back`: the Comeback is stopped, its row stays admitted, and the due check never starts again",
+    "edits": [
+      [
+        "    /\\ IF cut /\\ itemOpen /\\ followed /\\ checkAt = newest",
+        "    /\\ IF FALSE"
+      ]
+    ],
+    "fails": "NoCheckLeftBehind"
+  },
+  {
+    "name": "Stop on a check leaves its item followed",
+    "code": "task_methods.stop without `next_checks.stopped_by_user`: the check's work is stopped and its item keeps a due Next check whose row already started",
+    "edits": [
+      [
+        "    /\\ followed' = FALSE\n    /\\ checkAt' = NoCheck\n    /\\ setBy' = NoTask\n    /\\ UNCHANGED <<itemOpen, chat, kind, ran, retrying, email, clock, roundStarted, history>>",
+        "    /\\ UNCHANGED <<followed, checkAt, setBy>>\n    /\\ UNCHANGED <<itemOpen, chat, kind, ran, retrying, email, clock, roundStarted, history>>"
+      ]
+    ],
+    "fails": "NoCheckLeftBehind"
+  },
+  {
+    "name": "a chat's deletion hands its checks back only from memory",
+    "code": "no `comebacks.hand_back_left` as the engine starts: forget_session hands the check back only after its awaits, and an engine that stops there never does (the code before 2026-11-18)",
+    "edits": [
+      [
+        "    /\\ UNCHANGED handBack\n    /\\ judging' = 0",
+        "    /\\ handBack' = {}\n    /\\ judging' = 0"
+      ]
+    ],
+    "fails": "NoCheckLeftBehind"
+  },
+  {
+    "name": "a check's end clears a later check that already came due",
+    "code": "next_checks._rearm keeping only a Next check later than now (`check_at > now`): the check its run set came due while it ran and is cleared unseen (the code before 2026-11-18)",
+    "edits": [
+      [
+        "    IF ~itemOpen \\/ ~followed \\/ (checkAt # NoCheck /\\ checkAt # t)",
+        "    IF ~itemOpen \\/ ~followed \\/ (checkAt # NoCheck /\\ checkAt > clock)"
+      ]
+    ],
+    "fails": "NoCheckDropped"
+  },
+  {
+    "name": "a check's run is fenced by the check it set",
+    "code": "next_checks.current holding the row to the check time it fired for, whoever moved it: a check's run that set its item's Next check is stopped when it carries on (the code before 2026-11-18, without `_set_by_its_own_work`)",
+    "edits": [
+      [
+        "    IF t \\in Fires THEN itemOpen /\\ followed /\\ (checkAt = t \\/ setBy = t)",
+        "    IF t \\in Fires THEN itemOpen /\\ followed /\\ checkAt = t"
+      ]
+    ],
+    "fails": "NeverStoppedByItsOwnCheck"
+  },
+  {
+    "name": "a check's run is fenced by the check it cleared",
+    "code": "next_checks._set_by_its_own_work returning False whenever the item's check_at is None (before ESO-238): a check's run that left its item waiting for news is stopped when it carries on after a busy model, its helpers or the user",
+    "edits": [
+      [
+        "    IF t \\in Fires THEN itemOpen /\\ followed /\\ (checkAt = t \\/ setBy = t)",
+        "    IF t \\in Fires THEN itemOpen /\\ followed /\\ (checkAt = t \\/ (setBy = t /\\ checkAt # NoCheck))"
+      ]
+    ],
+    "fails": "NeverStoppedByItsOwnCheck"
+  },
+  {
+    "name": "a busy model's retry holds nothing once it is due",
+    "code": "open_item_runs._at_work_on without `OR (status='ready' AND task_progress.RETRYING)` (before ESO-204): once the retry comes due its task waits ready and holds nothing, so the work parked behind it is picked up first in that pass",
+    "edits": [
+      [
+        "    \\/ status[t] \\in {\"running\", \"busy\"}\n    \\/ retries /\\ status[t] = \"ready\" /\\ t \\in retrying\n",
+        "    \\/ status[t] \\in {\"running\", \"busy\"}\n"
+      ]
+    ],
+    "fails": "RetryGoesFirst"
+  },
+  {
+    "name": "two retries wait for each other",
+    "code": "open_item_runs.held_by counting a ready task's retry for a task carrying on a retry itself (`retries=True` always): two tasks ready to carry on their retries each hold the other, and neither is picked up",
+    "edits": [
+      [
+        "Holds(o, t) == CountsAsAtWork(o, t \\notin retrying)",
+        "Holds(o, t) == CountsAsAtWork(o, TRUE)"
+      ]
+    ],
+    "fails": "NothingWaitsInACircle"
+  }
+]

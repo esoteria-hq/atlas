@@ -1,0 +1,40 @@
+name: helpers
+on:
+  push:
+    branches: [main]
+    paths: ["desktop/native/**", ".github/workflows/helpers.yml"]
+  pull_request:
+    # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    paths: ["desktop/native/**", ".github/workflows/helpers.yml"]
+
+# A PR's newer push replaces its older run; main runs every commit to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  mac:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    # Keep conformance runnable when the hosted arm64 pool has no capacity.
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - run: desktop/native/mac/build-universal.sh
+      - run: python3 desktop/native/conformance/run.py desktop/native/mac/.build/universal/atlas-helper
+      - run: python3 desktop/native/conformance/mac_shortcut_events.py
+      - run: python3 desktop/native/conformance/mac_capture_context.py
+      - run: python3 desktop/native/conformance/mac_browser_controls.py
+      - run: python3 desktop/native/conformance/mac_selection_copy.py
+
+  windows:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish desktop/native/windows/AtlasHelper.csproj -c Release -o desktop/native/windows/bin/publish
+      - run: python desktop/native/conformance/run.py desktop/native/windows/bin/publish/atlas-helper.exe
+      - run: dotnet run --project desktop/native/conformance/windows-shortcuts/AtlasShortcutChecks.csproj

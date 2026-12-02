@@ -1,0 +1,80 @@
+{
+  "sync": "957fb91394cf42f24123ddd8feec5b4755a16a8e",
+  "covers": {
+    "atlas/store/campaign_lifecycles.py": {
+      "*": "41b6da328c4f671b"
+    },
+    "atlas/store/campaign_operations.py": {
+      "current": "63e32dfeaab3ea3e",
+      "begin": "c2e681590f09a4d7",
+      "_receipt": "7d673ab4c195c07d",
+      "finish": "d0c35d21469cfb5e",
+      "settle_card": "d4129e70a1826a58"
+    },
+    "atlas/store/campaign_messages.py": {
+      "receipt": "54b8beec705d92cd"
+    },
+    "atlas/store/campaigns.py": {
+      "revise": "a86140b9c13c714f",
+      "control": "945a7de826e39d02",
+      "stop_tasks": "3fea81cc1db47f14",
+      "pause_for_safety": "a49076db7ef84861",
+      "finish_if_done": "ccdf3c4847db8546",
+      "_fence": "ad808256b7231282"
+    },
+    "atlas/store/campaign_cards.py": {
+      "check": "2e2f7816ba16fe34"
+    },
+    "atlas/store/action_reviews.py": {
+      "check": "98717c75655a72d5",
+      "settle": "9c019bfafc65f000"
+    },
+    "atlas/store/failed_cards.py": {
+      "*": "84ea0195d1605c57"
+    },
+    "atlas/tools/campaign_execution.py": {
+      "run": "c3bf912adf6f7d00"
+    },
+    "atlas/tools/campaign_send.py": {
+      "send": "ba2e1999b6887e12",
+      "_deliver": "ff8904cd31e16146"
+    },
+    "atlas/tools/campaign_launch.py": {
+      "_launch": "f4fe144cd4a0451b"
+    },
+    "atlas/approvals/launch_cards.py": {
+      "_launch": "5605b5ca82772c47"
+    },
+    "atlas/approvals/approvals.py": {
+      "execute": "8b23d10929640b50",
+      "settle_interrupted": "93a2b20eca762ad2"
+    },
+    "atlas/approvals/checked_sends.py": {
+      "settle_by_looking": "1f07f903f219c6dd"
+    },
+    "atlas/api/approval_cards.py": {
+      "ApprovalDesk.decide": "648843b317df916c",
+      "ApprovalDesk._try_again": "f0755d444d7a15a4",
+      "ApprovalDesk._execute": "7e1802cb45bbd6bc",
+      "ApprovalDesk._carry_out": "85c217aa96bd9539"
+    },
+    "atlas/connections/reach.py": {
+      "Reach.call": "5ce4610d975ea99d",
+      "Reach._patiently": "1acd154250286841",
+      "Reach.keep_within": "008b602bf6c088e1"
+    },
+    "atlas/connections/google.py": {
+      "_paced": "eaa5c7d1dad9815d"
+    },
+    "atlas/integrations/errors.py": {
+      "still_allowed": "9d1815fd3b7eb5a6"
+    },
+    "atlas/integrations/instantly.py": {
+      "_send": "c55996f6ceb41028",
+      "keep_within": "083300469e83a54f"
+    },
+    "atlas/connections/campaign_controls.py": {
+      "pause": "85c11dc906de344c"
+    }
+  }
+}

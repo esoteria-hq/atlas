@@ -1,0 +1,262 @@
+"""A voice memo, Grok Bot's way: a SendToUser of words alone with voice_memo, shown as a memo the
+user plays; its speech is made by Deepgram's Aura-2 the first time a stretch is played, costed then
+and kept, and no audio file follows it in the same turn
+(docs/adr/2026-11-04-atlas-speaks-voice-memos-with-deepgram-aura-2.md)."""
+
+import asyncio
+import base64
+import io
+import json
+import logging
+from contextlib import closing
+from datetime import UTC, datetime
+from typing import Any
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from atlas import log_lines, paths, trace_view
+from atlas.api.voice_memos import segments
+from atlas.integrations import deepgram_speak
+from atlas.integrations.providers import Providers
+from atlas.proactive import run_metrics, trace_copy
+from atlas.proactive.worker import Worker
+from atlas.store import traces
+from atlas.store.db import connect
+from tests.api.fake_mac import mac_on_the_line
+from tests.api.fake_mac_files import MacFolders
+from tests.api.rpc import Json, Rpc, RpcError
+from tests.fakes.clock import MovableClock
+from tests.fakes.fake_langfuse import ADDRESS, PUBLIC_KEY, SECRET_KEY, FakeLangfuse
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, Usage, conversation
+
+_NO_TOKENS = Usage(input_tokens=0, output_tokens=0)
+MEMO = "Your day starts with the Acme call at nine, then lunch with Jo, then the board deck."
+
+
+def memo(content: str = MEMO, **more: Any) -> ToolCall:
+    return ToolCall(
+        "SendToUser", {"content": content, "voice_memo": True, "end_turn": True, **more}, "memo"
+    )
+
+
+def sent(events: list[Json]) -> list[Json]:
+    return [event["payload"] for event in events if event["type"] == "message.sent"]
+
+
+@pytest.fixture
+def speaker(monkeypatch: pytest.MonkeyPatch) -> list[httpx.Request]:
+    """Deepgram's Speak API, answering each request with MP3 bytes naming the words it spoke."""
+    asked: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        spoken = json.loads(request.content)["text"]
+        return httpx.Response(200, content=f"mp3:{spoken}".encode())
+
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "dg-key")
+    monkeypatch.setattr(
+        deepgram_speak,
+        "http_client",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(answer)),
+    )
+    return asked
+
+
+def test_a_memo_is_sent_as_one_message_marked_as_a_memo_and_reopens_as_one(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    fake_openai.reply(memo())
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "Send me a voice note summarising my day")
+
+    [message] = sent(events)
+    assert (message["content"], message["voice_memo"]) == (MEMO, True)
+    [_, reply] = rpc.call("session.history", {"session_id": session})["messages"]
+    [part] = reply["parts"]
+    assert (part["content"], part["voice_memo"]) == (MEMO, True)
+
+
+def test_playing_a_memo_speaks_each_stretch_once_and_costs_it_once(
+    fake_openai: FakeOpenAI, rpc: Rpc, speaker: list[httpx.Request]
+) -> None:
+    fake_openai.reply(memo())
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Send me a voice note summarising my day")
+    named = {"session_id": session, "tool_call_id": "memo"}
+
+    stretches = rpc.call("voice_memo.segments", named)
+    first = rpc.call("voice_memo.audio", {**named, "segment": 0})
+    again = rpc.call("voice_memo.audio", {**named, "segment": 0})
+
+    assert stretches == {"segments": [MEMO], "truncated": False}
+    assert first == again
+    assert first["media_type"] == "audio/mpeg"
+    assert base64.b64decode(first["data"]) == f"mp3:{MEMO}".encode()
+    [request] = speaker
+    assert request.url.params["model"] == "aura-2-thalia-en"
+    assert request.url.params["mip_opt_out"] == "true"
+    assert request.headers["authorization"] == "Token dg-key"
+    with closing(connect()) as database:
+        # The memo's speech is the profile's, outside any task's run.
+        [(cost,)] = database.execute(
+            "SELECT actual_usd FROM call_allowances WHERE task_id IS NULL"
+        ).fetchall()
+    assert cost == pytest.approx(len(MEMO) * 0.030 / 1000)
+
+
+def test_a_memos_speech_shows_as_its_own_call_and_counts_in_the_spend_alarm(
+    fake_openai: FakeOpenAI, rpc: Rpc, speaker: list[httpx.Request]
+) -> None:
+    # 56 words to the first stretch, 279 characters, and 144 to the second, 719 characters.
+    long_memo = " ".join(["Acme"] * 200)
+    fake_openai.reply(memo(long_memo), usage=_NO_TOKENS)
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Send me a voice note summarising my day")
+    named = {"session_id": session, "tool_call_id": "memo"}
+
+    rpc.call("voice_memo.audio", {**named, "segment": 1})
+
+    with closing(connect()) as database:
+        [speech] = traces.side_calls(database)
+        spent = run_metrics.said(database, "dana", since=0, until=4e9)
+    # Aura-2: 719 characters at $0.030 per 1,000.
+    listed = trace_view.side_line(speech)
+    assert "side call speech  answered  $0.0216" in listed
+    assert "atlas.spend_cents:2|c|#profile:dana" in spent
+
+
+def test_a_memos_words_go_with_its_chat_its_speech_recorded_only_by_length(
+    fake_openai: FakeOpenAI, rpc: Rpc, speaker: list[httpx.Request], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths.config_file().write_text(f"profile: dana\nlangfuse:\n  address: {ADDRESS}\n")
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", PUBLIC_KEY)
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", SECRET_KEY)
+    fake_langfuse = FakeLangfuse()
+    fake_openai.reply(memo(), usage=_NO_TOKENS)
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Send me a voice note summarising my day")
+    rpc.call("voice_memo.audio", {"session_id": session, "tool_call_id": "memo", "segment": 0})
+
+    rpc.call("session.delete", {"session_id": session})
+    copy = trace_copy.copier(http=fake_langfuse.client)
+    with closing(connect()) as database:
+        clock = MovableClock(datetime(2026, 10, 10, 9, 0, tzinfo=UTC))
+        asyncio.run(Worker(database, Providers(), clock, kinds={}, after_look=[copy]).look())
+        [speech] = traces.side_calls(database)
+        sent = traces.sent(database, speech.id)
+        stored = database.execute(
+            "SELECT request || output FROM trace_calls UNION ALL SELECT text FROM trace_texts"
+        ).fetchall()
+
+    # The speech's side call outlives the chat, so it holds the memo's length and voice alone.
+    assert sent["input"] == [
+        {"role": "user", "content": f"{len(MEMO)} characters as aura-2-thalia-en"}
+    ]
+    assert "board deck" not in "\n".join(row[0] for row in stored)
+    assert fake_langfuse.exports
+    assert "board deck" not in json.dumps(fake_langfuse.exports)
+
+
+def test_speech_deepgram_refuses_leaves_a_warning_with_its_status_and_reason(
+    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            401, json={"err_code": "INVALID_AUTH", "err_msg": "Invalid credentials."}
+        )
+
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "dg-key")
+    monkeypatch.setattr(
+        deepgram_speak,
+        "http_client",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(refuse)),
+    )
+    fake_openai.reply(memo())
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Send me a voice note summarising my day")
+    written = io.StringIO()
+    handler = log_lines.configure(written, profile="dana")
+    try:
+        with pytest.raises(RpcError):
+            rpc.call(
+                "voice_memo.audio", {"session_id": session, "tool_call_id": "memo"} | {"segment": 0}
+            )
+    finally:
+        logging.getLogger().removeHandler(handler)
+
+    [line] = [
+        json.loads(each) for each in written.getvalue().splitlines() if "Deepgram speech" in each
+    ]
+    assert line["level"] == "WARNING"
+    assert "401" in line["message"]
+    assert "Invalid credentials." in line["message"]
+    with closing(connect()) as database:
+        [speech] = traces.side_calls(database)
+    assert (speech.status, speech.error_status, speech.usage.cost_usd) == ("failed", 401, 0)
+
+
+def test_only_a_memo_atlas_sent_is_played(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
+    fake_openai.reply(ToolCall("SendToUser", {"content": "Hi.", "end_turn": True}, "plain"))
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Hi")
+
+    with pytest.raises(RpcError) as refused:
+        rpc.call("voice_memo.segments", {"session_id": session, "tool_call_id": "plain"})
+
+    assert "No voice memo" in refused.value.message
+
+
+def test_a_memo_with_pictures_is_refused_and_nothing_is_sent(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    fake_openai.reply(memo(images=[{"url": "~/Pictures/day.png"}]))
+    fake_openai.reply("")
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "Send me a voice note summarising my day")
+
+    assert sent(events) == []
+    [result] = [item for item in conversation(fake_openai.requests[1]) if "output" in item]
+    assert "voice_memo is only for type:text without images" in result["output"]
+
+
+def test_no_audio_file_follows_a_memo_in_its_turn_but_one_may_in_the_next(
+    client: TestClient, fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    audio = ToolCall("SendToUser", {"type": "attachment", "url": "~/Music/day.mp3"})
+    fake_openai.reply(memo(end_turn=False))
+    fake_openai.reply(audio)
+    fake_openai.reply("")
+    session = rpc.call("session.create")["session_id"]
+    folders = MacFolders()
+    folders.add("~/Music/day.mp3", b"ID3 day", changed=1_791_460_800.0)
+
+    first = rpc.submit(session, "Send me a voice note summarising my day")
+    fake_openai.reply(audio)
+    fake_openai.reply("")
+    with mac_on_the_line(client, "mac_files") as mac, mac.serving(folders):
+        second = rpc.submit(session, "Now send me the recording file from my Mac")
+
+    assert [message["voice_memo"] for message in sent(first)] == [True]
+    [result] = [item for item in conversation(fake_openai.requests[2]) if "output" in item][-1:]
+    assert "A voice memo already carries this answer" in result["output"]
+    assert [message["attachment"] for message in sent(second)] == [
+        {"path": "~/Music/day.mp3", "alt": ""}
+    ]
+
+
+def test_a_memo_is_spoken_in_grok_bots_stretches() -> None:
+    sentence = "This is one short sentence of the memo. "  # 40 characters
+    long = sentence * 200
+
+    cut, truncated = segments(long)
+
+    assert len(cut) == 5 and truncated
+    assert len(cut[0]) <= 280 and len(cut[0]) > 280 - len(sentence)
+    assert all(len(stretch) <= 1_500 for stretch in cut[1:])
+    assert all(len(stretch) > 1_500 - len(sentence) for stretch in cut[1:])
+    assert " ".join(cut) == " ".join(long.split())[: len(" ".join(cut))]
+    assert segments("Short and sweet.") == (["Short and sweet."], False)

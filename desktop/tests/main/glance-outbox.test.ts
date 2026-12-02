@@ -1,0 +1,278 @@
+// Kept Glances wait on disk, only the user may read them, go to the engine oldest first in batches
+// every few minutes and on reconnect, and leave only once the engine confirms them.
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DesktopGlancesParams, Glance } from "../../src/contract/generated";
+import { RPC_ERROR_CODES } from "../../src/contract/generated";
+import { holdGlanceOutbox, releaseGlanceOutbox } from "../../src/main/glances";
+import { GlanceOutbox, type GlanceLine, SEND_EVERY_MS } from "../../src/main/glances/outbox";
+import { GlanceTally } from "../../src/main/glances/tally";
+import { type ConnectionState, EngineError } from "../../src/shared/engine-client";
+
+class FakeLine implements GlanceLine {
+  state: ConnectionState = "open";
+  sent: DesktopGlancesParams[] = [];
+  /** What the next requests fail with, if anything. */
+  failing: Error | null = null;
+  /** Glances the engine refuses, by id: a batch holding one is refused whole. */
+  refusing = new Set<string>();
+  private listeners = new Set<(state: ConnectionState) => void>();
+
+  /** Told of each request as it is made. */
+  onRequest: () => void = () => undefined;
+
+  async once(_method: "desktop.glances", params: DesktopGlancesParams) {
+    this.onRequest();
+    if (this.state !== "open") throw new EngineError(null, "out of reach");
+    if (this.failing) throw this.failing;
+    if (params.glances.some((glance) => this.refusing.has(glance.id)))
+      throw new EngineError(RPC_ERROR_CODES.INVALID_PARAMS, "Invalid params");
+    this.sent.push(params);
+    return { kept: params.glances.length };
+  }
+
+  onState(listener: (state: ConnectionState) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  become(state: ConnectionState): void {
+    this.state = state;
+    for (const listener of this.listeners) listener(state);
+  }
+
+  ids(): string[][] {
+    return this.sent.map((batch) => batch.glances.map((glance) => glance.id));
+  }
+}
+
+const glance = (id: string, takenAt: number): Glance => ({
+  id,
+  taken_at: takenAt,
+  app: "Dia",
+  bundle_id: "company.thebrowser.dia",
+  title: `Page ${id}`,
+  url: `https://example.com/${id}`,
+  text: `The words on page ${id}`,
+});
+
+describe("the Glance outbox", () => {
+  let directory = "";
+  let line: FakeLine;
+  let logged: string[];
+  let on: boolean;
+  const boxes: GlanceOutbox[] = [];
+
+  const outbox = () => {
+    const box = new GlanceOutbox({
+      directory,
+      line,
+      deviceId: () => "mac-1",
+      switchedOn: () => on,
+      tally: new GlanceTally((text) => logged.push(text)),
+    });
+    boxes.push(box);
+    return box;
+  };
+
+  beforeEach(async () => {
+    directory = join(await mkdtemp(join(tmpdir(), "atlas-glances-")), "glance-outbox");
+    line = new FakeLine();
+    logged = [];
+    on = true;
+  });
+
+  afterEach(async () => {
+    for (const box of boxes.splice(0)) box.stop();
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it("keeps each Glance in a file only the user can read, until the engine has it", async () => {
+    line.state = "reconnecting";
+    const box = outbox();
+
+    await box.put(glance("a", 1_000));
+    await box.send();
+
+    const files = await readdir(directory);
+    expect(files).toHaveLength(1);
+    expect((await stat(join(directory, files[0] ?? ""))).mode & 0o777).toBe(0o600);
+    expect((await stat(directory)).mode & 0o777).toBe(0o700);
+    expect(line.sent).toEqual([]);
+  });
+
+  it("sends what is held after quitting and starting again, oldest first, then lets it go", async () => {
+    line.state = "reconnecting";
+    const before = outbox();
+    await before.put(glance("later", 2_000));
+    await before.put(glance("earlier", 1_000));
+    before.stop();
+
+    line.state = "open";
+    const after = outbox();
+    await after.send();
+
+    expect(line.sent).toEqual([
+      { device_id: "mac-1", glances: [glance("earlier", 1_000), glance("later", 2_000)] },
+    ]);
+    expect(await readdir(directory)).toEqual([]);
+  });
+
+  it("sends at most 50 in a batch", async () => {
+    const box = outbox();
+    line.state = "reconnecting";
+    for (let n = 0; n < 120; n += 1) await box.put(glance(`g${n}`, 1_000 + n));
+    line.state = "open";
+
+    await box.send();
+
+    expect(line.sent.map((batch) => batch.glances.length)).toEqual([50, 50, 20]);
+    expect(line.ids().flat()).toEqual(Array.from({ length: 120 }, (_, n) => `g${n}`));
+  });
+
+  it("keeps a batch the engine didn't confirm, refused or out of reach, to send again", async () => {
+    const box = outbox();
+    line.failing = new EngineError(RPC_ERROR_CODES.INVALID_PARAMS, "Glances isn't switched on");
+    await box.put(glance("a", 1_000));
+    await box.send();
+    line.failing = new EngineError(null, "the connection dropped");
+    await box.send();
+    expect(await readdir(directory)).toHaveLength(1);
+
+    line.failing = null;
+    await box.send();
+
+    expect(line.ids()).toEqual([["a"]]);
+    expect(await readdir(directory)).toEqual([]);
+  });
+
+  it("drops only a Glance the engine refuses, saying so without its words, and sends the rest", async () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const box = outbox();
+    line.refusing.add("bad");
+    await box.put(glance("a", 1_000));
+    await box.put(glance("bad", 2_000));
+    await box.put(glance("c", 3_000));
+
+    await box.send();
+    await box.put(glance("d", 4_000));
+    await box.send();
+
+    expect(line.ids().flat()).toEqual(["a", "c", "d"]);
+    expect(await readdir(directory)).toEqual([]);
+    const said = warned.mock.calls.map((call) => String(call[0]));
+    warned.mockRestore();
+    expect(said).toEqual(["[glances] the engine refused Glance bad; it was dropped"]);
+    expect(said.join("")).not.toContain("The words on page");
+  });
+
+  it("sends every few minutes and as soon as the engine is back", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    line.state = "reconnecting";
+    const box = outbox();
+    box.start();
+    await box.put(glance("a", 1_000));
+
+    line.become("open");
+    await vi.waitFor(() => expect(line.ids()).toEqual([["a"]]));
+
+    await box.put(glance("b", 2_000));
+    expect(line.ids()).toEqual([["a"]]);
+    await vi.advanceTimersByTimeAsync(SEND_EVERY_MS);
+    await vi.waitFor(() => expect(line.ids()).toEqual([["a"], ["b"]]));
+  });
+
+  it("sends nothing while the Glances switch is off, and keeps what it holds", async () => {
+    on = false;
+    const box = outbox();
+    await box.put(glance("a", 1_000));
+
+    await box.send();
+
+    expect(line.sent).toEqual([]);
+    expect(await readdir(directory)).toHaveLength(1);
+  });
+
+  it("says in the log what it sent and what it holds while the engine is out of reach", async () => {
+    const box = outbox();
+    await box.put(glance("a", 1_000));
+    await box.send();
+    line.state = "reconnecting";
+    await box.put(glance("b", 2_000));
+    await box.put(glance("c", 3_000));
+    await box.send();
+
+    box.tally.report();
+
+    expect(logged).toEqual([
+      "1 sent, 0 dropped as near-copies, 0 dropped as never read, 0 dropped as an account not connected, 2 held while offline",
+    ]);
+  });
+
+  it("held for Forget everything, empties and sends or keeps nothing until it is let go", async () => {
+    line.state = "reconnecting";
+    const box = outbox();
+    await box.put(glance("a", 1_000));
+    await box.put(glance("b", 2_000));
+
+    await box.hold();
+    line.state = "open";
+    await box.send();
+    // Taken while the engine forgets: before Forget everything was done, so never kept.
+    await box.put(glance("c", 3_000));
+
+    expect(await readdir(directory)).toEqual([]);
+    expect(line.sent).toEqual([]);
+
+    box.release();
+    await box.put(glance("d", 4_000));
+    await box.send();
+    expect(line.ids()).toEqual([["d"]]);
+  });
+
+  it("held while sending, stops after the batch under way and sends nothing more", async () => {
+    line.state = "reconnecting";
+    const box = outbox();
+    for (let n = 0; n < 120; n += 1) await box.put(glance(`g${n}`, 1_000 + n));
+    line.state = "open";
+    let held: Promise<void> | undefined;
+    line.onRequest = () => {
+      held ??= box.hold();
+    };
+
+    await box.send();
+    await held;
+
+    expect(line.sent.map((batch) => batch.glances.length)).toEqual([50]);
+    expect(await readdir(directory)).toEqual([]);
+  });
+
+  it("is held by Forget everything on this computer, before Glances started too", async () => {
+    vi.stubEnv("ATLAS_HOME", join(directory, ".."));
+    line.state = "reconnecting";
+    const box = outbox();
+    await box.put(glance("a", 1_000));
+    box.stop();
+
+    await holdGlanceOutbox();
+    releaseGlanceOutbox();
+
+    expect(await readdir(directory).catch(() => [])).toEqual([]);
+  });
+
+  it("lets go of a file it can't read, so it never holds the rest up", async () => {
+    await mkdir(directory, { recursive: true });
+    await writeFile(join(directory, "000000000000500-broken.json"), "{not json");
+    const box = outbox();
+    await box.put(glance("a", 1_000));
+
+    await box.send();
+
+    expect(line.ids()).toEqual([["a"]]);
+    expect(await readdir(directory)).toEqual([]);
+  });
+});

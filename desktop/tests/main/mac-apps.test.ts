@@ -1,0 +1,209 @@
+// Apps on this computer: each ask from the engine is refused while Apps is switched off here, and
+// otherwise becomes one of the Helper's app-* commands, its failures refused in the user's words,
+// a missing Accessibility or Screen Recording by name.
+import { describe, expect, it } from "vitest";
+import type { DeviceAsk } from "../../src/contract/generated";
+import { answerer, DeviceRefused } from "../../src/main/device/asks";
+import { type AppsHelper, macApps } from "../../src/main/mac-apps/apps";
+import type { HelperRequest } from "../../src/main/helper/client";
+import type { HelperReply } from "../../src/main/helper/protocol";
+
+/** The Helper as a test answers it: every request kept, each answered by `reply`. */
+function aHelper(reply: (request: HelperRequest) => HelperReply = () => ({ ok: true })) {
+  const asked: HelperRequest[] = [];
+  const helper: AppsHelper = {
+    request: async (request) => {
+      asked.push(request);
+      return reply(request);
+    },
+  };
+  return { helper, asked };
+}
+
+const CLICK: DeviceAsk = {
+  type: "ask",
+  id: "1",
+  method: "apps.click",
+  params: {
+    pid: 412,
+    window: null,
+    element: null,
+    snapshot: null,
+    x: 300,
+    y: 120,
+    button: null,
+    clicks: null,
+  },
+};
+
+async function refusedWith(asking: Promise<unknown>): Promise<DeviceRefused> {
+  const error: unknown = await asking.then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  );
+  if (!(error instanceof DeviceRefused)) throw new Error("the ask wasn't refused");
+  return error;
+}
+
+describe("Apps on this computer", () => {
+  it("refuses an app action while Apps is switched off here, and never asks the Helper", async () => {
+    const { helper, asked } = aHelper();
+    const answer = answerer(() => ["mac_files"], macApps(helper));
+
+    const refused = await refusedWith(answer(CLICK));
+
+    expect([refused.code, refused.message]).toEqual([
+      "switched_off",
+      "Apps is switched off on this computer.",
+    ]);
+    expect(asked).toEqual([]);
+  });
+
+  it("asks the Helper's own command while Apps is on, a field left null left out", async () => {
+    const { helper, asked } = aHelper(() => ({ ok: true, via: "ax_press" }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+
+    expect(await answer(CLICK)).toEqual({ via: "ax_press" });
+    expect(asked).toEqual([{ cmd: "app-click", pid: 412, x: 300, y: 120 }]);
+  });
+
+  it("gives a drag's start and end as the Helper's from and to", async () => {
+    const { helper, asked } = aHelper(() => ({ ok: true, via: "events" }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+
+    await answer({
+      type: "ask",
+      id: "2",
+      method: "apps.drag",
+      params: { pid: 412, window: 7, start: { x: 10, y: 20 }, end: { x: 30, y: 40 }, button: null },
+    });
+
+    expect(asked).toEqual([
+      { cmd: "app-drag", pid: 412, window: 7, from: { x: 10, y: 20 }, to: { x: 30, y: 40 } },
+    ]);
+  });
+
+  it("answers the window's state and its permissions as the Helper read them", async () => {
+    const window = { id: 7, title: "Acme call", x: 100, y: 80, width: 900, height: 600 };
+    const state = {
+      app: { name: "Notes", pid: 412, bundle_id: "com.apple.Notes", active: false, hidden: false },
+      window,
+      scale: 1.4,
+      windows: [window],
+      snapshot: "s1",
+      elements: [
+        { id: 0, role: "AXWindow", title: "Acme call" },
+        {
+          id: 1,
+          parent: 0,
+          role: "AXTextArea",
+          value: "Pilot in November",
+          settable: true,
+          frame: { x: 10, y: 40, width: 800, height: 500 },
+          actions: ["AXShowMenu"],
+        },
+      ],
+      focused: 1,
+      truncated: false,
+    };
+    const { helper } = aHelper((request) =>
+      request.cmd === "permissions"
+        ? { ok: true, accessibility: true, input_monitoring: false, screen_recording: false }
+        : { ok: true, ...state },
+    );
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+
+    expect(
+      await answer({
+        type: "ask",
+        id: "3",
+        method: "apps.state",
+        params: { pid: 412, window: null, menus: null },
+      }),
+    ).toEqual(state);
+    expect(await answer({ type: "ask", id: "4", method: "apps.permissions", params: {} })).toEqual({
+      accessibility: true,
+      screen_recording: false,
+    });
+  });
+
+  it("refuses a reply in a shape the Helper's contract doesn't give", async () => {
+    const { helper } = aHelper(() => ({ ok: true, via: "telepathy" }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+
+    const refused = await refusedWith(answer(CLICK));
+
+    expect(refused.code).toBe("failed");
+  });
+
+  it("names Accessibility, or Screen Recording, when the computer withholds it", async () => {
+    let missing = "accessibility_denied";
+    const { helper } = aHelper(() => ({ ok: false, error: missing }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+
+    const accessibility = await refusedWith(answer(CLICK));
+    missing = "screen_recording_denied";
+    const screen = await refusedWith(
+      answer({
+        type: "ask",
+        id: "5",
+        method: "apps.screenshot",
+        params: { pid: 412, window: null },
+      }),
+    );
+
+    expect(accessibility.code).toBe("accessibility_denied");
+    expect(accessibility.message).toContain("turn on Atlas under Accessibility");
+    expect(screen.code).toBe("screen_recording_denied");
+    expect(screen.message).toContain("turn on Atlas under Screen Recording");
+  });
+
+  it("refuses a stale snapshot as changed, and a password field as off-limits", async () => {
+    let failure = "snapshot_expired";
+    const { helper } = aHelper(() => ({ ok: false, error: failure }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+    const typing: DeviceAsk = {
+      type: "ask",
+      id: "6",
+      method: "apps.type",
+      params: { pid: 412, text: "hunter2", element: 3, snapshot: "s1" },
+    };
+
+    const stale = await refusedWith(answer(typing));
+    failure = "secure_field";
+    const secret = await refusedWith(answer(typing));
+
+    expect([stale.code, secret.code]).toEqual(["changed", "off_limits"]);
+    expect(secret.message).toContain("the user types it themselves");
+  });
+
+  it("never lists or drives Atlas's own window", async () => {
+    const atlas = { name: "Atlas", pid: process.pid, bundle_id: "ai.atlas", active: true };
+    const notes = { name: "Notes", pid: 412, bundle_id: "com.apple.Notes", active: false };
+    const { helper, asked } = aHelper((request) =>
+      request.cmd === "app-list"
+        ? { ok: true, apps: [atlas, notes].map((app) => ({ ...app, hidden: false })) }
+        : request.cmd === "app-resolve"
+          ? { ok: true, app: { ...atlas, hidden: false }, launched: false }
+          : { ok: true, via: "ax_press" },
+    );
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+
+    const listed = await answer({ type: "ask", id: "7", method: "apps.list", params: {} });
+    const found = await refusedWith(
+      answer({
+        type: "ask",
+        id: "8",
+        method: "apps.resolve",
+        params: { name: "Atlas", bundle_id: null, launch: null },
+      }),
+    );
+    const clicked = await refusedWith(
+      answer({ ...CLICK, params: { ...CLICK.params, pid: process.pid } }),
+    );
+
+    expect(listed).toEqual({ apps: [{ ...notes, hidden: false }] });
+    expect([found.code, clicked.code]).toEqual(["off_limits", "off_limits"]);
+    expect(asked.map((request) => request.cmd)).toEqual(["app-list", "app-resolve"]);
+  });
+});

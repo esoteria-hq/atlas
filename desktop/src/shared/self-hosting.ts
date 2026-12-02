@@ -1,0 +1,42 @@
+// Setting Atlas up on this computer at its first launch (a Self-hosted Atlas,
+// docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md), as main and the
+// window both read it: which computers can, how far the installer (scripts/install.sh) got, and
+// the user's own Claude Code and Codex.
+
+/** Whether Atlas can run on this computer itself: the installer runs on a Mac or Linux, never
+ * Windows. */
+export function runsHere(platform: string): boolean {
+  return platform === "darwin" || platform === "linux";
+}
+
+/** How far setting Atlas up here got: not started; running, at the installer's last step (its
+ * `--machine` step id, null before the first); done; or failed with the installer's exit code
+ * (null when it didn't start or was stopped). */
+export type SetUp =
+  | { readonly phase: "idle" }
+  | { readonly phase: "running"; readonly step: string | null }
+  | { readonly phase: "done" }
+  | { readonly phase: "failed"; readonly code: number | null };
+
+/** A plan the user already pays for, which Atlas reaches through their own program on this
+ * computer: Claude through Claude Code, ChatGPT through Codex (GLOSSARY: Claude subscription,
+ * ChatGPT subscription). The names are the engine's (`model_key.use_subscription`). */
+export type PlanName = "claude" | "chatgpt";
+
+/** The plan's program on this computer: not installed, installed but not signed in to the plan
+ * (a key's sign-in counts as not), or signed in to it. */
+export type PlanProgram = "missing" | "signed-out" | "signed-in";
+
+/** How installing a plan's program, or signing it in through the browser, ended. */
+export type PlanStep = "done" | "failed" | "cancelled";
+
+/** Bringing a Self-hosted Atlas up to this app's version after the app updated itself
+ * (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md): nothing
+ * to do; waiting for what Atlas is doing on this computer to end; the installer running again, at
+ * its last step (its `--machine` step id, null before the first); or failed with its exit code
+ * (null when it didn't start or was stopped). `to` is the app's version. */
+export type EngineUpdate =
+  | { readonly phase: "none" }
+  | { readonly phase: "waiting"; readonly to: string }
+  | { readonly phase: "running"; readonly to: string; readonly step: string | null }
+  | { readonly phase: "failed"; readonly to: string; readonly code: number | null };

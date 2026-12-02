@@ -1,0 +1,28 @@
+{
+  "name": "pitch-deck-coach-methodology",
+  "adaptation": "Grok Bot's marketplace template Pitch Deck Coach (pitch-deck-coach), skill 'pdc-methodology', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Hiten Shah, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "pitch-deck-coach",
+      "share_id": "zkVS-PkX1ooTE2nP21DPO",
+      "creator": "Hiten Shah",
+      "skill": "pdc-methodology",
+      "category": "Sales",
+      "appearances": [
+        "pitch-deck-coach"
+      ],
+      "path": ".scratch/template-skills/capture/templates/pitch-deck-coach.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4d55e564304d9d5c43614c8998b380c0dc14dc79fdb35184263a05b178ce0c83"
+      }
+    }
+  ]
+}

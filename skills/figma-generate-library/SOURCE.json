@@ -1,0 +1,56 @@
+{
+  "name": "figma-generate-library",
+  "adaptation": "Grok Bot's Figma plugin skill figma-generate-library (plugin 657-figma), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Figma (figma/mcp-server-guide)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "657-figma",
+      "skill": "figma-generate-library",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "657-figma/skills/figma-generate-library/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/figma/mcp-server-guide/tree/f0493295acf5f7cbdebcbcc483c06de814420cb1/skills-figquery/figma-generate-library",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/code-connect-setup.md",
+        "references/component-creation.md",
+        "references/discovery-phase.md",
+        "references/documentation-creation.md",
+        "references/error-recovery.md",
+        "references/naming-conventions.md",
+        "references/token-creation.md",
+        "scripts/bindVariablesToComponent.js",
+        "scripts/cleanupOrphans.js",
+        "scripts/createComponentWithVariants.js",
+        "scripts/createDocumentationPage.js",
+        "scripts/createSemanticTokens.js",
+        "scripts/createVariableCollection.js",
+        "scripts/inspectFileStructure.js",
+        "scripts/validateCreation.js"
+      ],
+      "sha256": {
+        "SKILL.md": "90518844fcec4ad04463db07756259db4836d064420769d225df5a42ec0e8147",
+        "references/code-connect-setup.md": "6662c3f0d68e9b81bc2e8d766a40fc526a055b4c2acfaab36947a56c38f660fe",
+        "references/component-creation.md": "27eaf4ffbbdfb98478f2b9503d7848a9ee5d98a5f3d7abe1c475be65c1264361",
+        "references/discovery-phase.md": "591e6328b6dd10b28c89e90a5c35340d7879865438126222688750b05e7ce4b0",
+        "references/documentation-creation.md": "16559b87b5922d249611087e3063f0e64c7b593e34d353f63979630f0bb5c932",
+        "references/error-recovery.md": "2f034485158846db63fad0a63fe95c6fcd96b0492b13dce28241fa6c3c9ac107",
+        "references/naming-conventions.md": "16810f87eab00ea93644035dca95e2d927b266b9fcbf5460c1712dab30638442",
+        "references/token-creation.md": "123f2a95d6dffc6356eba036f188cf9034932e67a0ce7000abbf1d6ddb1bbb84",
+        "scripts/bindVariablesToComponent.js": "f6492ad075b38bab0ae9a7a0dfb60c58e23a4258f67261f1b166098df58f115c",
+        "scripts/cleanupOrphans.js": "525583dc4a560cfd7f725685140210e649dd1c73c7fd076a5ce03fe9e17fddaa",
+        "scripts/createComponentWithVariants.js": "3a97251335e4bb5dd833acdd86c1a158d1e4ad2b6780587f1bc453d88aa53d31",
+        "scripts/createDocumentationPage.js": "28cb9b86c2c26ed91b3fdb688d18e07928c7abc073e1b72dd6c0f0995225381d",
+        "scripts/createSemanticTokens.js": "e390eb77e996cddcf62fb889eb146cb37f83407c4c83659297d4d1a34c26020f",
+        "scripts/createVariableCollection.js": "7fed413cd2d09acdb80e9a92e20a9afd581aeba4d4754d605862926df8b146d0",
+        "scripts/inspectFileStructure.js": "d4c73a074cfef2bfe6dc31998b3e9fb4861bfd4e0ae61bcda6165ab05c9f3118",
+        "scripts/validateCreation.js": "dae970b4d80c4d0994f14c89ad01c04115604444b916a0b8fc342ed262fdfa97"
+      }
+    }
+  ]
+}

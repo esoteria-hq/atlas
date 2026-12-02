@@ -1,0 +1,121 @@
+[project]
+name = "atlas-cloud-computer"
+version = "0.1.0"
+description = "The service on each rep's cloud computer: Atlas's browser, driven over one API"
+requires-python = ">=3.12,<3.13"
+# Exact pins, as browser-use pins its own: this project has its own environment, apart from the
+# engine's (docs/adr/2026-10-10-each-rep-has-a-cloud-computer-that-holds-no-tokens.md).
+dependencies = [
+    "aiohttp==3.14.3",
+    "browser-use==0.13.11",
+    "cryptography==50.0.2",
+    "fastapi==0.143.0",
+    "httpcore==1.0.9",
+    "pydantic==2.13.5",
+    "regex==2026.9.29",
+    "uvicorn==0.54.0",
+    "websockets==15.0.1",
+]
+
+[project.scripts]
+cloud-computer = "cloud_computer.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cloud_computer"]
+
+[dependency-groups]
+dev = [
+    "http-message-signatures==3.0.0",
+    "httpx2==2.13.1",
+    "import-linter==2.15",
+    "pyright==1.1.414",
+    "pytest==9.1.1",
+    "pytest-xdist==3.8.0",
+    "ruff==0.16.10",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# Atlas's coding agent's skills keep their captured code blocks; PROVENANCE.md says where from.
+extend-exclude = ["coding_agent/skills"]
+
+[tool.ruff.lint]
+# PGH003 and PGH004: a suppression names the rule it silences; RUF100: and that rule still fires.
+select = [
+  "E", "F", "I", "B", "UP", "SIM", "BLE", "ASYNC", "D100", "D104", "PGH003", "PGH004", "RUF100",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D100", "D104"]
+
+[tool.pyright]
+include = ["cloud_computer", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+# A suppression names the rule it silences (`# pyright: ignore[rule] - why`); a `# type: ignore`
+# silences every rule whatever its brackets say, and a suppression nothing needs is an error.
+enableTypeIgnoreComments = false
+reportUnnecessaryTypeIgnoreComment = "error"
+
+[tool.pytest.ini_options]
+faulthandler_timeout = 60
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+pythonpath = ["."]
+
+[tool.importlinter]
+root_package = "cloud_computer"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Only the browser driver's modules import browser-use: a new driver module joins ignore_imports in cloud_computer/pyproject.toml, any other reaches it through cloud_computer.browser"
+type = "forbidden"
+source_modules = ["cloud_computer"]
+forbidden_modules = ["browser_use"]
+# The driver: its observation, input, lifecycle and SDK adapter modules (cloud_computer/AGENTS.md).
+# A line here that no longer matches an import fails, so the list stays the driver as it is.
+ignore_imports = [
+    "cloud_computer.browser -> browser_use",
+    "cloud_computer.browser_dialogs -> browser_use",
+    "cloud_computer.browser_element_clicks -> browser_use",
+    "cloud_computer.browser_events -> browser_use",
+    "cloud_computer.browser_evidence -> browser_use",
+    "cloud_computer.browser_forms -> browser_use",
+    "cloud_computer.browser_history -> browser_use",
+    "cloud_computer.browser_images -> browser_use",
+    "cloud_computer.browser_interactions -> browser_use",
+    "cloud_computer.browser_new_tabs -> browser_use",
+    "cloud_computer.browser_operations -> browser_use",
+    "cloud_computer.browser_page_view -> browser_use",
+    "cloud_computer.browser_parked_send -> browser_use",
+    "cloud_computer.browser_parking -> browser_use",
+    "cloud_computer.browser_password_managers -> browser_use",
+    "cloud_computer.browser_private_input -> browser_use",
+    "cloud_computer.browser_reading -> browser_use",
+    "cloud_computer.browser_references -> browser_use",
+    "cloud_computer.browser_region_tree -> browser_use",
+    "cloud_computer.browser_regions -> browser_use",
+    "cloud_computer.browser_session_state -> browser_use",
+    "cloud_computer.browser_sign_ins -> browser_use",
+    "cloud_computer.browser_startup -> browser_use",
+    "cloud_computer.browser_uploads -> browser_use",
+    "cloud_computer.browser_visual_inputs -> browser_use",
+    "cloud_computer.browser_wait -> browser_use",
+    "cloud_computer.credentials -> browser_use",
+    "cloud_computer.modal_privacy -> browser_use",
+    "cloud_computer.page_calls -> browser_use",
+    "cloud_computer.visual_world -> browser_use",
+]
+# The app reaches browser-use only through `cloud_computer.browser`.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "The service never imports the engine"
+type = "forbidden"
+source_modules = ["cloud_computer"]
+forbidden_modules = ["atlas"]

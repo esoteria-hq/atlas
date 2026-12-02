@@ -1,0 +1,8 @@
+{
+  "name": "atlas-coding-agent",
+  "private": true,
+  "description": "Atlas's coding agent on the cloud computer: OpenCode, run as a server for each coding job",
+  "dependencies": {
+    "@opencode/cli": "2.2.7"
+  }
+}

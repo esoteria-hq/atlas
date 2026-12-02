@@ -1,0 +1,237 @@
+{
+  "about": "Every value the desktop keeps across restarts, and the one module that alone reads and writes it (desktop/AGENTS.md, One writer per stored value). lint/config.mjs lets only these owners touch localStorage, sessionStorage and indexedDB; tests/stored-values.test.ts fails a key named outside its owner or claimed twice, and an owner that writes a key not listed here or hands out the storage itself. Main's files and folders are listed too; logs and crash dumps, which nothing reads back, are not. A key ending in '.' or ':' with prefix true is a family of keys.",
+  "values": [
+    {
+      "key": "atlas.rail.folded",
+      "in": "localStorage",
+      "owner": "src/renderer/store/rail-fold.ts",
+      "what": "The rail folded to icons on a wide window, as the user pressed it: \"1\" or \"0\"."
+    },
+    {
+      "key": "atlas.rail.folded.narrow",
+      "in": "localStorage",
+      "owner": "src/renderer/store/rail-fold.ts",
+      "what": "The rail's fold on a narrow window (761 to 1000px), as the user pressed it: \"1\" or \"0\"."
+    },
+    {
+      "key": "atlas.sidePane.width",
+      "in": "localStorage",
+      "owner": "src/renderer/store/side-pane.ts",
+      "what": "The width in pixels the user dragged the side pane to, one for every session."
+    },
+    {
+      "key": "atlas.views-off",
+      "in": "localStorage",
+      "owner": "src/renderer/store/views-off.ts",
+      "what": "The connections whose views the user switched off in Manage (Show its views in Atlas), by name: a JSON list of names (FIX-SPEC-R6 S35)."
+    },
+    {
+      "key": "atlas.home.found-today",
+      "in": "localStorage",
+      "owner": "src/renderer/store/found-today.ts",
+      "what": "Today's Findings Home showed, as last read, and the ones the user opened: {day, found, read, gone} (R116)."
+    },
+    {
+      "key": "atlas.update.card",
+      "in": "localStorage",
+      "owner": "src/renderer/store/update-card.ts",
+      "what": "The rail's update card: the ready version put off with Later and the day it was, and the version whose first launch showed its card: {later: {version, day} | null, arrived} (ESO-424)."
+    },
+    {
+      "key": "atlas.home.greeted",
+      "in": "localStorage",
+      "owner": "src/renderer/store/home-greeted.ts",
+      "what": "Home has greeted the user on this computer: \"1\"."
+    },
+    {
+      "key": "atlas.taught.compose-key",
+      "in": "localStorage",
+      "owner": "src/renderer/store/taught.ts",
+      "what": "The first lit card's Compose keycaps have pulsed once on this computer: \"1\"."
+    },
+    {
+      "key": "atlas.taught.working-again",
+      "in": "localStorage",
+      "owner": "src/renderer/store/taught.ts",
+      "what": "\"Atlas is working again.\" has shown its first, 4 s, time on this computer: \"1\"."
+    },
+    {
+      "key": "atlas-variant-",
+      "prefix": true,
+      "in": "localStorage",
+      "owner": "src/renderer/lib/variant.ts",
+      "what": "A taste set's variant for Akash's review (\"b\" or \"c\"), read only in a build that isn't packaged; a packaged build reads nothing."
+    },
+    {
+      "key": "atlas.health-line.put-away",
+      "in": "localStorage",
+      "owner": "src/renderer/store/dismissed-lines.ts",
+      "what": "The words of the health line the user dismissed, until that problem is fixed. The key keeps older builds' wording."
+    },
+    {
+      "key": "atlas.mac-app-line.put-away",
+      "in": "localStorage",
+      "owner": "src/renderer/store/dismissed-lines.ts",
+      "what": "The website's Get the Mac app line was dismissed: \"1\". The key keeps older builds' wording."
+    },
+    {
+      "key": "atlas.home.mail-offer.not-now",
+      "in": "localStorage",
+      "owner": "src/renderer/store/dismissed-lines.ts",
+      "what": "Home's offer of the account the user signed in with was put off with Not now: \"1\"."
+    },
+    {
+      "key": "atlas.sessions.seen",
+      "in": "localStorage",
+      "owner": "src/renderer/store/seen.ts",
+      "what": "Which sessions' replies the user has seen: { since, at: { sessionId: time } }."
+    },
+    {
+      "key": "atlas.card-draft.",
+      "prefix": true,
+      "in": "localStorage",
+      "owner": "src/renderer/store/card-drafts.tsx",
+      "what": "A card's unsent edits, one key per card and editor: atlas.card-draft.<card>[.<editor>]."
+    },
+    {
+      "key": "atlas.card-decision.",
+      "prefix": true,
+      "in": "localStorage",
+      "owner": "src/renderer/store/card-decision-receipts.ts",
+      "what": "A card decision's identity until the engine confirms it: atlas.card-decision.<card>.<decision>.<revision>."
+    },
+    {
+      "key": "routine-setup:",
+      "prefix": true,
+      "in": "localStorage",
+      "owner": "src/renderer/store/routine-setup-drafts.ts",
+      "what": "A half-written routine's words and name: routine-setup:<profile>:<routine or new>."
+    },
+    {
+      "key": "atlas.request-keys",
+      "in": "localStorage",
+      "owner": "src/renderer/store/request-keys-kept.ts",
+      "what": "The request key of each user intent sent and not yet let go, by intent, with its method, until when and whether its answer was lost (shared/request-keys.ts): JSON."
+    },
+    {
+      "key": "atlas.nav.place",
+      "in": "sessionStorage",
+      "owner": "src/renderer/store/nav.ts",
+      "what": "The screen a reload comes back to, for the window's life."
+    },
+    {
+      "key": "atlas-page-copy",
+      "in": "indexedDB",
+      "owner": "src/renderer/api/page-copy-shelf.ts",
+      "what": "The page copy: each kept read under its query's hash. In api/ beside the reads it copies (api/page-copy.ts)."
+    },
+    {
+      "key": "atlas.onboarded",
+      "in": "localStorage",
+      "owner": "web/bridge.ts",
+      "what": "The website's window.atlas: setup finished in this browser, \"yes\". web/bridge.ts stands in for main there."
+    },
+    {
+      "key": "atlas.drafts",
+      "in": "localStorage",
+      "owner": "web/bridge.ts",
+      "what": "The website's window.atlas: unsent composer words by draft key."
+    },
+    {
+      "key": "atlas.alert-device",
+      "in": "localStorage",
+      "owner": "web/bridge.ts",
+      "what": "The website's window.atlas: this browser's id for task alerts."
+    },
+    {
+      "key": "desktop-state.json",
+      "in": "file",
+      "owner": "src/main/desktop-state.ts",
+      "what": "~/.atlas: onboarded, permissions last seen, the folders asked for, the user's keys, the window's bounds, audio preferences, open at login set once, presses the capsule taught, Sounds."
+    },
+    {
+      "key": "client.json",
+      "in": "file",
+      "owner": "src/main/connection.ts",
+      "what": "~/.atlas: the server and this computer's token."
+    },
+    {
+      "key": "esoteria-sign-in.json",
+      "in": "file",
+      "owner": "src/main/self-hosting/esoteria-sign-in.ts",
+      "what": "~/.atlas: an Esoteria sign-in's key kept apart from client.json, until the user chooses where Atlas works, or beside a Self-hosted Atlas."
+    },
+    {
+      "key": "device.json",
+      "in": "file",
+      "owner": "src/main/device/this-device.ts",
+      "what": "~/.atlas: this computer as a Device, its apps and folders."
+    },
+    {
+      "key": "drafts.json",
+      "in": "file",
+      "owner": "src/main/draft-runtime.ts",
+      "what": "~/.atlas: unsent composer words and attachments, read and written only through its DraftStore (drafts.ts)."
+    },
+    {
+      "key": "task-alerts.json",
+      "in": "file",
+      "owner": "src/main/task-alerts.ts",
+      "what": "Electron's app data: this Device's notifications already shown, by delivery identity."
+    },
+    {
+      "key": "meeting-decisions.json",
+      "in": "file",
+      "owner": "src/main/meetings/decisions.ts",
+      "what": "~/.atlas: a meeting reminder's answer until that meeting ends."
+    },
+    {
+      "key": "update-receipt.json",
+      "in": "file",
+      "owner": "src/main/update-runtime.ts",
+      "what": "~/.atlas: what the last update installed."
+    },
+    {
+      "key": "startups.json",
+      "in": "file",
+      "owner": "src/main/startups.ts",
+      "what": "~/.atlas: the last desktop version that started on this computer (its window mounted and stayed up), which the could-not-start window links to go back, and the last that couldn't, which the updater never installs on its own."
+    },
+    {
+      "key": "glance-outbox",
+      "in": "file",
+      "owner": "src/main/glances/index.ts",
+      "what": "~/.atlas/glance-outbox/: Glances not yet on the engine, one file each, written and removed only through its GlanceOutbox (glances/outbox.ts)."
+    },
+    {
+      "key": "meeting-outbox",
+      "in": "file",
+      "owner": "src/main/meetings/index.ts",
+      "what": "~/.atlas/meeting-outbox/: recordings and their metadata until the engine confirms them, written and removed only through its MeetingOutbox (meetings/outbox.ts)."
+    },
+    {
+      "key": "passkeys",
+      "in": "file",
+      "owner": "src/main/passkey.ts",
+      "what": "~/.atlas/passkeys/<device id>.key: this computer's passkey, made and used by the native helper at the path passkey.ts names."
+    },
+    {
+      "key": "models",
+      "in": "file",
+      "owner": "src/main/meetings/diarizer.ts",
+      "what": "The real ~/.atlas/models/, even under a test ATLAS_HOME: the speaker model, downloaded once and checked file by file."
+    },
+    {
+      "key": "Atlas/coding-jobs",
+      "in": "file",
+      "owner": "src/main/coding-jobs/jobs.ts",
+      "what": "~/Atlas/coding-jobs/<job id>/: each coding job on this Mac, its copy of the repository, its transcript and its coding agent's own state, made and read only by its MacCodingJobs."
+    },
+    {
+      "key": "coding-agent",
+      "in": "file",
+      "owner": "src/main/device/index.ts",
+      "what": "Electron's app data: coding-agent/, the OpenCode program for coding jobs on this Mac, downloaded once per version and checked, every other version's download deleted once the pinned one is in place, written only through installedOpenCode (coding-jobs/opencode-install.ts)."
+    }
+  ]
+}

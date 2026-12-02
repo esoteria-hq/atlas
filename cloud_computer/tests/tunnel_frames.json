@@ -1,0 +1,392 @@
+{
+  "about": "Example tunnel frames for the Mac route. Both codecs must encode every `frames` entry to exactly its bytes and decode those bytes back to the frame, refuse to decode every `refused` entry, and refuse to encode every `unencodable` entry. Bytes are hex (spaces ignored); a list joins its parts, and {\"repeat\": hex, \"times\": n} is that hex n times. The format: docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md.",
+  "frames": [
+    {
+      "name": "open a site on 443",
+      "frame": {
+        "type": "open",
+        "stream": 1,
+        "host": "example.com",
+        "port": 443
+      },
+      "hex": "01 00000001 01bb 0b 6578616d706c652e636f6d"
+    },
+    {
+      "name": "open the longest host on 80",
+      "frame": {
+        "type": "open",
+        "stream": 2,
+        "host": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "port": 80
+      },
+      "hex": "01 00000002 0050 fd 6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161612e6262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262622e6363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363632e64646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464"
+    },
+    {
+      "name": "open an IPv6 literal, unbracketed",
+      "frame": {
+        "type": "open",
+        "stream": 3,
+        "host": "2001:db8::1",
+        "port": 443
+      },
+      "hex": "01 00000003 01bb 0b 323030313a6462383a3a31"
+    },
+    {
+      "name": "opened",
+      "frame": {
+        "type": "opened",
+        "stream": 1
+      },
+      "hex": "02 00000001"
+    },
+    {
+      "name": "data",
+      "frame": {
+        "type": "data",
+        "stream": 1,
+        "data": "68656c6c6f"
+      },
+      "hex": "03 00000001 68656c6c6f"
+    },
+    {
+      "name": "empty data",
+      "frame": {
+        "type": "data",
+        "stream": 1,
+        "data": ""
+      },
+      "hex": "03 00000001"
+    },
+    {
+      "name": "largest data on the highest stream id",
+      "frame": {
+        "type": "data",
+        "stream": 4294967295,
+        "data": {
+          "repeat": "a5",
+          "times": 65536
+        }
+      },
+      "hex": [
+        "03 ffffffff",
+        {
+          "repeat": "a5",
+          "times": 65536
+        }
+      ]
+    },
+    {
+      "name": "close",
+      "frame": {
+        "type": "close",
+        "stream": 1
+      },
+      "hex": "04 00000001"
+    },
+    {
+      "name": "error refused_port",
+      "frame": {
+        "type": "error",
+        "stream": 7,
+        "reason": "refused_port"
+      },
+      "hex": "05 00000007 01"
+    },
+    {
+      "name": "error refused_address",
+      "frame": {
+        "type": "error",
+        "stream": 7,
+        "reason": "refused_address"
+      },
+      "hex": "05 00000007 02"
+    },
+    {
+      "name": "error resolve_failed",
+      "frame": {
+        "type": "error",
+        "stream": 7,
+        "reason": "resolve_failed"
+      },
+      "hex": "05 00000007 03"
+    },
+    {
+      "name": "error connect_failed",
+      "frame": {
+        "type": "error",
+        "stream": 7,
+        "reason": "connect_failed"
+      },
+      "hex": "05 00000007 04"
+    },
+    {
+      "name": "error too_many_streams",
+      "frame": {
+        "type": "error",
+        "stream": 7,
+        "reason": "too_many_streams"
+      },
+      "hex": "05 00000007 05"
+    },
+    {
+      "name": "error idle_timeout",
+      "frame": {
+        "type": "error",
+        "stream": 7,
+        "reason": "idle_timeout"
+      },
+      "hex": "05 00000007 06"
+    },
+    {
+      "name": "error connection_lost",
+      "frame": {
+        "type": "error",
+        "stream": 7,
+        "reason": "connection_lost"
+      },
+      "hex": "05 00000007 07"
+    },
+    {
+      "name": "error credit_exceeded",
+      "frame": {
+        "type": "error",
+        "stream": 7,
+        "reason": "credit_exceeded"
+      },
+      "hex": "05 00000007 08"
+    },
+    {
+      "name": "error protocol_error",
+      "frame": {
+        "type": "error",
+        "stream": 7,
+        "reason": "protocol_error"
+      },
+      "hex": "05 00000007 09"
+    },
+    {
+      "name": "credit",
+      "frame": {
+        "type": "credit",
+        "stream": 1,
+        "bytes": 262144
+      },
+      "hex": "06 00000001 00040000"
+    },
+    {
+      "name": "ping",
+      "frame": {
+        "type": "ping",
+        "nonce": 7
+      },
+      "hex": "07 00000000 00000007"
+    },
+    {
+      "name": "pong",
+      "frame": {
+        "type": "pong",
+        "nonce": 4294967295
+      },
+      "hex": "08 00000000 ffffffff"
+    }
+  ],
+  "refused": [
+    {
+      "name": "nothing",
+      "hex": ""
+    },
+    {
+      "name": "type zero",
+      "hex": "00 00000001"
+    },
+    {
+      "name": "unknown type",
+      "hex": "09 00000001"
+    },
+    {
+      "name": "header cut short",
+      "hex": "02 000000"
+    },
+    {
+      "name": "open cut short in its host",
+      "hex": "01 00000001 01bb 0b 6578616d"
+    },
+    {
+      "name": "open with no host length",
+      "hex": "01 00000001 01bb"
+    },
+    {
+      "name": "open with an empty host",
+      "hex": "01 00000001 01bb 00"
+    },
+    {
+      "name": "open with a space in its host",
+      "hex": "01 00000001 01bb 03 612062"
+    },
+    {
+      "name": "open with a bracketed host",
+      "hex": "01 00000001 01bb 05 5b3a3a315d"
+    },
+    {
+      "name": "open on port zero",
+      "hex": "01 00000001 0000 0b 6578616d706c652e636f6d"
+    },
+    {
+      "name": "open with bytes after its host",
+      "hex": "01 00000001 01bb 0b 6578616d706c652e636f6d 00"
+    },
+    {
+      "name": "open on stream zero",
+      "hex": "01 00000000 01bb 0b 6578616d706c652e636f6d"
+    },
+    {
+      "name": "opened with bytes after it",
+      "hex": "02 00000001 00"
+    },
+    {
+      "name": "data on stream zero",
+      "hex": "03 00000000 68656c6c6f"
+    },
+    {
+      "name": "data one byte over the largest",
+      "hex": [
+        "03 00000001",
+        {
+          "repeat": "a5",
+          "times": 65537
+        }
+      ]
+    },
+    {
+      "name": "close with bytes after it",
+      "hex": "04 00000001 00"
+    },
+    {
+      "name": "error with no reason",
+      "hex": "05 00000001"
+    },
+    {
+      "name": "error with reason zero",
+      "hex": "05 00000001 00"
+    },
+    {
+      "name": "error with an unknown reason",
+      "hex": "05 00000001 0a"
+    },
+    {
+      "name": "credit of zero",
+      "hex": "06 00000001 00000000"
+    },
+    {
+      "name": "credit cut short",
+      "hex": "06 00000001 0004"
+    },
+    {
+      "name": "ping on a stream",
+      "hex": "07 00000001 00000007"
+    },
+    {
+      "name": "ping cut short",
+      "hex": "07 00000000 0000"
+    },
+    {
+      "name": "pong with bytes after it",
+      "hex": "08 00000000 00000007 00"
+    }
+  ],
+  "unencodable": [
+    {
+      "name": "a host one character too long",
+      "frame": {
+        "type": "open",
+        "stream": 1,
+        "host": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "port": 443
+      }
+    },
+    {
+      "name": "an empty host",
+      "frame": {
+        "type": "open",
+        "stream": 1,
+        "host": "",
+        "port": 443
+      }
+    },
+    {
+      "name": "a host outside ASCII",
+      "frame": {
+        "type": "open",
+        "stream": 1,
+        "host": "bücher.example",
+        "port": 443
+      }
+    },
+    {
+      "name": "port zero",
+      "frame": {
+        "type": "open",
+        "stream": 1,
+        "host": "example.com",
+        "port": 0
+      }
+    },
+    {
+      "name": "a port past 65535",
+      "frame": {
+        "type": "open",
+        "stream": 1,
+        "host": "example.com",
+        "port": 65536
+      }
+    },
+    {
+      "name": "stream zero",
+      "frame": {
+        "type": "opened",
+        "stream": 0
+      }
+    },
+    {
+      "name": "a stream id past 32 bits",
+      "frame": {
+        "type": "close",
+        "stream": 4294967296
+      }
+    },
+    {
+      "name": "data one byte over the largest",
+      "frame": {
+        "type": "data",
+        "stream": 1,
+        "data": {
+          "repeat": "a5",
+          "times": 65537
+        }
+      }
+    },
+    {
+      "name": "an unknown reason",
+      "frame": {
+        "type": "error",
+        "stream": 1,
+        "reason": "busy"
+      }
+    },
+    {
+      "name": "credit of zero",
+      "frame": {
+        "type": "credit",
+        "stream": 1,
+        "bytes": 0
+      }
+    },
+    {
+      "name": "a nonce past 32 bits",
+      "frame": {
+        "type": "ping",
+        "nonce": 4294967296
+      }
+    }
+  ]
+}

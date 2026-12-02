@@ -1,0 +1,50 @@
+// Show the capsule in recordings (main/capsule-recordings.ts, Akash's D4): off on a computer that
+// never chose, kept across a relaunch with this computer's own settings, and told to the capsule
+// window at start and on each change.
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { capsuleRecordings } from "../../src/main/capsule-recordings";
+import { readDesktopState, writeDesktopState } from "../../src/main/desktop-state";
+
+const fresh = () =>
+  join(mkdtempSync(join(tmpdir(), "atlas-recordings-")), ".atlas", "desktop-state.json");
+
+function capsuleTold() {
+  const told: boolean[] = [];
+  return { told, capsule: { setInRecordings: (on: boolean) => told.push(on) } };
+}
+
+describe("show the capsule in recordings", () => {
+  it("is off where the user never chose, and the capsule is told so at start", () => {
+    const { told, capsule } = capsuleTold();
+    const recordings = capsuleRecordings({ capsule, path: fresh() });
+    expect(recordings.read()).toBe(false);
+    expect(told).toEqual([false]);
+  });
+
+  it("keeps the user's choice across a relaunch, beside what else this computer remembers", () => {
+    const path = fresh();
+    writeDesktopState({ onboarded: true, grantsSeen: ["mic"] }, path);
+    const { told, capsule } = capsuleTold();
+    const recordings = capsuleRecordings({ capsule, path });
+    expect(recordings.set(true)).toBe(true);
+    expect(told).toEqual([false, true]);
+
+    const relaunched = capsuleTold();
+    expect(capsuleRecordings({ capsule: relaunched.capsule, path }).read()).toBe(true);
+    expect(relaunched.told).toEqual([true]);
+    expect(readDesktopState(path)).toEqual({ onboarded: true, grantsSeen: ["mic"] });
+
+    expect(recordings.set(false)).toBe(false);
+    expect(capsuleRecordings({ capsule: capsuleTold().capsule, path }).read()).toBe(false);
+  });
+
+  it("a choice it can't save leaves the capsule as it was and answers what is kept", () => {
+    const { told, capsule } = capsuleTold();
+    const recordings = capsuleRecordings({ capsule, path: "/dev/null/no-such-folder/state.json" });
+    expect(recordings.set(true)).toBe(false);
+    expect(told).toEqual([false]);
+  });
+});

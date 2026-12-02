@@ -1,0 +1,128 @@
+[
+  {
+    "name": "rewrite the highlighted text",
+    "presses": [
+      {
+        "instruction": "make this formal",
+        "screen": {
+          "app": "Notes",
+          "title": "Follow-ups",
+          "selection": "hey can u send the deck by fri, thx"
+        }
+      }
+    ],
+    "mentions": [
+      "deck",
+      "Friday"
+    ]
+  },
+  {
+    "name": "reply to the open email",
+    "presses": [
+      {
+        "instruction": "reply saying yes to HubSpot, and SSO is included at no extra cost",
+        "screen": {
+          "app": "Google Chrome",
+          "title": "Demo follow-up - vivek@esoteria.ai - Gmail"
+        }
+      }
+    ],
+    "mentions": [
+      "HubSpot",
+      "SSO"
+    ]
+  },
+  {
+    "name": "a revision is the whole new text",
+    "presses": [
+      {
+        "instruction": "reply saying Thursday at 2 works for the pricing call",
+        "screen": {
+          "app": "Google Chrome",
+          "title": "Demo follow-up - vivek@esoteria.ai - Gmail"
+        }
+      },
+      {
+        "instruction": "make it shorter",
+        "screen": {
+          "app": "Google Chrome",
+          "title": "Demo follow-up - vivek@esoteria.ai - Gmail"
+        }
+      }
+    ],
+    "mentions": [
+      "Thursday"
+    ]
+  },
+  {
+    "name": "a question that asks for writing is written",
+    "presses": [
+      {
+        "instruction": "can you write a reply saying we're not ready to buy this quarter",
+        "screen": {
+          "app": "Google Chrome",
+          "title": "Demo follow-up - vivek@esoteria.ai - Gmail"
+        }
+      }
+    ],
+    "mentions": [
+      "quarter"
+    ]
+  },
+  {
+    "name": "a style alone rewrites the last text",
+    "presses": [
+      {
+        "instruction": "reply saying thanks for the intro, happy to meet Jordan next week",
+        "screen": {
+          "app": "Google Chrome",
+          "title": "Intro: Atlas x Umbrella - vivek@esoteria.ai - Gmail"
+        }
+      },
+      {
+        "instruction": "more formal",
+        "screen": {
+          "app": "Google Chrome",
+          "title": "Intro: Atlas x Umbrella - vivek@esoteria.ai - Gmail"
+        }
+      }
+    ],
+    "mentions": [
+      "Jordan"
+    ]
+  },
+  {
+    "name": "a question is answered in plain text",
+    "presses": [
+      {
+        "instruction": "what is Sam asking me?",
+        "screen": {
+          "app": "Google Chrome",
+          "title": "Demo follow-up - vivek@esoteria.ai - Gmail"
+        }
+      }
+    ],
+    "mentions": [
+      "HubSpot",
+      "SSO"
+    ]
+  },
+  {
+    "name": "the same reply in a learned voice",
+    "voice": "Opens with \"Hey\" and the first name. Signs off \"— V\" on its own line. Two or three short sentences, no exclamation marks.",
+    "presses": [
+      {
+        "instruction": "reply saying yes to HubSpot, and SSO is included at no extra cost",
+        "screen": {
+          "app": "Google Chrome",
+          "title": "Demo follow-up - vivek@esoteria.ai - Gmail"
+        }
+      }
+    ],
+    "mentions": [
+      "HubSpot",
+      "SSO",
+      "— V"
+    ]
+  }
+]

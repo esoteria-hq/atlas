@@ -1,0 +1,58 @@
+{
+  "name": "apify-ultimate-scraper",
+  "adaptation": "Grok Bot's Apify plugin skill apify-ultimate-scraper (plugin 32913266-apify), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Apify (apify/apify-cursor-plugin)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "32913266-apify",
+      "skill": "apify-ultimate-scraper",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "32913266-apify/skills/apify-ultimate-scraper/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/apify/apify-cursor-plugin/tree/2d191083883fa31bde4a477527bf6223a23fd18e/apify/skills/apify-ultimate-scraper",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/actor-index.md",
+        "references/gotchas.md",
+        "references/workflows/brand-monitoring.md",
+        "references/workflows/company-research.md",
+        "references/workflows/competitive-intel.md",
+        "references/workflows/contact-enrichment.md",
+        "references/workflows/content-and-seo.md",
+        "references/workflows/ecommerce-price-monitoring.md",
+        "references/workflows/influencer-vetting.md",
+        "references/workflows/job-market-and-recruitment.md",
+        "references/workflows/knowledge-base-and-rag.md",
+        "references/workflows/lead-generation.md",
+        "references/workflows/real-estate-and-hospitality.md",
+        "references/workflows/review-analysis.md",
+        "references/workflows/social-media-analytics.md",
+        "references/workflows/trend-research.md"
+      ],
+      "sha256": {
+        "SKILL.md": "25db652fea4bbb7b323bd2e45b9a9a3467737828eec20698c71518ffc3e3b396",
+        "references/actor-index.md": "8bca1828b76ace4fb7471c1070ab9969bdb6ffcc62186d4eea33b7add53b5c15",
+        "references/gotchas.md": "f1b7ca8df1cde23c3d2e5900887480bfa39b2c1fdeca3994b77ba3fb06cd832e",
+        "references/workflows/brand-monitoring.md": "8916b4e535356da366e2401b2c50856d6aab89f375eb147ea5432b59c082b714",
+        "references/workflows/company-research.md": "fcebdb35b34e26a098c992b801bc986196af14ecf515fc418bc46a491f7b4543",
+        "references/workflows/competitive-intel.md": "e20e2967900e105ce43ede782b24597ec3518187997026c44008428f8d522bd7",
+        "references/workflows/contact-enrichment.md": "f3db1f1600349a1b969cd39b4b467cc51ab0fb331b884f6a55db1fb69c4c09b0",
+        "references/workflows/content-and-seo.md": "19fe7fec91fd11694e7ba5b3964f1a7f5b338b01d7dfeebfc896afbfd768c1aa",
+        "references/workflows/ecommerce-price-monitoring.md": "e1f4d4f6fb1c2dbd8b2b5aeccb1bad72c4007ca5965904b0412032564d075f3e",
+        "references/workflows/influencer-vetting.md": "1398d70a85e495e8043e6bcce46a4bcedfd1570e397d87fd4c76301e6eacb8a1",
+        "references/workflows/job-market-and-recruitment.md": "aafdb4e474b1371d67f94340d0e5862c3a931f0f5a7aff0454d00ab669fc2c8a",
+        "references/workflows/knowledge-base-and-rag.md": "d53ff8f553bd6e207d7613bcbf7f31f8aebf70a7940e1a3e358a8d1cd6d78690",
+        "references/workflows/lead-generation.md": "dc74a6121509e07df73c9ff23ce8443b8ab0ea04d57e21f8d1d3f62951e75706",
+        "references/workflows/real-estate-and-hospitality.md": "3b88f39a89a38e262ce731baba41ddc340886e286c7c89d85c54db5095a67aac",
+        "references/workflows/review-analysis.md": "84227074535eb261ead6beea02c47d90237a2d526c54beff1e9f78b7d383a587",
+        "references/workflows/social-media-analytics.md": "0afc1e1c200e9f65b84386f760701187c468f59a6749fc0d61389cc5f14507f0",
+        "references/workflows/trend-research.md": "8ab148f4da885e4e969f162004925faef1cb9a1afe75368e512ed8b227daa56d"
+      }
+    }
+  ]
+}

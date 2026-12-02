@@ -1,0 +1,3 @@
+# A task terminal's interactive prompt names the cloud workspace, not private host metadata.
+PS1='\[\e[1;32m\]atlas@cloud-computer\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]\$ '
+alias ls='ls --color=auto'

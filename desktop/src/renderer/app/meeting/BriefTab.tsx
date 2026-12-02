@@ -1,0 +1,146 @@
+// A meeting's Brief tab (old Atlas apps/desktop/src/renderer/views/atlas/MeetingDocs.tsx `BriefDoc`,
+// `OnTheInvite`): what the invite says (where, and the organizer's own words), then the brief Atlas
+// wrote, its sections and what it read (the meeting's own invite aside, as it is this page), as
+// Documents shows them; before there is one, when Atlas writes it and from whose threads, or
+// that it couldn't, with Try again.
+import { useEffect } from "react";
+import { type SourceRecord, useDocument, useMarkRead } from "../../api/documents";
+import type { MeetingView } from "../../api/meeting";
+import { TryAgain } from "./TryAgain";
+import { useSources } from "../../api/sources";
+import { Skeleton } from "../../components/page";
+import { useNavigator } from "../../store/nav";
+import { trailIdOfFile } from "../shell/links";
+import { andList, firstNameOf } from "../rolodex";
+import {
+  countOf,
+  type DocRow,
+  guestsOf,
+  lineOf,
+  ONE_BY_ONE,
+  startOf,
+  timeOfDay,
+  type Who,
+} from "../calendar";
+import { SectionWords, Sources } from "../documents";
+import { Facts } from "../person";
+
+/** Whose threads a brief is written from: each guest by first name, or past a few, the ones the
+ * guest line names and how many others. */
+function threadsWith(who: readonly Who[]): string {
+  const guests = guestsOf(who);
+  if (countOf(guests) > ONE_BY_ONE) {
+    const { named, others } = lineOf(guests);
+    return `${named.map(firstNameOf).join(", ")} and ${others} others`;
+  }
+  const firsts = who.filter((w) => !w.you).map((w) => firstNameOf(w.name));
+  return firsts.length ? andList(firsts) : "them";
+}
+
+/** Where it happens and the organizer's own words, once; nothing when the invite says neither. */
+export function OnTheInvite({ view }: { view: MeetingView }) {
+  if (!view.location && !view.agenda) return null;
+  return (
+    <>
+      <h2 className="label m-0 mt-2">On the invite</h2>
+      {view.location && <Facts facts={[{ term: "Where", value: view.location }]} />}
+      {view.agenda && (
+        <blockquote className="m-0 border-l-2 border-hair pl-3.5 text-row leading-[1.55] whitespace-pre-line text-ink-2">
+          {view.agenda}
+        </blockquote>
+      )}
+    </>
+  );
+}
+
+export function BriefTab({
+  view,
+  row,
+  who,
+  onChanged,
+}: {
+  view: MeetingView;
+  row: DocRow;
+  who: readonly Who[];
+  onChanged: () => void;
+}) {
+  const names = threadsWith(who);
+  const id = view.meeting.brief.documentId;
+  if (row.state === "ready" && id) {
+    return (
+      <>
+        <OnTheInvite view={view} />
+        <BriefDocument id={id} meetingId={view.meeting.id} />
+      </>
+    );
+  }
+  if (row.why === "briefFailed")
+    return (
+      <>
+        <OnTheInvite view={view} />
+        <p className="m-0 text-ink-3">Atlas couldn't write this brief.</p>
+        <TryBriefAgain meetingId={view.meeting.id} onChanged={onChanged} />
+      </>
+    );
+  const said =
+    row.state === "ready"
+      ? "Reading the brief."
+      : row.state === "drafting"
+        ? `Atlas is writing it, from your threads with ${names}.`
+        : row.why === "notWritten"
+          ? `Atlas didn't write a brief for it before ${timeOfDay(startOf(view.meeting))}.`
+          : `Atlas writes it before the call, from your threads with ${names}.`;
+  return (
+    <>
+      <OnTheInvite view={view} />
+      <p className={row.state === "drafting" ? "m-0 text-work" : "m-0 text-ink-3"}>{said}</p>
+    </>
+  );
+}
+
+function TryBriefAgain({ meetingId, onChanged }: { meetingId: string; onChanged: () => void }) {
+  const { retryBrief } = useSources();
+  return (
+    <TryAgain
+      retry={retryBrief ? () => retryBrief(meetingId) : null}
+      failed="Atlas couldn't start the brief again yet."
+      onChanged={onChanged}
+      className="self-start"
+    />
+  );
+}
+
+/** The brief as Atlas wrote it: its sections, then what it read. */
+export function BriefDocument({ id, meetingId }: { id: string; meetingId: string }) {
+  const read = useDocument(id);
+  const navigator = useNavigator();
+  const mark = useMarkRead();
+  useEffect(() => {
+    if (read.data && !read.data.document.readAt && !mark.isPending && !mark.isError)
+      mark.mutate(id);
+  }, [id, read.data, mark]);
+  if (read.isPending) return <Skeleton />;
+  if (!read.data) return <p className="m-0 text-ink-3">Atlas can't open this brief right now.</p>;
+  const { document: doc, sections } = read.data;
+  const here = (record: SourceRecord) =>
+    !!record.open &&
+    "link" in record.open &&
+    record.open.link.to === "meeting" &&
+    record.open.link.id === meetingId;
+  const records = (doc.sources?.records ?? []).filter((record) => !here(record));
+  return (
+    <>
+      {/* The brief's body is the user's content, not Atlas's own words (R133). */}
+      <div data-content="" className="contents">
+        {sections.map((section) => (
+          <SectionWords
+            key={section.key}
+            section={section}
+            onOpenFile={(file) => navigator.go("trail", { id: trailIdOfFile(file.id) })}
+          />
+        ))}
+      </div>
+      {records.length > 0 && <Sources records={records} />}
+    </>
+  );
+}

@@ -1,0 +1,8 @@
+<!doctype html><title>Tab workflows</title>
+<button id="delayed" onclick="fetch('/answer-after?ms=300').then(() => window.open('/pricing.html?delayed', '_blank'))">Delayed report</button>
+<a href="/pricing.html?related" target="_blank" onclick="window.open('/next.html?advert', '_blank')">Report with popup</a>
+<button id="multiple" onclick="window.open('/pricing.html?first', '_blank'); window.open('/next.html?second', '_blank')">Open both reports</button>
+<button id="ordinary" onclick="document.querySelector('#state').textContent='Observed ordinary click'">Ordinary control</button><p id="state">Waiting</p>
+<a href="/tab-redirect.html" target="_blank">Redirected report</a>
+<button onclick="window.open('/pricing.html?openerclosed', '_blank'); window.close()">Report and close this tab</button>
+<a href="/tab-workflows.html?child" target="_blank">Open child workflow</a>

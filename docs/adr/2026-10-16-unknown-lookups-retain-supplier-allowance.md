@@ -1,0 +1,3 @@
+# Unknown lookups retain supplier allowance
+
+An unknown lookup outcome remains free to the rep, while its maximum possible supplier records stay counted against the Profile's monthly Blitz share, separately from the quote's charges. Retrying may consume more supplier records, so a retry needs room in that share; reserving uncertain usage can leave some allowance unused, but prevents lost answers or restarts from letting one Profile consume another's share. Existing uncharged attempts are conservatively backfilled with their claimed maximum because older records cannot distinguish a lost answer from a definite refusal.

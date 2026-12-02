@@ -1,0 +1,28 @@
+{
+  "name": "queue-review",
+  "adaptation": "Grok Bot's marketplace template Event Request Desk (event-request-desk), skill 'Queue review', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Emma Weyrauch, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "event-request-desk",
+      "share_id": "hp7QlVUPuYUp09kc6IFAA",
+      "creator": "Emma Weyrauch",
+      "skill": "Queue review",
+      "category": "Operations",
+      "appearances": [
+        "event-request-desk"
+      ],
+      "path": ".scratch/template-skills/capture/templates/event-request-desk.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7d79bd01c7cba68df7b231f74260fa5b7bcc8d6116925977088ea44a8f46e3cb"
+      }
+    }
+  ]
+}

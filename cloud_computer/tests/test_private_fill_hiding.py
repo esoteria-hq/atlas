@@ -1,0 +1,54 @@
+"""What a private fill typed is in no answer however the page shows it: a field's own live value
+is left out of a snapshot however short (a three-digit security code), and a number the page
+groups by spaces is hidden as well as one written whole."""
+
+from fastapi.testclient import TestClient
+
+from cloud_computer.answer_hiding import HIDDEN, redact
+from tests.test_private_fill import OWNER, fill, opened
+
+NUMBER = "4242424242424242"
+CODE = "737"
+
+
+def test_a_card_typed_in_is_in_no_snapshot_however_short_or_grouped(
+    service: TestClient, pages: str
+) -> None:
+    opened(service, f"{pages}/private-card.html")
+
+    receipt = fill(
+        service,
+        pages,
+        {
+            "id": "number",
+            "kind": "card_number",
+            "target": {"label": "Card number"},
+            "value": NUMBER,
+        },
+        {
+            "id": "code",
+            "kind": "security_code",
+            "target": {"label": "Security code"},
+            "value": CODE,
+        },
+    )
+    snapshot = service.post("/browser/snapshot", json=OWNER)
+
+    assert [each["status"] for each in receipt["fields"]] == ["filled", "filled"]
+    assert snapshot.status_code == 200, snapshot.json()
+    text = snapshot.json()["snapshot"]
+    assert "Paying with [hidden]" in text
+    assert "4242" not in snapshot.text
+    assert CODE not in text
+
+
+def test_a_held_value_is_hidden_as_a_web_address_and_grouped_digits_write_it() -> None:
+    held = {"dana+acme@example.com", NUMBER}
+    text = (
+        "?email=dana%2Bacme%40example.com&card=4242-4242-4242-4242 "
+        "or 4242\\u00a04242 4242 4242, but not 4242 4242 4242 42 nor 2026"
+    )
+
+    assert redact(text, held) == (
+        f"?email={HIDDEN}&card={HIDDEN} or {HIDDEN}, but not 4242 4242 4242 42 nor 2026"
+    )

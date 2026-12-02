@@ -1,0 +1,295 @@
+{
+  "source": "https://raw.githubusercontent.com/twilio/twilio-oai/main/spec/json/twilio_api_v2010.json",
+  "operations": [
+    {
+      "id": "get_sender",
+      "method": "GET",
+      "path": "/Accounts/{AccountSid}/IncomingPhoneNumbers.json",
+      "about": "Verify the connected account's selected SMS number and capabilities",
+      "reads": true,
+      "parameters": {
+        "AccountSid": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        "PhoneNumber": {
+          "in": "query",
+          "type": "string",
+          "required": true
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "AccountSid": {
+            "type": "string",
+            "pattern": "^AC[0-9a-fA-F]{32}$"
+          },
+          "PhoneNumber": {
+            "type": "string",
+            "pattern": "^\\+[1-9][0-9]{1,14}$"
+          }
+        },
+        "required": [
+          "AccountSid",
+          "PhoneNumber"
+        ],
+        "additionalProperties": false
+      },
+      "query_defaults": {
+        "PageSize": 2
+      }
+    },
+    {
+      "id": "list_messages",
+      "method": "GET",
+      "path": "/Accounts/{AccountSid}/Messages.json",
+      "about": "Read SMS messages sent from this connected number, with bounded pagination",
+      "reads": true,
+      "parameters": {
+        "AccountSid": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        "PageSize": {
+          "in": "query",
+          "type": "integer"
+        },
+        "Page": {
+          "in": "query",
+          "type": "integer"
+        },
+        "PageToken": {
+          "in": "query",
+          "type": "string"
+        },
+        "DateSent": {
+          "in": "query",
+          "type": "string"
+        },
+        "DateSent<": {
+          "in": "query",
+          "type": "string"
+        },
+        "DateSent>": {
+          "in": "query",
+          "type": "string"
+        },
+        "From": {
+          "in": "query",
+          "type": "string"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "AccountSid": {
+            "type": "string",
+            "pattern": "^AC[0-9a-fA-F]{32}$"
+          },
+          "PageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "Page": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "PageToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          },
+          "DateSent": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "DateSent<": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "DateSent>": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "AccountSid"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_received_messages",
+      "method": "GET",
+      "path": "/Accounts/{AccountSid}/Messages.json",
+      "about": "Read SMS messages received by this connected number, with bounded pagination",
+      "reads": true,
+      "parameters": {
+        "AccountSid": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        "PageSize": {
+          "in": "query",
+          "type": "integer"
+        },
+        "Page": {
+          "in": "query",
+          "type": "integer"
+        },
+        "PageToken": {
+          "in": "query",
+          "type": "string"
+        },
+        "DateSent": {
+          "in": "query",
+          "type": "string"
+        },
+        "DateSent<": {
+          "in": "query",
+          "type": "string"
+        },
+        "DateSent>": {
+          "in": "query",
+          "type": "string"
+        },
+        "To": {
+          "in": "query",
+          "type": "string"
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "AccountSid": {
+            "type": "string",
+            "pattern": "^AC[0-9a-fA-F]{32}$"
+          },
+          "PageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "Page": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "PageToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          },
+          "DateSent": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "DateSent<": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "DateSent>": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "AccountSid"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_message",
+      "method": "GET",
+      "path": "/Accounts/{AccountSid}/Messages/{Sid}.json",
+      "about": "Read the status and content of one SMS belonging to this account and selected number",
+      "reads": true,
+      "parameters": {
+        "AccountSid": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        "Sid": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "AccountSid": {
+            "type": "string",
+            "pattern": "^AC[0-9a-fA-F]{32}$"
+          },
+          "Sid": {
+            "type": "string",
+            "pattern": "^SM[0-9a-fA-F]{32}$"
+          }
+        },
+        "required": [
+          "AccountSid",
+          "Sid"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "send_message",
+      "method": "POST",
+      "path": "/Accounts/{AccountSid}/Messages.json",
+      "about": "Send the exact approved SMS text and recipient from the connected number; accepted is not delivered",
+      "reads": false,
+      "parameters": {
+        "AccountSid": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      },
+      "body": {
+        "From": "string: Bound selected sender",
+        "To": "string: Approved E.164 recipient",
+        "Body": "string: Approved SMS body",
+        "StatusCallback": "string: Engine-owned callback"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "AccountSid": {
+            "type": "string",
+            "pattern": "^AC[0-9a-fA-F]{32}$"
+          },
+          "To": {
+            "type": "string",
+            "pattern": "^\\+[1-9][0-9]{1,14}$"
+          },
+          "Body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          }
+        },
+        "required": [
+          "AccountSid",
+          "To",
+          "Body"
+        ],
+        "additionalProperties": false
+      },
+      "content_type": "application/x-www-form-urlencoded"
+    }
+  ]
+}

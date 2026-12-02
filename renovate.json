@@ -1,0 +1,36 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Only the coding agents' three package folders: Atlas's coding agent (OpenCode) and the user's Claude Code and Codex, as one weekly pull request three days after a release (docs/adr/2026-11-12-coding-agents-stay-current-through-a-weekly-checked-update.md).",
+    "Every other dependency in the repository stays out of it."
+  ],
+  "enabledManagers": ["npm"],
+  "includePaths": [
+    "cloud_computer/coding_agent/package.json",
+    "cloud_computer/claude_code/package.json",
+    "cloud_computer/codex/package.json"
+  ],
+  "timezone": "Etc/UTC",
+  "schedule": ["* 0-5 * * 1"],
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "rangeStrategy": "pin",
+  "groupName": "coding agents",
+  "groupSlug": "coding-agents",
+  "prConcurrentLimit": 1,
+  "dependencyDashboard": { "enabled": false },
+  "lockFileMaintenance": { "enabled": false },
+  "prBodyNotes": [
+    "## Before this merges",
+    "",
+    "CI runs the cloud computer's coding job conformance for all three agents (`coding_job.py`, in the `cloud-computer` workflow) and the desktop's coding job tests (`ci.yml`'s `desktop` job). Neither can see the agent's behaviour drift, so one real coding job is owed too.",
+    "",
+    "- [ ] **Owed: a named `verify-atlas` run of one real coding job on the new versions.** Atlas's coding agent on the live model when OpenCode moved, and the user's Claude Code or Codex when theirs did and a key or sign-in is at hand. Put the run id, the job and its evidence under `## Driven in the real app` below; CI's `evidence` check fails this PR until a run id is there (`scripts/check_pr_evidence.py`).",
+    "",
+    "## Driven in the real app (verify-atlas)",
+    "",
+    "## How it reaches users",
+    "",
+    "Cloud computers take it with the next server release, at their next boot. Macs take OpenCode with the next desktop release, on the first coding job after it."
+  ]
+}

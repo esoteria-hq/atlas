@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Sign in to Acme</title></head>
+<body>
+  <form id="login">
+    <label for="email">Email</label>
+    <input type="email" id="email" name="email">
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password">
+    <label for="again">Password again</label>
+    <input type="password" id="again" name="again">
+    <button type="submit">Sign in</button>
+  </form>
+  <script>
+    // The page's own script copies the password into a field Atlas never typed in.
+    const password = document.getElementById("password");
+    password.addEventListener("input", () => {
+      document.getElementById("again").value = password.value;
+    });
+  </script>
+</body>
+</html>

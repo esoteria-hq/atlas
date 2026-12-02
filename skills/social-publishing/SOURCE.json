@@ -1,0 +1,49 @@
+{
+  "name": "social-publishing",
+  "adaptation": "Muse's social-publishing skill, copied as captured with only the edits CHANGES.md lists. The frontmatter description is the same section's skill.yaml description. It replaces Atlas's social-content skill.",
+  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owners (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "muse",
+      "product": "Muse, workspace captured 2026-10-25",
+      "skill": "social-publishing (/opt/muse/skills/social-publishing/)",
+      "pr": "esoteria-hq/atlas-agent#144",
+      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/14c-skills-batch-C.txt",
+      "sections": [
+        "/opt/muse/skills/social-publishing/SKILL.md",
+        "/opt/muse/skills/social-publishing/skill.yaml"
+      ],
+      "blob": "de33e225dd916e6f61165bfe8b7a245d6b5a8d8b",
+      "captured": "2026-10-25",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "x-brief",
+      "share_id": "RO8GwQZFXL9O95i13epqF",
+      "creator": "Dan McAteer",
+      "skill": "Draft a post or reply",
+      "category": "Marketing",
+      "appearances": [
+        "x-brief"
+      ],
+      "path": ".scratch/template-skills/capture/templates/x-brief.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "754db6def6dbc5b0d6555a7fca85dfb5a8881bef1b501f834f7c5a0b6da8e18f"
+      },
+      "merged": true
+    }
+  ],
+  "replaces": [
+    "social-content"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "team-celebrations-list",
+  "adaptation": "Grok Bot's marketplace template Office Ops Desk (office-ops-desk), skill 'Team celebrations list', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Erika Cabrera, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "office-ops-desk",
+      "share_id": "afZj-XnYkThA4MB7GfZK6",
+      "creator": "Erika Cabrera",
+      "skill": "Team celebrations list",
+      "category": "Operations",
+      "appearances": [
+        "office-ops-desk"
+      ],
+      "path": ".scratch/template-skills/capture/templates/office-ops-desk.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a4309fd48cdb488c48c9cf957dd706b00e2f80beed1015d3b7c8567e110e4612"
+      }
+    }
+  ]
+}

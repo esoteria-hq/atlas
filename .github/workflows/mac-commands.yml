@@ -1,0 +1,52 @@
+name: mac-commands
+# Commands' box and a coding job's box on real macOS: what sandbox-exec lets a command or a job do
+# with the profile Atlas builds
+# (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md,
+# docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md). The desktop job tests the
+# profiles as text on Linux; only a Mac shows what macOS does with them, and only a fresh one what
+# a program that never ran there needs (Chrome's own folder, 2026-11-16's 0.1.7 release build).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/src/main/mac-commands/**"
+      - "desktop/src/main/coding-jobs/box.ts"
+      - "desktop/src/main/mac-files/off-limits.ts"
+      - "desktop/src/main/device/asks.ts"
+      - "desktop/tests/main/mac-commands-box.test.ts"
+      - "desktop/tests/main/coding-jobs-box.test.ts"
+      - "desktop/tests/main/coding-jobs-mac.ts"
+      - "desktop/tests/main/processes.ts"
+      - ".github/workflows/mac-commands.yml"
+  pull_request:
+    # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    paths:
+      - "desktop/src/main/mac-commands/**"
+      - "desktop/src/main/coding-jobs/box.ts"
+      - "desktop/src/main/mac-files/off-limits.ts"
+      - "desktop/src/main/device/asks.ts"
+      - "desktop/tests/main/mac-commands-box.test.ts"
+      - "desktop/tests/main/coding-jobs-box.test.ts"
+      - "desktop/tests/main/coding-jobs-mac.ts"
+      - "desktop/tests/main/processes.ts"
+      - ".github/workflows/mac-commands.yml"
+
+# A PR's newer push replaces its older run; main runs every commit to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  box:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - uses: ./.github/actions/desktop-packages
+      - run: bun run test tests/main/mac-commands-box.test.ts tests/main/coding-jobs-box.test.ts
+        working-directory: desktop

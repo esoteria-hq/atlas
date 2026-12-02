@@ -1,0 +1,335 @@
+"""Scripted fake of the Claude Agent SDK's client, standing in for the user's own `claude` program
+on their Claude subscription (`atlas.harness.claude_turns.use_client`).
+
+Each Claude session the runner opens takes the next scripted turn and plays it as Claude Code
+does: each step's words and tool uses as one AssistantMessage, then for each tool use the
+PreToolUse hook, the permission check (`can_use_tool`) and, when it is allowed, the call through
+the session's in-process MCP server, the one the runner registered Atlas's tools in; then the
+next step, and a ResultMessage last. A session the runner closes mid-turn plays no more of it,
+and one past its `max_turns` ends there, as Claude Code's does.
+
+    fake.turn(
+        Step("Looking.", Use("mcp__atlas__SearchRolodex", {"query": "Dana"})),
+        Step(Use("mcp__atlas__SendToUser", {"content": "Dana is at Acme.", "end_turn": True})),
+    )
+
+A turn routed with `when` (a test of the session: its instructions and first message) is played
+by the first session it matches, ahead of unrouted turns, which play in order.
+
+`fake.sessions` records each session: its options and instructions, the first message it was
+sent, what each tool use was answered (`answers`, by tool use id) and the tools the permission
+check refused.
+
+A call beside a run (a session with no Atlas tools: a title, a review, the sign-in check) is
+answered with `fake.answer(words, when=...)`, the first answer it matches, then any
+`fake.fallback(words, when=...)` it matches; the words are JSON when it asked for JSON. One nothing
+answers fails, as a call Claude couldn't finish does. `fake.calls` records them.
+
+Its sign-in plays the real program's (seen 2026-11-29): signed out, or given a token from
+`claude setup-token` it doesn't take (`accepts`), the init still reports `apiKeySource: none`, and
+a turn's or call's one message carries `authentication_failed` before a ResultMessage that is an
+error."""
+
+import itertools
+import json
+import os
+from collections import deque
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from types import TracebackType
+from typing import Any, Self
+
+from claude_agent_sdk import (
+    AssistantMessage,
+    ClaudeAgentOptions,
+    Message,
+    ResultMessage,
+    SystemMessage,
+    TextBlock,
+    ToolUseBlock,
+)
+from claude_agent_sdk.types import ContentBlock, PermissionResultDeny, ToolPermissionContext
+from mcp import Client
+
+from atlas.harness.auto_review import INSTRUCTIONS as AUTO_REVIEW
+from tests.fakes.holds import Hold
+
+MODEL = "claude-opus-5-5"
+_ids = itertools.count(1)
+
+
+@dataclass(frozen=True)
+class Use:
+    """One tool use: the tool as Claude names it (`mcp__atlas__SendToUser`) and its input."""
+
+    name: str
+    input: dict[str, Any] = field(default_factory=dict[str, Any])
+    id: str | None = None
+
+
+@dataclass(frozen=True)
+class Step:
+    """One model call of the turn: its words and tool uses, in order; a Hold keeps Claude thinking
+    there, before it says any of them, until the test releases it."""
+
+    parts: tuple[str | Use | Hold, ...]
+
+    def __init__(self, *parts: str | Use | Hold) -> None:
+        object.__setattr__(self, "parts", parts)
+
+
+@dataclass
+class Session:
+    """One Claude session the runner opened."""
+
+    options: ClaudeAgentOptions
+    # The system prompt, read from the file the runner names, as the `claude` program reads it.
+    instructions: str = ""
+    prompt: str = ""
+    # Each tool use's answer as Claude read it, by tool use id.
+    answers: dict[str, str] = field(default_factory=dict[str, str])
+    refused: list[str] = field(default_factory=list[str])
+    closed: bool = False
+    # The steps it played before the runner closed it.
+    played: int = 0
+    # The tools it was offered, as Claude names them without `mcp__atlas__`.
+    tools: list[str] = field(default_factory=list[str])
+
+
+type Matcher = Callable[[Session], bool]
+
+# What Claude Code says, signed out, as its one message.
+SIGNED_OUT = "Not logged in · Please run /login"
+
+
+def signed_out_message() -> AssistantMessage:
+    return AssistantMessage([TextBlock(SIGNED_OUT)], MODEL, error="authentication_failed")
+
+
+def reviewing(call: Session) -> bool:
+    """Auto Review checking an action: the only call sent its instructions."""
+    return call.instructions == AUTO_REVIEW
+
+
+def claude_program(folder: Path) -> Path:
+    """A `claude` program in `folder`, as the user's own Claude Code install leaves one."""
+    folder.mkdir(parents=True, exist_ok=True)
+    program = folder / "claude"
+    program.write_text("#!/bin/sh\n", encoding="utf-8")
+    program.chmod(0o755)
+    return program
+
+
+type Turn = tuple[Matcher | None, tuple[Step, ...]]
+
+
+@dataclass
+class FakeClaude:
+    turns: list[Turn] = field(default_factory=list[Turn])
+    sessions: list[Session] = field(default_factory=list[Session])
+    answers: deque[tuple[Matcher | None, str | None]] = field(
+        default_factory=deque[tuple[Matcher | None, str | None]]
+    )
+    fallbacks: list[tuple[Matcher, str]] = field(default_factory=list[tuple[Matcher, str]])
+    calls: list[Session] = field(default_factory=list[Session])
+    # What the init message reports, as the real one does on a Claude plan's login.
+    api_key_source: str = "none"
+    # Whether Claude Code's own sign-in is there (`claude` run once and signed in).
+    signed_in: bool = True
+    # The tokens from `claude setup-token` it takes; None: any.
+    accepts: set[str] | None = None
+
+    def turn(self, *steps: Step, when: Matcher | None = None) -> None:
+        """Script a session's turn: the next session's, or the first one `when` matches."""
+        self.turns.append((when, steps))
+
+    def answer(self, words: str | None, *, when: Matcher | None = None) -> None:
+        """Script the answer of the next call beside a run, or of the first one `when` matches;
+        None fails it, as a call Claude couldn't finish."""
+        self.answers.append((when, words))
+
+    def fallback(self, words: str, *, when: Matcher) -> None:
+        """Answer every call beside a run `when` matches that no scripted answer took."""
+        self.fallbacks.append((when, words))
+
+    def connect(self, options: ClaudeAgentOptions) -> "_Client | _Call":
+        given = options.system_prompt
+        if isinstance(given, dict):
+            assert given["type"] == "file", "a run's and a call's instructions go as a file"
+            instructions = Path(given["path"]).read_text(encoding="utf-8")
+        else:
+            instructions = given or ""
+        session = Session(options, instructions)
+        if not options.mcp_servers:
+            self.calls.append(session)
+            return _Call(self, session)
+        self.sessions.append(session)
+        return _Client(self, session)
+
+    def taken(self, session: Session) -> tuple[Step, ...]:
+        """The turn `session`, sent its first message, plays."""
+        routed = [i for i, (when, _) in enumerate(self.turns) if when and when(session)]
+        unrouted = [i for i, (when, _) in enumerate(self.turns) if when is None]
+        chosen = (routed or unrouted)[:1]
+        assert chosen, f"a Claude session opened with no turn scripted for it: {session.prompt}"
+        return self.turns.pop(chosen[0])[1]
+
+    def answered(self, call: Session) -> str | None:
+        """The words that answer `call`, None when it fails: scripted to, or nothing answers it."""
+        for index, (when, words) in enumerate(self.answers):
+            if when is None or when(call):
+                del self.answers[index]
+                return words
+        return next((words for when, words in self.fallbacks if when(call)), None)
+
+    def signs_in(self, options: ClaudeAgentOptions) -> bool:
+        """Whether a session started with `options` is signed in: on the token it is given when
+        it is given one, else on Claude Code's own sign-in."""
+        token = {**os.environ, **options.env}.get("CLAUDE_CODE_OAUTH_TOKEN")
+        if token:
+            return self.accepts is None or token in self.accepts
+        return self.signed_in
+
+
+class _Call:
+    """A call beside a run: no tools, one answer."""
+
+    def __init__(self, fake: FakeClaude, session: Session) -> None:
+        self._fake = fake
+        self._session = session
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> bool | None:
+        self._session.closed = True
+        return None
+
+    async def query(self, prompt: str) -> None:
+        self._session.prompt = prompt
+
+    async def receive_response(self) -> AsyncIterator[Message]:
+        yield SystemMessage("init", {"apiKeySource": self._fake.api_key_source, "model": MODEL})
+        if not self._fake.signs_in(self._session.options):
+            yield signed_out_message()
+            yield ResultMessage("success", 10, 10, True, 1, "call", result=SIGNED_OUT)
+            return
+        words = self._fake.answered(self._session)
+        if words is None:
+            yield ResultMessage("error_during_execution", 10, 10, True, 1, "call", usage={})
+            return
+        usage = {"input_tokens": 400, "cache_creation_input_tokens": 600, "output_tokens": 12}
+        yield AssistantMessage([TextBlock(words)], MODEL, usage=usage, message_id="msg_call")
+        asked_json = self._session.options.output_format is not None
+        yield ResultMessage(
+            "success",
+            10,
+            10,
+            False,
+            2 if asked_json else 1,
+            "call",
+            usage=usage,
+            result=words,
+            structured_output=json.loads(words) if asked_json else None,
+        )
+
+
+class _Client:
+    def __init__(self, fake: FakeClaude, session: Session) -> None:
+        self._fake = fake
+        self._session = session
+        self._tools: Client | None = None
+
+    async def __aenter__(self) -> Self:
+        server = self._session.options.mcp_servers
+        assert isinstance(server, dict)
+        config = server["atlas"]
+        assert config.get("type") == "sdk" and "instance" in config, "Atlas's tools run in process"
+        self._tools = Client(config["instance"])
+        await self._tools.__aenter__()
+        self._session.tools = [tool.name for tool in (await self._tools.list_tools()).tools]
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> bool | None:
+        self._session.closed = True
+        if self._tools is not None:
+            # As the SDK's client does, closing whatever the session ended on.
+            await self._tools.__aexit__(None, None, None)
+        return None
+
+    async def query(self, prompt: str) -> None:
+        self._session.prompt = prompt
+
+    async def receive_response(self) -> AsyncIterator[Message]:
+        init: dict[str, Any] = {"apiKeySource": self._fake.api_key_source, "model": MODEL}
+        yield SystemMessage("init", init)
+        if not self._fake.signs_in(self._session.options):
+            yield signed_out_message()
+            yield ResultMessage("success", 10, 10, True, 1, "session-1", result=SIGNED_OUT)
+            return
+        message_id = f"msg_{next(_ids)}"
+        cap = self._session.options.max_turns
+        steps = self._fake.taken(self._session)
+        for step in steps:
+            if self._session.closed:
+                return
+            if cap is not None and self._session.played >= cap:
+                # As Claude Code ends a session at its max turns, before the next model call.
+                yield ResultMessage("error_max_turns", 10, 10, True, cap, "session-1", usage={})
+                return
+            for hold in [part for part in step.parts if isinstance(part, Hold)]:
+                await hold.reach()
+            uses = [
+                ToolUseBlock(part.id or f"toolu_{next(_ids)}", part.name, part.input)
+                for part in step.parts
+                if isinstance(part, Use)
+            ]
+            blocks = iter(uses)
+            content: list[ContentBlock] = [
+                TextBlock(part) if isinstance(part, str) else next(blocks)
+                for part in step.parts
+                if not isinstance(part, Hold)
+            ]
+            usage = {"input_tokens": 1200, "cache_read_input_tokens": 300, "output_tokens": 40}
+            yield AssistantMessage(content, MODEL, usage=usage, message_id=message_id)
+            message_id = f"msg_{next(_ids)}"
+            for use in uses:
+                self._session.answers[use.id] = await self._run(use)
+            self._session.played += 1
+        yield ResultMessage("success", 10, 10, False, len(steps), "session-1", usage={}, result="")
+
+    async def _run(self, use: ToolUseBlock) -> str:
+        options = self._session.options
+        for matcher in (options.hooks or {}).get("PreToolUse", []):
+            for hook in matcher.hooks:
+                hook_input: Any = {
+                    "hook_event_name": "PreToolUse",
+                    "tool_name": use.name,
+                    "tool_input": use.input,
+                    "tool_use_id": use.id,
+                    "session_id": "session-1",
+                    "transcript_path": "",
+                    "cwd": "",
+                }
+                await hook(hook_input, use.id, {"signal": None})
+        assert options.can_use_tool is not None, "every tool use is checked"
+        allowed = await options.can_use_tool(
+            use.name, use.input, ToolPermissionContext(tool_use_id=use.id)
+        )
+        if isinstance(allowed, PermissionResultDeny):
+            self._session.refused.append(use.name)
+            return allowed.message
+        assert self._tools is not None
+        result = await self._tools.call_tool(use.name.removeprefix("mcp__atlas__"), use.input)
+        return "".join(getattr(part, "text", "") for part in result.content)

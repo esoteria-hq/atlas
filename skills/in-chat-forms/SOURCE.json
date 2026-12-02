@@ -1,0 +1,20 @@
+{
+  "name": "in-chat-forms",
+  "adaptation": "Grok Bot's in-chat-forms skill, copied as captured with only the edits CHANGES.md lists. Grok's RequestUserForm is Atlas's Secure Form (request_user_form).",
+  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-bot",
+      "product": "Grok Bot 1.2.3",
+      "skill": "in-chat-forms (managed)",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/updates-2026-11-19/live/skills-all/in-chat-forms.md",
+      "blob": "4551071ab03c516223a0ec1bd76ce02f66affa08",
+      "captured": "2026-11-19",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ]
+    }
+  ]
+}

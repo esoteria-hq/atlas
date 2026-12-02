@@ -1,0 +1,28 @@
+{
+  "name": "messaging-test-design",
+  "adaptation": "Grok Bot's marketplace template Performance Marketer (performance-marketer), skill 'messaging-test-design', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Josh Kim, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "performance-marketer",
+      "share_id": "JeNCKNe0ItsLMWYrLiRcb",
+      "creator": "Josh Kim",
+      "skill": "messaging-test-design",
+      "category": "Marketing",
+      "appearances": [
+        "performance-marketer"
+      ],
+      "path": ".scratch/template-skills/capture/templates/performance-marketer.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7e16d09a4af92078d808c74b125d69daf39d897dfa7a5ba7ecd536aa715af591"
+      }
+    }
+  ]
+}

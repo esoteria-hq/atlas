@@ -1,0 +1,396 @@
+"""The commands a shell line on the user's own computer runs, read the way a shell splits them, for
+the floor (`floor.computer_command_clear`): each simple command's words with quotes and
+backslashes removed, commands inside `$(…)`, backticks, `sh -c`, `eval`, `cmd /c`, PowerShell's
+`-Command`, `osascript`'s `do shell script` and `find -exec` included. A word that only mentions
+a command (a commit message, a grep pattern) is never read as running it."""
+
+import re
+from collections.abc import Callable
+
+# Commands that delete for good, erase, or change permissions, owners or administrator rights:
+# refused wherever they run. Read as their lower-case base name, since macOS's disk ignores case.
+_REFUSED_NAMES = frozenset(
+    {
+        "sudo",
+        "doas",
+        "rm",
+        "rmdir",
+        "unlink",
+        "shred",
+        "srm",
+        "chmod",
+        "chown",
+        "chgrp",
+        "chflags",
+        "chattr",
+        "icacls",
+        "takeown",
+        "cacls",
+        "setfacl",
+        "dscl",
+        "sysadminctl",
+        "dseditgroup",
+        # Windows's cmd and PowerShell, and PowerShell's aliases for Remove-Item.
+        "del",
+        "erase",
+        "rd",
+        "ri",
+        "remove-item",
+        "clear-content",
+        "format-volume",
+        "clear-disk",
+        "set-acl",
+        "remove-localuser",
+        "add-localgroupmember",
+        "rimraf",
+    }
+)
+# Commands that run the next command they're given: read past them (and their options) to it.
+_RUNS_THE_NEXT = frozenset(
+    {
+        "command",
+        "exec",
+        "builtin",
+        "nohup",
+        "nice",
+        "env",
+        "xargs",
+        "time",
+        "timeout",
+        "stdbuf",
+        "npx",
+        "pnpx",
+        "bunx",
+    }
+)
+# Options of those that take a value as the next word.
+_OPTION_VALUES = frozenset(
+    {"-I", "-n", "-P", "-L", "-d", "-E", "-s", "-u", "-o", "-e", "-p", "--package"}
+)
+# Options whose next word is an argument depend on the wrapper.
+_WRAPPER_OPTION_VALUES = {
+    "env": frozenset({"-u", "--unset", "-C", "--chdir", "--argv0"}),
+    "nice": frozenset({"-n", "--adjustment"}),
+    "timeout": frozenset({"-s", "--signal", "-k", "--kill-after"}),
+}
+_INLINE_CODE = {
+    "node": frozenset({"-e", "--eval", "-p", "--print"}),
+    "ruby": frozenset({"-e"}),
+    "perl": frozenset({"-e", "-E"}),
+    "php": frozenset({"-r"}),
+}
+_PYTHON = re.compile(r"python(?:[23](?:\.\d+)?)?")
+# Shell words that come before a command without being one.
+_KEYWORDS = frozenset({"!", "{", "}", "then", "do", "else", "elif", "if", "while", "until"})
+_SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh", "fish"})
+_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=(.*)", re.S)
+_DISKUTIL_ERASE = re.compile(
+    r"erase\w*|zerodisk|secureerase|partitiondisk|deletevolume|apfs", re.IGNORECASE
+)
+_SHELL_SCRIPT = re.compile(r"do\s+shell\s+script\s+\"((?:[^\"\\]|\\.)*)\"", re.IGNORECASE)
+
+
+def runs_nothing_refused(line: str) -> bool:
+    """Whether no command `line` runs deletes for good, erases, throws away uncommitted work or
+    changes access; a command named by a variable set to such a command counts as running it."""
+    commands = _commands(line)
+    assigned = {_name(value) for words in commands for value in _assignments(words)}
+    return all(_clear(words, assigned) for words in commands)
+
+
+def _clear(words: list[str], assigned: set[str]) -> bool:
+    words = _past_prefixes(words)
+    if not words:
+        return True
+    first, rest = words[0], words[1:]
+    name = _name(first)
+    if name in _REFUSED_NAMES or name.startswith("mkfs"):
+        return False
+    # A command named by what another command prints can't be read: treated as refused.
+    if first == "":
+        return False
+    if (first.startswith("$") or name == "alias") and assigned & _REFUSED_NAMES:
+        return False
+    if _runs_inline_code(name, rest):
+        return False
+    if (read := _INNER_LINES.get(name)) is not None:
+        inner = read(rest)
+        if isinstance(inner, _Unreadable):
+            return False
+        if inner is not None:
+            return runs_nothing_refused(inner)
+    check = _CLEARS.get(name)
+    return check(rest) if check is not None else True
+
+
+def _runs_inline_code(name: str, words: list[str]) -> bool:
+    flags = frozenset({"-c"}) if _PYTHON.fullmatch(name) else _INLINE_CODE.get(name, frozenset())
+    for word in words:
+        if word == "--" or not word.startswith("-"):
+            break
+        if any(
+            word.startswith(flag) if len(flag) == 2 else word.split("=", 1)[0] == flag
+            for flag in flags
+        ):
+            return True
+    return False
+
+
+class _Unreadable:
+    """A command line given in a form the floor can't read (PowerShell's encoded command), which
+    counts as refused."""
+
+
+type _Inner = str | _Unreadable | None
+
+
+def _eval_line(rest: list[str]) -> _Inner:
+    return " ".join(rest)
+
+
+def _shell_line(rest: list[str]) -> _Inner:
+    """What `sh -c` (or `-lc`, `-ec`, …) runs; None when the shell is given no `-c`."""
+    for at, word in enumerate(rest):
+        if word.startswith("-") and not word.startswith("--") and "c" in word[1:]:
+            return rest[at + 1] if at + 1 < len(rest) else ""
+    return None
+
+
+def _cmd_line(rest: list[str]) -> _Inner:
+    lowered = [word.lower() for word in rest]
+    for flag in ("/c", "/k"):
+        if flag in lowered:
+            return " ".join(rest[lowered.index(flag) + 1 :])
+    return None
+
+
+def _powershell_line(rest: list[str]) -> _Inner:
+    lowered = [word.lower() for word in rest]
+    if any(word in {"-encodedcommand", "-enc", "-e", "-ec"} for word in lowered):
+        return _Unreadable()
+    for flag in ("-command", "-c"):
+        if flag in lowered:
+            return " ".join(rest[lowered.index(flag) + 1 :])
+    return None
+
+
+def _osascript_line(rest: list[str]) -> _Inner:
+    scripts = [match.group(1) for word in rest for match in _SHELL_SCRIPT.finditer(word)]
+    return "; ".join(scripts) if scripts else None
+
+
+def _find_clear(rest: list[str]) -> bool:
+    if "-delete" in rest:
+        return False
+    for at, word in enumerate(rest):
+        if word in {"-exec", "-execdir", "-ok", "-okdir"}:
+            run = [w for w in rest[at + 1 :] if w not in {"{}", ";", "+"}]
+            if not _clear(run, set()):
+                return False
+    return True
+
+
+def _git_clear(rest: list[str]) -> bool:
+    """Whether a git command keeps uncommitted work, history and branches."""
+    at = 0
+    while at < len(rest) and rest[at].startswith("-"):
+        at += 2 if rest[at] in {"-C", "-c"} else 1
+    if at >= len(rest):
+        return True
+    verb, args = rest[at], rest[at + 1 :]
+    shorts = "".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--"))
+    match verb:
+        case "clean":
+            return "f" not in shorts and "--force" not in args
+        case "reset":
+            return "--hard" not in args
+        case "push":
+            return not (
+                "f" in shorts
+                or any(a.startswith("--force") for a in args)
+                or any(a.startswith("+") for a in args)
+            )
+        case "branch":
+            return "D" not in shorts and not ("--delete" in args and "--force" in args)
+        case "checkout":
+            if "--" in args or "." in args or "f" in shorts or "--force" in args:
+                return False
+            # A plain checkout may restore a tracked path. Switching branches has its own verb.
+            positional = [word for word in args if not word.startswith("-")]
+            return 1 <= len(positional) <= 2 and "b" in shorts and "B" not in shorts
+        case "restore":
+            staged_only = ("--staged" in args or "S" in shorts) and not (
+                "--worktree" in args or "W" in shorts
+            )
+            return staged_only
+        case "stash":
+            return not (args and args[0] in {"drop", "clear"})
+        case "switch":
+            return not ("--discard-changes" in args or "f" in shorts or "--force" in args)
+        case "worktree":
+            return not (args and args[0] == "remove" and ("f" in shorts or "--force" in args))
+        case _:
+            return True
+
+
+# The command line each command that runs another is told to run (`_Inner`), by its name.
+_INNER_LINES: dict[str, Callable[[list[str]], _Inner]] = {
+    "eval": _eval_line,
+    **dict.fromkeys(_SHELLS, _shell_line),
+    "cmd": _cmd_line,
+    "powershell": _powershell_line,
+    "pwsh": _powershell_line,
+    "osascript": _osascript_line,
+}
+# Whether a command that only deletes, erases or discards with some of its arguments is clear
+# with these, by its name.
+_CLEARS: dict[str, Callable[[list[str]], bool]] = {
+    "find": _find_clear,
+    "git": _git_clear,
+    "diskutil": lambda rest: not (rest and _DISKUTIL_ERASE.fullmatch(rest[0])),
+    "dd": lambda rest: not any(word.startswith("of=") for word in rest),
+    "security": lambda rest: not (rest and rest[0].startswith("delete-")),
+    "tmutil": lambda rest: not (rest and rest[0].startswith("delete")),
+    "rsync": lambda rest: not any(word.startswith("--delete") for word in rest),
+}
+
+
+def _past_prefixes(words: list[str]) -> list[str]:
+    """`words` from the command they run: past assignments, shell keywords and commands that run
+    the next one (with their options)."""
+    at = 0
+    while at < len(words):
+        word = words[at]
+        if word in _KEYWORDS or _ASSIGNMENT.fullmatch(word):
+            at += 1
+            continue
+        name = _name(word)
+        if name not in _RUNS_THE_NEXT:
+            break
+        at += 1
+        while at < len(words) and (
+            words[at].startswith("-") or (name == "env" and _ASSIGNMENT.fullmatch(words[at]))
+        ):
+            option = words[at]
+            if option == "--":
+                at += 1
+                break
+            if name == "env" and option in {"-S", "--split-string"}:
+                # env reparses its operand before choosing the executable.
+                return [""]
+            at += 2 if option in _WRAPPER_OPTION_VALUES.get(name, _OPTION_VALUES) else 1
+        if name == "timeout" and at < len(words):
+            at += 1  # Its duration follows its options.
+    return words[at:]
+
+
+def _assignments(words: list[str]) -> list[str]:
+    """The values `words` assign to names, `alias` included."""
+    values: list[str] = []
+    for word in words:
+        if (match := _ASSIGNMENT.fullmatch(word)) is not None:
+            values.extend(match.group(1).split()[:1])
+    return values
+
+
+def _name(word: str) -> str:
+    """A command word's base name in lower case: `/bin/RM` and `C:\\x\\del.exe` are `rm`, `del`."""
+    base = re.split(r"[/\\]", word)[-1].lower()
+    return base.removesuffix(".exe")
+
+
+def _commands(line: str) -> list[list[str]]:
+    """The simple commands in `line`, each as its words, in the order a shell meets them."""
+    reader = _Reader()
+    reader.read(line)
+    return reader.done
+
+
+class _Reader:
+    """Splits a shell line into simple commands: separators (`;`, `&`, `|`, newlines, parens) end
+    one; `$(…)` and backticks hold their own, inside double quotes too. A brace is a word, so
+    `${x}` stays one and a group's `{` is read past as a keyword."""
+
+    def __init__(self) -> None:
+        self.done: list[list[str]] = []
+        # The command being read, and those a `$(` or backtick interrupted, innermost last.
+        self.open: list[tuple[list[str], list[str]]] = [([], [])]
+        self.started = False
+
+    def read(self, line: str) -> None:
+        modes = ["plain"]
+        at = 0
+        while at < len(line):
+            char, after = line[at], line[at + 1 : at + 2]
+            mode = modes[-1]
+            if mode == "single":
+                if char == "'":
+                    modes.pop()
+                else:
+                    self._add(char)
+            elif mode == "double" and char == '"':
+                modes.pop()
+            elif mode == "double" and char == "\\" and after in '"\\$`':
+                self._add(after)
+                at += 1
+            elif char == "$" and after == "(":
+                self._enter()
+                modes.append("sub")
+                at += 1
+            elif char == "`" and mode != "back":
+                self._enter()
+                modes.append("back")
+            elif (char == "`" and mode == "back") or (char == ")" and mode == "sub"):
+                self._leave()
+                modes.pop()
+            elif mode == "double":
+                self._add(char)
+            elif char == "'":
+                modes.append("single")
+                self.started = True
+            elif char == '"':
+                modes.append("double")
+                self.started = True
+            elif char == "\\":
+                if after and after != "\n":
+                    self._add(after)
+                at += 1
+            elif char in " \t":
+                self._word()
+            elif char in ";&|\n()":
+                self._end()
+            elif char in "<>":
+                self._word()
+            else:
+                self._add(char)
+            at += 1
+        while len(self.open) > 1:
+            self._leave()
+        self._end()
+
+    def _add(self, char: str) -> None:
+        self.open[-1][1].append(char)
+        self.started = True
+
+    def _word(self) -> None:
+        words, letters = self.open[-1]
+        if letters or self.started:
+            words.append("".join(letters))
+            letters.clear()
+        self.started = False
+
+    def _end(self) -> None:
+        self._word()
+        words = self.open[-1][0]
+        if words:
+            self.done.append(list(words))
+            words.clear()
+
+    def _enter(self) -> None:
+        self.open.append(([], []))
+        self.started = False
+
+    def _leave(self) -> None:
+        self._end()
+        self.open.pop()
+        self.started = True

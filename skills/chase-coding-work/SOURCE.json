@@ -1,0 +1,28 @@
+{
+  "name": "chase-coding-work",
+  "adaptation": "Grok Bot's marketplace template Engineering Lead (engineering-lead), skill 'engineering-lead-chase', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Lauren Tan, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "engineering-lead",
+      "share_id": "Ks3X7JpD-6I86s3zkJFRh",
+      "creator": "Lauren Tan",
+      "skill": "engineering-lead-chase",
+      "category": "Engineering",
+      "appearances": [
+        "engineering-lead"
+      ],
+      "path": ".scratch/template-skills/capture/templates/engineering-lead.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "2323a3cf53290e3645d79aea7f13d8b1386a42211dbb01258794bdb90abd7aa9"
+      }
+    }
+  ]
+}

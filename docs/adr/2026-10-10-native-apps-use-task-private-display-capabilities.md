@@ -1,0 +1,3 @@
+# Native apps use task-private display capabilities
+
+Support the Linux terminal and text editor through observation-bound input on a task's private display. An ordinary terminal sandbox cannot read X credentials, another task's files or browser control sockets. A supported native app receives only its own display credential through an inherited descriptor mounted by the sandbox. Each input consumes a recent observation identity and checks task ownership, human-control epoch and focused window; Take over drains capture and stops native apps before human input. This narrower initial app set preserves the boundary while giving Atlas file and computation workflows beyond the browser.

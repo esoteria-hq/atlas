@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "resolveJsonModule": true,
+    "composite": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "paths": {
+      "@renderer/*": ["./src/renderer/*"]
+    }
+  },
+  "include": [
+    "src/renderer/**/*",
+    "src/canvas/**/*",
+    "src/preload/bridge.ts",
+    "src/preload/edges/**/*",
+    "src/contract/**/*",
+    "src/shared/**/*",
+    "src/preload/capsule.ts",
+    "src/preload/drafts.ts",
+    "src/preload/edge.ts"
+  ]
+}

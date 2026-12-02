@@ -1,0 +1,481 @@
+/* The main window's styles: Tailwind and brand v5 as the theme (esoteria-brand-assets 04, the
+   brand book, ORB-SPEC.md). Ink on chalk; one face, Plus Jakarta Sans. Colour only as dots and only where it
+   means something: cobalt = Grow (money made), oxblood = Save (money kept), plum = Atlas working.
+   Destructive is ink with the verb, never red; vermilion belongs to recording alone. Light is made
+   of dots: no blur glows, no gradients. Keep CSS comments ASCII: Tailwind v4 has dropped every
+   rule after a non-ASCII comment before. */
+@import "tailwindcss";
+@import "../components/ui/paper.css";
+@import "../components/markdown.css";
+
+/* Reduce Transparency is on (HIG materials): what is see-through or blurred turns solid. */
+@custom-variant reduce-transparency (@media (prefers-reduced-transparency: reduce));
+
+/* Plus Jakarta Sans (SIL Open Font License 1.1, PlusJakartaSans-OFL.txt beside the files). Read at 400 and 500, 700 for figures only. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/plus-jakarta-sans-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../assets/fonts/plus-jakarta-sans-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../assets/fonts/plus-jakarta-sans-700.woff2") format("woff2");
+}
+
+@theme {
+  /* Grounds: chalk is the window, paper-2 the raised sheet a page sits on, paper-3 and well the
+     quiet fills. ink-3 is the faintest text (4.5:1 on chalk and white); ink-4 marks only.
+     V-R20: paper-3 and well are the brand's own light neutrals (#EDEBF0, line #E2E0E6). ink-2 (the
+     second ink) and ink-3 are the app's own (the brand token file's "app" scale). ink-3 is the
+     least darkening of #66636e that holds 4.5:1 on its darkest fill, well (a disabled key): 4.56:1;
+     scripts/check-brand.mjs pins it. */
+  --color-paper: #f3f2f4;
+  --color-paper-2: #ffffff;
+  --color-paper-3: #edebf0;
+  --color-well: #e2e0e6;
+  --color-ink: #121117;
+  --color-ink-2: #3f3d46;
+  --color-ink-3: #65626d;
+  --color-ink-4: #8e8b97;
+  --color-graphite: #8e8b97;
+  --color-hair: rgba(18, 17, 23, 0.12);
+  --color-hair-2: rgba(18, 17, 23, 0.07);
+  /* The three meanings. Grow cobalt, Save oxblood, Atlas working plum. Their light shades are for
+     dots on dark grounds (the capsule). */
+  --color-grow: #2440ff;
+  --color-grow-soft: rgba(36, 64, 255, 0.07);
+  --color-grow-line: rgba(36, 64, 255, 0.26);
+  --color-save: #5a1f22;
+  --color-save-soft: rgba(90, 31, 34, 0.07);
+  --color-save-line: rgba(90, 31, 34, 0.26);
+  --color-work: #5b2a63;
+  --color-work-soft: rgba(91, 42, 99, 0.08);
+  --color-rec: #e23d28;
+  /* An Answer, a card's third category: grey, and never a figure (4.5:1 on chalk). The brand's
+     muted (V-R20). */
+  --color-answer: #6e6b76;
+  /* A card's "before you say yes" lines: something the rep should know first (6:1 on white). */
+  --color-warn: #b4361f;
+  --color-warn-soft: rgba(180, 54, 31, 0.08);
+  /* A settled card's pill when it went (GLOSSARY: Settled line); denied or failed is warn.
+     R105: the brand retires green (esoteria-brand v5); done is ink on chalk, as the brand's done
+     glow is chalk. One token: Akash may rule otherwise at presentation. */
+  --color-done: var(--color-ink);
+  --color-done-soft: var(--color-paper);
+  /* Destructive is ink: an outline and the verb carry it, not a colour. */
+  --color-deny: #121117;
+  --color-deny-soft: rgba(18, 17, 23, 0.06);
+
+  /* One face. The display and mono names stay so every component keeps working; all three are
+     Plus Jakarta Sans, and figures use tabular numbers. */
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+
+  /* The type scale. */
+  --text-hero: 40px;
+  --text-hero--line-height: 1.05;
+  --text-page: 26px;
+  --text-page--line-height: 1.15;
+  --text-title: 1.0625rem;
+  --text-title--line-height: 1.3;
+  --text-row: 0.9375rem;
+  --text-row--line-height: 1.3334;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.55;
+  --text-meta: 0.8125rem;
+  --text-faint: 0.75rem;
+  --text-label: 0.6875rem;
+  /* The line under a page's title that says what the page holds. */
+  --text-lead: 0.9375rem;
+  /* A page's title on a narrow window. */
+  --text-page-narrow: 22px;
+
+  --radius-paper: 10px;
+  --radius-paper-2: 16px;
+  /* A sheet on the page: the page itself, a dialog, a list of rows. */
+  --radius-sheet: 14px;
+  /* What sits inside a card or a sheet: a field, a quoted block, a row, a picture. */
+  --radius-inset: 10px;
+  /* The room a sheet keeps inside its edge: a settings sheet, a section card, the side pane. */
+  --spacing-sheet: 18px;
+  --shadow-lift:
+    0 0 0 1px var(--color-hair-2), 0 1px 2px rgba(18, 17, 23, 0.04),
+    0 10px 28px -20px rgba(18, 17, 23, 0.22);
+  --shadow-pop: 0 0 0 1px var(--color-hair), 0 24px 60px -24px rgba(18, 17, 23, 0.32);
+  --shadow-sheet: 0 0 0 1px var(--color-hair-2), 0 1px 3px rgba(18, 17, 23, 0.05);
+  /* The raise: unread, new, or the keyboard's place (REDESIGN-R5 3.1). */
+  --shadow-raise: 0 0 0 1px var(--color-hair), 0 8px 18px -12px rgba(18, 17, 23, 0.38);
+  /* An open card. */
+  --shadow-card: 0 0 0 1px var(--color-hair), 0 8px 22px -20px rgba(18, 17, 23, 0.3);
+  /* A hairline outline and nothing else. */
+  --shadow-line: 0 0 0 1px var(--color-hair-2);
+  /* A firmer hairline outline (a key's or a field's edge). */
+  --shadow-edge: 0 0 0 1px var(--color-hair);
+  /* The ask box and the composer, at rest and while they hold focus. */
+  --shadow-ask: 0 0 0 1px var(--color-hair), 0 10px 30px -22px rgba(18, 17, 23, 0.35);
+  --shadow-ask-lit: 0 0 0 1px var(--color-hair), 0 14px 34px -22px rgba(18, 17, 23, 0.4);
+  --ease-paper: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-tap: 120ms;
+  --dur-swap: 200ms;
+  --dur-enter: 250ms;
+
+  /* A row opening into its card: it fades up 4px into place. */
+  --animate-open: open 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+  @keyframes open {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  /* ⌘K drops into place from just above. */
+  --animate-cap-in: cap-in 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+  @keyframes cap-in {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+
+  /* A layer's scrim fades in on the layer's own curve. */
+  --animate-scrim-in: scrim-in 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+  @keyframes scrim-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* A drawer slides in from the right edge. */
+  --animate-drawer-in: drawer-in 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+  @keyframes drawer-in {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+
+  /* Something just added says so with a soft ink wash that clears (cobalt means Grow). */
+  --animate-flash: flash 2.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  @keyframes flash {
+    0%,
+    45% {
+      background: var(--color-paper-3);
+    }
+    100% {
+      background: transparent;
+    }
+  }
+
+  /* A Memory line lit once washes in ink, then clears. */
+  --animate-wash: wash 2.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  @keyframes wash {
+    0%,
+    45% {
+      background: var(--color-paper-3);
+      box-shadow: inset 0 0 0 1px var(--color-hair);
+    }
+    100% {
+      background: transparent;
+      box-shadow: none;
+    }
+  }
+
+  /* A chat's name fades in where "New chat" stood (the rail) or no heading did (its page). */
+  --animate-name-in: name-in 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+  @keyframes name-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* A card closing back to its row: opacity only, faster than the open. */
+  --animate-close: close 0.15s cubic-bezier(0.2, 0.7, 0.2, 1);
+  @keyframes close {
+    to {
+      opacity: 0;
+    }
+  }
+
+  /* Setting up your Atlas: a short line crosses its track, over and over. */
+  --animate-progress-slide: progress-slide 1.8s ease-in-out infinite;
+  @keyframes progress-slide {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(286%);
+    }
+  }
+
+  /* A toast rises into view. */
+  --animate-toast-in: toast-in 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  /* The Compose key, taught once: its keycaps dim and come back, 600 ms (REDESIGN-R5 14). */
+  --animate-key-taught: key-taught 0.6s ease-in-out;
+  @keyframes key-taught {
+    50% {
+      opacity: 0.5;
+    }
+  }
+
+  /* A skeleton's bars breathe, no sweep (REDESIGN-R5 10): opacity 0.5 to 1 over 1.2 s. */
+  --animate-skeleton: skeleton 1.2s linear infinite alternate;
+  @keyframes skeleton {
+    from {
+      opacity: 0.5;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+/* shadcn/ui's theme names, on paper and ink. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --primary: var(--color-ink);
+  --primary-foreground: var(--color-paper-2);
+  --secondary: var(--color-paper-2);
+  --secondary-foreground: var(--color-ink-2);
+  --muted-foreground: var(--color-ink-3);
+  --accent: var(--color-paper-3);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-deny);
+  --border: var(--color-hair-2);
+  --input: var(--color-hair);
+  --ring: var(--color-ink);
+  color-scheme: light;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font: var(--text-body) / 1.55 var(--font-sans);
+    font-synthesis: none;
+    font-feature-settings: "ss01" 0;
+    letter-spacing: 0.002em;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    cursor: default;
+  }
+
+  b,
+  strong {
+    font-weight: 500;
+  }
+
+  /* Ink at low strength (V-R20): cobalt means Grow, so selected text is never cobalt. */
+  ::selection {
+    background: color-mix(in srgb, var(--color-ink) 14%, transparent);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  /* A key the keyboard brings into view keeps 8 px from the top or foot of the box that scrolled
+     it, so its whole ring lands inside (10.13 ruling 2): the ring reaches 4 px, and as much again is
+     air. Never sideways: a line that hides what does not fit (the start chips) would scroll and cut
+     its first key. A class that names its own scroll margin outranks it. */
+  :root[data-keyboard]
+    :where(
+      a[href],
+      button,
+      summary,
+      [tabindex],
+      input,
+      select,
+      textarea,
+      [contenteditable="true"]
+    ) {
+    scroll-margin-block: 8px;
+  }
+
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  textarea,
+  [contenteditable="true"] {
+    cursor: text;
+  }
+
+  /* Chrome is not text: a drag across a control never paints a highlight. */
+  button,
+  canvas {
+    user-select: none;
+  }
+
+  /* Asked for more contrast, every hairline becomes a mark and faint text takes the second ink
+     (old Atlas A11Y-18). */
+  @media (prefers-contrast: more) {
+    :root {
+      --color-hair: rgba(18, 17, 23, 0.45);
+      --color-hair-2: rgba(18, 17, 23, 0.45);
+      --color-ink-3: #3f3d46;
+      --color-ink-4: #66636e;
+      --color-graphite: #66636e;
+    }
+  }
+}
+
+/* A label: Plus Jakarta Sans 500 in the third ink, sentence case. No uppercase tracking; that was the
+   retired mono identity. */
+@utility label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-ink-3);
+}
+
+/* Titles and figures: Plus Jakarta Sans 500, tightened. */
+@utility font-display {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+/* Figures line up. */
+@utility figure {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Drag regions for the window's own frame. */
+@utility drag {
+  -webkit-app-region: drag;
+}
+@utility no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* A focus ring only after Tab (lib/keyboard-focus.ts), never from a click or a shortcut. Outside
+   every layer, so it outranks the buttons' and utilities' own rings. */
+:root:not([data-keyboard]) :focus-visible {
+  outline: none;
+}
+
+/* A long list's parts (`components/long-list.tsx`) are placed in boxes Legend List paints apart;
+   painting them apart would cut a row's focus ring and a sheet's outer ring at the box's edge. */
+.long-list .legend-list-content-container > div > div {
+  contain: layout style !important;
+}
+/* Its pinned heading, pushed up by the next as it arrives (`usePushedHeads`). */
+.long-list .legend-list-content-container > div > div[style*="sticky"] {
+  transform: translateY(var(--pushed, 0px));
+}
+
+/* A row a link in Atlas's answer opened at (`app/shell/reveal-row.ts`) washes in ink, then clears;
+   with less motion asked for, it holds a plain ring instead. */
+[data-ui-marked] {
+  animation: var(--animate-wash);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-ui-marked] {
+    animation: none;
+    box-shadow: inset 0 0 0 1px var(--color-hair);
+  }
+}
+
+/* Atlas at work: each of the Status line's three dots lifts and brightens in turn (StatusLine.tsx). */
+@keyframes working-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+/* R100: a Connectors tile as the keyboard's place wears the one outline every row wears, 2 px ink
+   at 2 px. */
+:root[data-keyboard] [data-app-tile]:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  [data-app-tile]:focus-visible {
+    outline: 2px solid CanvasText;
+  }
+}
+
+/* R122 (W15): two focus marks, by kind. A text field with focus is raised (`--shadow-raise`) and
+   shows its caret, and never wears an outline: its box (`.field-raise`, the field's own frame)
+   takes the raise, the field itself none. A key, a row or a tile wears the 2 px ink outline.
+   Outside every layer, so it outranks a frame's own shadow utilities. Under more contrast or
+   forced colours, where a shadow may not show, a focused field takes a real edge (cross-check
+   change 2), as `.raise` does. */
+.field-raise:focus-within {
+  box-shadow: var(--shadow-raise);
+  outline: none;
+}
+.field-raise :is(input, textarea, [contenteditable="true"]):focus-visible {
+  outline: none;
+}
+@media (prefers-contrast: more) {
+  .field-raise:focus-within {
+    outline: 2px solid var(--color-ink);
+    outline-offset: -2px;
+  }
+}
+@media (forced-colors: active) {
+  .field-raise:focus-within {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+}

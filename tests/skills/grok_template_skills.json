@@ -1,0 +1,3313 @@
+{
+ "about": "Every skill of the 88 captured marketplace templates in scope (.scratch/template-skills/spec.md; the Engineering Lead, SWE, QA and Nightly Audit Engineer templates since coding-agents ticket 15, with two routines taken as skills: the Nightly Audit Engineer's and QA bot's post-merge one) and its decided outcome: imported under `name` (by `ticket`), merged into another skill (`note` says which), waiting for a capability, or left out. test_imported_skills.py holds the bundled skills to it for the tickets that have landed.",
+ "skills": [
+  {
+   "template": "account-book",
+   "skill": "Account signals refresh",
+   "outcome": "import",
+   "name": "account-signals-refresh",
+   "category": "Sales",
+   "ticket": 6
+  },
+  {
+   "template": "account-book",
+   "skill": "Build the account list",
+   "outcome": "import",
+   "name": "build-the-account-list",
+   "category": "Sales",
+   "ticket": 6
+  },
+  {
+   "template": "account-book",
+   "skill": "Incumbent and competitor check",
+   "outcome": "import",
+   "name": "incumbent-and-competitor-check",
+   "category": "Sales",
+   "ticket": 6
+  },
+  {
+   "template": "account-book",
+   "skill": "Stakeholder map",
+   "outcome": "import",
+   "name": "stakeholder-map",
+   "category": "Sales",
+   "ticket": 6
+  },
+  {
+   "template": "ai-search-visibility",
+   "skill": "Build the prompt list",
+   "outcome": "import",
+   "name": "build-the-prompt-list",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "ai-search-visibility",
+   "skill": "Capture a pasted answer",
+   "outcome": "import",
+   "name": "capture-a-pasted-answer",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "ai-search-visibility",
+   "skill": "Citation source audit",
+   "outcome": "import",
+   "name": "citation-source-audit",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "ai-search-visibility",
+   "skill": "Draft the fix",
+   "outcome": "import",
+   "name": "draft-the-fix",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "ai-search-visibility",
+   "skill": "Run a visibility check",
+   "outcome": "import",
+   "name": "run-a-visibility-check",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "ai-search-visibility",
+   "skill": "Share of answer comparison",
+   "outcome": "import",
+   "name": "share-of-answer-comparison",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "ai-search-visibility",
+   "skill": "Weekly visibility brief",
+   "outcome": "import",
+   "name": "weekly-visibility-brief",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "apple-search-ads-review",
+   "skill": "Spend review",
+   "outcome": "import",
+   "name": "spend-review",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "apple-search-ads-review",
+   "skill": "Search terms and negatives",
+   "outcome": "import",
+   "name": "search-terms-and-negatives",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "apple-search-ads-review",
+   "skill": "Bids and budgets",
+   "outcome": "import",
+   "name": "bids-and-budgets",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "apple-search-ads-review",
+   "skill": "Set spend targets",
+   "outcome": "import",
+   "name": "set-spend-targets",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "apple-search-ads-review",
+   "skill": "Change sheet",
+   "outcome": "import",
+   "name": "change-sheet",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "apple-search-ads-review",
+   "skill": "Weekly ad review",
+   "outcome": "import",
+   "name": "weekly-ad-review",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "best-video-editor",
+   "skill": "Footage intake",
+   "outcome": "import",
+   "name": "footage-intake",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "best-video-editor",
+   "skill": "Cut from your notes",
+   "outcome": "import",
+   "name": "cut-from-your-notes",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "best-video-editor",
+   "skill": "Captions and transcript",
+   "outcome": "import",
+   "name": "captions-and-transcript",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "best-video-editor",
+   "skill": "Short clips from a long video",
+   "outcome": "import",
+   "name": "short-clips-from-a-long-video",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "best-video-editor",
+   "skill": "Platform versions and delivery check",
+   "outcome": "import",
+   "name": "platform-versions-and-delivery-check",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "call-follow-ups",
+   "skill": "recap-email",
+   "outcome": "merge",
+   "note": "First imported on its own as recap-email; folded into meeting-write-up by the developer's decision (2026-11-04, .scratch/verification-2026-11-03/phase-d/decisions.md).",
+   "ticket": 5,
+   "into": "meeting-write-up"
+  },
+  {
+   "template": "call-follow-ups",
+   "skill": "next-steps-note",
+   "outcome": "import",
+   "name": "next-steps-note",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "call-follow-ups",
+   "skill": "crm-update-proposal",
+   "outcome": "import",
+   "name": "crm-update-proposal",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "call-follow-ups",
+   "skill": "promise-tracker",
+   "outcome": "merge",
+   "note": "First imported on its own as promise-tracker; folded into meeting-write-up by the developer's decision (2026-11-04, .scratch/verification-2026-11-03/phase-d/decisions.md).",
+   "ticket": 5,
+   "into": "meeting-write-up"
+  },
+  {
+   "template": "clip-bot",
+   "skill": "Transcribe a recording",
+   "outcome": "import",
+   "name": "transcribe-a-recording",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "clip-bot",
+   "skill": "Find the clippable moments",
+   "outcome": "import",
+   "name": "find-the-clippable-moments",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "clip-bot",
+   "skill": "Cut a clip",
+   "outcome": "import",
+   "name": "cut-a-clip",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "clip-bot",
+   "skill": "Clip pack from one recording",
+   "outcome": "import",
+   "name": "clip-pack-from-one-recording",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "clip-bot",
+   "skill": "Clip captions and post copy",
+   "outcome": "import",
+   "name": "clip-captions-and-post-copy",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "competitor-watching",
+   "skill": "Build the watch list",
+   "outcome": "import",
+   "name": "build-the-watch-list",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "competitor-watching",
+   "skill": "Competitor page diff",
+   "outcome": "merge",
+   "note": "First imported on its own as competitor-page-diff; folded into competitor-site-snapshot by the developer's decision (2026-11-04, .scratch/verification-2026-11-03/phase-d/decisions.md).",
+   "ticket": 10,
+   "into": "competitor-site-snapshot"
+  },
+  {
+   "template": "competitor-watching",
+   "skill": "Pricing and packaging comparison",
+   "outcome": "import",
+   "name": "pricing-and-packaging-comparison",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "competitor-watching",
+   "skill": "Weekly competitor brief",
+   "outcome": "import",
+   "name": "weekly-competitor-brief",
+   "category": "Product",
+   "ticket": 2,
+   "replaces": "competitive-research"
+  },
+  {
+   "template": "critiquito",
+   "skill": "Screen critique",
+   "outcome": "import",
+   "name": "screen-critique",
+   "category": "Design",
+   "ticket": 10
+  },
+  {
+   "template": "critiquito",
+   "skill": "Compare versions",
+   "outcome": "import",
+   "name": "compare-versions",
+   "category": "Design",
+   "ticket": 10
+  },
+  {
+   "template": "critiquito",
+   "skill": "Flow critique",
+   "outcome": "import",
+   "name": "flow-critique",
+   "category": "Design",
+   "ticket": 10
+  },
+  {
+   "template": "critiquito",
+   "skill": "Accessibility pass",
+   "outcome": "import",
+   "name": "accessibility-pass",
+   "category": "Design",
+   "ticket": 10
+  },
+  {
+   "template": "critiquito",
+   "skill": "UI copy pass",
+   "outcome": "import",
+   "name": "ui-copy-pass",
+   "category": "Design",
+   "ticket": 10
+  },
+  {
+   "template": "critiquito",
+   "skill": "Hand off the fixes",
+   "outcome": "import",
+   "name": "hand-off-the-fixes",
+   "category": "Design",
+   "ticket": 10
+  },
+  {
+   "template": "customer-stories",
+   "skill": "Add sources to the proof bank",
+   "outcome": "import",
+   "name": "add-sources-to-the-proof-bank",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "customer-stories",
+   "skill": "Build a deal proof one-pager",
+   "outcome": "import",
+   "name": "build-a-deal-proof-one-pager",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "customer-stories",
+   "skill": "Check a draft against the bank",
+   "outcome": "import",
+   "name": "check-a-draft-against-the-bank",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "customer-stories",
+   "skill": "Get the customer's approval",
+   "outcome": "import",
+   "name": "get-the-customer-s-approval",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "customer-stories",
+   "skill": "Lay out the case study",
+   "outcome": "import",
+   "name": "lay-out-the-case-study",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "customer-stories",
+   "skill": "Mine a batch of calls",
+   "outcome": "import",
+   "name": "mine-a-batch-of-calls",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "customer-stories",
+   "skill": "Pull proof for a claim",
+   "outcome": "import",
+   "name": "pull-proof-for-a-claim",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "customer-stories",
+   "skill": "Run the case study pipeline",
+   "outcome": "import",
+   "name": "run-the-case-study-pipeline",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "customer-stories",
+   "skill": "Testimonials and pull quotes",
+   "outcome": "import",
+   "name": "testimonials-and-pull-quotes",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "customer-stories",
+   "skill": "Write a case study",
+   "outcome": "import",
+   "name": "write-a-case-study",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "deal-qualification",
+   "skill": "crm-writeback",
+   "outcome": "import",
+   "name": "crm-writeback",
+   "category": "Sales",
+   "ticket": 1
+  },
+  {
+   "template": "deal-qualification",
+   "skill": "qualification-frameworks",
+   "outcome": "import",
+   "name": "qualification-frameworks",
+   "category": "Sales",
+   "ticket": 1
+  },
+  {
+   "template": "deal-qualification",
+   "skill": "stage-gate-audit",
+   "outcome": "import",
+   "name": "stage-gate-audit",
+   "category": "Sales",
+   "ticket": 1
+  },
+  {
+   "template": "distro-bot",
+   "skill": "market-scan",
+   "outcome": "import",
+   "name": "market-scan",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "ebr-value-deck-builder",
+   "skill": "ebr-deck",
+   "outcome": "import",
+   "name": "ebr-deck",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "ebr-value-deck-builder",
+   "skill": "three-whys",
+   "outcome": "import",
+   "name": "three-whys",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "ebr-value-deck-builder",
+   "skill": "brand-kit",
+   "outcome": "import",
+   "name": "deck-brand-kit",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "echo",
+   "skill": "Build the recap deck",
+   "outcome": "import",
+   "name": "build-the-recap-deck",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "echo",
+   "skill": "Read the slide template",
+   "outcome": "import",
+   "name": "read-the-slide-template",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "echo",
+   "skill": "Update one slide",
+   "outcome": "import",
+   "name": "update-one-slide",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "echo",
+   "skill": "Next steps to tickets",
+   "outcome": "import",
+   "name": "next-steps-to-tickets",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "echo",
+   "skill": "Themes across meetings",
+   "outcome": "import",
+   "name": "themes-across-meetings",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "event-producer",
+   "skill": "Build the event brief",
+   "outcome": "import",
+   "name": "build-the-event-brief",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "event-producer",
+   "skill": "Run of show",
+   "outcome": "import",
+   "name": "run-of-show",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "event-producer",
+   "skill": "Vendor and venue tracker",
+   "outcome": "import",
+   "name": "vendor-and-venue-tracker",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "event-producer",
+   "skill": "Guest list and invites",
+   "outcome": "import",
+   "name": "guest-list-and-invites",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "event-producer",
+   "skill": "Guest travel and hotels",
+   "outcome": "import",
+   "name": "guest-travel-and-hotels",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "event-producer",
+   "skill": "Day-of checklist",
+   "outcome": "import",
+   "name": "day-of-checklist",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "event-producer",
+   "skill": "Post-event recap",
+   "outcome": "import",
+   "name": "post-event-recap",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "event-request-desk",
+   "skill": "Draft the reply",
+   "outcome": "import",
+   "name": "draft-the-reply",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "event-request-desk",
+   "skill": "Event spend and yes rate",
+   "outcome": "import",
+   "name": "event-spend-and-yes-rate",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "event-request-desk",
+   "skill": "Log a new event request",
+   "outcome": "import",
+   "name": "log-a-new-event-request",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "event-request-desk",
+   "skill": "Queue review",
+   "outcome": "import",
+   "name": "queue-review",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "event-request-desk",
+   "skill": "Score an event request",
+   "outcome": "import",
+   "name": "score-an-event-request",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "event-request-desk",
+   "skill": "Track what you owe after a yes",
+   "outcome": "import",
+   "name": "track-what-you-owe-after-a-yes",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "event-request-desk",
+   "skill": "Tune the decision rubric",
+   "outcome": "import",
+   "name": "tune-the-decision-rubric",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "figma-bro",
+   "skill": "Build a screen from a brief",
+   "outcome": "import",
+   "name": "build-a-screen-from-a-brief",
+   "category": "Design",
+   "ticket": 10
+  },
+  {
+   "template": "figma-bro",
+   "skill": "Component library audit",
+   "outcome": "import",
+   "name": "component-library-audit",
+   "category": "Design",
+   "ticket": 10
+  },
+  {
+   "template": "figma-bro",
+   "skill": "Design token audit",
+   "outcome": "import",
+   "name": "design-token-audit",
+   "category": "Design",
+   "ticket": 10
+  },
+  {
+   "template": "figma-bro",
+   "skill": "Frame to build spec",
+   "outcome": "import",
+   "name": "frame-to-build-spec",
+   "category": "Design",
+   "ticket": 10
+  },
+  {
+   "template": "flora",
+   "skill": "Houseplant care card",
+   "outcome": "import",
+   "name": "houseplant-care-card",
+   "category": "Personal",
+   "ticket": 11
+  },
+  {
+   "template": "flora",
+   "skill": "Private houseplant journal",
+   "outcome": "import",
+   "name": "private-houseplant-journal",
+   "category": "Personal",
+   "ticket": 11
+  },
+  {
+   "template": "flora",
+   "skill": "Houseplant weekly collection news",
+   "outcome": "import",
+   "name": "houseplant-weekly-collection-news",
+   "category": "Personal",
+   "ticket": 11
+  },
+  {
+   "template": "follow-through-agent",
+   "skill": "humanizer",
+   "outcome": "import",
+   "name": "humanizer",
+   "category": "Sales",
+   "ticket": 6
+  },
+  {
+   "template": "follow-through-agent",
+   "skill": "open-loop-audit",
+   "outcome": "import",
+   "name": "open-loop-audit",
+   "category": "Sales",
+   "ticket": 6
+  },
+  {
+   "template": "fuse",
+   "skill": "Answer a spend question",
+   "outcome": "import",
+   "name": "answer-a-spend-question",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "fuse",
+   "skill": "Check budget pace",
+   "outcome": "import",
+   "name": "check-budget-pace",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "fuse",
+   "skill": "Diagnose what broke",
+   "outcome": "import",
+   "name": "diagnose-what-broke",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "fuse",
+   "skill": "Pull numbers from a connected source",
+   "outcome": "import",
+   "name": "pull-numbers-from-a-connected-source",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "fuse",
+   "skill": "Read an ad platform export",
+   "outcome": "import",
+   "name": "read-an-ad-platform-export",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "fuse",
+   "skill": "Run the spend and performance check",
+   "outcome": "import",
+   "name": "run-the-spend-and-performance-check",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "fuse",
+   "skill": "Set accounts and thresholds",
+   "outcome": "import",
+   "name": "set-accounts-and-thresholds",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "fuse",
+   "skill": "Write the fix list",
+   "outcome": "import",
+   "name": "write-the-fix-list",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "haggle-bot",
+   "skill": "Google Sheets final check",
+   "outcome": "import",
+   "name": "google-sheets-final-check",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "haggle-bot",
+   "skill": "build-spend-inventory",
+   "outcome": "import",
+   "name": "build-spend-inventory",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "haggle-bot",
+   "skill": "draft-vendor-counter",
+   "outcome": "import",
+   "name": "draft-vendor-counter",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "haggle-bot",
+   "skill": "research-alternatives",
+   "outcome": "import",
+   "name": "research-alternatives",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "haggle-bot",
+   "skill": "score-savings-opportunity",
+   "outcome": "import",
+   "name": "score-savings-opportunity",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "hiring-activity-monitor",
+   "skill": "hiring-signals",
+   "outcome": "import",
+   "name": "hiring-signals",
+   "category": "Sales",
+   "ticket": 6
+  },
+  {
+   "template": "human-copywriter",
+   "skill": "Anti-slop pass",
+   "outcome": "merge",
+   "note": "First imported on its own as anti-slop-pass; folded into humanizer by the developer's decision (2026-11-04, .scratch/verification-2026-11-03/phase-d/decisions.md).",
+   "ticket": 7,
+   "into": "humanizer"
+  },
+  {
+   "template": "human-copywriter",
+   "skill": "Build the voice profile",
+   "outcome": "import",
+   "name": "build-the-voice-profile",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "human-copywriter",
+   "skill": "Draft for a channel",
+   "outcome": "import",
+   "name": "draft-for-a-channel",
+   "category": "Marketing",
+   "ticket": 2,
+   "replaces": "copywriting"
+  },
+  {
+   "template": "human-copywriter",
+   "skill": "Edit a draft",
+   "outcome": "import",
+   "name": "edit-a-draft",
+   "category": "Marketing",
+   "ticket": 2,
+   "replaces": "copy-editing"
+  },
+  {
+   "template": "human-copywriter",
+   "skill": "Rewrite a draft",
+   "outcome": "import",
+   "name": "rewrite-a-draft",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "human-copywriter",
+   "skill": "Learn from what shipped",
+   "outcome": "import",
+   "name": "learn-from-what-shipped",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "image-gen-bot",
+   "skill": "Export sizes, captions, and alt text",
+   "outcome": "import",
+   "name": "export-sizes-captions-and-alt-text",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "image-gen-bot",
+   "skill": "Look and size sheet",
+   "outcome": "import",
+   "name": "look-and-size-sheet",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "image-gen-bot",
+   "skill": "Pull a short clip",
+   "outcome": "import",
+   "name": "pull-a-short-clip",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "image-gen-bot",
+   "skill": "Pull a still from footage",
+   "outcome": "import",
+   "name": "pull-a-still-from-footage",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "image-gen-bot",
+   "skill": "Screenshot cleanup for docs",
+   "outcome": "import",
+   "name": "screenshot-cleanup-for-docs",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "leadsworth",
+   "skill": "Build the lead ledger",
+   "outcome": "import",
+   "name": "build-the-lead-ledger",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "leadsworth",
+   "skill": "Merge duplicate leads",
+   "outcome": "import",
+   "name": "merge-duplicate-leads",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "leadsworth",
+   "skill": "Score and qualify leads",
+   "outcome": "import",
+   "name": "lead-qualification",
+   "category": "Marketing",
+   "ticket": 2,
+   "replaces": "lead-qualification"
+  },
+  {
+   "template": "leadsworth",
+   "skill": "Route leads and draft the first reply",
+   "outcome": "import",
+   "name": "route-leads-and-draft-the-first-reply",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "leadsworth",
+   "skill": "Pipeline health report",
+   "outcome": "import",
+   "name": "pipeline-health-report",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "market-researcher",
+   "skill": "ad-and-creative-analysis",
+   "outcome": "import",
+   "name": "ad-and-creative-analysis",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "market-researcher",
+   "skill": "landing-page-and-offer-watch",
+   "outcome": "import",
+   "name": "landing-page-and-offer-watch",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "market-researcher",
+   "skill": "search-overlap",
+   "outcome": "import",
+   "name": "search-overlap",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "market-researcher",
+   "skill": "messaging-matrix",
+   "outcome": "import",
+   "name": "messaging-matrix",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "market-researcher",
+   "skill": "content-and-social-cadence",
+   "outcome": "import",
+   "name": "content-and-social-cadence",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "market-researcher",
+   "skill": "weekly-brief",
+   "outcome": "import",
+   "name": "weekly-market-brief",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "market-researcher",
+   "skill": "strategy-read",
+   "outcome": "import",
+   "name": "marketing-strategy-read",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "market-researcher",
+   "skill": "capture-and-report",
+   "outcome": "import",
+   "name": "market-capture-and-report",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "marketing-analyst",
+   "skill": "connect-accounts",
+   "outcome": "import",
+   "name": "read-dashboards-without-a-connector",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "marketing-analyst",
+   "skill": "ingest-exports",
+   "outcome": "import",
+   "name": "ingest-marketing-exports",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "marketing-analyst",
+   "skill": "weekly-report",
+   "outcome": "import",
+   "name": "weekly-marketing-report",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "marketing-analyst",
+   "skill": "monthly-report",
+   "outcome": "import",
+   "name": "monthly-marketing-report",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "marketing-analyst",
+   "skill": "answer-a-reporting-ask",
+   "outcome": "import",
+   "name": "answer-a-reporting-ask",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "marketing-analyst",
+   "skill": "spend-watch",
+   "outcome": "import",
+   "name": "ad-spend-watch",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "marketing-analyst",
+   "skill": "html-report",
+   "outcome": "import",
+   "name": "html-report",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "marketing-analyst",
+   "skill": "evidence-media",
+   "outcome": "import",
+   "name": "evidence-media",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "marketing-project-manager",
+   "skill": "plan",
+   "outcome": "import",
+   "name": "launch-plan",
+   "category": "Marketing",
+   "ticket": 2,
+   "replaces": "launch-planning"
+  },
+  {
+   "template": "marketing-project-manager",
+   "skill": "check-in",
+   "outcome": "import",
+   "name": "launch-check-in",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "marketing-project-manager",
+   "skill": "delegate",
+   "outcome": "import",
+   "name": "delegate-a-marketing-task",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "marketing-project-manager",
+   "skill": "gates",
+   "outcome": "import",
+   "name": "launch-gates",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "marketing-project-manager",
+   "skill": "retro",
+   "outcome": "import",
+   "name": "launch-retro",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "mr-toms",
+   "skill": "Build the hiring tracker",
+   "outcome": "import",
+   "name": "build-the-hiring-tracker",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "mr-toms",
+   "skill": "Schedule an interview loop",
+   "outcome": "import",
+   "name": "schedule-an-interview-loop",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "mr-toms",
+   "skill": "Interviewer prep packet",
+   "outcome": "import",
+   "name": "interviewer-prep-packet",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "mr-toms",
+   "skill": "Stalled loop follow-ups",
+   "outcome": "import",
+   "name": "stalled-loop-follow-ups",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "mr-toms",
+   "skill": "Candidate message drafts",
+   "outcome": "import",
+   "name": "candidate-message-drafts",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "mr-toms",
+   "skill": "Run the debrief",
+   "outcome": "import",
+   "name": "run-the-debrief",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "mr-toms",
+   "skill": "Interviewer coaching",
+   "outcome": "import",
+   "name": "interviewer-coaching",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "office-ops-desk",
+   "skill": "Build the office ops ledger",
+   "outcome": "import",
+   "name": "office-ops-ledger",
+   "category": "Operations",
+   "ticket": 2,
+   "replaces": "operations"
+  },
+  {
+   "template": "office-ops-desk",
+   "skill": "Late shipment follow-up",
+   "outcome": "import",
+   "name": "late-shipment-follow-up",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "office-ops-desk",
+   "skill": "New hire setup",
+   "outcome": "import",
+   "name": "new-hire-setup",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "office-ops-desk",
+   "skill": "Sync to Notion, Linear, and Slack",
+   "outcome": "import",
+   "name": "sync-to-notion-linear-and-slack",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "office-ops-desk",
+   "skill": "Team celebrations list",
+   "outcome": "import",
+   "name": "team-celebrations-list",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "office-ops-desk",
+   "skill": "Weekly facilities digest",
+   "outcome": "import",
+   "name": "weekly-facilities-digest",
+   "category": "Operations",
+   "ticket": 11
+  },
+  {
+   "template": "performance-marketer",
+   "skill": "review-sheet",
+   "outcome": "import",
+   "name": "ad-review-sheet",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "performance-marketer",
+   "skill": "messaging-test-design",
+   "outcome": "import",
+   "name": "messaging-test-design",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "performance-marketer",
+   "skill": "build-shells",
+   "outcome": "import",
+   "name": "build-campaign-shells",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "performance-marketer",
+   "skill": "launch-gate",
+   "outcome": "import",
+   "name": "ad-launch-gate",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "performance-marketer",
+   "skill": "traffic-watch",
+   "outcome": "import",
+   "name": "post-launch-traffic-watch",
+   "category": "Marketing",
+   "ticket": 8
+  },
+  {
+   "template": "pitch-deck-coach",
+   "skill": "Pitch Deck Coach",
+   "outcome": "import",
+   "name": "pitch-deck-coach",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "pitch-deck-coach",
+   "skill": "pdc-methodology",
+   "outcome": "import",
+   "name": "pitch-deck-coach-methodology",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "pitch-deck-coach",
+   "skill": "pdc-modes",
+   "outcome": "import",
+   "name": "pitch-deck-coach-modes",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "pitch-deck-coach",
+   "skill": "pdc-workspace",
+   "outcome": "import",
+   "name": "pitch-deck-coach-workspace",
+   "category": "Sales",
+   "ticket": 5
+  },
+  {
+   "template": "pm-bot",
+   "skill": "ADHD-friendly agent responses",
+   "outcome": "import",
+   "name": "adhd-friendly-responses",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "product-idea-stress-test",
+   "skill": "pist-evidence-investigator",
+   "outcome": "import",
+   "name": "product-idea-evidence-investigator",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "product-idea-stress-test",
+   "skill": "pist-experiment-designer",
+   "outcome": "import",
+   "name": "product-idea-experiment-designer",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "product-marketer",
+   "skill": "learn-the-product",
+   "outcome": "import",
+   "name": "learn-the-product",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "product-marketer",
+   "skill": "principles",
+   "outcome": "import",
+   "name": "product-marketing-principles",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "product-marketer",
+   "skill": "draft-copy",
+   "outcome": "import",
+   "name": "draft-copy",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "product-marketer",
+   "skill": "copy-review",
+   "outcome": "import",
+   "name": "copy-review",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "product-marketer",
+   "skill": "sharpen-positioning",
+   "outcome": "import",
+   "name": "sharpen-positioning",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "product-marketer",
+   "skill": "brief-out",
+   "outcome": "import",
+   "name": "marketing-brief-out",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "product-marketer",
+   "skill": "learn-from-shipped",
+   "outcome": "import",
+   "name": "copy-learn-from-shipped",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "sales-call-coach",
+   "skill": "Call scorecard",
+   "outcome": "import",
+   "name": "call-scorecard",
+   "category": "Sales",
+   "ticket": 1
+  },
+  {
+   "template": "sales-call-coach",
+   "skill": "Coaching trends",
+   "outcome": "import",
+   "name": "coaching-trends",
+   "category": "Sales",
+   "ticket": 1
+  },
+  {
+   "template": "sales-call-coach",
+   "skill": "Discovery question bank",
+   "outcome": "import",
+   "name": "discovery-question-bank",
+   "category": "Sales",
+   "ticket": 1
+  },
+  {
+   "template": "sales-call-coach",
+   "skill": "Filler and pacing check",
+   "outcome": "import",
+   "name": "filler-and-pacing-check",
+   "category": "Sales",
+   "ticket": 1
+  },
+  {
+   "template": "sales-call-coach",
+   "skill": "Next step repair",
+   "outcome": "import",
+   "name": "next-step-repair",
+   "category": "Sales",
+   "ticket": 1
+  },
+  {
+   "template": "sales-call-coach",
+   "skill": "Objection replay",
+   "outcome": "import",
+   "name": "objection-replay",
+   "category": "Sales",
+   "ticket": 1
+  },
+  {
+   "template": "sales-call-coach",
+   "skill": "Pre-call plan",
+   "outcome": "import",
+   "name": "pre-call-plan",
+   "category": "Sales",
+   "ticket": 1
+  },
+  {
+   "template": "sell-bot",
+   "skill": "watch-on-x",
+   "outcome": "import",
+   "name": "watch-on-x",
+   "category": "Sales",
+   "ticket": 6
+  },
+  {
+   "template": "seo-aeo-desk",
+   "skill": "Answer engine question map",
+   "outcome": "import",
+   "name": "answer-engine-question-map",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "seo-aeo-desk",
+   "skill": "Extra recurring checks",
+   "outcome": "import",
+   "name": "extra-recurring-checks",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "seo-aeo-desk",
+   "skill": "Keyword and question research",
+   "outcome": "import",
+   "name": "keyword-and-question-research",
+   "category": "Marketing",
+   "ticket": 2,
+   "replaces": "content-strategy"
+  },
+  {
+   "template": "seo-aeo-desk",
+   "skill": "Page audit and refresh plan",
+   "outcome": "import",
+   "name": "page-audit-and-refresh-plan",
+   "category": "Marketing",
+   "ticket": 2,
+   "replaces": "seo"
+  },
+  {
+   "template": "seo-aeo-desk",
+   "skill": "Weekly search report",
+   "outcome": "import",
+   "name": "weekly-search-report",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "seo-aeo-desk",
+   "skill": "Writer content brief",
+   "outcome": "import",
+   "name": "writer-content-brief",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "sherlock",
+   "skill": "Read the role",
+   "outcome": "import",
+   "name": "read-the-role",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "sherlock",
+   "skill": "Source a batch",
+   "outcome": "import",
+   "name": "source-a-batch",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "sherlock",
+   "skill": "Lookalike search",
+   "outcome": "import",
+   "name": "lookalike-search",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "sherlock",
+   "skill": "Dedupe against your pipeline",
+   "outcome": "import",
+   "name": "dedupe-against-your-pipeline",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "sherlock",
+   "skill": "Draft outreach",
+   "outcome": "import",
+   "name": "draft-outreach",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "sherlock",
+   "skill": "Shortlist review",
+   "outcome": "import",
+   "name": "shortlist-review",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "sherlock",
+   "skill": "Role market read",
+   "outcome": "import",
+   "name": "role-market-read",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "sherlock",
+   "skill": "Share the shortlist",
+   "outcome": "import",
+   "name": "share-the-shortlist",
+   "category": "Recruiting & People",
+   "ticket": 11
+  },
+  {
+   "template": "signal-prospector",
+   "skill": "signal-scan",
+   "outcome": "import",
+   "name": "signal-scan",
+   "category": "Sales",
+   "ticket": 6
+  },
+  {
+   "template": "signal-prospector",
+   "skill": "account-tiering",
+   "outcome": "import",
+   "name": "account-tiering",
+   "category": "Sales",
+   "ticket": 6
+  },
+  {
+   "template": "signal-prospector",
+   "skill": "contact-ranking",
+   "outcome": "import",
+   "name": "contact-ranking",
+   "category": "Sales",
+   "ticket": 6
+  },
+  {
+   "template": "signal-prospector",
+   "skill": "first-touch-drafts",
+   "outcome": "merge",
+   "note": "First imported on its own as first-touch-drafts; folded into cold-outreach by the developer's decision (2026-11-04, .scratch/verification-2026-11-03/phase-d/decisions.md).",
+   "ticket": 6,
+   "into": "cold-outreach"
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "profile-us",
+   "outcome": "import",
+   "name": "competitive-profile-us",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "snapshot-site",
+   "outcome": "import",
+   "name": "competitor-site-snapshot",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "watch-x",
+   "outcome": "import",
+   "name": "competitor-x-watch",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "read-the-mail",
+   "outcome": "import",
+   "name": "competitor-mail-read",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "subscribe",
+   "outcome": "import",
+   "name": "competitor-newsletter-signup",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "walk-the-product",
+   "outcome": "import",
+   "name": "competitor-product-walk",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "teardown",
+   "outcome": "import",
+   "name": "competitor-teardown",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "pulse",
+   "outcome": "import",
+   "name": "competitor-pulse",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "battlecard",
+   "outcome": "import",
+   "name": "competitor-battlecard",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "feature-matrix",
+   "outcome": "import",
+   "name": "competitor-feature-matrix",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "competitor-churn",
+   "outcome": "import",
+   "name": "competitor-churn",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "startup-qa-bot",
+   "skill": "product-walk",
+   "outcome": "import",
+   "name": "product-walk",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "startup-qa-bot",
+   "skill": "product-rundown",
+   "outcome": "import",
+   "name": "product-rundown",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "startup-qa-bot",
+   "skill": "test-account",
+   "outcome": "import",
+   "name": "qa-test-account",
+   "category": "Product",
+   "ticket": 10
+  },
+  {
+   "template": "video-editor",
+   "skill": "edit-plan",
+   "outcome": "import",
+   "name": "video-edit-plan",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "video-editor",
+   "skill": "cut-and-render",
+   "outcome": "import",
+   "name": "video-cut-and-render",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "video-editor",
+   "skill": "delivery-check",
+   "outcome": "import",
+   "name": "video-delivery-check",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "video-editor",
+   "skill": "video-tools",
+   "outcome": "import",
+   "name": "video-tools",
+   "category": "Marketing",
+   "ticket": 9
+  },
+  {
+   "template": "warm-intro-finder",
+   "skill": "connections-and-intros",
+   "outcome": "import",
+   "name": "connections-and-intros",
+   "category": "Sales",
+   "ticket": 6
+  },
+  {
+   "template": "website-ops",
+   "skill": "site-audit",
+   "outcome": "import",
+   "name": "site-audit",
+   "category": "Marketing",
+   "ticket": 2,
+   "replaces": "conversion-optimization"
+  },
+  {
+   "template": "website-ops",
+   "skill": "ship-a-change",
+   "outcome": "import",
+   "name": "ship-a-site-change",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "website-ops",
+   "skill": "landing-page-from-brief",
+   "outcome": "import",
+   "name": "landing-page-from-brief",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "website-ops",
+   "skill": "content-update",
+   "outcome": "import",
+   "name": "site-content-update",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "writing-bot",
+   "skill": "Writing revision",
+   "outcome": "import",
+   "name": "writing-revision",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "x-brief",
+   "skill": "Build the X watch list",
+   "outcome": "import",
+   "name": "build-the-x-watch-list",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "x-brief",
+   "skill": "Daily X brief",
+   "outcome": "import",
+   "name": "daily-x-brief",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "x-brief",
+   "skill": "Read a thread or post",
+   "outcome": "import",
+   "name": "read-a-thread-or-post",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "x-brief",
+   "skill": "Weekly X recap",
+   "outcome": "import",
+   "name": "weekly-x-recap",
+   "category": "Marketing",
+   "ticket": 7
+  },
+  {
+   "template": "account-book",
+   "skill": "Account brief before a call",
+   "outcome": "merge",
+   "note": "Fold its output shape, 90-day 'what changed' and three questions into meeting-brief (company-level prep); a third pre-call skill would compete in skill search.",
+   "ticket": 4,
+   "into": "meeting-brief"
+  },
+  {
+   "template": "account-book",
+   "skill": "Account plan",
+   "outcome": "merge",
+   "note": "Replace account-management's step 5 with this seven-part plan shape; keep Atlas's execution and customization section.",
+   "ticket": 4,
+   "into": "account-management"
+  },
+  {
+   "template": "account-book",
+   "skill": "Account usage and health",
+   "outcome": "merge",
+   "note": "Fold into account-management as its health section; works today from pasted/CSV numbers.",
+   "ticket": 4,
+   "into": "account-management"
+  },
+  {
+   "template": "account-book",
+   "skill": "Open threads and next steps",
+   "outcome": "merge",
+   "note": "Add the thread-status ledger and close-on-new-notes step to meeting-write-up.",
+   "ticket": 4,
+   "into": "meeting-write-up"
+  },
+  {
+   "template": "account-book",
+   "skill": "Outreach and follow-up drafts",
+   "outcome": "merge",
+   "note": "Fold the three message shapes into warm-outreach. Near-duplicate of pg 'Draft a first touch' / 'Draft a follow-up'.",
+   "ticket": 3,
+   "into": "warm-outreach"
+  },
+  {
+   "template": "account-book",
+   "skill": "Week ahead call prep",
+   "outcome": "merge",
+   "note": "Add a week-window mode to meeting-brief instead of a separate skill.",
+   "ticket": 4,
+   "into": "meeting-brief"
+  },
+  {
+   "template": "account-research",
+   "skill": "account-research",
+   "outcome": "merge",
+   "note": "Fold its output format, lanes, edge cases (conglomerate, thin private co.) and SoT change-plan gate into Atlas's account-research; drop pinned-agent/folder vocabulary.",
+   "ticket": 3,
+   "into": "account-research"
+  },
+  {
+   "template": "account-research",
+   "skill": "account-sot-sync",
+   "outcome": "merge",
+   "note": "Merge its apply gate (destination, row, old/new, sources), conflict and schema-drift rules into crm-work as a non-CRM system-of-record section.",
+   "ticket": 3,
+   "into": "crm-work"
+  },
+  {
+   "template": "account-research",
+   "skill": "agent-orchestration",
+   "outcome": "merge",
+   "note": "Only the lane brief fields, lane receipt table and synthesis rules (Nothing found is valid; failed lane makes result Partial) are worth folding into wide-research. Identical copies in follow-through-agent, hiring-activity-monitor, pipeline-health-and-forecast, prospector, warm-intro-finder.",
+   "ticket": 4,
+   "into": "wide-research"
+  },
+  {
+   "template": "alfred",
+   "skill": "Workflow & Automation Decision",
+   "outcome": "merge",
+   "note": "Fold the routine-eligibility checklist (manual run worked, stable trigger, reliable sources, defined missing/stale/duplicate/approval behaviour, safe test) into writing-routines; drop Bot vocabulary.",
+   "ticket": 4,
+   "into": "writing-routines"
+  },
+  {
+   "template": "alfred",
+   "skill": "Pilot, Test & Activate",
+   "outcome": "merge",
+   "note": "writing-routines (test once on safe input before switching on)",
+   "ticket": 4,
+   "into": "writing-routines"
+  },
+  {
+   "template": "distro-bot",
+   "skill": "ad-accounts",
+   "outcome": "merge",
+   "note": "Take the export column list and 'build paused, read back, second yes to start' into advertising-campaigns' references.",
+   "ticket": 4,
+   "into": "advertising-campaigns"
+  },
+  {
+   "template": "distro-bot",
+   "skill": "ad-creative",
+   "outcome": "merge",
+   "note": "Copy-length specs and the pre-show claim checklist into advertising-campaigns; media generation blocked.",
+   "ticket": 4,
+   "into": "advertising-campaigns"
+  },
+  {
+   "template": "distro-bot",
+   "skill": "campaign-loop",
+   "outcome": "merge",
+   "note": "Keep 'one change per campaign per pass', 'never call a winner below the sample' and the learn log as advertising-campaigns guidance; drop autopilot (Atlas never runs recurring spend-adjacent changes).",
+   "ticket": 4,
+   "into": "advertising-campaigns"
+  },
+  {
+   "template": "dr-eggbot-v2",
+   "skill": "Routine healthcheck",
+   "outcome": "merge",
+   "note": "Fold the four flags (too frequent, noisy empty runs, dead/duplicate, prefer event triggers) into writing-routines as a 'reviewing routines' section.",
+   "ticket": 4,
+   "into": "writing-routines"
+  },
+  {
+   "template": "ebr-value-deck-builder",
+   "skill": "pptx-compat",
+   "outcome": "merge",
+   "note": "Fold the round-trip + reopen check into pptx (Atlas) as the step after any helper-generated deck.",
+   "ticket": 4,
+   "into": "pptx"
+  },
+  {
+   "template": "echo",
+   "skill": "Recap note without slides",
+   "outcome": "merge",
+   "note": "Add the customer-vs-internal split and the under-200-word recap note into meeting-write-up's 'Deliver the follow-up'.",
+   "ticket": 4,
+   "into": "meeting-write-up"
+  },
+  {
+   "template": "echo",
+   "skill": "Share the approved recap",
+   "outcome": "merge",
+   "note": "Keep only 'record sent date/recipient for the Friday roundup' in Build the recap deck; sending is Atlas's card flow.",
+   "ticket": 5,
+   "into": "build-the-recap-deck"
+  },
+  {
+   "template": "follow-through-agent",
+   "skill": "conversation-to-action",
+   "outcome": "merge",
+   "note": "Fold the per-item receipt (Drafted/Applied/Skipped/Blocked/Unknown) into meeting-write-up; drop the delegation contract.",
+   "ticket": 4,
+   "into": "meeting-write-up"
+  },
+  {
+   "template": "follow-through-agent",
+   "skill": "follow-through-drafts",
+   "outcome": "merge",
+   "note": "Fold 'mark Closed only after evidence confirms the action occurred' into warm-outreach or Open items guidance.",
+   "ticket": 3,
+   "into": "warm-outreach"
+  },
+  {
+   "template": "import-bot",
+   "skill": "interview-fallback",
+   "outcome": "wait",
+   "note": "Held for the memory import at onboarding (Memory row 15), which is built separately; not merged into any skill in this work (spec, Merges)."
+  },
+  {
+   "template": "import-bot",
+   "skill": "parse-import",
+   "outcome": "wait",
+   "note": "Held for the memory import at onboarding (Memory row 15), which is built separately; not merged into any skill in this work (spec, Merges)."
+  },
+  {
+   "template": "import-bot",
+   "skill": "write-user-memory",
+   "outcome": "wait",
+   "note": "Held for the memory import at onboarding (Memory row 15), which is built separately; not merged into any skill in this work (spec, Merges)."
+  },
+  {
+   "template": "market-researcher",
+   "skill": "connect-accounts",
+   "outcome": "merge",
+   "note": "Fold the per-platform export column lists and 'live UI vs export' labeling into read-dashboards-without-a-connector; the handoff text duplicates sign-in. Same-name skill in marketing-analyst, performance-marketer, sequencer, website-ops templates.",
+   "ticket": 8,
+   "into": "read-dashboards-without-a-connector"
+  },
+  {
+   "template": "marketing-project-manager",
+   "skill": "html-report",
+   "outcome": "merge",
+   "note": "Into marketing-analyst/html-report (one report skill)",
+   "ticket": 8,
+   "into": "html-report"
+  },
+  {
+   "template": "performance-marketer",
+   "skill": "connect-accounts",
+   "outcome": "merge",
+   "note": "Near-identical to marketing-analyst connect-accounts (read-dashboards-without-a-connector, ticket 8): merge its session-expiry detection and export fallback there, beside market-researcher's copy, rather than a third account sign-in text in advertising-campaigns.",
+   "ticket": 8,
+   "into": "read-dashboards-without-a-connector"
+  },
+  {
+   "template": "performance-marketer",
+   "skill": "evidence-media",
+   "outcome": "merge",
+   "note": "Generic evidence rules; merge with stalk-bot/evidence-media into one shared evidence skill. Near-identical variants in marketing-analyst and website-ops.",
+   "ticket": 8,
+   "into": "evidence-media"
+  },
+  {
+   "template": "pg",
+   "skill": "Build the target list",
+   "outcome": "merge",
+   "note": "Fold the fit ladder, dedupe/drop rules and first-25 stop into prospecting. Near-duplicate of prospector 'prospecting-loop'.",
+   "ticket": 3,
+   "into": "prospecting"
+  },
+  {
+   "template": "pg",
+   "skill": "Draft a first touch",
+   "outcome": "merge",
+   "note": "Add as a reference to cold-outreach.",
+   "ticket": 3,
+   "into": "cold-outreach"
+  },
+  {
+   "template": "pg",
+   "skill": "Draft a follow-up",
+   "outcome": "merge",
+   "note": "Into cold-outreach references/sequence-quality.md.",
+   "ticket": 3,
+   "into": "cold-outreach"
+  },
+  {
+   "template": "pg",
+   "skill": "Handle a reply",
+   "outcome": "merge",
+   "note": "Fold the per-bucket draft shapes into reply-handling.",
+   "ticket": 3,
+   "into": "reply-handling"
+  },
+  {
+   "template": "pg",
+   "skill": "Research a prospect",
+   "outcome": "merge",
+   "note": "Into prospecting's enrichment step.",
+   "ticket": 3,
+   "into": "prospecting"
+  },
+  {
+   "template": "pg",
+   "skill": "Sharpen what is working",
+   "outcome": "merge",
+   "note": "Add the thresholds and split dimensions to campaign-review.",
+   "ticket": 3,
+   "into": "campaign-review"
+  },
+  {
+   "template": "pg",
+   "skill": "Weekly prospecting recap",
+   "outcome": "merge",
+   "note": "The 'list runway in weeks' and 'stuck at drafted' lines are the new parts; add to campaign-review.",
+   "ticket": 3,
+   "into": "campaign-review"
+  },
+  {
+   "template": "pipeline-health-and-forecast",
+   "skill": "pipeline-pulse",
+   "outcome": "merge",
+   "note": "Fold the hygiene checks, per-opp output and edge cases into pipeline-analysis; the rest names Grok siblings (Deal Inspector, GTM Daily Digest), 'Leaders/Army' folders and a delegation contract that are false about Atlas. Near-dup: leadsworth/Pipeline health report (not read).",
+   "ticket": 4,
+   "into": "pipeline-analysis"
+  },
+  {
+   "template": "product-marketer",
+   "skill": "anti-slop",
+   "outcome": "merge",
+   "note": "Merge with humanizer (account-research) into one style-pass skill; overlapping lists.",
+   "ticket": 6,
+   "into": "humanizer"
+  },
+  {
+   "template": "prospector",
+   "skill": "prospecting-loop",
+   "outcome": "merge",
+   "note": "Its guardrails (surface open opp on every row, skip anyone touched in 90 days, reconcile sheet after send) belong in prospecting; drop the folder/army sections.",
+   "ticket": 3,
+   "into": "prospecting"
+  },
+  {
+   "template": "proto-bot",
+   "skill": "proto-media",
+   "outcome": "merge",
+   "note": "Fold the model-choice table and loop/text-fix recipes into using-hosted-mcp-design's fal-ai/higgsfield references.",
+   "ticket": 4,
+   "into": "using-hosted-mcp-design"
+  },
+  {
+   "template": "sell-bot",
+   "skill": "accounts",
+   "outcome": "merge",
+   "note": "Fold stage-evidence rules and next-touch spacing into deal-management, metric labelling/runway into account-management; drop the file schema and teammates.",
+   "ticket": 4,
+   "into": [
+    "deal-management",
+    "account-management"
+   ]
+  },
+  {
+   "template": "sell-bot",
+   "skill": "draft-email",
+   "outcome": "merge",
+   "note": "Fold the per-type email rules and the Friday 'drafts vs what was sent' review into cold-outreach.",
+   "ticket": 3,
+   "into": "cold-outreach"
+  },
+  {
+   "template": "sell-bot",
+   "skill": "prep-page",
+   "outcome": "merge",
+   "note": "Fold usage numbers, site walk, untried features and confirm-note into meeting-brief.",
+   "ticket": 4,
+   "into": "meeting-brief"
+  },
+  {
+   "template": "sell-bot",
+   "skill": "call-wrap",
+   "outcome": "merge",
+   "note": "Fold the feature-ask log and cross-call pattern digest into meeting-write-up (or call-follow-ups' set if imported).",
+   "ticket": 6,
+   "into": "meeting-write-up"
+  },
+  {
+   "template": "sell-bot",
+   "skill": "follow-through",
+   "outcome": "merge",
+   "note": "Fold check-in, wow-moment and impact-read methods into account-management.",
+   "ticket": 4,
+   "into": "account-management"
+  },
+  {
+   "template": "sell-bot",
+   "skill": "account-watch",
+   "outcome": "merge",
+   "note": "Fold into account-management alongside follow-through.",
+   "ticket": 4,
+   "into": "account-management"
+  },
+  {
+   "template": "sell-bot",
+   "skill": "support-desk",
+   "outcome": "merge",
+   "note": "Fold the billing trace into customer-service (or a references file there).",
+   "ticket": 4,
+   "into": "customer-service"
+  },
+  {
+   "template": "sell-bot",
+   "skill": "proposal-desk",
+   "outcome": "merge",
+   "note": "Fold the proposal structure and 'never put one account's price in another's proposal' into deal-management; redlines stay with contract-review.",
+   "ticket": 4,
+   "into": "deal-management"
+  },
+  {
+   "template": "sequencer",
+   "skill": "auto-discovery",
+   "outcome": "merge",
+   "note": "Fold title-winner inference and the thin-scan rules into seller-context; voice learning is already your_voice.",
+   "ticket": 3,
+   "into": "seller-context"
+  },
+  {
+   "template": "sequencer",
+   "skill": "crm-adapter",
+   "outcome": "merge",
+   "note": "Fold the 'no CRM: tracker-only pause rules, name the guard that's off' case into crm-work.",
+   "ticket": 3,
+   "into": "crm-work"
+  },
+  {
+   "template": "sequencer",
+   "skill": "humanizer",
+   "outcome": "merge",
+   "note": "Merge its richer Cut list (copula avoidance, hedge stacks, announced structure) into the one imported humanizer (from follow-through-agent).",
+   "ticket": 6,
+   "into": "humanizer"
+  },
+  {
+   "template": "sequencer",
+   "skill": "outbound-voice",
+   "outcome": "merge",
+   "note": "Into cold-outreach/references/sequence-quality.md. Near-dups: call-follow-ups/voice-profile, human-copywriter/Build the voice profile (not read).",
+   "ticket": 3,
+   "into": "cold-outreach"
+  },
+  {
+   "template": "sequencer",
+   "skill": "sequencer-core",
+   "outcome": "merge",
+   "note": "Fold the conditional step engine (required vs optional steps, region→channel map, skip reasons) into campaign; LinkedIn/WhatsApp touches stay drafts in chat.",
+   "ticket": 3,
+   "into": "campaign"
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "identity-ladder",
+   "outcome": "merge",
+   "note": "stalk-bot subscribe (its neutral-alias naming rule)",
+   "ticket": 10,
+   "into": "competitor-newsletter-signup"
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "html-report",
+   "outcome": "merge",
+   "note": "Generic; merge stalk-bot/marketing-analyst/marketing-project-manager/website-ops variants into one report skill.",
+   "ticket": 8,
+   "into": "html-report"
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "evidence-media",
+   "outcome": "merge",
+   "note": "Merge with performance-marketer/evidence-media (near-identical).",
+   "ticket": 8,
+   "into": "evidence-media"
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "add-competitor",
+   "outcome": "merge",
+   "note": "Fold into pulse (watch-list maintenance); too thin alone.",
+   "ticket": 10,
+   "into": "competitor-pulse"
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "drop-competitor",
+   "outcome": "merge",
+   "note": "Fold into pulse.",
+   "ticket": 10,
+   "into": "competitor-pulse"
+  },
+  {
+   "template": "tally",
+   "skill": "Map an export",
+   "outcome": "merge",
+   "note": "Near-duplicate of marketing-analyst ingest-exports; fold the header-synonym list and Meta clicks question into it.",
+   "ticket": 8,
+   "into": "ingest-marketing-exports"
+  },
+  {
+   "template": "tally",
+   "skill": "Answer a reporting ask",
+   "outcome": "merge",
+   "note": "Near-duplicate of marketing-analyst answer-a-reporting-ask; keep one copy and add the Slack-channel delivery variant.",
+   "ticket": 8,
+   "into": "answer-a-reporting-ask"
+  },
+  {
+   "template": "tally",
+   "skill": "Weekly paid media report",
+   "outcome": "merge",
+   "note": "Near-duplicate of marketing-analyst weekly-report (which is more rigorous).",
+   "ticket": 8,
+   "into": "weekly-marketing-report"
+  },
+  {
+   "template": "tally",
+   "skill": "Monthly paid media report",
+   "outcome": "merge",
+   "note": "Near-duplicate of marketing-analyst monthly-report; its 'month-to-date vs same days last month' offer is worth keeping.",
+   "ticket": 8,
+   "into": "monthly-marketing-report"
+  },
+  {
+   "template": "tally",
+   "skill": "What moved and why",
+   "outcome": "merge",
+   "note": "Fold the decomposition order into the imported weekly-marketing-report.",
+   "ticket": 8,
+   "into": "weekly-marketing-report"
+  },
+  {
+   "template": "webby",
+   "skill": "Strip AI-isms",
+   "outcome": "merge",
+   "note": "Near-duplicate of prospector 'humanizer'; merge its kill list into humanizer once imported. 'Urgent explainer' voice and 'owner on camera' are one creator's and should go.",
+   "ticket": 6,
+   "into": "humanizer"
+  },
+  {
+   "template": "website-ops",
+   "skill": "connect-accounts",
+   "outcome": "merge",
+   "note": "Merge with marketing-analyst connect-accounts into one shared 'reading dashboards without a connector' skill.",
+   "ticket": 8,
+   "into": "read-dashboards-without-a-connector"
+  },
+  {
+   "template": "website-ops",
+   "skill": "html-report",
+   "outcome": "merge",
+   "note": "Merge with marketing-analyst html-report into one skill with audit and paid-media section lists.",
+   "ticket": 8,
+   "into": "html-report"
+  },
+  {
+   "template": "website-ops",
+   "skill": "evidence-media",
+   "outcome": "merge",
+   "note": "Into marketing-analyst/evidence-media (one evidence skill)",
+   "ticket": 8,
+   "into": "evidence-media"
+  },
+  {
+   "template": "wtd",
+   "skill": "Comms source of truth",
+   "outcome": "merge",
+   "note": "Fold the conflict rule into documents (or a references file) rather than a standalone 15-line skill; standalone import also works.",
+   "ticket": 4,
+   "into": "documents"
+  },
+  {
+   "template": "wtd",
+   "skill": "Deck QA standards",
+   "outcome": "merge",
+   "note": "Add the date-order and aspect-ratio checks to google-slides/pptx QA; the template line is team-specific.",
+   "ticket": 4,
+   "into": "google-slides"
+  },
+  {
+   "template": "wtd",
+   "skill": "Email reply standards",
+   "outcome": "merge",
+   "note": "Two rules worth adding to email-management; reply-all as default is a preference, so phrase it as the default when the user hasn't said otherwise.",
+   "ticket": 4,
+   "into": "email-management"
+  },
+  {
+   "template": "wtd",
+   "skill": "Outstanding asks review",
+   "outcome": "merge",
+   "note": "Add the already-replied check and Notion tasks to morning-brief; drop the VIP-hospitality ranking line.",
+   "ticket": 4,
+   "into": "morning-brief"
+  },
+  {
+   "template": "x-brief",
+   "skill": "Draft a post or reply",
+   "outcome": "merge",
+   "note": "Add the three-shape rule to social-publishing.",
+   "ticket": 4,
+   "into": "social-publishing"
+  },
+  {
+   "template": "credit-card-max",
+   "skill": "credit-card-max",
+   "outcome": "wait",
+   "note": "personal card-transaction feed (Plaid); not in the artifact"
+  },
+  {
+   "template": "dial-bot",
+   "skill": "Bland phone calls",
+   "outcome": "wait",
+   "note": "phone-call connector; the artifact says phone calls are not planned"
+  },
+  {
+   "template": "home-robots",
+   "skill": "Connect Matic",
+   "outcome": "wait",
+   "note": "Home Assistant connector, plus Navimow CLI with a stand-in key (Connectors row 4)"
+  },
+  {
+   "template": "home-robots",
+   "skill": "Connect Navimow",
+   "outcome": "wait",
+   "note": "Home Assistant connector, plus Navimow CLI with a stand-in key (Connectors row 4)"
+  },
+  {
+   "template": "home-robots",
+   "skill": "Connect home robot",
+   "outcome": "wait",
+   "note": "Home Assistant connector, plus Navimow CLI with a stand-in key (Connectors row 4)"
+  },
+  {
+   "template": "home-robots",
+   "skill": "Control Matic",
+   "outcome": "wait",
+   "note": "Home Assistant connector, plus Navimow CLI with a stand-in key (Connectors row 4)"
+  },
+  {
+   "template": "home-robots",
+   "skill": "Control Navimow",
+   "outcome": "wait",
+   "note": "Home Assistant connector, plus Navimow CLI with a stand-in key (Connectors row 4)"
+  },
+  {
+   "template": "home-robots",
+   "skill": "Control home robot",
+   "outcome": "wait",
+   "note": "Home Assistant connector, plus Navimow CLI with a stand-in key (Connectors row 4)"
+  },
+  {
+   "template": "last30days",
+   "skill": "last30days",
+   "outcome": "wait",
+   "note": "the file is an installer for an outside skill plus its keys; needs an Atlas-written last-30-days research skill"
+  },
+  {
+   "template": "account-book",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Grok bot onboarding; Atlas has no per-bot setup."
+  },
+  {
+   "template": "account-research",
+   "skill": "humanizer",
+   "outcome": "leave",
+   "note": "Identical copy; the one kept is follow-through-agent/humanizer"
+  },
+  {
+   "template": "ai-search-visibility",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Grok bot onboarding."
+  },
+  {
+   "template": "alfred",
+   "skill": "Grok Bot Organization Discovery & Architecture",
+   "outcome": "leave",
+   "note": "Grok Bot fleet management; meaningless for a single Atlas agent."
+  },
+  {
+   "template": "alfred",
+   "skill": "Grok Bot System Design",
+   "outcome": "leave",
+   "note": "Bot-fleet design only."
+  },
+  {
+   "template": "alfred",
+   "skill": "Audit, Repair & Govern",
+   "outcome": "leave",
+   "note": "Bot governance; see dr-eggbot-v2 Routine healthcheck for the only Atlas-applicable part."
+  },
+  {
+   "template": "alfred",
+   "skill": "Public Share & Security Audit",
+   "outcome": "leave",
+   "note": "Atlas has no bot templates or marketplace."
+  },
+  {
+   "template": "apple-search-ads-review",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Setup wizard for the Grok bot."
+  },
+  {
+   "template": "best-video-editor",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Setup wizard."
+  },
+  {
+   "template": "call-follow-ups",
+   "skill": "getting-started",
+   "outcome": "leave",
+   "note": "Bot onboarding; the routine idea (new-call-watch) can be offered by writing-routines."
+  },
+  {
+   "template": "call-follow-ups",
+   "skill": "voice-profile",
+   "outcome": "leave",
+   "note": "Covered by your_voice; keep only the 'never store customer content in the voice profile' rule if not already in your_voice. Near-duplicate of human-copywriter 'Build the voice profile' and sell-bot voice step."
+  },
+  {
+   "template": "clip-bot",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Bot-specific onboarding; Atlas has no per-bot first conversation. Same shape as every other template's Getting started."
+  },
+  {
+   "template": "competitor-watching",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Onboarding wizard; its useful parts (ask who to watch, baseline right away) belong in the watch-list skill's first step."
+  },
+  {
+   "template": "credit-card-max",
+   "skill": "getting-started",
+   "outcome": "leave",
+   "note": "Bot onboarding; first-run steps already live in credit-card-max's own 'First-run' section."
+  },
+  {
+   "template": "critiquito",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Per-bot onboarding."
+  },
+  {
+   "template": "customer-stories",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Onboarding wizard."
+  },
+  {
+   "template": "deal-qualification",
+   "skill": "getting-started",
+   "outcome": "leave",
+   "note": "Onboarding wizard."
+  },
+  {
+   "template": "distro-bot",
+   "skill": "distro-setup",
+   "outcome": "leave",
+   "note": "Setup wizard tied to the bot's folder and installer."
+  },
+  {
+   "template": "distro-bot",
+   "skill": "distro-scripts",
+   "outcome": "leave",
+   "note": "Not a skill a user loads; its spend ledger duplicates Atlas's own approval cards. The ingest/report/winners/sizes half (fatigue, anomaly, prob-best) could later become a helper of advertising-campaigns."
+  },
+  {
+   "template": "distro-bot",
+   "skill": "outbound-desk",
+   "outcome": "leave",
+   "note": "Atlas's campaign machinery does this job better; nothing new beyond the under-90-words first touch already in cold-outreach."
+  },
+  {
+   "template": "dr-eggbot-v2",
+   "skill": "Design a Grok Bot",
+   "outcome": "leave",
+   "note": "Grok Bot meta."
+  },
+  {
+   "template": "dr-eggbot-v2",
+   "skill": "Make Bot UI",
+   "outcome": "leave",
+   "note": "Conflicts with Atlas's token boundary."
+  },
+  {
+   "template": "dr-eggbot-v2",
+   "skill": "Transcript healthcheck",
+   "outcome": "leave",
+   "note": "Fleet-level; Atlas's skill-authoring covers noticing repeated work."
+  },
+  {
+   "template": "ebr-value-deck-builder",
+   "skill": "getting-started",
+   "outcome": "leave",
+   "note": "Setup wizard; the brand/conventions questions belong in brand-kit/ebr-deck."
+  },
+  {
+   "template": "echo",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Setup wizard."
+  },
+  {
+   "template": "engineer-bot",
+   "skill": "Engineering playbook",
+   "outcome": "import",
+   "name": "engineering-playbook",
+   "category": "Engineering",
+   "ticket": 15
+  },
+  {
+   "template": "event-producer",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Per-bot onboarding. The three routines (countdown check, day-of brief, recap draft) are worth offering via writing-routines from the Build the event brief skill instead."
+  },
+  {
+   "template": "event-request-desk",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Grok bot onboarding."
+  },
+  {
+   "template": "figma-bro",
+   "skill": "Design to code handoff notes",
+   "outcome": "import",
+   "name": "design-to-code-handoff-notes",
+   "category": "Design",
+   "ticket": 15
+  },
+  {
+   "template": "figma-bro",
+   "skill": "File structure cleanup plan",
+   "outcome": "leave",
+   "note": "Low value for Atlas users; plan-only, no write path."
+  },
+  {
+   "template": "figma-bro",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Onboarding wizard."
+  },
+  {
+   "template": "figma-bro",
+   "skill": "Motion and prototype notes",
+   "outcome": "import",
+   "name": "motion-and-prototype-notes",
+   "category": "Design",
+   "ticket": 15
+  },
+  {
+   "template": "flora",
+   "skill": "Houseplant care first-run",
+   "outcome": "leave",
+   "note": "Bot onboarding/branding."
+  },
+  {
+   "template": "follow-through-agent",
+   "skill": "agent-orchestration",
+   "outcome": "leave",
+   "note": "Identical copies in pipeline-health-and-forecast, warm-intro-finder, account-research, hiring-activity-monitor, prospector (same hash)."
+  },
+  {
+   "template": "fuse",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Onboarding wizard."
+  },
+  {
+   "template": "haggle-bot",
+   "skill": "haggle-setup",
+   "outcome": "leave",
+   "note": "Setup wizard."
+  },
+  {
+   "template": "hiring-activity-monitor",
+   "skill": "agent-orchestration",
+   "outcome": "leave",
+   "note": "Duplicate (same hash as account-research's)."
+  },
+  {
+   "template": "hiring-activity-monitor",
+   "skill": "humanizer",
+   "outcome": "leave",
+   "note": "Duplicate; import once from account-research."
+  },
+  {
+   "template": "home-robots",
+   "skill": "Share this bot",
+   "outcome": "leave",
+   "note": "Bot-sharing copy, meaningless in Atlas."
+  },
+  {
+   "template": "human-copywriter",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Bot onboarding."
+  },
+  {
+   "template": "image-gen-bot",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Onboarding wizard."
+  },
+  {
+   "template": "import-bot",
+   "skill": "import-bot-setup",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "adjust-experts",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "bot-design-standard",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "cleanup-fix",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "collect-accounts",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "collect-local",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "connectors-encourage",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "expert-packet",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "fallback-collect-script",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "import-receipt",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "import-scripts",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "plan-experts",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "project-folders",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "resync",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "routines-roster",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "spawn-experts",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "import-bot",
+   "skill": "transcript-toolkit",
+   "outcome": "leave",
+   "note": "Manages Grok bots and migrates other assistants into them; nothing maps to Atlas's single agent."
+  },
+  {
+   "template": "leadsworth",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Setup wizard."
+  },
+  {
+   "template": "leadsworth",
+   "skill": "Connect a tool or change the source",
+   "outcome": "leave",
+   "note": "Bot setup."
+  },
+  {
+   "template": "market-researcher",
+   "skill": "market-researcher-setup",
+   "outcome": "leave",
+   "note": "Setup wizard; its 'Baseline, our marketing' section is worth merging into competitive-research as a step."
+  },
+  {
+   "template": "marketing-analyst",
+   "skill": "marketing-analyst-setup",
+   "outcome": "leave",
+   "note": "Bot onboarding; the tag-to-platform detection is reusable inside connect-accounts."
+  },
+  {
+   "template": "marketing-project-manager",
+   "skill": "project-manager-setup",
+   "outcome": "leave",
+   "note": "Onboarding; fold its 'time to first value' rule into plan's output section if desired."
+  },
+  {
+   "template": "mr-toms",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Bot onboarding."
+  },
+  {
+   "template": "office-ops-desk",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Grok bot onboarding."
+  },
+  {
+   "template": "performance-marketer",
+   "skill": "performance-marketer-setup",
+   "outcome": "leave",
+   "note": "Setup wizard; lift the ad-tag detection into advertising-campaigns."
+  },
+  {
+   "template": "pfp-bot",
+   "skill": "make-icon",
+   "outcome": "leave",
+   "note": "Style and prompt are CC BY-NC 4.0 (icon-credit) and Grokbot-branded; non-commercial licence conflicts with bundling in a commercial product."
+  },
+  {
+   "template": "pfp-bot",
+   "skill": "icon-prompt",
+   "outcome": "leave",
+   "note": "Style and prompt are CC BY-NC 4.0 (icon-credit) and Grokbot-branded; non-commercial licence conflicts with bundling in a commercial product."
+  },
+  {
+   "template": "pfp-bot",
+   "skill": "icon-finish",
+   "outcome": "leave",
+   "note": "Style and prompt are CC BY-NC 4.0 (icon-credit) and Grokbot-branded; non-commercial licence conflicts with bundling in a commercial product."
+  },
+  {
+   "template": "pfp-bot",
+   "skill": "icon-guide",
+   "outcome": "leave",
+   "note": "Style and prompt are CC BY-NC 4.0 (icon-credit) and Grokbot-branded; non-commercial licence conflicts with bundling in a commercial product."
+  },
+  {
+   "template": "pfp-bot",
+   "skill": "icon-setup",
+   "outcome": "leave",
+   "note": "Style and prompt are CC BY-NC 4.0 (icon-credit) and Grokbot-branded; non-commercial licence conflicts with bundling in a commercial product."
+  },
+  {
+   "template": "pfp-bot",
+   "skill": "icon-credit",
+   "outcome": "leave",
+   "note": "Style and prompt are CC BY-NC 4.0 (icon-credit) and Grokbot-branded; non-commercial licence conflicts with bundling in a commercial product."
+  },
+  {
+   "template": "pfp-bot",
+   "skill": "pfp-scripts",
+   "outcome": "leave",
+   "note": "Style and prompt are CC BY-NC 4.0 (icon-credit) and Grokbot-branded; non-commercial licence conflicts with bundling in a commercial product."
+  },
+  {
+   "template": "pfp-bot",
+   "skill": "take-selfie",
+   "outcome": "leave",
+   "note": "Style and prompt are CC BY-NC 4.0 (icon-credit) and Grokbot-branded; non-commercial licence conflicts with bundling in a commercial product."
+  },
+  {
+   "template": "pg",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Grok bot onboarding."
+  },
+  {
+   "template": "pipeline-health-and-forecast",
+   "skill": "agent-orchestration",
+   "outcome": "leave",
+   "note": "Identical to follow-through-agent/agent-orchestration."
+  },
+  {
+   "template": "pipeline-health-and-forecast",
+   "skill": "humanizer",
+   "outcome": "leave",
+   "note": "Duplicate; import once from follow-through-agent."
+  },
+  {
+   "template": "pm-bot",
+   "skill": "enterprise binding PRD cut",
+   "outcome": "import",
+   "name": "enterprise-binding-prd-cut",
+   "category": "Product",
+   "ticket": 15
+  },
+  {
+   "template": "pm-bot",
+   "skill": "getting-started-binding-prd-pm",
+   "outcome": "leave",
+   "note": "Bot onboarding."
+  },
+  {
+   "template": "product-idea-stress-test",
+   "skill": "pist-method-codifier",
+   "outcome": "leave",
+   "note": "Low value outside the full PIST bot; revisit if the suite is imported."
+  },
+  {
+   "template": "product-marketer",
+   "skill": "product-marketer-setup",
+   "outcome": "leave",
+   "note": "Setup wizard."
+  },
+  {
+   "template": "projects-manager",
+   "skill": "Grok Bot project ops",
+   "outcome": "leave",
+   "note": "Manages the Grok bot itself."
+  },
+  {
+   "template": "prospector",
+   "skill": "agent-orchestration",
+   "outcome": "leave",
+   "note": "About configuring the Grok bot (pinning, folder labels, army naming). Identical copy in account-research, follow-through-agent, hiring-activity-monitor, pipeline-health-and-forecast and warm-intro-finder templates."
+  },
+  {
+   "template": "prospector",
+   "skill": "humanizer",
+   "outcome": "leave",
+   "note": "Identical copy; the one kept is follow-through-agent/humanizer"
+  },
+  {
+   "template": "proto-bot",
+   "skill": "proto-build",
+   "outcome": "import",
+   "name": "proto-build",
+   "category": "Product",
+   "ticket": 15
+  },
+  {
+   "template": "proto-bot",
+   "skill": "proto-codebase",
+   "outcome": "import",
+   "name": "proto-codebase",
+   "category": "Product",
+   "ticket": 15
+  },
+  {
+   "template": "proto-bot",
+   "skill": "proto-connect",
+   "outcome": "leave",
+   "note": "Setup."
+  },
+  {
+   "template": "proto-bot",
+   "skill": "proto-figma",
+   "outcome": "leave",
+   "note": "Its 'Review' section duplicates critiquito's Screen critique, which is better."
+  },
+  {
+   "template": "proto-bot",
+   "skill": "proto-research",
+   "outcome": "leave",
+   "note": "Too thin to add value over wide-research."
+  },
+  {
+   "template": "proto-bot",
+   "skill": "proto-scripts",
+   "outcome": "leave",
+   "note": "Helper, not a skill; key-based."
+  },
+  {
+   "template": "proto-bot",
+   "skill": "proto-setup",
+   "outcome": "leave",
+   "note": "Setup."
+  },
+  {
+   "template": "proto-bot",
+   "skill": "proto-share",
+   "outcome": "leave",
+   "note": "Bot packaging."
+  },
+  {
+   "template": "sable-game-art",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Setup wizard."
+  },
+  {
+   "template": "sable-game-art",
+   "skill": "Style guide",
+   "outcome": "leave",
+   "note": "Niche domain; tooling would mostly work (Pillow/ImageMagick present) but low value for Atlas's users."
+  },
+  {
+   "template": "sable-game-art",
+   "skill": "Prompt sheets",
+   "outcome": "leave",
+   "note": "Niche domain; tooling would mostly work (Pillow/ImageMagick present) but low value for Atlas's users."
+  },
+  {
+   "template": "sable-game-art",
+   "skill": "Sprite and tile specs",
+   "outcome": "leave",
+   "note": "Niche domain; tooling would mostly work (Pillow/ImageMagick present) but low value for Atlas's users."
+  },
+  {
+   "template": "sable-game-art",
+   "skill": "Sprite sheet toolkit",
+   "outcome": "leave",
+   "note": "Niche domain; tooling would mostly work (Pillow/ImageMagick present) but low value for Atlas's users."
+  },
+  {
+   "template": "sable-game-art",
+   "skill": "Asset consistency check",
+   "outcome": "leave",
+   "note": "Niche domain; tooling would mostly work (Pillow/ImageMagick present) but low value for Atlas's users."
+  },
+  {
+   "template": "sales-call-coach",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Onboarding wizard."
+  },
+  {
+   "template": "sell-bot",
+   "skill": "sell-setup",
+   "outcome": "leave",
+   "note": "Bot onboarding around its own file CRM."
+  },
+  {
+   "template": "sell-bot",
+   "skill": "schedule",
+   "outcome": "leave",
+   "note": "Covered by scheduling."
+  },
+  {
+   "template": "seo-aeo-desk",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Onboarding wizard."
+  },
+  {
+   "template": "sequencer",
+   "skill": "connect-accounts",
+   "outcome": "leave",
+   "note": "sign-in covers it; also writes to /workspace/sequencer/state.md. Same-name skill in market-researcher, marketing-analyst, performance-marketer, website-ops (not compared)."
+  },
+  {
+   "template": "sequencer",
+   "skill": "getting-started",
+   "outcome": "leave",
+   "note": "Onboarding wizard."
+  },
+  {
+   "template": "sequencer",
+   "skill": "prospect-queue",
+   "outcome": "leave",
+   "note": "Atlas's prospecting already covers it; 'never assemble an email from a pattern' is the only line worth checking it has."
+  },
+  {
+   "template": "sequencer",
+   "skill": "sheet-brain",
+   "outcome": "leave",
+   "note": "Duplicates the campaign store; a user who wants a sheet can get an export. Column table could be a campaign reference if ever needed."
+  },
+  {
+   "template": "sherlock",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Bot onboarding."
+  },
+  {
+   "template": "signal-prospector",
+   "skill": "getting-started",
+   "outcome": "leave",
+   "note": "Bot onboarding; the ICP/motion questions belong in seller-context."
+  },
+  {
+   "template": "skippy",
+   "skill": "SF street cleaning lookup",
+   "outcome": "leave",
+   "note": "Ships no scripts; single-city niche."
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "stalk-setup",
+   "outcome": "leave",
+   "note": "Setup wizard."
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "modules",
+   "outcome": "leave",
+   "note": "Bot configuration; known-limits list is useful context for competitive-research."
+  },
+  {
+   "template": "stalk-bot",
+   "skill": "demo-pulse",
+   "outcome": "leave",
+   "note": "Demo of the bot itself."
+  },
+  {
+   "template": "startup-qa-bot",
+   "skill": "qa-setup",
+   "outcome": "leave",
+   "note": "Setup."
+  },
+  {
+   "template": "startup-qa-bot",
+   "skill": "qa-scripts",
+   "outcome": "leave",
+   "note": "Not a skill; ship as the package's scripts/ helper if product-walk is imported."
+  },
+  {
+   "template": "tally",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Bot onboarding."
+  },
+  {
+   "template": "tech-demos",
+   "skill": "Project planning",
+   "outcome": "leave",
+   "note": "Coding-only."
+  },
+  {
+   "template": "the-morning-newspaper",
+   "skill": "Morning newspaper bootstrap",
+   "outcome": "leave",
+   "note": "Prompt-injection-shaped bootstrap with no content."
+  },
+  {
+   "template": "tinkabot",
+   "skill": "wrap-api-as-plugin",
+   "outcome": "leave",
+   "note": "Engineering/coding-only, tied to Cursor."
+  },
+  {
+   "template": "tinkabot",
+   "skill": "prove-plugin-local",
+   "outcome": "leave",
+   "note": "Engineering/coding-only, tied to Cursor."
+  },
+  {
+   "template": "tinkabot",
+   "skill": "publish-cursor-plugin",
+   "outcome": "leave",
+   "note": "Engineering/coding-only, tied to Cursor."
+  },
+  {
+   "template": "video-editor",
+   "skill": "video-editor-getting-started",
+   "outcome": "leave",
+   "note": "Setup wizard."
+  },
+  {
+   "template": "warm-intro-finder",
+   "skill": "agent-orchestration",
+   "outcome": "leave",
+   "note": "Identical to follow-through-agent/agent-orchestration."
+  },
+  {
+   "template": "warm-intro-finder",
+   "skill": "humanizer",
+   "outcome": "leave",
+   "note": "Duplicate; import once."
+  },
+  {
+   "template": "website-ops",
+   "skill": "website-ops-setup",
+   "outcome": "leave",
+   "note": "Bot onboarding; fold its 'Run the site here' discovery and time boxes into ship-a-change."
+  },
+  {
+   "template": "wtd",
+   "skill": "GTM branded deck",
+   "outcome": "leave",
+   "note": "A personal skill the user would save themselves (skill_save); add 'copy the template, never edit the master' to google-slides."
+  },
+  {
+   "template": "wtd",
+   "skill": "VIP AE nomination sheet",
+   "outcome": "leave",
+   "note": "Team-specific; good example of a personal skill. Related to event-producer's guest list."
+  },
+  {
+   "template": "x-brief",
+   "skill": "Getting started",
+   "outcome": "leave",
+   "note": "Grok bot onboarding."
+  },
+  {
+   "template": "engineering-lead",
+   "skill": "engineering-lead-onboard",
+   "outcome": "import",
+   "name": "engineering-loop-setup",
+   "category": "Engineering",
+   "ticket": 15
+  },
+  {
+   "template": "engineering-lead",
+   "skill": "engineering-lead-decompose",
+   "outcome": "import",
+   "name": "decompose-into-coding-jobs",
+   "category": "Engineering",
+   "ticket": 15
+  },
+  {
+   "template": "engineering-lead",
+   "skill": "engineering-lead-chase",
+   "outcome": "import",
+   "name": "chase-coding-work",
+   "category": "Engineering",
+   "ticket": 15
+  },
+  {
+   "template": "engineering-lead",
+   "skill": "engineering-lead-pr-attribution",
+   "outcome": "import",
+   "name": "pr-attribution",
+   "category": "Engineering",
+   "ticket": 15
+  },
+  {
+   "template": "engineering-lead",
+   "skill": "engineering-lead-digest",
+   "outcome": "import",
+   "name": "engineering-digest",
+   "category": "Engineering",
+   "ticket": 15
+  },
+  {
+   "template": "nightly-audit-engineer",
+   "skill": "Nightly code-quality audit (4am)",
+   "outcome": "import",
+   "name": "nightly-code-audit",
+   "category": "Engineering",
+   "ticket": 15
+  },
+  {
+   "template": "qa-bot",
+   "skill": "enterprise AC fail-gate",
+   "outcome": "import",
+   "name": "enterprise-ac-fail-gate",
+   "category": "Engineering",
+   "ticket": 15
+  },
+  {
+   "template": "qa-bot",
+   "skill": "Post-merge AC fail-gate",
+   "outcome": "merge",
+   "note": "A routine, not a skill: its seven steps are enterprise-ac-fail-gate's 'After each merge' section, saved as a github routine on pr-merged.",
+   "ticket": 15,
+   "into": "enterprise-ac-fail-gate"
+  },
+  {
+   "template": "qa-bot",
+   "skill": "ADHD-friendly agent responses",
+   "outcome": "leave",
+   "note": "Near-identical copy of pm-bot's, imported as adhd-friendly-responses (ticket 10); its three reworded lines add nothing."
+  },
+  {
+   "template": "qa-bot",
+   "skill": "getting-started-ac-fail-gate-qa",
+   "outcome": "leave",
+   "note": "Bot onboarding; enterprise-ac-fail-gate's Setup section asks for what it needs."
+  },
+  {
+   "template": "seed-a91e4c",
+   "skill": "swe-bot",
+   "outcome": "import",
+   "name": "software-engineering-router",
+   "category": "Engineering",
+   "ticket": 15
+  },
+  {
+   "template": "seed-a91e4c",
+   "skill": "swe-bot-triage",
+   "outcome": "import",
+   "name": "triage-and-reproduce",
+   "category": "Engineering",
+   "ticket": 15
+  },
+  {
+   "template": "seed-a91e4c",
+   "skill": "swe-bot-code",
+   "outcome": "import",
+   "name": "smallest-code-change",
+   "category": "Engineering",
+   "ticket": 15
+  },
+  {
+   "template": "seed-a91e4c",
+   "skill": "swe-bot-babysit",
+   "outcome": "import",
+   "name": "babysit-a-pull-request",
+   "category": "Engineering",
+   "ticket": 15
+  },
+  {
+   "template": "seed-a91e4c",
+   "skill": "swe-bot-test",
+   "outcome": "import",
+   "name": "test-before-merge",
+   "category": "Engineering",
+   "ticket": 15
+  },
+  {
+   "template": "seed-a91e4c",
+   "skill": "swe-bot-monitor",
+   "outcome": "import",
+   "name": "monitor-in-production",
+   "category": "Engineering",
+   "ticket": 15
+  },
+  {
+   "template": "seed-a91e4c",
+   "skill": "swe-bot-onboard",
+   "outcome": "leave",
+   "note": "Bot onboarding (naming the bot, its own Slack, team access cards); engineering-loop-setup learns the repositories, intake and norms."
+  }
+ ]
+}

@@ -1,0 +1,90 @@
+"""The engine's test files run as one process per core, each given only its part of them: every
+file runs once across a run's shards and parts, the parts are even by recorded time, and the run
+fails when any part fails."""
+
+import sys
+
+import pytest
+import shard_parts
+
+
+def test_every_test_file_runs_in_exactly_one_part_of_one_shard() -> None:
+    every = shard_parts.test_files(shard_parts.ROOT / "tests")
+    # Read once: a shard's processes rewrite the file as each ends (--record-durations).
+    known = shard_parts.recorded()
+    ran = [
+        name
+        for shard in range(1, 9)
+        for part in shard_parts.plan([f"--shard={shard}/8", "-q"], 8, known)[0]
+        for name in part
+    ]
+
+    assert sorted(ran) == every
+
+
+def test_a_process_held_to_some_cores_starts_a_part_for_each_of_those_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A CI runner slot on our machine is held to 12 of its 96.
+    def slot(_pid: int) -> set[int]:
+        return set(range(12))
+
+    monkeypatch.setattr(shard_parts.os, "cpu_count", lambda: 96)
+    monkeypatch.setattr(shard_parts.os, "sched_getaffinity", slot, raising=False)
+
+    assert shard_parts.cores() == 12
+
+
+def test_each_part_names_its_files_in_path_order_so_each_folder_is_visited_once() -> None:
+    parts, _ = shard_parts.plan(["--shard=1/8"], 8, shard_parts.recorded())
+
+    assert all(part == sorted(part) for part in parts)
+
+
+def test_named_files_are_dealt_alone_and_the_options_go_to_every_part() -> None:
+    named = ["tests/test_a.py", "tests/test_b.py", "tests/test_c.py"]
+
+    parts, options = shard_parts.plan([*named, "-q", "--maxfail=7"], 8, {})
+
+    assert sorted(name for part in parts for name in part) == named
+    assert len(parts) == 3
+    assert options == ["-q", "--maxfail=7"]
+
+
+def test_the_slowest_files_go_first_each_to_the_lightest_part() -> None:
+    known = {"a": 10.0, "b": 6.0, "c": 5.0, "d": 4.0, "e": 1.0}
+
+    dealt = shard_parts.deal(list(known), known, 2)
+
+    # a (10) and b (6) open the parts; c joins b (11), d joins a (14), e joins b (12).
+    assert dealt == [["a", "d"], ["b", "c", "e"]]
+
+
+def test_a_file_with_no_recorded_time_counts_as_a_middling_one() -> None:
+    known = {"a": 9.0, "b": 5.0, "c": 1.0}
+
+    dealt = shard_parts.deal(["a", "b", "c", "new"], known, 2)
+
+    # "new" counts as the middle time, 5: after b, before c, so it joins b (10) and c joins a.
+    assert dealt == [["a", "c"], ["b", "new"]]
+
+
+FAKE = (sys.executable, "-c", "import sys; print('ran', *sys.argv[1:]); sys.exit(int(sys.argv[1]))")
+
+
+def test_each_parts_lines_come_after_its_number_and_the_run_passes_when_every_part_did(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    passed = shard_parts.run([["0"], [str(shard_parts.NO_TESTS)]], ["-q"], FAKE)
+
+    said = capsys.readouterr().out
+    assert passed
+    assert "[1] ran 0 -q" in said and "[2] ran 5 -q" in said
+    assert "== part 2: 1 files, passed" in said
+
+
+def test_the_run_fails_when_any_part_fails(capsys: pytest.CaptureFixture[str]) -> None:
+    passed = shard_parts.run([["0"], ["1"]], [], FAKE)
+
+    assert not passed
+    assert "== part 2: 1 files, failed (1)" in capsys.readouterr().out

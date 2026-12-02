@@ -1,0 +1,34 @@
+{
+  "name": "apify-actorization",
+  "adaptation": "Grok Bot's Apify plugin skill apify-actorization (plugin 32913266-apify), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Apify (apify/apify-cursor-plugin)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "32913266-apify",
+      "skill": "apify-actorization",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "32913266-apify/skills/apify-actorization/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/apify/apify-cursor-plugin/tree/2d191083883fa31bde4a477527bf6223a23fd18e/apify/skills/apify-actorization",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/cli-actorization.md",
+        "references/js-ts-actorization.md",
+        "references/python-actorization.md",
+        "references/schemas-and-output.md"
+      ],
+      "sha256": {
+        "SKILL.md": "787275967d92b0058ce0418c981f464a153c6ae5b628fea319a1cc1c812fba69",
+        "references/cli-actorization.md": "d0ffbd5709031df6ef3bbad19e17199868a12c558bda8d6d870f1f7b80e66787",
+        "references/js-ts-actorization.md": "60984cafaba3c7789dc210fe1fc77c37497b1e6bb0be8af2183e79cba85a0832",
+        "references/python-actorization.md": "ff558d62ce9c2b7b73ddace6c83caef5880748bd6e107717fd2355ae39914e01",
+        "references/schemas-and-output.md": "fe8411cb7b5b301f9047a18f4af87a221a1e1379c97977f5f62820b50d976ab1"
+      }
+    }
+  ]
+}

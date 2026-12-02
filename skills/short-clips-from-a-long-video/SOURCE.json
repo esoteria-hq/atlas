@@ -1,0 +1,28 @@
+{
+  "name": "short-clips-from-a-long-video",
+  "adaptation": "Grok Bot's marketplace template Video Edit Desk (best-video-editor), skill 'Short clips from a long video', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, X Freeze, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "best-video-editor",
+      "share_id": "kGiyk73f5CF8XtBMIh0gW",
+      "creator": "X Freeze",
+      "skill": "Short clips from a long video",
+      "category": "Marketing",
+      "appearances": [
+        "best-video-editor"
+      ],
+      "path": ".scratch/template-skills/capture/templates/best-video-editor.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b7ee1e2cc60cb0db62b2e59ca0f4586b2662818b10914e91b1e846bfb2585077"
+      }
+    }
+  ]
+}

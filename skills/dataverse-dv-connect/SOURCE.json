@@ -1,0 +1,31 @@
+{
+  "name": "dataverse-dv-connect",
+  "adaptation": "Grok Bot's Dataverse plugin skill dv-connect (plugin 26156871-dataverse), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "MIT, as the capture records for this plugin (26156871-dataverse/licenses/0-LICENSE in plugin-skills-part1.zip). The text belongs to its owners (Microsoft Corporation (microsoft/Dataverse-skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "26156871-dataverse",
+      "skill": "dv-connect",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "26156871-dataverse/skills/dv-connect/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/microsoft/Dataverse-skills/tree/1175021761a2f135ea7505208f074ed0fae45255/.github/plugins/dataverse/skills/dv-connect",
+      "captured": "2026-10-27",
+      "licence": "MIT",
+      "licence_from": "26156871-dataverse/licenses/0-LICENSE in plugin-skills-part1.zip",
+      "files": [
+        "SKILL.md",
+        "references/mcp-configuration.md",
+        "references/tools-setup.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6fbce01ca659ff5c858c9bce88e6eead00960b55a2b41d91f46192bc74bda957",
+        "references/mcp-configuration.md": "d6428705d55dfece39330f973eddc7add3969402f57f2071f869696af7b0c2e3",
+        "references/tools-setup.md": "ab17aa95cf024f310fd0e4c4dbfd0731eaf40798ba5c58772de92b6b8842655c"
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Public article</title></head>
+<body><h1>Public article</h1><div id="container"></div>
+<script>
+const options = new URLSearchParams(location.search);
+const container = document.getElementById('container');
+container.style.cssText = options.get('style') || '';
+if (options.get('surface') === 'widget') {
+  container.innerHTML = '<div class="g-recaptcha" style="width:304px;height:78px">Challenge</div>';
+} else {
+  const frame = document.createElement('iframe');
+  frame.width = '304';
+  frame.height = '78';
+  frame.src = options.get('surface') === 'frame'
+    ? '/recaptcha/api2/anchor?size=normal'
+    : '/captcha-visibility.html?surface=widget';
+  container.append(frame);
+}
+</script></body></html>

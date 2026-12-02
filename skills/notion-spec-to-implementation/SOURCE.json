@@ -1,0 +1,26 @@
+{
+  "name": "notion-spec-to-implementation",
+  "adaptation": "Grok Bot's Notion plugin skill spec-to-implementation (plugin 404-notion-workspace), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Notion Labs (makenotion/cursor-notion-plugin)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "404-notion-workspace",
+      "skill": "spec-to-implementation",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "404-notion-workspace/skills/spec-to-implementation/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/makenotion/cursor-notion-plugin/tree/cf1324609edba6d617164f1dec138aeb43f26735/skills/spec-to-implementation",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1748ef1e76f84b283349bd52742486687e3ca6e6ee231c754adcf5f8c8b8dfc1"
+      }
+    }
+  ]
+}

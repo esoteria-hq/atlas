@@ -1,0 +1,120 @@
+"""Hosted MCP setup and management contracts; only setup requests carry credentials."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from atlas.api.contracts.events import JsonValue
+from atlas.api.contracts.request_keys import Keyed
+
+type McpAuth = Literal["anonymous", "bearer", "oauth"]
+
+
+class McpToolView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    description: str
+    input_schema: dict[str, JsonValue]
+    digest: str
+    enabled: bool
+    # The `ui://` MCP App its answers show in, as a card in the chat; "" for none.
+    app: str = ""
+
+
+class McpConnectionView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    name: str
+    url: str
+    auth: McpAuth
+    state: str
+    problem: str | None
+    generation: int
+    revision: int
+    tools: list[McpToolView]
+    checked_at: float
+    preset_id: str | None = None
+
+
+class McpStartParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=100)
+    url: str = Field(min_length=1, max_length=2048)
+    auth: McpAuth
+    token: str | None = Field(default=None, max_length=16384, repr=False)
+    connection_id: str | None = None
+    preset_id: str | None = Field(default=None, max_length=200)
+
+
+class McpStartResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    attempt_id: str
+    tools: list[McpToolView]
+    authorization_url: str | None = None
+    sign_in_host: str | None = None
+    ready: bool
+    problem: str | None = None
+
+
+class McpAttemptParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    attempt_id: str
+
+
+class McpAttemptChangeParams(Keyed, McpAttemptParams):
+    """McpAttemptParams for a method that changes something: with its request key."""
+
+
+class McpConnectParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+    attempt_id: str
+    selected_tools: list[str]
+
+
+class McpConnectionParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+    connection_id: str
+
+
+class McpUpdateParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+    connection_id: str
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    selected_tools: list[str] | None = None
+    expected_revision: int | None = None
+
+
+class McpConnectionResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    connection: McpConnectionView
+
+
+class McpListResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    connections: list[McpConnectionView]
+
+
+class McpEmpty(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class McpPresetView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    service_id: str
+    name: str
+    url: str
+    auth: McpAuth
+    category: str
+    about: str
+    advertised_scopes: list[str]
+    offered: bool
+    problem: str | None
+    # A Meeting-notes app (its catalog entry names `meeting_notes`): Atlas checks it on its own
+    # after an outside meeting it didn't record, which its Connect dialog says.
+    checks_meeting_notes: bool
+
+
+class McpCatalogResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    presets: list[McpPresetView]

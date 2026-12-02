@@ -1,0 +1,3 @@
+# Browser recovery shares the operation deadline
+
+Old-tab recovery ran before the operation timer, and cancellation could leave duplicate rendering tabs. Budget readiness, recovery, input and DOM reading together, and confirm the old target is closed before restoring its URL in a blank replacement; a timeout or unconfirmed close returns a bounded failure instead of loading another copy. Process controlled SDK events in request-owned tasks, preserve child completion bookkeeping, and fence queued descendants while cancelling/joining running descendants before private Take over, and distinguish SDK-owned interrupted replies from actual request cancellation.

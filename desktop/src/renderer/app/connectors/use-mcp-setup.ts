@@ -1,0 +1,176 @@
+// Setup lifecycle keeps tokens and pending attempts out of saved renderer data.
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import type {
+  McpAuth,
+  McpConnectionView,
+  McpPresetView,
+  McpStartResult,
+} from "../../../contract/generated";
+import { answerOf, reason } from "../../api";
+import { MCP_KEY, finishMcpSignIn, useCustomMcp, useMcpCatalog } from "../../api/custom-mcp";
+import type { EngineClient } from "../../../shared/engine-client";
+import { useEngine } from "../../api/engine-context";
+import { attempt } from "../../lib/attempt";
+
+export type McpSetupTarget =
+  // `server`: the address (and a name for it) a Connect card asked for, filled in.
+  | { kind: "new-custom"; server?: { url: string; name: string } }
+  | { kind: "new-preset"; preset: McpPresetView }
+  | {
+      kind: "existing";
+      connection: McpConnectionView;
+      mode: "reconnect" | "another";
+    };
+
+type SetupOptions = {
+  onClose: () => void;
+  target: McpSetupTarget;
+};
+
+export function useMcpSetup({ onClose, target }: SetupOptions) {
+  const catalog = useMcpCatalog();
+  const initial = target.kind === "existing" ? target.connection : undefined;
+  const preset =
+    target.kind === "new-preset"
+      ? target.preset
+      : catalog.data?.presets.find((p) => p.id === initial?.preset_id);
+  const reconnect = target.kind === "existing" && target.mode === "reconnect";
+  // Another account of a connection starts unnamed: its old name would make a twin of it.
+  const another = target.kind === "existing" && target.mode === "another";
+  const engine = useEngine();
+  const queries = useQueryClient();
+  const asked = target.kind === "new-custom" ? target.server : undefined;
+  const [name, setName] = useState(
+    another ? "" : (initial?.name ?? preset?.name ?? asked?.name ?? ""),
+  );
+  // A name another connection has already: two tiles the user couldn't tell apart (live
+  // 2026-11-03 Add another account made an exact duplicate).
+  const taken = (useCustomMcp().data?.connections ?? []).find(
+    (c) =>
+      !(reconnect && c.id === initial?.id) &&
+      c.name.trim().toLowerCase() === name.trim().toLowerCase(),
+  )?.name;
+  const [url, setUrl] = useState(initial?.url ?? preset?.url ?? asked?.url ?? "");
+  const [auth, setAuth] = useState<McpAuth>(initial?.auth ?? preset?.auth ?? "anonymous");
+  const [token, setToken] = useState("");
+  const [reveal, setReveal] = useState(false);
+  const [setup, setSetup] = useState<McpStartResult | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { activeRef, attemptRef, controllerRef } = useSetupLifetime(engine);
+  const inspect = async () => {
+    setBusy(true);
+    setError(null);
+    const settle = () => {
+      if (activeRef.current) setBusy(false);
+    };
+    const failed = (err: unknown) => {
+      if (attemptRef.current) {
+        void engine.once("mcp.cancel", { attempt_id: attemptRef.current }).catch(() => {});
+        attemptRef.current = null;
+      }
+      if (activeRef.current) {
+        setSetup(null);
+        setToken("");
+        setError(reason(err));
+      }
+      settle();
+    };
+    controllerRef.current = new AbortController();
+    const started = await attempt(
+      engine
+        .once("mcp.start", {
+          name,
+          url,
+          auth,
+          ...((preset?.id ?? initial?.preset_id)
+            ? { preset_id: preset?.id ?? initial?.preset_id }
+            : {}),
+          ...(reconnect && initial ? { connection_id: initial.id } : {}),
+          ...(auth === "bearer" ? { token } : {}),
+        })
+        .then(answerOf),
+    );
+    if (!started.ok) return failed(started.error);
+    let answer = started.value;
+    if (!activeRef.current) {
+      const cancelled = await attempt(engine.once("mcp.cancel", { attempt_id: answer.attempt_id }));
+      if (!cancelled.ok) return failed(cancelled.error);
+      return settle();
+    }
+    attemptRef.current = answer.attempt_id;
+    setSetup(answer);
+    if (!answer.ready) {
+      const finished = await attempt(finishMcpSignIn(engine, answer, controllerRef.current.signal));
+      if (!finished.ok) return failed(finished.error);
+      answer = finished.value;
+      if (!activeRef.current) return settle();
+      setSetup(answer);
+    }
+    setToken("");
+    setSelected(answer.tools.filter((t) => t.enabled).map((t) => t.name));
+    settle();
+  };
+  const connect = async () => {
+    if (!setup) return;
+    setBusy(true);
+    setError(null);
+    const failed = (err: unknown) => {
+      setError(reason(err));
+      setBusy(false);
+    };
+    const connected = await attempt(
+      engine.once("mcp.connect", {
+        attempt_id: setup.attempt_id,
+        selected_tools: selected,
+      }),
+    );
+    if (!connected.ok) return failed(connected.error);
+    attemptRef.current = null;
+    const reread = await attempt(queries.invalidateQueries({ queryKey: MCP_KEY }));
+    if (!reread.ok) return failed(reread.error);
+    onClose();
+    setBusy(false);
+  };
+  return {
+    preset,
+    reconnect,
+    another,
+    taken: taken ?? null,
+    name,
+    setName,
+    url,
+    setUrl,
+    auth,
+    setAuth,
+    token,
+    setToken,
+    reveal,
+    setReveal,
+    setup,
+    selected,
+    setSelected,
+    busy,
+    error,
+    inspect,
+    connect,
+  };
+}
+
+function useSetupLifetime(engine: EngineClient) {
+  const controllerRef = useRef<AbortController | null>(null);
+  const attemptRef = useRef<string | null>(null);
+  const activeRef = useRef(true);
+  useEffect(() => {
+    activeRef.current = true;
+    return () => {
+      activeRef.current = false;
+      controllerRef.current?.abort();
+      if (attemptRef.current)
+        void engine.once("mcp.cancel", { attempt_id: attemptRef.current }).catch(() => {});
+    };
+  }, [engine]);
+  return { activeRef, attemptRef, controllerRef };
+}

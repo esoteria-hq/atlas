@@ -1,0 +1,97 @@
+{
+  "name": "prospecting",
+  "adaptation": "Atlas Stacked workflow; selected methodology paraphrased and adapted; no upstream execution infrastructure or unreviewed helper imported.",
+  "sources": [
+    {
+      "repo": "marketing",
+      "path": "skills/prospecting/SKILL.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/prospecting/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "small-business/skills/lead-finder/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/small-business/skills/lead-finder/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "small-business/skills/grow-pipeline/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/small-business/skills/grow-pipeline/SKILL.md"
+    },
+    {
+      "repo": "marketing",
+      "path": "skills/prospecting/references/enrichment-playbook.md",
+      "revision": "28e4a81a3464475cbccc3c2bbcfe414bcabae32b",
+      "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/prospecting/references/enrichment-playbook.md"
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "pg",
+      "share_id": "i03IaF768-ielyzegoGye",
+      "creator": "Krista Letz",
+      "skill": "Build the target list",
+      "category": "Sales",
+      "appearances": [
+        "pg"
+      ],
+      "path": ".scratch/template-skills/capture/templates/pg.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "references/target-list.md"
+      ],
+      "sha256": {
+        "references/target-list.md": "c451c451699e40f2760d9dd9ef5d7dc8e776fd5c451a9fdea1f96c70f4cb9c9e"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "pg",
+      "share_id": "i03IaF768-ielyzegoGye",
+      "creator": "Krista Letz",
+      "skill": "Research a prospect",
+      "category": "Sales",
+      "appearances": [
+        "pg"
+      ],
+      "path": ".scratch/template-skills/capture/templates/pg.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "references/target-list.md"
+      ],
+      "sha256": {
+        "references/target-list.md": "af3e9e7b547783004af856471b058bd1be4a04dd888e5e9b35282fac1b9ce390"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "prospector",
+      "share_id": "RpAQeGjhzaiO6_Rq_4fyC",
+      "creator": "Caro Scalercio",
+      "skill": "prospecting-loop",
+      "category": "Sales",
+      "appearances": [
+        "prospector"
+      ],
+      "path": ".scratch/template-skills/capture/templates/prospector.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "references/target-list.md"
+      ],
+      "sha256": {
+        "references/target-list.md": "0c6306086361a57f8e9acae2d954093708ed2b77b8d8fd304e02fe0a33ce77c1"
+      },
+      "merged": true
+    }
+  ],
+  "shipped_support": "Only authored Atlas references and explicitly reviewed helper assets. Upstream supporting files are not automatically shipped."
+}

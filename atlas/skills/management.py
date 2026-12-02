@@ -1,0 +1,179 @@
+"""Atomic personal skill imports and profile-owned enable/disable state."""
+
+import base64
+import fcntl
+import json
+import os
+import re
+import shutil
+import tempfile
+from collections.abc import Generator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import cast
+
+from atlas import paths
+from atlas.skills.catalog import (
+    MAX_FILE,
+    MAX_FILES,
+    MAX_PACKAGE,
+    cached_roots,
+    members,
+    package_version,
+    parse,
+)
+
+_NAME_LIMIT = 100
+# A personal skill's folder name, which is also its frontmatter `name`.
+SKILL_NAME = re.compile(rf"[a-z0-9][a-z0-9-]{{0,{_NAME_LIMIT - 1}}}")
+
+
+def saved_name(name: str) -> str:
+    """`name` in its valid form: lowercase, each run of other characters one hyphen, no hyphen at
+    either end, cut to the limit. Raises ValueError when nothing is left."""
+    form = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:_NAME_LIMIT].rstrip("-")
+    if not form:
+        raise ValueError("A skill name needs at least one letter or number.")
+    return form
+
+
+def with_frontmatter_name(skill_md: str, name: str) -> str:
+    """`skill_md` with its frontmatter `name` set to `name`, every other key and line kept."""
+    text = skill_md.lstrip("\ufeff").replace("\r\n", "\n")
+    front, separator, rest = text[4:].partition("\n---")
+    renamed = re.sub(r"(?m)^name:.*$", lambda _: "name: " + name, front, count=1)
+    result = "---\n" + renamed + separator + rest
+    if parse(result).get("name") != name:
+        raise ValueError("Write the skill's name on one line of its frontmatter.")
+    return result
+
+
+@contextmanager
+def lock() -> Generator[None]:
+    root = paths.skills_dir()
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (root / ".lock").open("a") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        for backup in root.glob(".old-*"):
+            target = root / backup.name.removeprefix(".old-")
+            if backup.is_symlink():
+                raise ValueError("A skill backup cannot be a symlink.")
+            if target.exists():
+                shutil.rmtree(backup)
+            else:
+                os.replace(backup, target)
+        try:
+            yield
+        finally:
+            fcntl.flock(stream, fcntl.LOCK_UN)
+
+
+def disabled() -> set[str]:
+    try:
+        data = json.loads(paths.skills_state_file().read_text())
+        return set(cast(list[str], data)) if isinstance(data, list) else set()
+    except FileNotFoundError:
+        return set()
+    except (ValueError, OSError):
+        return {"*"}
+
+
+def set_enabled(identity: str, enabled: bool) -> None:
+    from atlas.skills.catalog import catalog
+
+    if not any(s.id == identity for s in catalog(extra_roots=cached_roots())):
+        raise ValueError("No such skill.")
+    with lock():
+        state = disabled()
+        if enabled:
+            state.discard(identity)
+        else:
+            state.add(identity)
+        destination = paths.skills_state_file()
+        temporary = destination.with_suffix(".partial")
+        temporary.write_text(json.dumps(sorted(state)))
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, destination)
+
+
+def install(files: dict[str, str], *, expected_version: str | None = None) -> str:
+    """Import base64 members; replacement needs the inspected version and is atomic."""
+    if "SKILL.md" not in files or len(files) > MAX_FILES:
+        raise ValueError("Provide SKILL.md and a bounded skill package.")
+    decoded: dict[str, bytes] = {}
+    for name, encoded in files.items():
+        relative = Path(name)
+        if (
+            not name
+            or not relative.parts
+            or relative.is_absolute()
+            or ".." in relative.parts
+            or "\\" in name
+            or name.startswith(".")
+        ):
+            raise ValueError("Skill package files must have safe relative names.")
+        try:
+            content = base64.b64decode(encoded, validate=True)
+        except ValueError as error:
+            raise ValueError("Skill members need valid base64 bytes.") from error
+        if len(content) > MAX_FILE:
+            raise ValueError("This skill file exceeds the size limit.")
+        decoded[name] = content
+    if sum(map(len, decoded.values())) > MAX_PACKAGE:
+        raise ValueError("This skill package exceeds the size limit.")
+    data = parse(decoded["SKILL.md"].decode("utf-8"))
+    name = str(data["name"])
+    if not SKILL_NAME.fullmatch(name):
+        raise ValueError("Use a skill name with lowercase letters, numbers and hyphens.")
+    with lock():
+        target = paths.skills_dir() / name
+        if target.is_symlink():
+            raise ValueError("A skill directory cannot be a symlink.")
+        if expected_version and not target.exists():
+            raise ValueError("The inspected skill is no longer present.")
+        if target.exists():
+            current = package_version(target)
+            if not expected_version or current != expected_version:
+                raise ValueError(
+                    "This skill exists or changed. Inspect its version before replacing it."
+                )
+        temporary = Path(tempfile.mkdtemp(prefix=".import-", dir=paths.skills_dir()))
+        backup = paths.skills_dir() / (".old-" + name)
+        try:
+            for member, content in decoded.items():
+                destination = temporary / member
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes(content)
+                os.chmod(destination, 0o600)
+            members(temporary)
+            if target.exists():
+                os.replace(target, backup)
+            try:
+                os.replace(temporary, target)
+            except BaseException:
+                if backup.exists():
+                    os.replace(backup, target)
+                raise
+            if backup.exists():
+                shutil.rmtree(backup)
+        finally:
+            shutil.rmtree(temporary, ignore_errors=True)
+    return "personal:" + name
+
+
+def remove(identity: str, *, expected_version: str | None = None) -> None:
+    from atlas.skills.catalog import catalog
+
+    skill = next((s for s in catalog(extra_roots=cached_roots()) if s.id == identity), None)
+    if skill is None:
+        raise ValueError("No such skill.")
+    if skill.origin != "personal":
+        set_enabled(identity, False)
+        return
+    with lock():
+        if expected_version is not None and package_version(skill.directory) != expected_version:
+            raise ValueError("The personal skill changed; inspect it before resetting.")
+        if skill.directory == paths.skills_dir():
+            (skill.directory / "SKILL.md").unlink()
+        else:
+            shutil.rmtree(skill.directory)

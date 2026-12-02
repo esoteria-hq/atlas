@@ -1,0 +1,16 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Account recovery</title></head>
+<body>
+  <h1>Recover your account</h1>
+  <div id="answers"></div>
+  <iframe id="pin" title="PIN"></iframe>
+  <label>Nickname <input id="nickname"></label>
+  <script>
+    // A security answer behind a closed shadow root, and a PIN in another site's frame.
+    document.getElementById("answers").attachShadow({mode: "closed"}).innerHTML =
+      '<label>Security answer <input id="answer"></label>';
+    document.getElementById("pin").src = `http://localhost:${location.port}/private-pin.html`;
+  </script>
+</body>
+</html>

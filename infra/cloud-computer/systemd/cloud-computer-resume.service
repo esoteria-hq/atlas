@@ -1,0 +1,10 @@
+[Unit]
+Description=Verify required Atlas release before recovering retained workloads
+After=network-online.target cloud-computer-control.service
+Wants=network-online.target cloud-computer-control.service
+ConditionPathExists=/opt/cloud-computer/hibernation
+
+[Service]
+Type=oneshot
+ExecStart=/opt/cloud-computer/infra/resume-release.sh
+TimeoutStartSec=600

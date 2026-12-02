@@ -1,0 +1,104 @@
+// The desktop's crash reports (Electron's minidumps of every process): sent to the user's own Atlas
+// server, which keeps them for the developer, and deleted here once it has them
+// (docs/adr/2026-11-02-desktop-crash-reports-go-to-the-users-own-server.md).
+import { readdir, readFile, rm, stat, unlink } from "node:fs/promises";
+import { join } from "node:path";
+import { clientHeaders } from "../shared/client-version";
+import type { Connection } from "./connection";
+
+/** The most the server takes (`atlas.api.desktop_crashes.MAX_CRASH_BYTES`). */
+export const MAX_CRASH_BYTES = 10 * 1024 * 1024;
+/** Where Crashpad leaves a finished report. With uploading off, a Mac's stays in `pending`
+ * (`completed` holds one an upload took, kept for an older setup); Windows's goes to `reports`. One
+ * in `new` is still being written. */
+const FINISHED = ["pending", "completed", "reports"];
+/** How long after a process dies its report is looked for: Crashpad finishes it first. */
+const AFTER_A_CRASH_MS = 10_000;
+
+type Post = (url: string, init: RequestInit) => Promise<Response>;
+
+/** Sends every finished report in `dir`, one at a time, and deletes each the server kept; one too
+ * big for the server is deleted unsent. Signed out, out of reach or refused, it stops, and every
+ * report left waits for the next time. */
+export async function sendCrashReports({
+  dir,
+  server,
+  post = fetch,
+}: {
+  dir: string;
+  server: Connection | null;
+  post?: Post;
+}): Promise<void> {
+  if (!server?.token) return;
+  for (const report of await finishedReports(dir)) {
+    const { size } = await stat(report);
+    if (size > MAX_CRASH_BYTES) {
+      await unlink(report);
+      continue;
+    }
+    let response: Response;
+    try {
+      response = await post(`${server.serverUrl}/client/crashes`, {
+        method: "POST",
+        headers: { ...clientHeaders(server.token), "Content-Type": "application/octet-stream" },
+        body: await readFile(report),
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch {
+      return;
+    }
+    if (!response.ok) return;
+    await unlink(report);
+  }
+}
+
+/** Deletes every finished report in `dir` unsent: at sign-out, so one kept while signed out or out
+ * of reach never goes to the next user's server. One still being written can't be told apart. */
+export async function forgetCrashReports(dir: string): Promise<void> {
+  await Promise.all((await finishedReports(dir)).map((report) => rm(report, { force: true })));
+}
+
+async function finishedReports(dir: string): Promise<string[]> {
+  const found = await Promise.all(
+    FINISHED.map(async (folder) => {
+      const names = await readdir(join(dir, folder)).catch(() => []);
+      return names.filter((name) => name.endsWith(".dmp")).map((name) => join(dir, folder, name));
+    }),
+  );
+  return found.flat();
+}
+
+/** Sends the reports in `dir` now, and again a little after any of Atlas's processes dies (`onGone`
+ * hears each), one sending at a time; a failure is logged and tried again the next time. Returns
+ * the stop. */
+export function startCrashReports({
+  dir,
+  server,
+  onGone,
+}: {
+  dir: string;
+  server: () => Connection | null;
+  onGone: (listener: () => void) => () => void;
+}): () => void {
+  let sending: Promise<void> | null = null;
+  const send = () => {
+    sending ??= sendCrashReports({ dir, server: server() })
+      .catch((error: unknown) => console.warn("[main] crash reports not sent:", error))
+      .finally(() => {
+        sending = null;
+      });
+  };
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const off = onGone(() => {
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      send();
+    }, AFTER_A_CRASH_MS);
+    timers.add(timer);
+  });
+  send();
+  return () => {
+    off();
+    for (const timer of timers) clearTimeout(timer);
+  };
+}

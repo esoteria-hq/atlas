@@ -1,0 +1,185 @@
+"""Every kind of run on the user's ChatGPT subscription, not only their chat: a routine's run, a
+Subagent and a Compose press each run their turn on Codex, with their own tools and prompt, every
+call through Atlas's one tool path, and each kind's own endings kept: a background run brings no
+card to the chat, a parent waits on its Subagent or reads its report, and a quantum whose steps
+are spent ends with the loop's closing call (a checkpoint, or a Subagent's report at its limit)
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
+
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from atlas.harness.budget import GRACE_REQUEST, SUBAGENT_LIMIT_REQUEST
+from tests.api.rpc import Rpc
+from tests.fakes.fake_codex import Call, FakeCodex, Started, Step
+from tests.fakes.fake_openai import FakeOpenAI
+from tests.fakes.side_calls import is_side_call
+from tests.waits import HANG_GUARD
+
+type Json = dict[str, Any]
+
+REPORT = "Acme renews in March."
+RESEARCH: Json = {"subagent_type": "executor", "description": "Research", "prompt": "Research Acme"}
+
+
+def _said(content: str, call_id: str = "call_send") -> Call:
+    return Call("SendToUser", {"content": content, "end_turn": True}, call_id)
+
+
+def _child(started: Started) -> bool:
+    return "Your assignment:" in started.prompt
+
+
+def _reported(started: Started) -> bool:
+    return not _child(started) and REPORT in started.prompt
+
+
+def _runs(fake_openai: FakeOpenAI) -> list[Json]:
+    """The run calls that went to the key: none, on the subscription."""
+    return [body for body in fake_openai.requests if not is_side_call(body)]
+
+
+def _settled(rpc: Rpc, task_id: str) -> Json:
+    deadline = time.monotonic() + HANG_GUARD
+    while time.monotonic() < deadline:
+        task = rpc.call("task.list", {"task_id": task_id})["tasks"][0]
+        if task["status"] in {"completed", "failed", "waiting", "stopped"}:
+            return task
+        time.sleep(0.01)
+    raise AssertionError("the run did not settle")
+
+
+def test_a_routines_run_runs_on_codex_with_its_own_tools_and_brings_no_card(
+    rpc: Rpc, fake_openai: FakeOpenAI, fake_codex: FakeCodex
+) -> None:
+    routine = rpc.call(
+        "routine.save",
+        {
+            "name": "Shipping",
+            "instruction": "Check shipping changes",
+            "trigger": {"kind": "schedule", "cron": "0 9 * * *"},
+        },
+    )["routine"]
+    fake_codex.turn(
+        Step(Call("UpdateRoutineProgress", {"action": "update", "quiet": True})),
+        Step("Nothing changed."),
+    )
+
+    task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
+
+    assert _settled(rpc, task_id)["status"] == "completed"
+    [run] = fake_codex.runs
+    assert "Check shipping changes" in run.prompt
+    assert "UpdateRoutineProgress" in run.tools and "SendToUser" not in run.tools
+    assert rpc.call("execution.list")["cards"] == []
+    assert rpc.call("routine.list")["routines"][0]["checks"][0]["outcome"] == "quiet"
+    assert _runs(fake_openai) == []
+
+
+def test_a_subagent_runs_on_codex_and_its_report_wakes_its_parent(
+    rpc: Rpc, fake_openai: FakeOpenAI, fake_codex: FakeCodex
+) -> None:
+    fake_codex.turn(
+        Step(Call("Task", RESEARCH, "call_task")),
+        Step(_said("Researching Acme in the background.", "call_on_it")),
+    )
+    fake_codex.turn(Step(REPORT), when=_child)
+    fake_codex.turn(Step(_said("Acme renews in March, per the research.")), when=_reported)
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Delegate the Acme research")
+    events = rpc.events_until_complete(session_id=session)
+
+    assert [e["payload"]["content"] for e in events if e["type"] == "message.sent"] == [
+        "Acme renews in March, per the research."
+    ]
+    parent, child, woken = fake_codex.runs
+    assert _child(child) and "Research Acme" in child.prompt
+    # A Subagent talks to its parent, never the user, and starts none of its own.
+    assert "SendToUser" in parent.tools and "SendToUser" not in child.tools
+    assert "Task" not in child.tools
+    assert REPORT in woken.prompt
+    [helper] = [task for task in rpc.call("task.list")["tasks"] if task["parent_id"]]
+    assert helper["status"] == "completed"
+    assert _runs(fake_openai) == []
+
+
+def test_a_parent_on_codex_waits_for_its_subagent_inside_the_call(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    waited = {**RESEARCH, "run_in_background": False}
+    fake_codex.turn(Step(Call("Task", waited, "call_task")), Step(_said("Acme renews in March.")))
+    fake_codex.turn(Step(REPORT), when=_child)
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "Find out when Acme renews")
+
+    # The Task call answered Codex only once the Subagent had finished, with its report.
+    answered = str(fake_codex.runs[0].answers["call_task"]["contentItems"][0]["text"])
+    assert '"status": "completed"' in answered and REPORT in answered
+    assert events[-1]["payload"]["status"] == "complete"
+
+
+@pytest.fixture
+def short(isolated_home: Path) -> None:
+    """Quanta of three steps and a Subagent limit of four: the Subagent reaches it in its second
+    quantum, while Atlas itself never ends a quantum."""
+    (isolated_home / "config.yaml").write_text(
+        "model: chatgpt-subscription\n"
+        "execution:\n  iterations: 3\n  subagent_calls: 4\n  check_in_calls: 40\n"
+    )
+
+
+@pytest.mark.usefixtures("short")
+def test_a_subagent_on_codex_checkpoints_then_reports_at_its_limit(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    fake_codex.turn(
+        Step(Call("Task", RESEARCH, "call_task")),
+        Step(_said("Researching Acme in the background.", "call_on_it")),
+    )
+    for first in (True, False):
+        searches = [Step(Call("SearchPastChats", {"query": f"acme {n} {first}"})) for n in range(4)]
+        fake_codex.turn(*searches, when=_child)
+    fake_codex.answer(
+        "Checkpoint: three searches on Acme.", when=lambda c: GRACE_REQUEST in c.prompt
+    )
+    fake_codex.answer(REPORT, when=lambda c: SUBAGENT_LIMIT_REQUEST in c.prompt)
+    fake_codex.turn(Step(_said("The helper ran out of room.")), when=_reported)
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Delegate the Acme research")
+    rpc.events_until_complete(session_id=session)
+
+    first, second = [s for s in fake_codex.runs if _child(s)]
+    # Each quantum's Codex turn ends at its three steps, the fourth never run; the next reads
+    # the checkpoint.
+    assert first.played == second.played == 3
+    assert first.interrupted and len(first.answers) == 3
+    assert "Checkpoint: three searches on Acme." in second.prompt
+    woken = fake_codex.runs[-1]
+    assert "Stopped at its limit of 4 model calls" in woken.prompt and REPORT in woken.prompt
+    [helper] = [task for task in rpc.call("task.list")["tasks"] if task["parent_id"]]
+    assert (helper["status"], helper["wait_reason"]) == ("completed", None)
+
+
+def test_a_compose_press_on_codex_says_its_kind_and_never_shows_its_tag_line(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    fake_codex.turn(Step("[to type]\nThursday works for me."))
+    screen = {
+        "app": "Google Chrome",
+        "title": "Re: Pricing for Q4 - priya@acme.com - Gmail",
+        "url": "https://mail.google.com/mail/u/0/#inbox/FMfcgzQXJWhvbRCnzQ",
+        "selection": "Could we move our call to Thursday?",
+    }
+
+    rpc.call("compose.submit", {"instruction": "reply saying Thursday works", "screen": screen})
+    events = rpc.events_until_complete()
+
+    assert events[-1]["payload"]["text"] == "Thursday works for me."
+    assert events[-1]["payload"]["to_type"] is True
+    [press] = fake_codex.runs
+    assert "reply saying Thursday works" in press.prompt

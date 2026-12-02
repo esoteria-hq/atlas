@@ -1,0 +1,484 @@
+// Not now and Dismiss on every card (.scratch/card-system/spec.md decision 11): Not now sets an
+// approval card or an Atlas card aside until the next morning and says when it comes back, the
+// card hidden until then; Dismiss removes it for good (a result's takes the approval cards its
+// work prepared); What Atlas did lists what was dismissed, with Bring back. A spoken "not now"
+// sets aside, "dismiss it" dismisses, and a card in a chat set aside stays in its place, keyless.
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import type { ApprovalCard } from "../../src/contract/generated";
+import { setAsideWords } from "../../src/shared/card-outcome";
+import { FakeEngine } from "./fake-engine";
+import { atlasWork } from "./fake-atlas-work";
+import { PRICING_DRAFT, reviewingCard } from "./fake-execution-reviews";
+import { openCard, openMainWindow, railTo, searchTo, shownCard } from "./open-main-window";
+import { engineDoes, openSessionPage } from "./open-session";
+
+afterEach(() => vi.useRealTimers());
+
+const DRAFT: ApprovalCard = { ...structuredClone(PRICING_DRAFT), session_id: "compose-1" };
+const BACK = /^Set aside\. Back (tomorrow |\w+day )?at 8am\.$/;
+/** The set-aside toast's Undo, named for its words: every Not now's toast has one (ESO-157). */
+const undoSetAside = () =>
+  screen.findByRole("button", { name: /^Undo: Set aside\. Back (tomorrow |\w+day )?at 8am$/ });
+
+it("says when a set-aside card comes back: the morning's clock, and its day when not today", () => {
+  const at = (day: number, hour: number, minute = 0) =>
+    new Date(2026, 9, day, hour, minute).getTime();
+  expect(setAsideWords(at(16, 8) / 1000, at(16, 6))).toBe("Set aside. Back at 8am.");
+  expect(setAsideWords(at(17, 8) / 1000, at(16, 21))).toBe("Set aside. Back tomorrow at 8am.");
+  expect(setAsideWords(at(19, 8, 30) / 1000, at(16, 21))).toBe("Set aside. Back Monday at 8:30am.");
+});
+
+it("says when it comes back on the rep's own clock, not this computer's", () => {
+  const morningInKolkata = Date.UTC(2026, 9, 17, 2, 30) / 1000;
+  const eveningInKolkata = Date.UTC(2026, 9, 16, 15, 0);
+  expect(setAsideWords(morningInKolkata, eveningInKolkata, "Asia/Kolkata")).toBe(
+    "Set aside. Back tomorrow at 8am.",
+  );
+  const morningInNewYork = Date.UTC(2026, 9, 17, 12, 0) / 1000;
+  const nightInNewYork = Date.UTC(2026, 9, 17, 3, 0);
+  expect(setAsideWords(morningInNewYork, nightInNewYork, "America/New_York")).toBe(
+    "Set aside. Back tomorrow at 8am.",
+  );
+  expect(setAsideWords(morningInNewYork, nightInNewYork, "Asia/Kolkata")).toBe(
+    "Set aside. Back at 5:30pm.",
+  );
+});
+
+it("an approval card's Not now says when it would come back on the rep's clock", async () => {
+  // 6:30am in Kolkata: the card would be back at 8am today there.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(Date.UTC(2026, 9, 16, 1, 0));
+  const engine = new FakeEngine();
+  engine.rep = { ...engine.rep, timezone: { name: "Asia/Kolkata", device_id: null } };
+  engine.waiting(structuredClone(DRAFT));
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+  const card = within(await shownCard(DRAFT.summary));
+
+  await waitFor(() =>
+    expect(card.getByRole("button", { name: "Not now" })).toHaveAttribute("title", "Back at 8am"),
+  );
+});
+
+it("an approval card's Not now sets it aside until the morning, says so, and it is back then", async () => {
+  const engine = new FakeEngine();
+  engine.waiting(structuredClone(DRAFT));
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+  const card = within(await shownCard(DRAFT.summary));
+
+  await user.click(card.getByRole("button", { name: "Not now" }));
+
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: DRAFT.summary })).not.toBeInTheDocument(),
+  );
+  expect(engine.decisions).toMatchObject([
+    { approval_id: DRAFT.id, decision: "not_now", by: "pressed" },
+  ]);
+  expect(await undoSetAside()).toBeVisible();
+  expect(engine.cards.get(DRAFT.id)?.status).toBe("pending");
+
+  await engineDoes(() => engine.attention.morningCame());
+  expect(await shownCard(DRAFT.summary)).toBeVisible();
+});
+
+it("a draft card's Discard removes it for good, and no card offers Not interested", async () => {
+  const engine = new FakeEngine();
+  engine.waiting(structuredClone(DRAFT));
+  atlasWork(engine, "pilot", { title: "Pilot proposal", communication: "Wingtip might buy." });
+  const { user } = await openMainWindow({ engine });
+  expect(await shownCard("Pilot proposal")).toBeVisible();
+  expect(screen.queryByText(/Not interested|Remind me in one hour/)).toBeNull();
+  await railTo(user, /^Needs you/);
+  const card = within(await shownCard(DRAFT.summary));
+
+  await user.click(card.getByRole("button", { name: "Discard" }));
+
+  await waitFor(() => expect(engine.cards.get(DRAFT.id)?.status).toBe("dismissed"));
+  expect(engine.decisions).toMatchObject([
+    { approval_id: DRAFT.id, decision: "dismiss", by: "pressed" },
+  ]);
+});
+
+it("a spoken “not now” sets the lit card aside and “dismiss it” dismisses it", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  engine.waiting(structuredClone(DRAFT));
+  engine.waiting({ ...structuredClone(DRAFT), id: "draft-2", summary: "Email to raj@acme.com" });
+  const { user, say } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+  await shownCard(DRAFT.summary);
+
+  expect(await say("not now")).toMatchObject({
+    kind: "acted",
+    notice: "Setting it aside.",
+  });
+  await act(() => vi.advanceTimersByTimeAsync(5_100));
+  expect(await say("dismiss it")).toMatchObject({
+    kind: "acted",
+    notice: "Dismissing it.",
+  });
+  await act(() => vi.advanceTimersByTimeAsync(5_100));
+
+  await waitFor(() =>
+    expect(engine.decisions.map(({ decision, by }) => [decision, by])).toEqual([
+      ["not_now", "spoken"],
+      ["dismiss", "spoken"],
+    ]),
+  );
+});
+
+it("Needs you lists what is set aside, and Bring it back now puts each back (live 2026-10-20)", async () => {
+  const engine = new FakeEngine();
+  engine.waiting(structuredClone(DRAFT));
+  atlasWork(engine, "pilot", { title: "Pilot proposal", communication: "Wingtip might buy." });
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+  const draft = within(await openCard(user, DRAFT.summary));
+  await user.click(draft.getByRole("button", { name: "Not now" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: DRAFT.summary })).not.toBeInTheDocument(),
+  );
+
+  // Once set aside, a card was nowhere until 8am: Needs you now lists it apart.
+  const aside = within(await screen.findByRole("region", { name: "Set aside" }));
+  const row = within(await aside.findByRole("listitem", { name: DRAFT.heading ?? DRAFT.summary }));
+  expect(row.getByText(/^Back (tomorrow |\w+day )?at 8am\.$/)).toBeVisible();
+  await user.click(row.getByRole("button", { name: "Bring it back now" }));
+
+  expect(await screen.findByRole("region", { name: DRAFT.summary })).toBeVisible();
+  expect(engine.decisions.at(-1)).toMatchObject({
+    approval_id: DRAFT.id,
+    decision: "back_now",
+    by: "pressed",
+  });
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Set aside" })).toBeNull());
+});
+
+it("an Atlas card's Not now says when it comes back", async () => {
+  const engine = new FakeEngine();
+  atlasWork(engine, "pilot", { title: "Pilot proposal", communication: "Wingtip might buy." });
+  const { user } = await openMainWindow({ engine });
+  const card = within(await shownCard("Pilot proposal"));
+
+  await user.click(card.getByRole("button", { name: "Not now" }));
+
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "Pilot proposal" })).not.toBeInTheDocument(),
+  );
+  expect(await undoSetAside()).toBeVisible();
+  expect(
+    engine.requests.find((request) => request.method === "execution.attention")?.params,
+  ).toEqual({ task_id: "pilot", action: "not_now" });
+});
+
+it("a question card outside a chat has Not now, which sets it aside until the morning", async () => {
+  const engine = new FakeEngine();
+  atlasWork(
+    engine,
+    "prospects",
+    { title: "Weekly prospects", needs_you: true },
+    { status: "waiting", wait_reason: "answer" },
+  );
+  engine.handlers["task.questions"] = (_params, { answer }) =>
+    answer({
+      question_id: "q-1",
+      questions: [
+        {
+          question: "Which region should Atlas look in?",
+          options: ["Europe"],
+          answer_kind: "choice" as const,
+        },
+      ],
+    });
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+  const card = within(await shownCard("Which region should Atlas look in?"));
+
+  await user.click(card.getByRole("button", { name: "Not now" }));
+
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("region", { name: "Which region should Atlas look in?" }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(await undoSetAside()).toBeVisible();
+});
+
+it.each([
+  [
+    "stuck",
+    {
+      title: "The pipeline read is stuck",
+      needs_you: true,
+      stuck_reason: "HubSpot timed out.",
+      stuck_fix: "try_again" as const,
+    },
+    { status: "waiting" as const, wait_reason: "try-again" },
+  ],
+  [
+    "question",
+    { title: "Weekly prospects", needs_you: true },
+    { status: "waiting" as const, wait_reason: "answer" },
+  ],
+])(
+  // Its key says what it does: Stop (the user, 2026-11-06).
+  "a %s card's Stop stops its work and takes it off; What Atlas did brings it back",
+  async (_kind, card, task) => {
+    const engine = new FakeEngine();
+    atlasWork(engine, "pipeline", card, task);
+    engine.handlers["task.questions"] = (_params, { answer }) =>
+      answer({
+        question_id: "q-1",
+        questions: [
+          {
+            question: "Which region should Atlas look in?",
+            options: ["Europe"],
+            answer_kind: "choice" as const,
+          },
+        ],
+      });
+    const { user } = await openMainWindow({ engine });
+    await railTo(user, /^Needs you/);
+    const name = "stuck_reason" in card ? card.title : "Which region should Atlas look in?";
+    const shown = within(await screen.findByRole("region", { name }));
+
+    await user.click(shown.getByRole("button", { name: "Stop" }));
+
+    await waitFor(() => expect(screen.queryByRole("region", { name })).not.toBeInTheDocument());
+    await searchTo(user, "What Atlas did");
+    const dismissed = within(await shownCard("Dismissed"));
+    const row = within(dismissed.getByRole("listitem", { name: card.title }));
+    // Its work is stopped, so nothing comes back to show: Atlas looks at its Open item again,
+    // and says so (live 2026-11-03 it went from Dismissed to nowhere, silently).
+    await user.click(row.getByRole("button", { name: "Bring back" }));
+    expect(
+      await screen.findByText(
+        `Atlas is looking at “${card.title}” again. You'll get a fresh card if it still needs you.`,
+      ),
+    ).toBeInTheDocument();
+  },
+);
+
+it("a result's Dismiss takes the approval card its work prepared, and What Atlas did brings both back", async () => {
+  const engine = new FakeEngine();
+  reviewingCard(engine);
+  const { user } = await openMainWindow({ engine });
+  const result = within(await shownCard("Pricing follow-up"));
+  expect(await shownCard(PRICING_DRAFT.summary)).toBeVisible();
+
+  await user.click(result.getByRole("button", { name: "Dismiss" }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("region", { name: "Pricing follow-up" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: PRICING_DRAFT.summary })).not.toBeInTheDocument();
+  });
+  expect(engine.cards.get(PRICING_DRAFT.id)?.status).toBe("dismissed");
+
+  await searchTo(user, "What Atlas did");
+  const dismissed = within(await shownCard("Dismissed"));
+  const row = within(dismissed.getByRole("listitem", { name: "Pricing follow-up" }));
+  await user.click(row.getByRole("button", { name: "Bring back" }));
+
+  // Nothing else was dismissed: the list goes.
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Dismissed" })).toBeNull());
+  expect(engine.requests.find((request) => request.method === "trail.bring_back")?.params).toEqual({
+    card: "atlas",
+    id: "pricing-review",
+  });
+  await railTo(user, "Home");
+  expect(await shownCard("Pricing follow-up")).toBeVisible();
+  // Its work stopped with the Dismiss, so the draft holds nothing up: it waits on Needs you.
+  await railTo(user, /^Needs you/);
+  expect(await openCard(user, PRICING_DRAFT.summary)).toBeVisible();
+});
+
+it("a refused Bring back says the engine's reason on its row", async () => {
+  const engine = new FakeEngine();
+  engine.attention.dismissed = [
+    { card: "approval", id: "gone", heading: "Email to Lee", dismissed_at: Date.now() / 1000 },
+  ];
+  const { user } = await openMainWindow({ engine });
+  await searchTo(user, "What Atlas did");
+  const row = within(
+    within(await shownCard("Dismissed")).getByRole("listitem", {
+      name: "Email to Lee",
+    }),
+  );
+
+  await user.click(row.getByRole("button", { name: "Bring back" }));
+
+  expect(await row.findByRole("alert")).toHaveTextContent("This card is no longer kept.");
+});
+
+it("a card Atlas withdrew says why on its row, and still has Bring back", async () => {
+  const engine = new FakeEngine();
+  engine.attention.dismissed = [
+    {
+      card: "atlas",
+      id: "dana-reply",
+      heading: "Dana wants pricing",
+      dismissed_at: Date.now() / 1000,
+      withdrawn_reason: "You replied to Dana yourself in Gmail.",
+    },
+  ];
+  const { user } = await openMainWindow({ engine });
+  await searchTo(user, "What Atlas did");
+  const row = within(
+    within(await shownCard("Dismissed")).getByRole("listitem", {
+      name: "Dana wants pricing",
+    }),
+  );
+
+  expect(row.getByText("Withdrawn by Atlas: You replied to Dana yourself in Gmail.")).toBeVisible();
+  expect(row.getByRole("button", { name: "Bring back" })).toBeEnabled();
+});
+
+it("a Bring back the engine didn't take says so on its row, which stays", async () => {
+  const engine = new FakeEngine();
+  engine.attention.dismissed = [
+    { card: "approval", id: "lee", heading: "Email to Lee", dismissed_at: Date.now() / 1000 },
+  ];
+  engine.attention.bringsBack = false;
+  const { user } = await openMainWindow({ engine });
+  await searchTo(user, "What Atlas did");
+  const row = within(
+    within(await shownCard("Dismissed")).getByRole("listitem", {
+      name: "Email to Lee",
+    }),
+  );
+
+  await user.click(row.getByRole("button", { name: "Bring back" }));
+
+  expect(await row.findByRole("alert")).toHaveTextContent("Atlas couldn't bring it back.");
+  expect(row.getByRole("button", { name: "Bring back" })).toBeEnabled();
+});
+
+it("in a chat, a card set aside stays in its place, says when it's back and can come back now", async () => {
+  const engine = new FakeEngine();
+  const opened = await openSessionPage(engine);
+  await opened.user.type(opened.messageBox(), "Email Priya{Enter}");
+  const run = await engine.nextRun();
+  await engineDoes(() => {
+    run.toolStart("call-1", "DraftExternalMessage", {});
+    run.toolComplete("call-1", "DraftExternalMessage", true, "Proposed.");
+    run.proposeCard("call-1", { ...structuredClone(DRAFT), session_id: run.sessionId });
+    run.complete("It waits for your yes.");
+  });
+  const card = within(await shownCard(DRAFT.summary));
+
+  await opened.user.click(card.getByRole("button", { name: "Not now" }));
+
+  // The toast says when it is back, and so does the card, with its one key: live 2026-10-20 a
+  // set-aside card left the rep looking for a way to approve (live-test-fixes 16).
+  expect(await undoSetAside()).toBeVisible();
+  expect(card.queryByRole("button", { name: "Send" })).toBeNull();
+  expect(card.getByText(BACK)).toBeVisible();
+  expect(card.getByRole("button", { name: "Bring it back now" })).toBeVisible();
+  await engineDoes(() => engine.attention.morningCame());
+  expect(await card.findByRole("button", { name: "Send" })).toBeVisible();
+  expect(card.queryByText(BACK)).toBeNull();
+});
+
+// A mistaken Not now came back only through the Set aside list (the user, 2026-11-17): the toast
+// that says when a card is back has Undo, which brings it back at once.
+it("an approval card's set-aside toast has Undo, which brings the card back at once", async () => {
+  const engine = new FakeEngine();
+  engine.waiting(structuredClone(DRAFT));
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+  await user.click(within(await shownCard(DRAFT.summary)).getByRole("button", { name: "Not now" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: DRAFT.summary })).not.toBeInTheDocument(),
+  );
+
+  await user.click(await undoSetAside());
+
+  expect(await shownCard(DRAFT.summary)).toBeVisible();
+  expect(engine.decisions.at(-1)).toMatchObject({
+    approval_id: DRAFT.id,
+    decision: "back_now",
+    by: "pressed",
+  });
+  expect(engine.cards.get(DRAFT.id)?.set_aside_until).toBeNull();
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Set aside" })).toBeNull());
+});
+
+it("an Atlas card's set-aside toast has Undo, which brings the card back at once", async () => {
+  const engine = new FakeEngine();
+  atlasWork(engine, "pilot", { title: "Pilot proposal", communication: "Wingtip might buy." });
+  const { user } = await openMainWindow({ engine });
+  await user.click(
+    within(await shownCard("Pilot proposal")).getByRole("button", { name: "Not now" }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "Pilot proposal" })).not.toBeInTheDocument(),
+  );
+
+  await user.click(await undoSetAside());
+
+  expect(await shownCard("Pilot proposal")).toBeVisible();
+  expect(
+    engine.requests.filter((request) => request.method === "execution.attention").at(-1)?.params,
+  ).toEqual({ task_id: "pilot", action: "back_now" });
+});
+
+it("a question card's set-aside toast has Undo, which brings the same question back", async () => {
+  const engine = new FakeEngine();
+  atlasWork(
+    engine,
+    "prospects",
+    { title: "Weekly prospects", needs_you: true },
+    { status: "waiting", wait_reason: "answer" },
+  );
+  engine.handlers["task.questions"] = (_params, { answer }) =>
+    answer({
+      question_id: "q-1",
+      questions: [
+        {
+          question: "Which region should Atlas look in?",
+          options: ["Europe"],
+          answer_kind: "choice" as const,
+        },
+      ],
+    });
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+  const asked = "Which region should Atlas look in?";
+  await user.click(within(await shownCard(asked)).getByRole("button", { name: "Not now" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: asked })).not.toBeInTheDocument(),
+  );
+  const [notNow] = engine.requests.filter((request) => request.method === "execution.attention");
+
+  await user.click(await undoSetAside());
+
+  expect(await shownCard(asked)).toBeVisible();
+  // The question it set aside, named as its Not now named it.
+  expect(
+    engine.requests.filter((request) => request.method === "execution.attention").at(-1)?.params,
+  ).toEqual({ ...notNow?.params, action: "back_now" });
+});
+
+it("in a chat, the set-aside toast's Undo gives the card its keys back", async () => {
+  const engine = new FakeEngine();
+  const opened = await openSessionPage(engine);
+  await opened.user.type(opened.messageBox(), "Email Priya{Enter}");
+  const run = await engine.nextRun();
+  await engineDoes(() => {
+    run.toolStart("call-1", "DraftExternalMessage", {});
+    run.toolComplete("call-1", "DraftExternalMessage", true, "Proposed.");
+    run.proposeCard("call-1", { ...structuredClone(DRAFT), session_id: run.sessionId });
+    run.complete("It waits for your yes.");
+  });
+  const card = within(await shownCard(DRAFT.summary));
+  await opened.user.click(card.getByRole("button", { name: "Not now" }));
+  expect(await card.findByRole("button", { name: "Bring it back now" })).toBeVisible();
+
+  await opened.user.click(await undoSetAside());
+
+  expect(await card.findByRole("button", { name: "Send" })).toBeVisible();
+  expect(card.queryByText(BACK)).toBeNull();
+  expect(engine.decisions.at(-1)).toMatchObject({ approval_id: DRAFT.id, decision: "back_now" });
+});

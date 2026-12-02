@@ -1,0 +1,143 @@
+// How the app pushes a coding job's Work branch on this Mac and opens its pull request, with the
+// user's own GitHub sign-in, which the job's coding agent never holds (`box.ts`): from a bare copy
+// of the app's own, out of the job's box, into which only the branch is fetched (git's fetch takes
+// nothing but objects from the repository it reads), so no hook or setting the job put in its
+// repository runs with the sign-in. It keeps the rules the server keeps for a cloud job
+// (atlas/connections/coding_job_github.py): the job's own Work branch only (`atlas/<job id>`),
+// never forced (GitHub refuses a push that isn't a fast-forward), nothing when the job rewrote the
+// commit it started from or changed anything under .github/ (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { CodingJobOnTheMac } from "../../contract/generated";
+import { quoted } from "./programs";
+
+/** A command line run in the user's own shell, its output and errors together. */
+export type Run = (
+  command: string,
+  cwd: string,
+) => Promise<{ code: number | null; output: string }>;
+
+/** The job's Work branch as it is pushed. */
+export interface WorkBranch {
+  jobId: string;
+  /** The job's repository on this Mac, where the coding agent worked. */
+  repository: string;
+  /** Its repository on GitHub (owner/name), and where git reaches it. */
+  repo: string;
+  url: string;
+  branch: string;
+  /** The commit it started from; none in a repository with no commit yet. */
+  start: string | null;
+  title: string;
+  draft: boolean;
+  /** Its pull request, once one was opened. */
+  prUrl: string | null;
+}
+
+export type Pushed = Pick<CodingJobOnTheMac, "pr_url" | "not_pushed">;
+
+// What a pull request's description says of where its code runs, as the server's says
+// (atlas/connections/coding_job_github.py, RUNS_IN_CI).
+const RUNS_IN_CI =
+  "\n\nThis pull request's code runs in the repository's CI when it is opened and on each push, as any pull request's does: review it before you merge.";
+
+/** The Work branch's commits since the job started (all of them in a new repository), as git
+ * names the range. */
+export function workRange(start: string | null, branch: string): string {
+  return start ? `${start}..refs/heads/${branch}` : `refs/heads/${branch}`;
+}
+
+/** Pushes the Work branch from a copy in `copies` and opens (or keeps) its pull request. */
+export async function pushWorkBranch(
+  run: Run,
+  copies: string,
+  work: WorkBranch,
+  summary: string,
+): Promise<Pushed> {
+  const own = `atlas/${work.jobId}`;
+  if (work.branch !== own) {
+    return {
+      pr_url: null,
+      not_pushed: `Nothing was pushed: ${work.branch} isn't the job's own Work branch, ${own}.`,
+    };
+  }
+  const copy = join(copies, work.jobId);
+  rmSync(copy, { recursive: true, force: true });
+  mkdirSync(copy, { recursive: true, mode: 0o700 });
+  try {
+    return await pushFrom(run, copy, work, summary);
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
+}
+
+async function pushFrom(
+  run: Run,
+  copy: string,
+  work: WorkBranch,
+  summary: string,
+): Promise<Pushed> {
+  const ref = `refs/heads/${work.branch}`;
+  const notPushed = (why: string) => ({ pr_url: null, not_pushed: `Nothing was pushed: ${why}` });
+  const made = await run("git init --quiet --bare .", copy);
+  const fetched =
+    made.code === 0
+      ? await run(
+          `git fetch --quiet --no-tags ${quoted(`file://${work.repository}`)} ${quoted(`+${ref}:${ref}`)}`,
+          copy,
+        )
+      : made;
+  if (fetched.code !== 0) {
+    return notPushed(
+      `Atlas couldn't take the Work branch from the job's folder: ${fetched.output.trim().slice(-500)}`,
+    );
+  }
+  if (work.start) {
+    const descends = await run(
+      `git merge-base --is-ancestor ${quoted(work.start)} ${quoted(ref)}`,
+      copy,
+    );
+    if (descends.code !== 0) {
+      return notPushed(
+        "the job rewrote the history it started from, and Atlas never force-pushes.",
+      );
+    }
+  }
+  const settings = await run(
+    `git log --format=%H ${quoted(workRange(work.start, work.branch))} -- .github`,
+    copy,
+  );
+  const changing = settings.output.split("\n").filter(Boolean).length;
+  if (settings.code !== 0 || changing > 0) {
+    return notPushed(
+      `${changing || "some"} of the job's commits change .github/, which sets what the repository's CI runs with its secrets and who reviews, and a coding job never changes it.`,
+    );
+  }
+  const pushed = await run(`git push --quiet ${quoted(work.url)} ${quoted(`${ref}:${ref}`)}`, copy);
+  if (pushed.code !== 0) return notPushed(`git said ${pushed.output.trim().slice(-500)}`);
+  if (work.prUrl) return { pr_url: work.prUrl, not_pushed: null };
+  const signedIn = await run("gh auth status --hostname github.com", copy);
+  if (signedIn.code !== 0) {
+    return {
+      pr_url: null,
+      not_pushed: `Pushed ${work.branch} to ${work.repo} with the user's GitHub sign-in on their Mac, but opened no pull request: GitHub's command-line tool (gh) isn't installed or signed in there. The user can open it from the branch on GitHub.`,
+    };
+  }
+  const body = join(copy, "pull-request.md");
+  writeFileSync(
+    body,
+    `${summary}${RUNS_IN_CI}\n\n---\nMade by a coding job Atlas ran on the user's Mac.\n`,
+  );
+  const opened = await run(
+    `gh pr create --repo ${quoted(work.repo)} --head ${quoted(work.branch)} --title ${quoted(work.title)} --body-file ${quoted(body)}${work.draft ? " --draft" : ""}`,
+    copy,
+  );
+  const url = opened.output.match(/https:\/\/github\.com\/\S+\/pull\/\d+/)?.[0] ?? null;
+  if (opened.code !== 0 || !url) {
+    return {
+      pr_url: null,
+      not_pushed: `Pushed ${work.branch}, but gh opened no pull request: ${opened.output.trim().slice(-500)}`,
+    };
+  }
+  return { pr_url: url, not_pushed: null };
+}

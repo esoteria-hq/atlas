@@ -1,0 +1,217 @@
+# The transport and model calls
+
+One history format and two transports (the Responses API's, and the Messages API's for a user's own Anthropic or OpenRouter key), the model APIs, reasoning, cache scopes, notes, structured output, model errors and their deadlines, a model nobody can call, and usage and pricing. Moved from `atlas/harness/AGENTS.md`.
+
+- **One history format, two transports.** History is stored as `atlas.store.sessions.Message`;
+  `openai_transport.py` converts it to Responses API input at the edge (reasoning items before
+  the assistant text they came with), sends each tool with any `anyOf`/`oneOf`/`allOf` at the top
+  of its parameters moved into its description (`function_tools.sendable`: OpenAI refuses the
+  whole request otherwise; the stored schema keeps it for catalog checks), streams with
+  `store: false`, and sends `reasoning.effort`
+  explicitly from `config/models.yaml` (why Responses only:
+  `docs/adr/2026-10-09-openai-responses-api-only.md`). The model's API (`model_apis.py`,
+  models.yaml `llm.apis`; `docs/adr/2026-10-24-models-run-on-any-responses-api.md`) is OpenAI's,
+  Kimi's or DeepSeek's, whose differences that module holds: Kimi takes only `low`, `high` and `max`
+  efforts, isn't asked for encrypted reasoning or summaries, returns its reasoning as summary
+  text, streamed as `ReasoningThought` and stored and resent whole, and takes no
+  `tool_choice: "none"`, so a call that may call no tool goes to it without tools. DeepSeek's
+  takes `none` (no thinking), `low`, `high` and `max`, isn't asked for encrypted reasoning or
+  summaries, and streams its reasoning as `reasoning_text`, yielded as `ReasoningThought` and
+  stored and resent whole; it ignores `prompt_cache_key`, caching by prefix itself. It refuses a
+  function call sent back without its own reasoning before it, so calls another model made go
+  with a placeholder thought (`reasoning_with_calls`); each profile sends it an anonymous `user`
+  id (`user_ids`); its price is halved off-peak, so a call is billed at the response's
+  `created_at` (`pricing.PeakHours`). Any API's 402 is the out-of-credit ModelError, never
+  retried; `atlas model-balance` reads DeepSeek's account (`balance_path`). A run's OpenAI calls
+  also send `reasoning.summary` from models.yaml `llm.reasoning_summary` (Hermes's
+  `summary: "auto"`) and stream each finished summary part as `ReasoningThought`; encrypted
+  reasoning items are stored without their summaries, so they are never resent. A call OpenAI refuses summaries for (an organization
+  it hasn't verified) goes again without them, and no later call of the process asks for them. Every `ModelRequest` names its
+  `cache_scope`, sent as `prompt_cache_key` `<profile>:<cache_scope>`: a run's calls use the
+  session id, a side call its kind (`title`, `vision`, `rolodex`, `memory_upkeep`, …), so
+  one user's many tasks don't crowd one cache route. A request's `note` goes after the history:
+  plain application guidance as a `developer` message, or a typed `ContextNote` with evidence
+  preceding trusted guidance. Neither is stored. Callers size `answer_tokens` for the
+  answer only: the transport adds the reasoning headroom to every call.
+
+- **A user's own model key.** Every `OpenAITransport` built with the profile's database asks
+  `own_model.OwnModel` on each call whose key it goes out on (`store.model_keys.use`;
+  docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md). On the user's OpenAI key
+  it is the same Responses transport with their client and model; on their Anthropic or
+  OpenRouter key, `messages_transport.py`, which takes the Responses body this transport writes
+  (`responses_body`) and says it again as a Messages API request: instructions as the cached
+  system prompt, developer notes as the user's turn, each turn's tool results first, tools as
+  `input_schema`, structured output as `output_config.format`, the effort as
+  `output_config.effort`. It streams back the same parts; a thinking block is stored as the
+  reasoning item it came as and resent unchanged, to the same model only. Its errors follow the
+  rules below by status, an error event sent mid-stream after a 200 (`overloaded_error`,
+  `api_error`, `rate_limit_error`) by the status its type stands for, so a busy provider is
+  tried again; a reply stopped at `max_tokens` or `model_context_window_exceeded` is
+  `OutputLimitReached`. A call on the user's key is priced at nothing (`own_model.NOTHING`). The
+  provider refusing the key (401 or 403) keeps it refused until a new one is saved, and the user
+  is told in plain words by status (refused, out of credit); on the own-key Plan a missing,
+  refused or unopenable key is `YourKeyNeeded` (a `ModelNotSetUp`, reason `your_key`) and never
+  falls back to Atlas's key, while on Atlas's Plan Atlas's key stands in. A call going out on the
+  user's key never reads the Model allowance's line: it costs Esoteria nothing.
+
+- **A profile on the user's Claude subscription** (chosen in Settings › Model, kept in the
+  profile by `store.model_keys.choose_subscription`, or `model: claude-subscription` in its
+  `config.yaml`; `claude_subscription.chosen(database)` reads both, at each run and each call;
+  docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md). Every
+  run's turn, whatever its kind, takes `claude_subscription.turns` at `loop.run_turns` in place of
+  `_turns` (`loop.on_claude`: all but a Rerun's replay and a Subagent type on a model of its own),
+  keeping `spoken` and the agent's task events. Before each session the history is compressed when
+  due (`loop.compress_due`); once the quantum's steps are spent (Claude's `max_turns`), the run
+  makes the loop's closing call (`loop.wrap_up`). It starts `claude_turns` only when the Agent SDK (the
+  engine's optional `claude` extra, imported there alone) and the user's own `claude` are
+  installed (`users_claude`: the PATH, else where Claude Code's installers put it; never the
+  SDK's bundled copy), else the turn ends on plain words (`NO_AGENT_SDK`, `NOT_INSTALLED`).
+  A token from `claude setup-token` pasted in Settings reaches the child as
+  `CLAUDE_CODE_OAUTH_TOKEN` (`claude_subscription.environment(sign_in_token)`). Choosing it runs
+  `claude_subscription.check` first: the smallest real turn on the user's Claude Code
+  (`claude_sign_in.signed_in`: no tools, one word, `haiku`), read for `authentication_failed`
+  (signed out, or a token refused; the init's `apiKeySource` is `none` either way) and for an
+  API key's sign-in in `apiKeySource` (`/login managed key`), never Claude Code's login itself.
+  `claude` starts with every variable of the engine's environment emptied but what it needs to
+  find the login and run (`claude_subscription.environment`). Each session's instructions are `responses_body`'s, written to a file
+  (on the command line they pass Linux's longest argument); its first message is that body's
+  input as text (`claude_history`). Atlas's tools are one in-process MCP server; Claude Code's own
+  tools, the user's settings and MCP servers stay off, and any other tool is refused. Each call's
+  id comes from the PreToolUse hook; its step is saved with the call before `run_tool` runs it,
+  and Claude reads the result as the model would (`source_evidence.tool_result`). Usage is
+  recorded per Claude call at no cost. A call beside a run goes to Claude at the top of
+  `OpenAITransport.stream` (`claude_subscription.serves`, `claude_once`): one session with no tools,
+  JSON through Claude Code's structured output (`output_format`), a single answer tool (Auto
+  Review's) as that tool's call; Auto Review's reviewer, made at start with or without a key,
+  goes there from the next review once the subscription is chosen. A look at a
+  picture, or a call offering tools to call, goes on to the key, and with none says it needs one
+  (`subscription_choice.needs_a_key`). Tests play Claude with `tests/fakes/fake_claude.py`
+  (`claude_turns.use_client`), its turns and its calls beside a run.
+
+- **The user's ChatGPT subscription** (Settings › Model, the same row with its name `chatgpt`, or
+  `model: chatgpt-subscription`; `subscription_choice.chosen` reads which, config.yaml first, at
+  each run and call; docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md).
+  Every run kind's turn takes `codex_subscription.turns` at `loop.run_turns` (`on_subscription`:
+  not a Rerun's, nor a Subagent type's on a model of its own), compressing before each thread and
+  ending at the quantum's step cap with `loop.wrap_up`, as on Claude. It runs `codex_turns` when
+  the user's own `codex` is found (`users_codex`: the PATH, else where its installers put it),
+  else the turn ends on `NOT_INSTALLED`. Each thread starts the user's Codex as `codex app-server`
+  (`codex_program.opened`: Codex's own tools off, `SWITCHED_OFF`; Atlas's pinned model entry,
+  `MODEL_ENTRY`, whose model config.yaml's `chatgpt_model:` can change; an allow-list of the
+  engine's environment, never an OpenAI key) in an empty folder under the profile
+  (`paths.codex_dir`), and asks `account/read`: anything but a ChatGPT sign-in ends the turn in
+  plain words. JSON-RPC over its stdio is `codex_app_server.Connection`. Atlas's tools go in as
+  dynamic tools on `thread/start` (read-only, `approvalPolicy: never`, ephemeral, the run's
+  instructions as `baseInstructions`); the first message is `claude_history.first_message` with
+  Codex's own opening. Each `item/tool/call` is saved as a step with its call and run through
+  `run_tool`, its result answered back; approvals Codex asks for are declined and other requests
+  refused; a tool item of Codex's own starting ends the turn (`OWN_TOOL`); a call that ends or
+  holds the turn sends `turn/interrupt` and ends the program. Usage comes from
+  `thread/tokenUsage/updated` per model call, at no cost. Settings' check
+  (`codex_subscription.check`) is the same start and `account/read` with no thread. A call beside
+  a run goes to Codex at the top of `OpenAITransport.stream` when the plan can make it
+  (`codex_subscription.serves`, `subscription_choice.plan_answers`, the rule Claude's calls keep):
+  one turn on a fresh thread with no tools (`codex_once`), JSON and a single answer tool (Auto
+  Review's) through the turn's `outputSchema`, made strict on the way in as OpenAI requires and its
+  nulls for left-out properties taken out of the answer. Each call starts a fresh Codex, about 1.1 s
+  of a title's 4.7 s (measured 2026-11-29). Tests play Codex with `tests/fakes/fake_codex.py`
+  (`codex_app_server.use_server`), its runs' turns and its calls beside them.
+
+- **Every model call's usage is recorded.** The transport splits OpenAI's usage once (uncached,
+  cached and cache-write input add up to everything sent; output includes reasoning) and prices
+  it from `pricing.PRICES`, keyed by model: a model with no price stops the engine at start, and
+  a request over the model's long-context threshold is billed whole at the higher step. Whoever
+  makes the call records it with `atlas.store.usage.record_usage(..., task=...)` (`run`, `title`,
+  `compression_summary`, `task_checkpoint`, `memory_upkeep`, `GetUserVoice`, `vision`, `request_scope`
+  (since the safety check went, the custom MCP effect reader `mcp_effects`),
+  `rolodex` (side calls outside a run: offer replies, page suggestions, write-up parts), and the
+  short readings `routine_reading`, `app_act_reading` and `draft_revising` (`side_calls.ask`, at
+  the `reading` effort), and `auto_review` (Auto Review, `docs/guides/harness/auto-review.md`); `llm_wiki` stays in `usage.Task` for the
+  retired LLM wiki's rows. Side calls and the short readings record a null session; a Rolodex
+  reading is a run, recorded as `run` under its task. Run calls also name their
+  stored assistant reply (`message_id`).
+  `MessageComplete.usage` totals the run's calls.
+
+- **Structured output.** A `ModelRequest(output=OutputSchema(name, schema))` is sent as the
+  Responses API's `text.format` `{type: "json_schema", name, schema, strict: true}`, so the
+  reply's text is JSON that fits it; no `output`, no `text` is sent. Strict mode asks every
+  property be required (a nullable one typed `["string", "null"]`) and every object
+  `additionalProperties: false`. The caller parses the text (the side calls outside the harness,
+  through `atlas.strict_json`: offer replies, page suggestions, write-up parts). The fake OpenAI scripts it as a JSON object part and answers 400
+  `scripted_reply_off_schema` for one that doesn't fit, as OpenAI never would. A failed call's
+  `ModelError.status` is OpenAI's HTTP status (None when it never answered or isn't set up), so a
+  caller can tell a call worth trying later from one the request itself made fail. Its message is
+  what the user reads when a run fails, so it says what happened in plain words by status ("Atlas's
+  model is busy right now", "Atlas's reply was cut off before it finished") and never names the
+  model's company or quotes it (`ModelNotSetUp.cause`, below, names the server's missing or
+  refused key for Esoteria alone); OpenAI's own words stay in the call's Trace (`traces.ended`).
+  Nothing branches on the message: callers read `status` and `retryable`, and `retry_after`,
+  the wait a refusing API asked for (`retry-after-ms`, `retry-after`), which a task's next try
+  honours. Every call keeps to config.yaml `execution:` limits, the same on every API: the client
+  connects within `model_connect_seconds`. The transport's watch (`model_call_limits.watched`)
+  fails a call whose model hasn't begun answering (its first reasoning or words) within
+  `model_first_token_seconds` (150) of sending, a deadline nothing heard moves: DeepSeek keeps a
+  request queued for the model alive with `: keep-alive` lines for up to 10 minutes, and a chat
+  sat on one for 5 (live 2026-11-07); Grok Bot's `firstTokenDeadlineMs` is the same deadline.
+  After the model begins, it times only real silence, any event or keep-alive line putting it
+  back, and fails a call silent for `model_idle_seconds` (90, Grok Bot's `idleDeadlineMs`). Both
+  fail as retryable ("Atlas's model took too long to answer"), traced `stalled:first-token` or
+  `stalled:idle`. While a reasoning item is open on an API that
+  keeps its thinking to itself (OpenAI: summaries come now and then, or never once refused) a
+  model thinking is quiet, so that silence may last `model_thinking_seconds` (`stalled:thinking`);
+  DeepSeek and Kimi stream their thinking, so their silence there is a stall. Each read of the
+  call waits out the longest silence the watch allows, as a backstop. A stream that ends before its reply did is retryable too (`ended-early`). A
+  reply stopped at its output limit (`incomplete:max_output_tokens`) raises `OutputLimitReached`,
+  never tried later unchanged: the run asks again at once, once, with
+  `conversation_notes.OUTPUT_LIMIT_NOTE` after the history (large content in parts), and a second
+  in a row ends the turn "Atlas's reply was cut off before it finished." Any other `incomplete`
+  reason ends it so at once. Words a given-up call streamed (asked again at once, or tried later
+  as the task yields) are taken back with a `MessageRetract` of exactly those words, before the
+  call that replaces them, so no client keeps them on screen.
+
+- **A model nobody can call holds the work.** `ModelNotSetUp` (the API's key missing, a 401 for
+  the server's key, a 402 out of credit) is the server's problem, not the run's: the loop holds
+  the task (`model_holds.hold`, wait `model`, held: no stuck card or notice of its own), the
+  problem is kept once, in the user's plain words for the desktop's health line (`model.health`,
+  which reports the problem only once raised: at once when a run the user started met it,
+  `run_kind.Run.users_words`; else once a model call fails a minute or more after it was first
+  met, in practice the held task's retry; it stays raised until the model works, and a cleared
+  problem starts again unraised) and beside them its `cause` in the server's words (the API and its key or account), which the
+  builder reads as root and tells Esoteria's Accounts Slack once as it starts and once when it's
+  over (`atlas.builder`, docs/adr/2026-11-04-the-builder-tells-slack-when-the-model-cant-be-called.md);
+  the run's wire still ends `error` in the user's plain words, with `held` true
+  (`MessageCompletePayload.held`, never on a Compose press), so a chat says "Atlas will answer
+  this once its model is back." rather than that the reply failed, and the reply comes later as a
+  normal `message.complete`. Each upkeep pass the held task waiting longest tries again once a
+  minute (`model_holds.try_again`), each try a run of its own; the first model call a run makes
+  that works, a checkpoint's or Check-in's included, lets every held task go on
+  (`model_holds.works`). A task held while its run was still going, which ended only after such a
+  call cleared the problem, goes on at the next pass (`try_again` with no problem kept). Each run
+  that ended held keeps the Run outcome `waiting` only until its task's next run begins
+  (`runs.begin`), so after an outage `atlas trace list` reads no run "still waiting" once its
+  work went on (ESO-575); the run's Langfuse tags, sent once as it ended, keep `waiting`. The deploy's smoke check refuses a release whose model has no key
+  (`atlas model-ready`, docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md).
+  An invited guest whose Free week's Model allowance the builder found used up
+  (`config.model_allowance_used_up`) is held the same way before any call is sent
+  (`AllowanceUsedUp`, a `ModelNotSetUp` with the cause `model_holds.ALLOWANCE_USED_UP`, reason
+  `allowance_used`; the model relay refuses a coding job's call with 402): its health line reads
+  `allowance_used` and offers Start a plan, a held chat reply says a plan carries it on, and the
+  builder lifts it once they pay or the allowance is raised
+  (`docs/adr/2026-11-25-the-builder-enforces-a-free-weeks-model-allowance.md`). On the own-key
+  Plan, a key missing, refused or that won't open holds the run the same way (`YourKeyNeeded`,
+  reason `your_key`): the health line's `fix` is `yours`, and a held chat reply says to add the
+  key in Settings › Model. So does a call with no key at all where no gateway names a Plan and the
+  key file has none (a self-hosted Atlas, `responses_errors.no_key`): its words say to add a key
+  or choose a Claude or ChatGPT subscription there.
+
+- **A failed run says why.** A model error ends a run `error` with its reason
+  (`ModelError.failure`, the one place; the wire's `MessageCompletePayload.reason`):
+  `model_off` (`ModelNotSetUp`), `allowance_used` (`AllowanceUsedUp`), `your_key`
+  (`YourKeyNeeded`), `model_busy` (429, 503, 529), `too_slow` (408, 504, a stall,
+  `ModelTooSlow`), else `other`; an ending `error` with none says `other`. A Compose press, or a
+  helper of one (`Run.in_compose`), never waits, as Grok Bot's failed turn ends and says why: a
+  retryable error ends it at once instead of trying later, and a model nobody can call is noted
+  for the health line (`model_holds.noted`, kept a minute though nothing is held, so the pill's
+  Open Atlas finds it) without holding its task. Its pill says each reason
+  (`desktop/src/main/compose/press-phase.ts` `FAILED`). Chat and background work keep holding
+  and trying again.

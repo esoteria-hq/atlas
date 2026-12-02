@@ -1,0 +1,9 @@
+<!doctype html><title>Flights</title>
+<h1>Where to?</h1><button>Departure date</button>
+<!-- What most real pages carry: a chat frame of its own and another site's ad frame. -->
+<iframe srcdoc="<p>Chat with us</p>" style="position:absolute;left:0;top:200px;width:300px;height:120px"></iframe>
+<iframe id="ad" style="position:absolute;left:320px;top:200px;width:300px;height:120px"></iframe>
+<script>
+  // The same test server under another host name is another site.
+  document.getElementById("ad").src = location.href.replace("127.0.0.1", "localhost").replace("framed-public", "pricing");
+</script>

@@ -1,0 +1,202 @@
+"""A desktop promotion rejects partial builds and corrupt payloads before publishing anything, and
+writes each Mac's always-newest installer last."""
+
+import base64
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+
+from scripts.publish_desktop import PLATFORMS, plan_release
+
+COMMIT = "a" * 40
+
+
+# A notarized DMG's bytes: Apple's ticket is stapled into it after the build.
+STAPLED = b"notarized-and-stapled-dmg"
+
+
+def sha512(content: bytes) -> str:
+    return base64.b64encode(hashlib.sha512(content).digest()).decode()
+
+
+def staged(root: Path) -> None:
+    """A release as the build leaves it: each update payload in its channel manifest with its
+    blockmap, and the Mac's DMG, stapled after the build, named with its digest in release.json."""
+    for platform, arch in (("darwin", "universal"), ("win32", "x64")):
+        directory = root / f"{platform}-{arch}"
+        directory.mkdir()
+        files: list[dict[str, object]] = []
+        for extension in ["zip"] if platform == "darwin" else ["exe"]:
+            name = f"Atlas-0.5.0-{COMMIT[:12]}-{platform}-{arch}.{extension}"
+            (directory / name).write_bytes(b"signed-package-fixture")
+            (directory / f"{name}.blockmap").write_bytes(b"blockmap")
+            files.append({"url": name, "sha512": sha512(b"signed-package-fixture"), "size": 22})
+        manifest = "latest-mac.yml" if platform == "darwin" else "latest.yml"
+        (directory / manifest).write_text(
+            yaml.safe_dump({"version": "0.5.0", "releaseName": COMMIT, "files": files})
+        )
+        stamp: dict[str, object] = {
+            "version": "0.5.0",
+            "commit": COMMIT,
+            "platform": platform,
+            "arch": arch,
+            "signed": True,
+        }
+        if platform == "darwin":
+            dmg = f"Atlas-0.5.0-{COMMIT[:12]}-{platform}-{arch}.dmg"
+            (directory / dmg).write_bytes(STAPLED)
+            stamp["installer"] = {"name": dmg, "sha512": sha512(STAPLED), "size": len(STAPLED)}
+        (directory / "release.json").write_text(json.dumps(stamp))
+
+
+def test_complete_release_orders_all_payloads_before_channel_manifests(tmp_path: Path) -> None:
+    staged(tmp_path)
+    plan = plan_release(tmp_path, COMMIT, PLATFORMS)
+    assert len(plan.payloads) == 5  # each update or installer with its blockmap, and the DMG
+    assert len(plan.manifests) == 2
+
+
+def test_a_release_is_the_one_mac_app_and_its_newest_installer_is_named_for_good(
+    tmp_path: Path,
+) -> None:
+    staged(tmp_path)
+
+    plan = plan_release(tmp_path, COMMIT)
+
+    assert {upload.key.split("/")[1] for upload in plan.payloads + plan.manifests} == {"darwin"}
+    assert [upload.key for upload in plan.latest] == ["stable/darwin/universal/Atlas-latest.dmg"]
+    assert all(upload.path.suffix == ".dmg" for upload in plan.latest)
+    endings = {
+        Path(upload.key).name.partition("darwin-")[2].split(".", 1)[1] for upload in plan.payloads
+    }
+    assert endings == {"dmg", "zip", "zip.blockmap"}
+
+
+def test_the_mac_dmg_is_published_as_notarized_not_as_the_build_made_it(tmp_path: Path) -> None:
+    staged(tmp_path)
+
+    plan = plan_release(tmp_path, COMMIT)
+
+    [newest] = plan.latest
+    assert newest.path.read_bytes() == STAPLED
+    assert newest.digest == sha512(STAPLED)
+    assert newest.key == "stable/darwin/universal/Atlas-latest.dmg"
+
+
+def test_a_dmg_changed_after_it_was_notarized_is_not_promotable(tmp_path: Path) -> None:
+    staged(tmp_path)
+    next((tmp_path / "darwin-universal").glob("*.dmg")).write_bytes(b"not what was stapled")
+
+    with pytest.raises(ValueError, match="checksum"):
+        plan_release(tmp_path, COMMIT)
+
+
+def test_a_mac_release_without_its_notarized_dmg_is_not_promotable(tmp_path: Path) -> None:
+    staged(tmp_path)
+    stamp = tmp_path / "darwin-universal" / "release.json"
+    value = json.loads(stamp.read_text())
+    del value["installer"]
+    stamp.write_text(json.dumps(value))
+
+    with pytest.raises(ValueError, match="installer"):
+        plan_release(tmp_path, COMMIT)
+
+
+def test_the_newest_installers_are_written_after_the_channel_names_the_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    from scripts.publish_desktop import publish
+
+    staged(tmp_path)
+    written: list[str] = []
+
+    def request(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if command[2] in ("get-object", "head-object"):
+            return subprocess.CompletedProcess(command, 1, "", "NoSuchKey")
+        written.append(command[command.index("--key") + 1])
+        return subprocess.CompletedProcess(command, 0, "{}", "")
+
+    monkeypatch.setattr(subprocess, "run", request)
+    publish(plan_release(tmp_path, COMMIT), "test-bucket", "atlas")
+
+    last_manifest = max(i for i, key in enumerate(written) if key.endswith(".yml"))
+    assert written[last_manifest + 1 :] == ["atlas/stable/darwin/universal/Atlas-latest.dmg"]
+
+
+def test_partial_release_is_not_promotable(tmp_path: Path) -> None:
+    staged(tmp_path)
+    (tmp_path / "win32-x64" / "latest.yml").unlink()
+    with pytest.raises(ValueError, match="manifest"):
+        plan_release(tmp_path, COMMIT, PLATFORMS)
+
+
+def test_wrong_payload_cannot_be_promoted(tmp_path: Path) -> None:
+    staged(tmp_path)
+    next((tmp_path / "darwin-universal").glob("*.zip")).write_bytes(b"corrupted")
+    with pytest.raises(ValueError, match="checksum"):
+        plan_release(tmp_path, COMMIT)
+
+
+def test_unsigned_smoke_build_is_not_promotable(tmp_path: Path) -> None:
+    staged(tmp_path)
+    stamp = tmp_path / "win32-x64" / "release.json"
+    value = json.loads(stamp.read_text())
+    value["signed"] = False
+    stamp.write_text(json.dumps(value))
+    with pytest.raises(ValueError, match="signed"):
+        plan_release(tmp_path, COMMIT, PLATFORMS)
+
+
+def test_failed_upload_never_promotes_a_channel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    from scripts.publish_desktop import publish
+
+    staged(tmp_path)
+    promoted: list[str] = []
+
+    def request(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        operation = command[2]
+        key = command[command.index("--key") + 1]
+        if operation in ("get-object", "head-object"):
+            return subprocess.CompletedProcess(command, 1, "", "NoSuchKey")
+        if key.endswith(".yml"):
+            promoted.append(key)
+        return subprocess.CompletedProcess(command, 1, "", "upload failed")
+
+    monkeypatch.setattr(subprocess, "run", request)
+    with pytest.raises(RuntimeError, match="upload failed"):
+        publish(plan_release(tmp_path, COMMIT), "test-bucket", "atlas")
+    assert promoted == []
+
+
+def test_stable_promotion_refuses_a_downgrade_before_upload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    from scripts.publish_desktop import publish
+
+    staged(tmp_path)
+    uploads: list[str] = []
+
+    def request(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if command[2] == "get-object":
+            Path(command[-1]).write_text(
+                yaml.safe_dump({"version": "0.6.0", "releaseName": "b" * 40})
+            )
+            return subprocess.CompletedProcess(command, 0, '{"ETag":"old"}', "")
+        uploads.append(command[2])
+        return subprocess.CompletedProcess(command, 0, "{}", "")
+
+    monkeypatch.setattr(subprocess, "run", request)
+    with pytest.raises(ValueError, match="downgrade"):
+        publish(plan_release(tmp_path, COMMIT), "test-bucket", "atlas")
+    assert uploads == []

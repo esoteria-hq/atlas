@@ -1,0 +1,44 @@
+"""The user's level, how much Atlas brings them from work it started itself (GLOSSARY: Level), a
+user setting in config.yaml's `bringing:` saved by `SetWritingFirst` and Settings' What Atlas
+brings you, and the number of notifications a day it sets when the user gave none. It also tells
+a run of Atlas's own work the bar the user set (`harness/lessons_note.BAR`); nothing else
+reads it."""
+
+import json
+import logging
+
+from atlas import config
+from atlas.config_proactivity import LEVEL_NOTIFICATIONS, Bringing, level_of
+
+
+def level() -> Bringing:
+    """config.yaml's `bringing:`; Balanced when it has none, or one that isn't a level (logged)."""
+    given = config.setting("bringing")
+    found = level_of(given)
+    if found is None and given is not None:
+        logging.getLogger(__name__).warning("config.yaml's bringing isn't a level: %r", given)
+    return found or "balanced"
+
+
+def chosen() -> Bringing | None:
+    """The level the user saved; None when they never chose one (Balanced by default)."""
+    return level_of(config.setting("bringing"))
+
+
+def save_level(chosen: Bringing) -> None:
+    """Save the user's level as config.yaml's `bringing:` line, the rest of the file as is."""
+    config.save_line("bringing", json.dumps(chosen))
+
+
+def default_notifications_a_day() -> int:
+    """The most notices a day when the user gave no number: their level's (Quiet 3, Eager 20),
+    Balanced's `proactivity.daily_notifications`."""
+    by_level = LEVEL_NOTIFICATIONS[level()]
+    return config.proactivity_settings().daily_notifications if by_level is None else by_level
+
+
+def notifications_a_day() -> int:
+    """The most notices a day for cards Atlas brought unasked: the user's number
+    (`writing_first.notifications_a_day`), else their level's default."""
+    given = config.writing_first().notifications_a_day
+    return default_notifications_a_day() if given is None else given

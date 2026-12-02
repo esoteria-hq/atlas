@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Where from</title></head><body>
+<p id="zone">Zone unknown</p>
+<p id="languages">Languages unknown</p>
+<p id="asked">Asked in unknown</p>
+<script>
+  // What a site reads of where its visitor is: the browser's clock and languages, and the
+  // languages its request named (the test server's /accept-language answers them).
+  document.getElementById("zone").textContent =
+    "Zone: " + Intl.DateTimeFormat().resolvedOptions().timeZone;
+  document.getElementById("languages").textContent =
+    "Languages: " + navigator.languages.join(",");
+  fetch("/accept-language").then((r) => r.text()).then((said) => {
+    document.getElementById("asked").textContent = "Asked in: " + said;
+  });
+</script>
+</body></html>

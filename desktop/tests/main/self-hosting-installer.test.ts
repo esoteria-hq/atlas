@@ -1,0 +1,180 @@
+// Setting Atlas up on this computer runs the app's copy of scripts/install.sh with `--no-app
+// --machine`, follows its step lines, and ends done or failed with its exit code
+// (main/self-hosting/installer.ts). A stand-in installer prints the real one's lines.
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { SetUp } from "../../src/shared/self-hosting";
+import { installer } from "../../src/main/self-hosting/installer";
+
+/** A stand-in for scripts/install.sh: it notes its arguments and environment, prints `lines` (each
+ * after a beat, as the real one's steps take time), then exits with `code`. */
+function standIn({ lines, code, hold = "" }: { lines: string[]; code: number; hold?: string }) {
+  const folder = mkdtempSync(join(tmpdir(), "atlas-installer-"));
+  const said = join(folder, "said");
+  const script = join(folder, "install.sh");
+  const printed = join(folder, "lines");
+  writeFileSync(printed, lines.map((line) => `${line}\n`).join(""));
+  writeFileSync(
+    script,
+    [
+      `printf '%s\\n' "$*" > '${said}'`,
+      `printf 'PATH=%s\\nATLAS_HOME=%s\\n' "$PATH" "$ATLAS_HOME" >> '${said}'`,
+      `while IFS= read -r line; do printf '%s\\n' "$line"; sleep 0.02; done < '${printed}'`,
+      hold,
+      `exit ${code}`,
+    ].join("\n"),
+  );
+  return { script, said: () => readFileSync(said, "utf8").split("\n") };
+}
+
+const environment = async () => ({
+  PATH: "/home/ada/.local/bin:/usr/bin:/bin",
+  HOME: tmpdir(),
+  ATLAS_HOME: "/home/ada/.atlas",
+});
+
+const MACHINE_LINES = [
+  "step\tuv\tGetting uv 0.11.2",
+  "step\tcode\tGetting Atlas's code from https://github.com/esoteria-hq/atlas",
+  "note\tAtlas 1a2b3c4",
+  "step\tpackages\tInstalling Python and Atlas's packages (the first time takes a few minutes)",
+  "step\tprofile\tSetting up your Atlas profile in /home/ada/.atlas",
+  "step\tservice\tStarting the engine and keeping it running",
+  "note\tThe engine answers on 127.0.0.1:8700.",
+  "next\tRun this command again any time to update Atlas; your data stays.",
+  "done\thttp://127.0.0.1:8700",
+];
+
+describe("setting Atlas up on this computer", () => {
+  it("runs the installer with --no-app --machine in the user's environment, and follows each step to done", async () => {
+    const fake = standIn({ lines: MACHINE_LINES, code: 0 });
+    const seen: SetUp[] = [];
+    const setUp = installer({ script: fake.script, environment, log: () => undefined });
+    setUp.onChange((state) => seen.push(state));
+
+    expect(setUp.state()).toEqual({ phase: "idle" });
+    const ended = await setUp.run();
+
+    expect(ended).toEqual({ phase: "done" });
+    expect(setUp.state()).toEqual({ phase: "done" });
+    expect(seen).toEqual([
+      { phase: "running", step: null },
+      { phase: "running", step: "uv" },
+      { phase: "running", step: "code" },
+      { phase: "running", step: "packages" },
+      { phase: "running", step: "profile" },
+      { phase: "running", step: "service" },
+      { phase: "done" },
+    ]);
+    const [args, path, home] = fake.said();
+    expect(args).toBe("--no-app --machine");
+    expect(path).toBe("PATH=/home/ada/.local/bin:/usr/bin:/bin");
+    expect(home).toBe("ATLAS_HOME=/home/ada/.atlas");
+  });
+
+  it("passes where the code comes from when a developer's run names it", async () => {
+    const fake = standIn({ lines: [], code: 0 });
+    const setUp = installer({
+      script: fake.script,
+      environment,
+      from: "/Users/ada/code/atlas",
+      log: () => undefined,
+    });
+
+    await setUp.run();
+
+    expect(fake.said()[0]).toBe("--no-app --machine --from /Users/ada/code/atlas");
+  });
+
+  it("requests the fully qualified release tag for a packaged app", async () => {
+    const fake = standIn({ lines: [], code: 0 });
+    const setUp = installer({
+      script: fake.script,
+      environment,
+      releaseVersion: "0.1.10",
+      log: () => undefined,
+    });
+
+    await setUp.run();
+
+    expect(fake.said()[0]).toBe("--no-app --machine --ref refs/tags/desktop-v0.1.10");
+  });
+
+  it.each([
+    [3, "failed\t3\tAtlas needs git, which this computer doesn't have."],
+    [5, "failed\t5\tanother Atlas install is running (process 42); try again when it ends."],
+    [6, "failed\t6\tcouldn't fetch Atlas's code from https://github.com/esoteria-hq/atlas."],
+    [7, "failed\t7\tcouldn't install Atlas's packages."],
+    [8, "failed\t8\tthe engine started but didn't answer on 127.0.0.1:8700 within two minutes."],
+  ])("ends failed with exit code %i, its words kept for the log", async (code, line) => {
+    const fake = standIn({ lines: ["step\tuv\tGetting uv 0.11.2", line], code });
+    const logged: string[] = [];
+    const setUp = installer({ script: fake.script, environment, log: (l) => logged.push(l) });
+
+    expect(await setUp.run()).toEqual({ phase: "failed", code });
+    expect(logged.join("\n")).toContain(line);
+  });
+
+  it("ends done when Atlas runs but its own Chrome didn't start (exit 10): the chat says it can't browse", async () => {
+    const fake = standIn({
+      lines: ["step\tchrome\tStarting Atlas's Chrome", "note\tAtlas's Chrome didn't start."],
+      code: 10,
+    });
+    const setUp = installer({ script: fake.script, environment, log: () => undefined });
+
+    expect(await setUp.run()).toEqual({ phase: "done" });
+  });
+
+  it("Try again after a failure runs the installer afresh", async () => {
+    const failing = standIn({ lines: ["failed\t6\tno code"], code: 6 });
+    let script = failing.script;
+    const setUp = installer({
+      get script() {
+        return script;
+      },
+      environment,
+      log: () => undefined,
+    });
+    expect(await setUp.run()).toEqual({ phase: "failed", code: 6 });
+
+    script = standIn({ lines: MACHINE_LINES, code: 0 }).script;
+
+    expect(await setUp.run()).toEqual({ phase: "done" });
+  });
+
+  it("a second ask while it runs joins the same run, and the app is busy meanwhile", async () => {
+    const fake = standIn({ lines: ["step\tuv\tGetting uv"], code: 0, hold: "sleep 0.3" });
+    const setUp = installer({ script: fake.script, environment, log: () => undefined });
+
+    const first = setUp.run();
+    const second = setUp.run();
+    expect(second).toBe(first);
+    expect(setUp.busy()).toBe(true);
+    await first;
+    expect(setUp.busy()).toBe(false);
+  });
+
+  it("quitting stops it, and it ends failed with no code", async () => {
+    const fake = standIn({ lines: ["step\tpackages\tInstalling"], code: 0, hold: "sleep 30" });
+    const setUp = installer({ script: fake.script, environment, log: () => undefined });
+    const running = setUp.run();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    setUp.stopAll();
+
+    expect(await running).toEqual({ phase: "failed", code: null });
+  });
+
+  it("an installer that can't start ends failed with no code", async () => {
+    const setUp = installer({
+      script: "/nonexistent/install.sh",
+      bash: "/nonexistent/bash",
+      environment,
+      log: () => undefined,
+    });
+
+    expect(await setUp.run()).toEqual({ phase: "failed", code: null });
+  });
+});

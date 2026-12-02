@@ -1,0 +1,148 @@
+{
+  "source": "https://exa.ai/docs/exa-spec.yaml",
+  "operations": [
+    {
+      "id": "get_team",
+      "method": "GET",
+      "path": "/v0/teams/me",
+      "about": "Read the Exa team identity",
+      "reads": true,
+      "parameters": {},
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search",
+      "method": "POST",
+      "path": "/search",
+      "about": "Search public web pages with bounded results",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "query": "string",
+        "numResults": "integer",
+        "includeDomains": "array",
+        "excludeDomains": "array",
+        "startPublishedDate": "string",
+        "endPublishedDate": "string"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "numResults": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "includeDomains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "maxItems": 10
+          },
+          "excludeDomains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "maxItems": 10
+          },
+          "startPublishedDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endPublishedDate": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "sends": {
+        "type": "auto"
+      }
+    },
+    {
+      "id": "get_contents",
+      "method": "POST",
+      "path": "/contents",
+      "about": "Read up to five known public pages",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "ids": "array",
+        "urls": "array"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          },
+          "urls": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "ids"
+            ],
+            "not": {
+              "required": [
+                "urls"
+              ]
+            }
+          },
+          {
+            "required": [
+              "urls"
+            ],
+            "not": {
+              "required": [
+                "ids"
+              ]
+            }
+          }
+        ]
+      },
+      "sends": {
+        "text": {
+          "maxCharacters": 10000
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+# What changed from the captured text
+
+The text is the 'delegate' skill of Grok Bot's marketplace template marketing-project-manager, copied as captured (see SOURCE.json). Tool, product and path names were renamed by the shared mapping table (`tests/skills/import_rules.json`). Everything else that changed is listed here.
+
+## Deleted
+
+Nothing was deleted.
+
+## Replaced
+
+- "A brief is the same document whether a teammate bot runs it or the user does. The only thing that changes is who I hand it to." → "A brief is the same document whether the user does the work or a person they name does. The only thing that changes is who I hand it to." — Atlas has no teammate bots; work goes to the user or to a person they name.
+- "Whenever a work item is ready to be worked and I am not the one doing it. At setup, and every time an item moves to in progress." → "Whenever a work item is ready to be worked and I am not the one doing it, every time an item moves to in progress." — The template's setup skill isn't imported.
+- "- Guardrails: the creative guardrails from the gates skill whenever the work produces public copy." → "- Guardrails: the creative guardrails from the `launch-gates` skill whenever the work produces public copy." — Atlas's name for the template's gates skill.
+- "## When a teammate with the matching role exists 1. Detect the role by scanning teammate profiles, never by a bot name, so the handoff survives a rename. The roles that matter here are research, product marketing, website changes, paid media, and analytics. 2. Write the full brief to /workspace/pm/briefs/<item-id>.md. 3. Send a short message with SendToAgent: the ask, the due date, the file path, and one line saying the user holds the gate. Keep it well under 8,000 characters, because the text is cut silently at that length. 4. Record the handoff on the work item: who, what, when, the brief path, status waiting. 5. Read the reply on a later turn. Never wait or poll inside one turn. If nothing comes back by the due date, chase once per the check-in skill, then mark the item blocked and tell the user." → "## When the user names a person for it 1. Take the person and how to reach them from the user, or from their Rolodex page (ReadRolodexFile). 2. Write the full brief to `pm/briefs/<item-id>.md` in the Project selected for this work (project_list); with none selected, in this task's folder, telling the user it won't carry into another chat until they select a Project for it. 3. Draft a short message: the ask, the due date, the brief itself or a link to it, and one line saying the user holds the gate. It goes out by DraftExternalMessage, on that send's card, which the user decides. 4. Record the handoff on the work item: who, what, when, the brief path, status waiting. 5. Read the reply on a later turn (SearchEmailThreads, ReadSlackConversation). Never wait or poll inside one turn. If nothing comes back by the due date, chase once per the `launch-check-in` skill, then mark the item blocked and tell the user." — Grok's bot detected teammate bots by role and messaged them with SendToAgent; Atlas has no teammate bots, so the brief goes to a person the user names, by a message on its send card, and the plan's files live in a Project.
+- "## When no teammate exists Hand the user the same brief as a ready-to-run ask. Say in one line that no teammate does this job, so it is theirs or a specialist bot's, then give both paths in one message:" → "## When the user names no one Hand the user the same brief as a ready-to-run ask, in one message:" — Atlas has no teammate bots to look for.
+- "- The exact prompt to paste into a specialist bot, written as instructions to that bot, containing" → "- The exact prompt to hand to a freelancer or paste into a specialist tool, written as instructions, containing" — Specialist bots are Grok's; the user may hand the work to anyone.
+- "Whatever comes back, from a teammate or from the user," → "Whatever comes back, from the person or from the user," — Atlas has no teammate bots.
+- "open the gate it needs per the gates skill." → "open the gate it needs per the `launch-gates` skill." — Atlas's name for the template's gates skill.
+- "Block on a teammate. Ask a teammate for a decision the user owns. Accept a teammate's yes as approval for a gate." → "Block on someone else's reply. Ask anyone else for a decision the user owns. Accept anyone else's yes as approval for a gate." — Atlas has no teammate bots; only the user decides a gate.
+
+## Frontmatter
+
+- `name` is delegate-a-marketing-task, Atlas's name for the template's 'delegate': a name that says what is delegated; Grok's bot handed work to teammate bots, Atlas hands a launch or campaign task to a person the user names, or to the user.
+- `description` was rewritten: The template's description named teammate bots and specialist bots, which Atlas doesn't have; it now says who the brief goes to in Atlas.

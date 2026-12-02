@@ -1,0 +1,101 @@
+name: cloud-computer
+on:
+  push:
+    branches: [main]
+    paths:
+      ["cloud_computer/**", "infra/cloud-computer/**", "scripts/check", ".github/workflows/cloud-computer.yml"]
+  pull_request:
+    # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    paths:
+      ["cloud_computer/**", "infra/cloud-computer/**", "scripts/check", ".github/workflows/cloud-computer.yml"]
+
+# A PR's newer push replaces its older run; main runs every commit to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Whether our own CI machine takes this run's jobs (scripts/own_runners.py), as ci.yml's
+  # `changes` chooses for its own: the machine's runner label while it is up and OWN_RUNNERS is
+  # `on`, else empty, and each job runs on Blacksmith. Two vCPUs for a second's work.
+  where:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    # Reads ci.yml's runs, to see whether the machine is down though its runners show online.
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      machine: ${{ steps.route.outputs.machine }}
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          sparse-checkout: scripts/own_runners.py
+          sparse-checkout-cone-mode: false
+      - name: route the jobs to our machine
+        id: route
+        if: ${{ vars.OWN_RUNNERS == 'on' }}
+        continue-on-error: true
+        env:
+          SHARDS: "[]"
+          GH_TOKEN: ${{ github.token }}
+          RUNNERS_TOKEN: ${{ secrets.OWN_RUNNERS_TOKEN }}
+        run: python3 scripts/own_runners.py
+
+  # scripts/check's cloud-computer part: the service's format, lint, types, boundaries and tests.
+  service:
+    needs: where
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    name: service (${{ matrix.shard }}/3)
+    runs-on: ${{ needs.where.outputs.machine || 'blacksmith-4vcpu-ubuntu-2404' }}
+    # The Chrome suite, split three ways, runs a worker per CPU (four on the runner), each test its
+    # own Chrome: about three and a half minutes a part; the room left is for a slow runner, and
+    # for a run that falls back to two workers. Individual stalls still dump their stacks after two
+    # minutes.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      # A stalled live-browser test needs its name and thread stack, not just a dot count.
+      PYTEST_ADDOPTS: "-vv -o faulthandler_timeout=120"
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+      - run: uv sync --locked --project cloud_computer
+      # browser_run_code's worker runs on Node 24, as the cloud computer's does.
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      # The service's tests drive Google Chrome stable, installed as a cloud computer installs it
+      # (infra/cloud-computer/provision.sh, chrome): the runner's own lags it by several versions.
+      # Our machine keeps it installed and current (infra/ci-runner/setup.sh).
+      - if: ${{ !needs.where.outputs.machine }}
+        name: the stable Google Chrome a cloud computer runs
+        run: |
+          curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
+            | sudo gpg --batch --yes --dearmor -o /usr/share/keyrings/google-chrome.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
+            | sudo tee /etc/apt/sources.list.d/google-chrome.list >/dev/null
+          sudo apt-get update -q
+          sudo apt-get install -y -q google-chrome-stable
+          google-chrome --version
+      - run: scripts/check cloud-computer --shard=${{ matrix.shard }}/3
+
+  # A stand-in cloud computer (Debian 13, systemd, Google Chrome on x86-64) provisioned from this
+  # checkout, then the conformance suite proves each user is kept to its lane
+  # (infra/cloud-computer/README.md).
+  conformance:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    # Debian 13's user-namespace sandbox needs a host without Ubuntu 24's unconfined-userns policy,
+    # so Ubuntu 22.04. GitHub's, not Blacksmith's: there the screen hand-back check refused 2 of 5
+    # runs (PR #283, runs 42840694502 and 42844766982) with no answer in the log; the check runs
+    # only when the cloud computer changes, so it stays here until that is understood. The
+    # container installs Chrome stable itself (provision.sh).
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - run: infra/cloud-computer/conformance/in-docker.sh

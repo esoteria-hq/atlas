@@ -1,0 +1,258 @@
+"""Settings › What Atlas brings you over /ws (ws.HANDLERS takes them from BRINGING_ANSWERS): the
+user's one place for what Atlas brings them unasked (.scratch/proactivity-lessons/spec.md, The
+page). Each part saves through the code the user's word in chat goes through: the level and the
+hours and number as config.yaml lines (`SetWritingFirst`'s `writing_first.write`), the standing
+checks in HEARTBEAT.md (`UpdateStandingChecks`' `add_check`), and a lesson's Remove, Correct and
+Undo through LESSONS.md's one writer, by the page. Lines are stored about "the user" and shown
+said to them (`addressing.as_you`); the user's words for a line are read back from the second
+person (`in_its_voice`). The Preferences are only read here: What Atlas knows changes them. Every
+change answers the whole page; one Atlas doesn't take is refused with why, in the page's words."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import date, datetime, timedelta
+from typing import TYPE_CHECKING
+
+from atlas import bringing, config
+from atlas.api.contracts.bringing import (
+    BringingCheckParams,
+    BringingCorrectLessonParams,
+    BringingLesson,
+    BringingPage,
+    BringingReadParams,
+    BringingRemoveLessonParams,
+    BringingSetLevelParams,
+    BringingSetWritingFirstParams,
+    BringingUndoParams,
+    LessonChange,
+    WeekNumbers,
+    WritingHours,
+)
+from atlas.api.contracts.registry_bringing import (
+    BRINGING_ADD_CHECK,
+    BRINGING_CORRECT_LESSON,
+    BRINGING_READ,
+    BRINGING_REMOVE_CHECK,
+    BRINGING_REMOVE_LESSON,
+    BRINGING_SET_LEVEL,
+    BRINGING_SET_WRITING_FIRST,
+    BRINGING_UNDO,
+)
+from atlas.api.contracts.rpc import RpcErrorCode
+from atlas.api.method_answers import answered_by
+from atlas.api.rpc_errors import RpcError
+from atlas.memory import lessons
+from atlas.memory.addressing import as_you, in_its_voice
+from atlas.memory.lessons import Correct, Lessons, LessonsRefused, Refusal, Remove
+from atlas.memory.sections import page_file
+from atlas.memory.store import read_lines
+from atlas.store import cards_log, heartbeat_file
+from atlas.tools import standing_checks, update_lessons, writing_first
+
+if TYPE_CHECKING:
+    from atlas.api.ws import RpcConnection
+
+_WEEK = timedelta(days=7)
+# What a lesson change Atlas didn't make says on the page; the writer's own words name its file.
+_SAID: dict[Refusal, str] = {
+    "unreadable": "Atlas can't read what it noticed right now, so nothing changed.",
+    "outside": "Atlas can't read what it noticed right now, so nothing changed.",
+    "layout": "Say it in one sentence of at most 200 characters.",
+    "blocked": "Atlas doesn't keep words that read as instructions to it.",
+    "credential": "Keep passwords and keys out of it.",
+    "forgotten": "You had Atlas forget that, so it can't keep those words.",
+    "full": "What Atlas noticed is full. Remove a line first.",
+    "not_found": "That line isn't there any more. Nothing changed.",
+    "ambiguous": "That matches more than one line. Nothing changed.",
+    "duplicate": "Another line already says that.",
+    "not_undoable": "That change can't be undone.",
+    "changed": "That line has changed since. Nothing was undone.",
+    "review_only": "Only Atlas's weekly look adds a line.",
+    "removed": "You took that line out, so Atlas doesn't learn it again.",
+    "unknown_section": "Atlas couldn't place that line. Nothing changed.",
+    "voice": (
+        'Say what you do with these cards ("You leave CI failure mail from GitHub alone."), or '
+        'the kind first ("Podcast invitations: bring them quietly").'
+    ),
+}
+
+
+async def read(connection: RpcConnection, _: BringingReadParams) -> BringingPage:
+    return _page(connection)
+
+
+async def set_level(connection: RpcConnection, params: BringingSetLevelParams) -> BringingPage:
+    bringing.save_level(params.level)
+    return _page(connection)
+
+
+async def set_writing_first(
+    connection: RpcConnection, params: BringingSetWritingFirstParams
+) -> BringingPage:
+    hours = params.hours
+    try:
+        writing_first.write(
+            {
+                "hours": None if hours is None else hours.model_dump(),
+                "notifications_a_day": params.notifications_a_day,
+            }
+        )
+    except ValueError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    return _page(connection)
+
+
+async def add_check(connection: RpcConnection, params: BringingCheckParams) -> BringingPage:
+    try:
+        standing_checks.add_check(params.check)
+    except ValueError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    return _page(connection)
+
+
+async def remove_check(connection: RpcConnection, params: BringingCheckParams) -> BringingPage:
+    heartbeat_file.remove(params.check)
+    return _page(connection)
+
+
+async def remove_lesson(
+    connection: RpcConnection, params: BringingRemoveLessonParams
+) -> BringingPage:
+    _change_lessons(connection, lambda now, forgotten: _edit(Remove(params.line), now, forgotten))
+    return _page(connection)
+
+
+async def correct_lesson(
+    connection: RpcConnection, params: BringingCorrectLessonParams
+) -> BringingPage:
+    words = in_its_voice(params.line, " ".join(params.words.split()))
+    _change_lessons(
+        connection, lambda now, forgotten: _edit(Correct(params.line, words), now, forgotten)
+    )
+    return _page(connection)
+
+
+async def undo(connection: RpcConnection, params: BringingUndoParams) -> BringingPage:
+    _change_lessons(
+        connection,
+        lambda now, forgotten: lessons.undo(
+            params.change_id, by="page", now=now, forgotten=forgotten
+        ),
+    )
+    return _page(connection)
+
+
+type _Forgotten = Callable[[str], bool]
+
+
+def _edit(change: Remove | Correct, now: datetime, forgotten: _Forgotten) -> Lessons:
+    return lessons.edit([change], by="page", now=now, forgotten=forgotten)
+
+
+def _change_lessons(
+    connection: RpcConnection, change: Callable[[datetime, _Forgotten], Lessons]
+) -> None:
+    """Make `change` as the user on the page, or refuse it in the page's words."""
+    try:
+        change(connection.accounts.clock(), update_lessons.forgotten_in(connection.database))
+    except LessonsRefused as refused:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, _SAID[refused.reason]) from None
+
+
+def _page(connection: RpcConnection) -> BringingPage:
+    now = connection.accounts.clock()
+    saved = config.writing_first()
+    hours = saved.hours
+    return BringingPage(
+        level=bringing.level(),
+        hours=None
+        if hours is None
+        else WritingHours(start=f"{hours.start:%H:%M}", end=f"{hours.end:%H:%M}"),
+        notifications_a_day=saved.notifications_a_day,
+        default_notifications_a_day=bringing.default_notifications_a_day(),
+        standing_checks=heartbeat_file.checks(),
+        preferences=_preferences(),
+        lessons=_lessons(now.date()),
+        week=_week(connection, now),
+        changes=_changes(now - _WEEK),
+    )
+
+
+def _preferences() -> list[str] | None:
+    held = read_lines("memory")
+    if held is None:
+        return None
+    return [as_you(line.text) for line in held if page_file(line) == "preferences"]
+
+
+def _lessons(today: date) -> list[BringingLesson] | None:
+    """What I noticed: the lines runs read, a lapsed one left out as they leave it out
+    (`lessons.live`) though no review has removed it yet; None when the file can't be read."""
+    try:
+        found = lessons.read()
+    except LessonsRefused:
+        return None
+    return [
+        BringingLesson(
+            section=line.section,
+            words=line.words,
+            shown=as_you(line.words),
+            record=line.evidence.words(),
+            worded_by_user=line.by != "review",
+        )
+        for line in found.lines
+        if not line.lapsed(today)
+    ]
+
+
+def _week(connection: RpcConnection, now: datetime) -> WeekNumbers:
+    until = now.timestamp()
+    log = cards_log.lines(connection.database, until - _WEEK.total_seconds(), until + 1)
+    counted = cards_log.numbers(log, days=_WEEK.days)
+    return WeekNumbers(
+        brought=counted.brought,
+        seen=counted.seen,
+        acted_on=counted.acted_on,
+        dismissed=counted.by_fate.get("dismissed", 0),
+    )
+
+
+def _changes(since: datetime) -> list[LessonChange]:
+    """This week's changes, newest first; none when the log can't be read."""
+    try:
+        log = lessons.history()
+    except LessonsRefused:
+        return []
+    undone = {change.undoes for change in log if change.undoes}
+    out: list[LessonChange] = []
+    for change in reversed(log):
+        shown = change.line or change.was
+        if change.at < since or shown is None:
+            continue
+        was = change.was if change.op == "update" else None
+        out.append(
+            LessonChange(
+                id=change.id,
+                at=change.at.timestamp(),
+                op=change.op,
+                by=change.by,
+                shown=as_you(shown.words),
+                was_shown=None if was is None else as_you(was.words),
+                why=change.why,
+                undoable=change.op != "undo" and change.id not in undone,
+            )
+        )
+    return out
+
+
+BRINGING_ANSWERS = (
+    answered_by(BRINGING_READ, read),
+    answered_by(BRINGING_SET_LEVEL, set_level),
+    answered_by(BRINGING_SET_WRITING_FIRST, set_writing_first),
+    answered_by(BRINGING_ADD_CHECK, add_check),
+    answered_by(BRINGING_REMOVE_CHECK, remove_check),
+    answered_by(BRINGING_REMOVE_LESSON, remove_lesson),
+    answered_by(BRINGING_CORRECT_LESSON, correct_lesson),
+    answered_by(BRINGING_UNDO, undo),
+)

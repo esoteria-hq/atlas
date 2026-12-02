@@ -1,0 +1,45 @@
+{
+  "name": "email-management",
+  "adaptation": "Muse's email-management skill, copied as captured with only the edits CHANGES.md lists. The frontmatter description is skill.yaml's, from 08-skills-text.txt (section /opt/muse/skills/email-management/skill.yaml, blob c54e8cc634321ed50cea78b486fe78125c501b3d); SKILL.md is quoted verbatim from a captured run's tool output.",
+  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owners (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "muse",
+      "product": "Muse, workspace captured 2026-10-25",
+      "skill": "email-management (/opt/muse/skills/email-management/)",
+      "pr": "esoteria-hq/atlas-agent#144",
+      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/07b-extracted-from-sessions.md",
+      "sections": [
+        "/opt/muse/skills/email-management/SKILL.md"
+      ],
+      "blob": "f09a3e705a6f82002832ab7b047fc925d6530e4f",
+      "captured": "2026-10-25",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "wtd",
+      "share_id": "Q3VCc_x0Y8lWd4m-rung2",
+      "creator": "Jenna Nanpei",
+      "skill": "Email reply standards",
+      "category": "Marketing",
+      "appearances": [
+        "wtd"
+      ],
+      "path": ".scratch/template-skills/capture/templates/wtd.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8192f1539e4352a80fda25b4330599d36309d79cda5b71770137041dd7d83814"
+      },
+      "merged": true
+    }
+  ]
+}

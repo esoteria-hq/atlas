@@ -1,0 +1,18 @@
+<!doctype html>
+<title>WebRTC addresses</title>
+<p id="found">gathering</p>
+<script>
+  // Every address a WebRTC connection would offer a site, once Chrome has gathered them all.
+  const connection = new RTCPeerConnection({ iceServers: [] });
+  const offered = [];
+  connection.createDataChannel("probe");
+  connection.onicecandidate = (event) => {
+    if (event.candidate && event.candidate.candidate) offered.push(event.candidate.candidate);
+    if (!event.candidate) show();
+  };
+  const show = () => {
+    document.getElementById("found").textContent = `offered ${offered.length}: ${offered.join(" | ")}`;
+  };
+  connection.createOffer().then((offer) => connection.setLocalDescription(offer));
+  setTimeout(show, 5000);
+</script>

@@ -1,0 +1,323 @@
+// The connectors Atlas reaches without a sign-in or key (old Atlas apps/desktop/src/renderer/views/
+// atlas/ConnectorsData.ts's Mac bridges and Obsidian's folder; old Atlas ADR-2156): the apps on
+// this Mac (iMessage, Apple Notes, Files, Commands, Apps, Contacts), the cloud computer's browsing through this
+// Mac's connection, the Obsidian vault on this computer, and the public
+// research sources and feeds switched for this Profile. Each is a tile like any other, on the
+// engine's shelves, so the Connectors page shows one grid. This computer's are read from main and
+// read again whenever the window gets focus (the rep may be back from System Settings); the public
+// ones are the engine's.
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import type {
+  FeedListResult,
+  ObsidianConnectionState,
+  ResearchSourceView,
+} from "../../contract/generated";
+import type { MacConnector, MacConnectorState } from "../../preload/bridge";
+import type { IconName } from "../components/icon";
+import { folderNames } from "../../shared/mac-folders";
+import { type Connector, needsYou, useConnectors } from "./connectors";
+import { useEngine } from "./engine-context";
+import { kept } from "./page-copy";
+import type { EngineClient } from "../../shared/engine-client";
+
+export const MAC_APPS_KEY = ["mac-apps"] as const;
+export const VAULT_KEY = ["obsidian-vault"] as const;
+export const MAC_ROUTE_KEY = ["mac-route"] as const;
+export const PUBLIC_SOURCES_KEY = ["public-research"] as const;
+export const PUBLIC_FEEDS_KEY = ["public-feeds"] as const;
+
+/** Each app on this Mac by the name the rep knows it: its shelf, its tile's line, what Atlas
+ * reads and does there, and what macOS must allow (as the drawer says it, and as the clause a
+ * tile that needs the rep says). */
+export const MAC_APP_WORDS: Record<
+  MacConnector,
+  {
+    name: string;
+    /** The set's glyph for the app, its mark where it has no logo of its own. */
+    glyph: IconName;
+    shelf: string;
+    what: string;
+    reads: string;
+    does: string;
+    needs: string;
+    refused: string;
+    /** What macOS allows takes hold only once Atlas reopens (Full Disk Access). */
+    reopens: boolean;
+  }
+> = {
+  imessage: {
+    glyph: "chat",
+    name: "iMessage",
+    shelf: "chat",
+    what: "Your texts, on this Mac",
+    reads: "the messages on this Mac",
+    does: "Atlas reads your texts on this Mac when it needs them, and sends the replies you ask for.",
+    needs:
+      "Your Mac doesn't let Atlas into Messages yet. In System Settings, turn on Atlas under Full Disk Access, then reopen Atlas.",
+    refused: "needs Full Disk Access in System Settings",
+    reopens: true,
+  },
+  apple_notes: {
+    glyph: "doc",
+    name: "Apple Notes",
+    shelf: "docs",
+    what: "Your notes, on this Mac",
+    reads: "your notes on this Mac",
+    does: "Atlas reads your notes on this Mac when it needs them, and saves new ones you ask for. Nothing is copied off your Mac.",
+    needs:
+      "Your Mac doesn't let Atlas into Notes yet. In System Settings, under Automation, turn on Notes for Atlas.",
+    refused: "needs Automation for Notes in System Settings",
+    reopens: false,
+  },
+  mac_files: {
+    glyph: "folder",
+    name: "Files",
+    shelf: "docs",
+    what: "Any file on this Mac, when you ask",
+    reads: "any file on this Mac when you ask, and on its own the folders you leave on",
+    does: "When you ask, Atlas finds, reads, opens and changes files anywhere on this Mac, never where your passwords are kept. Anything it deletes or replaces goes to the Trash, and a file leaves your Mac only when you ask Atlas to take it somewhere.",
+    needs:
+      "Allow Atlas into these folders in System Settings, under Files and Folders, or leave those folders out here.",
+    refused: "needs your folders allowed in System Settings",
+    reopens: false,
+  },
+  mac_commands: {
+    glyph: "term",
+    name: "Commands",
+    shelf: "chat",
+    what: "Commands on this computer, and any app's data, WhatsApp included",
+    reads: "what commands find on this computer when you ask",
+    does: "When you ask, Atlas runs commands on this computer. To read what no other connector reaches, like your WhatsApp chats or another app's settings, it runs them sealed off by macOS: those can read, but can't change, delete or send anything, reach the internet or open where your passwords are kept. To install a tool, run a script or change files you asked about, it runs them as you, under Execution on this computer below. Atlas never runs one that deletes files for good or changes permissions.",
+    needs:
+      "To read other apps' data, like WhatsApp's, turn on Atlas under Full Disk Access in System Settings, then reopen Atlas.",
+    refused: "needs Full Disk Access in System Settings",
+    reopens: true,
+  },
+  mac_apps: {
+    glyph: "grid",
+    name: "Apps",
+    shelf: "chat",
+    what: "Any app on this Mac, in the background",
+    reads: "the window of the app Atlas works in, while you're in a chat with it",
+    does: "When you ask in a chat, Atlas works in an app on this Mac for you, such as Notes, Finder or Keynote, in the background: it doesn't take your screen or move your cursor. It stops and asks you before it deletes anything, messages anyone, pays, installs software or changes a setting, and it never types a password.",
+    needs:
+      "In System Settings, under Privacy & Security, turn on Atlas under Accessibility and under Screen Recording, then reopen Atlas.",
+    refused: "needs Accessibility and Screen Recording in System Settings",
+    reopens: true,
+  },
+  mac_contacts: {
+    glyph: "people",
+    name: "Contacts",
+    shelf: "chat",
+    what: "Your contacts, on this Mac",
+    reads: "the people in Contacts on this Mac",
+    does: "Atlas finds people in your Mac's Contacts by name, number or email when it needs them, and names the people in your texts. It never changes a contact, and nothing is copied off your Mac.",
+    needs:
+      "Your Mac doesn't let Atlas into Contacts yet. In System Settings, under Privacy & Security, turn on Contacts for Atlas.",
+    refused: "needs Contacts access in System Settings",
+    reopens: false,
+  },
+  apple_mail: {
+    glyph: "mail",
+    name: "Mail",
+    shelf: "mail_and_calendar",
+    what: "Your mail in Mail.app, on this Mac",
+    reads: "the mail in Mail.app on this Mac",
+    does: "Atlas reads the mail in every account in Mail.app when it needs it, without marking anything read, and saves the drafts you ask for in Drafts. It never sends from Mail.app.",
+    needs:
+      "Your Mac doesn't let Atlas into Mail yet. In System Settings, under Automation, turn on Mail for Atlas.",
+    refused: "needs Automation for Mail in System Settings",
+    reopens: false,
+  },
+};
+
+/** What a public research source reads, where Atlas has words for it. */
+const PUBLIC_READS: Readonly<Record<string, string>> = {
+  hacker_news: "public Hacker News stories and comments",
+  polymarket: "public Polymarket markets and prices",
+};
+
+/** The research sources a rep can switch here; the rest wait for this Atlas to switch them on. */
+export const SWITCHABLE = ["hacker_news", "polymarket"] as const;
+export type SwitchableSource = (typeof SWITCHABLE)[number];
+export const switchable = (id: string): SwitchableSource | null =>
+  SWITCHABLE.find((one) => one === id) ?? null;
+
+/** Every tile Atlas reaches without a sign-in or key, in the page's order. */
+export function useLocalConnectors(): Connector[] {
+  return [...useThisComputerConnectors(), ...usePublicResearchConnectors()];
+}
+
+/** The connectors that need the user, for the rail: the engine's, and this computer's. */
+export function useLostConnectors(): Connector[] {
+  const engine = useConnectors().data?.connectors ?? [];
+  return [...engine, ...useThisComputerConnectors()].filter(needsYou);
+}
+
+/** This computer's tiles: the apps on this Mac, browsing through this Mac, and the Obsidian
+ * vault. */
+function useThisComputerConnectors(): Connector[] {
+  const queries = useQueryClient();
+  const mac = useQuery({ queryKey: MAC_APPS_KEY, queryFn: () => window.atlas.mac.read() });
+  const route = useQuery({ queryKey: MAC_ROUTE_KEY, queryFn: () => window.atlas.mac.route() });
+  const vault = useQuery({ queryKey: VAULT_KEY, queryFn: () => window.atlas.obsidian.read() });
+  useEffect(() => {
+    const again = () => {
+      void queries.invalidateQueries({ queryKey: MAC_APPS_KEY });
+      void queries.invalidateQueries({ queryKey: VAULT_KEY });
+    };
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, [queries]);
+  return [
+    ...(mac.data ?? []).map(macTile),
+    ...(typeof route.data === "boolean" ? [routeTile(route.data)] : []),
+    ...(vault.data ? [vaultTile(vault.data)] : []),
+  ];
+}
+
+/** Public research's sources, kept (the page copy) and read ahead with Connectors. */
+export const publicSourcesQuery = (engine: EngineClient) =>
+  queryOptions({
+    queryKey: PUBLIC_SOURCES_KEY,
+    queryFn: () => engine.request("research.sources", {}),
+    ...kept,
+  });
+
+/** The public feeds the user added, kept and read ahead with Connectors. */
+export const publicFeedsQuery = (engine: EngineClient) =>
+  queryOptions({
+    queryKey: PUBLIC_FEEDS_KEY,
+    queryFn: () => engine.request("research.feed_list", {}),
+    ...kept,
+  });
+
+/** Public research's tiles: its sources, and the feeds the user adds. */
+function usePublicResearchConnectors(): Connector[] {
+  const engine = useEngine();
+  const sources = useQuery(publicSourcesQuery(engine));
+  const feeds = useQuery(publicFeedsQuery(engine));
+  return [
+    ...(sources.data?.sources ?? []).map(publicTile),
+    ...(feeds.data ? [feedsTile(feeds.data)] : []),
+  ];
+}
+
+/** An app on this Mac: off, on, or switched on but still kept out by macOS. Its tile, card and
+ * Manage panel each say it from this one state. */
+export type MacAppState = "off" | "on" | "kept";
+
+export const macAppState = (app: MacConnectorState): MacAppState =>
+  !app.on ? "off" : app.needsPermission ? "kept" : "on";
+
+const TILE_STATUS = { off: "off", on: "on", kept: "need" } as const satisfies Record<
+  MacAppState,
+  Connector["status"]
+>;
+
+function macTile(app: MacConnectorState): Connector {
+  const words = MAC_APP_WORDS[app.connector];
+  const state = macAppState(app);
+  const refused = (app.folders ?? []).filter((f) => f.needsPermission).map((f) => f.folder);
+  return {
+    id: app.connector,
+    name: words.name,
+    monogram: monogramOf(words.name),
+    glyph: words.glyph,
+    shelf: words.shelf,
+    what: words.what,
+    purpose: words.does,
+    reads: words.reads,
+    status: TILE_STATUS[state],
+    connect: null,
+    note:
+      state === "kept"
+        ? refused.length
+          ? `needs access to ${folderNames(refused)} in System Settings`
+          : words.refused
+        : null,
+    local: { kind: "mac", app },
+  };
+}
+
+/** The cloud computer's browsing through this Mac's internet connection: on or off. */
+function routeTile(on: boolean): Connector {
+  return {
+    id: "mac_route",
+    name: "Browsing through this Mac",
+    monogram: "BR",
+    glyph: "globe",
+    shelf: "research",
+    what: "Sites see your Mac's address when Atlas browses",
+    purpose:
+      "The cloud computer reaches websites through this Mac's internet connection while this Mac is awake with Atlas open, so sites see the address your own sign-ins come from. When this Mac sleeps or Atlas quits, browsing goes back to the cloud.",
+    reads: "nothing on this Mac: it only carries the cloud computer's web pages",
+    status: on ? "on" : "off",
+    connect: null,
+    local: { kind: "route", on },
+  };
+}
+
+/** The Obsidian vault on this computer: chosen, chosen but out of reach, or not yet. */
+function vaultTile(state: ObsidianConnectionState): Connector {
+  return {
+    id: "obsidian",
+    name: "Obsidian",
+    monogram: "OB",
+    shelf: "docs",
+    what: "Notes in the vault you choose",
+    purpose:
+      "Atlas looks up and edits notes in your vault when you ask. It does no background reading. Keep Atlas running on this computer to reach the vault.",
+    reads: "the notes in your vault",
+    status: state.connected ? (state.problem ? "need" : "on") : "off",
+    connect: null,
+    note: state.connected && state.problem ? "can't reach its vault" : null,
+    account: state.connected ? state.vault : null,
+    local: { kind: "vault", state },
+  };
+}
+
+/** A public research source: on, off, or not switched on for this Atlas yet. */
+function publicTile(source: ResearchSourceView): Connector {
+  return {
+    id: source.id,
+    name: source.name,
+    monogram: monogramOf(source.name),
+    shelf: "research",
+    what: source.description,
+    reads: PUBLIC_READS[source.id] ?? `what ${source.name} makes public`,
+    status: source.enabled
+      ? "on"
+      : source.available && switchable(source.id)
+        ? "off"
+        : "unavailable",
+    connect: null,
+    local: { kind: "public", source },
+  };
+}
+
+/** The public RSS and Atom feeds: on once the rep adds one. */
+function feedsTile(read: FeedListResult): Connector {
+  const n = read.feeds.length;
+  return {
+    id: "public_feeds",
+    name: "RSS and Atom feeds",
+    monogram: "RS",
+    shelf: "research",
+    what: "Public news and blog feeds you add",
+    purpose: read.notice,
+    reads: "the public feeds you add",
+    status: n ? "on" : "off",
+    connect: null,
+    found: n ? `${n} ${n === 1 ? "feed" : "feeds"}` : null,
+    local: { kind: "feeds", read },
+  };
+}
+
+/** Two capitals for a tile with no logo: "Hacker News" is HN, "Polymarket" PO. */
+function monogramOf(name: string): string {
+  const words = name.split(/\s+/).filter(Boolean);
+  const two = words.length > 1 ? `${words[0]?.[0]}${words[1]?.[0]}` : name.slice(0, 2);
+  return two.toUpperCase();
+}

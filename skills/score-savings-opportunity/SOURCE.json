@@ -1,0 +1,28 @@
+{
+  "name": "score-savings-opportunity",
+  "adaptation": "Grok Bot's marketplace template Haggle Bot (haggle-bot), skill 'score-savings-opportunity', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Daniel Gartshein, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "haggle-bot",
+      "share_id": "pwQ612YrX3R0eACnIMlom",
+      "creator": "Daniel Gartshein",
+      "skill": "score-savings-opportunity",
+      "category": "Operations",
+      "appearances": [
+        "haggle-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/haggle-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0ad142cb11fc839b2ec34853d008220713704bcb61d8ed8056b130da0758396f"
+      }
+    }
+  ]
+}

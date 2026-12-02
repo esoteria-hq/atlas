@@ -1,0 +1,1818 @@
+{
+  "source": "https://github.com/zoho/crm-oas/tree/a6687fc961acdaa52592d39c5c7e4385e5b4c289/v8.0",
+  "operations": [
+    {
+      "id": "get_current_user",
+      "method": "GET",
+      "path": "/users",
+      "about": "Read the signed-in current user",
+      "reads": true,
+      "parameters": {
+        "type": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "CurrentUser",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_organization",
+      "method": "GET",
+      "path": "/org",
+      "about": "Read the signed-in CRM organization",
+      "reads": true,
+      "parameters": {},
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_modules",
+      "method": "GET",
+      "path": "/settings/modules",
+      "about": "Read available module metadata",
+      "reads": true,
+      "parameters": {},
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_fields",
+      "method": "GET",
+      "path": "/settings/fields",
+      "about": "Read field API names and required fields for a module",
+      "reads": true,
+      "parameters": {
+        "module": {
+          "in": "query",
+          "type": "string",
+          "required": true
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string",
+            "enum": [
+              "Leads",
+              "Contacts",
+              "Accounts",
+              "Deals",
+              "Tasks",
+              "Notes"
+            ]
+          }
+        },
+        "required": [
+          "module"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_leads",
+      "method": "GET",
+      "path": "/Leads",
+      "about": "List Leads sales records; follow info.more_records/page_token",
+      "reads": true,
+      "parameters": {
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": true
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "page_token": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "sort_order": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "sort_by": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "ids": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "page_token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sort_order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "sort_by": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ids": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_leads",
+      "method": "GET",
+      "path": "/Leads/{record_id}",
+      "about": "Read one Leads record by ID",
+      "reads": true,
+      "parameters": {
+        "record_id": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "record_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_leads",
+      "method": "GET",
+      "path": "/Leads/search",
+      "about": "Search Leads by exact email/phone, criteria or word; choose one search filter",
+      "reads": true,
+      "parameters": {
+        "criteria": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "email": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "phone": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "word": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "criteria": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "word": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "criteria"
+            ]
+          },
+          {
+            "required": [
+              "email"
+            ]
+          },
+          {
+            "required": [
+              "phone"
+            ]
+          },
+          {
+            "required": [
+              "word"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "create_leads",
+      "method": "POST",
+      "path": "/Leads",
+      "about": "Create Leads records; inspect every result status and read back IDs",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "data": "array: Record fields using API names from list_fields. Custom fields vary by organization."
+      },
+      "sends": {
+        "trigger": []
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "minProperties": 1
+            },
+            "description": "Record fields using API names from list_fields. Custom fields vary by organization."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_leads",
+      "method": "PUT",
+      "path": "/Leads",
+      "about": "Update Leads records by ID; inspect every result status and verify changed values",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "data": "array: Record fields using API names from list_fields. Custom fields vary by organization."
+      },
+      "sends": {
+        "trigger": []
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "minProperties": 2
+            },
+            "description": "Record fields using API names from list_fields. Custom fields vary by organization."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_contacts",
+      "method": "GET",
+      "path": "/Contacts",
+      "about": "List Contacts sales records; follow info.more_records/page_token",
+      "reads": true,
+      "parameters": {
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": true
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "page_token": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "sort_order": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "sort_by": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "ids": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "page_token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sort_order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "sort_by": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ids": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_contacts",
+      "method": "GET",
+      "path": "/Contacts/{record_id}",
+      "about": "Read one Contacts record by ID",
+      "reads": true,
+      "parameters": {
+        "record_id": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "record_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_contacts",
+      "method": "GET",
+      "path": "/Contacts/search",
+      "about": "Search Contacts by exact email/phone, criteria or word; choose one search filter",
+      "reads": true,
+      "parameters": {
+        "criteria": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "email": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "phone": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "word": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "criteria": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "word": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "criteria"
+            ]
+          },
+          {
+            "required": [
+              "email"
+            ]
+          },
+          {
+            "required": [
+              "phone"
+            ]
+          },
+          {
+            "required": [
+              "word"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "create_contacts",
+      "method": "POST",
+      "path": "/Contacts",
+      "about": "Create Contacts records; inspect every result status and read back IDs",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "data": "array: Record fields using API names from list_fields. Custom fields vary by organization."
+      },
+      "sends": {
+        "trigger": []
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "minProperties": 1
+            },
+            "description": "Record fields using API names from list_fields. Custom fields vary by organization."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_contacts",
+      "method": "PUT",
+      "path": "/Contacts",
+      "about": "Update Contacts records by ID; inspect every result status and verify changed values",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "data": "array: Record fields using API names from list_fields. Custom fields vary by organization."
+      },
+      "sends": {
+        "trigger": []
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "minProperties": 2
+            },
+            "description": "Record fields using API names from list_fields. Custom fields vary by organization."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_accounts",
+      "method": "GET",
+      "path": "/Accounts",
+      "about": "List Accounts sales records; follow info.more_records/page_token",
+      "reads": true,
+      "parameters": {
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": true
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "page_token": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "sort_order": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "sort_by": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "ids": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "page_token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sort_order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "sort_by": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ids": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_accounts",
+      "method": "GET",
+      "path": "/Accounts/{record_id}",
+      "about": "Read one Accounts record by ID",
+      "reads": true,
+      "parameters": {
+        "record_id": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "record_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_accounts",
+      "method": "GET",
+      "path": "/Accounts/search",
+      "about": "Search Accounts by exact email/phone, criteria or word; choose one search filter",
+      "reads": true,
+      "parameters": {
+        "criteria": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "email": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "phone": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "word": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "criteria": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "word": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "criteria"
+            ]
+          },
+          {
+            "required": [
+              "email"
+            ]
+          },
+          {
+            "required": [
+              "phone"
+            ]
+          },
+          {
+            "required": [
+              "word"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "create_accounts",
+      "method": "POST",
+      "path": "/Accounts",
+      "about": "Create Accounts records; inspect every result status and read back IDs",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "data": "array: Record fields using API names from list_fields. Custom fields vary by organization."
+      },
+      "sends": {
+        "trigger": []
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "minProperties": 1
+            },
+            "description": "Record fields using API names from list_fields. Custom fields vary by organization."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_accounts",
+      "method": "PUT",
+      "path": "/Accounts",
+      "about": "Update Accounts records by ID; inspect every result status and verify changed values",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "data": "array: Record fields using API names from list_fields. Custom fields vary by organization."
+      },
+      "sends": {
+        "trigger": []
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "minProperties": 2
+            },
+            "description": "Record fields using API names from list_fields. Custom fields vary by organization."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_deals",
+      "method": "GET",
+      "path": "/Deals",
+      "about": "List Deals sales records; follow info.more_records/page_token",
+      "reads": true,
+      "parameters": {
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": true
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "page_token": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "sort_order": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "sort_by": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "ids": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "page_token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sort_order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "sort_by": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ids": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_deals",
+      "method": "GET",
+      "path": "/Deals/{record_id}",
+      "about": "Read one Deals record by ID",
+      "reads": true,
+      "parameters": {
+        "record_id": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "record_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_deals",
+      "method": "GET",
+      "path": "/Deals/search",
+      "about": "Search Deals by exact email/phone, criteria or word; choose one search filter",
+      "reads": true,
+      "parameters": {
+        "criteria": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "email": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "phone": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "word": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "criteria": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "word": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "criteria"
+            ]
+          },
+          {
+            "required": [
+              "email"
+            ]
+          },
+          {
+            "required": [
+              "phone"
+            ]
+          },
+          {
+            "required": [
+              "word"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "create_deals",
+      "method": "POST",
+      "path": "/Deals",
+      "about": "Create Deals records; inspect every result status and read back IDs",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "data": "array: Record fields using API names from list_fields. Custom fields vary by organization."
+      },
+      "sends": {
+        "trigger": []
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "minProperties": 1
+            },
+            "description": "Record fields using API names from list_fields. Custom fields vary by organization."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_deals",
+      "method": "PUT",
+      "path": "/Deals",
+      "about": "Update Deals records by ID; inspect every result status and verify changed values",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "data": "array: Record fields using API names from list_fields. Custom fields vary by organization."
+      },
+      "sends": {
+        "trigger": []
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "minProperties": 2
+            },
+            "description": "Record fields using API names from list_fields. Custom fields vary by organization."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_tasks",
+      "method": "GET",
+      "path": "/Tasks",
+      "about": "List Tasks sales records; follow info.more_records/page_token",
+      "reads": true,
+      "parameters": {
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": true
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "page_token": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "sort_order": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "sort_by": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "ids": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "page_token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sort_order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "sort_by": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ids": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_tasks",
+      "method": "GET",
+      "path": "/Tasks/{record_id}",
+      "about": "Read one Tasks record by ID",
+      "reads": true,
+      "parameters": {
+        "record_id": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "record_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_tasks",
+      "method": "GET",
+      "path": "/Tasks/search",
+      "about": "Search Tasks by exact email/phone, criteria or word; choose one search filter",
+      "reads": true,
+      "parameters": {
+        "criteria": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "email": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "phone": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "word": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "criteria": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "word": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "criteria"
+            ]
+          },
+          {
+            "required": [
+              "email"
+            ]
+          },
+          {
+            "required": [
+              "phone"
+            ]
+          },
+          {
+            "required": [
+              "word"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "create_tasks",
+      "method": "POST",
+      "path": "/Tasks",
+      "about": "Create Tasks records; inspect every result status and read back IDs",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "data": "array: Record fields using API names from list_fields. Custom fields vary by organization."
+      },
+      "sends": {
+        "trigger": []
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "minProperties": 1
+            },
+            "description": "Record fields using API names from list_fields. Custom fields vary by organization."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_tasks",
+      "method": "PUT",
+      "path": "/Tasks",
+      "about": "Update Tasks records by ID; inspect every result status and verify changed values",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "data": "array: Record fields using API names from list_fields. Custom fields vary by organization."
+      },
+      "sends": {
+        "trigger": []
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "minProperties": 2
+            },
+            "description": "Record fields using API names from list_fields. Custom fields vary by organization."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_notes",
+      "method": "GET",
+      "path": "/Notes",
+      "about": "List Notes sales records; follow info.more_records/page_token",
+      "reads": true,
+      "parameters": {
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "required": false
+        },
+        "page_token": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "sort_order": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "sort_by": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        "ids": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "page_token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sort_order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "sort_by": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ids": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_notes",
+      "method": "GET",
+      "path": "/Notes/{record_id}",
+      "about": "Read one Notes record by ID",
+      "reads": true,
+      "parameters": {
+        "record_id": {
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      },
+      "body": {},
+      "sends": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "record_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_notes",
+      "method": "POST",
+      "path": "/Notes",
+      "about": "Create Notes records; inspect every result status and read back IDs",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "data": "array: Record fields using API names from list_fields. Custom fields vary by organization."
+      },
+      "sends": {
+        "trigger": []
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "minProperties": 1
+            },
+            "description": "Record fields using API names from list_fields. Custom fields vary by organization."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_notes",
+      "method": "PUT",
+      "path": "/Notes",
+      "about": "Update Notes records by ID; inspect every result status and verify changed values",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "data": "array: Record fields using API names from list_fields. Custom fields vary by organization."
+      },
+      "sends": {
+        "trigger": []
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "minProperties": 2
+            },
+            "description": "Record fields using API names from list_fields. Custom fields vary by organization."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

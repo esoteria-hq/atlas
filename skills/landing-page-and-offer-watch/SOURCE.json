@@ -1,0 +1,28 @@
+{
+  "name": "landing-page-and-offer-watch",
+  "adaptation": "Grok Bot's marketplace template Market Researcher (market-researcher), skill 'landing-page-and-offer-watch', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Josh Kim, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "market-researcher",
+      "share_id": "xzkXiUbdYfPd7g30OhLGf",
+      "creator": "Josh Kim",
+      "skill": "landing-page-and-offer-watch",
+      "category": "Marketing",
+      "appearances": [
+        "market-researcher"
+      ],
+      "path": ".scratch/template-skills/capture/templates/market-researcher.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "703391e47622ea8b94d7adeec93be0a109d4fd92b7bf7d494c91255ab5f35a81"
+      }
+    }
+  ]
+}

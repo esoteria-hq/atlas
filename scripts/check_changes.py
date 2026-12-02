@@ -1,0 +1,330 @@
+"""Rules a change must keep, checked on what it adds rather than on the whole tree.
+
+CODING_STANDARDS.md sets limits (files up to 800 lines, Python functions up to 100, a guide's
+`AGENTS.md` and each of its topic files in `docs/guides/` 10,000 words, a guide never a symlink)
+and AGENTS.md says new words say "user", not "rep".
+Older files break both in places, so a change fails only when it makes a file, function or guide
+cross its limit or grow further past it, adds a line that says "rep", adds words a user reads that
+name the server's insides (`user_facing_words`), adds a lint suppression that doesn't name its
+rule and say why (`suppressions`), adds a comment excusing a stopgap that names no record of why
+it stays (`workaround_comments`), or edits or deletes a migration the base holds. It also fails a
+change that raises the total of desktop/page-effects.json or leaves a line there for a file that
+is gone, so page code's effects only go down. The base is where this branch left `origin/main`
+(CI's PR checkout, fetched two deep, uses the merge commit's first parent); uncommitted and
+untracked files count as changes.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import cast
+
+import suppressions
+import user_facing_words
+import workaround_comments
+
+FILE_LIMIT = 800
+FUNCTION_LIMIT = 100
+SIZED = (".py", ".ts", ".tsx", ".mjs")
+GUIDE = "AGENTS.md"
+# A guide is measured in words, so joining its wrapped lines makes no room: 800 lines at this
+# repo's 13 words a line.
+GUIDE_LIMIT = 10_000
+MAKE_ROOM = (
+    "move words out to where they belong: a rule a tool can check becomes that check and one line "
+    "citing it; what a module does is its first line; a topic's detail is a file the guide names; "
+    "only a rule that needs judgment stays. Delete a line only when a check or the code already "
+    "says it (CODING_STANDARDS.md, Definition of done item 4)"
+)
+# A guide's detail, a file per topic that the guide's map names (scripts/check_docs.py).
+TOPIC_FILES = "docs/guides/"
+SPLIT_TOPIC = "split it by topic into files of their own, each named in its guide's map"
+WORDED = (".py", ".ts", ".tsx", ".mjs", ".md", ".css", ".html", ".yaml", ".yml", ".sh")
+SKIPPED = (
+    ".scratch/",
+    "desktop/src/contract/generated.ts",
+    "tests/fixtures/",
+    # Another project's code, copied in whole (THIRD_PARTY_NOTICES.md): its size is its own.
+    "desktop/lint/you-might-not-need-an-effect.mjs",
+)
+# A migration on main has run on profiles already: a change to it would never reach them.
+MIGRATIONS = "atlas/store/migrations/"
+MERGED_MIGRATION = "a migration on main never changes, as profiles already ran it"
+EDITED_MIGRATION = f"{MERGED_MIGRATION}: put the change in a new migration file"
+GONE_MIGRATION = f"{MERGED_MIGRATION}: restore it, and put any change in a new migration"
+PAGE_EFFECTS = "desktop/page-effects.json"
+PAGE_EFFECTS_SHAPE = (
+    'page-effects.json is not the shape lint reads: write it as JSON {"about": "<why>", '
+    '"files": {"src/renderer/app/<file>": <its effects, a whole number above 0>}}'
+)
+# A stored value ("rep", 'rep', `rep`) or a wire method's name ("rep.rename") is kept as it is;
+# the words around it are not.
+STORED_VALUE = re.compile(r"""["'`]reps?(?:\.[\w.-]+)?["'`]""")  # allow-word: rep
+# An ADR's file name is an identifier that never changes, whatever its words: the name of one on
+# the base, in docs/adr/ itself, where the docs check reads them.
+ADR_FILE = re.compile(r"docs/adr/[\w.-]*\w")
+ADRS = "docs/adr/"
+OLD_WORD = re.compile(r"\b(?:rep's|reps'|reps|rep)\b", re.IGNORECASE)  # allow-word: rep
+ALLOW_WORD = "allow-word: rep"
+# What a line saying the old word is told; main hints at ALLOW_WORD when a problem says it.
+NEW_WORDS = 'new words say "user"'
+
+
+class Repo:
+    """The checkout being checked and the commit its changes are measured from."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+
+    def git(self, *args: str, check: bool = True) -> str:
+        # A diff may carry bytes that aren't UTF-8 (a Latin-1 file); they read as U+FFFD.
+        result = subprocess.run(
+            ["git", *args],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            check=False,
+        )
+        if check and result.returncode != 0:
+            raise SystemExit(f"check_changes: git {' '.join(args)}: {result.stderr.strip()}")
+        return result.stdout
+
+    def base(self) -> str | None:
+        if self.git("rev-parse", "--verify", "-q", "origin/main", check=False).strip():
+            return self.git("merge-base", "origin/main", "HEAD").strip()
+        return self.git("rev-parse", "--verify", "-q", "HEAD^1", check=False).strip() or None
+
+    def added_lines(self, base: str) -> dict[str, list[tuple[int, str]]]:
+        """Each changed file's added lines (number in the new file, text); untracked files whole."""
+        added: dict[str, list[tuple[int, str]]] = {}
+        path = ""
+        number = 0
+        diff = self.git("diff", "--unified=0", "--no-color", "--no-renames", "--no-ext-diff", base)
+        for line in diff.splitlines():
+            if line.startswith("+++ "):
+                path = line[6:] if line.startswith("+++ b/") else ""
+            elif line.startswith("@@") and path:
+                hunk = re.match(r"@@ -\S+ \+(\d+)", line)
+                number = int(hunk.group(1)) if hunk else 0
+            elif line.startswith("+") and path:
+                added.setdefault(path, []).append((number, line[1:]))
+                number += 1
+        for untracked in self.git("ls-files", "--others", "--exclude-standard").splitlines():
+            file = self.root / untracked
+            if file.is_file():
+                text = file.read_text(errors="ignore").splitlines()
+                added[untracked] = list(enumerate(text, start=1))
+        return added
+
+    def old_text(self, base: str, path: str) -> str:
+        return self.git("show", f"{base}:{path}", check=False)
+
+
+def _skipped(path: str) -> bool:
+    return path.startswith(SKIPPED)
+
+
+def _functions(source: str) -> dict[str, tuple[int, int]]:
+    """Every function's qualified name -> (first line, length in lines)."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return {}
+    found: dict[str, tuple[int, int]] = {}
+
+    def walk(node: ast.AST, prefix: str) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+                name = f"{prefix}{child.name}"
+                if not isinstance(child, ast.ClassDef):
+                    end = child.end_lineno or child.lineno
+                    found[name] = (child.lineno, end - child.lineno + 1)
+                walk(child, f"{name}.")
+
+    walk(tree, "")
+    return found
+
+
+def _size_problems(repo: Repo, base: str, paths: list[str]) -> list[str]:
+    problems: list[str] = []
+    for path in paths:
+        file = repo.root / path
+        if path.rsplit("/", 1)[-1] == GUIDE and not _skipped(path):
+            problems += _guide_problems(repo, base, path)
+            continue
+        if path.startswith(TOPIC_FILES) and path.endswith(".md"):
+            problems += _topic_problems(repo, base, path)
+            continue
+        if not path.endswith(SIZED) or _skipped(path) or not file.is_file():
+            continue
+        new = file.read_text(errors="ignore")
+        old = repo.old_text(base, path)
+        new_lines, old_lines = len(new.splitlines()), len(old.splitlines())
+        if new_lines > FILE_LIMIT and new_lines > old_lines:
+            problems.append(
+                f"{path}:1: file is {new_lines} lines (limit {FILE_LIMIT}, was {old_lines}): "
+                "split it by topic into a sibling module"
+            )
+        if not path.endswith(".py"):
+            continue
+        before = _functions(old)
+        for name, (line, length) in _functions(new).items():
+            was = before.get(name)
+            if length > FUNCTION_LIMIT and (was is None or length > was[1]):
+                grew = f", was {was[1]}" if was else ""
+                problems.append(
+                    f"{path}:{line}: {name} is {length} lines (limit {FUNCTION_LIMIT}{grew}): "
+                    "split it into named steps"
+                )
+    return problems
+
+
+def _guide_problems(repo: Repo, base: str, path: str) -> list[str]:
+    file = repo.root / path
+    if file.is_symlink():
+        return [
+            f"{path}:1: a guide is a real file, not a symlink: write its words in it, where the "
+            "cap counts them"
+        ]
+    if not file.is_file():
+        return []
+    new = len(file.read_text(errors="ignore").split())
+    old = len(repo.old_text(base, path).split())
+    if new > GUIDE_LIMIT and new > old:
+        return [f"{path}:1: guide is {new} words (limit {GUIDE_LIMIT}, was {old}): {MAKE_ROOM}"]
+    return []
+
+
+def _topic_problems(repo: Repo, base: str, path: str) -> list[str]:
+    file = repo.root / path
+    if not file.is_file():
+        return []
+    new = len(file.read_text(errors="ignore").split())
+    old = len(repo.old_text(base, path).split())
+    if new > GUIDE_LIMIT and new > old:
+        return [
+            f"{path}:1: topic file is {new} words (limit {GUIDE_LIMIT}, was {old}): {SPLIT_TOPIC}"
+        ]
+    return []
+
+
+def _word_problems(added: dict[str, list[tuple[int, str]]], adrs: frozenset[str]) -> list[str]:
+    problems: list[str] = []
+
+    def unnamed(text: str) -> str:
+        return ADR_FILE.sub(lambda name: "" if name.group(0) in adrs else name.group(0), text)
+
+    for path, lines in added.items():
+        if not path.endswith(WORDED) or _skipped(path):
+            continue
+        for number, text in lines:
+            if ALLOW_WORD in text:
+                continue
+            match = OLD_WORD.search(unnamed(STORED_VALUE.sub("", text)))
+            if match:
+                problems.append(f'{path}:{number}: says "{match.group(0)}": {NEW_WORDS}')
+    return problems
+
+
+def _migration_problems(repo: Repo, base: str, changed: set[str]) -> list[str]:
+    """Each migration the base holds that the change edits, deletes or renames."""
+    return [
+        f"{path}:1: {EDITED_MIGRATION if (repo.root / path).is_file() else GONE_MIGRATION}"
+        for path in sorted(changed)
+        if path.startswith(MIGRATIONS)
+        and path.endswith(".sql")
+        and repo.git("ls-tree", "--name-only", base, path).strip() == path
+    ]
+
+
+def _page_effect_problems(repo: Repo, base: str) -> list[str]:
+    """desktop/page-effects.json only goes down: lint holds each count to its file's effects, and
+    this holds the total to the base's and each line to a file that is there."""
+    file = repo.root / PAGE_EFFECTS
+    if not file.is_file():
+        return []
+    now = _page_effect_counts(file.read_text())
+    if now is None:
+        return [f"{PAGE_EFFECTS}:1: {PAGE_EFFECTS_SHAPE}"]
+    problems = [
+        f'{PAGE_EFFECTS}:1: "{path}" is gone: delete its line, or move it to the file\'s new path'
+        for path in sorted(now)
+        if not (file.parent / path).is_file()
+    ]
+    old = _page_effect_counts(repo.old_text(base, PAGE_EFFECTS) or "")
+    was = sum(old.values()) if old is not None else None
+    total = sum(now.values())
+    if was is not None and total > was:
+        problems.append(
+            f"{PAGE_EFFECTS}:1: page code's effects total {total}, was {was}: a page holds no "
+            "new effect, so put it in a shared hook (lint names where) and keep the counts as they "
+            "were"
+        )
+    return problems
+
+
+def _page_effect_counts(text: str) -> dict[str, int] | None:
+    """page-effects.json's counts by page file, or None when `text` isn't PAGE_EFFECTS_SHAPE."""
+    try:
+        read: object = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    files = cast("dict[str, object]", read).get("files") if isinstance(read, dict) else None
+    if not isinstance(files, dict):
+        return None
+    counts = cast("dict[str, object]", files)
+    whole = {path: count for path, count in counts.items() if type(count) is int and count > 0}
+    return whole if len(whole) == len(counts) else None
+
+
+def problems(root: Path, base: str | None = None) -> list[str] | None:
+    """What the change in `root` since `base` (default: where it left origin/main) breaks, or
+    None when there is no base to compare with."""
+    repo = Repo(root)
+    base = base or repo.base()
+    if base is None:
+        return None
+    added = repo.added_lines(base)
+    changed = set(repo.git("diff", "--name-only", "--no-renames", base).splitlines())
+    code = {path: lines for path, lines in added.items() if not _skipped(path)}
+    adrs = frozenset(
+        name
+        for name in repo.git("ls-tree", "--name-only", base, ADRS).splitlines()
+        if name.endswith(".md")
+    )
+    return (
+        _size_problems(repo, base, sorted(changed | set(added)))
+        + _word_problems(added, adrs)
+        + user_facing_words.problems(root, added)
+        + suppressions.problems(root, code)
+        + workaround_comments.problems(root, code)
+        + _migration_problems(repo, base, changed)
+        + _page_effect_problems(repo, base)
+    )
+
+
+def main() -> int:
+    found = problems(Path(__file__).resolve().parent.parent)
+    if found is None:
+        print("check_changes: no base to compare with (no origin/main, no parent); skipped")
+        return 0
+    for problem in found:
+        print(problem)
+    if found:
+        print(f"check_changes: {len(found)} problem(s).")
+    if any(NEW_WORDS in problem for problem in found):
+        print(
+            f"A line that must keep the word (a quotation, an old identifier) carries "
+            f"`{ALLOW_WORD}`."
+        )
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

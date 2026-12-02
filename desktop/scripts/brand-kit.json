@@ -1,0 +1,50 @@
+{
+  "about": "Each brand image the app ships and the brand kit's file it must equal, byte for byte (kit paths are under ~/Desktop/esoteria-brand-assets). Checked by scripts/check-brand.mjs; with --kit, against the kit itself. Change a file only by copying it from the kit and updating its sha256 here.",
+  "files": {
+    "src/renderer/assets/brand/lockup-small-light.svg": {
+      "kit": "01 Logos/Lockup - small sizes (headers, under 48 px)/Full colour, for light backgrounds/atlas-small-light.svg",
+      "sha256": "d72e0903f7b0ab2744c74831c84c0eabcfddfdb5b94e2e59bfa9732e64b5ad48"
+    },
+    "src/renderer/assets/brand/mark-small-light.svg": {
+      "kit": "01 Logos/Mark/Full colour, for light backgrounds/atlas-mark-light.svg",
+      "sha256": "120c10cb069abdb0a6c936a4b4ad1dd6cc4561f480766077213eba28b93777eb"
+    },
+    "src/renderer/assets/brand/app-icon.png": {
+      "kit": "02 App icons/Mac app icon/atlas-mac-icon-dark-1024px.png",
+      "sha256": "036d335ef64ac6d84ac95d82ae6252625ceb4eb10f48d9673308b6cb4c18ba85"
+    },
+    "build/icon.png": {
+      "kit": "02 App icons/Mac app icon/atlas-mac-icon-dark-1024px.png",
+      "sha256": "036d335ef64ac6d84ac95d82ae6252625ceb4eb10f48d9673308b6cb4c18ba85"
+    },
+    "build/icon.icns": {
+      "kit": "02 App icons/Mac app icon/atlas-mac-icon-dark.icns",
+      "sha256": "9cf958cf1bad1431b6a866f6e938d0edaf848a90772be8fb19ab8a5f47880d48"
+    },
+    "resources/trayIcon.png": {
+      "kit": "02 App icons/Mac menu bar icon (top right)/trayIconTemplate.png",
+      "sha256": "a9baf4bc21fcddc7b6a81f23f7a7805a086e888b48bafb4e3abe0f384bf497d0"
+    },
+    "resources/trayIcon@2x.png": {
+      "kit": "02 App icons/Mac menu bar icon (top right)/trayIconTemplate@2x.png",
+      "sha256": "33e0c242429dee9a126c181cd69a58d71d3d6129fa6d4628234167f0a1c2287e"
+    },
+    "resources/trayIconWin.png": {
+      "kit": "02 App icons/Windows tray icon/trayIconWin-16.png",
+      "sha256": "a737eccacc1d80da56d51813e094f60fbc804c7429092e1e679be799b6d337dc"
+    },
+    "resources/trayIconWin@2x.png": {
+      "kit": "02 App icons/Windows tray icon/trayIconWin-32.png",
+      "sha256": "eba3af596ce705ca2894dd1daff7c5c8b82c7c817ee156e571a85a16f890320e"
+    },
+    "src/renderer/assets/brand/lockup-small-lit-light.svg": {
+      "kit": "01 Logos/Lockup - small sizes (headers, under 48 px)/Full colour, for light backgrounds/atlas-small-light.svg",
+      "sha256": "d72e0903f7b0ab2744c74831c84c0eabcfddfdb5b94e2e59bfa9732e64b5ad48"
+    },
+    "src/renderer/assets/brand/mark-small-lit-light.svg": {
+      "kit": "01 Logos/Mark/Full colour, for light backgrounds/atlas-mark-light.svg",
+      "sha256": "120c10cb069abdb0a6c936a4b4ad1dd6cc4561f480766077213eba28b93777eb"
+    }
+  },
+  "own": {}
+}

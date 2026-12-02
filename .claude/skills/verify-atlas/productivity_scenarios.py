@@ -1,0 +1,544 @@
+"""The scenarios of `productivity-engine.py` that change no Linear issue: what a send's card shows
+while it goes or when Gmail fails it, a second card for one email, the engine's clock, a waiting
+email changed by another client, and the one-off tasks held in flight for Forget everything.
+`SCENARIOS` maps each name the driver posts to `/verification/scenario` to what it does, given
+the engine's `Fixture` and the posted body; a new scenario is a new entry."""
+
+import base64
+import hashlib
+import json
+import time
+import uuid
+from collections.abc import Callable
+from contextlib import closing
+from datetime import timedelta
+from typing import Any, Protocol
+
+import card_tour  # beside this file, on the path as the script's own folder
+import pay_tags  # beside this file, on the script's path
+import productivity_briefs  # beside this file, on the script's path
+import productivity_checks  # beside this file, on the script's path
+import productivity_mail  # beside this file, on the script's path
+import productivity_routine_runs  # beside this file, on the script's path
+import quiet_cards  # beside this file, on the script's path
+import quiet_wake  # beside this file, on the script's path
+import send_it_myself  # beside this file, on the script's path
+import stale_drafts  # beside this file, on the script's path
+
+from atlas import paths
+from atlas.api import app as engine_app
+from atlas.api.background_loops import NotStopped
+from atlas.document_models import DocumentSpec, Generated, Verification
+from atlas.integrations import document_runtime
+from atlas.store import approvals, forget_everything, published_files, sessions
+from atlas.store.db import connect
+from atlas.store.forgetting import Forgetting, Phase, Step
+from tests.fakes.fake_google import FakeGoogle
+from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
+from tests.fakes.google_data import Mail
+from tests.fakes.office_pages import pdf_of
+from tests.fakes.side_calls import is_app_act_call, is_side_call, is_title_call
+
+
+class Scripted(Protocol):
+    """What these scenarios use of the engine fixture."""
+
+    model: FakeOpenAI
+    google: FakeGoogle
+    # The user's Google address the fixture signs in.
+    address: str
+    # How far the engine's clock runs ahead.
+    ahead: timedelta
+    title_hold: Hold | None
+    drawing_hold: Hold | None
+    action_hold: Hold | None
+    forget_hold: Hold | None
+    brief_hold: Hold | None
+    check_hold: Hold | None
+    forget_refused: bool
+
+
+type Scenario = Callable[[Scripted, dict[str, Any]], dict[str, object]]
+
+
+# Where the clock's lead is kept beside the run's profile, so the engine `restart engine` starts
+# again meets the same time (features/comebacks.md, Deleted mid-way).
+CLOCK_FILE = "verify-clock.json"
+
+
+def saved_ahead() -> timedelta:
+    """How far the clock ran ahead when the last engine on this profile stopped; none at first."""
+    kept = paths.atlas_home() / CLOCK_FILE
+    if not kept.exists():
+        return timedelta(0)
+    return timedelta(minutes=float(json.loads(kept.read_text())["minutes"]))
+
+
+def _clock(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """The engine's clock runs `minutes` ahead from now on, kept across a restart; 0 puts it
+    back."""
+    fixture.ahead = timedelta(minutes=float(given["minutes"]))
+    (paths.atlas_home() / CLOCK_FILE).write_text(json.dumps({"minutes": float(given["minutes"])}))
+    return {"clock": f"{given['minutes']} minutes ahead"}
+
+
+def _figure_said(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """The next words said over a lit card ("it's worth 30k") read as the user's figure
+    `amount`, as the model's reading of them would: the reading is scripted, what the app and
+    the engine do with the figure is not."""
+    reading = {
+        "verb": "value",
+        "phrase_ids": [],
+        "words": None,
+        "amount": float(given["amount"]),
+        "currency": given.get("currency"),
+        "book": None,
+    }
+    fixture.model.reply(json.dumps(reading), when=is_app_act_call)
+    return {"queued": f"the next card words read as a figure of {given['amount']}"}
+
+
+def _edit_waiting_email(_fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """A second client changes persisted content without delivering an event to this UI."""
+    with closing(connect()) as database:
+        waiting = [
+            card
+            for card in approvals.waiting_cards(database)
+            if card.kind == "email.send"
+            and (not given.get("card_id") or card.id == given["card_id"])
+        ]
+        if len(waiting) != 1:
+            raise ValueError("Choose exactly one waiting email for the stale-screen fault.")
+        before = waiting[0]
+        changed = approvals.revise(
+            database,
+            before.id,
+            {**before.payload, "body": str(given["body"])},
+            expected_revision=before.content_revision,
+        )
+        if changed is None:
+            raise ValueError("That email changed before the fixture edit.")
+        return {"card_id": changed.id, "content_revision": changed.content_revision}
+
+
+def _same_email(fixture: Scripted) -> dict[str, object]:
+    """Two chats write the same email to Priya, the second worded a little differently: the
+    second is refused, naming the card that waits."""
+    first, again = card_tour.SAME_EMAIL
+    renewal = {
+        "platform": "email",
+        "account": fixture.address,
+        "to": ["priya@acme.com"],
+        "subject": "Acme renewal",
+    }
+    asked_first = card_tour.holding(first)
+    fixture.model.reply(
+        ToolCall("DraftExternalMessage", {**renewal, "body": "Hi Priya,\n\nThe renewal is ready."}),
+        when=asked_first,
+    )
+    fixture.model.reply(
+        card_tour.say("The renewal email waits for your Send.", end_turn=True), when=asked_first
+    )
+    asked_again = card_tour.holding(again)
+    fixture.model.reply(
+        ToolCall(
+            "DraftExternalMessage",
+            {**renewal, "subject": "Re: Acme renewal", "body": "Hi Priya, the renewal is ready."},
+        ),
+        when=asked_again,
+    )
+    fixture.model.reply(
+        card_tour.say("That email already waits for your Send.", end_turn=True), when=asked_again
+    )
+    return {"queued": "same-email", "chats": [first, again]}
+
+
+def _hold_sends(fixture: Scripted) -> dict[str, object]:
+    fixture.google.send_hold = Hold()
+    return {"holding": "Gmail sends"}
+
+
+def _release_sends(fixture: Scripted) -> dict[str, object]:
+    if fixture.google.send_hold is not None:
+        fixture.google.send_hold.release()
+    fixture.google.send_hold = None
+    return {"released": "Gmail sends"}
+
+
+def _hold_title(fixture: Scripted) -> dict[str, object]:
+    """The next chat's title call waits partway through its answer: a one-off task in flight."""
+    fixture.title_hold = Hold()
+    fixture.model.reply('{"title": "Held', fixture.title_hold, ' title"}', when=is_title_call)
+    return {"holding": "the next title call"}
+
+
+def _release_title(fixture: Scripted) -> dict[str, object]:
+    if fixture.title_hold is None:
+        raise ValueError("No title call is held.")
+    reached = fixture.title_hold.reached()
+    fixture.title_hold.release()
+    fixture.title_hold = None
+    return {"released": "the title call", "it_had_reached_the_hold": reached}
+
+
+def _hold_actions(fixture: Scripted) -> dict[str, object]:
+    """The next card's action carried out through the tools (an Allow on a held action) waits
+    before its call, until `release-actions`: a write of the user's data in flight."""
+    hold = fixture.action_hold = Hold()
+    carry_out = engine_app.execute_reviewed
+
+    async def held(card: approvals.Card, context: Any) -> approvals.Card:
+        engine_app.execute_reviewed = carry_out
+        await hold.reach()
+        return await carry_out(card, context)
+
+    engine_app.execute_reviewed = held
+    return {"holding": "the next action carried out through the tools"}
+
+
+def _release_actions(fixture: Scripted) -> dict[str, object]:
+    if fixture.action_hold is None:
+        raise ValueError("No action is held.")
+    reached = fixture.action_hold.reached()
+    fixture.action_hold.release()
+    fixture.action_hold = None
+    return {"released": "the held action", "it_had_reached_the_hold": reached}
+
+
+def _hold_forget(fixture: Scripted) -> dict[str, object]:
+    """Forget everything, once it has stopped Atlas's background work, waits before its first
+    store step until `release-forget`: a card decided meanwhile meets it running."""
+    hold = fixture.forget_hold = Hold()
+    declared = forget_everything.DECLARED
+
+    async def held(_forgetting: Forgetting) -> None:
+        forget_everything.DECLARED = declared
+        await hold.reach()
+        if fixture.forget_refused:
+            # What Forget everything raises when work won't stop within its limit.
+            raise NotStopped("the held work didn't stop")
+
+    fixture.forget_refused = False
+    forget_everything.DECLARED = (Step("verify hold", Phase.BEFORE_THE_SESSIONS, held), *declared)
+    return {"holding": "Forget everything before its first store step"}
+
+
+def _release_forget(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """`{"refuse": true}` ends it with a refusal's error before any store step (the memory files
+    have gone by then), so the user's chats and cards stay."""
+    if fixture.forget_hold is None:
+        raise ValueError("Forget everything isn't held.")
+    reached = fixture.forget_hold.reached()
+    fixture.forget_refused = bool(given.get("refuse"))
+    fixture.forget_hold.release()
+    fixture.forget_hold = None
+    return {
+        "released": "Forget everything",
+        "refused": fixture.forget_refused,
+        "it_had_reached_the_hold": reached,
+    }
+
+
+def _hold_drawing(fixture: Scripted) -> dict[str, object]:
+    """An Office file Atlas published with no pages to show, whose pages the document worker draws
+    only after `release-drawing`: a file's pages being drawn, a one-off task in flight."""
+    hold = fixture.drawing_hold = Hold()
+
+    async def generate(spec: DocumentSpec, source: bytes = b"") -> Generated:
+        await hold.reach()
+        preview = base64.b64encode(pdf_of(2)).decode()
+        return Generated(content="", verification=Verification(), preview=preview)
+
+    document_runtime.generate = generate
+    content = b"An Acme deck the worker draws two pages of."
+    with closing(connect()) as database:
+        file = published_files.publish(
+            database,
+            task_id="verify-deck",
+            session_id="verify-deck",
+            name="Acme deck.pptx",
+            content=content,
+            digest=hashlib.sha256(content).hexdigest(),
+            now=time.time(),
+        )
+    return {"file_id": file.id, "holding": "its pages' drawing"}
+
+
+def _release_drawing(fixture: Scripted) -> dict[str, object]:
+    if fixture.drawing_hold is None:
+        raise ValueError("No drawing is held.")
+    reached = fixture.drawing_hold.reached()
+    fixture.drawing_hold.release()
+    fixture.drawing_hold = None
+    return {"released": "the pages' drawing", "it_had_reached_the_hold": reached}
+
+
+def _gmail_down(fixture: Scripted) -> dict[str, object]:
+    fixture.google.refuse_gmail(fixture.address, 503)
+    return {"gmail": "answers 503"}
+
+
+def _gmail_refuses(fixture: Scripted) -> dict[str, object]:
+    """Gmail refuses every request outright (400) until `gmail-up`: a send it took nothing of."""
+    fixture.google.refuse_gmail(fixture.address, 400)
+    return {"gmail": "answers 400"}
+
+
+def _refuse_send_to(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """`{"to": "<address>"}`: Gmail refuses the next send to that address (400), taking nothing
+    of it, while every other send goes as before (and waits at `hold-sends` when it holds)."""
+    fixture.google.send_refusals.refuse_next_to(str(given["to"]), 400)
+    return {"gmail": f"refuses the next send to {given['to']}"}
+
+
+def _refuse_invites(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """`{"status": 403}`: Calendar refuses every new event with that status, taking nothing of
+    it; `{"status": null}` makes it take them again."""
+    status = given.get("status")
+    fixture.google.calendar(fixture.address).refuse_inserts = int(status) if status else None
+    return {"calendar": f"refuses new events with {status}" if status else "takes new events"}
+
+
+def _gmail_up(fixture: Scripted) -> dict[str, object]:
+    fixture.google.heal_gmail(fixture.address)
+    return {"gmail": "answers again"}
+
+
+def _gmail_lists_late(fixture: Scripted) -> dict[str, object]:
+    """The next send goes but its answer is lost, and Gmail's search lists nothing sent from now
+    on until `gmail-lists-now`: a send Gmail took whose search lags it."""
+    fixture.google.lose_send_response = True
+    fixture.google.mailbox(fixture.address).searched_until = int(time.time() * 1000)
+    return {"gmail": "loses the send's answer; its search lists nothing sent from now"}
+
+
+def _gmail_lists_now(fixture: Scripted) -> dict[str, object]:
+    fixture.google.lose_send_response = False
+    fixture.google.mailbox(fixture.address).searched_until = None
+    return {"gmail": "its search lists everything sent"}
+
+
+def _newer_email(fixture: Scripted) -> dict[str, object]:
+    """The customer writes again on the pilot thread: news a reply may answer."""
+    fixture.google.mailbox(fixture.address).add(
+        Mail(
+            "pilot-thread",
+            "Customer <customer@example.test>",
+            "Re: Pilot proposal",
+            text="Any news on the 12-seat proposal?",
+            to=fixture.address,
+            received=int(time.time() * 1000),
+        )
+    )
+    return {"added": "a newer email on pilot-thread"}
+
+
+# The instruction of the user's routine whose every scheduled run emails the customer the same
+# note (features/approvals.md, send-once): saved with `routine.save`, each run on its own slot.
+ROUTINE_SEND = "Email the customer the pilot status note."
+
+
+ATTACHED_ASK = "Tell Dana the pilot order form is signed"
+
+
+def _attached_without_a_file(fixture: Scripted) -> dict[str, object]:
+    """A chat's first draft to Dana says the signed copy is attached with no file, which is
+    refused; its second says where the signed form is, and its card waits for the user's Send."""
+    asked = card_tour.holding(ATTACHED_ASK)
+    email = {
+        "platform": "email",
+        "account": fixture.address,
+        "to": ["dana@northwind.io"],
+        "subject": "Pilot order form",
+    }
+    for body in (
+        "Hi Dana,\n\nThe pilot order form is signed. The executed copy is attached.\n\nBest,",
+        "Hi Dana,\n\nThe pilot order form is signed in DocuSign; the executed copy is in your "
+        "DocuSign account.\n\nBest,",
+    ):
+        fixture.model.reply(ToolCall("DraftExternalMessage", {**email, "body": body}), when=asked)
+    fixture.model.reply(
+        card_tour.say("The email to Dana waits for your Send.", end_turn=True), when=asked
+    )
+    return {"queued": "attached-without-a-file", "chat": ATTACHED_ASK}
+
+
+def _routine_send(fixture: Scripted) -> dict[str, object]:
+    """The routine's next run sends the customer its fixed email with SendEmail, then ends."""
+
+    def its_run(body: dict[str, Any]) -> bool:
+        return ROUTINE_SEND in json.dumps(body) and not is_side_call(body)
+
+    fixture.model.reply(
+        ToolCall(
+            "SendEmail",
+            {
+                "account": fixture.address,
+                "to": ["customer@example.test"],
+                "subject": "Pilot status",
+                "body": "Hi,\n\nThe pilot is on track for Friday.",
+            },
+        ),
+        when=its_run,
+    )
+    fixture.model.reply("Sent the pilot status note.", when=its_run)
+    return {"queued": "the routine's next run"}
+
+
+# The chat words `share-file-chat` answers.
+SHARE_ASK = "Share the Acme notes with Dana"
+
+
+def _share_file_chat(fixture: Scripted) -> dict[str, object]:
+    """A file Atlas made, and the next chat asking to share it: Atlas proposes the share
+    (ShareFile), a change of who has access, which waits on its card whatever the settings."""
+    content = b"Acme renews at 48,000."
+    with closing(connect()) as database:
+        file = published_files.publish(
+            database,
+            task_id="verify-notes",
+            session_id="verify-notes",
+            name="Acme notes.docx",
+            content=content,
+            digest=hashlib.sha256(content).hexdigest(),
+            now=time.time(),
+        )
+    asked = card_tour.holding(SHARE_ASK)
+    share = {"file_id": file.id, "file_name": "Acme notes.docx", "people": ["dana@acme.com"]}
+    fixture.model.reply(
+        card_tour.say("Sharing it with Dana."), ToolCall("ShareFile", share), when=asked
+    )
+    fixture.model.reply(card_tour.say("It waits for your Allow.", end_turn=True), when=asked)
+    fixture.model.fallback_reply(card_tour.say("Shared.", end_turn=True), when=asked)
+    return {"file_id": file.id, "ask": SHARE_ASK}
+
+
+def _held_contacts(_fixture: Scripted) -> dict[str, object]:
+    """A chat holding two changes alike, each adding a contact to HubSpot and waiting on its
+    card: one card group, whose Allow all carries both out through the tools."""
+    session = uuid.uuid4().hex
+    with closing(connect()) as database:
+        sessions.create_session(database, session, source="chat", model="gpt", now=time.time())
+        sessions.set_title(database, session, "Contacts to add", source="derived")
+        for email in ("sam@acme.example", "dana@acme.example"):
+            approvals.create_card(
+                database,
+                session_id=session,
+                tool_call_id=f"add-{email}",
+                connection_id=None,
+                account="Atlas",
+                kind="tool.action",
+                payload={
+                    "tool": "RunAppAction",
+                    "arguments": {
+                        "app": "hubspot",
+                        "action": "crm_contacts__post-/crm/objects/2026-09/contacts",
+                        "arguments": {"properties": {"email": email}},
+                    },
+                    "evidence": None,
+                    "device_id": None,
+                    "context": [],
+                    "names": {},
+                },
+                summary=f"Add {email} to HubSpot",
+                now=time.time(),
+            )
+    return {"session": session, "title": "Contacts to add"}
+
+
+def _chat_reply(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """The next run whose conversation holds `asked` answers `text`, whenever its call comes (a
+    chat held on the model calls it only once it carries on):
+    `{"asked": "Research Globex", "text": "Globex is a utility in Oregon."}`."""
+    asked, text = str(given["asked"]), str(given["text"])
+    fixture.model.reply(
+        text, when=lambda body: not is_side_call(body) and asked in json.dumps(body.get("input"))
+    )
+    return {"answers": asked}
+
+
+def _chat_question(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """The next run whose conversation holds `asked` says `text`, then asks `question` (Yes or
+    Change something first), which ends its turn waiting on the user's answer:
+    `{"asked": "fabrikam kickoff", "text": "Here's the shape:", "question": "Does this work?"}`."""
+    asked = str(given["asked"])
+    widget = {
+        "prompt": str(given["question"]),
+        "options": [
+            {"label": "Yes", "value": "Yes, build it", "style": "primary"},
+            {"label": "Change something first", "value": "Change something first"},
+        ],
+        "allowCustom": True,
+    }
+    fixture.model.reply(
+        card_tour.say(str(given["text"])),
+        ToolCall("SendToUser", {"type": "widget", "widget": widget}),
+        when=lambda body: not is_side_call(body) and asked in json.dumps(body.get("input")),
+    )
+    return {"asks": asked}
+
+
+def _alone(scenario: Callable[[Scripted], dict[str, object]]) -> Scenario:
+    """`scenario`, which needs nothing of the posted body."""
+    return lambda fixture, _given: scenario(fixture)
+
+
+SCENARIOS: dict[str, Scenario] = {
+    "clock": _clock,
+    # The next words said over a lit card read as the user's figure: `{"amount": 30000}`.
+    "figure-said": _figure_said,
+    # The next chat run that holds the words answers with the text: `{"asked": …, "text": …}`.
+    "chat-reply": _chat_reply,
+    # The next chat run that holds the words says the text and asks the question, waiting on the
+    # user: `{"asked": …, "text": …, "question": …}`.
+    "chat-question": _chat_question,
+    "edit-waiting-email": _edit_waiting_email,
+    # What a send's card shows while it goes, when Gmail fails it, and a second card for one
+    # email.
+    "newer-email": _alone(_newer_email),
+    "routine-send": _alone(_routine_send),
+    "same-email": _alone(_same_email),
+    # A draft whose words say a file is attached with none, refused, then written true.
+    "attached-without-a-file": _alone(_attached_without_a_file),
+    "hold-sends": _alone(_hold_sends),
+    "release-sends": _alone(_release_sends),
+    "gmail-down": _alone(_gmail_down),
+    "gmail-up": _alone(_gmail_up),
+    # A send Gmail refused outright: its Try again waits no lag.
+    "gmail-refuses": _alone(_gmail_refuses),
+    "refuse-send-to": _refuse_send_to,
+    # Calendar refusing new events, for a meeting change that fails.
+    "refuse-invites": _refuse_invites,
+    # A send Gmail took whose answer was lost and whose search lists it late.
+    "gmail-lists-late": _alone(_gmail_lists_late),
+    "gmail-lists-now": _alone(_gmail_lists_now),
+    # A title call held partway, to run Forget everything while it is in flight.
+    "hold-title": _alone(_hold_title),
+    "release-title": _alone(_release_title),
+    # A card's action writing through the tools as Forget everything starts, which waits for it.
+    "hold-actions": _alone(_hold_actions),
+    "release-actions": _alone(_release_actions),
+    **{name: _alone(brief) for name, brief in productivity_briefs.SCENARIOS.items()},
+    **{name: _alone(check) for name, check in productivity_checks.SCENARIOS.items()},
+    **{name: _alone(mail) for name, mail in productivity_mail.SCENARIOS.items()},
+    # A routine's runs held before their words: one run at a time through a Try again.
+    **{name: _alone(runs) for name, runs in productivity_routine_runs.SCENARIOS.items()},
+    **{name: _alone(release) for name, release in send_it_myself.SCENARIOS.items()},
+    **{name: _alone(release) for name, release in quiet_wake.SCENARIOS.items()},
+    # Cards Atlas means to bring quietly where quiet must not hold, and a lapsed lesson.
+    **{name: _alone(quiet) for name, quiet in quiet_cards.SCENARIOS.items()},
+    # A website's Pay card whose money research says Save beside a late fee, or Grow.
+    **{name: _alone(pay) for name, pay in pay_tags.SCENARIOS.items()},
+    # Drafts that end with their card, and the tidy-up's choices over them.
+    **{name: _alone(drafts) for name, drafts in stale_drafts.SCENARIOS.items()},
+    # Forget everything held before its first store step, so a card can be decided while it runs.
+    "hold-forget": _alone(_hold_forget),
+    "release-forget": _release_forget,
+    # A file's pages drawn while Forget everything runs, which goes on: files are kept.
+    "hold-drawing": _alone(_hold_drawing),
+    "release-drawing": _alone(_release_drawing),
+    # Atlas proposing to share a file it made: an access change, which keeps its card.
+    "share-file-chat": _alone(_share_file_chat),
+    # Two changes alike in one chat, one card group, to press as Forget everything runs.
+    "held-contacts": _alone(_held_contacts),
+}

@@ -1,0 +1,27 @@
+{
+  "name": "fullenrich-full-outreach",
+  "adaptation": "Grok Bot's FullEnrich plugin skill full-outreach (plugin 74895179-fullenrich), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "MIT, as the capture records for this plugin (74895179-fullenrich/licenses/0-LICENSE in plugin-skills-part2.zip). The text belongs to its owners (FullEnrich (FullEnrich/fullenrich-skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "74895179-fullenrich",
+      "skill": "full-outreach",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "74895179-fullenrich/skills/full-outreach/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/FullEnrich/fullenrich-skills/tree/5c727120c6ca6ef89d3b17dbd6916b1bee73fdcb/skills/full-outreach",
+      "captured": "2026-10-27",
+      "licence": "MIT",
+      "licence_from": "74895179-fullenrich/licenses/0-LICENSE in plugin-skills-part2.zip",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b3f53a3512b5b5fd28172659aaba84d1d332a11d70921c017f997a3bb80468c0"
+      }
+    }
+  ]
+}

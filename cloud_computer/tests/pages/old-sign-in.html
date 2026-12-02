@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Old sign-in</title></head>
+<body>
+  <p id="cookie"></p>
+  <p id="token"></p>
+  <script>
+    // ?as=<name> signs in as that person, in the site's cookie and its local storage.
+    const name = new URLSearchParams(location.search).get("as");
+    if (name) {
+      document.cookie = "old_session=" + name + "; max-age=86400; path=/";
+      localStorage.setItem("old_token", name);
+    }
+    const cookie = document.cookie.match(/(?:^|; )old_session=([^;]*)/);
+    document.getElementById("cookie").textContent =
+      cookie ? "Cookie: signed in as " + cookie[1] : "Cookie: signed out";
+    const token = localStorage.getItem("old_token");
+    document.getElementById("token").textContent =
+      token ? "Token: signed in as " + token : "Token: signed out";
+  </script>
+</body>
+</html>

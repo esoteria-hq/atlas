@@ -1,0 +1,101 @@
+{
+  "name": "advertising-campaigns",
+  "adaptation": "Muse's advertising-campaigns skill and its captured references (analysis, presentation), copied as captured with only the edits CHANGES.md lists. The frontmatter description is the same section's skill.yaml description. It replaces Atlas's paid-marketing skill.",
+  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owners (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "muse",
+      "product": "Muse, workspace captured 2026-10-25",
+      "skill": "advertising-campaigns (/opt/muse/skills/advertising-campaigns/)",
+      "pr": "esoteria-hq/atlas-agent#144",
+      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/14a-skills-batch-A.txt",
+      "sections": [
+        "/opt/muse/skills/advertising-campaigns/SKILL.md",
+        "/opt/muse/skills/advertising-campaigns/references/analysis.md",
+        "/opt/muse/skills/advertising-campaigns/references/presentation.md",
+        "/opt/muse/skills/advertising-campaigns/skill.yaml"
+      ],
+      "blob": "e8f23913db598e28b396281ce2d833b108bb54a2",
+      "captured": "2026-10-25",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/analysis.md",
+        "references/presentation.md"
+      ]
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "distro-bot",
+      "share_id": "XbN6iofs_Qjsi2Od1yjyI",
+      "creator": "Shub Gaur",
+      "skill": "ad-accounts",
+      "category": "Marketing",
+      "appearances": [
+        "distro-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/distro-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/accounts-copy-and-the-loop.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6e0e3376a04812c8a6a077516907c3d5a96cf3ea6a420c57275efccb6a8cd2e2",
+        "references/accounts-copy-and-the-loop.md": "6e0e3376a04812c8a6a077516907c3d5a96cf3ea6a420c57275efccb6a8cd2e2"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "distro-bot",
+      "share_id": "XbN6iofs_Qjsi2Od1yjyI",
+      "creator": "Shub Gaur",
+      "skill": "ad-creative",
+      "category": "Marketing",
+      "appearances": [
+        "distro-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/distro-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "references/accounts-copy-and-the-loop.md"
+      ],
+      "sha256": {
+        "references/accounts-copy-and-the-loop.md": "700e923a9bfa8be680c2a369089f34cafdba92c754caeeb2b477f1bd6e5c3754"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "distro-bot",
+      "share_id": "XbN6iofs_Qjsi2Od1yjyI",
+      "creator": "Shub Gaur",
+      "skill": "campaign-loop",
+      "category": "Marketing",
+      "appearances": [
+        "distro-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/distro-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/accounts-copy-and-the-loop.md"
+      ],
+      "sha256": {
+        "SKILL.md": "aee582e86220292cae84ab64feac92c448b029a80ed48f319e088f3209c4a342",
+        "references/accounts-copy-and-the-loop.md": "aee582e86220292cae84ab64feac92c448b029a80ed48f319e088f3209c4a342"
+      },
+      "merged": true
+    }
+  ],
+  "replaces": [
+    "paid-marketing"
+  ]
+}

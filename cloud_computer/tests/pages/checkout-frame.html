@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Event checkout</title></head>
+<body>
+  <h1>Pay for your event ticket</h1>
+  <label for="email">Email</label> <input id="email" value="rep@acme.com">
+  <iframe id="card" title="Card" src="/card-frame.html"></iframe>
+  <button type="button" id="pay">Pay $20.00</button>
+  <script>
+    document.getElementById("pay").onclick = () => {
+      const frame = document.getElementById("card").contentDocument;
+      const value = (name) => frame.querySelector(`[name="${name}"]`).value;
+      const digits = value("cardnumber").replace(/\D/g, "");
+      const words = `Order confirmed: card ending ${digits.slice(-4)} (${digits.length} digits), ` +
+        `expiring ${value("exp-month")}/${value("exp-year")}; security code ` +
+        `${value("cvc") === "7319" ? "matched" : "missing"}.`;
+      document.body.innerHTML = `<h1>Thank you</h1><p id="done"></p>`;
+      document.getElementById("done").textContent = words;
+    };
+  </script>
+</body>
+</html>

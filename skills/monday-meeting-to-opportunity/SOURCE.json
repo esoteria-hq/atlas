@@ -1,0 +1,28 @@
+{
+  "name": "monday-meeting-to-opportunity",
+  "adaptation": "Grok Bot's monday.com plugin skill meeting-to-opportunity (plugin 21010834-monday-crm), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (monday.com (mondaycom/mcp)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "21010834-monday-crm",
+      "skill": "meeting-to-opportunity",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "21010834-monday-crm/skills/meeting-to-opportunity/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/mondaycom/mcp/tree/1547999db24d5e80a3ab348b443453558cc8f517/plugins/monday-crm/skills/meeting-to-opportunity",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "examples/01-daily-meeting-sync.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6d14938fa273483da08456bb7ed86f6fed16be4ec91c828c5dc46438302f63ec",
+        "examples/01-daily-meeting-sync.md": "8de0121ca376a987db929e20bec69be297934b81de3d6272740eeed24aceee6f"
+      }
+    }
+  ]
+}

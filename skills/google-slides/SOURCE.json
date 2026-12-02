@@ -1,0 +1,48 @@
+{
+  "name": "google-slides",
+  "adaptation": "Grok Bot's Google Slides plugin skill google-slides (plugin 45893415-google-slides), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Cursor's third-party plugin collection (cursor/plugins, third_party/google-slides)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "45893415-google-slides",
+      "skill": "google-slides",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "45893415-google-slides/skills/google-slides/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/cursor/plugins/tree/9580c23696ac8d7abed0c166f2f9918800afb819/third_party/google-slides/skills/google-slides",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5f0529fec61100feecf5a5db472a9c4225652479dc4f68ce4b335c8daf2bef6f"
+      }
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "wtd",
+      "share_id": "Q3VCc_x0Y8lWd4m-rung2",
+      "creator": "Jenna Nanpei",
+      "skill": "Deck QA standards",
+      "category": "Marketing",
+      "appearances": [
+        "wtd"
+      ],
+      "path": ".scratch/template-skills/capture/templates/wtd.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5c56e581f18ff485fc281489f2f1c77648e1ace675b6ee7a1b610418b76e79a0"
+      },
+      "merged": true
+    }
+  ]
+}

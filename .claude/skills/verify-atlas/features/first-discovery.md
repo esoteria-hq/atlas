@@ -1,0 +1,39 @@
+# First useful discovery
+
+Atlas investigates recent mail after first-time email onboarding and brings one supported normal card to Home's `Today` without asking for missing material. Home remains usable and distinguishes investigation from a quiet or incomplete read.
+
+## Sub-features
+
+- `discovery-progress` Home asks for email before it is connected, with a `Connect email` button under the line that opens Connectors at the mail connector, then shows investigation while actual source work is running.
+- `discovery-result` a supported finding arrives as a row in Home's `Today` (a button named by its title); clicked, its normal result card opens in place with exact source evidence and the keys `More` (`Stop bringing these` in it), `Not now`, `Dismiss`, `Pause`, `Stop` and `Ask Atlas`. The scripted model publishes it with `PublishFirstDiscovery`.
+- `discovery-visible` listing never counts as seeing; the row on screen records its own seen time (`discovery.seen`).
+- `discovery-dismiss` Dismiss takes the row off Home without deleting its delivery identity or resetting onboarding; with nothing else unread, Home's `Today` goes too.
+
+## How to get to it (user POV)
+
+- Connect email during first-time onboarding, or from Home's `Connect email`, then open Home.
+- Click the finding's row in Home's `Today` to read its card and its `Read conversation` link; Not now, Dismiss and Ask Atlas use normal card behavior.
+
+## Driving it with atlas-verify
+
+Preconditions:
+
+- `up --fixture first-discovery` starts a throwaway real engine/built app with scripted mail and model, no real accounts or sends.
+- `doctor` is green. Label proof “scripted: real engine and UI, no live-model judgment.”
+- `fixture connect` is the named sign-in precondition: public connection.start plus the fake provider's OAuth callback. It connects only rep@verification.example; the scripted result is held for the progress proof.
+
+- **discovery-progress:** before connecting, click Home in navigation:Atlas: `$V see "Connect your email and Atlas starts looking."` passes and `$V count button "Connect email"` reads `1`. Then `$V fixture connect` prints `Connected the throwaway mailbox; discovery is held for the progress proof.`; `$V see "Atlas is reading your recent conversations."` (the whole line: the retry and paused lines share its words; it shows only while the day line under the greeting is empty, so on a real account with a meeting today it never shows: read `rpc discovery.status '{}'` for `state` `investigating` instead); `screenshot first-discovery/investigating`; `snapshot first-discovery/investigating`. Read `rpc discovery.status '{}'`: `state` `investigating`, the original access, window and target as `started_at`, `window_after`, `target_at`, `accounts`, and `findings`, with no useful finding yet (0 findings). Home shows no coverage panel while investigating; one shows only when part of a mailbox couldn't be read (partial, retry or paused).
+- **discovery-result:** `$V fixture release` prints `{"released":true}`; `$V wait button "Sarah wants to restart the pilot" --timeout 120000` finds the row in region `Today` (`Today 1`, `All`; row `Sarah wants to restart the pilot, new`), and the line under the greeting reads `Atlas found work in your recent conversations.` with the ask box under it. `$V click button "Sarah wants to restart the pilot"`: its card opens in place inside the row's list item (no region of its own): the row reads its tag `Answer`, then `Sarah asked to restart the evaluation five days ago. Her request is still unanswered in the current conversation.`, link `Read conversation`, the quote `We want to restart our evaluation. Could you send the pilot pricing?`, groups `Why` and `Task details`, and the keys `More` (`Stop bringing these`), `Not now`, `Dismiss`, `Pause`, `Stop` and `Ask Atlas`. No missing-file question is asked. Driven 2026-11-13, run `2026-11-13-11-10-28-20` (Linux container; scripted: real engine and UI, no live-model judgment). `fixture evidence first-discovery/engine` reads `mail_sent` 0 and `rpc execution.list '{}'` confirms the result (last driven 2026-10-25).
+- **discovery-visible:** once the row is on screen, `rpc discovery.status '{}'` reads `state` `ready` and shows the top-level `first_card_at` and the finding's own `seen_at` separately (2026-11-13). `Atlas found work in your recent conversations.` shows under the greeting until the finding goes; once it was dismissed, with nothing else today, the line read `Atlas hasn't found anything yet today.` (2026-11-13, run `2026-11-13-11-10-28-20` (Linux container; scripted: real engine and UI, no live-model judgment)). A screenshot alone is not evidence of measured real-provider latency.
+- **discovery-done:** once every finding is seen, or discovery found nothing (`empty`), Home says nothing about it and no coverage note shows. Driven 2026-10-20 in kept profile `dev` (`empty` after 35 conversations).
+- **discovery-dismiss:** `$V click button Dismiss --exact --in "region:Today"` (one click dismisses it): the row and region `Today` leave Home, which reads `Atlas hasn't found anything yet today.` `rpc discovery.status '{}'` still reads `ready`: its delivery record and original clock remain, and no replacement discovery is made. Driven 2026-11-13, run `2026-11-13-11-10-28-20` (Linux container; scripted: real engine and UI, no live-model judgment).
+- **The finding's keys.** `Connect email` pressed (before `fixture connect`) opens Connectors with `dialog "Connect Google"`. On the finding: `Ask Atlas` opens an inline `textbox "Ask Atlas about this result"` with `Ask` (the scripted model has no answer, so it reads `Atlas couldn't answer that. Ask it again.`); `Stop bringing these` toasts and adds a memory line; `Not now` toasts `Set aside. Back at 8am.` before 8 am (run `2026-11-06-20-16-46-21957`; `Back tomorrow at 8am.` later in the day) and puts it in Needs you › `Set aside` with `Bring it back now`; `Pause` turns the keys into `Resume` and `Stop`. Driven 2026-11-03, run `2026-11-03-08-05-52-9485` (scripted), before Resume existed; Resume driven on the productivity fixture (run `2026-11-03-10-22-59-16663`).
+- Driven 2026-11-13, run `2026-11-13-11-10-28-20` (Linux container; scripted: real engine and UI, no live-model judgment): discovery-progress (the line before and after `fixture connect`, `Connect email` counted `1`), discovery-result, discovery-visible and discovery-dismiss. `Not now`'s toast last driven 2026-11-07, run `2026-11-06-20-16-46-21957`; the rest of the finding's keys 2026-11-03 (runs `2026-11-03-06-21-10-47110` and `2026-11-03-08-05-52-9485`); discovery-done and `execution.list` keep the dates above.
+
+## Gotchas
+
+- The three-finding ceiling is profile-wide and delivery is incremental. The fixture holds the model to make progress visible and therefore does not benchmark the 30-minute target. Informational results retain normal OS notification policy. Clean up with `down` after evidence; it keeps screenshots/logs and deletes the throwaway profile.
+- The fixture runs on the shipped default model, `deepseek-flash` (its evidence's model requests name it).
+- Driven 2026-10-25, run `2026-10-25-15-10-06-66116` (scripted), before Home was rebuilt, when the finding showed in Home's `Results` and the line read `Nothing needs you right now.` once it was seen.
+- The finding is a row, not an open card: assert its words after clicking the row, and scope its keys with `--in "region:<title>"`.
+- Not driven yet: `Stop` pressed on the finding, and `Ask Atlas`'s answer (*model*); fresh real Google/Microsoft grants with the real model and controlled mailbox data, semantic calibration and real-provider thirty-minute delivery measurement (they need a real account and the model key); the partial, retry and paused lines and their panel (they need a mailbox Atlas can't read whole). The fixture and deterministic tests establish wiring, not those acceptance claims.

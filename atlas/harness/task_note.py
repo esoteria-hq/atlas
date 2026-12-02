@@ -1,0 +1,193 @@
+"""The Task note: trusted bookkeeping after separately labelled reference evidence.
+
+Written once into the conversation, after the message it follows, when the model must hear it:
+a run's start, the user's words it took in, a compaction's summary, a request Atlas makes
+(docs/adr/2026-10-22-the-conversation-is-written-once.md). Only authenticated authority and
+application guidance enter the trusted developer part; reference state, changed Memory and
+changed skills remain evidence (the 2026-10-17 Task-note ADR).
+"""
+
+import json
+import sqlite3
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from typing import cast
+
+from atlas.harness import coding_job_news
+from atlas.harness.chat_instructions import connector_notes_now, routines_now
+from atlas.harness.chat_prompt import REPORT as CHAT_REPORT
+from atlas.harness.lessons_note import lessons_note
+from atlas.harness.prompt_text import BATCH_REPORT_NOTE, TASK_NOTE_TERMS, TODO_REMINDER
+from atlas.harness.rolodex_index import PAGES_ADDED, pages_added
+from atlas.harness.skill_loads import skill_loads
+from atlas.harness.task_context import instructions as task_instructions
+from atlas.memory.context import (
+    MEMORY_CHANGED,
+    current_memory_context,
+    holds_memory,
+    shown_memory,
+)
+from atlas.source_evidence import ContextNote, context_of
+from atlas.store import rolodex_forgotten, subagent_reports, tasks
+from atlas.store.sessions import JsonObject, Message
+from atlas.tools.registry import (
+    SEND_TO_USER,
+    ToolContext,
+    capability_names,
+    skill_list_changes,
+)
+
+SKILLS_CHANGED = (
+    "[Skills changed since this chat began; these lines replace the ones in your instructions]"
+)
+# A skill's steps can change while its line stays the same, so its loaded copy is compared by
+# package version (docs/adr/2026-10-17-skill-admission-binds-the-bytes-used.md).
+RELOAD = "Changed since you loaded it in this chat (reload it with Skill before relying on it): "
+
+
+def task_note(
+    database: sqlite3.Connection,
+    task: tasks.Task | None,
+    *,
+    frozen_prompt: str,
+    tools: Sequence[JsonObject],
+    history: Sequence[Message],
+    skill_note: str,
+    closing_request: str | None,
+    reminding: bool,
+    as_of: datetime,
+    context: ToolContext | None = None,
+) -> ContextNote:
+    """The task's current state, memory changed since the session was last told it (its frozen
+    prompt, or a note in `history`), the Rolodex pages added since then, LESSONS.md after it for a
+    run of Atlas's own work (`lessons_note`), the skills changed since the session began, the chat's
+    Connector custom instructions and routines changed since then, then whatever the call must do
+    next: the Subagents' report, the wrap-up (`closing_request`) or the To-do reminder. With the
+    run's `context`, the state's time is its clock's and it carries the live capability line for the
+    run's tools."""
+    evidence: dict[str, object] = {}
+    parts = [
+        task_instructions(
+            database,
+            task,
+            {message.tool_call_id for message in history if message.tool_call_id},
+            tool_names=capability_names(tools, context.tool_catalog) if context else (),
+            context=context,
+            evidence=evidence,
+            terms_in_prompt=TASK_NOTE_TERMS in frozen_prompt,
+        ),
+    ]
+    told = _told_memory(history)
+    reading, lessons = (
+        lessons_note(database, task, context.run, history, as_of.date()) if context else ("", "")
+    )
+    if reading:
+        parts.append(reading)
+    reference = "\n\n".join(
+        part
+        for part in (
+            current_memory_context(
+                frozen_prompt,
+                as_of=as_of,
+                forgotten=rolodex_forgotten.topics_in(database, shown_memory(frozen_prompt, told)),
+                told=told,
+            )
+            if _reads_memory(task, frozen_prompt)
+            else "",
+            lessons,
+            pages_added(frozen_prompt, _told(history, PAGES_ADDED)),
+            skill_changes(skill_note, frozen_prompt, history),
+            connector_notes_now(database, frozen_prompt, history),
+            routines_now(
+                database,
+                frozen_prompt,
+                history,
+                zone=as_of.tzinfo or UTC,
+                running=task and task.id,
+            ),
+            coding_job_news.in_the_chat(database, task.session_id)
+            if task and context and SEND_TO_USER in capability_names(tools, context.tool_catalog)
+            else "",
+        )
+        if part
+    )
+    # Also after a rep message that cut into the report, so the results are still told.
+    if (
+        task
+        and history
+        and history[-1].role in ("assistant", "user")
+        and subagent_reports.reporting(database, task.id)
+    ):
+        parts.append(
+            CHAT_REPORT if task.trigger == "chat" and task.toolset == "chat" else BATCH_REPORT_NOTE
+        )
+    if closing_request is not None:
+        parts.append(closing_request)
+    elif reminding:
+        parts.append(TODO_REMINDER)
+    return ContextNote(
+        "\n\n".join(part.strip() for part in parts if part.strip()), evidence, reference
+    )
+
+
+def skill_changes(skill_note: str, frozen_prompt: str, history: Sequence[Message] = ()) -> str:
+    """The skills the live catalog (`skill_note`: a header line, then its JSON) lists whose line
+    the frozen prompt's Skills section doesn't hold, as `- name: what it's for` lines, the names
+    of those it lists that are gone, and the skills loaded in `history` whose package version the
+    catalog no longer lists, to be loaded again; "" when nothing changed."""
+    if not skill_note:
+        return ""
+    live = _listed(skill_note.split("\n", 1)[-1])
+    added, gone = skill_list_changes(live, frozen_prompt)
+    _, has_versions, versions = skill_note.partition("\n[Loadable skill versions]\n")
+    stale = _changed_since_loaded(_listed(versions) if has_versions else live, history)
+    parts = [SKILLS_CHANGED, *added] if added or gone else []
+    if gone:
+        parts.append(f"No longer available: {', '.join(gone)}")
+    if stale:
+        parts.append(RELOAD + ", ".join(stale))
+    return "\n".join(parts)
+
+
+def _changed_since_loaded(live: list[JsonObject], history: Sequence[Message]) -> list[str]:
+    """The names of the skills a `Skill` result in `history` loaded whose newest load there
+    has a version other than the one the live catalog lists for that name."""
+    loaded = dict(skill_loads(history))
+    versions = {str(skill.get("name")): skill.get("version") for skill in live}
+    return [
+        name for name, version in loaded.items() if name in versions and versions[name] != version
+    ]
+
+
+def _listed(text: str) -> list[JsonObject]:
+    """The JSON list of skills that `text` starts with; [] when it doesn't."""
+    try:
+        listed: object = json.JSONDecoder().raw_decode(text.lstrip())[0]
+    except ValueError:
+        return []
+    if not isinstance(listed, list):
+        return []
+    return [
+        cast(JsonObject, skill) for skill in cast(list[object], listed) if isinstance(skill, dict)
+    ]
+
+
+def _told_memory(history: Sequence[Message]) -> list[str]:
+    """What the session's earlier Task notes said of memory: the reference context of each note in
+    `history` that carried changed memory, oldest first."""
+    return _told(history, MEMORY_CHANGED)
+
+
+def _told(history: Sequence[Message], heading: str) -> list[str]:
+    """The reference context of each earlier Task note in `history` that carried `heading`,
+    oldest first."""
+    contexts = (context_of(note.evidence) for message in history for note in message.notes)
+    return [context for context in contexts if heading in context]
+
+
+def _reads_memory(task: tasks.Task | None, frozen_prompt: str) -> bool:
+    """Whether the run's prompt carries memory, so memory changed since it was frozen is news to
+    it: every run's but a Subagent's and the tidy-up's, whose prompts hold none (`subagent_prompt`,
+    `background_prompts.tidy_up`) unless one does (the financial run's blocks)."""
+    without = task is not None and (task.subagent_type is not None or task.toolset == "tidy_up")
+    return not without or holds_memory(frozen_prompt)

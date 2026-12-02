@@ -1,0 +1,357 @@
+"""The AutomationBench eval's translations and its run of one task, on a stand-in for
+AutomationBench's world (its server needs Python 3.13) and the fake OpenAI."""
+
+import argparse
+import asyncio
+import base64
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from evals.automationbench.gmail import Gmail
+from evals.automationbench.google_calendar import GoogleCalendar
+from evals.automationbench.google_files import GoogleFiles
+from evals.automationbench.run import combine, shard, summary
+from evals.automationbench.run_task import run_task
+from evals.automationbench.salesforce import Salesforce
+from evals.automationbench.slack import Slack
+from evals.automationbench.world import Asked, Task
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
+
+type Json = dict[str, Any]
+
+USER = "agent@company.example.com"
+JORDANS_EMAIL: Json = {
+    "id": "msg_3001",
+    "thread_id": "thr_3001",
+    "from": "jordan.lee@acmecorp.example.com",
+    "from_name": "Jordan Lee",
+    "to": [USER],
+    "cc": [],
+    "subject": "Updated phone number",
+    "body_plain": "My new direct line is +1-555-0101.",
+    "label_ids": ["INBOX"],
+    "internal_date": 1771578000000,
+    "is_read": False,
+}
+
+
+def request(method: str, url: str, **kwargs: Any) -> httpx.Request:
+    return httpx.Request(method, url, **kwargs)
+
+
+def test_a_thread_read_gets_gmails_headers_and_base64url_text() -> None:
+    url = "https://gmail.googleapis.com/gmail/v1/users/me/threads/thr_3001?format=full"
+    text = json.dumps({"id": "thr_3001", "messages": [JORDANS_EMAIL]})
+
+    thread = Gmail(USER).response(request("GET", url), text).json()
+
+    [message] = thread["messages"]
+    headers = {h["name"]: h["value"] for h in message["payload"]["headers"]}
+    assert headers["From"] == "Jordan Lee <jordan.lee@acmecorp.example.com>"
+    assert (headers["To"], headers["Subject"]) == (USER, "Updated phone number")
+    assert headers["Date"] == "Fri, 20 Feb 2026 09:00:00 +0000"
+    [part] = message["payload"]["parts"]
+    data = part["body"]["data"]
+    assert (
+        base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)).decode()
+        == JORDANS_EMAIL["body_plain"]
+    )
+    assert (message["threadId"], message["internalDate"]) == ("thr_3001", "1771578000000")
+    assert message["labelIds"] == ["INBOX", "UNREAD"]
+
+
+def test_a_metadata_read_keeps_only_the_headers_it_names() -> None:
+    url = (
+        "https://gmail.googleapis.com/gmail/v1/users/me/messages/msg_3001"
+        "?format=metadata&metadataHeaders=From&metadataHeaders=Subject"
+    )
+
+    message = Gmail(USER).response(request("GET", url), json.dumps(JORDANS_EMAIL)).json()
+
+    assert [h["name"] for h in message["payload"]["headers"]] == ["From", "Subject"]
+    assert "parts" not in message["payload"]
+
+
+def test_gmails_refusal_keeps_its_status_and_the_mailbox_bookkeeping_is_answered_here() -> None:
+    gmail = Gmail(USER)
+    missing = json.dumps({"error": {"code": 404, "message": "Message msg_9 not found"}})
+    url = "https://gmail.googleapis.com/gmail/v1/users/me/messages/msg_9"
+
+    assert gmail.response(request("GET", url), missing).status_code == 404
+    profile = gmail.answer_here(
+        request("GET", "https://gmail.googleapis.com/gmail/v1/users/me/profile")
+    )
+    assert profile is not None and profile.json()["emailAddress"] == USER
+
+
+def test_salesforce_calls_move_to_the_simulated_version_and_refusals_become_error_lists() -> None:
+    salesforce = Salesforce()
+    url = "https://northwind.my.salesforce.com/services/data/v67.0/queryAll"
+    sent = request("GET", url, params={"q": "SELECT Id, SystemModstamp FROM Contact"})
+
+    asked = salesforce.asked(sent)
+
+    assert asked.url == "https://northwind.my.salesforce.com/services/data/v61.0/query"
+    assert asked.params == {"q": "SELECT Id, LastModifiedDate FROM Contact"}
+    answered = salesforce.response(
+        sent, json.dumps({"records": [{"Id": "003BENCH0000000001"}], "totalSize": 1})
+    ).json()
+    assert answered["records"][0]["attributes"]["type"] == "Contact"
+    refused = salesforce.response(sent, json.dumps({"error": "INVALID_FIELD: No such column"}))
+    assert refused.status_code == 400
+    assert refused.json() == [{"errorCode": "INVALID_FIELD", "message": "No such column"}]
+    missing = salesforce.response(sent, json.dumps({"error": "Contact with id 'x' not found"}))
+    assert missing.status_code == 404
+
+
+def test_a_composite_graph_runs_step_by_step_with_earlier_ids_filled_in() -> None:
+    asked: list[Asked] = []
+
+    async def fetch(call: Asked) -> str:
+        asked.append(call)
+        return json.dumps(
+            {"id": "001NEW000000000AAA", "success": True} if call.method == "POST" else {}
+        )
+
+    graph = {
+        "graphs": [
+            {
+                "graphId": "g1",
+                "compositeRequest": [
+                    {
+                        "method": "POST",
+                        "url": "/services/data/v67.0/sobjects/Account",
+                        "referenceId": "account",
+                        "body": {"Name": "Nova Horizon"},
+                    },
+                    {
+                        "method": "PATCH",
+                        "url": "/services/data/v67.0/sobjects/Contact/003BENCH0000000001",
+                        "referenceId": "contact",
+                        "body": {"AccountId": "@{account.id}"},
+                    },
+                ],
+            }
+        ]
+    }
+    url = "https://northwind.my.salesforce.com/services/data/v67.0/composite/graph"
+
+    answered = asyncio.run(Salesforce().answer(request("POST", url, json=graph), fetch)).json()
+
+    base = "https://northwind.my.salesforce.com/services/data/v61.0/sobjects"
+    assert [(a.method, a.url, a.body) for a in asked] == [
+        ("POST", f"{base}/Account", {"Name": "Nova Horizon"}),
+        ("PATCH", f"{base}/Contact/003BENCH0000000001", {"AccountId": "001NEW000000000AAA"}),
+    ]
+    [result] = answered["graphs"]
+    assert result["isSuccessful"]
+    statuses = [step["httpStatusCode"] for step in result["graphResponse"]["compositeResponse"]]
+    assert statuses == [201, 204]
+
+
+def test_a_real_orgs_organization_and_stages_are_answered_here() -> None:
+    query = "https://northwind.my.salesforce.com/services/data/v67.0/query"
+    stages = Salesforce().answer_here(
+        request("GET", query, params={"q": "SELECT ApiName FROM OpportunityStage"})
+    )
+    assert stages is not None
+    assert "Closed Won" in [r["ApiName"] for r in stages.json()["records"]]
+    contacts = request("GET", query, params={"q": "SELECT Id FROM Contact"})
+    assert Salesforce().answer_here(contacts) is None
+
+
+def test_a_range_naming_a_whole_sheet_gets_its_cells() -> None:
+    url = "https://sheets.googleapis.com/v4/spreadsheets/ss_1/values:batchGet"
+    sent = request("GET", url, params=[("ranges", "'Rates'"), ("ranges", "Tiers!A1:C9")])
+
+    assert GoogleFiles().asked(sent).params == {"ranges": ["'Rates'!A:ZZ", "Tiers!A1:C9"]}
+
+
+def test_slack_reads_go_as_get_and_refusals_and_search_matches_take_slacks_shape() -> None:
+    slack = Slack("UBENCH0USER")
+    history = request(
+        "POST", "https://slack.com/api/conversations.history", data={"channel": "CGENERAL"}
+    )
+    post = request("POST", "https://slack.com/api/chat.postMessage", data={"channel": "C1"})
+    own = request("POST", "https://slack.com/api/users.info", data={"user": "UBENCH0USER"})
+
+    assert slack.asked(history) == Asked(
+        "GET", "https://slack.com/api/conversations.history", {"channel": "CGENERAL"}
+    )
+    assert slack.asked(post).method == "POST"
+    assert not slack.owns(own)
+    assert not slack.owns(request("POST", "https://slack.com/api/auth.test"))
+    refused = slack.response(post, json.dumps({"ok": False, "error": "Channel 'C1' not found"}))
+    assert refused.json() == {"ok": False, "error": "channel_not_found"}
+    search = request("POST", "https://slack.com/api/search.messages", data={"query": "deal"})
+    found = {"ok": True, "messages": {"matches": [{"channel": "CGENERAL", "text": "deal"}]}}
+    [match] = slack.response(search, json.dumps(found)).json()["messages"]["matches"]
+    assert match["channel"] == {"id": "CGENERAL", "name": "CGENERAL"}
+
+
+def test_calendar_answers_are_unwrapped_into_googles_items_with_a_primary_calendar() -> None:
+    calendar = GoogleCalendar(USER)
+    base = "https://www.googleapis.com/calendar/v3"
+    listed = {"success": True, "calendars": [{"id": "cal_primary", "description": None}]}
+    event = {
+        "id": "e1",
+        "summary": "Standup",
+        "start": {"dateTime": "2026-02-21T15:00:00+00:00", "date": None},
+        "end": {"dateTime": "2026-02-21T15:30:00+00:00"},
+        "organizer": None,
+    }
+
+    calendars = calendar.response(
+        request("GET", f"{base}/users/me/calendarList"), json.dumps(listed)
+    ).json()
+    events = calendar.response(
+        request("GET", f"{base}/calendars/cal_primary/events"),
+        json.dumps({"success": True, "events": [event]}),
+    ).json()
+    made = calendar.response(
+        request("POST", f"{base}/calendars/primary/events"),
+        json.dumps({"success": True, "event": event}),
+    ).json()
+
+    assert calendars == {"items": [{"id": "cal_primary", "primary": True}]}
+    [item] = events["items"]
+    assert item["start"] == {"dateTime": "2026-02-21T15:00:00+00:00"}
+    assert item["organizer"] == {"email": USER, "self": True}
+    assert made["id"] == "e1"
+
+
+def test_free_busy_is_read_from_the_calendars_events() -> None:
+    calendar = GoogleCalendar(USER)
+    body = {
+        "timeMin": "2026-02-21T00:00:00Z",
+        "timeMax": "2026-02-22T00:00:00Z",
+        "items": [{"id": "primary"}],
+    }
+    sent = request("POST", "https://www.googleapis.com/calendar/v3/freeBusy", json=body)
+    event = {
+        "start": {"dateTime": "2026-02-21T15:00:00Z"},
+        "end": {"dateTime": "2026-02-21T16:00:00Z"},
+    }
+
+    asked = calendar.asked(sent)
+    answered = calendar.response(sent, json.dumps({"success": True, "events": [event]})).json()
+
+    assert (asked.method, asked.url) == (
+        "GET",
+        "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+    )
+    assert asked.params["timeMin"] == "2026-02-21T00:00:00Z"
+    assert answered["calendars"]["primary"]["busy"] == [
+        {"start": "2026-02-21T15:00:00+00:00", "end": "2026-02-21T16:00:00+00:00"}
+    ]
+
+
+class StandInWorld:
+    """AutomationBench's world for the phone-number task, as far as the run below reaches it."""
+
+    def __init__(self) -> None:
+        self.asked: list[Asked] = []
+
+    def fetch(self, asked: Asked) -> str:
+        self.asked.append(asked)
+        if asked.url.endswith("/threads"):
+            return json.dumps({"threads": [{"id": "thr_3001", "historyId": "1"}]})
+        if asked.url.endswith("/threads/thr_3001"):
+            return json.dumps({"id": "thr_3001", "messages": [JORDANS_EMAIL]})
+        if asked.url.endswith("/messages/send"):
+            return json.dumps({"id": "sent_1", "threadId": "thr_3001", "labelIds": ["SENT"]})
+        return json.dumps({})
+
+    def score(self) -> Json:
+        sent = any(a.url.endswith("/messages/send") for a in self.asked)
+        check = {"type": "gmail_message_sent", "passed": sent, "excluded": False}
+        return {"partial_credit": float(sent), "passed": sent, "assertions": [check]}
+
+
+def test_a_task_runs_in_atlas_against_the_world_with_its_card_approved(
+    fake_openai: FakeOpenAI,
+) -> None:
+    world = StandInWorld()
+    task = Task(
+        "simple",
+        3001,
+        "simple.email_reply",
+        "Do not ask clarifying questions.",
+        "Thank Jordan for the new number.",
+        datetime(2026, 2, 20, 10, tzinfo=UTC),
+        ["gmail"],
+        USER,
+    )
+    fake_openai.reply(ToolCall("SearchEmailThreads", {"words": "phone"}, call_id="c1"))
+    fake_openai.reply(
+        ToolCall(
+            "email_send",
+            {"to": ["jordan.lee@acmecorp.example.com"], "subject": "Thanks", "body": "Got it."},
+            call_id="c2",
+        )
+    )
+    fake_openai.reply("Sent Jordan a thank-you.")
+
+    outcome = run_task(
+        world,
+        task,
+        model="gpt-6-luna",
+        openai=fake_openai.client(),
+        with_rules=True,
+        limit_seconds=60,
+        # The same looks with nothing new as the eval's, each 10 ms after the last rather than
+        # half a second: the scripted chat leaves nothing to come late.
+        look_every=0.01,
+    )
+
+    assert outcome.score["passed"]
+    assert [card["kind"] for card in outcome.cards] == ["email.send"]
+    assert outcome.tools[:2] == ["SearchEmailThreads", "DraftExternalMessage"]
+    [send] = [a for a in world.asked if a.url.endswith("/messages/send")]
+    raw = str(send.body["raw"])
+    sent = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode()
+    assert "To: jordan.lee@acmecorp.example.com" in sent
+    said = [i["content"] for i in conversation(fake_openai.requests[0]) if i.get("role") == "user"]
+    asked = str(said[-1])
+    assert "Do not ask clarifying questions.\n\nThank Jordan" in asked
+    assert not [c for c in outcome.calls if c.status >= 400]
+
+
+def test_pass_k_counts_a_task_only_when_every_run_passed() -> None:
+    def run(passed: bool) -> Json:
+        return {"passed": passed, "partial_credit": 1.0 if passed else 0.5}
+
+    cases = [{"runs": [run(True), run(True)]}, {"runs": [run(True), run(False)]}]
+
+    assert summary(cases) == {
+        "tasks": 2,
+        "runs": 4,
+        "pass_rate": 0.75,
+        "partial_credit": 0.875,
+        "pass^2": 0.5,
+    }
+
+
+def test_shards_combine_into_one_report(tmp_path: Path) -> None:
+    def report(example_id: int, passed: bool, spent: float) -> Path:
+        run = {"passed": passed, "partial_credit": float(passed)}
+        cases = [{"example_id": example_id, "runs": [run]}]
+        body = {"model": "gpt-6-luna", "with_rules": True, "spent_usd": spent, "cases": cases}
+        path = tmp_path / f"shard-{example_id}.json"
+        path.write_text(json.dumps(body))
+        return path
+
+    shards = [report(3001, True, 0.5), report(3002, False, 0.25)]
+    args = argparse.Namespace(combine=shards, label="", bench_repo=tmp_path)
+
+    combine(args)
+
+    [combined] = (tmp_path / "results" / "automationbench").glob("*combined.json")
+    merged = json.loads(combined.read_text())
+    assert merged["spent_usd"] == 0.75
+    assert merged["summary"]["tasks"] == 2 and merged["summary"]["pass_rate"] == 0.5
+    assert shard("2/4") == (2, 4)

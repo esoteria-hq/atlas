@@ -1,0 +1,94 @@
+// Initial-discovery coverage and actual visible result cards use the normal engine boundary.
+import { useEffect, useRef } from "react";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { DiscoveryStatus } from "../../contract/generated";
+import type { EngineClient } from "../../shared/engine-client";
+import { useEngine } from "./engine-context";
+import { kept } from "./page-copy";
+
+const KEY = ["first-discovery"];
+
+/** How far the first discovery has got, kept so Home opens with its line (`discoveryWords`). */
+export const firstDiscoveryQuery = (engine: EngineClient) =>
+  queryOptions({
+    queryKey: KEY,
+    queryFn: () => engine.request("discovery.status", {}),
+    ...kept,
+    // Excluded and empty are final; every other state can still change.
+    refetchInterval: (query) =>
+      ["excluded", "empty"].includes(query.state.data?.state ?? "") ? false : 2000,
+  });
+
+export function useFirstDiscovery() {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  useEffect(
+    () =>
+      engine.onState((state) => {
+        if (state === "open") void queries.invalidateQueries({ queryKey: KEY });
+      }),
+    [engine, queries],
+  );
+  return useQuery(firstDiscoveryQuery(engine));
+}
+
+export function discoveryWords(state: DiscoveryStatus | undefined): string | null {
+  if (!state || state.state === "excluded") return null;
+  switch (state.state) {
+    case "waiting":
+      return "Connect your email and Atlas starts looking.";
+    case "investigating":
+      return "Atlas is reading your recent conversations.";
+    // Once it's done, Home says nothing of it beyond the card the rep hasn't seen yet: the rep
+    // decided 2026-10-20 that a finished check doesn't stay on Home.
+    case "ready":
+      return (state.findings ?? []).some((finding) => finding.seen_at === null)
+        ? "Atlas found work in your recent conversations."
+        : null;
+    case "empty":
+      return null;
+    case "partial":
+      return "Atlas read some of your mail. The rest isn't available yet.";
+    case "retry":
+      return "Atlas couldn't finish reading your mail. It tries again when mail is available.";
+    case "paused":
+      return "Reading your recent conversations is paused.";
+  }
+}
+
+export function useDiscoveryVisibility<T extends HTMLElement = HTMLDivElement>(
+  taskId: string | null,
+) {
+  const element = useRef<T | null>(null);
+  const state = useFirstDiscovery().data;
+  const engine = useEngine();
+  const recorded = useRef(new Set<string>());
+  const eligible = !!taskId && !!state?.findings?.some((f) => f.task_id === taskId && !f.seen_at);
+  useEffect(() => {
+    const node = element.current;
+    if (!node || !eligible || !taskId || !globalThis.IntersectionObserver) return;
+    let intersecting = false;
+    const record = () => {
+      if (!intersecting || document.visibilityState !== "visible" || recorded.current.has(taskId))
+        return;
+      recorded.current.add(taskId);
+      void engine.once("discovery.seen", { task_id: taskId }).catch(() => {
+        recorded.current.delete(taskId);
+      });
+    };
+    const observer = new IntersectionObserver(
+      (entries) => {
+        intersecting = entries.some((entry) => entry.isIntersecting);
+        record();
+      },
+      { threshold: 0.1 },
+    );
+    observer.observe(node);
+    document.addEventListener("visibilitychange", record);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", record);
+    };
+  }, [engine, taskId, eligible]);
+  return element;
+}

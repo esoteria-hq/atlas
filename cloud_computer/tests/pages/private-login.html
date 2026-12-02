@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Sign in to Acme</title></head>
+<body>
+  <form id="login">
+    <label for="email">Email</label>
+    <input type="email" id="email" name="email">
+    <label>Password <input type="password" id="password" name="password"></label>
+    <button type="submit">Sign in</button>
+  </form>
+  <script>
+    // The title says whether each field holds the test's value, never the value itself.
+    const email = document.getElementById("email");
+    const password = document.getElementById("password");
+    const check = () => {
+      document.title = [
+        email.value === "dana@acme.com" ? "email right" : "email wrong",
+        password.value === "correct-horse-battery-9" ? "password right" : "password wrong",
+      ].join(", ");
+    };
+    email.addEventListener("input", check);
+    password.addEventListener("input", check);
+    document.getElementById("login").onsubmit = (event) => {
+      event.preventDefault();
+      document.title = "Submitted";
+    };
+  </script>
+</body>
+</html>

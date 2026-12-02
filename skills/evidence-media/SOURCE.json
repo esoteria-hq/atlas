@@ -1,0 +1,97 @@
+{
+  "name": "evidence-media",
+  "adaptation": "Grok Bot's marketplace template Marketing Analyst (marketing-analyst), skill 'evidence-media', copied as captured with only the edits CHANGES.md lists, and performance-marketer's 'evidence-media' merged in, and website-ops's 'evidence-media' merged in, and stalk-bot's 'evidence-media' merged in (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its authors, Josh Kim, Shub Gaur, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "marketing-analyst",
+      "share_id": "1RbG9yW5MpQ55XcQlJ0aQ",
+      "creator": "Josh Kim",
+      "skill": "evidence-media",
+      "category": "Marketing",
+      "appearances": [
+        "marketing-analyst",
+        "performance-marketer",
+        "stalk-bot",
+        "website-ops"
+      ],
+      "path": ".scratch/template-skills/capture/templates/marketing-analyst.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "589e94b0f24482c8831a43a3b5bd5e194bd1b524cccb4ea5b0f56b554a495148"
+      }
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "performance-marketer",
+      "share_id": "JeNCKNe0ItsLMWYrLiRcb",
+      "creator": "Josh Kim",
+      "skill": "evidence-media",
+      "category": "Marketing",
+      "appearances": [
+        "performance-marketer"
+      ],
+      "path": ".scratch/template-skills/capture/templates/performance-marketer.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1d64c98577bfa38192cdc86b51d1507ae4af84690d827423f59f744de67c16cd"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "website-ops",
+      "share_id": "NYDai_DOI_2pNDIKerrpD",
+      "creator": "Josh Kim",
+      "skill": "evidence-media",
+      "category": "Marketing",
+      "appearances": [
+        "website-ops"
+      ],
+      "path": ".scratch/template-skills/capture/templates/website-ops.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "de7e93bb16b1c0449e7d03cc412090192bb4ce906f8606b71f3348c899dbe68c"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "stalk-bot",
+      "share_id": "Y7iWVNiPdorgu6oFY-PRG",
+      "creator": "Shub Gaur",
+      "skill": "evidence-media",
+      "category": "Product",
+      "appearances": [
+        "stalk-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/stalk-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c4fbc42c614b4a5d9e28db3602dbb1b3c0726805fef0c629f34124dc014fab88"
+      },
+      "merged": true
+    }
+  ]
+}

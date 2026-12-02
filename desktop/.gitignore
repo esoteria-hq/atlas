@@ -1,0 +1,10 @@
+# The desktop's builds, which git and `bun fmt` (desktop/bunfig.toml) both leave out.
+out/
+dist/
+preview/dist/
+preview/.vite/
+web/dist/
+web/.vite/
+native/mac/.build/
+native/windows/bin/
+native/windows/obj/

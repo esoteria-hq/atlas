@@ -1,0 +1,447 @@
+"""Link discoverable operations to unambiguous usable provider instructions in this run, and name
+the connectors whose guides and connector skills the prompt lists for what the user has
+connected."""
+
+import json
+import sqlite3
+from collections import Counter
+from collections.abc import Collection, Iterable, Mapping
+from functools import cache
+from types import MappingProxyType
+from typing import TYPE_CHECKING
+
+from atlas import hosted_mcp_catalog as hosted
+from atlas import paths
+from atlas.sales_apps import every_app
+from atlas.skills import catalog
+from atlas.store import custom_mcp
+from atlas.store.connections import PROVIDER_NAMES, list_connections
+
+if TYPE_CHECKING:
+    from atlas.tools.registry import ToolContext
+
+
+# What `connected_connectors` holds once the user has connected any app at all.
+ANY_APP = "any_app"
+
+
+@cache
+def connector_guides() -> Mapping[str, str]:
+    """Each connector guide's name with the connector it is listed with: a provider's
+    `using-<provider>` (the name `usage_guides` links), `using-sales-apis` with `sales_apis`, and
+    each hosted MCP category's guide with `HostedPreset.connector`, `using-custom-mcp` with a
+    custom MCP server and `using-connected-apps` with any app (`ANY_APP`). Kept here, not in the
+    packages, since campaigns pin a guide's bytes (`campaign_skills.versions`). Atlas's own
+    service guides aren't here: their tools come only while that service is on
+    (`requires_tools`)."""
+    guides = {"using-" + provider.replace("_", "-"): provider for provider in PROVIDER_NAMES}
+    guides["using-sales-apis"] = "sales_apis"
+    guides["using-connected-apps"] = ANY_APP
+    guides |= {preset.guide: preset.connector for preset in hosted.presets()}
+    return MappingProxyType(guides)
+
+
+# The connector skills each connector brings: Grok Bot's plugin skills for that connector,
+# imported as `<app>-<skill>` (skills/README.md, "Grok plugin skills"; each SOURCE.json names
+# the plugin and skill it came from). Kept here beside the guides, not in the packages, so the
+# table is one place a later batch adds its plugin.
+_CONNECTOR_SKILLS: Mapping[str, tuple[str, ...]] = {
+    "notion": (
+        "notion-create-database-row",
+        "notion-create-page",
+        "notion-create-task",
+        "notion-database-query",
+        "notion-find",
+        "notion-knowledge-capture",
+        "notion-meeting-intelligence",
+        "notion-research-documentation",
+        "notion-search",
+        "notion-spec-to-implementation",
+        "notion-tasks-build",
+        "notion-tasks-explain-diff",
+        "notion-tasks-plan",
+        "notion-tasks-setup",
+    ),
+    "slack": (
+        "slack-api",
+        "slack-block-kit",
+        "slack-cli",
+        "slack-create-slack-app",
+        "slack-docs",
+        "slack-messaging",
+        "slack-search",
+        "slack-test-slack-app",
+    ),
+    "activecampaign": (
+        "activecampaign-automation-builder",
+        "activecampaign-campaign-strategist",
+        "activecampaign-contact-operations",
+        "activecampaign-deals-crm",
+        "activecampaign-deliverability-advisor",
+        "activecampaign-reporting-analyst",
+    ),
+    "agentmail": (
+        "agentmail",
+        "agentmail-agent-email-patterns",
+        "agentmail-agentid",
+        "agentmail-check-email",
+        "agentmail-cli",
+        "agentmail-manage-inboxes",
+        "agentmail-mcp",
+        "agentmail-send-email",
+        "agentmail-toolkit",
+    ),
+    "airtable": (
+        "airtable-agent-activity-log",
+        "airtable-cli",
+        "airtable-filters",
+        "airtable-marketing-ops",
+        "airtable-overview",
+        "airtable-product-ops",
+        "airtable-sales-ops",
+        "airtable-show-airtable-link",
+    ),
+    "apify": (
+        "apify-actor-development",
+        "apify-actorization",
+        "apify-generate-output-schema",
+        "apify-sdk-integration",
+        "apify-ultimate-scraper",
+    ),
+    "apollo": (
+        "apollo-analytics",
+        "apollo-enrich-lead",
+        "apollo-prospect",
+        "apollo-sequence-load",
+    ),
+    "atlassian": (
+        "atlassian-capture-tasks-from-meeting-notes",
+        "atlassian-forge-app-builder",
+        "atlassian-forge-app-review",
+        "atlassian-forge-connector",
+        "atlassian-forge-cost-optimizer",
+        "atlassian-forge-debugger",
+        "atlassian-forge-security-review",
+        "atlassian-generate-status-report",
+        "atlassian-jira-sprint-dashboard",
+        "atlassian-search-company-knowledge",
+        "atlassian-spec-to-backlog",
+        "atlassian-triage-issue",
+        "atlassian-twg-setup",
+    ),
+    "bright_data": (
+        "bright-data-bd-batch-scrape",
+        "bright-data-bd-browser",
+        "bright-data-bd-code",
+        "bright-data-bd-scrape",
+        "bright-data-bd-search",
+        "bright-data-bd-structured-data",
+    ),
+    "canva": (
+        "canva-brand-check",
+        "canva-bulk-create",
+        "canva-design-feedback",
+        "canva-edit-design",
+        "canva-implement-feedback",
+        "canva-resize-for-social-media",
+    ),
+    "clickup": (
+        "clickup-daily-standup",
+        "clickup-repeat-project",
+        "clickup-task-decomposition",
+    ),
+    "dataverse": (
+        "dataverse-dv-admin",
+        "dataverse-dv-connect",
+        "dataverse-dv-data",
+        "dataverse-dv-metadata",
+        "dataverse-dv-overview",
+        "dataverse-dv-query",
+        "dataverse-dv-security",
+        "dataverse-dv-solution",
+    ),
+    "dropbox": (
+        "dropbox-clean-up-dropbox-content",
+        "dropbox-collect-files-with-request",
+        "dropbox-find-dropbox-content",
+        "dropbox-inspect-dropbox-file",
+        "dropbox-organize-dropbox-folder",
+        "dropbox-share-dropbox-content",
+    ),
+    "exa": ("exa-best-practices", "exa-fetch", "exa-web-search"),
+    "fullenrich": (
+        "fullenrich-full-crm",
+        "fullenrich-full-csv",
+        "fullenrich-full-lookalike",
+        "fullenrich-full-meeting",
+        "fullenrich-full-org",
+        "fullenrich-full-outreach",
+        "fullenrich-full-prospecting",
+        "fullenrich-full-sequence",
+        "fullenrich-full-talent",
+    ),
+    "google": ("google-docs", "google-drive", "google-sheets", "google-slides"),
+    "link": ("link-check-link-wallet", "link-complete-link-purchase"),
+    "mercury": (
+        "mercury-analyze-spend",
+        "mercury-cash-reconciliation",
+        "mercury-detect-anomaly",
+        "mercury-mcp",
+    ),
+    "miro": ("miro-mcp",),
+    "monday": (
+        "monday-board-diagnosis",
+        "monday-bulk-data-hygiene",
+        "monday-forecast-dashboard",
+        "monday-meeting-to-opportunity",
+        "monday-morning-briefing",
+        "monday-setup",
+        "monday-workspace-builder",
+    ),
+    "x_official": ("x-official-x-mcp-guide",),
+    "twilio": (
+        "twilio-account-setup",
+        "twilio-agent-augmentation-architect",
+        "twilio-agent-connect",
+        "twilio-ai-agent-architect",
+        "twilio-call-recordings",
+        "twilio-cli-reference",
+        "twilio-compliance-onboarding",
+        "twilio-compliance-traffic",
+        "twilio-conference-calls",
+        "twilio-content-template-builder",
+        "twilio-conversation-intelligence",
+        "twilio-conversation-memory",
+        "twilio-conversation-orchestrator",
+        "twilio-conversations-classic-api",
+        "twilio-customer-support-architect",
+        "twilio-debugging-observability",
+        "twilio-email-deliverability-advisor",
+        "twilio-email-send",
+        "twilio-enterprise-knowledge",
+        "twilio-iam-auth-setup",
+        "twilio-identity-verification-advisor",
+        "twilio-isv-sms-best-practices",
+        "twilio-lookup-phone-intelligence",
+        "twilio-marketing-promotions-advisor",
+        "twilio-messaging-channel-advisor",
+        "twilio-messaging-overview",
+        "twilio-messaging-services",
+        "twilio-messaging-webhooks",
+        "twilio-migrate-messaging-to-verify",
+        "twilio-notifications-alerts-advisor",
+        "twilio-numbers-senders",
+        "twilio-organizations-setup",
+        "twilio-rcs-messaging",
+        "twilio-regulatory-compliance-bundles",
+        "twilio-reliability-patterns",
+        "twilio-security-api-auth",
+        "twilio-security-compliance-hipaa",
+        "twilio-security-hardening",
+        "twilio-send-message",
+        "twilio-sendgrid-account-setup",
+        "twilio-sendgrid-deliverability-advisor",
+        "twilio-sendgrid-email-send",
+        "twilio-sendgrid-email-settings",
+        "twilio-sendgrid-engagement-quality",
+        "twilio-sendgrid-inbound-parse",
+        "twilio-sendgrid-suppressions",
+        "twilio-sendgrid-webhooks",
+        "twilio-sms-send-message",
+        "twilio-studio-flows",
+        "twilio-taskrouter-routing",
+        "twilio-verify-send-otp",
+        "twilio-voice-conversation-relay",
+        "twilio-voice-outbound-calls",
+        "twilio-voice-twiml",
+        "twilio-webhook-architecture",
+        "twilio-whatsapp-manage-senders",
+        "twilio-whatsapp-send-message",
+    ),
+    "figma": (
+        "figma-code-connect",
+        "figma-create-new-file",
+        "figma-design-to-code",
+        "figma-generate-design",
+        "figma-generate-diagram",
+        "figma-generate-library",
+        "figma-generative-plugins",
+        "figma-implement-motion",
+        "figma-shaders",
+        "figma-swiftui",
+        "figma-use",
+        "figma-use-figjam",
+        "figma-use-motion",
+        "figma-use-slides",
+    ),
+    "firecrawl": (
+        "firecrawl",
+        "firecrawl-agent",
+        "firecrawl-crawl",
+        "firecrawl-download",
+        "firecrawl-interact",
+        "firecrawl-map",
+        "firecrawl-monitor",
+        "firecrawl-parse",
+        "firecrawl-scrape",
+        "firecrawl-search",
+    ),
+    "glean": (
+        "glean-catch-up",
+        "glean-code-owners",
+        "glean-codebase-context",
+        "glean-dev-docs-guide",
+        "glean-find-examples",
+        "glean-find-expert",
+        "glean-gleanrun",
+        "glean-meeting-prep",
+        "glean-onboarding",
+        "glean-plan-prep",
+        "glean-project-awareness",
+        "glean-project-handoff",
+        "glean-search",
+        "glean-similar-code",
+        "glean-skill-creation-guide",
+        "glean-stakeholders",
+        "glean-using-glean",
+        "glean-using-glean-code",
+        "glean-using-glean-productivity",
+        "glean-verify-rfc",
+    ),
+    "mailgun": (
+        "mailgun-address-validation",
+        "mailgun-bounce-rate-explanation",
+        "mailgun-bounce-suppression-analysis",
+        "mailgun-campaign-preflight",
+        "mailgun-cross-domain-reporting",
+        "mailgun-deliverability-triage",
+        "mailgun-domain-onboarding-dns-verification",
+        "mailgun-engagement-analysis",
+        "mailgun-inbound-routing-troubleshooting",
+        "mailgun-mcp-troubleshooting",
+        "mailgun-missing-email-investigation",
+        "mailgun-platform-operator",
+        "mailgun-post-send-analysis",
+        "mailgun-sending-health-check",
+        "mailgun-sending-template-qa",
+    ),
+    "ramp": (
+        "ramp-agentic-purchase",
+        "ramp-apply-to-ramp",
+        "ramp-approval-dashboard",
+        "ramp-book-flight",
+        "ramp-browser-automation",
+        "ramp-card-management",
+        "ramp-manage-bills",
+        "ramp-manage-procurement",
+        "ramp-payment-lookup",
+        "ramp-receipt-compliance",
+        "ramp-spend-analysis",
+        "ramp-submit-reimbursement",
+        "ramp-transaction-cleanup",
+        "ramp-vendor-document-upload",
+    ),
+    "stripe": (
+        "stripe-apps",
+        "stripe-best-practices",
+        "stripe-connect-recommend",
+        "stripe-connect-required-verification-information",
+        "stripe-directory",
+        "stripe-docs",
+        "stripe-metronome",
+        "stripe-pay",
+        "stripe-projects",
+        "stripe-upgrade-stripe",
+    ),
+}
+
+
+@cache
+def connector_skills() -> Mapping[str, str]:
+    """Each connector skill's name with the connector that brings it: a bundled skill beyond the
+    connector's guide, listed, like the guide, only while that connector is connected."""
+    return MappingProxyType(
+        {name: connector for connector, names in _CONNECTOR_SKILLS.items() for name in names}
+    )
+
+
+@cache
+def template_skills() -> frozenset[str]:
+    """The bundled Template skills: each package whose SOURCE.json names a Grok Bot marketplace
+    template as a source of its own. A template merged into another package (`merged`) doesn't
+    make that package one."""
+    found: set[str] = set()
+    for folder in paths.bundled_skills_dir().iterdir():
+        record = folder / "SOURCE.json"
+        if not record.is_file():
+            continue
+        sources: list[dict[str, object]] = json.loads(record.read_text()).get("sources", [])
+        if any(s.get("origin") == "grok-template" and not s.get("merged") for s in sources):
+            found.add(folder.name)
+    return frozenset(found)
+
+
+def cut_first() -> frozenset[str]:
+    """The skills whose descriptions an over-budget list cuts before any other's: Template skills
+    and connector skills. The rest, Atlas's own, Grok Bot's built-in, Muse's, the imported sales
+    and marketing skills, the connector guides and the user's own, are the ones Atlas picks
+    from most (`instruction_parts.skill_list`)."""
+    return template_skills() | frozenset(connector_skills())
+
+
+def listed(skills: list[catalog.Skill], connected: Collection[str]) -> list[catalog.Skill]:
+    """The skills a prompt lists: a connector guide (`connector_guides`) or connector skill
+    (`connector_skills`) only while its connector is among `connected` (`connected_connectors`),
+    every other skill as it is. Every skill still loads by name and is found by a query."""
+    belongs = {**connector_guides(), **connector_skills()}
+    return [s for s in skills if s.name not in belongs or belongs[s.name] in connected]
+
+
+def connected_connectors(database: sqlite3.Connection) -> frozenset[str]:
+    """The connectors the user has connected, as `connector_guides` names them: the provider of
+    each of their connections (in any state, Atlas's own never), `sales_apis` once one of them is
+    an app the shared app tools reach, the category of each hosted MCP server they connected
+    from the catalog (`HostedPreset.connector`), and `ANY_APP` once there is any of these."""
+    providers = {connection.provider for connection in list_connections(database)}
+    shared = {app.id for app in every_app()}
+    presets = {preset.id: preset.connector for preset in hosted.presets()}
+    hosted_connected = {
+        presets[saved.preset_id]
+        for saved in custom_mcp.listing(database)
+        if saved.preset_id in presets
+    }
+    connected: set[str] = (
+        providers | hosted_connected | ({"sales_apis"} if providers & shared else set())
+    )
+    return frozenset(connected | ({ANY_APP} if connected else set()))
+
+
+def usage_guides(context: "ToolContext", providers: Iterable[str]) -> dict[str, str]:
+    """Return logical guide names only when the effective package can actually be loaded."""
+    providers = tuple(providers)
+    if not providers or "Skill" not in context.offered:
+        return {}
+    skills = catalog.effective(catalog.catalog(context.offered, extra_roots=context.skill_roots))
+    counts = Counter(skill.name for skill in skills)
+    available = {
+        skill.name
+        for skill in skills
+        if skill.enabled and not skill.problem and counts[skill.name] == 1
+    }
+    return {
+        provider: name
+        for provider in providers
+        if (name := "using-" + provider.replace("_", "-")) in available
+    }
+
+
+def usage_reference(context: "ToolContext", name: str, file_path: str) -> dict[str, str] | None:
+    """Link an on-demand member only when the effective usable package actually contains it."""
+    if "Skill" not in context.offered:
+        return None
+    try:
+        skill = catalog.resolve(name, context.offered, extra_roots=context.skill_roots)
+        catalog.safe_file(skill.directory, file_path)
+    except ValueError:
+        return None
+    return {"name": name, "file_path": file_path}

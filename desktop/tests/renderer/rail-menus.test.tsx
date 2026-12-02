@@ -1,0 +1,349 @@
+// ESO-415 (option B): the rail gives its room to the chats. The five work areas are one Work row
+// whose menu opens beside the rail, and What Atlas did, Connectors and Settings leave the foot for
+// the account row's menu, which opens upward. A lost connector still shows on the account row.
+import { screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { McpConnectionView } from "../../src/contract/generated";
+import { atlasWork } from "./fake-atlas-work";
+import { FakeEngine } from "./fake-engine";
+import { openMainWindow } from "./open-main-window";
+
+const rail = () => screen.getByRole("navigation", { name: "Atlas" });
+const workRow = () => within(rail()).getByRole("button", { name: /^Work/ });
+const accountRow = () => within(rail()).getByRole("button", { name: /account and settings/ });
+const menu = (name: string) => screen.findByRole("menu", { name });
+const itemsOf = (open: HTMLElement) =>
+  within(open)
+    .getAllByRole("menuitem")
+    .map((item) => item.textContent);
+const FIVE = ["Make", "Sales", "Marketing", "Finance", "Operations"];
+
+function lostSlack() {
+  const engine = new FakeEngine();
+  const slack = engine.connectSlack("dana@northwind.io", "Dana", {
+    name: "Northwind",
+    address: "northwind.slack.com",
+  });
+  engine.lose(slack.id, "Slack no longer accepts Atlas's sign-in.");
+  return engine;
+}
+
+function stoppedInSales(engine: FakeEngine) {
+  // HubSpot is listed, so the rail can tell its business category.
+  engine.providers = [...engine.providers, "hubspot" as never];
+  atlasWork(
+    engine,
+    "hubspot-lost",
+    {
+      title: "HubSpot stopped letting Atlas in",
+      needs_you: true,
+      stuck_reason: "HubSpot no longer accepts Atlas's sign-in.",
+      stuck_fix: "connect",
+      stuck_connector: "hubspot",
+    },
+    { status: "waiting", wait_reason: "connect" },
+  );
+  return engine;
+}
+
+describe("the Work row", () => {
+  it("is one row between Needs you and Calendar, with no area rows of its own", async () => {
+    await openMainWindow({ engine: new FakeEngine() });
+    const words = [...rail().querySelectorAll("[data-rail-pages] button")].map(
+      (row) => row.textContent,
+    );
+    expect(words).toEqual(["Home", "Needs you", "Work", "Calendar", "Rolodex", "Routines"]);
+    expect(workRow()).toHaveAttribute("aria-haspopup", "menu");
+    for (const area of FIVE)
+      expect(within(rail()).queryByRole("button", { name: area })).toBeNull();
+  });
+
+  it("opens a menu of the five areas beside the rail, and each opens its page", async () => {
+    const { user } = await openMainWindow({ engine: new FakeEngine() });
+    for (const area of FIVE) {
+      await user.click(workRow());
+      const open = await menu("Work");
+      expect(itemsOf(open)).toEqual(FIVE);
+      // Beside the rail, never inside it; the open menu hides the rail from a screen reader.
+      expect(document.querySelector('nav[aria-label="Atlas"]')).not.toContainElement(open);
+      await user.click(within(open).getByRole("menuitem", { name: area }));
+      expect(await screen.findByRole("heading", { level: 1, name: area })).toBeVisible();
+      expect(screen.queryByRole("menu", { name: "Work" })).toBeNull();
+    }
+  });
+
+  it("walks by the keyboard: Return opens, arrows move, Return picks, Escape closes", async () => {
+    const { user } = await openMainWindow({ engine: new FakeEngine() });
+    workRow().focus();
+    await user.keyboard("{Enter}");
+    const open = await menu("Work");
+    expect(within(open).getByRole("menuitem", { name: "Make" })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(within(open).getByRole("menuitem", { name: "Sales" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu", { name: "Work" })).toBeNull();
+    expect(workRow()).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await menu("Work");
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(await screen.findByRole("heading", { level: 1, name: "Sales" })).toBeVisible();
+  });
+
+  it("reads as current while the user is on an area's page, and the menu marks that area", async () => {
+    const { user } = await openMainWindow({ engine: new FakeEngine() });
+    expect(workRow()).not.toHaveAttribute("aria-current");
+    await user.click(workRow());
+    await user.click(within(await menu("Work")).getByRole("menuitem", { name: "Finance" }));
+    await screen.findByRole("heading", { level: 1, name: "Finance" });
+    expect(workRow()).toHaveAttribute("aria-current", "page");
+    await user.click(workRow());
+    const open = await menu("Work");
+    expect(within(open).getByRole("menuitem", { name: "Finance" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(open).getByRole("menuitem", { name: "Sales" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("wears the pause mark while Atlas is stopped in an area, and so does that area's item", async () => {
+    const { user } = await openMainWindow({ engine: stoppedInSales(new FakeEngine()) });
+    const row = await within(rail()).findByRole("button", {
+      name: /^Work/,
+      description: "Atlas is stopped on something here",
+    });
+    expect(row.querySelector("[data-icon='pause']")).not.toBeNull();
+    expect(row.textContent).toBe("Work");
+    await user.click(row);
+    const open = await menu("Work");
+    const sales = within(open).getByRole("menuitem", { name: "Sales" });
+    expect(sales).toHaveAccessibleDescription("Atlas is stopped on something here");
+    expect(sales.querySelector("[data-icon='pause']")).not.toBeNull();
+    const finance = within(open).getByRole("menuitem", { name: "Finance" });
+    expect(finance.querySelector("[data-icon='pause']")).toBeNull();
+  });
+});
+
+describe("the account row", () => {
+  it("leaves no foot rows: What Atlas did, Connectors and Settings open from its menu", async () => {
+    const { user } = await openMainWindow({ engine: new FakeEngine() });
+    for (const name of [/^What Atlas did/, /^Connectors/, /^Settings/])
+      expect(within(rail()).queryByRole("button", { name })).toBeNull();
+    for (const [item, heading] of [
+      [/^What Atlas did/, /^What Atlas did/],
+      [/^Connectors/, /^Connectors/],
+      [/^Settings/, /^Settings/],
+    ] as const) {
+      await user.click(accountRow());
+      const open = await menu("Account and settings");
+      await user.click(within(open).getByRole("menuitem", { name: item }));
+      expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeVisible();
+    }
+  });
+
+  it("opens upward with the account line first, which opens Settings' Account", async () => {
+    const engine = new FakeEngine();
+    engine.rep = { ...engine.rep, name: "Dana Reyes" }; // allow-word: rep - the fake engine names it so
+    const { user } = await openMainWindow({ engine });
+    const row = await within(rail()).findByRole("button", {
+      name: "Dana Reyes, account and settings",
+    });
+    expect(row).toHaveAttribute("aria-haspopup", "menu");
+    expect(row.querySelector("[data-icon='chevu']")).not.toBeNull();
+    await user.click(row);
+    const open = await menu("Account and settings");
+    expect(open).toHaveAttribute("data-side", "top");
+    const [account, ...pages] = within(open).getAllByRole("menuitem");
+    if (!account) throw new Error("no account line");
+    expect(account).toHaveAccessibleName(/^Account/);
+    expect(pages.map((item) => item.textContent)).toEqual([
+      "What Atlas did",
+      "Connectors",
+      "Settings",
+    ]);
+    await user.click(account);
+    const sections = await screen.findByRole("navigation", { name: "Settings" });
+    expect(within(sections).getByRole("button", { name: "Account" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("puts an ink dot on the avatar and says Connectors need a look while a connector is lost", async () => {
+    const { user } = await openMainWindow({ engine: lostSlack() });
+    // Said in its name, so a screen reader hears it on reaching the row, not only on asking more.
+    const row = await within(rail()).findByRole("button", {
+      name: "You, account and settings, connectors need a look",
+    });
+    expect(row.querySelector("[data-rail-lost-dot]")).not.toBeNull();
+    expect(row).toHaveTextContent(/Connectors need a look$/);
+    await user.click(row);
+    const connectors = within(await menu("Account and settings")).getByRole("menuitem", {
+      name: "Connectors, 1 needs you",
+    });
+    expect(connectors.querySelector("[data-rail-badge]")).toHaveTextContent(/^1$/);
+  });
+
+  it("says two lost connectors need you, as the Connectors page's line does", async () => {
+    const engine = lostSlack();
+    const hubspot = engine.connectApp("hubspot", "dana@northwind.io", "Northwind HubSpot");
+    engine.lose(hubspot.id, "HubSpot no longer accepts Atlas's sign-in.");
+    const { user } = await openMainWindow({ engine });
+    await user.click(
+      await within(rail()).findByRole("button", { name: /connectors need a look$/ }),
+    );
+    expect(
+      within(await menu("Account and settings")).getByRole("menuitem", {
+        name: "Connectors, 2 need you",
+      }),
+    ).toBeVisible();
+  });
+
+  it("draws no number for a lost custom connection whose card is on Needs you (R70)", async () => {
+    const engine = new FakeEngine();
+    engine.handlers["mcp.list"] = (_, { answer }) =>
+      answer({
+        connections: [
+          {
+            id: "conn-crm",
+            name: "Company CRM",
+            url: "https://tools.example/mcp",
+            auth: "oauth",
+            state: "needs_reconnect",
+            problem: "Sign in again from Connectors.",
+            generation: 1,
+            revision: 1,
+            checked_at: 0,
+            tools: [],
+          },
+        ],
+      });
+    atlasWork(
+      engine,
+      "crm-lost",
+      {
+        title: "Custom MCP stopped letting Atlas in",
+        origin: { kind: "connection", id: "conn-crm" },
+        stuck_reason: "Custom MCP no longer accepts Atlas's sign-in.",
+        stuck_fix: "connect",
+        stuck_connector: "custom_mcp",
+      },
+      { status: "waiting", wait_reason: "connect" },
+    );
+    const { user } = await openMainWindow({ engine });
+    expect(
+      await within(rail()).findByRole("button", { name: /^Needs you, 1 stopping Atlas/ }),
+    ).toBeVisible();
+    await user.click(
+      await within(rail()).findByRole("button", { name: /connectors need a look$/ }),
+    );
+    const connectors = within(await menu("Account and settings")).getByRole("menuitem", {
+      name: "Connectors, 1 needs you",
+    });
+    expect(connectors.querySelector("[data-rail-badge]")).toBeNull();
+  });
+
+  it("takes a custom connection lost while the window is open, as the Connectors page does", async () => {
+    const engine = new FakeEngine();
+    const custom = (id: string, name: string, state: McpConnectionView["state"]) => ({
+      id,
+      name,
+      url: `https://${id}.example/mcp`,
+      auth: "oauth" as const,
+      state,
+      problem: state === "connected" ? null : "Sign in again from Connectors.",
+      generation: 1,
+      revision: 1,
+      checked_at: 0,
+      tools: [],
+    });
+    let erp: McpConnectionView["state"] = "connected";
+    engine.handlers["mcp.list"] = (_, { answer }) =>
+      answer({
+        connections: [custom("tools", "Sales Tools", "connected"), custom("erp", "Acme ERP", erp)],
+      });
+    const { user } = await openMainWindow({ engine });
+    expect(accountRow()).toHaveAccessibleName("You, account and settings");
+
+    // Its server stops taking Atlas's sign-in; the engine tells every window its connections moved.
+    erp = "needs_reconnect";
+    for (const socket of engine.sockets)
+      socket.deliver({
+        jsonrpc: "2.0",
+        method: "event",
+        params: { type: "connections.changed", payload: {} },
+      });
+
+    // Live 2026-11-26 (ESO-540) the row kept its old count until Connectors was opened.
+    await user.click(
+      await within(rail()).findByRole("button", { name: /connectors need a look$/ }),
+    );
+    const connectors = within(await menu("Account and settings")).getByRole("menuitem", {
+      name: "Connectors, 1 needs you",
+    });
+    expect(connectors.querySelector("[data-rail-badge]")).toHaveTextContent(/^1$/);
+    await user.click(connectors);
+    expect(await screen.findByText("2 connected, and 1 needs you.")).toBeInTheDocument();
+  });
+
+  it("draws no dot while every connector is well", async () => {
+    await openMainWindow({ engine: new FakeEngine() });
+    expect(accountRow().querySelector("[data-rail-lost-dot]")).toBeNull();
+    expect(accountRow()).not.toHaveTextContent("Connectors need a look");
+    expect(accountRow()).toHaveAccessibleName("You, account and settings");
+  });
+
+  it("opens its menu upward on the Up arrow, as the Work row's opens on the Right arrow", async () => {
+    const { user } = await openMainWindow({ engine: new FakeEngine() });
+    workRow().focus();
+    await user.keyboard("{ArrowRight}");
+    const work = await menu("Work");
+    expect(work).toHaveAttribute("data-side", "right");
+    expect(within(work).getByRole("menuitem", { name: "Make" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(workRow()).toHaveFocus();
+
+    accountRow().focus();
+    await user.keyboard("{ArrowUp}");
+    const open = await menu("Account and settings");
+    expect(open).toHaveAttribute("data-side", "top");
+    expect(within(open).getByRole("menuitem", { name: /^Account/ })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(within(open).getByRole("menuitem", { name: "What Atlas did" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu", { name: "Account and settings" })).toBeNull();
+    expect(accountRow()).toHaveFocus();
+  });
+});
+
+describe("the folded rail", () => {
+  it("reaches the five areas from one Work icon and the foot's pages from the account mark", async () => {
+    const { user } = await openMainWindow({ engine: lostSlack() });
+    await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
+    for (const name of [/^What Atlas did/, /^Connectors/, /^Settings$/])
+      expect(within(rail()).queryByRole("button", { name })).toBeNull();
+    expect(workRow()).toHaveAttribute("title", "Work");
+    expect(workRow().textContent).toBe("");
+    await user.click(workRow());
+    const work = await menu("Work");
+    expect(itemsOf(work)).toEqual(FIVE);
+    await user.click(within(work).getByRole("menuitem", { name: "Operations" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Operations" })).toBeVisible();
+
+    const mark = await within(rail()).findByRole("button", {
+      name: "You, account and settings, connectors need a look",
+    });
+    expect(mark.querySelector("[data-rail-lost-dot]")).not.toBeNull();
+    await user.click(mark);
+    const account = await menu("Account and settings");
+    expect(account).toHaveAttribute("data-side", "right");
+    await user.click(within(account).getByRole("menuitem", { name: /^Connectors/ }));
+    expect(await screen.findByRole("heading", { level: 1, name: /^Connectors/ })).toBeVisible();
+    await user.click(mark);
+    await user.click(
+      within(await menu("Account and settings")).getByRole("menuitem", { name: "What Atlas did" }),
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: /^What Atlas did/ })).toBeVisible();
+  });
+});

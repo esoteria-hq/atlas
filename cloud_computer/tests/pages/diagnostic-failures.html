@@ -1,0 +1,13 @@
+<!doctype html><title>Failure evidence</title>
+<button onclick="fail()">Exercise website failures</button>
+<button onclick="for(let i=0;i<250;i++)console.error('diagnostic-private-729', {secret:'diagnostic-private-729'})">Flood console failures</button>
+<button onclick="console.error('diagnostic-private-729'+'x'.repeat(180000))">Oversized console failure</button><p id="result">Not exercised</p>
+<script>
+function fail(){
+ console.warn('diagnostic-private-729', {password:'diagnostic-private-729'});
+ console.error(new TypeError('diagnostic-private-729'));
+ setTimeout(()=>{throw new TypeError('diagnostic-private-729')},0);
+ fetch('/refuses-503?token=diagnostic-private-729').then(()=>result.textContent='Website failures exercised');
+ fetch('http://127.0.0.1:1/diagnostic-private-729?token=diagnostic-private-729').catch(()=>{});
+}
+</script>

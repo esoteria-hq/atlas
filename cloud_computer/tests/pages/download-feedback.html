@@ -1,0 +1,13 @@
+<!doctype html><title>Exports</title><a style="position:absolute;left:20px;top:20px;width:180px;height:80px;display:block" id="export" href="leads.csv" download="leads.csv">Export leads</a>
+
+<button onclick="setTimeout(()=>{ const link=document.createElement('a'); link.href='leads.csv'; link.download='earlier.csv'; link.click(); },1000)">Schedule export</button>
+<button onclick="status.textContent='Panel open'">Open panel</button><p id="status">Closed</p>
+
+<script src="/page-signals.js"></script><script>
+onPageChange(() => {
+ const link=document.createElement('a');
+ link.href='leads.csv?visit_signal='+new URLSearchParams(location.search).get('change')+'seen';
+ link.download='private-rep-file.csv'; link.click();
+});
+</script>
+<button style="position:absolute;left:20px;top:200px" onclick="fetch('/answer-after?ms=300').then(() => { const a=document.createElement('a'); a.href='data:text/csv,name%0APriya%0A'; a.download='settled.csv'; a.click(); })">Export while page settles</button>

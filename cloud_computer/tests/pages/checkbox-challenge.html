@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Contact us</title></head>
+<body>
+<p id="state">Confirm you are human to see the contact details.</p>
+<div class="g-recaptcha" id="widget" style="width:304px;height:78px;border:1px solid #ccc">
+  <label><input type="checkbox" id="robot"> I'm not a robot</label>
+</div>
+<script>
+robot.addEventListener("click", () => {
+  widget.remove();
+  state.textContent = "Verified: sales@acme.example";
+});
+</script>
+</body></html>

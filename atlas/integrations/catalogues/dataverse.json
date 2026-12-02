@@ -1,0 +1,338 @@
+{
+  "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/overview",
+  "operations": [
+    {
+      "id": "get_identity",
+      "method": "GET",
+      "path": "/WhoAmI",
+      "about": "Read the organization and signed-in user identity.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_tables",
+      "method": "GET",
+      "path": "/EntityDefinitions",
+      "about": "Discover the supported sales tables and their actual entity set names.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_table",
+      "method": "GET",
+      "path": "/EntityDefinitions",
+      "about": "Read one supported sales table definition.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "enum": [
+              "lead",
+              "contact",
+              "account",
+              "opportunity",
+              "task",
+              "annotation"
+            ]
+          }
+        },
+        "required": [
+          "table"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_columns",
+      "method": "GET",
+      "path": "/EntityDefinitions",
+      "about": "Read permitted business columns and their writable metadata.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "enum": [
+              "lead",
+              "contact",
+              "account",
+              "opportunity",
+              "task",
+              "annotation"
+            ]
+          }
+        },
+        "required": [
+          "table"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_record",
+      "method": "GET",
+      "path": "/records",
+      "about": "Read a sales record and its opaque concurrency ETag.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "enum": [
+              "lead",
+              "contact",
+              "account",
+              "opportunity",
+              "task",
+              "annotation"
+            ]
+          },
+          "select": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,99}$"
+            },
+            "minItems": 1,
+            "maxItems": 30,
+            "uniqueItems": true
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          }
+        },
+        "required": [
+          "table",
+          "id",
+          "select"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "query_records",
+      "method": "GET",
+      "path": "/records",
+      "about": "Query bounded sales records using verified columns and structured filters. Continue with the same query and returned cursor.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "enum": [
+              "lead",
+              "contact",
+              "account",
+              "opportunity",
+              "task",
+              "annotation"
+            ]
+          },
+          "select": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,99}$"
+            },
+            "minItems": 1,
+            "maxItems": 30,
+            "uniqueItems": true
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "operator": {
+                  "type": "string",
+                  "enum": [
+                    "eq",
+                    "ne",
+                    "gt",
+                    "ge",
+                    "lt",
+                    "le",
+                    "contains",
+                    "startswith",
+                    "endswith"
+                  ]
+                },
+                "value": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "field",
+                "operator",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 10
+          },
+          "order": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "descending": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "field"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 5
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "table",
+          "select"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_record",
+      "method": "POST",
+      "path": "/records",
+      "about": "Create one supported sales record using verified writable business columns; read the created ID back.",
+      "reads": false,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "enum": [
+              "lead",
+              "contact",
+              "account",
+              "opportunity",
+              "task",
+              "annotation"
+            ]
+          },
+          "fields": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 30,
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "required": [
+          "table",
+          "fields"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_record",
+      "method": "PATCH",
+      "path": "/records",
+      "about": "Update one existing sales record only if its ETag still matches. Read first and pass its exact ETag.",
+      "reads": false,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "enum": [
+              "lead",
+              "contact",
+              "account",
+              "opportunity",
+              "task",
+              "annotation"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "etag": {
+            "type": "string",
+            "pattern": "^W/\"[!#-~]{1,200}\"$",
+            "maxLength": 204
+          },
+          "fields": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 30,
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "required": [
+          "table",
+          "id",
+          "etag",
+          "fields"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

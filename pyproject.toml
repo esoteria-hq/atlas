@@ -1,0 +1,499 @@
+[project]
+name = "atlas"
+version = "0.1.9"
+description = "Atlas engine: the proactive sales agent that runs per profile on the server"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "anthropic>=1,<2",
+    "av>=16,<20",
+    "boto3>=1.43.111,<2",
+    "croniter>=6,<7",
+    "cryptography>=46,<51",
+    "fastapi>=0.143.0,<1",
+    "google-auth>=2.40,<3",
+    "httpcore==1.0.9",  # atlas/http_pools.py mends its private pool
+    "httpx>=0.28.1,<1",
+    "httpx2>=2.13.1,<3",
+    "idna>=3.20,<4",
+    "joserfc>=1.7.5,<2",
+    "jsonschema>=4.26,<5",
+    "markitdown[docx,pptx]>=0.1.6,<0.2",
+    "numpy>=2.5,<3",
+    "openai>=3.26.1,<4",
+    "openpyxl>=3.1.5,<4",
+    "phonenumbers>=9,<10",
+    "pillow>=12.3.0,<13",
+    "pillow-heif>=1.8.1,<2",
+    "publicsuffixlist>=1.1.2,<2",
+    "pydantic>=2.14.0,<3",
+    "pypdf>=6.20.0,<7",
+    "python-dateutil>=2.9.0.post0,<3",
+    "python-docx>=1.2.0,<2",
+    "python-oxmsg>=0.0.2,<0.1",
+    "python-pptx>=1.0.2,<2",
+    "pyyaml>=6.0.3,<7",
+    "regex>=2026.9.29,<2027",
+    "reportlab>=4.4,<5",
+    "segno>=1.6,<2",
+    "tzdata>=2026.5,<2027",
+    "uvicorn[standard]>=0.54.0,<1",
+    "websockets>=17.2,<18",
+    "xlrd>=2.0.2,<3",
+]
+
+[project.optional-dependencies]
+# A self-hosted Atlas on the user's own Claude subscription runs through the Agent SDK
+# (atlas/harness/claude_turns.py, claude_once.py): `uv sync --extra claude`. Its wheel carries a copy of Claude
+# Code (about 384 MB) Atlas never runs, so the server and other installs leave it out.
+claude = ["claude-agent-sdk>=0.2.189,<0.3"]
+
+[project.scripts]
+atlas = "atlas.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["atlas"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"skills" = "atlas/bundled_skills"
+"cloud_computer/wire.json" = "atlas/cloud_computer_wire.json"
+
+[dependency-groups]
+# What CI's evidence job needs to read a PR's description as GitHub renders it
+# (scripts/check_pr_evidence.py), installed alone there: `uv run --only-group pr-checks`.
+pr-checks = ["markdown-it-py>=4.2,<5"]
+dev = [
+    { include-group = "pr-checks" },
+    "claude-agent-sdk>=0.2.189,<0.3",
+    "http-message-signatures>=3.0.0,<4",
+    "hypothesis>=6.170.15,<7",
+    "import-linter>=2.15,<3",
+    "pyright>=1.1.414,<2",
+    "pytest>=9.1.1,<10",
+    "pytest-timeout>=2.4,<3",
+    "pytest-xdist>=3.8,<4",
+    "ruff>=0.16.10,<0.17",
+    "xlwt>=1.3.0,<2",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# .scratch holds notes that quote other projects' code verbatim; formatting would alter the quotes.
+# Fixture files stay as the app that wrote them made them.
+# Imported skills keep their captured code blocks; CHANGES.md lists every edit to them.
+extend-exclude = [
+  ".claude",
+  ".scratch",
+  "tests/**/fixtures",
+  "skills/custom-connector-setup/SKILL.md",
+  "skills/documents/pdf/references/existing-pdfs.md",
+  # Grok plugin skills keep every captured file as captured, scripts byte for byte.
+  "skills/agentmail*",
+  "skills/apify-*",
+  "skills/atlassian-*",
+  "skills/bright-data-*",
+  "skills/dataverse-*",
+  "skills/twilio-*",
+  "skills/stripe-upgrade-stripe/SKILL.md",
+  # Template skills' helpers are their template's code blocks byte for byte.
+  "skills/houseplant-care-card/scripts",
+  "skills/private-houseplant-journal/scripts",
+  "skills/product-walk/scripts/qa.py",
+]
+
+[tool.ruff.lint]
+# PGH003 and PGH004: a suppression names the rule it silences; RUF100: and that rule still fires.
+select = [
+  "E", "F", "I", "B", "UP", "SIM", "BLE", "ASYNC", "D100", "D104", "PGH003", "PGH004", "RUF100",
+  "TID251",
+]
+
+# TID251: the engine reads the time from the clock it is handed, and waits on it, so a test moves
+# time instead of waiting for it (atlas/AGENTS.md, Where code goes). The files that read the real clock are
+# listed below under per-file-ignores, each group with why. The monotonic clocks and an event
+# loop's, which ruff can't name, are scripts/check_clock_reads.py's.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"time.time".msg = "the engine reads the time from the clock it is handed: take `clock` (or `now=`) from the caller, as `atlas.proactive.worker.Clock` and `ToolContext.clock` do, so a test moves it (`tests/fakes/clock.MovableClock`)"
+"datetime.datetime.now".msg = "the engine reads the time from the clock it is handed: take `clock` (or `now=`) from the caller, as `atlas.proactive.worker.Clock` and `ToolContext.clock` do, so a test moves it (`tests/fakes/clock.MovableClock`)"
+"datetime.datetime.utcnow".msg = "the engine reads the time from the clock it is handed: take `clock` (or `now=`) from the caller, as `atlas.proactive.worker.Clock` and `ToolContext.clock` do, so a test moves it (`tests/fakes/clock.MovableClock`)"
+"datetime.datetime.today".msg = "the engine reads the time from the clock it is handed: take `clock` (or `now=`) from the caller, as `atlas.proactive.worker.Clock` and `ToolContext.clock` do, so a test moves it (`tests/fakes/clock.MovableClock`)"
+"datetime.date.today".msg = "the engine reads the date from the clock it is handed: take `clock` (or `now=`) from the caller and use `clock().date()` in the user's zone, so a test moves it (`tests/fakes/clock.MovableClock`)"
+"time.sleep".msg = "the engine waits on the clock it is handed: `await clock.sleep_until(moment)` (`atlas.proactive.worker.Clock`, `atlas.api.engine_clock.sleep_until`), so a test that moves the clock ends the wait"
+"asyncio.sleep".msg = "the engine waits on the clock it is handed: `await clock.sleep_until(moment)` (`atlas.proactive.worker.Clock`, `atlas.api.engine_clock.sleep_until`), or a `wait` its caller passes (`Providers.wait`), so a test that moves the clock ends the wait"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D100", "D104", "TID251"]
+# The engine's clock rule is the engine's: the cloud computer, the server, scripts and evals run
+# on real time.
+"!atlas/**" = ["TID251"]
+# TID251, the clocks themselves: where the real time enters, as a default a caller or test replaces.
+"atlas/proactive/worker.py" = ["TID251"]
+"atlas/api/engine_clock.py" = ["TID251"]
+"atlas/tools/tool_context.py" = ["TID251"]
+"atlas/harness/agent.py" = ["TID251"]
+"atlas/harness/auto_review.py" = ["TID251"]
+"atlas/devices/devices.py" = ["TID251"]
+"atlas/gateway/gateway.py" = ["TID251"]
+"atlas/machines/broker.py" = ["TID251"]
+"atlas/integrations/access.py" = ["TID251"]
+"atlas/integrations/cloud_computer.py" = ["TID251"]
+"atlas/integrations/instantly.py" = ["TID251"]
+"atlas/integrations/providers.py" = ["TID251"]
+"atlas/integrations/tavily.py" = ["TID251"]
+"atlas/tools/atlas_lookup_gate.py" = ["TID251"]
+"atlas/tools/on_the_mac.py" = ["TID251"]
+"atlas/gateway/accounts.py" = ["TID251"]
+"atlas/harness/wall_clock.py" = ["TID251"]
+# Every other real-clock read in `atlas/` carries `# noqa: TID251 - <why>` on its line, so
+# RUF100 flags it once the read is gone.
+
+[tool.pyright]
+include = [
+    "atlas", "tests", "scripts", "evals", "infra/cloud-computer", "desktop/native/conformance",
+]
+extraPaths = ["scripts"]
+# The cloud computer's conformance runs on that machine, the Mac route's suite with the service's
+# own environment, so it may import the service's package.
+executionEnvironments = [
+    { root = "infra/cloud-computer/conformance", extraPaths = ["cloud_computer", "scripts"] },
+]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+# A suppression names the rule it silences (`# pyright: ignore[rule] - why`); a `# type: ignore`
+# silences every rule whatever its brackets say, and a suppression nothing needs is an error.
+enableTypeIgnoreComments = false
+reportUnnecessaryTypeIgnoreComment = "error"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Hypothesis's plugin would load it into every test process; the property tests load it
+# themselves (`tests/seeded_cases.py`).
+addopts = "--import-mode=importlib -p no:hypothesispytest"
+# Each test's ATLAS_HOME holds a copy of the migrated database (~5 MB); kept for every test, a
+# CI shard's ~2,000 filled its runner's disk (2026-10-26), so only failed tests' are kept.
+tmp_path_retention_policy = "failed"
+# A test stuck past this fails with its stack printed instead of holding the run for hours.
+timeout = 300
+# "." makes the shared test fakes importable as tests.fakes.
+pythonpath = ["scripts", "."]
+markers = [
+    "no_database: the test's ATLAS_HOME starts empty instead of holding the migrated database",
+]
+
+# Module boundaries from docs/specs/2026-10-09-atlas-repo-structure.md §5.
+[tool.importlinter]
+root_package = "atlas"
+
+# Every top-level engine module sits in one layer, highest first, and imports only the layers below
+# it; siblings joined by "|" import none of each other, siblings joined by ":" may. A module in no
+# layer fails (`exhaustive`), and tests/scripts/test_import_layers.py names the layer it goes in
+# (docs/adr/2026-11-08-every-engine-module-sits-in-an-import-layer.md). The contracts after this one
+# say more about particular layers.
+[[tool.importlinter.contracts]]
+name = "The engine's layers: each module imports only the layers below it"
+type = "layers"
+containers = ["atlas"]
+exhaustive = true
+layers = [
+    # The entry point: `atlas <command>`.
+    "cli",
+    # What the CLI runs or sets up, each on its own: its commands and the engine's log lines.
+    """cache_report | challenges_command | cloud_computer_docker | cost_report | graph_event_setup | \
+    instantly_workspace | langfuse_check | log_lines | model_balance | prompt_command | \
+    rerun_command | slack_event_setup | trace_command""",
+    # What those commands share: Reruns, Trace reads and setting up an app's events.
+    """linear_event_setup : rerun : rerun_run : trace_listing : trace_misses : trace_proactive : \
+    trace_profiles : trace_sets : trace_timeline : trace_view : trace_why""",
+    # The programs that run as their own process: the profile's server (the desktop's API).
+    "api",
+    # The gateway and the machine broker, each standalone; the builder and the route broker read
+    # parts of them.
+    "gateway | machines",
+    # What the API offers besides the chat, each on its own: proactive work, Compose, voice,
+    # Your voice and the side model's calls.
+    "compose | proactive | side_model | voice | your_voice",
+    # The agent loop.
+    "harness",
+    # Every tool the model calls.
+    "tools",
+    # Cards and how they are decided; mail as the model reads it.
+    "approvals | mail_evidence",
+    # What reads over the store and the user's connections; these may import each other.
+    "connections : devices : mail_times : published_results : sign_in_mail : strict_json",
+    # The profile's database (the store) and the provider clients, neither importing the other.
+    "integrations | store",
+    # The configuration, the apps table, and the settings and tables built on them; these may
+    # import each other.
+    """apps : bringing : browsing_place : business_address : config : connector_lines : \
+    hosted_mcp_catalog : langfuse_config : \
+    phone_numbers : rolodex_sources : sales_apps : skills""",
+    # The rules and tables those read; these may import each other: the apps table's parts, the
+    # native connector entries, the memory store, credential, instruction and text checks, sales
+    # rules, source evidence.
+    """apps_automation : apps_books : apps_crm : apps_dataverse : apps_docs : apps_find_people : \
+    apps_find_people_api : apps_mail_and_calendar : apps_mail_knowledge_apis : apps_outreach : \
+    apps_projects : apps_research : apps_research_apis : apps_twilio : apps_web_apis : \
+    apps_whatsapp : apps_zoho : campaign_types : client_description : config_coding_agents : \
+    config_supplies : config_voice : \
+    connector_action_words : credential_logging : credential_privacy : github_sheet : \
+    instruction_security : memory : native_connectors : release : sales_arguments : sales_policy : \
+    secure_form_fields : source_evidence : text_security : vault_entries""",
+    # The base: small modules that import nothing of Atlas outside this layer.
+    """apollo_scopes : app_sites : apps_entry : authority : bearer : browser_state : card_kinds : \
+    coding_agent_kinds : coding_job_results : computer_lifecycle : config_file : \
+    config_proactivity : config_text : connection_problems : connector_tiles : credential_shapes : \
+    credential_values : crm_account : desktop_version : document_models : file_kinds : \
+    file_limits : forgotten_topics : home_paths : http_pools : item_links : \
+    linear_event_route : \
+    local_secrets : model_providers : model_relay_route : model_settings : one_off_tasks : \
+    page_ground : paths : \
+    pictures : \
+    reading_settings : \
+    sales_access : server_disk : \
+    sign_in_return : slack_event_signing : source_event_route : source_refs : supplier_words : \
+    time_zones : tool_names : units : user_feedback : vault_passwords : web_bot_auth : \
+    web_origins : workspace""",
+]
+broken_contract_guidance = """\
+Fix: import only from the layers below. For an import that points up, move the code it needs \
+down to a layer both can import, or have the caller above hand the value in; a module that \
+belongs higher moves up a layer in pyproject.toml. A module in no layer goes in the lowest \
+layer it may sit in, given the Atlas modules it imports: scripts/test.sh \
+tests/scripts/test_import_layers.py names that layer. Why: \
+docs/adr/2026-11-08-every-engine-module-sits-in-an-import-layer.md"""
+
+# Siblings joined by ":" may import each other, so the layers contract would let two of them form a
+# cycle; this one fails any cycle between top-level engine modules.
+[[tool.importlinter.contracts]]
+name = "No cycle between top-level engine modules: move what both need into one of them, or down a layer"
+type = "acyclic_siblings"
+ancestors = ["atlas"]
+depth = 0
+broken_contract_guidance = """\
+Fix: break the cycle. Move the code one module needs from the other into the module that owns it, \
+or down to a layer both can import, or have the caller hand the value in. Why: \
+docs/adr/2026-11-08-every-engine-module-sits-in-an-import-layer.md"""
+
+[[tool.importlinter.contracts]]
+name = "Only the CLI imports the API"
+type = "forbidden"
+source_modules = [
+    "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice", "atlas.compose",
+    "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway", "atlas.memory",
+    "atlas.machines", "atlas.config", "atlas.paths", "atlas.bearer", "atlas.connections",
+    "atlas.devices", "atlas.your_voice",
+]
+forbidden_modules = ["atlas.api"]
+
+[[tool.importlinter.contracts]]
+name = "The store imports nothing above it: the Rolodex's rules need no network and no model"
+type = "forbidden"
+source_modules = ["atlas.store"]
+forbidden_modules = [
+    "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.connections", "atlas.approvals",
+    "atlas.proactive", "atlas.devices", "atlas.your_voice", ]
+
+[[tool.importlinter.contracts]]
+name = "The harness knows nothing about triggers, HTTP or external services"
+type = "forbidden"
+source_modules = ["atlas.harness"]
+forbidden_modules = [
+    "atlas.proactive", "atlas.compose", "atlas.voice", "atlas.integrations",
+    "atlas.approvals", "atlas.gateway", "atlas.connections", "atlas.devices",
+    "atlas.your_voice",
+]
+
+[[tool.importlinter.contracts]]
+name = "The harness reaches tools only through the registry"
+type = "forbidden"
+source_modules = ["atlas.harness"]
+forbidden_modules = ["atlas.tools"]
+ignore_imports = ["atlas.harness.** -> atlas.tools.registry"]
+# The registry itself imports toolsets and the memory store; only direct imports are checked.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "The memory store is a leaf: it reads only paths"
+type = "forbidden"
+source_modules = ["atlas.memory"]
+forbidden_modules = [
+    "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
+    "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
+    "atlas.config", "atlas.cli", "atlas.your_voice",
+]
+
+[[tool.importlinter.contracts]]
+name = "Pictures are prepared for the model by a leaf that imports nothing of Atlas"
+type = "forbidden"
+source_modules = ["atlas.pictures"]
+forbidden_modules = [
+    "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
+    "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
+    "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
+    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "Sizes and the server's full-disk mark are leaves the store, the builder and the server share"
+type = "forbidden"
+source_modules = ["atlas.units", "atlas.server_disk"]
+forbidden_modules = [
+    "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
+    "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
+    "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
+    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.cli", "atlas.pictures", "atlas.file_kinds",
+]
+
+[[tool.importlinter.contracts]]
+name = "The endings of the kinds of file Atlas reads are a leaf the store and the reader share"
+type = "forbidden"
+source_modules = ["atlas.file_kinds"]
+forbidden_modules = [
+    "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
+    "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
+    "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
+    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.cli", "atlas.pictures",
+]
+
+[[tool.importlinter.contracts]]
+name = "Old tool names are a leaf the tools, the skills and the harness share"
+type = "forbidden"
+source_modules = ["atlas.tool_names"]
+forbidden_modules = [
+    "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
+    "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
+    "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
+    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.cli", "atlas.pictures", "atlas.file_kinds",
+]
+
+[[tool.importlinter.contracts]]
+name = "Card kinds and their facts are a leaf the store, approvals, tools, harness and API all read"
+type = "forbidden"
+source_modules = ["atlas.card_kinds"]
+forbidden_modules = [
+    "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
+    "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
+    "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
+    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.cli", "atlas.pictures", "atlas.file_kinds", "atlas.tool_names",
+]
+
+[[tool.importlinter.contracts]]
+name = "Connector tile lines are a leaf the Connectors page and ask_to_connect share: only the two tables"
+type = "forbidden"
+source_modules = ["atlas.connector_lines"]
+forbidden_modules = [
+    "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
+    "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
+    "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
+    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.cli", "atlas.pictures", "atlas.file_kinds",
+]
+
+[[tool.importlinter.contracts]]
+name = "Native connector entries are a leaf the store, config, integrations, connections and API all read"
+type = "forbidden"
+source_modules = ["atlas.native_connectors"]
+forbidden_modules = [
+    "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
+    "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",
+    "atlas.memory", "atlas.config", "atlas.paths", "atlas.connections", "atlas.devices",
+    "atlas.your_voice", "atlas.machines", "atlas.skills",
+    "atlas.cli", "atlas.pictures", "atlas.file_kinds", "atlas.tool_names", "atlas.card_kinds",
+    "atlas.connector_lines", "atlas.apps",
+]
+
+[[tool.importlinter.contracts]]
+name = "Tools reach the outside world only through integrations and approvals"
+type = "forbidden"
+source_modules = ["atlas.tools"]
+forbidden_modules = [
+    "atlas.harness", "atlas.proactive", "atlas.compose", "atlas.voice", "atlas.gateway",
+    "atlas.your_voice",
+]
+
+[[tool.importlinter.contracts]]
+name = "Approvals execute through integrations, never through the agent"
+type = "forbidden"
+source_modules = ["atlas.approvals"]
+forbidden_modules = [
+    "atlas.harness", "atlas.tools", "atlas.proactive", "atlas.compose", "atlas.voice",
+    "atlas.gateway",
+]
+
+[[tool.importlinter.contracts]]
+name = "Integrations are leaf clients"
+type = "forbidden"
+source_modules = ["atlas.integrations"]
+forbidden_modules = [
+    "atlas.harness", "atlas.tools", "atlas.voice", "atlas.compose", "atlas.proactive",
+    "atlas.approvals", "atlas.store", "atlas.gateway", "atlas.memory",
+]
+
+[[tool.importlinter.contracts]]
+name = "Connections reach providers only through integrations"
+type = "forbidden"
+source_modules = ["atlas.connections"]
+forbidden_modules = [
+    "atlas.harness", "atlas.tools", "atlas.approvals", "atlas.voice", "atlas.compose",
+    "atlas.proactive", "atlas.gateway", "atlas.memory",
+]
+
+[[tool.importlinter.contracts]]
+name = "Devices are asked only over the device line the API holds"
+type = "forbidden"
+source_modules = ["atlas.devices"]
+forbidden_modules = [
+    "atlas.harness", "atlas.tools", "atlas.approvals", "atlas.integrations", "atlas.connections",
+    "atlas.voice", "atlas.compose", "atlas.proactive", "atlas.gateway", "atlas.memory",
+]
+
+[[tool.importlinter.contracts]]
+name = "The gateway is standalone"
+type = "forbidden"
+source_modules = ["atlas.gateway"]
+forbidden_modules = [
+    "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice", "atlas.compose",
+    "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.memory",
+]
+
+[[tool.importlinter.contracts]]
+name = "The machine broker is standalone: it reaches the engine through nothing but paths"
+type = "forbidden"
+source_modules = ["atlas.machines"]
+forbidden_modules = [
+    "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice", "atlas.compose",
+    "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.memory", "atlas.connections",
+    "atlas.gateway", "atlas.config", "atlas.bearer",
+]
+
+[[tool.importlinter.contracts]]
+name = "Profiles never load the machine broker (or boto3): they ask it over its socket"
+type = "forbidden"
+source_modules = [
+    "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice", "atlas.compose",
+    "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway", "atlas.memory",
+    "atlas.config", "atlas.connections", "atlas.api",
+]
+forbidden_modules = ["atlas.machines"]
+
+[[tool.importlinter.contracts]]
+name = "Skill packages are a local leaf; they never grant runtime authority"
+type = "forbidden"
+source_modules = ["atlas.skills"]
+forbidden_modules = ["atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.store", "atlas.connections", "atlas.devices", "atlas.proactive", "atlas.compose", "atlas.voice", "atlas.approvals", "atlas.gateway"]
+
+[[tool.importlinter.contracts]]
+name = "The harness loads skill data only through the tool registry"
+type = "forbidden"
+source_modules = ["atlas.harness"]
+forbidden_modules = ["atlas.skills"]
+allow_indirect_imports = true

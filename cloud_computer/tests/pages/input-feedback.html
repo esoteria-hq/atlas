@@ -1,0 +1,16 @@
+<!doctype html><title>Input feedback</title>
+<label>Budget <input id="budget" oninput="this.value=Number(this.value.replace(/,/g, '')).toLocaleString('en-US')"></label>
+<label>Notes <input id="notes" value="Hello"></label>
+<label>Company <input id="company" role="combobox" aria-autocomplete="list" aria-controls="choices"></label>
+<ul id="choices"><li role="option">Old result</li></ul>
+<script>company.oninput=()=>setTimeout(()=>choices.innerHTML='<li role="option">Acme Incorporated</li>',350);</script>
+<label>Message <textarea id="message" onkeydown="if(event.key==='Enter'){sent.textContent='Unexpected submit'}">Hello</textarea></label>
+<p id="sent">Not submitted</p>
+
+<label>Validated <input id="validated" oninput="setTimeout(()=>this.value='REJECTED',50)"></label>
+
+<label>Quantity <input id="quantity" type="number" value="12"></label>
+
+<div id="plain" contenteditable="plaintext-only" role="textbox">Hello</div>
+<div id="emptyeditable" contenteditable role="textbox">Hello</div>
+<div id="rich" style="white-space:pre-wrap" contenteditable="true" role="textbox"><b>Hello</b><i>World</i></div>

@@ -1,0 +1,14 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Hosted card checkout still loading</title></head>
+<body>
+  <h1>Pay for your event ticket</h1>
+  <button type="button" id="pay" onclick="document.getElementById('outcome').value='Paid'">Pay $20.00</button>
+  <output id="outcome">Not paid</output>
+  <iframe id="card" title="Card" loading="lazy" style="display:block; margin-top:100000px"></iframe>
+  <script>
+    // Chrome leaves this off-screen lazy frame's initial same-origin document in place.
+    document.getElementById("card").src = `http://localhost:${location.port}/card-frame.html`;
+  </script>
+</body>
+</html>

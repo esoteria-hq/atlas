@@ -1,0 +1,54 @@
+{
+  "name": "glean-using-glean",
+  "adaptation": "Grok Bot's Glean plugin skill using-glean (plugin 734-glean), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Glean (gleanwork/cursor-plugins)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "734-glean",
+      "skill": "using-glean",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "734-glean/skills/using-glean/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/gleanwork/cursor-plugins/tree/e3bbedb9eeb6df932e798c4a145b635ec0ae253e/glean/skills/using-glean",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "reference/agents-as-tools.md",
+        "reference/chat.md",
+        "reference/code-search.md",
+        "reference/employee-search.md",
+        "reference/gmail-search.md",
+        "reference/knowledge-graph.md",
+        "reference/meeting-lookup.md",
+        "reference/memory.md",
+        "reference/outlook-search.md",
+        "reference/read-document.md",
+        "reference/search.md",
+        "reference/synthesis.md",
+        "reference/user-activity.md",
+        "reference/vetting.md"
+      ],
+      "sha256": {
+        "SKILL.md": "52fc10fd21d6977f65a17ca85f53fdcd668dc0dd7d4a336875e0411b767b163d",
+        "reference/agents-as-tools.md": "42dedb25eeb7fd8aaaa3d4893845e0d78901cb96d1c0147409a1353b03207246",
+        "reference/chat.md": "ce8e49d5155dfb2c9cbd12400b813074eb4baa3c75805b67280cd5908932ef71",
+        "reference/code-search.md": "63afc9c00e34252a43311b503d80de2bf535986a6a6885111a4657ac59d4193c",
+        "reference/employee-search.md": "f22068bd875fb72213c730636781a7eae762d9e2cf37e00cbe405f6a2371fa09",
+        "reference/gmail-search.md": "7c1e832dcac209a8e753eff54b2212f1bf2b51ec022c16cf282d350ccb231b7b",
+        "reference/knowledge-graph.md": "b3458975e604a98c63b18f343906dda7f19cb4050fe3cb341722daf5dfbcb56e",
+        "reference/meeting-lookup.md": "c6ea44eec73499f2629b139198a6b08daa73cc6f6b622e734c403cd689916287",
+        "reference/memory.md": "0326b7188ed1198b4b03ea2538cb060cb449d1bb278114ca16db6ebedda9fbb1",
+        "reference/outlook-search.md": "b20c96df7ddde7764715cc48e50224da5592484dbef68ca140c7a0196dcfe929",
+        "reference/read-document.md": "bc246ecca39510857f8c338fab5b8b3f692238f3ad0b52a3fa3e5da4f44d9db9",
+        "reference/search.md": "30134a4d7b050fc58dda9b316e33571534ade14aee825ff15f688bcc4d1706c6",
+        "reference/synthesis.md": "45e8a7ed08c40d22af9532b8529b85ee2e75d8b7b78df49062a353f89f55376e",
+        "reference/user-activity.md": "a4a13db00146aab833652282f9b151d343ff0fbaf0643c8ab23c1262b6e4316f",
+        "reference/vetting.md": "0ef2b1ef7e928d8cae009d771c09588b3a906e8628b4b7d16fdab4a085158c1a"
+      }
+    }
+  ]
+}

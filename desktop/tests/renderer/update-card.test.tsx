@@ -1,0 +1,337 @@
+// ESO-424: a new Atlas is a card above the account row, not a note in the top bar. It shows the
+// download's progress, then the version ready with its first New line, See what's new, Restart to
+// update and Later. Later puts it away for the rest of the day, across restarts, while Restart to
+// update waits in the account menu; the first launch of a version the updater installed says what
+// it brought, once. A feed without notes still offers the update, saying nothing of what's new.
+import { cleanup, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { UpdateState } from "../../src/preload/bridge";
+import type { ReleaseNotes } from "../../src/shared/release-notes";
+import { FakeSettings, FakeUpdates, NO_UPDATER } from "./fake-settings";
+import { openMainWindow, railTo } from "./open-main-window";
+
+const NOTES: ReleaseNotes = {
+  new: [
+    { name: "What's new", sentence: "Each new version of Atlas says what changed." },
+    {
+      name: "Calendar holds",
+      sentence: "Atlas holds time on your calendar for a deal's next step.",
+    },
+  ],
+  fixed: ["A chat no longer turns bold again after a check-back."],
+  moreFixes: 3,
+};
+
+const READY: UpdateState = {
+  ...NO_UPDATER,
+  latest: "0.5.0",
+  available: true,
+  checks: true,
+  canUpdate: true,
+  phase: "ready",
+  progress: 100,
+  latestNotes: NOTES,
+};
+
+const rail = () => screen.getByRole("navigation", { name: "Atlas" });
+const card = (name: string | RegExp) => within(rail()).findByRole("region", { name });
+const noCard = () => expect(rail().querySelector("[data-update-card]")).toBeNull();
+const accountRow = () => within(rail()).getByRole("button", { name: /account and settings/ });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 10, 25, 16, 0));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("the update card", () => {
+  it("shows the download's progress in plum, and that Atlas asks before it restarts", async () => {
+    const updates = new FakeUpdates({ ...READY, phase: "downloading", progress: 42 });
+    await openMainWindow({ bridge: updates.bridge });
+    const getting = await card("Getting Atlas 0.5.0");
+    const bar = within(getting).getByRole("progressbar", { name: "Update" });
+    expect(bar).toHaveAttribute("aria-valuenow", "42");
+    expect(bar.querySelector("i")).toHaveClass("bg-work");
+    expect(within(getting).getByText("42%")).toBeInTheDocument();
+    expect(
+      within(getting).getByText("Keep working. Atlas asks before it restarts."),
+    ).toBeInTheDocument();
+    expect(within(getting).queryByRole("button", { name: "Restart to update" })).toBeNull();
+  });
+
+  it("a download that failed says why, and Retry checks again", async () => {
+    const updates = new FakeUpdates({
+      ...READY,
+      phase: "failed",
+      error: "Atlas couldn't check for an update. It tries again on its own.",
+    });
+    let checks = 0;
+    const bridge = updates.bridge;
+    bridge.updates.check = async () => {
+      checks += 1;
+    };
+    const { user } = await openMainWindow({ bridge });
+    const failed = await card("The update didn't finish");
+    expect(
+      within(failed).getByText("Atlas couldn't check for an update. It tries again on its own."),
+    ).toBeInTheDocument();
+    await user.click(within(failed).getByRole("button", { name: "Retry" }));
+    expect(checks).toBe(1);
+  });
+
+  it("ready, it says the version and its first New line, and restarts into it", async () => {
+    const updates = new FakeUpdates(READY);
+    const { user } = await openMainWindow({ bridge: updates.bridge });
+    const ready = await card("Atlas 0.5.0 is ready");
+    // The first New line as the notes show it: its name in bold, then its sentence.
+    const name = within(ready).getByText("What's new.");
+    expect(name.tagName).toBe("B");
+    expect(name.parentElement).toHaveTextContent(
+      "What's new. Each new version of Atlas says what changed.",
+    );
+    // The card replaces the top bar's note.
+    expect(within(screen.getByRole("banner")).queryByText(/0\.5\.0/)).toBeNull();
+    await user.click(within(ready).getByRole("button", { name: "Restart to update" }));
+    expect(updates.installs).toBe(1);
+    expect(within(ready).getByRole("button", { name: "Updating…" })).toBeDisabled();
+  });
+
+  it("See what's new opens the version's notes: New, Fixed and the smaller fixes", async () => {
+    const { user } = await openMainWindow({ bridge: new FakeUpdates(READY).bridge });
+    await user.click(
+      within(await card("Atlas 0.5.0 is ready")).getByRole("button", { name: "See what's new" }),
+    );
+    const notes = await screen.findByRole("dialog", { name: "What's new in Atlas 0.5.0" });
+    const added = within(notes).getByRole("region", { name: "New" });
+    expect(
+      within(added)
+        .getAllByRole("listitem")
+        .map((line) => line.textContent),
+    ).toEqual([
+      "What's new. Each new version of Atlas says what changed.",
+      "Calendar holds. Atlas holds time on your calendar for a deal's next step.",
+    ]);
+    expect(within(added).getByText("What's new.").tagName).toBe("B");
+    const fixed = within(notes).getByRole("region", { name: "Fixed" });
+    expect(within(fixed).getByText(NOTES.fixed[0] ?? "")).toBeInTheDocument();
+    expect(within(notes).getByText("Plus 3 smaller fixes.")).toBeInTheDocument();
+    await user.click(within(notes).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("a part with nothing in it is left out of the notes", async () => {
+    const { user } = await openMainWindow({
+      bridge: new FakeUpdates({
+        ...READY,
+        latestNotes: { new: [], fixed: [], moreFixes: 1 },
+      }).bridge,
+    });
+    const ready = await card("Atlas 0.5.0 is ready");
+    await user.click(within(ready).getByRole("button", { name: "See what's new" }));
+    const notes = await screen.findByRole("dialog", { name: "What's new in Atlas 0.5.0" });
+    expect(within(notes).queryByRole("region", { name: "New" })).toBeNull();
+    expect(within(notes).queryByRole("region", { name: "Fixed" })).toBeNull();
+    expect(within(notes).getByText("Plus 1 smaller fix.")).toBeInTheDocument();
+  });
+
+  it("a feed without notes still offers the update, with no highlight and no See what's new", async () => {
+    const updates = new FakeUpdates({ ...READY, latestNotes: null });
+    await openMainWindow({ bridge: updates.bridge });
+    const ready = await card("Atlas 0.5.0 is ready");
+    expect(within(ready).queryByRole("button", { name: "See what's new" })).toBeNull();
+    expect(within(ready).queryByText(/Atlas says/)).toBeNull();
+    expect(within(ready).getByRole("button", { name: "Restart to update" })).toBeEnabled();
+  });
+});
+
+describe("Later", () => {
+  it("puts the card away for the day, across a restart; the menu keeps Restart to update", async () => {
+    const updates = new FakeUpdates(READY);
+    const first = await openMainWindow({ bridge: updates.bridge });
+    await first.user.click(
+      within(await card("Atlas 0.5.0 is ready")).getByRole("button", { name: "Later" }),
+    );
+    noCard();
+    expect(accountRow().querySelector("[data-rail-lost-dot]")).not.toBeNull();
+    expect(accountRow()).toHaveAccessibleName(/an update is ready/);
+    await first.user.click(accountRow());
+    const menu = await screen.findByRole("menu", { name: "Account and settings" });
+    await first.user.click(within(menu).getByRole("menuitem", { name: "Restart to update" }));
+    expect(updates.installs).toBe(1);
+
+    cleanup();
+    vi.setSystemTime(new Date(2026, 10, 25, 23, 59));
+    await openMainWindow({ bridge: new FakeUpdates(READY).bridge });
+    await within(rail()).findByRole("button", { name: /account and settings/ });
+    noCard();
+    expect(accountRow().querySelector("[data-rail-lost-dot]")).not.toBeNull();
+  });
+
+  it("the next day the card is back, if the update still waits", async () => {
+    const first = await openMainWindow({ bridge: new FakeUpdates(READY).bridge });
+    await first.user.click(
+      within(await card("Atlas 0.5.0 is ready")).getByRole("button", { name: "Later" }),
+    );
+    noCard();
+
+    cleanup();
+    vi.setSystemTime(new Date(2026, 10, 26, 0, 1));
+    await openMainWindow({ bridge: new FakeUpdates(READY).bridge });
+    expect(await card("Atlas 0.5.0 is ready")).toBeInTheDocument();
+    expect(accountRow().querySelector("[data-rail-lost-dot]")).toBeNull();
+    expect(accountRow()).not.toHaveAccessibleName(/an update is ready/);
+  });
+
+  it("put off for one version, a newer one's card still shows", async () => {
+    const updates = new FakeUpdates(READY);
+    const { user } = await openMainWindow({ bridge: updates.bridge });
+    await user.click(
+      within(await card("Atlas 0.5.0 is ready")).getByRole("button", { name: "Later" }),
+    );
+    updates.push({ ...READY, latest: "0.6.0" });
+    expect(await card("Atlas 0.6.0 is ready")).toBeInTheDocument();
+  });
+
+  it("a folded rail has no room for the card: the update waits in the menu", async () => {
+    const { user } = await openMainWindow({ bridge: new FakeUpdates(READY).bridge });
+    await card("Atlas 0.5.0 is ready");
+    await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
+    noCard();
+    expect(accountRow().querySelector("[data-rail-lost-dot]")).not.toBeNull();
+    await user.click(accountRow());
+    const menu = await screen.findByRole("menu", { name: "Account and settings" });
+    expect(within(menu).getByRole("menuitem", { name: "Restart to update" })).toBeInTheDocument();
+  });
+
+  it("the menu has no Restart to update while the card shows it", async () => {
+    const { user } = await openMainWindow({ bridge: new FakeUpdates(READY).bridge });
+    await card("Atlas 0.5.0 is ready");
+    await user.click(accountRow());
+    const menu = await screen.findByRole("menu", { name: "Account and settings" });
+    expect(within(menu).queryByRole("menuitem", { name: "Restart to update" })).toBeNull();
+  });
+});
+
+describe("after the restart", () => {
+  const ARRIVED: UpdateState = {
+    ...NO_UPDATER,
+    checks: true,
+    canUpdate: true,
+    latest: "0.4.2",
+    justUpdated: true,
+    currentNotes: NOTES,
+  };
+
+  it("the first launch says what the version brought, once", async () => {
+    const { user } = await openMainWindow({ bridge: new FakeUpdates(ARRIVED).bridge });
+    const arrived = await card("You're on Atlas 0.4.2");
+    await user.click(within(arrived).getByRole("button", { name: "See what's new" }));
+    expect(
+      await screen.findByRole("dialog", { name: "What's new in Atlas 0.4.2" }),
+    ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(within(arrived).getByRole("button", { name: "Close" }));
+    noCard();
+
+    cleanup();
+    await openMainWindow({ bridge: new FakeUpdates(ARRIVED).bridge });
+    await within(rail()).findByRole("button", { name: /account and settings/ });
+    noCard();
+  });
+
+  it("with the rail folded, the card waits until the rail is open", async () => {
+    const first = await openMainWindow({
+      bridge: new FakeUpdates({ ...ARRIVED, justUpdated: false }).bridge,
+    });
+    await first.user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
+    cleanup();
+    // The new version's first launch opens folded: no room for the card.
+    await openMainWindow({ bridge: new FakeUpdates(ARRIVED).bridge });
+    await within(rail()).findByRole("button", { name: /account and settings/ });
+    noCard();
+    cleanup();
+    // The window opened again, then the rail unfolded: the card was never seen, so it shows.
+    const third = await openMainWindow({ bridge: new FakeUpdates(ARRIVED).bridge });
+    await third.user.click(within(rail()).getByRole("button", { name: "Expand sidebar" }));
+    expect(await card("You're on Atlas 0.4.2")).toBeInTheDocument();
+  });
+
+  it("while a newer update's card takes the spot, the first launch's card waits", async () => {
+    await openMainWindow({
+      bridge: new FakeUpdates({
+        ...ARRIVED,
+        latest: "0.5.0",
+        available: true,
+        phase: "downloading",
+        progress: 10,
+      }).bridge,
+    });
+    await card("Getting Atlas 0.5.0");
+    expect(within(rail()).queryByRole("region", { name: /You're on/ })).toBeNull();
+    cleanup();
+    await openMainWindow({ bridge: new FakeUpdates(ARRIVED).bridge });
+    expect(await card("You're on Atlas 0.4.2")).toBeInTheDocument();
+  });
+
+  it("a launch the updater didn't bring, or of a version without notes, says nothing", async () => {
+    await openMainWindow({
+      bridge: new FakeUpdates({ ...ARRIVED, justUpdated: false }).bridge,
+    });
+    await within(rail()).findByRole("button", { name: /account and settings/ });
+    noCard();
+    cleanup();
+    await openMainWindow({ bridge: new FakeUpdates({ ...ARRIVED, currentNotes: null }).bridge });
+    await within(rail()).findByRole("button", { name: /account and settings/ });
+    noCard();
+  });
+});
+
+describe("Settings › Updates", () => {
+  it("shows what is new in the version running, under its row", async () => {
+    const updates = new FakeUpdates({ ...NO_UPDATER, currentNotes: NOTES });
+    const { user } = await openMainWindow({
+      bridge: updates.bridge,
+      sources: new FakeSettings().sources,
+    });
+    await railTo(user, "Settings");
+    await user.click(await screen.findByRole("button", { name: "Updates" }));
+    const notes = await screen.findByRole("region", { name: "What's new in Atlas 0.4.2" });
+    expect(within(notes).getByText("Each new version of Atlas says what changed.")).toBeVisible();
+    expect(within(notes).getByText("Plus 3 smaller fixes.")).toBeInTheDocument();
+  });
+});
+
+describe("a screen with no rail", () => {
+  const restart = /^Update Atlas to 0\.5\.0/;
+
+  it("Welcome still says a newer Atlas is ready, with Restart to update", async () => {
+    const updates = new FakeUpdates(READY);
+    const { user } = await openMainWindow({ server: null, bridge: updates.bridge });
+    expect(await screen.findByRole("heading", { name: "Welcome to Atlas" })).toBeVisible();
+    expect(screen.getByText("Atlas 0.5.0 is available")).toBeVisible();
+    const key = screen.getByRole("button", { name: restart });
+    expect(key).toHaveTextContent("Restart to update");
+    await user.click(key);
+    expect(updates.installs).toBe(1);
+    expect(screen.getByRole("button", { name: restart })).toHaveTextContent("Updating…");
+  });
+
+  it("a build that can't install itself still shows the note, and the press says why", async () => {
+    const updates = new FakeUpdates({
+      ...NO_UPDATER,
+      latest: "0.5.0",
+      available: true,
+      checks: true,
+    });
+    updates.refusal = "This build cannot start an update from here. Reinstall Atlas to update it.";
+    const { user } = await openMainWindow({ server: null, bridge: updates.bridge });
+    await user.click(await screen.findByRole("button", { name: restart }));
+    expect(
+      await screen.findByText(
+        "This build cannot start an update from here. Reinstall Atlas to update it.",
+      ),
+    ).toBeInTheDocument();
+  });
+});

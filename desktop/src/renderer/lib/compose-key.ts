@@ -1,0 +1,63 @@
+// The chosen Compose and Dictate bindings and press modes, kept current in every hint.
+import { useEffect, useState } from "react";
+import { chordCaps, keyNameFor, type KeyChoices } from "../../shared/keys";
+import { onTheWeb, onWindows } from "./platform";
+import { useKeysHealth } from "./use-keys-health";
+
+export interface ComposeKey {
+  /** One keycap a key: ["⌥", "Space"]. */
+  caps: string[];
+  /** "⌥Space". */
+  name: string;
+  /** "Hold" or "Tap", as a hint starts: "Hold ⌥ Space and say…". */
+  how: "Hold" | "Tap";
+}
+
+export function composeKeyOf(choices: KeyChoices): ComposeKey {
+  if (onTheWeb())
+    return { caps: ["Ctrl", "Shift", "Space"], name: "Ctrl+Shift+Space", how: "Hold" };
+  return {
+    caps: onWindows()
+      ? keyNameFor({ key: choices.compose, platform: "win32" }).split("+")
+      : chordCaps(choices.compose),
+    name: keyNameFor({ key: choices.compose, platform: window.atlas.platform }),
+    how: choices.composeMode === "tap" ? "Tap" : "Hold",
+  };
+}
+
+/** Dictate's key as a hint draws it ("Hold fn to dictate"); null on the web, which has none. */
+export function dictateKeyOf(choices: KeyChoices): ComposeKey | null {
+  if (onTheWeb()) return null;
+  const key = choices.dictate;
+  const name = keyNameFor({ key, platform: window.atlas.platform });
+  return {
+    caps:
+      key === "fn" || onWindows()
+        ? keyNameFor({ key, platform: onWindows() ? "win32" : window.atlas.platform }).split("+")
+        : chordCaps(key),
+    name,
+    how: choices.dictateMode === "tap" ? "Tap" : "Hold",
+  };
+}
+
+function useKeyChoices(): KeyChoices {
+  const [choices, setChoices] = useState(() => window.atlas.keys.now());
+  useEffect(() => window.atlas.keys.onChange(setChoices), []);
+  return choices;
+}
+
+/** The user's Compose key now, and again whenever they choose another. While the keys are in
+ * trouble, ⌥ Space still works as a tap (shared/key-health.ts says so in every case), so every
+ * printed invitation says Tap, never Hold (R119, D10): one change, every screen true. */
+export function useComposeKey(): ComposeKey {
+  const key = composeKeyOf(useKeyChoices());
+  return useKeysHealth().trouble && !onTheWeb() ? { ...key, how: "Tap" } : key;
+}
+
+/** The user's Dictate key now, and again whenever they choose another; null on the web. */
+export function useDictateKey(): ComposeKey | null {
+  return dictateKeyOf(useKeyChoices());
+}
+
+/** "hold ⌥Space", "tap ⌃⌥K": the key in a sentence. */
+export const composeKeyWords = (key: ComposeKey): string => `${key.how.toLowerCase()} ${key.name}`;

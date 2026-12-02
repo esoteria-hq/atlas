@@ -1,0 +1,3 @@
+# Native meeting audio is spooled before transcription
+
+Meetings use old Atlas's native stereo recorder in a dedicated helper process: system audio on channel zero and the microphone on channel one, separate from short Dictate and Compose takes. The desktop retains the audio until the engine acknowledges atomic, checksum-verified storage; the engine retains the transcript independently and resumes interrupted processing. Mac speaker identification uses the pinned Nemotron CoreML model locally, with Deepgram speaker labels when the model is unavailable; Deepgram Nova-3 supplies timed words on the server. This keeps capture working across network interruptions and avoids making model download a prerequisite for recording.

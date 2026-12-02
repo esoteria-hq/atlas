@@ -1,0 +1,85 @@
+"""Canvases as the side pane shows them (.scratch/files-and-documents/issues/16), with the values
+of their live sources and the pictures they hold (.scratch/live-pages/issues/01 and 03)."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from atlas.api.contracts.events import JsonValue
+
+type CanvasSourceKind = Literal["connector", "routine"]
+
+
+def _none(value: object) -> bool:
+    return value is None
+
+
+class CanvasSourceView(BaseModel):
+    """A live source's value as the Canvas draws it: the last read or set, else its snapshot
+    (`as_of` null); `error` says why its last read failed, its value kept."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    kind: CanvasSourceKind
+    value: JsonValue
+    as_of: float | None
+    error: str | None = Field(default=None, exclude_if=_none)
+
+
+class CanvasImageView(BaseModel):
+    """A picture the Canvas holds, shown as `asset:<name>`; `digest` changes when it is replaced."""
+
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    media_type: str
+    digest: str
+
+
+class CanvasParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # A Canvas's published file: any of its versions' card names the Canvas.
+    file_id: str = Field(min_length=1, max_length=100)
+
+
+class CanvasView(BaseModel):
+    """A Canvas's newest version that compiled: its `module`, compiled for the sealed frame (the
+    kit's `require` and React's JSX runtime), and the published file that version is."""
+
+    model_config = ConfigDict(extra="forbid")
+    canvas_id: str
+    title: str
+    version: int
+    module: str
+    file_id: str
+    updated_at: float
+    sources: list[CanvasSourceView] = Field(default_factory=list[CanvasSourceView])
+    images: list[CanvasImageView] = Field(default_factory=list[CanvasImageView])
+
+
+class CanvasImageParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    canvas_id: str = Field(min_length=1, max_length=100)
+    name: str = Field(min_length=1, max_length=64)
+
+
+class CanvasImageResult(BaseModel):
+    """The picture's bytes as base64 (at most 5 MB), or null when the Canvas holds none of that
+    name."""
+
+    model_config = ConfigDict(extra="forbid")
+    media_type: str | None
+    data: str | None
+
+
+class CanvasRefreshResult(BaseModel):
+    """Each source's value after the Canvas read its connectors (or, read under 2 s ago, as it
+    was), and when it last read them."""
+
+    model_config = ConfigDict(extra="forbid")
+    sources: list[CanvasSourceView]
+    refreshed_at: float | None
+
+
+class CanvasGetResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    canvas: CanvasView | None

@@ -1,0 +1,31 @@
+"""atlas.coding_agent_kinds: the coding agents and places a coding job keeps, which the wire takes
+as they are, and each coding agent's facts in one record."""
+
+from typing import get_args
+
+from atlas.api.contracts.coding_jobs import CodingJobPlace
+from atlas.api.contracts.mac_coding_jobs import MacCodingAgent
+from atlas.coding_agent_kinds import KINDS, PLACES, USERS, coding_agent, place, users
+
+
+def test_the_wire_takes_every_coding_agent_and_place_a_job_keeps() -> None:
+    assert get_args(MacCodingAgent.__value__) == tuple(KINDS)
+    assert get_args(CodingJobPlace.__value__) == PLACES
+
+
+def test_only_atlas_coding_agent_is_relayed_and_only_the_users_own_get_secrets() -> None:
+    assert [agent for agent, kind in KINDS.items() if kind.relayed] == ["atlas"]
+    assert tuple(agent for agent, kind in KINDS.items() if not kind.relayed) == USERS
+    assert all(KINDS[agent].secrets for agent in USERS)
+    assert not KINDS["atlas"].secrets
+
+
+def test_a_name_outside_the_lists_is_none() -> None:
+    assert coding_agent("opencode") is None
+    assert users("atlas") is None
+    assert place("windows") is None
+    assert (coding_agent("codex"), users("claude_code"), place("mac")) == (
+        "codex",
+        "claude_code",
+        "mac",
+    )

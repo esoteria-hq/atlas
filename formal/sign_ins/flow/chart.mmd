@@ -1,0 +1,51 @@
+---
+title: "Atlas at a sign-in it can't pass alone"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: you
+    lg1: atlas
+    lg2: ended
+  }
+  class lg0 orange
+  class lg1 blue
+  class lg2 tan
+  s0: Atlas works
+  s1: Secure Form waits on you
+  s2: Connect card waits on you
+  s3: Done
+  s4: Stopped
+  s5: Asks you to take over
+  s6: Typing what you entered
+  s7: You hold the Screen
+  s8: Atlas carries on
+  s9: Stopped while what you typed goes in
+  [*] --> s0
+  s0 --> s1: Atlas needs a password or code: a Secure Form
+  s0 --> s3: a saved login signs in, or none is needed: Atlas finishes
+  s0 --> s5: nothing else signs in: Atlas asks for the Screen
+  s0 --> s2: the app can be connected: a Connect card
+  s1 --> s6: you press Submit
+  s1 --> s7: you choose Do it on the screen
+  s1 --> s8: you press Dismiss or you write in the chat
+  s2 --> s8: you connect it, or press Not now or you write in the chat
+  s5 --> s8: you hand back without taking it or you write in the chat
+  s5 --> s7: you take over
+  s6 --> s1: the page refuses it, or its answer is lost
+  s6 --> s9: you press Stop
+  s6 --> s8: you write in the chat or Atlas reads the receipt
+  s7 --> s8: you write in the chat or you hand back
+  s8 --> s4: you press Stop
+  s8 --> s3: Atlas finishes
+  s9 --> s4: the page refuses it, or its answer is lost or Atlas reads the receipt
+  s8 --> s9: you press Stop
+  class s0 blue
+  class s1 orange
+  class s2 orange
+  class s3 tan
+  class s4 tan
+  class s5 orange
+  class s6 orange
+  class s7 orange
+  class s8 blue
+  class s9 tan

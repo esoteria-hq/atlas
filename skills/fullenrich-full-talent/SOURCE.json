@@ -1,0 +1,27 @@
+{
+  "name": "fullenrich-full-talent",
+  "adaptation": "Grok Bot's FullEnrich plugin skill full-talent (plugin 74895179-fullenrich), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "MIT, as the capture records for this plugin (74895179-fullenrich/licenses/0-LICENSE in plugin-skills-part2.zip). The text belongs to its owners (FullEnrich (FullEnrich/fullenrich-skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "74895179-fullenrich",
+      "skill": "full-talent",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
+      "folder": "74895179-fullenrich/skills/full-talent/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/FullEnrich/fullenrich-skills/tree/5c727120c6ca6ef89d3b17dbd6916b1bee73fdcb/skills/full-talent",
+      "captured": "2026-10-27",
+      "licence": "MIT",
+      "licence_from": "74895179-fullenrich/licenses/0-LICENSE in plugin-skills-part2.zip",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "10c530192f7ae96454f88ca50df59236057aada70d1d7ad2d0ce1aa00915a607"
+      }
+    }
+  ]
+}

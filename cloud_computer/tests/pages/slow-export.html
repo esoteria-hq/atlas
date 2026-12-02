@@ -1,0 +1,4 @@
+<!doctype html><title>Slow export</title>
+<a id="export">Export once</a><script>
+document.querySelector('#export').href='/slow-export?signal='+new URLSearchParams(location.search).get('signal')+(location.search.includes('fail')?'&fail=yes':'');
+</script>

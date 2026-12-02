@@ -1,0 +1,15 @@
+# Public research uses dedicated REST capabilities
+
+Public research uses fixed documented API hosts and dedicated source operations. Rep-funded providers use private Connections; shared ScrapeCreators products use one Connection with explicit product settings. No-key Public sources have Profile-local enable switches. REST gives Atlas explicit bounds, charge evidence and source provenance; a parallel MCP transport would add another contract without removing provider fees.
+
+For these bounded research operations, the rep's request and configured provider-unit allocation authorize dispatch, including accepted Routines with selected sources. This narrows the broad credit-spend wording in `docs/adr/2026-10-11-spending-credits-and-launching-a-campaign-still-wait-for-the-rep.md`: Apollo email lookups, Clay research and campaign sends continue to require their existing cards. Provider units and monetary estimates are recorded separately; an uncertain response retains its reservation. Rates and endpoint bounds must be dated configuration. A shared commercial account must have enforceable central admission; until that exists, new paid research is enabled only for an account assigned exclusively to one Profile.
+
+The Server never follows arbitrary content links or authenticated redirects. RSS retrieval remains on the isolated cloud computer, preserving `docs/adr/2026-10-10-web-search-through-tavily-not-openai.md`. Saving a key never hides a paid crawl: ScrapeCreators connects unverified because even its [balance endpoint](https://docs.scrapecreators.com/v1/account/credit-balance/) costs one credit (checked 2026-10-11). A successful requested read verifies that key.
+
+Operator configuration records a dated retention review against Atlas's actual chat, saved-result and routine-memory storage. New paid providers refuse dispatch for unreviewed or unsupported policies; this does not invent provider deletion processing. The review is application/account evidence, not a checkbox implying commercial permission. Reddit additionally binds its commercial access record to the actual OAuth client ID and permits only the documented confidential identity/read flow.
+
+YouTube request counters use the immutable connection project identity. Key fingerprints retain their first project binding after connection removal, preventing a reconnect from relabelling the same key to reset quota. Actual console ownership and all keys from one project still require operator verification; shared projects remain gated on central admission.
+
+After rebasing on `2026-10-11-task-execution-tracks-costs-without-dollar-caps.md`, monetary reservations are accounting estimates, without task/Profile dollar caps. Provider-unit quotas remain enforced across the family. Accepted typed research targets bind identities and filters; authenticated corrections invalidate further dispatch and retries.
+
+Amended by [A routine is four fields](2026-10-29-a-routine-is-four-fields.md): a routine selects no research sources or targets; its run may use the research tools a chat may, under the same provider gates, rates and task-family admission.

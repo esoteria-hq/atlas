@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Runs what CI's pull request run would check of the branch's change, the part that fits a push,
+# and stops the push when one fails (hk.pkl's pre-push: scripts/check changed). Switched on per
+# clone by `git config core.hooksPath .githooks`, which the sync-main skill sets. The check works
+# out the change itself, so hk is handed no files (left to itself it diffs against a local main,
+# which in a worktree can be far behind: 1.7 s of a push).
+exec "$(dirname "$0")/hk" pre-push --from-ref HEAD --to-ref HEAD "$@"

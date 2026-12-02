@@ -1,0 +1,33 @@
+{
+  "name": "trip-planning",
+  "adaptation": "Muse's trip-planning skill, copied as captured with only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owner (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "muse",
+      "product": "Muse (Meta), current skills as of the capture date",
+      "skill": "trip-planning (/opt/muse/skills/trip-planning/)",
+      "pr": "esoteria-hq/atlas-agent#144",
+      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/14c-skills-batch-C.txt",
+      "sections": [
+        "/opt/muse/skills/trip-planning/SKILL.md",
+        "/opt/muse/skills/trip-planning/references/booking-handoff.md",
+        "/opt/muse/skills/trip-planning/references/flight-itinerary-discovery.md",
+        "/opt/muse/skills/trip-planning/references/operational-itinerary.md",
+        "/opt/muse/skills/trip-planning/references/planning-kickoff.md",
+        "/opt/muse/skills/trip-planning/references/travel-fact-verification.md"
+      ],
+      "description_from": "/opt/muse/skills/trip-planning/skill.yaml",
+      "captured": "2026-10-25",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/booking-handoff.md",
+        "references/flight-itinerary-discovery.md",
+        "references/operational-itinerary.md",
+        "references/planning-kickoff.md",
+        "references/travel-fact-verification.md"
+      ]
+    }
+  ]
+}

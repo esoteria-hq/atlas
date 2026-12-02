@@ -1,0 +1,47 @@
+{
+  "name": "campaign",
+  "adaptation": "Atlas Stacked workflow; selected methodology paraphrased and adapted; no upstream execution infrastructure or unreviewed helper imported.",
+  "sources": [
+    {
+      "repo": "anthropic",
+      "path": "marketing/skills/campaign-plan/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/marketing/skills/campaign-plan/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "marketing/skills/email-sequence/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/marketing/skills/email-sequence/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "small-business/skills/grow-pipeline/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/small-business/skills/grow-pipeline/SKILL.md"
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "sequencer",
+      "share_id": "6xnxd_CHg0cXVMQCwnRrZ",
+      "creator": "Simon Lackowski",
+      "skill": "sequencer-core",
+      "category": "Sales",
+      "appearances": [
+        "sequencer"
+      ],
+      "path": ".scratch/template-skills/capture/templates/sequencer.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a185700c14aa09f1913cb683c2ba29ca4bdbbdd5d0bc421876cb38e7d0642d68"
+      },
+      "merged": true
+    }
+  ],
+  "shipped_support": "Only authored Atlas references and explicitly reviewed helper assets. Upstream supporting files are not automatically shipped."
+}

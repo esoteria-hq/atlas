@@ -1,0 +1,90 @@
+// Native package updater: bind downloads to the checked release and verify before quitting.
+import { autoUpdater as nativeUpdater } from "electron";
+import electronUpdater from "electron-updater";
+import { readReleaseNotes } from "../shared/release-notes";
+import { verifyPackageIdentity } from "./update-identity";
+import type { DesktopTarget, UpdateDriver } from "./updater";
+
+/** Call check, download, prepare, then install. Mac preparation stages and verifies natively;
+ * download/preparation reject, and native errors also reach failed. Downloads alone never stage. */
+export function nativeUpdateDriver(platform: string, failed: (error: Error) => void): UpdateDriver {
+  const updater =
+    platform === "darwin" ? new electronUpdater.MacUpdater() : new electronUpdater.NsisUpdater();
+  updater.autoDownload = false;
+  updater.autoInstallOnAppQuit = false;
+  updater.autoRunAppAfterInstall = true;
+  updater.allowDowngrade = false;
+  updater.allowPrerelease = false;
+  updater.disableWebInstaller = true;
+  updater.logger = console;
+  updater.on("error", failed);
+  let checked: DesktopTarget | null = null;
+  return {
+    check: async () => {
+      const result = await updater.checkForUpdates();
+      if (!result) throw new Error("This installed build cannot check for updates.");
+      const commit = result.updateInfo.releaseName;
+      if (typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit))
+        throw new Error("The release has no verified build identity.");
+      checked = {
+        version: result.updateInfo.version,
+        commit,
+        available: result.isUpdateAvailable,
+        notes: readReleaseNotes(result.updateInfo.releaseNotes),
+      };
+      return checked;
+    },
+    download: async (target, progress) => {
+      if (checked?.version !== target.version || checked.commit !== target.commit)
+        throw new Error("The release changed. Check again before downloading.");
+      const heard = (value: { percent: number }) => progress(Math.round(value.percent));
+      updater.on("download-progress", heard);
+      try {
+        const files = await updater.downloadUpdate();
+        if (!files[0]) throw new Error("The update payload is missing.");
+        await verifyPackageIdentity(platform, files[0], target);
+      } finally {
+        updater.off("download-progress", heard);
+      }
+    },
+    prepare: async () => {
+      if (platform !== "darwin") return;
+      await new Promise<void>((resolve, reject) => {
+        const finish = (error?: Error) => {
+          clearTimeout(timeout);
+          nativeUpdater.off("error", refused);
+          nativeUpdater.off("update-downloaded", ready);
+          if (error) reject(error);
+          else resolve();
+        };
+        const refused = (error: Error) => finish(error);
+        const ready = () => finish();
+        const timeout = setTimeout(
+          () => finish(new Error("The signed update could not be prepared. Try again.")),
+          120_000,
+        );
+        nativeUpdater.once("error", refused);
+        nativeUpdater.once("update-downloaded", ready);
+        try {
+          nativeUpdater.checkForUpdates();
+        } catch (error) {
+          finish(error instanceof Error ? error : new Error(String(error)));
+        }
+      });
+    },
+    install: (relaunch) => {
+      updater.autoRunAppAfterInstall = relaunch;
+      let error: Error | null = null;
+      const refused = (value: Error) => {
+        error = value;
+      };
+      updater.on("error", refused);
+      try {
+        updater.quitAndInstall(true, relaunch);
+      } finally {
+        updater.off("error", refused);
+      }
+      if (error) throw error;
+    },
+  };
+}

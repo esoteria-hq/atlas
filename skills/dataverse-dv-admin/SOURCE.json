@@ -1,0 +1,33 @@
+{
+  "name": "dataverse-dv-admin",
+  "adaptation": "Grok Bot's Dataverse plugin skill dv-admin (plugin 26156871-dataverse), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "MIT, as the capture records for this plugin (26156871-dataverse/licenses/0-LICENSE in plugin-skills-part1.zip). The text belongs to its owners (Microsoft Corporation (microsoft/Dataverse-skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "26156871-dataverse",
+      "skill": "dv-admin",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "26156871-dataverse/skills/dv-admin/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/microsoft/Dataverse-skills/tree/1175021761a2f135ea7505208f074ed0fae45255/.github/plugins/dataverse/skills/dv-admin",
+      "captured": "2026-10-27",
+      "licence": "MIT",
+      "licence_from": "26156871-dataverse/licenses/0-LICENSE in plugin-skills-part1.zip",
+      "files": [
+        "SKILL.md",
+        "references/orgdb-settings.md",
+        "references/recycle-bin.md",
+        "references/settings-overrides.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4b19622434a4f6c5627fe1a1a4bc2cf93af87d38a37d523506f84f230c037a0d",
+        "references/orgdb-settings.md": "39dee1ba70b9eff008f913a7c8304fa3c2ef42a1db9d18e62c8c7f1609440d57",
+        "references/recycle-bin.md": "9f843846dbf7198ffbbc2950a8317489056dbbecca438513713fe586fc4ff09a",
+        "references/settings-overrides.md": "5cc480e9fb3e338147e492bdf6c5befbb3a17016962183fcaa8a8099f9da9e72"
+      }
+    }
+  ]
+}

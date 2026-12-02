@@ -1,0 +1,229 @@
+"""A connection Atlas lost access to, or stopped observing, is one Stuck card that needs the rep;
+the event work lost access held carries on once the rep connects it again."""
+
+from contextlib import closing
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from atlas import paths
+from atlas.store import custom_mcp, db
+from atlas.store.connections import find_connection, mark_needs_reconnect
+from tests.api.google_accounts import connect_google
+from tests.api.loop_passes import Passes, notifications_of
+from tests.api.model_calls import received, wait_calls
+from tests.api.rpc import Rpc
+from tests.api.test_source_observers import gmail_tells_atlas
+from tests.fakes.clock import MovableClock
+from tests.fakes.fake_google import FakeGoogle
+from tests.fakes.fake_openai import FakeOpenAI, Hold
+from tests.fakes.google_data import Mail
+from tests.waits import until
+
+
+@pytest.fixture
+def app_options() -> dict[str, Any]:
+    return {"observe_sources": True}
+
+
+@pytest.fixture
+def passes(monkeypatch: pytest.MonkeyPatch) -> Passes:
+    """The stuck connection loop's passes."""
+    return Passes(monkeypatch, "atlas.api.stuck_connections.sync")
+
+
+def stuck(rpc: Rpc) -> list[dict[str, Any]]:
+    return [c for c in rpc.call("execution.list")["cards"] if c["origin"]["kind"] == "connection"]
+
+
+def test_lost_access_holds_the_work_on_one_stuck_card_and_connecting_again_resumes_it(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    clock: MovableClock,
+    passes: Passes,
+) -> None:
+    paths.config_file().write_text("execution:\n  active_tasks: 1\n")
+    review = Hold()
+    fake_openai.reply(review, "Account review finished quietly.")
+    account = connect_google(rpc, browser, fake_google, "rep@acme.com")
+    review.wait_reached()
+    fake_google.mailbox("rep@acme.com").add(
+        Mail(
+            "po-thread",
+            sender="Customer <buyer@customer.com>",
+            subject="Pilot PO",
+            text="The pilot PO is attached; please prepare the invoice.",
+            received=int(clock().timestamp() * 1000),
+        )
+    )
+    gmail_tells_atlas(account, clock)
+    # The PO email is held, its Wake-up queued behind the account review.
+    until(lambda: received("mail.changed"))
+    fake_google.revoke_sign_in("rep@acme.com")
+    review.release()
+
+    [card] = until(lambda: stuck(rpc))
+    assert card["title"] == "Google stopped letting Atlas in"
+    assert card["needs_you"] is True
+    assert "Connect it again" in card["stuck_reason"]
+    assert (card["stuck_fix"], card["stuck_connector"]) == ("connect", "google")
+    assert card["communication"] is None
+    assert card["task"]["wait_reason"] == "connect"
+    held = until(
+        lambda: [t for t in rpc.call("task.list")["tasks"] if t["wait_reason"] == "lost-access"]
+    )
+    assert len(held) == 1
+    assert len(fake_openai.requests) == 1
+
+    with closing(db.connect()) as database:
+        mark_needs_reconnect(
+            database, find_connection(database, account), "Google refused the sign-in again."
+        )
+    passes.wait()
+    assert [c["id"] for c in stuck(rpc)] == [card["id"]]
+    assert notifications_of(card["id"]) == 1
+
+    fake_openai.reply("Read the pilot PO quietly.")
+    connect_google(rpc, browser, fake_google, "rep@acme.com")
+    wait_calls(rpc, fake_openai, 2)
+    assert "The pilot PO is attached" in str(fake_openai.requests[-1]["input"])
+    until(lambda: not stuck(rpc))
+
+
+def test_a_lost_custom_connection_s_card_calls_it_by_the_name_the_user_gave_it(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    with closing(db.connect()) as database:
+        saved = custom_mcp.save(
+            database,
+            name="Company CRM",
+            url="https://tools.example/mcp",
+            auth="oauth",
+            tools=[],
+            now=clock().timestamp(),
+        )
+        mark_needs_reconnect(
+            database, find_connection(database, saved.id), "Sign in again from Connectors."
+        )
+
+    [card] = until(lambda: stuck(rpc))
+    assert card["title"] == "Company CRM stopped letting Atlas in"
+    assert card["stuck_need"] == "Reconnect Company CRM so Atlas can read and act there again."
+    assert card["stuck_reason"].startswith("Company CRM no longer accepts Atlas's sign-in")
+    assert "Custom MCP" not in f"{card['title']} {card['stuck_need']} {card['stuck_reason']}"
+    assert card["about"]["item"]["app"] == "Company CRM"
+    assert (card["stuck_fix"], card["stuck_connector"]) == ("connect", "custom_mcp")
+    with closing(db.connect()) as database:
+        told = database.execute(
+            "SELECT heading FROM task_notifications WHERE task_id=?", (card["id"],)
+        ).fetchall()
+    assert told == [("Company CRM stopped letting Atlas in",)]
+
+
+def test_a_source_that_stays_interrupted_is_stuck_until_it_answers_again(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    clock: MovableClock,
+    passes: Passes,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_openai.reply("Account review finished quietly.")
+    account = connect_google(rpc, browser, fake_google, "rep@acme.com")
+    wait_calls(rpc, fake_openai, 1)
+    fake_google.refuse_gmail("rep@acme.com", 500)
+    gmail_tells_atlas(account, clock)
+
+    def gmail() -> str:
+        return next(h for h in rpc.call("source.list")["connections"] if h["product"] == "Gmail")[
+            "state"
+        ]
+
+    looks = Passes(monkeypatch, "atlas.api.source_observers.receive_promises")
+
+    def checked(state: str) -> bool:
+        clock.now += timedelta(seconds=61)
+        looks.wait()
+        return gmail() == state
+
+    until(lambda: checked("interrupted"))
+    passes.wait()
+    assert stuck(rpc) == []
+
+    clock.now += timedelta(minutes=16)
+    [card] = until(lambda: stuck(rpc))
+    assert card["title"] == "Atlas stopped watching Gmail"
+    assert card["needs_you"] is True
+    assert "Try again checks it now" in card["stuck_reason"]
+    assert card["stuck_need"] == (
+        "Press Try again so Atlas checks Google now; it keeps trying by itself meanwhile."
+    )
+    assert (card["stuck_fix"], card["stuck_connector"]) == ("try_again", None)
+    assert notifications_of(card["id"]) == 1
+
+    fake_google.heal_gmail("rep@acme.com")
+    # Nothing tells this account's Atlas of new mail (no Gmail watch): read again, it is "none".
+    until(lambda: checked("none"))
+    until(lambda: not stuck(rpc))
+
+
+def test_a_stopped_connection_card_stays_off_while_its_trouble_holds(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    clock: MovableClock,
+    passes: Passes,
+) -> None:
+    fake_openai.reply("Account review finished quietly.")
+    account = connect_google(rpc, browser, fake_google, "rep@acme.com")
+    wait_calls(rpc, fake_openai, 1)
+    with closing(db.connect()) as database:
+        mark_needs_reconnect(
+            database, find_connection(database, account), "Google refused the sign-in."
+        )
+    [card] = until(lambda: stuck(rpc))
+    assert rpc.call("task.stop", {"task_id": card["id"]})["accepted"] is True
+    passes.wait()
+    assert stuck(rpc) == []
+    stopped = rpc.call("execution.get", {"task_id": card["id"]})["card"]
+    assert (stopped["stuck_reason"], stopped["needs_you"]) == (None, False)
+    assert notifications_of(card["id"]) == 1
+
+
+def test_one_connection_that_cant_be_checked_never_keeps_another_from_its_stuck_card(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas.api import stuck_connections
+
+    fake_openai.reply("Account review finished quietly.")
+    fake_openai.reply("Account review finished quietly.")
+    broken = connect_google(rpc, browser, fake_google, "rep@acme.com")
+    other = connect_google(rpc, browser, fake_google, "rep@beta.com")
+    wait_calls(rpc, fake_openai, 2)
+    ensure = stuck_connections.ensure_card
+
+    def breaks_one(agent: Any, database: Any, key: str, **card: Any) -> bool:
+        if key.endswith(broken):
+            raise RuntimeError("a bug in Atlas")
+        return ensure(agent, database, key, **card)
+
+    monkeypatch.setattr(stuck_connections, "ensure_card", breaks_one)
+    with closing(db.connect()) as database:
+        mark_needs_reconnect(
+            database, find_connection(database, broken), "Google refused the sign-in."
+        )
+        mark_needs_reconnect(
+            database, find_connection(database, other), "Google refused the sign-in."
+        )
+    [card] = until(lambda: stuck(rpc))
+    assert card["origin"]["id"] == other

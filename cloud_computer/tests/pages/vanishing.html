@@ -1,0 +1,10 @@
+<!doctype html><title>Offer</title>
+<!-- A page that replaces its document after it was read, as busy single-page sites do. -->
+<button id="offer">Claim offer</button>
+<script>
+  setTimeout(() => {
+    document.open();
+    document.write("<!doctype html><title>Offer</title><p>Offer ended</p>");
+    document.close();
+  }, 1500);
+</script>

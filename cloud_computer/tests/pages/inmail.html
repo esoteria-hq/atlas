@@ -1,0 +1,134 @@
+<!doctype html>
+<html>
+<head><script src="/page-signals.js"></script><meta charset="utf-8"><title>Message Priya Rao</title></head>
+<body>
+  <form id="message">
+    <label for="subject">Subject</label> <input id="subject" type="text">
+    <label for="body">Message</label> <textarea id="body"></textarea>
+    <button type="button" id="send">Send</button>
+  </form>
+  <p id="sent">Not sent</p>
+  <p id="moves">No pointer moves before Send</p>
+  <script>
+    const params = new URLSearchParams(location.search);
+    // How the pointer came to Send, as a site watching how it is used sees it.
+    let moves = 0;
+    addEventListener("mousemove", (event) => { if (event.isTrusted) moves += 1; });
+    document.getElementById("send").addEventListener("click", (event) => {
+      document.getElementById("moves").textContent =
+        `${moves} pointer moves before Send, trusted ${event.isTrusted}`;
+    });
+    document.getElementById("send").onclick = () => {
+      const subject = document.getElementById("subject").value;
+      const body = document.getElementById("body").value;
+      document.getElementById("sent").textContent = `Sent: ${subject} / ${body}`;
+      window.sentCount = (window.sentCount || 0) + 1;
+      localStorage.setItem("sent", `Sent: ${subject} / ${body}`);
+      // ?hangs: the page stops answering for 10 s after Send, as a site stuck mid-send.
+      if (params.has("hangs")) {
+        const until = Date.now() + 10000;
+        while (Date.now() < until) {}
+      }
+    };
+    // ?show: what the last send on this site sent, read from another tab (the parked one closes).
+    if (params.has("show")) {
+      document.getElementById("sent").textContent = localStorage.getItem("sent") || "Not sent";
+    } else {
+      localStorage.removeItem("sent");
+    }
+    // ?entersends: Enter in the message sends it, as a chat box does; ?early shows whether it did.
+    if (params.has("entersends")) {
+      document.getElementById("body").addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          localStorage.setItem("early", "Sent early");
+          document.getElementById("send").click();
+        }
+      });
+    }
+    if (params.has("early")) {
+      document.getElementById("sent").textContent = localStorage.getItem("early") || "Not early";
+    } else if (!params.has("show")) {
+      localStorage.removeItem("early");
+    }
+    // The test's HTTP signal changes the page only after Atlas finishes parking it.
+    // ?removes: the page takes the message field away.
+    if (params.has("removes")) {
+      onPageChange(() => document.getElementById("body").remove());
+    }
+    // ?hoverchanges: the page rewrites the message once the pointer reaches Send.
+    if (params.has("hoverchanges")) {
+      document.getElementById("send").addEventListener("mouseenter", () => {
+        document.getElementById("body").value = "Something else";
+      });
+    }
+    // A menu whose "Discard draft" item lies over Send.
+    const coverSend = () => {
+      const box = document.getElementById("send").getBoundingClientRect();
+      const cover = document.createElement("button");
+      cover.id = "discard";
+      cover.type = "button";
+      cover.textContent = "Discard draft";
+      Object.assign(cover.style, {
+        position: "fixed", left: `${box.left - 20}px`, top: `${box.top - 10}px`,
+        width: `${box.width + 40}px`, height: `${box.height + 20}px`, zIndex: 9999,
+      });
+      cover.onclick = () => {
+        document.getElementById("sent").textContent = "Discarded";
+        localStorage.setItem("sent", "Discarded");
+      };
+      document.body.appendChild(cover);
+    };
+    // ?hovercovers: the pointer on its way to Send opens the menu.
+    if (params.has("hovercovers")) {
+      addEventListener("mousemove", (event) => {
+        if (!event.isTrusted || event.target.id === "send" || document.getElementById("discard")) return;
+        coverSend();
+      });
+    }
+    // ?hoverdelay=N: the pointer resting on Send opens the menu N ms later, as hover-intent
+    // menus on many sites wait 100-300 ms.
+    if (params.has("hoverdelay")) {
+      let waiting = false;
+      document.getElementById("send").addEventListener("mouseenter", (event) => {
+        if (!event.isTrusted || waiting) return;
+        waiting = true;
+        setTimeout(coverSend, Number(params.get("hoverdelay")));
+      });
+    }
+    // ?readfails: reading the message fails once the page was parked, as a page whose own
+    // script broke.
+    if (params.has("readfails")) {
+      onPageChange(() => {
+        Object.defineProperty(document.getElementById("body"), "value", {
+          get() { throw new Error("The page broke"); },
+        });
+      });
+    }
+    // ?hoverhangs: the page stops answering for 12 s once the pointer starts towards Send.
+    if (params.has("hoverhangs")) {
+      addEventListener("mousemove", (event) => {
+        if (!event.isTrusted || window.hung) return;
+        window.hung = true;
+        const until = Date.now() + 12000;
+        while (Date.now() < until) {}
+      });
+    }
+    // ?changes: the page rewrites the message.
+    if (params.has("changes")) {
+      onPageChange(() => { document.getElementById("body").value = "Something else"; });
+    }
+    // ?reloads: acknowledge only from the new document, after losing what was typed.
+    if (params.has("reloads")) {
+      if (sessionStorage.getItem("reloaded")) {
+        pageChangeApplied();
+      } else {
+        onPageChange(() => {
+          sessionStorage.setItem("reloaded", "1");
+          location.reload();
+          return false;
+        });
+      }
+    }
+  </script>
+</body>
+</html>

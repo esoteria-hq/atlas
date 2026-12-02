@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Capsule lab</title>
+    <!-- The capsule lab (FIX-SPEC-PILL P0): the top document draws a backdrop and holds the
+         capsule's frame, which loads this same page at #capsule. -->
+    <style>
+      html:not(.capsule-shell),
+      html:not(.capsule-shell) body {
+        margin: 0;
+        overflow: hidden;
+      }
+      #backdrop {
+        position: fixed;
+        inset: 0;
+      }
+      .lab-text {
+        padding: 6px 40px;
+        font:
+          13px/18px Georgia,
+          serif;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      #capsule {
+        position: fixed;
+        border: 0;
+        background: transparent;
+        color-scheme: normal;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="backdrop"></div>
+    <div id="root"></div>
+    <iframe id="capsule" title="Capsule" allowtransparency="true"></iframe>
+    <script type="module" src="./capsule-lab.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head><script src="/page-signals.js"></script><meta charset="utf-8"><title>Northwind billing</title></head>
+<body>
+  <aside>
+    <h2>Order summary</h2>
+    <dl>
+      <div><dt>Subtotal</dt><dd>$1,200.00</dd></div>
+      <div><dt>Tax</dt><dd>$96.00</dd></div>
+      <div><dt><span>Total due today</span></dt><dd id="total">$1,296.00</dd></div>
+    </dl>
+  </aside>
+  <form id="pay">
+    <label for="note">Note</label> <input id="note" type="text">
+    <button type="button" id="send">Pay $1,200</button>
+  </form>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const send = document.getElementById("send");
+    // ?raises: the page raises its Pay button's amount.
+    if (params.has("raises")) onPageChange(() => { send.textContent = "Pay $1,500"; });
+    // ?retotals: the page's total line names another amount.
+    if (params.has("retotals")) {
+      onPageChange(() => { document.getElementById("total").textContent = "$1,620.00"; });
+    }
+    // ?respaces: the page lays the button's words out again, saying the same.
+    if (params.has("respaces")) onPageChange(() => { send.innerHTML = "\n  Pay\n  $1,200\n"; });
+  </script>
+</body>
+</html>

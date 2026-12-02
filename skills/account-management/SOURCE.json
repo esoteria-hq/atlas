@@ -1,0 +1,145 @@
+{
+  "name": "account-management",
+  "adaptation": "Atlas Stacked workflow; selected methodology paraphrased and adapted; no upstream execution infrastructure or unreviewed helper imported.",
+  "sources": [
+    {
+      "repo": "anthropic",
+      "path": "sales/skills/account-plan/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/account-plan/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "sales/skills/customer-health/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/customer-health/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "sales/skills/renewal-radar/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/renewal-radar/SKILL.md"
+    },
+    {
+      "repo": "anthropic",
+      "path": "sales/skills/expansion-whitespace/SKILL.md",
+      "revision": "02ffa99ff00ce4d3046ccebabb8357cb39f3ab06",
+      "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/expansion-whitespace/SKILL.md"
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "account-book",
+      "share_id": "O3iqVd_ZrdRtrDJpxcKss",
+      "creator": "Anoop Baliga",
+      "skill": "Account plan",
+      "category": "Sales",
+      "appearances": [
+        "account-book"
+      ],
+      "path": ".scratch/template-skills/capture/templates/account-book.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/account-plan.md"
+      ],
+      "sha256": {
+        "SKILL.md": "cd051cd11f3abd61b98adbca76687b9940242db6f96b663f8c65996a0792fc66",
+        "references/account-plan.md": "cd051cd11f3abd61b98adbca76687b9940242db6f96b663f8c65996a0792fc66"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "account-book",
+      "share_id": "O3iqVd_ZrdRtrDJpxcKss",
+      "creator": "Anoop Baliga",
+      "skill": "Account usage and health",
+      "category": "Sales",
+      "appearances": [
+        "account-book"
+      ],
+      "path": ".scratch/template-skills/capture/templates/account-book.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/account-health.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8ab2ceb992730bfe98c7a003d0e998e9107a45dcc762f6f014f2fbff5b4203ed",
+        "references/account-health.md": "8ab2ceb992730bfe98c7a003d0e998e9107a45dcc762f6f014f2fbff5b4203ed"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "sell-bot",
+      "share_id": "znrhzY4AYMg4v3QTfU0IJ",
+      "creator": "Shub Gaur",
+      "skill": "accounts",
+      "category": "Sales",
+      "appearances": [
+        "sell-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/sell-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "references/account-health.md"
+      ],
+      "sha256": {
+        "references/account-health.md": "a03b13cce65890de51aceaa8ead742a9d71165f6ea8f8d4e28c0309f5060d2b2"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "sell-bot",
+      "share_id": "znrhzY4AYMg4v3QTfU0IJ",
+      "creator": "Shub Gaur",
+      "skill": "follow-through",
+      "category": "Sales",
+      "appearances": [
+        "sell-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/sell-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "references/account-health.md"
+      ],
+      "sha256": {
+        "references/account-health.md": "f89a5bec43e1040d05eb79697d7272783a043d3dd88d395b738d2ec730a90dc2"
+      },
+      "merged": true
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "sell-bot",
+      "share_id": "znrhzY4AYMg4v3QTfU0IJ",
+      "creator": "Shub Gaur",
+      "skill": "account-watch",
+      "category": "Sales",
+      "appearances": [
+        "sell-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/sell-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "references/account-health.md"
+      ],
+      "sha256": {
+        "references/account-health.md": "4cc59310de3603414c53f30a764f03f988c6cfd8095afa6bb5359b47ee228705"
+      },
+      "merged": true
+    }
+  ],
+  "shipped_support": "Only authored Atlas references and explicitly reviewed helper assets. Upstream supporting files are not automatically shipped."
+}

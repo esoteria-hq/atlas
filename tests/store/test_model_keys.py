@@ -1,0 +1,227 @@
+"""The user's own model key (`store.model_keys`): sealed with the Vault's key, opened only for the
+model's client, masked once known, refused and replaced; and whose key calls go out on, by the
+Plan the gateway named."""
+
+import base64
+import sqlite3
+from collections.abc import Iterator
+from contextlib import closing
+
+import pytest
+from pydantic import SecretStr
+
+from atlas.store import model_keys
+from atlas.store.db import connect
+from atlas.store.model_keys import KeyRefused, OwnKey
+from atlas.text_security import redact
+
+KEY = base64.urlsafe_b64encode(bytes(range(32))).decode()
+NOW = 1_800_000_000.0
+CLAUDE = SecretStr("sk-ant-api03-reallylongkeyvalue")
+
+
+@pytest.fixture(autouse=True)
+def vault_key(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", KEY)
+    yield
+
+
+@pytest.fixture
+def database() -> Iterator[sqlite3.Connection]:
+    with closing(connect()) as connection:
+        yield connection
+
+
+def test_a_saved_key_is_sealed_and_opens_only_for_the_models_client(
+    database: sqlite3.Connection,
+) -> None:
+    model_keys.save(database, "anthropic", "claude-sonnet-5-5", CLAUDE, now=NOW)
+
+    assert model_keys.saved(database) == OwnKey("anthropic", "claude-sonnet-5-5", NOW)
+    opened = model_keys.opened(database)
+    assert opened is not None and opened.key.get_secret_value() == CLAUDE.get_secret_value()
+    stored = database.execute("SELECT sealed FROM own_model_key").fetchone()[0]
+    assert CLAUDE.get_secret_value().encode() not in bytes(stored)
+    assert CLAUDE.get_secret_value() not in redact(f"the key is {CLAUDE.get_secret_value()}")
+
+
+def test_a_key_for_a_provider_atlas_doesnt_take_or_that_isnt_a_key_is_refused(
+    database: sqlite3.Connection,
+) -> None:
+    with pytest.raises(KeyRefused, match="doesn't take a key for deepseek"):
+        model_keys.save(database, "deepseek", "deepseek-flash", CLAUDE, now=NOW)
+    with pytest.raises(KeyRefused, match="doesn't look like a key from OpenAI"):
+        model_keys.save(database, "openai", "gpt-6-luna", SecretStr("short"), now=NOW)
+
+    assert model_keys.saved(database) is None
+
+
+def test_a_refused_key_stays_refused_until_a_new_one_is_saved(
+    database: sqlite3.Connection,
+) -> None:
+    model_keys.save(database, "openrouter", "anthropic/claude-sonnet-5.5", CLAUDE, now=NOW)
+    model_keys.refused(database, "No auth credentials found", now=NOW + 5, saved_at=NOW)
+
+    refused = model_keys.saved(database)
+    assert refused is not None and refused.refused_said == "No auth credentials found"
+    model_keys.save(database, "openrouter", "anthropic/claude-sonnet-5.5", CLAUDE, now=NOW + 9)
+    model_keys.refused(database, "an answer for the old key", now=NOW + 10, saved_at=NOW)
+
+    assert model_keys.saved(database) == OwnKey(
+        "openrouter", "anthropic/claude-sonnet-5.5", NOW + 9
+    )
+
+
+def test_removing_the_key_forgets_it(database: sqlite3.Connection) -> None:
+    model_keys.save(database, "openai", "gpt-6-luna", CLAUDE, now=NOW)
+
+    assert model_keys.remove(database) is True
+    assert model_keys.saved(database) is None and model_keys.opened(database) is None
+    assert model_keys.remove(database) is False
+
+
+def test_the_plan_the_gateway_named_is_kept(database: sqlite3.Connection) -> None:
+    assert model_keys.plan(database) is None
+    model_keys.remember_plan(database, "own-key")
+    model_keys.remember_plan(database, "atlas-key")
+
+    assert model_keys.plan(database) == "atlas-key"
+
+
+WORKING = OwnKey("anthropic", "claude-sonnet-5-5", NOW)
+REFUSED = OwnKey("anthropic", "claude-sonnet-5-5", NOW, refused_at=NOW, refused_said="invalid")
+
+
+@pytest.mark.parametrize(
+    ("plan", "own", "atlas_key", "expected"),
+    [
+        (None, None, True, "atlas-key"),
+        (None, None, False, "needs-key"),
+        (None, REFUSED, False, "key-refused"),
+        (None, WORKING, False, "own-key"),
+        ("atlas-key", None, True, "atlas-key"),
+        ("atlas-key", None, False, "atlas-key"),
+        ("atlas-key", WORKING, True, "own-key"),
+        ("atlas-key", REFUSED, True, "atlas-key"),
+        ("own-key", None, True, "needs-key"),
+        ("own-key", WORKING, True, "own-key"),
+        ("own-key", REFUSED, True, "key-refused"),
+    ],
+)
+def test_calls_go_out_on_the_users_key_while_it_works_and_never_atlass_where_it_cant_stand_in(
+    plan: model_keys.PlanKey | None,
+    own: OwnKey | None,
+    atlas_key: bool,
+    expected: model_keys.ModelUse,
+) -> None:
+    assert model_keys.use(plan, own, atlas_key=atlas_key) == expected
+
+
+SETUP_TOKEN = SecretStr("sk-ant-oat01-the-users-own-setup-token")
+
+
+def test_the_claude_subscription_is_chosen_with_its_sign_in_token_sealed(
+    database: sqlite3.Connection,
+) -> None:
+    assert model_keys.subscription(database) is None
+
+    model_keys.choose_subscription(database, "claude", SETUP_TOKEN, now=NOW)
+
+    assert model_keys.subscription(database) == model_keys.Subscription("claude", NOW, token=True)
+    token = model_keys.subscription_token(database)
+    assert token is not None and token.get_secret_value() == SETUP_TOKEN.get_secret_value()
+    stored = database.execute("SELECT token FROM model_subscription").fetchone()[0]
+    assert SETUP_TOKEN.get_secret_value().encode() not in bytes(stored)
+    assert SETUP_TOKEN.get_secret_value() not in redact(f"it is {SETUP_TOKEN.get_secret_value()}")
+
+
+def test_choosing_it_again_without_a_token_keeps_the_one_saved_and_leaving_forgets_both(
+    database: sqlite3.Connection,
+) -> None:
+    model_keys.choose_subscription(database, "claude", SETUP_TOKEN, now=NOW)
+    model_keys.choose_subscription(database, "claude", None, now=NOW + 5)
+
+    assert model_keys.subscription(database) == model_keys.Subscription(
+        "claude", NOW + 5, token=True
+    )
+    assert model_keys.leave_subscription(database) is True
+    assert model_keys.subscription(database) is None
+    assert model_keys.subscription_token(database) is None
+    assert model_keys.leave_subscription(database) is False
+
+
+def test_on_claude_codes_own_sign_in_no_token_is_kept(database: sqlite3.Connection) -> None:
+    model_keys.choose_subscription(database, "claude", None, now=NOW)
+
+    assert model_keys.subscription(database) == model_keys.Subscription("claude", NOW, token=False)
+    assert model_keys.subscription_token(database) is None
+
+
+def test_saving_a_key_switches_the_chats_back_from_the_subscription_to_it(
+    database: sqlite3.Connection,
+) -> None:
+    model_keys.choose_subscription(database, "claude", SETUP_TOKEN, now=NOW)
+
+    model_keys.save(database, "anthropic", "claude-sonnet-5-5", CLAUDE, now=NOW + 5)
+
+    assert model_keys.subscription(database) is None
+    assert model_keys.subscription_token(database) is None
+
+
+@pytest.mark.parametrize(
+    "token",
+    ["short", "sk-ant-oat01 with spaces in it", "x" * 5000],
+    ids=["short", "with-spaces", "too-long"],
+)
+def test_a_token_that_isnt_one_from_setup_token_is_refused(
+    database: sqlite3.Connection, token: str
+) -> None:
+    with pytest.raises(KeyRefused, match="doesn't look like a token from `claude setup-token`"):
+        model_keys.choose_subscription(database, "claude", SecretStr(token), now=NOW)
+
+    assert model_keys.subscription(database) is None
+
+
+def test_a_token_pasted_with_spaces_around_it_is_kept_without_them(
+    database: sqlite3.Connection,
+) -> None:
+    model_keys.choose_subscription(
+        database, "claude", SecretStr(f"  {SETUP_TOKEN.get_secret_value()}\n"), now=NOW
+    )
+
+    token = model_keys.subscription_token(database)
+    assert token is not None and token.get_secret_value() == SETUP_TOKEN.get_secret_value()
+
+
+def test_choosing_chatgpt_leaves_claude_and_forgets_its_token(
+    database: sqlite3.Connection,
+) -> None:
+    model_keys.choose_subscription(database, "claude", SETUP_TOKEN, now=NOW)
+
+    model_keys.choose_subscription(database, "chatgpt", now=NOW + 5)
+
+    assert model_keys.subscription(database) == model_keys.Subscription(
+        "chatgpt", NOW + 5, token=False
+    )
+    assert model_keys.subscription_token(database) is None
+    model_keys.choose_subscription(database, "claude", now=NOW + 9)
+    assert model_keys.subscription(database) == model_keys.Subscription(
+        "claude", NOW + 9, token=False
+    ), "back on Claude, the token pasted before ChatGPT is gone"
+
+
+def test_chatgpt_takes_no_sign_in_token(database: sqlite3.Connection) -> None:
+    with pytest.raises(KeyRefused, match="Only a Claude subscription takes a sign-in token"):
+        model_keys.choose_subscription(database, "chatgpt", SETUP_TOKEN, now=NOW)
+
+    assert model_keys.subscription(database) is None
+
+
+def test_saving_a_key_switches_the_chats_back_from_chatgpt_too(
+    database: sqlite3.Connection,
+) -> None:
+    model_keys.choose_subscription(database, "chatgpt", now=NOW)
+
+    model_keys.save(database, "anthropic", "claude-sonnet-5-5", CLAUDE, now=NOW + 5)
+
+    assert model_keys.subscription(database) is None

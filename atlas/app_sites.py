@@ -1,0 +1,128 @@
+"""Which app a web page belongs to: the hosts where the user signs in to each app Atlas can connect,
+by its provider id (`atlas.store.connections.PROVIDER_NAMES`). Atlas reads an app through its
+connection, never by signing in to its site in the browser (`atlas.tools.connect_first`), so a
+sign-in wall on one of these hosts means the user's fix is Connect. Only the apps' own signed-in
+hosts are here, never a host that serves the public too (google.com, x.com, youtube.com). A page's
+host is read as a browser reads it (`as_browsed`), so no address names one app to Atlas and opens
+another's page. Data only; it imports nothing of Atlas."""
+
+import re
+from urllib.parse import SplitResult, unquote, urlsplit
+
+# Each app's hosts; a host matches itself and every subdomain of it.
+APP_SITES: dict[str, tuple[str, ...]] = {
+    "airtable": ("airtable.com",),
+    "apollo": ("app.apollo.io",),
+    "asana": ("app.asana.com",),
+    "atlassian": ("atlassian.net",),
+    "attio": ("app.attio.com",),
+    "brex": ("dashboard.brex.com",),
+    "canva": ("canva.com",),
+    "clickup": ("app.clickup.com",),
+    "close": ("app.close.com",),
+    "copper": ("app.copper.com",),
+    "dropbox": ("dropbox.com",),
+    "expensify": ("expensify.com",),
+    "figma": ("figma.com",),
+    "fireflies": ("app.fireflies.ai",),
+    "folk": ("app.folk.app",),
+    "github": ("github.com",),
+    "google": (
+        "mail.google.com",
+        "calendar.google.com",
+        "drive.google.com",
+        "docs.google.com",
+        "meet.google.com",
+    ),
+    # HubSpot's app at each of its data-hosting locations: na1 (app.hubspot.com), eu1, na2, na3
+    # and ap1.
+    "hubspot": (
+        "app.hubspot.com",
+        "app-eu1.hubspot.com",
+        "app-na2.hubspot.com",
+        "app-na3.hubspot.com",
+        "app-ap1.hubspot.com",
+    ),
+    "instantly": ("app.instantly.ai",),
+    "intercom": ("app.intercom.com",),
+    "linear": ("linear.app",),
+    "link": ("login.link.com",),
+    "mercury": ("app.mercury.com",),
+    "microsoft": (
+        "outlook.office.com",
+        "outlook.office365.com",
+        "outlook.cloud.microsoft",
+        "outlook.live.com",
+        "teams.microsoft.com",
+        "onedrive.live.com",
+        "sharepoint.com",
+    ),
+    "miro": ("miro.com",),
+    "monday": ("monday.com",),
+    "navan": ("app.navan.com", "login.navan.com"),
+    "notion": ("notion.so",),
+    "nutshell": ("app.nutshell.com",),
+    "pipedrive": ("pipedrive.com",),
+    "quickbooks": ("app.qbo.intuit.com", "qbo.intuit.com"),
+    "ramp": ("app.ramp.com",),
+    "salesforce": ("salesforce.com", "force.com"),
+    "slack": ("slack.com",),
+    "smartlead": ("app.smartlead.ai",),
+    "stripe": ("dashboard.stripe.com",),
+    "todoist": ("app.todoist.com",),
+    "xero": ("go.xero.com", "login.xero.com"),
+    "zoho_books": ("books.zoho.com",),
+    "zoho_crm": ("crm.zoho.com",),
+    "zoho_desk": ("desk.zoho.com",),
+}
+
+
+# The schemes whose addresses a browser (the WHATWG URL standard) reads with a host, `\` as `/`
+# and any slashes after the colon skipped.
+_WEB_SCHEMES = ("http", "https", "ws", "wss", "ftp")
+_SCHEME = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*):")
+# The ASCII a browser drops anywhere in an address (tab and line breaks), and what it trims from
+# its ends (control characters and space).
+_DROPPED = str.maketrans("", "", "\t\n\r")
+_TRIMMED = "".join(chr(code) for code in range(0x21))
+# A host name as Atlas matches one: letters, digits, dots and hyphens, once a browser decoded it.
+_HOST = re.compile(r"[a-z0-9.-]+")
+
+
+def as_browsed(url: str) -> SplitResult | None:
+    """`url` split as a browser reads it: a web address's `\\` read as `/`, so
+    `https://evil.io\\@app.hubspot.com/` is evil.io's page, as a browser opens it, not HubSpot's,
+    as `urlsplit` alone reads it; an address with no scheme (`linear.app/acme`) read as a web
+    one. None for an address of another scheme with no host (`mailto:`, `javascript:`), or one
+    that can't be split."""
+    url = url.translate(_DROPPED).strip(_TRIMMED)
+    scheme = _SCHEME.match(url)
+    # "app.hubspot.com:443/x" names a port, not a scheme.
+    if scheme and url[scheme.end() :][:1].isdigit():
+        scheme = None
+    try:
+        if scheme is None or scheme.group(1).lower() in _WEB_SCHEMES:
+            after = url[scheme.end() :] if scheme else url
+            return urlsplit("//" + after.replace("\\", "/").lstrip("/"))
+        return urlsplit(url) if url[scheme.end() :].startswith("//") else None
+    except ValueError:  # a bracketed host that isn't one ("http://[acme")
+        return None
+
+
+def host_of(url: str | None) -> str | None:
+    """The host of the page at `url`, as a browser reads it (`as_browsed`): lowercase, escapes
+    decoded, with no final dot; None when there is none or a browser would refuse it."""
+    split = as_browsed(url) if url else None
+    host = unquote(split.hostname or "").lower().removesuffix(".") if split else ""
+    return host if _HOST.fullmatch(host) else None
+
+
+def app_of(url: str | None) -> str | None:
+    """The provider id of the app whose site `url` is on; None for any other page or none."""
+    host = host_of(url)
+    if host is None:
+        return None
+    for app, hosts in APP_SITES.items():
+        if any(host == site or host.endswith(f".{site}") for site in hosts):
+            return app
+    return None

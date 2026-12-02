@@ -1,0 +1,12 @@
+<!doctype html><title>Record confirmations</title>
+<button onclick="if(confirm('Save this requested record?')) document.querySelector('#state').textContent='Saved exactly once';">Save record</button>
+<button onclick="if(confirm('Discard other unsaved work?')) document.querySelector('#state').textContent='Other work discarded';">Unexpected discard</button>
+<button onclick="alert('Validation failed: choose a region'); document.querySelector('#state').textContent='Record unchanged';">Show validation</button>
+<button onclick="document.querySelector('#state').textContent=prompt('Enter another value', 'private default')===null?'Prompt cancelled':'Prompt submitted';">Unsupported prompt</button>
+<p id="state">Record unchanged</p>
+<button onclick="window.onbeforeunload=event=>{event.preventDefault();event.returnValue='';}; document.querySelector('#state').textContent='Unsaved record preserved';">Edit unsaved record</button>
+<button onclick="const field=document.createElement('input'); field.type='password'; field.value='dialog-private-value-729'; document.body.append(field); confirm('Private value: '+field.value);">Reveal private value</button>
+<button onclick="if(confirm('Save this requested record?')) { document.querySelector('#state').textContent='Save followed by useful alert'; alert('Record saved with validation note'); }">Save with alert</button>
+
+<button onclick="confirm({toString(){const field=document.createElement('input');field.type='password';field.value='dialog-coercion-private-729';document.body.append(field);return 'Private: '+field.value;}})">Coerce private confirmation</button>
+<button onclick="prompt('dialog-default-private-729', {toString(){const field=document.createElement('input');field.id='coerced-secret';field.type='password';field.value='dialog-default-private-729';document.body.append(field);return '';}});document.querySelector('#coerced-secret').remove();">Coerce prompt default</button>

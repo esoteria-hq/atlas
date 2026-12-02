@@ -1,0 +1,12 @@
+# Xfce Terminal's public defaults; each task retains its own local overrides.
+[Configuration]
+FontName=DejaVu Sans Mono 16
+FontUseSystem=FALSE
+ColorForeground=#e7edf5
+ColorBackground=#17212c
+ColorCursor=#e7edf5
+BackgroundMode=TERMINAL_BACKGROUND_SOLID
+MiscMenubarDefault=TRUE
+MiscToolbarDefault=FALSE
+MiscBordersDefault=TRUE
+MiscDefaultGeometry=110x30

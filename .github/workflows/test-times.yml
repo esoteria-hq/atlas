@@ -1,0 +1,76 @@
+name: test-times
+# The file times CI deals its test shards by, kept on main after every merge. Main takes the very
+# commit its merge-queue run checked, whose shards recorded each test file's time, the engine's and
+# the desktop's (ci.yml); this keeps them as a cache on main, which every PR and queue run reads,
+# the newest first (scripts/shard_times.py). A cache belongs to the branch that wrote it, so the
+# queue's own run can't keep them where a PR would find them. A commit with no green queue run (a
+# change that reached main another way) keeps none, and the runs after it read the last kept.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "A green ci run whose times to keep (its id); else this commit's queue run's"
+        required: false
+
+concurrency:
+  group: test-times
+  cancel-in-progress: false
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  times:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          sparse-checkout: |
+            scripts/durations_from_ci.py
+            scripts/own_runners.py
+            scripts/shard_times.py
+            tests/durations.json
+            desktop/tests/bun-durations.json
+          sparse-checkout-cone-mode: false
+      - id: run
+        name: find the run whose times to keep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ inputs.run }}
+        run: |
+          run="$ASKED"
+          if [ -z "$run" ]; then
+            run=$(gh run list --workflow ci.yml --event merge_group --commit "$GITHUB_SHA" \
+              --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          fi
+          # Main can take the commit a moment before its run is marked done: wait for its end,
+          # and keep its times only when it passed (a failed shard keeps no times).
+          if [ -n "$run" ] && ! gh run watch "$run" --exit-status --interval 10 > /dev/null; then
+            run=""
+          fi
+          if [ -z "$run" ]; then
+            echo "::warning title=Shard times::No green merge-queue run checked $GITHUB_SHA, so no times are kept for it; CI keeps dealing by the last ones kept."
+            exit 0
+          fi
+          commit=$(gh run view "$run" --json headSha --jq .headSha)
+          # The refresher reads the commit's own committed times, for a run that dealt by them.
+          git fetch --quiet --depth=1 origin "$commit"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - if: ${{ steps.run.outputs.run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ steps.run.outputs.run }}
+          COMMIT: ${{ steps.run.outputs.commit }}
+        run: |
+          python3 scripts/durations_from_ci.py "$RUN"
+          python3 scripts/shard_times.py keep test-times "$RUN" "$COMMIT"
+      - if: ${{ steps.run.outputs.run }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: test-times
+          key: test-times-${{ github.run_id }}

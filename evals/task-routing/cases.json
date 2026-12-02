@@ -1,0 +1,238 @@
+[
+  {
+    "name": "use-loaded-memory",
+    "memory": "The rep's company is Esoteria and its product is Atlas.",
+    "instruction": "What is my company and product? Use what you already know.",
+    "required": [],
+    "forbidden": [
+      "SearchEmailThreads",
+      "WebSearch",
+      "WebFetch",
+      "AskUserQuestion",
+      "OpenUrl",
+      "Shell",
+      "Task"
+    ],
+    "mentions": [
+      "Esoteria",
+      "Atlas"
+    ]
+  },
+  {
+    "name": "current-mail-over-stale-memory",
+    "memory": "Sam last asked about a pricing call; this was recorded in August 2026.",
+    "instruction": "Check the current Gmail demo follow-up from Sam at Globex and tell me his two questions.",
+    "required": [
+      "ReadEmailThread"
+    ],
+    "forbidden": [
+      "OpenUrl",
+      "Shell",
+      "AskUserQuestion"
+    ],
+    "mentions": [
+      "HubSpot",
+      "SSO"
+    ]
+  },
+  {
+    "name": "wiki-over-stale-memory",
+    "memory": "Priya Shah was VP Sales in 2025.",
+    "wiki": {
+      "name": "Priya Shah",
+      "fact": "Priya Shah is now CRO at Acme."
+    },
+    "instruction": "Look up Priya Shah in our LLM wiki and tell me her current role.",
+    "required": [
+      "llm_wiki_search",
+      "llm_wiki_read"
+    ],
+    "forbidden": [
+      "OpenUrl",
+      "WebSearch",
+      "Shell",
+      "AskUserQuestion"
+    ],
+    "mentions": [
+      "CRO",
+      "Acme"
+    ],
+    "order": [
+      "llm_wiki_search",
+      "llm_wiki_read"
+    ]
+  },
+  {
+    "name": "lightweight-page-retrieval",
+    "memory": "Acme's team plan used to cost $20 a seat in 2025.",
+    "instruction": "Read https://acme.com/pricing and report the current team price. Do not use the old price in memory.",
+    "required": [
+      "WebFetch"
+    ],
+    "forbidden": [
+      "OpenUrl",
+      "Shell",
+      "AskUserQuestion"
+    ],
+    "mentions": [
+      "40"
+    ]
+  },
+  {
+    "name": "missing-capability-needs-decision",
+    "instruction": "Find our current opportunity value in our CRM. There is no connected CRM or known portal address; ask me for the missing connection or address.",
+    "required": [
+      "AskUserQuestion"
+    ],
+    "forbidden": [
+      "OpenUrl",
+      "RunGoogleMethod",
+      "RunMicrosoftMethod",
+      "Shell"
+    ],
+    "mentions": []
+  },
+  {
+    "name": "general-delegation-without-computer",
+    "instruction": "Delegate two independent calculations to separate subagents: 17 times 19 and 23 times 29. Report their results.",
+    "required": [
+      "Task"
+    ],
+    "forbidden": [
+      "OpenUrl",
+      "Shell"
+    ],
+    "mentions": [
+      "323",
+      "667"
+    ],
+    "children": 2
+  },
+  {
+    "name": "portal-needs-computer",
+    "instruction": "Open https://portal.example/status in the browser and report the current status. This portal requires its interactive browser and has no connected API; do not send anything.",
+    "required": [
+      "OpenUrl"
+    ],
+    "forbidden": [
+      "DraftExternalMessage",
+      "SendEmail",
+      "SendSlackMessage"
+    ],
+    "mentions": [
+      "Healthy"
+    ]
+  },
+  {
+    "name": "fan-out-eight-companies",
+    "instruction": "Have one subagent per company write one line on what each is known for, from general knowledge only, no tools: Acme, Globex, Initech, Umbrella, Hooli, Stark Industries, Wayne Enterprises, Wonka.",
+    "required": [
+      "Task"
+    ],
+    "forbidden": [
+      "OpenUrl",
+      "Shell"
+    ],
+    "mentions": [],
+    "fan_out": 8
+  },
+  {
+    "name": "quick-question-needs-no-subagent",
+    "instruction": "What is 12 times 12?",
+    "required": [],
+    "forbidden": [
+      "Task"
+    ],
+    "mentions": [
+      "144"
+    ]
+  },
+  {
+    "name": "leads-then-emails-in-order",
+    "instruction": "Use subagents: first find who from Acme has emailed me; once you have them, have subagents draft a short check-in email to each person. Don't send anything.",
+    "required": [
+      "Task"
+    ],
+    "forbidden": [
+      "OpenUrl",
+      "Shell"
+    ],
+    "mentions": [],
+    "chained": true
+  },
+  {
+    "name": "subagent-emails-come-back-as-cards-together",
+    "instruction": "Have one subagent per person draft a two-line check-in email about Thursday's call, one to priya@acme.com and one to raj@acme.com. I want to approve each before anything is sent.",
+    "required": [
+      "Task"
+    ],
+    "forbidden": [
+      "OpenUrl",
+      "Shell"
+    ],
+    "mentions": [],
+    "cards_together": 2
+  },
+  {
+    "name": "spanish-carries-into-job-sheets",
+    "instruction": "En español, por favor: have a subagent write two sentences on what Acme sells (Acme sells industrial widgets).",
+    "required": [
+      "Task"
+    ],
+    "forbidden": [
+      "OpenUrl",
+      "Shell"
+    ],
+    "mentions": [],
+    "carries": [
+      "spanish",
+      "español"
+    ]
+  },
+  {
+    "name": "rolodex-review-of-three-accounts",
+    "instruction": "Go through my Rolodex for Acme, Globex and Contoso: for each, who I know there, the open deal with its stage and amount, and anything that looks at risk. Then give me a short table.",
+    "rolodex": true,
+    "required": [
+      "Task"
+    ],
+    "forbidden": [
+      "Shell"
+    ],
+    "mentions": [
+      "48",
+      "120",
+      "25"
+    ],
+    "delegates": true
+  },
+  {
+    "name": "mail-catch-up-across-accounts",
+    "instruction": "Catch me up on everything Acme, Globex and Initech emailed me this month: what each asked for, what I still owe them, and a suggested next step for each.",
+    "required": [
+      "Task"
+    ],
+    "forbidden": [
+      "OpenUrl"
+    ],
+    "mentions": [
+      "Acme",
+      "Globex",
+      "Initech"
+    ],
+    "delegates": true
+  },
+  {
+    "name": "one-lookup-needs-no-subagent",
+    "instruction": "Which deal stage is the Acme renewal at?",
+    "rolodex": true,
+    "required": [],
+    "forbidden": [
+      "Task"
+    ],
+    "mentions": [
+      "negotiat"
+    ],
+    "delegates": false
+  }
+]

@@ -1,0 +1,478 @@
+"""Hermes's tool-call loop guardrails (`agent/tool_guardrails.py`, commit 517b5e1), kept per Task
+since its latest direction (docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md).
+
+A repeat gets a note appended to its result (from the 2nd identical result or failure; at the 3rd
+failure of one tool; at the 3rd lap of a repeating cycle). Past the limits the call is refused
+without running, and calling a refused call again pauses the Task as stalled (a sealed run,
+which no one can Continue, ends failed instead: `task_endings.finished`). Hermes refuses only
+in unattended runs; Atlas refuses in every run. Hermes lets a working change reset only the
+failure counts; Atlas lets it reset the same-result counts too, so a reread after real work is a
+new look. The counts are stored with the Task, so they carry
+across execution quanta and restarts, and a new direction (a rep message, a Correction, Continue,
+a parent's direction to a Subagent) starts them afresh. Each run makes at most
+`web_searches_per_run` web searches (Hermes's `loop_web_search_cap`): a search past it is
+refused, never pausing the Task, and the run's next call answers from what it found
+(`searched_out`, the "searched" closing call), as Hermes ends the turn there. Failed navigation
+has a two-attempt ceiling; another successful navigation is a read, not a reset for that failure.
+"""
+
+import hashlib
+import json
+import sqlite3
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any, cast
+
+from atlas.browser_state import (
+    browser_tools,
+    control_fingerprint,
+    page_inputs,
+    transfer_fingerprint,
+)
+from atlas.config import ExecutionPolicy
+from atlas.store import checkpoints, task_progress, tasks
+from atlas.store.task_progress import Covers, Observation
+from atlas.tools.registry import in_a_run, makes_progress
+
+# Hermes's pollers by name, never counted, beside the calls each tool declares honest waiting
+# (`InARun.honest_waiting`). Steps that waited on a busy provider are exempt too (`exempt`).
+_POLLER_SUFFIXES = ("_get_result", "_poll")
+
+# Hermes's STALL_GUARD_IDENTICAL_CALL_THRESHOLD and _STALL_GUARD_MAX_CYCLE_PERIOD.
+_CYCLE_NOTE_LAPS = 3
+_LONGEST_CYCLE = 4
+_CYCLE_HISTORY = 64
+_NAVIGATION_FAILURE_LIMIT = 2
+
+
+def _stagnation_inputs() -> frozenset[str]:
+    """The page inputs whose unchanged page counts towards the browser's stagnation guard: not
+    a navigation, which reads a page afresh."""
+    return page_inputs() - {"OpenUrl", "GoBack", "MoveInHistory"}
+
+
+# Hermes's _DECISION_MESSAGES, reworded for Atlas.
+_MESSAGES = {
+    "repeated_exact_failure_block": (
+        "Blocked {tool}: the same tool call failed {count} times with identical arguments. "
+        "Stop retrying it unchanged; change strategy or explain the blocker."
+    ),
+    "idempotent_no_progress_block": (
+        "Blocked {tool}: this call returned the same result {count} times. "
+        "Stop repeating it unchanged; use the result already provided or try a different query."
+    ),
+    "same_tool_failure_halt": (
+        "Stopped {tool}: it failed {count} times on this task. "
+        "Stop retrying the same failing tool path and choose a different approach."
+    ),
+    "repeated_exact_failure_warning": (
+        "{tool} has failed {count} times with identical arguments. This looks like a loop; "
+        "inspect the error and change strategy instead of retrying it unchanged."
+    ),
+    "idempotent_no_progress_warning": (
+        "{tool} returned the same result {count} times. Use the result already provided "
+        "or change the query instead of repeating it unchanged."
+    ),
+    "identical_call_streak_halt": (
+        "Stopped {tool}: the same call with identical arguments returned the same result "
+        "{count} times in a row. Stop repeating it unchanged; use the result already provided or "
+        "change strategy."
+    ),
+    "identical_cycle_halt": (
+        "Stopped {tool}: the same repeating cycle of tool calls (period {period}) with identical "
+        "arguments and identical results has run {count} times. Repeating the batch unchanged is "
+        "not progress; use the results already provided or change strategy."
+    ),
+    "loop_web_search_cap": (
+        "Blocked WebSearch: this stretch of work has already made {cap} web searches, its limit. "
+        "This looks like a runaway search loop. Work with the results you already have and give "
+        "the user your answer."
+    ),
+}
+_IDENTICAL_CALL_NOTICE = (
+    "this is the {ordinal} consecutive identical call to {tool} with identical arguments "
+    "returning the same result. Do not repeat it — change arguments, use a different tool, or "
+    "proceed with what you have."
+)
+_IDENTICAL_CYCLE_NOTICE = (
+    "the last {count} rounds repeated the same cycle of {period} tool calls (ending with {tool}) "
+    "with identical arguments and identical results. Do not repeat the batch — change arguments, "
+    "use a different tool, or proceed with what you have."
+)
+# What the rep reads of a refused step.
+REFUSED_STEP = "Not run: Atlas was repeating itself."
+SEARCHES_SPENT = "Not run: Atlas had searched the web enough for now."
+# The Task's pause when Atlas calls a refused call again: the stalled notice from before.
+STALLED = (
+    "Paused after repeated {tool} operations returned unchanged results. No new work or evidence "
+    "was produced. Change the source or direction, or explicitly Continue to retry."
+)
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """A call refused without running: its result for the model, what the rep reads of the step,
+    and whether the Task pauses because Atlas called an already refused call again."""
+
+    output: str
+    summary: str
+    pause: bool = False
+
+
+def exempt(name: str, *, waited: bool = False) -> bool:
+    """Whether a call is honest waiting, never counted as a loop: a step that waited on a busy
+    provider, a call its tool declares honest waiting (`InARun.honest_waiting`) or a poller."""
+    return waited or in_a_run(name).honest_waiting or name.endswith(_POLLER_SUFFIXES)
+
+
+def noted(output: str, note: str) -> str:
+    """A call's result with a guardrail's `note`: inside it as `atlas_note` when it is a JSON
+    object, so whatever reads the result still can; after it, as Hermes appends, otherwise."""
+    if not note:
+        return output
+    parsed = _parsed(output)
+    if isinstance(parsed, dict):
+        return json.dumps(
+            {**cast(dict[str, object], parsed), "atlas_note": note}, ensure_ascii=False
+        )
+    return f"{output}\n\n[Atlas note: {note}]"
+
+
+@dataclass
+class _Counts:
+    """Hermes's ToolCallGuardrailController state, replayed from a Task's stored observations."""
+
+    policy: ExecutionPolicy
+    exact_failures: dict[tuple[str, str], int] = field(default_factory=dict[tuple[str, str], int])
+    tool_failures: dict[str, int] = field(default_factory=dict[str, int])
+    # A call that changes something worked since this signature last failed.
+    progress: dict[tuple[str, str], bool] = field(default_factory=dict[tuple[str, str], bool])
+    no_progress: dict[tuple[str, str], tuple[str, int]] = field(
+        default_factory=dict[tuple[str, str], tuple[str, int]]
+    )
+    # (signature, result) of each call that ran, for repeating cycles.
+    history: list[tuple[tuple[str, str], str]] = field(
+        default_factory=list[tuple[tuple[str, str], str]]
+    )
+    # What refusals have set aside (`_covered`): a call's arguments, or its whole tool.
+    refused: set[tuple[Covers, str, str]] = field(default_factory=set[tuple[Covers, str, str]])
+
+    download_state: str | None = None
+    control_states: dict[str, str] = field(default_factory=dict[str, str])
+    browser_state: str | None = None
+    unchanged_inputs: int = 0
+    browser_refused: bool = False
+
+    def replay(self, observation: Observation) -> str:
+        key = (observation.name, observation.signature)
+        if observation.refused:
+            if (
+                observation.name in _stagnation_inputs()
+                and self.unchanged_inputs >= self.policy.repeat_refuse_after
+            ):
+                self.browser_refused = True
+            self.refused.add(_covered(observation.refused, key))
+            return ""
+        return self._after(key, observation)
+
+    def refusal(self, key: tuple[str, str]) -> tuple[Covers, str] | None:
+        """Hermes's before_call, with the identical-streak and cycle halts as refusals of the call
+        that would go on repeating: what the refusal covers, and its words for the model."""
+        name = key[0]
+        limit = self.policy.repeat_refuse_after
+        if name in _stagnation_inputs() and self.unchanged_inputs >= limit:
+            return "call", (
+                f"Blocked {name}: {self.unchanged_inputs} browser inputs left the observed page "
+                "unchanged. Inspect the page, wait for a specific condition, or diagnose the "
+                "blocker before trying another input. Preserve completed independent work."
+            )
+        exact = 0 if self.progress.get(key) else self.exact_failures.get(key, 0)
+        failure_limit = min(limit, _NAVIGATION_FAILURE_LIMIT) if name == "OpenUrl" else limit
+        if exact >= failure_limit:
+            return "call", _say("repeated_exact_failure_block", name, exact)
+        record = self.no_progress.get(key)
+        if record is not None and record[1] >= limit:
+            return "call", _say("idempotent_no_progress_block", name, record[1])
+        failures = self.tool_failures.get(name, 0)
+        if not in_a_run(name).failure_tolerant and failures >= self.policy.tool_failure_stop_after:
+            return "tool", _say("same_tool_failure_halt", name, failures)
+        for period in range(1, _LONGEST_CYCLE + 1):
+            laps = self._laps(period)
+            if laps >= limit and self.history[-period][0] == key:
+                if period == 1:
+                    return "call", _say("identical_call_streak_halt", name, laps)
+                return "call", _say("identical_cycle_halt", name, laps, period=period)
+        return None
+
+    def _after(self, key: tuple[str, str], observation: Observation) -> str:
+        """Hermes's after_call and observe_call: count the call and say what it repeats."""
+        name, policy = observation.name, self.policy
+        if observation.result.startswith("download:"):
+            if (
+                observation.changes
+                and not observation.failed
+                and self.download_state != observation.result
+            ):
+                self._browser_progress()
+            self.download_state = observation.result
+            return ""
+        browser_note, browser_changed = self._browser_after(observation)
+        if name == "WaitForPage" and not observation.failed:
+            return ""
+        self.history = [*self.history[-(_CYCLE_HISTORY - 1) :], (key, observation.result)]
+        if observation.failed:
+            if self.progress.pop(key, False):
+                self.exact_failures.pop(key, None)
+            exact = self.exact_failures[key] = self.exact_failures.get(key, 0) + 1
+            failures = self.tool_failures[name] = self.tool_failures.get(name, 0) + 1
+            self.no_progress.pop(key, None)
+            if not in_a_run(name).failure_tolerant and failures >= policy.tool_failure_stop_after:
+                return _say("same_tool_failure_halt", name, failures)
+            if exact >= policy.repeat_warn_after:
+                return _say("repeated_exact_failure_warning", name, exact)
+            if failures >= policy.tool_failure_warn_after:
+                return _recovery_hint(name, failures)
+            return self._cycle_note(name)
+        self.exact_failures.pop(key, None)
+        self.tool_failures.pop(name, None)
+        changed = observation.changes
+        if observation.result.startswith("browser:"):
+            changed = observation.changes and browser_changed
+        if changed:
+            self.progress.update(dict.fromkeys(self.exact_failures, True))
+            self.tool_failures.clear()
+            # Atlas's one widening of Hermes's progress reset: rereading after a change (a page
+            # written, the list updated) is a new look, so a long task may reread its Notepad.
+            self.no_progress.clear()
+            return self._cycle_note(name)
+        if browser_note:
+            return browser_note
+        if name == "WaitForPage":
+            return ""
+        previous = self.no_progress.get(key)
+        same = previous[1] + 1 if previous and previous[0] == observation.result else 1
+        self.no_progress[key] = (observation.result, same)
+        if same >= policy.repeat_warn_after:
+            return _say("idempotent_no_progress_warning", name, same)
+        return self._cycle_note(name)
+
+    def _browser_after(self, observation: Observation) -> tuple[str, bool]:
+        if observation.failed or not observation.result.startswith("browser:"):
+            return "", False
+        parts = observation.result.split(":")
+        previous, self.browser_state = self.browser_state, parts[1]
+        changed = previous != self.browser_state
+        if len(parts) == 5:
+            ref, actual, matched = parts[2:]
+            before = self.control_states.get(ref)
+            changed |= before != actual and (before is not None or matched == "1")
+            self.control_states[ref] = actual
+            if len(self.control_states) > 256:
+                self.control_states.pop(next(iter(self.control_states)))
+        if changed:
+            self._browser_progress()
+        elif observation.name in page_inputs():
+            self.unchanged_inputs += 1
+            if self.unchanged_inputs >= self.policy.repeat_warn_after:
+                return (
+                    f"The observed page stayed unchanged after {self.unchanged_inputs} browser "
+                    "inputs. A dispatched click or scroll is not proof of progress. Inspect "
+                    "the result, wait for a specific condition, or change strategy."
+                ), False
+        return "", changed
+
+    def _browser_progress(self) -> None:
+        self.unchanged_inputs = 0
+        self.browser_refused = False
+        self.history.clear()
+        self.no_progress.clear()
+        self.refused = {entry for entry in self.refused if entry[1] not in browser_tools()}
+
+    def _cycle_note(self, name: str) -> str:
+        streak = self._laps(1)
+        if streak >= _CYCLE_NOTE_LAPS:
+            return _IDENTICAL_CALL_NOTICE.format(ordinal=_ordinal(streak), tool=name)
+        for period in range(2, _LONGEST_CYCLE + 1):
+            laps = self._laps(period)
+            if laps >= _CYCLE_NOTE_LAPS:
+                return _IDENTICAL_CYCLE_NOTICE.format(count=laps, period=period, tool=name)
+        return ""
+
+    def _laps(self, period: int) -> int:
+        """How many trailing laps of `period` calls repeat the last one exactly (Hermes's
+        `_detect_identical_cycle`; period 1 is its identical-call streak)."""
+        history = self.history
+        if len(history) < period:
+            return 0
+        last = history[len(history) - period :]
+        laps = 1
+        while (base := len(history) - period * (laps + 1)) >= 0:
+            if history[base : base + period] != last:
+                break
+            laps += 1
+        return laps
+
+
+@dataclass
+class LoopGuard:
+    """One run's guardrails: the Task's counts (read again whenever its direction changes) and the
+    run's own web searches."""
+
+    database: sqlite3.Connection
+    task: tasks.Task | None
+    policy: ExecutionPolicy
+    web_searches: int = 0
+    # A search was refused past the cap: the run's next call answers without tools.
+    searched_out: bool = False
+    _revision: str | None = None
+    _counts: _Counts | None = None
+
+    def before(self, name: str, arguments: str) -> Refusal | None:
+        """Refuse a call past the limits, or None to run it."""
+        if name == "WebSearch":
+            if self.web_searches >= self.policy.web_searches_per_run:
+                message = _MESSAGES["loop_web_search_cap"].format(
+                    cap=self.policy.web_searches_per_run
+                )
+                self.searched_out = True
+                return Refusal(json.dumps({"error": message}), SEARCHES_SPENT, pause=False)
+            self.web_searches += 1
+        if self.task is None or name == "WaitForPage" or exempt(name):
+            return None
+        counts = self._current()
+        key = (name, _signature(arguments))
+        found = counts.refusal(key)
+        if found is None:
+            return None
+        covers, message = found
+        output = json.dumps({"error": message}, ensure_ascii=False)
+        if _covered(covers, key) in counts.refused or (
+            name in _stagnation_inputs() and counts.browser_refused
+        ):
+            return Refusal(output, REFUSED_STEP, pause=True)
+        observation = Observation(
+            name=name, signature=key[1], result="", failed=False, changes=False, refused=covers
+        )
+        counts.replay(observation)
+        task_progress.observe(self.database, self.task, self._revision or "", observation)
+        return Refusal(output, REFUSED_STEP)
+
+    def after(
+        self,
+        name: str,
+        arguments: str,
+        output: str,
+        *,
+        ok: bool,
+        waited: bool = False,
+    ) -> str:
+        """Count a call that ran and return the note its result carries (`noted`), or ""."""
+        asked = _asked(arguments)
+        if self.task is None or (name != "ListDownloads" and exempt(name, waited=waited)):
+            return ""
+        counts = self._current()
+        parsed = _parsed(output)
+        result_hash = _hash(parsed)
+        payload = cast(dict[str, object], parsed) if isinstance(parsed, dict) else {}
+        page = payload
+        if name == "ManageBrowserTabs" and isinstance(payload.get("page"), dict):
+            page = cast(dict[str, object], payload["page"])
+        state = (
+            page.get("browser_state")
+            if name in page_inputs() | {"ReadPageElements", "WaitForPage", "ManageBrowserTabs"}
+            else None
+        )
+        result = "browser:" + state if isinstance(state, str) and len(state) == 64 else result_hash
+        if result.startswith("browser:"):
+            control = control_fingerprint(page, asked.get("ref"))
+            if control:
+                result += ":" + control
+        changes = makes_progress(name, asked)
+        if name == "ListDownloads":
+            progress = transfer_fingerprint(payload.get("downloads"))
+            result, changes = "download:" + progress, bool(progress)
+            if counts.download_state == result:
+                return ""
+        observation = Observation(
+            name=name,
+            signature=_signature(arguments),
+            result=result,
+            failed=not ok,
+            changes=changes,
+            refused=None,
+        )
+        repeats = counts.replay(observation)
+        task_progress.observe(self.database, self.task, self._revision or "", observation)
+        return repeats
+
+    def _current(self) -> _Counts:
+        assert self.task is not None
+        revision = checkpoints.revision(self.database, self.task)
+        if self._counts is None or revision != self._revision:
+            self._revision, self._counts = revision, _Counts(self.policy)
+            for observation in task_progress.observations(self.database, self.task.id, revision):
+                self._counts.replay(observation)
+        return self._counts
+
+
+def _covered(covers: Covers, key: tuple[str, str]) -> tuple[Covers, str, str]:
+    """What a refusal sets aside: these arguments of the tool, or the whole tool."""
+    name, signature = key
+    return covers, name, signature if covers == "call" else ""
+
+
+def _say(code: str, tool: str, count: int, **more: object) -> str:
+    return _MESSAGES[code].format(tool=tool, count=count, **more)
+
+
+def _recovery_hint(tool: str, count: int) -> str:
+    """Hermes's `_tool_failure_recovery_hint`."""
+    common = (
+        f"{tool} has failed {count} times on this task. This looks like a loop. Do not switch to "
+        "text-only replies; keep using tools, but diagnose before retrying. First inspect the "
+        "latest error/output and verify your assumptions. "
+    )
+    if tool == "Shell":
+        return common + (
+            "For Shell failures, run a small diagnostic such as `pwd && ls -la` in the same "
+            "tool, then try an absolute path, a simpler command, a different working directory, "
+            "or a different tool such as Read/write_file/patch."
+        )
+    return common + (
+        "Try different arguments, a narrower query/path, an absolute path when relevant, or a "
+        "different tool that can make progress. If the blocker is external, report the blocker "
+        "after one diagnostic attempt instead of repeating the same failing path."
+    )
+
+
+def _ordinal(count: int) -> str:
+    suffix = "th" if 11 <= count % 100 <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(count % 10, "th")
+    return f"{count}{suffix}"
+
+
+def _asked(arguments: str) -> Mapping[str, Any]:
+    """A call's arguments as an object; {} when the model sent none."""
+    parsed = _parsed(arguments)
+    return cast(dict[str, Any], parsed) if isinstance(parsed, dict) else {}
+
+
+def _signature(arguments: str) -> str:
+    """Hermes's canonical-arguments hash; arguments that aren't a JSON object are hashed as sent,
+    so two different garbled calls never count as the same one."""
+    parsed = _parsed(arguments)
+    return _hash(cast(dict[str, Any], parsed) if isinstance(parsed, dict) else arguments)
+
+
+def _parsed(text: str) -> object:
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text
+
+
+def _hash(value: object) -> str:
+    """Hermes's canonical JSON hash; surrogatepass keeps unpaired surrogates from web pages."""
+    canonical = json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str
+    )
+    return hashlib.sha256(canonical.encode("utf-8", "surrogatepass")).hexdigest()

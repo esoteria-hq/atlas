@@ -1,0 +1,70 @@
+{
+  "sync": "957fb91394cf42f24123ddd8feec5b4755a16a8e",
+  "covers": {
+    "atlas/api/approval_cards.py": {
+      "ApprovalDesk.decide": "648843b317df916c",
+      "ApprovalDesk.typed_yes": "6d35e1f33570849c",
+      "ApprovalDesk._try_again": "f0755d444d7a15a4",
+      "ApprovalDesk.dismiss": "d7ed244d57efde2e",
+      "ApprovalDesk._execute": "7e1802cb45bbd6bc",
+      "ApprovalDesk._look_again": "bf87fa91b1b04e54",
+      "ApprovalDesk.carry_on": "9c693d6cec714e35",
+      "ApprovalDesk._recover_send": "b1c5d5be423950e7",
+      "ApprovalDesk.turn_ended": "5cc04ad6cb9eb413"
+    },
+    "atlas/api/chat_wakes.py": {
+      "wake": "2347a9f2dd05b479",
+      "_wakes": "ee7ebecc3262d3e6",
+      "_admit": "ae06e89df5b3b397",
+      "after_did_it_go": "fb5c3b62cf5bc85b"
+    },
+    "atlas/api/chat_approvals.py": {
+      "cancel_waiting": "76c8591618cb6e5b",
+      "expire": "49599cedd7cd1eb4"
+    },
+    "atlas/api/task_admission.py": {
+      "take_in_message": "9e8bc841a9f9fd4d"
+    },
+    "atlas/store/approvals.py": {
+      "start_sending": "a320e07c99c13ea3",
+      "dismiss": "3be6628e33a07f02",
+      "undismiss": "2368549c110a0306",
+      "finish": "2151231c4df96890",
+      "wait_again": "e6b3954600369343",
+      "settle_unknown": "7076e266be825838",
+      "settle_interrupted": "2ece07976c194da3",
+      "take_outcomes": "e6393277f2c4bd83",
+      "heard": "a5b2d5fa46dbc7c0",
+      "unheard": "3b0e31fb2dbb1bca"
+    },
+    "atlas/store/failed_cards.py": {
+      "*": "84ea0195d1605c57"
+    },
+    "atlas/store/action_reviews.py": {
+      "resolve": "3ca0fdb7649fcbe8"
+    },
+    "atlas/approvals/approvals.py": {
+      "approve": "fb5ce18d303cdb78",
+      "dismiss": "da83481bb91a69ab",
+      "settle_interrupted": "93a2b20eca762ad2",
+      "interrupted": "435346d559637593"
+    },
+    "atlas/approvals/carrying.py": {
+      "finish": "81c90072f9283c49"
+    },
+    "atlas/approvals/checked_sends.py": {
+      "before_trying": "0d71d2f62ff3633b",
+      "settle_by_looking": "1f07f903f219c6dd",
+      "lookable": "bba806c7830e22cd"
+    },
+    "atlas/harness/conversation_notes.py": {
+      "write": "740125897ec0e727"
+    },
+    "atlas/harness/loop.py": {
+      "_turns": "383b03ed887effa6"
+    },
+    "atlas/harness/agent.py": {
+      "Agent._task_events": "5c0b582df1f6e304"
+    }
+  }
+}

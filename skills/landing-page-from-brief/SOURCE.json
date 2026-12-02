@@ -1,0 +1,28 @@
+{
+  "name": "landing-page-from-brief",
+  "adaptation": "Grok Bot's marketplace template Website Ops (website-ops), skill 'landing-page-from-brief', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Josh Kim, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "website-ops",
+      "share_id": "NYDai_DOI_2pNDIKerrpD",
+      "creator": "Josh Kim",
+      "skill": "landing-page-from-brief",
+      "category": "Marketing",
+      "appearances": [
+        "website-ops"
+      ],
+      "path": ".scratch/template-skills/capture/templates/website-ops.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b1efde5996ab5907636939865146bfd159315394317546c4d8ed86c885176ce5"
+      }
+    }
+  ]
+}

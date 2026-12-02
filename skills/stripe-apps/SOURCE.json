@@ -1,0 +1,50 @@
+{
+  "name": "stripe-apps",
+  "adaptation": "Grok Bot's Stripe plugin skill stripe-apps (plugin 408-stripe), copied with every captured file and only the edits CHANGES.md lists.",
+  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Stripe (stripe/ai)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
+  "sources": [
+    {
+      "origin": "grok-plugin",
+      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "plugin": "408-stripe",
+      "skill": "stripe-apps",
+      "pr": "esoteria-hq/atlas-agent#166",
+      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
+      "folder": "408-stripe/skills/stripe-apps/",
+      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
+      "upstream": "https://github.com/stripe/ai/tree/e4856d5f871fb9c347db2ce8e5a96f6513393d11/providers/cursor/plugin/skills/stripe-apps",
+      "captured": "2026-10-27",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md",
+        "references/authentication.md",
+        "references/backend.md",
+        "references/canonical-docs.md",
+        "references/discovery.md",
+        "references/extension-types.md",
+        "references/feedback.md",
+        "references/onboarding-ux.md",
+        "references/publishing.md",
+        "references/script-extensions.md",
+        "references/ui-extensions.md",
+        "references/webhooks.md",
+        "references/workflow.md"
+      ],
+      "sha256": {
+        "SKILL.md": "cef40704f1434038d694bd3da912823a171e53a8241b5bdb0db37055c6450d5b",
+        "references/authentication.md": "518017baf7302a769bbe2ddd853cf18079428db20591286f1f664b4845275373",
+        "references/backend.md": "d7b2348478bae5ed71dc1a117619269c74859a12bae170d0225901825ec04eab",
+        "references/canonical-docs.md": "855d0feb1bd77ad056089f8a7e5c59f72838494e484950c2538097dc235cd834",
+        "references/discovery.md": "1552d10191f5c0502686c3033d19e2ca1f23a59375b9a632c0e7d73fdb96036a",
+        "references/extension-types.md": "1f51c4ef3ca60bde4f226d1456e10a09806dbd7c0d2724ff972bfd0eda457f4a",
+        "references/feedback.md": "8dc4548bef878b6855d272f7f3081ceeb7da11cede3a10d80dadabea848f9c00",
+        "references/onboarding-ux.md": "837617d1ff7b13e6d01afdf1ab001e667e255e4fa5a9d512109dd5836c7aeca9",
+        "references/publishing.md": "73bc9173ecaf2109d67c08383da33fcef71a28812f1665073225c195b8d8cd05",
+        "references/script-extensions.md": "26ebf9b160c89450cb3b5cb3f8111cdc0d3d688cfb03b9531390d290f8240054",
+        "references/ui-extensions.md": "1129209f6e1bb8a926d9af4ddcea29c91dcc878d53491026ed28ca82e5082dd8",
+        "references/webhooks.md": "d96cd5c0088b6b41b61297a172834381ca5e95c3c697f139ee231c6a9005a752",
+        "references/workflow.md": "2f86dd9fb2f021a3ed0d5c88834a7422122fbea2b4d247fee5e9478fd9169b63"
+      }
+    }
+  ]
+}

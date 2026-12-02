@@ -1,0 +1,24 @@
+<!doctype html><title>Public widget</title><h1>Product research</h1><div id="widget"></div>
+<script>
+const root = widget.attachShadow({mode:'closed'});
+root.innerHTML = '<p>Public widget information</p>';
+if (new URLSearchParams(location.search).get('filled')) {
+  root.innerHTML += '<input value="private-shadow-value">';
+}
+</script>
+
+<script>
+if (new URL(location.href).searchParams.has('nested')) {
+  const host = document.createElement('div'); root.append(host);
+  host.attachShadow({mode: 'open'}).innerHTML = '<input value="nested-private-value">';
+}
+</script>
+<script>
+if (new URLSearchParams(location.search).has('public-controls')) {
+ root.innerHTML += '<select name="region"><option value="us">United States</option></select>' +
+  '<input type="search" aria-label="Search documentation" value="analytics">';
+}
+if (new URLSearchParams(location.search).has('private-select')) {
+ root.innerHTML += '<select aria-label="API key"><option value="private-api-key">Key</option></select>';
+}
+</script>

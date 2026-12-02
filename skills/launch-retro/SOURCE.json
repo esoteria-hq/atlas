@@ -1,0 +1,28 @@
+{
+  "name": "launch-retro",
+  "adaptation": "Grok Bot's marketplace template Project Manager (marketing-project-manager), skill 'retro', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Josh Kim, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "marketing-project-manager",
+      "share_id": "AMa1ig4YyoxfYtWFe7PLi",
+      "creator": "Josh Kim",
+      "skill": "retro",
+      "category": "Marketing",
+      "appearances": [
+        "marketing-project-manager"
+      ],
+      "path": ".scratch/template-skills/capture/templates/marketing-project-manager.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c3a994561b2a105c3e6e640f30ce9a36662022236471d362362147157b823950"
+      }
+    }
+  ]
+}

@@ -1,0 +1,184 @@
+"""Discovery says a tool is not_connected when nothing the rep connected can serve it, so the model
+tells the rep what to connect instead of calling it to find out."""
+
+import json
+import re
+import subprocess
+import sys
+from collections.abc import Iterator
+from contextlib import closing
+from pathlib import Path
+
+import pytest
+
+import atlas.tools
+from atlas.devices.devices import Devices
+from atlas.memory.store import MemoryStore
+from atlas.store.db import connect
+from atlas.tools.discovery_tools import get_dynamic_tools
+from atlas.tools.registry import JsonObject, ToolContext, definitions, namespace_of
+from atlas.tools.toolsets import TOOLSETS
+
+# Reaching an account or a Mac: a tool whose module does this needs something connected.
+_REACHES = re.compile(
+    r"\b(selected_connection|reach_from|reachable_from|reach_for|reachable|ask_mac)\(|"
+    r"devices\.ask\("
+)
+# Tools in those modules that work with nothing connected: what they read or change is Atlas's own.
+_NEED_NOTHING = {
+    "WriteDocument",  # a document Atlas writes; mail or Drive is reached only for a source
+    "CheckDocument",  # a document Atlas published
+    "UpdateCampaign",  # the campaign plans Atlas keeps; a sender or CRM is chosen, not reached
+    "ReadProspectList",  # the prospect lists Atlas kept
+    "EditProspectList",  # keeps rows on those lists, Apollo's or Clay's research alike
+    "ProposeSalesQuote",  # Atlas's own work; a campaign's sending mailbox is checked, not reached
+    # Its `from` copies a file the user sent or Atlas made, which needs no Mac connected.
+    "CopyToCloudComputer",
+    "GetDynamicTools",  # discovery itself, which reads connections to say what's connected
+    "CallDynamicTool",
+}
+# Every registration as it happens, in a fresh interpreter: the tool, the module that registered
+# it (a loop's helper included), and whether it said what it needs.
+_RECORD = """
+import importlib.machinery, json, sys
+seen = {}
+
+def recording(real):
+    def register(name, *args, needs=None, **kwargs):
+        seen[name] = [sys._getframe(1).f_globals["__name__"], needs is not None]
+        real(name, *args, needs=needs, **kwargs)
+    return register
+
+class Registry(importlib.machinery.PathFinder):
+    # Wraps register as the registry finishes loading, before any tool module imports it.
+    @classmethod
+    def find_spec(cls, name, path=None, target=None):
+        if name != "atlas.tools.registry":
+            return None
+        spec = super().find_spec(name, path, target)
+        run = spec.loader.exec_module
+        def exec_module(module):
+            run(module)
+            module.register = recording(module.register)
+        spec.loader.exec_module = exec_module
+        return spec
+
+sys.meta_path.insert(0, Registry)
+import atlas.api.app
+print(json.dumps(seen))
+"""
+
+
+def _registrations() -> dict[str, tuple[str, bool]]:
+    done = subprocess.run(
+        [sys.executable, "-c", _RECORD], capture_output=True, text=True, check=True
+    )
+    return {
+        name: (module, declared) for name, (module, declared) in json.loads(done.stdout).items()
+    }
+
+
+def _catalog() -> list[JsonObject]:
+    seen: dict[str, JsonObject] = {}
+    for toolset in TOOLSETS:
+        for tool in definitions(toolset):
+            seen.setdefault(tool["name"], tool)
+    return list(seen.values())
+
+
+@pytest.fixture
+def nothing_connected() -> Iterator[ToolContext]:
+    catalog = _catalog()
+    with closing(connect()) as database:
+        yield ToolContext(
+            "discovery",
+            MemoryStore(),
+            database,
+            devices=Devices(database),
+            tool_catalog=catalog,
+            offered=frozenset(tool["name"] for tool in catalog),
+        )
+
+
+def _availability(name: str, context: ToolContext) -> JsonObject:
+    described = json.loads(
+        get_dynamic_tools({"namespace": namespace_of(name), "toolName": name}, context)
+    )
+    assert "availability" in described, described
+    return described["availability"]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "SearchX",
+        "SearchXquik",
+        "SearchYouTube",
+        "ReadYouTubeTranscript",
+        "SearchTikTok",
+        "ReadLinkedInProfile",
+        "SearchReddit",
+        "ListGitHubRepositories",
+        "FindApolloProspects",
+        "RunClayResearch",
+        "EditCrmRecord",
+        "SearchEmailThreads",
+        "SendSlackMessage",
+    ],
+)
+def test_a_tool_whose_account_isnt_connected_is_not_connected(
+    name: str, nothing_connected: ToolContext
+) -> None:
+    availability = _availability(name, nothing_connected)
+    assert availability["category"] == "not_connected"
+    assert availability["connections"] == []
+
+
+@pytest.mark.parametrize(
+    "name", ["MacReadNotes", "SearchIMessages", "SearchMacFiles", "SearchObsidian"]
+)
+def test_a_mac_tool_with_no_mac_on_the_line_is_not_connected(
+    name: str, nothing_connected: ToolContext
+) -> None:
+    availability = _availability(name, nothing_connected)
+    assert availability["category"] == "not_connected"
+    assert availability["macs"] == []
+
+
+def test_a_namespace_marks_each_unconnected_tool(nothing_connected: ToolContext) -> None:
+    found = json.loads(get_dynamic_tools({"namespace": "research"}, nothing_connected))
+    youtube = next(tool for tool in found["tools"] if tool["name"] == "SearchYouTube")
+    assert youtube["availability"]["category"] == "not_connected"
+
+
+def test_a_tool_that_needs_nothing_connected_has_no_connection_hint(
+    nothing_connected: ToolContext,
+) -> None:
+    availability = _availability("memory", nothing_connected)
+    assert "category" not in availability
+    assert "connections" not in availability
+
+
+def test_every_tool_that_reaches_an_account_or_a_mac_says_what_it_needs() -> None:
+    reaching = {
+        f"atlas.tools.{module.stem}"
+        for module in Path(atlas.tools.__file__).parent.glob("*.py")
+        if _REACHES.search(module.read_text())
+    }
+    registered = _registrations()
+    checked = [name for name, (module, _) in registered.items() if module in reaching]
+    undeclared = sorted(
+        f"{name} ({registered[name][0]})"
+        for name in checked
+        if not registered[name][1] and name not in _NEED_NOTHING
+    )
+    assert len(checked) > 60
+    assert undeclared == []
+
+
+def test_a_tool_that_keeps_atlas_own_rows_needs_nothing_connected(
+    nothing_connected: ToolContext,
+) -> None:
+    availability = _availability("EditProspectList", nothing_connected)
+    assert "category" not in availability
+    assert "connections" not in availability

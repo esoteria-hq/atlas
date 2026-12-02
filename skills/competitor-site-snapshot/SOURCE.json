@@ -1,0 +1,53 @@
+{
+  "name": "competitor-site-snapshot",
+  "adaptation": "Grok Bot's marketplace template Stalk Bot (stalk-bot), skill 'snapshot-site', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Shub Gaur, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "stalk-bot",
+      "share_id": "Y7iWVNiPdorgu6oFY-PRG",
+      "creator": "Shub Gaur",
+      "skill": "snapshot-site",
+      "category": "Product",
+      "appearances": [
+        "stalk-bot"
+      ],
+      "path": ".scratch/template-skills/capture/templates/stalk-bot.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ee510e0b28672bcbd216eee02a837052796b527d7bfbc199efa3cee524d8d8ca"
+      }
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "competitor-watching",
+      "share_id": "aw0Zj54sIsAK7vMnajdz0",
+      "creator": "Shimecki",
+      "skill": "Competitor page diff",
+      "category": "Product",
+      "appearances": [
+        "competitor-watching"
+      ],
+      "path": ".scratch/template-skills/capture/templates/competitor-watching.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3053dd8e4ec91941eef8de4012c44a0bfdf493d0571ce79d328da7b42e037bf7"
+      },
+      "merged": true
+    }
+  ],
+  "replaces": [
+    "competitor-page-diff"
+  ]
+}

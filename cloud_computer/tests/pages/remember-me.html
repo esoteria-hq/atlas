@@ -1,0 +1,15 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Remember me</title></head>
+<body>
+  <p id="state">Not signed in</p>
+  <script>
+    if (location.hash === "#sign-in") {
+      document.cookie = "acme_session=signed-in-as-dana; max-age=86400; path=/";
+    }
+    if (document.cookie.includes("acme_session=signed-in-as-dana")) {
+      document.getElementById("state").textContent = "Signed in as Dana";
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+"""What a task's Mac app calls (`toolsets.DRIVES_THE_USERS_COMPUTER`) answered, read back from its
+steps: the computer an app call went to, and the element an input aims at. A step stored by a
+tool's old name (`atlas.tool_names`) is read as its tool now. Apart from `mac_apps` so the Auto
+Review gate reads it without the device line."""
+
+import json
+from typing import cast
+
+from atlas.tool_names import current_name, old_names
+from atlas.tools.registry import JsonObject, ToolContext
+from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
+
+# Each Mac app tool by its name now and every old one, as a task's steps may name it.
+_APP_STEPS = tuple(
+    sorted(name for tool in DRIVES_THE_USERS_COMPUTER for name in (tool, *old_names(tool)))
+)
+
+
+def aimed_element(arguments: JsonObject, context: ToolContext) -> JsonObject | None:
+    """The element an app input aims at, as the task's latest read of that app's state named it:
+    the element of that snapshot, else the innermost under the point. None when none did."""
+    for name, said in reversed(answered(context)):
+        app = cast(JsonObject, said.get("app") or {})
+        if current_name(name) != "ReadMacAppState" or app.get("pid") != arguments.get("pid"):
+            continue
+        elements = cast(list[JsonObject], said.get("elements") or [])
+        if "snapshot" in arguments:
+            if said.get("snapshot") != arguments["snapshot"]:
+                continue
+            return next((e for e in elements if e.get("id") == arguments.get("element")), None)
+        under = [e for e in elements if _holds(e.get("frame"), arguments)]
+        return under[-1] if under else None
+    return None
+
+
+def _holds(frame: object, arguments: JsonObject) -> bool:
+    """Whether an element's frame holds the canvas point the arguments aim at."""
+    try:
+        box = cast(JsonObject, frame)
+        x, y = float(arguments["x"]), float(arguments["y"])
+        return box["x"] <= x < box["x"] + box["width"] and box["y"] <= y < box["y"] + box["height"]
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def answered(context: ToolContext) -> list[tuple[str, JsonObject]]:
+    """The task's app calls that answered, oldest first: each tool's name, as the step stored it,
+    and what it said."""
+    if context.task is None:
+        return []
+    steps: list[tuple[str, JsonObject]] = []
+    for name, output in context.database.execute(
+        "SELECT name, output FROM task_steps WHERE task_id=? AND name IN"
+        f" ({','.join('?' * len(_APP_STEPS))}) AND status='completed' ORDER BY rowid",
+        (context.task.id, *_APP_STEPS),
+    ):
+        try:
+            said: object = json.loads(output or "")
+        except ValueError:
+            continue
+        if isinstance(said, dict):
+            steps.append((name, cast(JsonObject, said)))
+    return steps

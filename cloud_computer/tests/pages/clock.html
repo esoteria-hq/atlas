@@ -1,0 +1,8 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Clock</title></head><body>
+<p id="zone">Zone unknown</p>
+<script>
+  document.getElementById("zone").textContent =
+    "Zone: " + Intl.DateTimeFormat().resolvedOptions().timeZone;
+</script>
+</body></html>

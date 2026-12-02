@@ -1,0 +1,48 @@
+# The desktop's packages for a job: the pinned Bun on PATH (scripts/install-bun.mjs), then
+# desktop/node_modules as bun.lock pins it. Both are kept between runs, keyed on what pins them, and
+# saved right after the install, before anything a job runs can write into node_modules. A cache
+# written on main (main-caches.yml) is read by every PR's and queue run's; a PR's own is read
+# only by that PR, and a queue run's by none. A release
+# keeps nothing: it signs what it builds, so it fetches every package fresh against bun.lock's
+# integrity.
+name: desktop packages
+description: The pinned Bun on PATH and desktop/node_modules installed from bun.lock.
+inputs:
+  kept:
+    description: Whether Bun and node_modules are restored from and saved to the cache.
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - id: bun
+      if: inputs.kept == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/bun
+        key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-bun.mjs') }}
+    # On a hit this only checks the kept binary is the pinned build; on a miss it fetches it from
+    # npm and checks its integrity.
+    - shell: bash
+      run: |
+        node scripts/install-bun.mjs "$RUNNER_TEMP/bun"
+        echo "$RUNNER_TEMP/bun" >> "$GITHUB_PATH"
+    - if: inputs.kept == 'true' && steps.bun.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/bun
+        key: ${{ steps.bun.outputs.cache-primary-key }}
+    - id: packages
+      if: inputs.kept == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: desktop/node_modules
+        key: desktop-node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/bun.lock', 'scripts/install-bun.mjs') }}
+    # Always, so a restored tree is checked against bun.lock (and finished if it is short); a
+    # lockfile that no longer matches package.json fails here.
+    - shell: bash
+      run: bun install --cwd desktop --frozen-lockfile
+    - if: inputs.kept == 'true' && steps.packages.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: desktop/node_modules
+        key: ${{ steps.packages.outputs.cache-primary-key }}

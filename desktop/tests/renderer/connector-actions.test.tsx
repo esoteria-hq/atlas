@@ -1,0 +1,167 @@
+// A connected account's Manage page lists its actions Grok Bot's way: every row with its toggle
+// and its level, all on Auto-review at first, Drafts off on Gmail's Send email, a row that only
+// reads with its toggle alone; each change saved as the engine keeps it. A custom MCP server's
+// tools are these rows too, in place of its old checkboxes.
+import { screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { connector, FakeConnectors } from "./fake-connectors";
+import { FakeEngine } from "./fake-engine";
+import { action } from "./fake-permission-levels";
+import { openMainWindow, railTo, statuses } from "./open-main-window";
+
+const GMAIL = connector({
+  id: "conn-gmail",
+  connector: "google",
+  name: "Google",
+  shelf: "mail_and_calendar",
+  reads: "Gmail, Calendar, Drive",
+  status: "on",
+  account: "dana@whitfieldfreight.com",
+});
+
+function gmailEngine() {
+  const engine = new FakeEngine();
+  engine.permissionLevels.accounts.set("conn-gmail", [
+    action("email_search", "Search email", { effect: "reads" }),
+    action("SendEmail", "Send email", { effect: "sends", makes_drafts: true }),
+    action("calendar_change", "Change your calendar"),
+  ]);
+  return engine;
+}
+
+async function openManage(engine: FakeEngine) {
+  const page = await openMainWindow({ engine, sources: new FakeConnectors([GMAIL]).sources });
+  await railTo(page.user, /^Connectors/);
+  await page.user.click(await screen.findByRole("button", { name: "Manage Google" }));
+  const drawer = screen.getByRole("dialog", { name: "Google" });
+  const list = await within(drawer).findByRole("list", { name: "Actions" });
+  return { ...page, drawer, list };
+}
+
+const row = (list: HTMLElement, name: string) => within(list).getByRole("listitem", { name });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 9, 29, 9, 30));
+});
+afterEach(() => vi.useRealTimers());
+
+describe("A connector's actions", () => {
+  it("lists each of Gmail's actions with its toggle and level, all on Auto-review at first", async () => {
+    const { list } = await openManage(gmailEngine());
+
+    for (const name of ["Search email", "Send email", "Change your calendar"]) {
+      expect(within(row(list, name)).getByRole("switch", { name })).toBeChecked();
+    }
+    for (const name of ["Send email", "Change your calendar"]) {
+      expect(within(row(list, name)).getByRole("combobox", { name: `${name}: level` })).toHaveValue(
+        "auto_review",
+      );
+    }
+    expect(within(row(list, "Search email")).queryByRole("combobox")).toBeNull();
+    expect(within(row(list, "Search email")).getByText("Only reads")).toBeInTheDocument();
+    expect(
+      within(row(list, "Send email")).getByRole("checkbox", { name: /Drafts off/ }),
+    ).not.toBeChecked();
+    expect(within(row(list, "Change your calendar")).queryByRole("checkbox")).toBeNull();
+  });
+
+  it("says Save drafts keeps private drafts, never that it only reads", async () => {
+    const engine = gmailEngine();
+    engine.permissionLevels.accounts.set("conn-gmail", [
+      action("SaveEmailDraft", "Save drafts", { effect: "drafts" }),
+    ]);
+    const { list } = await openManage(engine);
+
+    expect(within(row(list, "Save drafts")).queryByRole("combobox")).toBeNull();
+    expect(within(row(list, "Save drafts")).getByText("Only private drafts")).toBeInTheDocument();
+    expect(within(row(list, "Save drafts")).queryByText("Only reads")).toBeNull();
+  });
+
+  it("saves a level, a switch off and Drafts off as the engine keeps them", async () => {
+    const engine = gmailEngine();
+    const { user, list } = await openManage(engine);
+
+    await user.selectOptions(
+      within(row(list, "Change your calendar")).getByRole("combobox"),
+      "needs_approval",
+    );
+    await user.click(within(row(list, "Send email")).getByRole("checkbox", { name: /Drafts off/ }));
+    await user.click(
+      within(row(list, "Search email")).getByRole("switch", { name: "Search email" }),
+    );
+
+    const kept = engine.permissionLevels.accounts.get("conn-gmail") ?? [];
+    expect(kept.map((a) => [a.id, a.enabled, a.level, a.drafts_off])).toEqual([
+      ["email_search", false, "auto_review", false],
+      ["SendEmail", true, "auto_review", true],
+      ["calendar_change", true, "needs_approval", false],
+    ]);
+    expect(within(row(list, "Search email")).getByRole("switch")).not.toBeChecked();
+    expect(within(row(list, "Change your calendar")).getByRole("combobox")).toHaveValue(
+      "needs_approval",
+    );
+  });
+
+  it("says when a change wasn't saved and keeps the row as it was", async () => {
+    const engine = gmailEngine();
+    engine.handlers["permission_levels.set"] = (_, { refuse }) =>
+      refuse({ code: -32602, message: "No." });
+    const { user, list } = await openManage(engine);
+
+    await user.click(within(row(list, "Send email")).getByRole("switch", { name: "Send email" }));
+
+    expect(statuses()).toContain("Atlas could not save that. Nothing changed.");
+    expect(within(row(list, "Send email")).getByRole("switch")).toBeChecked();
+  });
+
+  it("lists a custom MCP server's tools as rows and switches one on at the revision shown", async () => {
+    const engine = new FakeEngine();
+    const saved = {
+      id: "conn-1",
+      name: "Company CRM",
+      url: "https://tools.example/mcp",
+      auth: "anonymous" as const,
+      state: "connected",
+      problem: null,
+      generation: 1,
+      revision: 4,
+      checked_at: 0,
+      tools: [
+        {
+          name: "find_contact",
+          description: "Find contacts",
+          input_schema: {},
+          digest: "a",
+          enabled: true,
+        },
+        {
+          name: "close_deal",
+          description: "Close a deal",
+          input_schema: {},
+          digest: "b",
+          enabled: false,
+        },
+      ],
+    };
+    engine.handlers["mcp.list"] = (_, { answer }) => answer({ connections: [saved] });
+    engine.permissionLevels.revisions.set("conn-1", 4);
+    engine.permissionLevels.accounts.set("conn-1", [
+      action("find_contact", "Find contact", { about: "Find contacts" }),
+      action("close_deal", "Close deal", { about: "Close a deal", enabled: false }),
+    ]);
+    const { user } = await openMainWindow({ engine });
+    await railTo(user, /^Connectors/);
+    await user.click(await screen.findByRole("button", { name: "Manage Company CRM" }));
+    const drawer = screen.getByRole("dialog", { name: "Company CRM" });
+    const list = await within(drawer).findByRole("list", { name: "Actions" });
+
+    expect(within(drawer).queryByRole("checkbox")).toBeNull();
+    await user.click(within(row(list, "Close deal")).getByRole("switch", { name: "Close deal" }));
+
+    expect(engine.permissionLevels.accounts.get("conn-1")?.map((a) => a.enabled)).toEqual([
+      true,
+      true,
+    ]);
+  });
+});

@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Reply to Priya</title>
+<style>
+  body { margin: 0; padding-top: 140px; }
+  #send { position: absolute; left: 40px; top: 40px; width: 120px; height: 60px; }
+</style></head>
+<body>
+  <form id="message">
+    <label for="subject">Subject</label> <input id="subject" type="text">
+    <button type="submit" id="send"><span>Send</span></button>
+  </form>
+  <form id="search">
+    <label for="query">Find</label> <input id="query" type="text">
+    <button type="submit">Search</button>
+  </form>
+  <p id="result">Nothing yet</p>
+  <script>
+    const result = document.getElementById("result");
+    document.getElementById("message").onsubmit = (event) => {
+      event.preventDefault();
+      result.textContent = "Sent: " + document.getElementById("subject").value;
+    };
+    document.getElementById("search").onsubmit = (event) => {
+      event.preventDefault();
+      result.textContent = "Searched";
+    };
+  </script>
+</body>
+</html>

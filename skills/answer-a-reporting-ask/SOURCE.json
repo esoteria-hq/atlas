@@ -1,0 +1,50 @@
+{
+  "name": "answer-a-reporting-ask",
+  "adaptation": "Grok Bot's marketplace template Marketing Analyst (marketing-analyst), skill 'answer-a-reporting-ask', copied as captured with only the edits CHANGES.md lists, and tally's 'Answer a reporting ask' merged in (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its authors, Josh Kim, Miguel Cruz, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "marketing-analyst",
+      "share_id": "1RbG9yW5MpQ55XcQlJ0aQ",
+      "creator": "Josh Kim",
+      "skill": "answer-a-reporting-ask",
+      "category": "Marketing",
+      "appearances": [
+        "marketing-analyst"
+      ],
+      "path": ".scratch/template-skills/capture/templates/marketing-analyst.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "23e53dd4e89b915b54d267a69c9e45d5e0497c8d3960f647dfed719e9818b6e6"
+      }
+    },
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "tally",
+      "share_id": "qBFjPRQ3IbHG69qIFHblE",
+      "creator": "Miguel Cruz",
+      "skill": "Answer a reporting ask",
+      "category": "Marketing",
+      "appearances": [
+        "tally"
+      ],
+      "path": ".scratch/template-skills/capture/templates/tally.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "edfa85f63dbd4ef928bf4dc3ab6e3e5e606851dd5c5a895dcdc5679042b8d970"
+      },
+      "merged": true
+    }
+  ]
+}

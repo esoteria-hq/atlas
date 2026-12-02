@@ -1,0 +1,28 @@
+{
+  "name": "site-content-update",
+  "adaptation": "Grok Bot's marketplace template Website Ops (website-ops), skill 'content-update', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
+  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Josh Kim, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
+  "sources": [
+    {
+      "origin": "grok-template",
+      "product": "Grok Bot marketplace bot templates",
+      "template": "website-ops",
+      "share_id": "NYDai_DOI_2pNDIKerrpD",
+      "creator": "Josh Kim",
+      "skill": "content-update",
+      "category": "Marketing",
+      "appearances": [
+        "website-ops"
+      ],
+      "path": ".scratch/template-skills/capture/templates/website-ops.json",
+      "captured": "2026-10-29",
+      "licence": "proprietary capture, no licence grant",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b05839517981e434c3903f971d789dc332e3ad9c6330e15e0c7a4d60050bb298"
+      }
+    }
+  ]
+}

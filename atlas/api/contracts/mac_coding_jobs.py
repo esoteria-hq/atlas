@@ -1,0 +1,239 @@
+"""A coding job on the user's Mac over the device line: the engine starts, follows up, stops,
+dumps and reads it (`coding.*`, through Commands), and the Mac tells the engine when it ends
+(`coding_job_ended`, answered by `coding_job_heard`). The desktop app runs the coding agent as one
+long-running job in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`, never in the user's
+own copy of the repository; it clones there and pushes and opens the pull request with the user's
+own GitHub sign-in on the Mac
+(docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md); the engine reads how a
+working job stands with `coding.status`, and its messages and steps with `coding.transcript`."""
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+# Who does the coding: Atlas's coding agent (OpenCode, which the desktop installs on first use) or
+# the user's own Claude Code or Codex, under their own sign-in on the Mac.
+type MacCodingAgent = Literal["atlas", "claude_code", "codex"]
+# waiting: its turn, while the Mac already runs as many of its coding agent's jobs as it may (as the
+# cloud computer's `MOST_RUNNING`); it starts on its own when one ends. working: under way. done,
+# failed, stopped: how its last turn ended.
+type MacCodingState = Literal["waiting", "working", "done", "failed", "stopped"]
+# Why the user's own coding agent couldn't work: not installed on the Mac, not signed in there (or
+# its sign-in refused), or the API key it ran with there refused, as the cloud computer's drivers
+# tell them (cloud_computer/cloud_computer/own_agents.py, `Trouble`).
+type MacCodingTrouble = Literal["not_installed", "not_signed_in", "bad_key"]
+type JobId = Annotated[str, Field(pattern=r"^job-[0-9a-f]{8,64}$")]
+# How a follow-up reaches a working job (`CodingReplyParams`).
+type MacReplyMode = Literal["queue", "steer", "interrupt"]
+# A model the user named for their own coding agent, as the cloud computer's start takes it.
+type CodingModel = Annotated[str, Field(max_length=80, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")]
+# The user's saved secrets a launch named for Atlas's coding agent's commands, by their names:
+# set only in its environment on the Mac, never written or logged. Each field holding them says
+# `repr=False` itself: pydantic ignores it on a `type` alias.
+type NamedSecrets = Annotated[dict[str, str], Field(max_length=32)]
+
+
+class CodingRelay(BaseModel):
+    """The model relay Atlas's coding agent's model calls go to, and the job's token for it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    base_url: str
+    token: str = Field(repr=False)
+
+
+class CodingAttachment(BaseModel):
+    """A file handed to the job with a launch or follow-up (Grok Bot's CloudAgent `images` and
+    `files`): put in its repository's `uploads/`, which its git leaves out, under `name` made a
+    plain file name there (never over a file there), and listed in that turn's prompt; `image`
+    when it is a picture for the coding agent to look at. The engine checked it against Grok
+    Bot's limits and the most one ask carries."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, Field(min_length=1, max_length=255)]
+    # The bytes, base64.
+    data: str
+    image: bool = False
+
+
+class CodingStartParams(BaseModel):
+    """Start a coding job on the Mac in its own Atlas folder: `repo` (owner/name) cloned there
+    with the user's GitHub sign-in, or a new empty repository when None, on the Work branch
+    `work_branch`; the coding agent told `prompt` with its `attachments`, `brief` as its
+    instructions, and Atlas's coding agent's coding skills (carried in the app) given it in the
+    job's folder; the user's own coding agent on `model` when the user named one, Atlas's coding
+    agent with the user's named `secrets` in its environment. Starting the same job again answers
+    it as it stands. Refused as `not_found` when the user's own coding agent isn't installed on the
+    Mac, saying so."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    agent: MacCodingAgent
+    repo: Annotated[str, Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")] | None
+    work_branch: Annotated[str, Field(pattern=r"^atlas/job-[0-9a-f]{8,64}$")]
+    title: Annotated[str, Field(min_length=1)]
+    prompt: Annotated[str, Field(min_length=1)]
+    brief: str
+    # Its pull request opened as a draft.
+    draft: bool = False
+    # Atlas's coding agent's only: none for the user's own.
+    relay: CodingRelay | None = None
+    attachments: list[CodingAttachment] = Field(default_factory=list[CodingAttachment])
+    # The user's own coding agent's only: Atlas's coding agent is on the relay's model.
+    model: CodingModel | None = None
+    # Atlas's coding agent's only: the user's own runs under their own sign-in.
+    secrets: NamedSecrets = Field(default_factory=dict[str, str], repr=False)
+
+
+class CodingReplyParams(BaseModel):
+    """More work for the job, with its `attachments`, as `mode` says: after its coding agent's
+    current reply (`queue`), at its next step so the turn changes course without starting again
+    (`steer`), or ending that turn first (`interrupt`); a job whose turn ended starts again, with
+    the named `secrets` again. Refused as `not_found` for a job the Mac doesn't have."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    prompt: Annotated[str, Field(min_length=1)]
+    mode: MacReplyMode = "queue"
+    # A fresh token for Atlas's coding agent's model calls; none for the user's own.
+    relay: CodingRelay | None = None
+    attachments: list[CodingAttachment] = Field(default_factory=list[CodingAttachment])
+    secrets: NamedSecrets = Field(default_factory=dict[str, str], repr=False)
+
+
+class CodingStopParams(BaseModel):
+    """End the job: its coding agent's whole process group is killed. Refused as `not_found` for
+    a job the Mac doesn't have."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+
+
+class CodingStatusParams(BaseModel):
+    """How the job stands now: while it works, its change counts and every screenshot and
+    recording saved so far, as the cloud computer's `/coding/status` says; once its turn ended,
+    how it ended. Refused as `not_found` for a job the Mac doesn't have."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+
+
+class CodingDumpParams(BaseModel):
+    """Write the job's full transcript, as it stands, to a file in its folder."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+
+
+class CodingTranscriptParams(BaseModel):
+    """The job's messages and steps as they stand, for its view (the card's Open). Refused as
+    `not_found` for a job the Mac doesn't have."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+
+
+class CodingToolStep(BaseModel):
+    """One tool the coding agent ran: its own name for it, how it went, and what it was for."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool: str
+    status: str
+    title: str
+
+
+class CodingTranscriptEntry(BaseModel):
+    """One message of the job's: what it was asked (`user`) or what the coding agent said, with
+    the tools it ran then."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: Literal["user", "assistant"]
+    text: str
+    tools: list[CodingToolStep] = Field(default_factory=list[CodingToolStep])
+
+
+class CodingTranscriptResult(BaseModel):
+    """What was said and done in the job, oldest first, as the cloud computer's
+    `/coding/transcript` answers it: the newest entries kept (`cut` when older ones were left
+    out). Atlas's coding agent's are read from OpenCode while it works and as kept after; the user's
+    Claude Code's and Codex's from their events."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    entries: list[CodingTranscriptEntry]
+    cut: bool = False
+
+
+class CodingCommit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sha: str
+    subject: str
+
+
+class CodingChangesOnTheMac(BaseModel):
+    """What the job changed since it started, as git counts it against where it started (its
+    commits and the edits not yet committed, in files git tracks): lines added and removed, and
+    files changed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    added: int
+    removed: int
+    files: int
+
+
+class CodingArtifactOnTheMac(BaseModel):
+    """A screenshot or recording the job's coding agent saved in its repository's
+    `atlas-artifacts/`: where it is on the Mac (`~/…`), an image or a video, and its size."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str
+    kind: Literal["image", "video"]
+    bytes: int
+
+
+class CodingJobOnTheMac(BaseModel):
+    """How a coding job on the Mac stands: its folder there, its change counts and the
+    screenshots and recordings it saved (every one while it works, those its summary names once
+    its turn ended), and once its turn ended, its branch, the commits it made since it started
+    (oldest first), its coding agent's summary, why it failed (and the `trouble` behind that),
+    its pull request's page or why nothing was pushed or opened (`not_pushed`), and where its
+    transcript is on the Mac."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    state: MacCodingState
+    folder: str
+    branch: str | None = None
+    commits: list[CodingCommit] = Field(default_factory=list[CodingCommit])
+    summary: str = ""
+    error: str | None = None
+    trouble: MacCodingTrouble | None = None
+    pr_url: str | None = None
+    not_pushed: str | None = None
+    transcript: str | None = None
+    changes: CodingChangesOnTheMac | None = None
+    artifacts: list[CodingArtifactOnTheMac] = Field(default_factory=list[CodingArtifactOnTheMac])
+    # A follow-up found its turn ended and started it again.
+    restarted: bool = False
+
+
+class CodingDumpResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Where the transcript was written on the Mac (`~/…`), and its size.
+    path: str
+    bytes: int

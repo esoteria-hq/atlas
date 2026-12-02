@@ -1,0 +1,390 @@
+"""The Messages API's transport, for a user's own Anthropic or OpenRouter key: the call the
+Responses API's transport would send (`OpenAITransport.responses_body`), said again as a Messages
+API request (`messages_request`), streamed back as the same parts
+(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md).
+
+A thinking block is stored as the reasoning item it came as and sent back unchanged with its
+assistant turn, to the same model only, as the Messages API asks of a turn with tool use."""
+
+import asyncio
+import json
+import logging
+import sqlite3
+import time
+from collections.abc import AsyncGenerator, AsyncIterator
+from dataclasses import replace
+from typing import Any, cast
+
+import anthropic
+
+from atlas import config
+from atlas.config import Effort
+from atlas.harness.model_call_limits import Heard, Limits
+from atlas.harness.model_errors import (
+    ContextOverflow,
+    InputTooLarge,
+    ModelError,
+    ModelNotSetUp,
+    ModelTooSlow,
+    OutputLimitReached,
+    plainly,
+)
+from atlas.harness.openai_transport import (
+    REASONING_HEADROOM_TOKENS,
+    ModelReply,
+    ModelRequest,
+    ReasoningDone,
+    ReasoningStarted,
+    ReasoningThought,
+    StreamPart,
+    TextDelta,
+    ToolCallDone,
+)
+from atlas.harness.pricing import Price
+from atlas.harness.request_size import input_tokens
+from atlas.store import allowances, traces
+from atlas.store.sessions import JsonObject, ToolCall
+from atlas.store.usage import Usage
+
+logger = logging.getLogger(__name__)
+
+# Atlas's efforts as the Messages API's `output_config.effort` takes them.
+_EFFORTS: dict[Effort, str] = {
+    "none": "low",
+    "minimal": "low",
+    "low": "low",
+    "medium": "medium",
+    "high": "high",
+    "xhigh": "xhigh",
+    "max": "max",
+}
+_THINKING = ("thinking", "redacted_thinking")
+# Stop reasons of a reply cut off before it finished: its output limit, or the model's context
+# window filled while it wrote.
+_OUTPUT_LIMITS = ("max_tokens", "model_context_window_exceeded")
+# The status each error a stream can carry after answering 200 stands for (Anthropic's error
+# types; OpenRouter sends the same), so a busy or failing provider is tried again.
+_STREAM_ERRORS = {
+    "invalid_request_error": 400,
+    "authentication_error": 401,
+    "permission_error": 403,
+    "not_found_error": 404,
+    "request_too_large": 413,
+    "rate_limit_error": 429,
+    "api_error": 500,
+    "overloaded_error": 529,
+}
+_TOO_LONG = "prompt is too long"
+_CUT_OFF = "Atlas's reply was cut off before it finished."
+_DECLINED = "The model declined to answer this. Try asking another way."
+
+
+def messages_request(body: dict[str, Any], *, effort: Effort, summaries: bool) -> dict[str, Any]:
+    """The Messages API request saying what the Responses API body `body` says: its instructions
+    as the system prompt, its input as alternating turns (developer notes as the user's, each
+    turn's tool results first), its tools, its JSON format and effort, with the prompt cached."""
+    request: dict[str, Any] = {
+        "model": body["model"],
+        "max_tokens": body["max_output_tokens"],
+        "system": [
+            {"type": "text", "text": body["instructions"], "cache_control": {"type": "ephemeral"}}
+        ],
+        "messages": _turns(cast(list[JsonObject], body["input"])),
+        "cache_control": {"type": "ephemeral"},
+        "output_config": {"effort": _EFFORTS[effort]},
+    }
+    tools = body.get("tools")
+    if isinstance(tools, list) and tools:
+        request["tools"] = [
+            {
+                "name": tool["name"],
+                "description": tool.get("description") or "",
+                "input_schema": tool["parameters"],
+            }
+            for tool in cast(list[JsonObject], tools)
+        ]
+        if body.get("tool_choice") == "none":
+            request["tool_choice"] = {"type": "none"}
+    match body.get("text"):
+        case {"format": {"schema": schema}}:
+            request["output_config"]["format"] = {"type": "json_schema", "schema": schema}
+        case _:
+            pass
+    if summaries:
+        request["thinking"] = {"type": "adaptive", "display": "summarized"}
+    if isinstance(user := body.get("user"), str):
+        request["metadata"] = {"user_id": user}
+    return request
+
+
+def _turns(items: list[JsonObject]) -> list[JsonObject]:
+    blocks = [block for item in items for block in _blocks(item)]
+    turns: list[JsonObject] = []
+    for role, block in blocks:
+        if turns and turns[-1]["role"] == role:
+            cast(list[JsonObject], turns[-1]["content"]).append(block)
+        else:
+            turns.append({"role": role, "content": [block]})
+    for turn in turns:
+        if turn["role"] == "user":
+            content = cast(list[JsonObject], turn["content"])
+            turn["content"] = sorted(content, key=lambda block: block["type"] != "tool_result")
+    if turns and turns[0]["role"] != "user":
+        turns.insert(0, {"role": "user", "content": [{"type": "text", "text": "(continued)"}]})
+    return turns
+
+
+def _blocks(item: JsonObject) -> list[tuple[str, JsonObject]]:
+    match item:
+        case {"type": "message", "role": "assistant", "content": str() as text} if text:
+            return [("assistant", {"type": "text", "text": text})]
+        case {"type": "message", "role": "developer", "content": str() as text} if text:
+            return [("user", {"type": "text", "text": f"[Atlas] {text}"})]
+        case {"type": "message", "role": "user", "content": str() as text} if text:
+            return [("user", {"type": "text", "text": text})]
+        case {"type": "message", "role": "user", "content": list()}:
+            given = cast(list[object], item["content"])
+            return [("user", block) for part in given if (block := _part(part)) is not None]
+        case {"type": "function_call", "call_id": str() as call_id, "name": str() as name}:
+            return [("assistant", _tool_use(call_id, name, str(item.get("arguments") or "")))]
+        case {"type": "function_call_output", "call_id": str() as call_id}:
+            result = {"type": "tool_result", "tool_use_id": call_id, "content": item["output"]}
+            return [("user", result)]
+        case {"type": str() as kind} if kind in _THINKING:
+            return [("assistant", item)]
+        case _:
+            return []
+
+
+def _part(part: object) -> JsonObject | None:
+    match part:
+        case {"type": "input_text", "text": str() as text} if text:
+            return {"type": "text", "text": text}
+        case {"type": "input_image", "image_url": str() as url} if url.startswith("data:"):
+            media, _, data = url.removeprefix("data:").partition(";base64,")
+            return {
+                "type": "image",
+                "source": {"type": "base64", "media_type": media, "data": data},
+            }
+        case _:
+            return None
+
+
+def _tool_use(call_id: str, name: str, arguments: str) -> JsonObject:
+    try:
+        given: object = json.loads(arguments) if arguments else {}
+    except json.JSONDecodeError:
+        given = {}
+    return {
+        "type": "tool_use",
+        "id": call_id,
+        "name": name,
+        "input": cast(JsonObject, given) if isinstance(given, dict) else {},
+    }
+
+
+class MessagesTransport:
+    """Calls one model through the Messages API with the user's key, sending the whole history
+    each time, as the Responses API's transport does."""
+
+    reports_events = True
+
+    def __init__(
+        self,
+        client: anthropic.AsyncAnthropic,
+        *,
+        shape: Any,
+        model: str,
+        price: Price,
+        budget: int,
+        database: sqlite3.Connection | None,
+        name: str,
+    ) -> None:
+        """`shape` is a Responses API transport of the same model, which writes the body this
+        one says again; `name` is the provider as the logs name it."""
+        self.model = model
+        self._client = client
+        self._shape = shape
+        self._price = price
+        self._budget = budget
+        self._database = database
+        self._name = name
+
+    def usable_tokens(self, answer_tokens: int, reasoning_tokens: int) -> int:
+        return self._budget - answer_tokens - reasoning_tokens
+
+    def estimated_cost(self, request: ModelRequest, tokens: int | None = None) -> float:
+        return self._shape.estimated_cost(request, tokens)
+
+    async def reply(self, request: ModelRequest) -> ModelReply:
+        reply: ModelReply | None = None
+        async for part in self.stream(request):
+            if isinstance(part, ModelReply):
+                reply = part
+        assert reply is not None, "the transport ends every stream with its reply"
+        return reply
+
+    async def stream(
+        self, request: ModelRequest, *, heard: Heard = None
+    ) -> AsyncGenerator[StreamPart]:
+        """As `OpenAITransport.stream`: text deltas, reasoning and function calls in order, then
+        one ModelReply. Raises ModelError; ModelNotSetUp when the provider refuses the key or the
+        account has no credit; ContextOverflow before any delta for a request too large."""
+        body = self._shape.responses_body(request)
+        sent = messages_request(
+            body, effort=request.effort, summaries=request.reasoning_summary != "none"
+        )
+        policy = config.execution_policy()
+        limits = Limits.of(policy, quiet_thinking=True)
+        tokens = input_tokens(request)
+        if tokens > self.usable_tokens(request.answer_tokens, REASONING_HEADROOM_TOKENS):
+            raise InputTooLarge(_TOO_LONG_FOR_USER)
+        reservation = allowances.reserve(0.0, profile=self._database)
+        traced = traces.begin(self._database, sent, model=self.model, now=time.time())  # noqa: TID251 - a Trace's times are the real clock's, as the Responses transport's
+        reply = ModelReply(self.model, text="")
+        thoughts: list[str] = []
+        failure: tuple[int | None, str | None, str] | None = None
+        first_token: float | None = None
+        ending: traces.CallStatus = "cut"
+        try:
+            async with self._client.messages.stream(**sent) as events:
+                async for event in _watched(events, limits, heard):
+                    if first_token is None:
+                        first_token = time.time()  # noqa: TID251 - measures how long a real call took
+                    for part in _parts(event):
+                        match part:
+                            case TextDelta(text=text):
+                                reply = replace(reply, text=reply.text + text)
+                            case ReasoningThought(text=text):
+                                thoughts.append(text)
+                            case ReasoningDone(item=item):
+                                items = [*reply.reasoning_items, item]
+                                reply = replace(reply, reasoning_items=items)
+                            case ToolCallDone(call=call):
+                                reply = replace(reply, tool_calls=[*reply.tool_calls, call])
+                            case _:
+                                pass
+                        yield part
+                final = await events.get_final_message()
+            if final.stop_reason in _OUTPUT_LIMITS:
+                failure = (None, "incomplete:max_output_tokens", f"{self._name} stopped it")
+                raise OutputLimitReached(_CUT_OFF)
+            if final.stop_reason == "refusal":
+                failure = (None, "refusal", f"{self._name} declined")
+                raise ModelError(_DECLINED, retryable=False)
+            usage = self._usage(final.usage)
+            reply, ending = replace(reply, usage=usage), "answered"
+            allowances.settle(reservation, usage.cost_usd)
+            yield reply
+        except TimeoutError as error:
+            failure = (None, "stalled", f"{self._name} sent nothing for {limits.longest:g} s")
+            raise ModelTooSlow() from error
+        except anthropic.APIStatusError as error:
+            failure = (_status(error), None, f"{self._name} error {_status(error)}")
+            raise _model_error(error, self._name) from error
+        except anthropic.APIConnectionError as error:
+            failure = (None, "unreached", f"{self._name} couldn't be reached")
+            raise ModelError(plainly(None), retryable=True) from error
+        finally:
+            if ending != "answered":
+                allowances.settle(reservation, 0.0)
+            traces.ended(
+                traced,
+                status="failed" if failure else ending,
+                output=traces.Output(
+                    reply.text,
+                    [(call.call_id, call.name, call.arguments) for call in reply.tool_calls],
+                    len(reply.reasoning_items),
+                    thoughts,
+                ),
+                usage=reply.usage,
+                first_token_at=first_token,
+                now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's
+                error=failure,
+            )
+
+    def _usage(self, reported: anthropic.types.Usage) -> Usage:
+        return self._price.bill(
+            input_tokens=reported.input_tokens,
+            cached_tokens=reported.cache_read_input_tokens or 0,
+            cache_write_tokens=reported.cache_creation_input_tokens or 0,
+            output_tokens=reported.output_tokens,
+            reasoning_tokens=0,
+        )
+
+
+_TOO_LONG_FOR_USER = (
+    "This conversation is too long for Atlas to take in at once. Start a new chat, or ask about "
+    "a smaller part of it."
+)
+
+
+async def _watched(events: AsyncIterator[Any], limits: Limits, heard: Heard) -> AsyncIterator[Any]:
+    """`events` as they come, raising TimeoutError when the first takes longer than the wait for
+    a first token, or any later one longer than the longest silence a call may keep."""
+    wait = limits.first_token
+    thinking = False
+    while True:
+        try:
+            async with asyncio.timeout(wait):
+                event = await anext(events)
+        except StopAsyncIteration:
+            return
+        wait = limits.longest
+        if event.type == "content_block_start":
+            thinking = event.content_block.type in _THINKING
+        if heard is not None:
+            heard("thinking" if thinking else "idle")
+        yield event
+
+
+def _parts(event: Any) -> list[StreamPart]:
+    match event.type:
+        case "text":
+            return [TextDelta(event.text)]
+        case "content_block_start" if event.content_block.type in _THINKING:
+            return [ReasoningStarted()]
+        case "content_block_stop":
+            block = event.content_block
+            if block.type in _THINKING:
+                stored = cast(JsonObject, block.model_dump(mode="json", exclude_none=True))
+                thought = (
+                    [ReasoningThought(block.thinking)] if getattr(block, "thinking", "") else []
+                )
+                return [*thought, ReasoningDone(stored)]
+            if block.type == "tool_use":
+                return [ToolCallDone(ToolCall(block.id, block.name, json.dumps(block.input)))]
+            return []
+        case _:
+            return []
+
+
+def _status(error: anthropic.APIStatusError) -> int:
+    """The HTTP status `error` stands for: the response's, or, for an error event sent mid-stream
+    after a 200, the one its type names."""
+    if error.status_code != 200:
+        return error.status_code
+    sent: object = error.body
+    body = cast(dict[str, Any], sent) if isinstance(sent, dict) else {}
+    found = body.get("error")
+    kind = cast(dict[str, Any], found).get("type") if isinstance(found, dict) else None
+    return _STREAM_ERRORS.get(str(kind), 500)
+
+
+def _model_error(error: anthropic.APIStatusError, name: str) -> ModelError:
+    status = _status(error)
+    if status == 400 and _TOO_LONG in str(error.message).lower():
+        return ContextOverflow(_TOO_LONG_FOR_USER, status=status)
+    if status in (401, 403):
+        return ModelNotSetUp(plainly(status), cause=f"{name} refused the key", status=status)
+    if status == 402:
+        return ModelNotSetUp(
+            plainly(status), cause=f"{name}'s account is out of credit", status=status
+        )
+    retry_after = error.response.headers.get("retry-after")
+    return ModelError(
+        plainly(status),
+        status=status,
+        retryable=status in (408, 409, 429, 529) or status >= 500,
+        retry_after=float(retry_after) if retry_after and retry_after.isdigit() else None,
+    )

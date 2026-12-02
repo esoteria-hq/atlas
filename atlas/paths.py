@@ -1,0 +1,419 @@
+"""Every path the engine uses: the profile's files under ATLAS_HOME, the repo's model choices,
+the server's shared layout (sockets, gateway registry), and where the programs it starts live.
+
+Nothing else in the engine spells out ~/.atlas or a file location.
+"""
+
+import hashlib
+import os
+from contextvars import ContextVar
+from datetime import date
+from pathlib import Path
+
+# The PATH every program the engine starts runs with (git, LibreOffice, Poppler): the engine reads
+# no environment variable but ATLAS_HOME and its secrets. The server's apt packages are in
+# /usr/bin; a developer's Mac has them from Homebrew (/opt/homebrew/bin, /usr/local/bin on Intel).
+PROGRAMS = "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"
+# What a program the engine starts may see of the engine's environment besides PATH: its language
+# and temporary folder, never the server's keys (the Vault's among them).
+_PROGRAMS_SEE = ("LANG", "LC_ALL", "TMPDIR")
+# The pools a program the engine starts would size by the machine's cores, held to one size, so a
+# document worker's memory cap holds the same work on 2 cores as on 64 (ESO-298). Unbounded,
+# OpenBLAS (loaded with numpy by the workbook, Word and slide readers) starts a thread per core
+# with a buffer of about 50 MB each, 1.6 GB on 32 cores, past the 1 GB cap before any work; and
+# LibreOffice starts a thread per core, each given its own glibc malloc arena (64 MB of address
+# space), so converting a workbook needed 1.5 GB of it on 32 cores, and 0.5 GB bounded.
+_ONE_POOL = {"OPENBLAS_NUM_THREADS": "1", "MALLOC_ARENA_MAX": "2", "MAX_CONCURRENCY": "1"}
+
+
+def program_environment() -> dict[str, str]:
+    """The whole environment of a program the engine starts (ffmpeg, Node, LibreOffice, Poppler, a
+    file parser): PATH and `_PROGRAMS_SEE`, so none inherits a key it could pass on, and
+    `_ONE_POOL`, so what it reserves doesn't grow with the machine's cores."""
+    return {
+        "PATH": PROGRAMS,
+        **{name: os.environ[name] for name in _PROGRAMS_SEE if name in os.environ},
+        **_ONE_POOL,
+    }
+
+
+def atlas_home() -> Path:
+    """The profile's home: $ATLAS_HOME when set, otherwise ~/.atlas."""
+    override = os.environ.get("ATLAS_HOME")
+    return Path(override) if override else Path.home() / ".atlas"
+
+
+def checkout() -> Path:
+    """The checkout this code runs from, which holds `cloud_computer/` and `infra/` beside it."""
+    return Path(__file__).resolve().parent.parent
+
+
+def models_file() -> Path:
+    """config/models.yaml, shipped with the code rather than kept per profile."""
+    return Path(__file__).resolve().parent.parent / "config" / "models.yaml"
+
+
+def release_file() -> Path:
+    """The server release's commit stamp, beside its code; absent in development."""
+    return Path(__file__).resolve().parent.parent / "RELEASE"
+
+
+def config_file(home: Path | None = None) -> Path:
+    """config.yaml in this profile's home, or in `home` (another profile's, as root reads it)."""
+    return (home or atlas_home()) / "config.yaml"
+
+
+def hosted_mcp_catalog_file() -> Path:
+    """Inspected hosted MCP preset metadata shipped with the engine."""
+    return Path(__file__).with_name("hosted_mcp_catalog.json")
+
+
+def ui_map_file() -> Path:
+    """The map of the desktop app's screens `ui_map` reads, shipped with the engine."""
+    return Path(__file__).with_name("ui_map.json")
+
+
+def database(home: Path | None = None) -> Path:
+    """atlas.db in this profile's home, or in `home` (another profile's, as root reads it)."""
+    return (home or atlas_home()) / "atlas.db"
+
+
+def token_hash() -> Path:
+    """The SHA-256 of the rep's token; the token itself is never stored."""
+    return atlas_home() / "token.sha256"
+
+
+def client_file() -> Path:
+    """client.json: the server and token the desktop app on this computer connects with
+    (desktop/src/main/connection.ts reads it from the same home)."""
+    return atlas_home() / "client.json"
+
+
+def credentials_dir() -> Path:
+    """credentials/: each connection's OAuth tokens, one 0600 file each, in a 0700 folder."""
+    return atlas_home() / "credentials"
+
+
+def sign_in_registration(provider: str, at: str | None = None) -> Path:
+    """credentials/<provider>-registration.json: the OAuth clients this profile registered for
+    itself with a provider that takes no client of Esoteria's (Apollo), one per return address;
+    for an app at the rep's own address (n8n), one file for each address `at`, named by its
+    digest."""
+    if at is None:
+        return credentials_dir() / f"{provider}-registration.json"
+    digest = hashlib.sha256(at.encode()).hexdigest()[:16]
+    return credentials_dir() / f"{provider}-{digest}-registration.json"
+
+
+def cloud_computer_key() -> Path:
+    """credentials/cloud-computer.key: the key the profile's cloud computer answers to."""
+    return credentials_dir() / "cloud-computer.key"
+
+
+def atlas_chrome_key() -> Path:
+    """credentials/atlas-chrome.key: the key Atlas's Chrome on the user's computer answers to."""
+    return credentials_dir() / "atlas-chrome.key"
+
+
+def atlas_chrome_dir() -> Path:
+    """atlas-chrome/: Atlas's Chrome's own service folder, its profile and sign-ins, and the hash
+    of its key (`key.sha256`) it is started with."""
+    return atlas_home() / "atlas-chrome"
+
+
+def memories_dir(home: Path | None = None) -> Path:
+    """memories/: USER.md, MEMORY.md, YOUR_VOICE.md, their change log, Archived memory and the
+    daily files."""
+    return (home or atlas_home()) / "memories"
+
+
+def user_file() -> Path:
+    """memories/USER.md: the user (Name, What to call them, Timezone, Notes, Context), in each new
+    session's prompt."""
+    return atlas_home() / "memories" / "USER.md"
+
+
+def open_items_file() -> Path:
+    """memories/OPEN_ITEMS.md: every Open item as one block, as Atlas reads and edits them."""
+    return atlas_home() / "memories" / "OPEN_ITEMS.md"
+
+
+def heartbeat_file() -> Path:
+    """memories/HEARTBEAT.md: the user's standing checks, one per line, run by every round."""
+    return atlas_home() / "memories" / "HEARTBEAT.md"
+
+
+def closed_items_file() -> Path:
+    """memories/CLOSED_ITEMS.md: every closed Open item with when and why, kept forever."""
+    return atlas_home() / "memories" / "CLOSED_ITEMS.md"
+
+
+def memory_file() -> Path:
+    """memories/MEMORY.md: Facts, How you sell and Preferences, in each new session's prompt."""
+    return atlas_home() / "memories" / "MEMORY.md"
+
+
+def memory_log_file() -> Path:
+    """memories/changes.jsonl: every change written to USER.md and MEMORY.md, one JSON object a
+    line, oldest first (`atlas.memory.log`)."""
+    return atlas_home() / "memories" / "changes.jsonl"
+
+
+def lessons_file() -> Path:
+    """memories/LESSONS.md: what Atlas noticed from what the user did with the cards it brought
+    unasked, one lesson a line, which every run of Atlas's own work reads
+    (`atlas.memory.lessons`)."""
+    return atlas_home() / "memories" / "LESSONS.md"
+
+
+def lessons_log_file() -> Path:
+    """memories/lessons.jsonl: every change written to LESSONS.md, one JSON object a line, oldest
+    first, so Undo puts a line back exactly and the review knows what the user removed."""
+    return atlas_home() / "memories" / "lessons.jsonl"
+
+
+def forget_everything_lock() -> Path:
+    """forget-everything.lock: the process-held fence that keeps new work from starting while
+    Forget everything runs (`store.forget_hold`)."""
+    return atlas_home() / "forget-everything.lock"
+
+
+def archived_memory_file() -> Path:
+    """memories/archived.jsonl: Archived memory, the lines moved out of USER.md and MEMORY.md to
+    keep them within their limit, one JSON object a line; never in the prompt
+    (`atlas.memory.archive`)."""
+    return atlas_home() / "memories" / "archived.jsonl"
+
+
+def daily_dir() -> Path:
+    """memories/daily/: the daily files, one per day in the user's time zone
+    (`atlas.memory.daily`)."""
+    return atlas_home() / "memories" / "daily"
+
+
+def daily_file(day: date) -> Path:
+    """memories/daily/YYYY-MM-DD.jsonl: what Atlas learned that day, one learning a line."""
+    return daily_dir() / f"{day.isoformat()}.jsonl"
+
+
+def your_voice_file() -> Path:
+    """memories/YOUR_VOICE.md: how the rep writes, which GetUserVoice reads when Atlas writes as
+    them; its modification time is when it was learned."""
+    return atlas_home() / "memories" / "YOUR_VOICE.md"
+
+
+def your_voice_word_file() -> Path:
+    """memories/YOUR_VOICE.rep.json: the rep's own word on their voice (lines they put their way,
+    lines they said aren't them), kept through every time the voice is learned again."""
+    return atlas_home() / "memories" / "YOUR_VOICE.rep.json"
+
+
+def saved_dir(home: Path | None = None) -> Path:
+    """saved/: each session's saved results, a folder per session (`atlas.store.saved_results`)."""
+    return (home or atlas_home()) / "saved"
+
+
+# The held copy of the Rolodex a reading's or its check's code works in (`store.rolodex_held`):
+# its folder and its index; None outside one.
+ROLODEX_HELD: ContextVar[tuple[Path, Path] | None] = ContextVar("rolodex_held", default=None)
+
+
+def rolodex_dir(home: Path | None = None) -> Path:
+    """rolodex/: the Rolodex, a git repo of markdown pages Atlas writes (RULES.md, index.md,
+    log.md, people/, companies/, raw/); only `atlas.store.rolodex_pages` writes it. Inside a
+    held copy (`ROLODEX_HELD`) and with no `home` given, that copy's folder."""
+    if home is None and (held := ROLODEX_HELD.get()) is not None:
+        return held[0]
+    return (home or atlas_home()) / "rolodex"
+
+
+def rolodex_index() -> Path:
+    """rolodex-index.db: the throwaway index of the Rolodex's pages, rebuilt from the files;
+    inside a held copy, that copy's own."""
+    if (held := ROLODEX_HELD.get()) is not None:
+        return held[1]
+    return atlas_home() / "rolodex-index.db"
+
+
+def rolodex_held_dir() -> Path:
+    """rolodex-held/: each reading's held copy of the Rolodex, a git worktree of it named by the
+    reading's task, beside its own index (`<task>.db`), until the reading's check ends."""
+    return atlas_home() / "rolodex-held"
+
+
+def rolodex_uploads_dir() -> Path:
+    """rolodex-uploads/: the CSVs and LinkedIn files the user handed in, kept until a reading
+    reads them into the Rolodex's pages (0700)."""
+    return atlas_home() / "rolodex-uploads"
+
+
+def rolodex_lock() -> Path:
+    """rolodex.lock: held while one change is written and committed, so changes go one at a
+    time across the engine's and the worker's processes."""
+    return atlas_home() / "rolodex.lock"
+
+
+def recordings_dir() -> Path:
+    """Completed meeting audio retained for transcription and retries."""
+    return atlas_home() / "recordings"
+
+
+def desktop_crashes_dir() -> Path:
+    """The user's desktops' crash reports (minidumps), newest kept (`atlas.api.desktop_crashes`)."""
+    return atlas_home() / "desktop-crashes"
+
+
+def desktop_logs_dir() -> Path:
+    """The desktop logs the user sent, gzipped, newest kept (`atlas.api.desktop_logs`)."""
+    return atlas_home() / "desktop-logs"
+
+
+def codex_dir() -> Path:
+    """codex/: a folder for each of the user's own Codex programs a chat on their ChatGPT
+    subscription starts, gone when it ends (`harness.codex_subscription.work_folder`)."""
+    return atlas_home() / "codex"
+
+
+# The server's layout, outside any profile (docs/adr/2026-10-09-profiles-listen-on-unix-sockets.md).
+PROFILE_HOMES = Path("/srv/atlas/profiles")
+# The server-wide API keys (root, 0600) systemd gives each profile's services (`set-key`).
+SERVER_KEYS = Path("/etc/atlas/keys.env")
+DELETED_HOMES = Path("/srv/atlas/deleted")
+PROFILE_SOCKETS = Path("/run/atlas")
+GATEWAY_SOCKET = Path("/run/atlas-gateway/gateway.sock")
+GATEWAY_REGISTRY = Path("/etc/atlas/gateway-registry.json")
+# The gateway's Accounts and Devices (`atlas.gateway.accounts`): atlas-gateway's, and root's.
+GATEWAY_ACCOUNTS = Path("/var/lib/atlas-gateway/accounts.db")
+SERVER_URL = Path("/etc/atlas/server-url")
+# Where the builder's emails come from (`atlas.builder.letters`).
+SERVER_EMAIL = Path("/etc/atlas/email.json")
+# What the gateway and the builder are set to that isn't secret: Stripe's Price, the most reps
+# this server holds, the downloads address (`atlas.gateway.settings`).
+GATEWAY_SETTINGS = Path("/etc/atlas/gateway.json")
+# Where every profile on the server copies its Traces: Esoteria's Langfuse's address, kept by
+# profilectl and written into each profile's config.yaml (`profilectl langfuse-address`).
+LANGFUSE_RECORD = Path("/etc/atlas/langfuse.json")
+# The release the server runs now (`scripts/release.py`, stamped RELEASE).
+LIVE_RELEASE = Path("/opt/atlas/current")
+# The machine broker (`atlas machines`, root): its socket, where any local user may connect and
+# the kernel tells it who did; its AWS settings; and its records of each profile's machine.
+MACHINE_BROKER_SOCKET = Path("/run/atlas-machines/broker.sock")
+MACHINE_SETTINGS = Path("/etc/atlas/machines.json")
+MACHINE_RECORDS = Path("/var/lib/atlas-machines/machines.json")
+# The route broker (`atlas routes`, root): its socket, open like the machine broker's; its
+# settings (the shared Gmail, Slack and Linear doors); and the lock profilectl and it share for
+# each read-modify-write of the gateway registry
+# (docs/adr/2026-10-17-the-route-broker-routes-notices-by-verified-accounts.md).
+ROUTE_BROKER_SOCKET = Path("/run/atlas-routes/broker.sock")
+ROUTE_SETTINGS = Path("/etc/atlas/routes.json")
+REGISTRY_LOCK = Path("/etc/atlas/profilectl.lock")
+# Each profile's daily backups (`infra/server/profile_backup.py`, root), and their settings: how
+# many to keep, and the S3 bucket they also go to when one is set
+# (docs/adr/2026-10-25-a-deploy-copies-each-database-before-migrating.md).
+PROFILE_BACKUPS = Path("/var/backups/atlas/profiles")
+BACKUP_SETTINGS = Path("/etc/atlas/backups.json")
+
+
+def profile_socket(name: str, sockets: Path = PROFILE_SOCKETS) -> Path:
+    """Where profile `name`'s `atlas serve` listens: its own directory, which only it and the
+    gateway can enter."""
+    return sockets / name / "serve.sock"
+
+
+def profile_atlas_home(name: str, homes: Path = PROFILE_HOMES) -> Path:
+    """Profile `name`'s ATLAS_HOME on the server, as its units are given it."""
+    return homes / name / ".atlas"
+
+
+def message_files_dir(home: Path | None = None) -> Path:
+    """message_files/: the files the rep sent with chat messages (`atlas.store.message_files`)."""
+    return (home or atlas_home()) / "message_files"
+
+
+def published_dir(home: Path | None = None) -> Path:
+    """Immutable cloud result versions retained independently of sessions."""
+    return (home or atlas_home()) / "published"
+
+
+def skills_dir() -> Path:
+    """Personal reusable product skills."""
+    return atlas_home() / "skills"
+
+
+def skills_state_file() -> Path:
+    return skills_dir() / ".disabled.json"
+
+
+def bundled_skills_dir() -> Path:
+    packaged = Path(__file__).parent / "bundled_skills"
+    return packaged if packaged.exists() else Path(__file__).parent.parent / "skills"
+
+
+def cloud_computer_wire_file() -> Path:
+    """The cloud computer's wire as its service publishes it (`cloud_computer/wire.json`): what each
+    of its routes is and the shapes it speaks. Packaged beside the engine in a wheel, else beside
+    the service in the checkout or the release, which ships both."""
+    packaged = Path(__file__).parent / "cloud_computer_wire.json"
+    return (
+        packaged if packaged.exists() else Path(__file__).parent.parent / "cloud_computer/wire.json"
+    )
+
+
+def skill_admissions_file() -> Path:
+    """The bundled skill packages' security scan results, by the exact bytes and scanner that made
+    each, kept so a new engine doesn't scan the whole bundled tree again."""
+    return atlas_home() / ".skill-admissions.json"
+
+
+def old_project_skills_dir() -> Path:
+    """The cache of Projects' skills before Projects were dropped, deleted once their skills are
+    the user's own (`atlas.tools.moving_in`)."""
+    return atlas_home() / "project_skills"
+
+
+def checkout_skills_dir() -> Path:
+    """Read-only cached skill packages from tasks' GitHub checkouts; authorization always comes
+    from the task that made the checkout."""
+    return atlas_home() / "checkout_skills"
+
+
+def document_worker_lock() -> Path:
+    """Serialize document workers across serve and worker processes in one Profile."""
+    return atlas_home() / ".document-worker.lock"
+
+
+def atlas_folder_lock(provider: str, account: str) -> Path:
+    """Serialize finding or making an account's Atlas folder across serve and worker processes in
+    one Profile, one lock an account, named by its digest."""
+    digest = hashlib.sha256(f"{provider}:{account}".encode()).hexdigest()[:16]
+    return atlas_home() / f".atlas-folder-{digest}.lock"
+
+
+def research_cursor_key() -> Path:
+    """Profile-local cursor signing secret, unrelated to provider keys."""
+    return credentials_dir() / "research-cursors.key"
+
+
+def request_key_secret() -> Path:
+    """credentials/request-keys.key: the profile's secret that keys each request key's
+    fingerprint (`api/request_keys.fingerprint`), so a guessed request can't be checked against a
+    stored one without it."""
+    return credentials_dir() / "request-keys.key"
+
+
+def canvas_compiler() -> tuple[Path, Path]:
+    """The Canvas compiler and the kit it checks against: a release's `canvas/` (bundled with
+    TypeScript, scripts/release.py), else the desktop's sources beside its node_modules."""
+    root = Path(__file__).parent.parent
+    packaged = root / "canvas"
+    if (packaged / "compile.mjs").exists():
+        return packaged / "compile.mjs", packaged / "kit"
+    return root / "desktop" / "canvas" / "compile.mjs", root / "desktop" / "src" / "canvas" / "kit"
+
+
+def canvas_runtime() -> Path:
+    """The kit's runtime a Canvas's page carries (`bun run canvas:build`): a release's
+    `canvas/runtime.js`, else the desktop's build of it."""
+    root = Path(__file__).parent.parent
+    packaged = root / "canvas" / "runtime.js"
+    return packaged if packaged.exists() else root / "desktop" / "out" / "canvas" / "runtime.js"
