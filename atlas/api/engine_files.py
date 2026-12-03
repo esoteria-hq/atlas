@@ -36,6 +36,7 @@ from atlas.api.engine_file_reach import (
     Fingerprints,
     Reach,
     Root,
+    from_home,
     readable,
     resolve,
 )
@@ -106,9 +107,7 @@ class EngineFiles:
             real = os.path.realpath(folder.path)
             if off_limits(real):
                 continue
-            under = os.path.relpath(real, home)
-            shown = real if under.startswith("..") else f"~/{under}"
-            roots.append(Root(folder, real, shown))
+            roots.append(Root(folder, real, from_home(real, home)))
         return Reach(home, roots, on, off_limits)
 
     async def ask(self, method: str, params: JsonObject) -> JsonObject:

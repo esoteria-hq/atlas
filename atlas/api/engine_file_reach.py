@@ -52,16 +52,13 @@ class Reach:
 
     def shown(self, real: str) -> str:
         """`real` as the user sees it: from `~` under the home folder, else where it is."""
-        under = os.path.relpath(real, self.home)
-        if under == ".":
-            return "~"
-        return real if under.startswith("..") else f"~/{under}"
+        return from_home(real, self.home)
 
     def named(self, path: str) -> str:
         """Where a path the engine names (`~/…` or absolute) points, before links are followed."""
         if path == "~":
             return self.home
-        if path.startswith("~/"):
+        if path.startswith(("~/", "~" + os.sep)):
             return os.path.normpath(os.path.join(self.home, path[2:]))
         if os.path.isabs(path):
             return os.path.normpath(path)
@@ -177,3 +174,12 @@ def off_limits(computer: str) -> Refused:
 
 def and_(names: list[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def from_home(real: str, home: str) -> str:
+    """`real` from `~` when it is under `home`, its folders parted by "/" as a Mac's paths are
+    on every computer; else where it is."""
+    under = os.path.relpath(real, home)
+    if under == ".":
+        return "~"
+    return real if under.startswith("..") else "~/" + under.replace(os.sep, "/")

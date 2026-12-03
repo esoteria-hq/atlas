@@ -172,11 +172,12 @@ def test_the_mounted_documents_are_named_from_the_home_folder_where_they_are_und
 ) -> None:
     home = tmp_path / "home"
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.setenv("ATLAS_HOME", str(home / ".atlas"))
     assert local_folders.shown("mounted") == "~/.atlas/documents"
 
     monkeypatch.setenv("ATLAS_HOME", "/data/atlas")
-    assert local_folders.shown("mounted") == "/data/atlas/documents"
+    assert local_folders.shown("mounted") == str(Path("/data/atlas/documents"))
     assert local_folders.shown("documents") == "~/Documents"
 
 
@@ -184,6 +185,7 @@ def test_files_home_in_config_yaml_names_the_home_folder_files_reads(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path / "service"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "service"))
     assert local_folders.home() == tmp_path / "service"
 
     _config(f"files:\n  home: {tmp_path / 'dana'}\n  downloads: off\n")
@@ -268,7 +270,7 @@ def test_on_windows_where_keys_and_sign_ins_are_kept_is_off_limits_in_any_case(
 def test_on_windows_atlas_own_folder_is_off_limits_in_any_case(
     windows_off_limits: local_folders.OffLimits,
 ) -> None:
-    assert windows_off_limits(str(paths.atlas_home()).upper() + "/KEYS.ENV")
+    assert windows_off_limits(str(paths.atlas_home() / "keys.env").upper())
 
 
 @pytest.mark.parametrize(

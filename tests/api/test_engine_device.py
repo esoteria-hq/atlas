@@ -28,6 +28,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (home / "Documents").mkdir(parents=True)
     (home / "Documents" / "Acme notes.md").write_text("Dana runs ops at Acme.")
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.setattr(config_profile, "_served_as", None)
     return home
 

@@ -134,12 +134,12 @@ def owns_files_here(platform: str) -> bool:
 
 
 def account_home() -> Path:
-    """The account's own home folder, never read from HOME: a stand-in HOME (a verify run's) still
-    guards the real one."""
+    """The account's own home folder, never read from HOME or USERPROFILE: a stand-in (a verify
+    run's) still guards the real one."""
     try:
-        import pwd  # Windows has no pwd: there HOME is the account's own.
+        import pwd
     except ImportError:
-        return Path.home()
+        return windows_folders.known("profile") or Path.home()
     return Path(pwd.getpwuid(os.getuid()).pw_dir)
 
 
@@ -179,7 +179,7 @@ def shown(key: str) -> str:
         return f"~/{NAMES.get(key, key)}"
     mount = paths.mounted_documents()
     try:
-        return f"~/{mount.relative_to(home())}"
+        return f"~/{mount.relative_to(home()).as_posix()}"
     except ValueError:
         return str(mount)
 

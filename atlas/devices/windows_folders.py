@@ -1,14 +1,16 @@
-"""Where Windows keeps the signed-in account's Desktop, Documents and Downloads, as its known-folder
-API says (`SHGetKnownFolderPath`): a folder OneDrive backs up, or one the user moved, is wherever
-it went, not under the home folder by its English name."""
+"""Where Windows keeps the signed-in account's profile folder, Desktop, Documents and Downloads, as
+its known-folder API says (`SHGetKnownFolderPath`): a folder OneDrive backs up, or one the user
+moved, is wherever it went, not under the home folder by its English name, and the profile is the
+account's own whatever USERPROFILE says."""
 
 import ctypes
 import sys
 import uuid
 from pathlib import Path
 
-# The known-folder ids of the folders Files reads (KnownFolders.h).
+# The known-folder ids of the account's profile and the folders Files reads (KnownFolders.h).
 _IDS = {
+    "profile": "5E6C858F-0E22-4760-9AFE-EA3317B67173",
     "desktop": "B4BFCC3A-DB2C-424C-B029-7FE99A87C641",
     "documents": "FDD39AD0-238F-46AF-ADB4-6C85480369C7",
     "downloads": "374DE290-123F-4565-9164-39C4925E467B",

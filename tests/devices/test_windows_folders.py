@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from atlas.devices import windows_folders
+from atlas.devices import local_folders, windows_folders
 
 # Each folder's value in the account's User Shell Folders.
 _RECORDED = {
@@ -37,3 +37,17 @@ def test_off_windows_or_for_another_folder_it_says_nothing() -> None:
     assert windows_folders.known("pictures") is None
     if sys.platform != "win32":
         assert windows_folders.known("documents") is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows's own profile folder")
+def test_a_stand_in_home_never_stands_in_for_the_accounts_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    own = Path(os.environ["USERPROFILE"])
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    assert local_folders.account_home() == own
+    folders = local_folders.of("win32", tmp_path)
+    assert folders is not None
+    assert folders[1].path == tmp_path / "Documents"
