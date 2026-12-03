@@ -18,6 +18,7 @@ from atlas import paths
 from atlas.api.contracts.meetings import RecordingUploadResult, TranscriptTurn
 from atlas.one_off_tasks import OneOffTasks
 from atlas.store import meetings
+from atlas.voice.meeting_model import MeetingModelUnavailable
 from atlas.voice.meeting_stt import MeetingTranscriber
 from atlas.voice.vocabulary import meeting_words
 
@@ -90,13 +91,18 @@ class RecordingProcessor:
         except asyncio.CancelledError:
             meetings.set_recording(self.database, recording_id, "pending")
             raise
-        except Exception:
+        except Exception as error:
             logger.exception("Meeting transcription failed for %s", recording_id)
+            problem = (
+                f"{error} The audio is kept."
+                if isinstance(error, MeetingModelUnavailable)
+                else "Atlas couldn't transcribe this recording. The audio is kept; try again."
+            )
             meetings.set_recording(
                 self.database,
                 recording_id,
                 "failed",
-                problem="Atlas couldn't transcribe this recording. The audio is kept; try again.",
+                problem=problem,
             )
 
     async def _words_of(self, meeting_id: str) -> tuple[str, ...]:

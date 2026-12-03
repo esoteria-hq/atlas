@@ -52,6 +52,7 @@ from atlas.api.write_up_parts import WriteUpReader
 from atlas.api.ws import Accounts, websocket_router
 from atlas.approvals.approvals import settle_interrupted
 from atlas.compose.compose import Composer
+from atlas.config_voice import meeting_transcription
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices, LineSaid, OnTheLine
@@ -88,6 +89,7 @@ from atlas.tools.action_evidence import inspect_action
 from atlas.tools.action_review import execute as execute_reviewed
 from atlas.tools.action_review import prepare as prepare_review
 from atlas.tools.registry import Delegator, JsonObject, ToolContext
+from atlas.voice.local_meeting_stt import ParakeetMeetings
 from atlas.voice.meeting_stt import DeepgramMeetings, MeetingTranscriber
 from atlas.voice.stt import SpeechToText
 from atlas.your_voice.learn import YourVoice
@@ -135,7 +137,7 @@ def create_app(
     devices = Devices(connection, clock)
     loops = BackgroundLoops()
     one_offs = loops.one_offs
-    recordings = RecordingProcessor(connection, meeting_transcriber or DeepgramMeetings(), one_offs)
+    recordings = RecordingProcessor(connection, meeting_transcriber or _meeting_stt(), one_offs)
     followers = RolodexFollowers(loops, check_every=rolodex_check_every)
     using = Using(connection, providers, clock, cloud_computer=cloud_computer)
 
@@ -204,6 +206,10 @@ def create_app(
     socket = (agent, composer, voice, sessions, connection, accounts, devices, followers, loops)
     app.include_router(websocket_router(*socket))
     return app
+
+
+def _meeting_stt() -> MeetingTranscriber:
+    return DeepgramMeetings() if meeting_transcription() == "deepgram" else ParakeetMeetings()
 
 
 def _side_work(

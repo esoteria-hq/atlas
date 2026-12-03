@@ -62,6 +62,15 @@ def test_a_far_end_word_without_provider_speaker_is_unknown() -> None:
     ]
 
 
+def test_unlabeled_mic_words_do_not_invent_another_speaker() -> None:
+    mic = [word(i * 0.4, "First", 1) for i in range(20)]
+    mic.extend({"start": i, "end": i + 0.3, "word": "Later"} for i in range(20, 40))
+
+    result = turns_from(stereo([], mic), [])
+
+    assert {turn["speaker"] for turn in result} == {"You"}
+
+
 def test_nested_local_turns_cannot_hide_an_ambiguous_speaker() -> None:
     result = turns_from(
         stereo([word(50, "Tomorrow")], []),

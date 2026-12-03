@@ -1,0 +1,68 @@
+"""Local meeting transcription across the audio and native process boundary."""
+
+import sys
+import wave
+from pathlib import Path
+
+import pytest
+
+from atlas import paths
+from atlas.config_voice import meeting_transcription
+from atlas.voice.local_meeting_stt import ParakeetMeetings
+from atlas.voice.meeting_model import MeetingModel
+
+
+def test_a_deepgram_key_keeps_the_local_meeting_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "configured-voice-key")
+    assert meeting_transcription() == "local"
+
+    paths.config_file().write_text("voice:\n  meeting_transcription: deepgram\n")
+
+    assert meeting_transcription() == "deepgram"
+
+
+@pytest.mark.anyio
+async def test_local_recording_keeps_channels_and_times_across_windows(tmp_path: Path) -> None:
+    audio = tmp_path / "meeting.wav"
+    with wave.open(str(audio), "wb") as recording:
+        recording.setparams((2, 2, 16000, 0, "NONE", "not compressed"))
+        recording.writeframes(bytes(95 * 16000 * 4))
+    executable = tmp_path / "nemo-speech"
+    executable.write_text(
+        f"#!{sys.executable}\n"
+        """import json
+import sys
+from pathlib import Path
+
+operation, source, *options = sys.argv[1:]
+if operation == 'diarize':
+    Path(options[options.index('--output') + 1]).write_text(json.dumps({
+        'segments': [{'start': 0, 'end': 95, 'speaker': 1}],
+    }))
+else:
+    output = Path(options[options.index('--output-dir') + 1])
+    for window in Path(source).glob('*.wav'):
+        role, index = window.stem.split('-')
+        words = {
+            ('remote', '0'): [('First.', 1), ('Overlap.', 91)],
+            ('remote', '1'): [('Overlap.', 3)],
+            ('mic', '0'): [('Aside.', 2), ('Mine.', 4)],
+            ('mic', '1'): [],
+        }[role, index]
+        (output / (window.stem + '.json')).write_text(json.dumps({
+            'words': [{'word': word, 'start': start, 'end': start + 0.3} for word, start in words],
+        }))
+"""
+    )
+    executable.chmod(0o700)
+
+    async def model() -> MeetingModel:
+        return MeetingModel(executable, tmp_path / "parakeet.gguf", tmp_path / "diarizer.gguf")
+
+    result = await ParakeetMeetings(model).transcribe(audio, [], [{"start": 1.8, "end": 2.5}])
+
+    assert result.turns == [
+        {"at_sec": 1.0, "speaker": "Speaker 1", "text": "First."},
+        {"at_sec": 4.0, "speaker": "You", "text": "Mine."},
+        {"at_sec": 91.0, "speaker": "Speaker 1", "text": "Overlap."},
+    ]

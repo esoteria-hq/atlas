@@ -103,30 +103,32 @@ async def _audio(path: Path) -> AsyncIterator[bytes]:
 
 
 def turns_from(body: Json, speakers: list[Json], asides: list[Json] | None = None) -> list[Json]:
-    """Timed words become speaker turns: each voice's words make its own lines, which end at its
-    pause or at a sentence `TURN_SECONDS` into the line, and the lines run in the order they began.
-    Speaker bleed the canceller left on the mic is removed conservatively, and so is what the rep
-    said to Atlas itself (`asides`: when Dictate or Talk to Atlas listened)."""
     channels: list[Json] = body.get("results", {}).get("channels", [])
     words: list[Json] = []
     for channel, result in enumerate(channels):
         alternatives = result.get("alternatives", [])
         if alternatives:
             words.extend({**w, "channel": channel} for w in alternatives[0].get("words", []))
+    return turns_from_words(words, speakers, asides or [])
+
+
+def turns_from_words(words: list[Json], speakers: list[Json], asides: list[Json]) -> list[Json]:
+    """Keep whole speaker turns in start order, leaving out echoes and words said to Atlas."""
     far = [w for w in words if w["channel"] == 0]
     mic = [w for w in words if w["channel"] == 1]
     mic_counts: dict[int, int] = {}
     for w in mic:
-        speaker = int(w.get("speaker", 0))
-        mic_counts[speaker] = mic_counts.get(speaker, 0) + 1
+        speaker = w.get("speaker")
+        if isinstance(speaker, int) and not isinstance(speaker, bool) and speaker >= 0:
+            mic_counts[speaker] = mic_counts.get(speaker, 0) + 1
     room = (
-        len(far) <= max(10, len(mic) * 0.05)
+        room_audio(len(far), len(mic))
         and sum(count >= 20 and count >= len(mic) * 0.1 for count in mic_counts.values()) >= 2
     )
     clean: list[Json] = []
     echoed = _echo_positions(mic, far)
     for i, w in enumerate(mic):
-        if i not in echoed and not _within(w, asides or []):
+        if i not in echoed and not _within(w, asides):
             clean.append(w)
     clean.extend(far)
     clean.sort(key=lambda w: (float(w["start"]), w["channel"]))
@@ -156,6 +158,20 @@ def turns_from(body: Json, speakers: list[Json], asides: list[Json] | None = Non
     return out
 
 
+def room_audio(far_words: int, mic_words: int) -> bool:
+    """The system channel has too little speech to account for a remote meeting."""
+    return far_words <= max(10, mic_words * 0.05)
+
+
+def assign_speakers(words: list[Json], speakers: list[Json]) -> None:
+    """Label words whose timing identifies one speaker in the channel's timeline."""
+    timeline = _timeline(speakers)
+    for word in words:
+        speaker = _speaker_at(word, timeline)
+        if speaker is not None:
+            word["speaker"] = speaker
+
+
 def _finished(line: Json, end: float) -> bool:
     return end - float(line["at_sec"]) >= TURN_SECONDS and str(line["text"]).endswith(SENTENCE_ENDS)
 
@@ -183,25 +199,27 @@ def _speaker(
     if word["channel"] == 1 and not room:
         return "You"
     if word["channel"] == 0 and timeline:
-        start, end = float(word["start"]), float(word.get("end", word["start"]))
-        candidates: list[Json] = []
-        for starts, turns in timeline:
-            lo, hi = max(0, bisect_left(starts, start) - 1), bisect_right(starts, end) + 1
-            candidates.extend(turns[lo:hi])
-        supported = {
-            int(turn["speaker"])
-            for turn in candidates
-            if end > start
-            and min(end, turn["end"]) - max(start, turn["start"]) >= (end - start) / 2
-        }
-        if len(supported) != 1:
-            return "Unknown speaker"
-        return f"Speaker {supported.pop() + 1}"
+        on_timeline = _speaker_at(word, timeline)
+        return "Unknown speaker" if on_timeline is None else f"Speaker {on_timeline + 1}"
     speaker = word.get("speaker")
     if not isinstance(speaker, int) or isinstance(speaker, bool) or speaker < 0:
         return "Unknown speaker"
     offset = room_offset if word["channel"] == 1 else 0
     return f"Speaker {offset + speaker + 1}"
+
+
+def _speaker_at(word: Json, timeline: list[tuple[list[float], list[Json]]]) -> int | None:
+    start, end = float(word["start"]), float(word.get("end", word["start"]))
+    candidates: list[Json] = []
+    for starts, turns in timeline:
+        lo, hi = max(0, bisect_left(starts, start) - 1), bisect_right(starts, end) + 1
+        candidates.extend(turns[lo:hi])
+    supported = {
+        int(turn["speaker"])
+        for turn in candidates
+        if end > start and min(end, turn["end"]) - max(start, turn["start"]) >= (end - start) / 2
+    }
+    return supported.pop() if len(supported) == 1 else None
 
 
 # How far around a word or a span its sound reaches the other channel, in seconds.
