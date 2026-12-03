@@ -13,7 +13,7 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, Literal
 
-from atlas import config, file_kinds, paths
+from atlas import config, file_kinds, no_follow, paths
 from atlas.home_paths import OLD_TASK_FOLDER, as_shown, shown
 from atlas.store import document_sources, sessions
 from atlas.store.db import transaction
@@ -460,7 +460,7 @@ def read(database: sqlite3.Connection, file_id: str, offset: int, limit: int) ->
         raise ValueError("This published file is no longer kept.")
     if offset > file.size:
         raise ValueError("This file offset is outside the published file.")
-    descriptor = os.open(paths.published_dir() / file.id, os.O_RDONLY | os.O_NOFOLLOW)
+    descriptor = no_follow.open_file(paths.published_dir() / file.id, os.O_RDONLY)
     with os.fdopen(descriptor, "rb") as stream:
         found = os.fstat(stream.fileno())
         if not stat.S_ISREG(found.st_mode) or found.st_size != file.size:
