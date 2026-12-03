@@ -149,6 +149,7 @@ from atlas.api.contracts.obsidian import (
     ObsidianWriteResult,
 )
 from atlas.api.contracts.page_changes import PagesChangedPayload
+from atlas.api.contracts.project_folders import CodingProjectsParams, CodingProjectsResult
 from atlas.api.contracts.registry_methods import METHODS as METHODS
 from atlas.api.contracts.registry_types import EventContract as EventContract
 from atlas.api.contracts.registry_types import MethodContract as MethodContract
@@ -579,6 +580,14 @@ DEVICE_METHODS = by_name(
         CodingTranscriptResult,
         "Answer a coding job's messages and steps on the Mac as they stand, for its view: the"
         " newest kept, as the cloud computer's transcript answers them.",
+    ),
+    MethodContract(
+        "coding.projects",
+        CodingProjectsParams,
+        CodingProjectsResult,
+        "List the Project folders in the user's home folder on the Mac: each git project's name,"
+        " path, current branch and the GitHub repository its origin names, found by a bounded"
+        " walk that reads git's files as text and never runs git.",
     ),
     MethodContract(
         "apps.list",

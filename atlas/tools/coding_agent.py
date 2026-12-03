@@ -98,7 +98,9 @@ def _launch_said(own: Own) -> str:
 
 _LAUNCH = (
     "start a new coding job. Requires prompt and repo (a GitHub Repository the user picked for"
-    " Atlas, as owner/name; repositories lists them), unless new_repo is true. The job gets the"
+    " Atlas, as owner/name; repositories lists them), unless new_repo is true. When the user names"
+    ' a project by name ("my billing app"), projects finds it on the user\'s Mac and the GitHub'
+    " repository it belongs to, which is the repo to launch on. The job gets the"
     " Repository with its history, from its default branch or the branch starting_ref names; when"
     " it's done, Atlas pushes its Work branch and opens its pull request to that branch from the"
     " job's title and summary (a draft when draft is true), with no card: never open one yourself."
@@ -159,6 +161,13 @@ _ACTIONS: dict[str, Action] = {
         coding_job_reads.repositories,
         "the Repositories the user picked for Atlas, the only ones a job launches on, 100 per"
         " page; optional search filter and cursor.",
+    ),
+    "projects": Action(
+        coding_job_reads.projects,
+        "the user's Project folders on the user's Mac with Commands on: the git projects in the"
+        " user's home folder, each with its name, path, current branch and the GitHub repository"
+        ' its origin names (repo). Use it when the user names a project by name ("my billing'
+        ' app") or asks what code projects the user has, and to find which Repository it is.',
     ),
     "places": Action(
         coding_job_reads.places,

@@ -875,6 +875,10 @@ changing the Mailgun sending domain or Zoho Desk organization requires connectin
 A GitHub repository the user picked when connecting GitHub: the only code on GitHub Atlas reads or changes.
 _Avoid_: repo (in what the user reads), codebase, Project
 
+**Project folder**:
+A git project in the user's home folder on their Mac: its name (the folder's), its path, its current branch, and the GitHub repository its `origin` names when that is on GitHub. Atlas finds one without running git in it, and it need not be a Repository: the user never picked it for Atlas, and it may not be on GitHub at all.
+_Avoid_: project (alone), local repo, checkout, clone
+
 **Work branch**:
 A branch Atlas made in a Repository for its own changes, the only place it writes code; the user's other branches change only through a pull request a person merges.
 _Avoid_: task branch, Atlas branch
