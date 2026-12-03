@@ -8,6 +8,7 @@ a container's mark in its `system_root`."""
 
 import contextlib
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -22,6 +23,14 @@ CHROME_LABEL = "ai.esoteria.atlas.chrome"
 CHROME_NAMES = ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser")
 # The host's own systemd never answers a test, even one that takes the stand-in away.
 SYSTEMD_PROGRAMS = ("systemctl", "journalctl", "loginctl")
+# A container's first process when it is `sleep infinity`: it adopts each orphan and never reaps
+# one, so a process that ends there stays a zombie until the container does. It runs its
+# arguments and waits for them alone.
+NEVER_REAPS = """import ctypes, subprocess, sys
+PR_SET_CHILD_SUBREAPER = 36
+ctypes.CDLL(None).prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0)
+sys.exit(subprocess.run(sys.argv[1:]).returncode)
+"""
 CHROME_FOR_TESTING = (
     "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.88/linux64/"
     "chrome-linux64.zip"
@@ -235,6 +244,20 @@ class Computer:
             ["bash", "-s", "--", *flags],
             input=SCRIPT.read_text(),
             env=env,
+            capture_output=True,
+            text=True,
+            timeout=HANG_GUARD,
+            cwd=self.home,
+        )
+
+    def install_where_nothing_reaps(self, *runs: list[str]) -> subprocess.CompletedProcess[str]:
+        """Runs the installer with each list of flags in turn, stopping at the first that fails,
+        inside a container whose first process never reaps (NEVER_REAPS): every service it
+        started and stopped stays a zombie until the last run ends."""
+        each = [f"bash -s -- {shlex.join(flags)} < {shlex.quote(str(SCRIPT))}" for flags in runs]
+        return subprocess.run(
+            [sys.executable, "-c", NEVER_REAPS, "sh", "-c", " && ".join(each)],
+            env=self.env,
             capture_output=True,
             text=True,
             timeout=HANG_GUARD,

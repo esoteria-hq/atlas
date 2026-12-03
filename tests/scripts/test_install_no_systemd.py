@@ -106,6 +106,21 @@ def test_uninstall_stops_them_and_removes_what_starts_them_at_login(linux: Compu
     assert linux.keys.exists()
 
 
+
+def test_where_nothing_reaps_a_stopped_process_uninstall_ends_once_only_zombies_are_left(
+    linux: Computer,
+) -> None:
+    """A container started with `sleep infinity` leaves every stopped process a zombie, and its
+    uninstall waited 130 s per service for them to go (2026-12-03, 265 s)."""
+    finished = linux.install_where_nothing_reaps(
+        ["--from", str(linux.source), "--no-app"], ["--uninstall"]
+    )
+
+    assert finished.returncode == 0, finished.stdout + finished.stderr
+    assert len(linux.served("engine")) == 1 and len(linux.served("chrome")) == 1
+    assert not linux.running("engine") and not linux.running("chrome")
+    assert not linux.install_dir.exists()
+
 def test_a_desktop_login_starts_them_once_with_the_command_the_next_steps_name(
     linux: Computer,
 ) -> None:
