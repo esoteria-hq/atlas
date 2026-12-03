@@ -1,0 +1,306 @@
+"""The debug report: one zip the user saves from Help, Save a debug report…, and attaches to a
+GitHub issue. It holds the desktop's log, the tails of the engine's, Atlas's Chrome's and the
+installer's logs, the newest crash reports and, when the user chooses, the open chat's Trace.
+Every text part has the key file's values and credential shapes masked again before it goes in
+(docs/adr/2026-12-03-a-debug-report-is-a-file-the-user-attaches-to-an-issue.md)."""
+
+import io
+import json
+import platform
+import sqlite3
+import sys
+import zipfile
+import zlib
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from atlas import __version__, paths, trace_view
+from atlas.release import release_build
+from atlas.store import run_search
+from atlas.store.sessions import Session
+from atlas.text_security import redact
+
+ISSUES = "https://github.com/esoteria-hq/atlas/issues/new?template=bug_report.yml"
+# GitHub takes a file attached to an issue up to 25 MB.
+MOST_BYTES = 25 * 1000 * 1000
+ENGINE_LOG_TAIL = 5 * 1024 * 1024
+OTHER_LOG_TAIL = 1024 * 1024
+# The desktop keeps four logs of 5 MB at most (desktop/src/main/log-file.ts).
+DESKTOP_LOG_TAIL = 20 * 1024 * 1024
+CRASHES = 5
+CRASHES_WITHIN = timedelta(days=14)
+MOST_RUNS = 500
+# Room kept for README.txt, written last since it names what the cap left out.
+_README_ROOM = 64 * 1024
+# A key file's value shorter than this is no secret worth masking (`export SHORT=1`).
+_SHORTEST_SECRET = 8
+
+
+@dataclass(frozen=True)
+class Included:
+    """A file in the report. Text goes in masked; bytes (a crash report) go as they are."""
+
+    name: str
+    about: str
+    data: str | bytes
+
+
+@dataclass(frozen=True)
+class Missing:
+    """A file the report would hold but doesn't, and why, for README.txt."""
+
+    name: str
+    about: str
+    why: str
+
+
+type Part = Included | Missing
+
+
+@dataclass(frozen=True)
+class Places:
+    """Where this computer keeps what the report reads."""
+
+    # None off a Mac, where systemd's journal keeps the engine's and Chrome's output.
+    service_logs: Path | None
+    install_log: Path
+    crashes: Path
+    key_file: Path
+
+    @staticmethod
+    def here(system: str = sys.platform) -> "Places":
+        return Places(
+            service_logs=paths.service_logs_dir(system),
+            install_log=paths.install_log(),
+            crashes=paths.desktop_crashes_dir(),
+            key_file=paths.key_file(),
+        )
+
+
+@dataclass(frozen=True)
+class Chat:
+    """The chat a report carries: its session, title and Trace parts."""
+
+    session_id: str
+    title: str | None
+    trace: tuple[Part, ...]
+
+
+def chat_trace(database: sqlite3.Connection, session: Session) -> Chat:
+    """Every run of `session`, oldest first, as `trace.txt` and `trace.json`. Reads the database,
+    so call it on the thread that owns `database`."""
+    found = run_search.found(
+        database, run_search.Search(session_id=session.id), limit=MOST_RUNS, from_start=True
+    )
+    if not found:
+        why = "this chat has no runs yet"
+        trace: tuple[Part, ...] = (
+            Missing("trace.txt", _TRACE_TEXT, why),
+            Missing("trace.json", _TRACE_JSON, why),
+        )
+    else:
+        exported = {
+            "session": session.id,
+            "title": session.title,
+            "runs": [trace_view.exported(database, run) for run in found],
+        }
+        trace = (
+            Included(
+                "trace.txt",
+                _TRACE_TEXT,
+                "\n".join(trace_view.shown(database, run) for run in found),
+            ),
+            Included("trace.json", _TRACE_JSON, json.dumps(exported, indent=2, ensure_ascii=False)),
+        )
+    return Chat(session.id, session.title, trace)
+
+
+def built(
+    *,
+    made: datetime,
+    chat: Chat | None,
+    desktop_log: str | None,
+    places: Places,
+    most_bytes: int = MOST_BYTES,
+) -> bytes:
+    """The report as a zip, at most `most_bytes`: README.txt first, then each part that fits, in
+    the order a developer reads them; a part that doesn't fit is named in README.txt instead.
+    Reads files and compresses, so run it off the event loop."""
+    secrets = _key_file_values(places.key_file)
+    parts = [
+        *(chat.trace if chat else _no_chat()),
+        Included("desktop.log", _DESKTOP_LOG, desktop_log)
+        if desktop_log
+        else Missing("desktop.log", _DESKTOP_LOG, "the desktop sent no log"),
+        *_service_logs(places.service_logs),
+        _tail("install.log", "the installer's last run", places.install_log, OTHER_LOG_TAIL),
+        *_crashes(places.crashes, made),
+    ]
+    budget = most_bytes - _README_ROOM
+    fitted: list[Part] = []
+    packed: list[tuple[str, bytes]] = []
+    for part in parts:
+        if isinstance(part, Missing):
+            fitted.append(part)
+            continue
+        data = _masked(part.data, secrets) if isinstance(part.data, str) else part.data
+        cost = len(zlib.compress(data, 6)) + 2 * len(part.name) + 128
+        if cost > budget:
+            fitted.append(
+                Missing(part.name, part.about, f"left out: the report would pass {_mb(most_bytes)}")
+            )
+            continue
+        budget -= cost
+        fitted.append(part)
+        packed.append((part.name, data))
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+        archive.writestr("README.txt", _masked(_readme(made, chat, fitted), secrets))
+        for name, data in packed:
+            archive.writestr(name, data)
+    return buffer.getvalue()
+
+
+def tail_of_gzip(body: bytes, most: int = DESKTOP_LOG_TAIL) -> str:
+    """The last `most` bytes of what `body` unzips to, from a whole line, read a megabyte at a time
+    so a body that unzips to far more never sits in memory whole. Raises `zlib.error` for a body
+    that isn't gzip."""
+    unzipping = zlib.decompressobj(wbits=31)
+    kept = bytearray()
+    cut = False
+    left = body
+    while left and not unzipping.eof:
+        kept += unzipping.decompress(left, 1024 * 1024)
+        left = unzipping.unconsumed_tail
+        if len(kept) > most:
+            del kept[: len(kept) - most]
+            cut = True
+    if not unzipping.eof:
+        raise zlib.error("the gzip stream ends early")
+    return _from_a_whole_line(bytes(kept), cut=cut)
+
+
+_TRACE_TEXT = "the chat's Trace as text: what each model call was sent and answered"
+_TRACE_JSON = "the chat's Trace as JSON, each call's whole request and each tool call"
+_DESKTOP_LOG = "the desktop's log, oldest first"
+
+
+def _no_chat() -> tuple[Part, ...]:
+    why = "no chat was included"
+    return (Missing("trace.txt", _TRACE_TEXT, why), Missing("trace.json", _TRACE_JSON, why))
+
+
+def _service_logs(folder: Path | None) -> tuple[Part, ...]:
+    if folder is None:
+        return (
+            Missing(
+                "engine.log",
+                "the engine's log",
+                "on Linux the engine logs to systemd's journal: attach what"
+                " `journalctl --user -u atlas --since today` shows",
+            ),
+            Missing(
+                "chrome.log",
+                "Atlas's Chrome's log",
+                "on Linux it logs to systemd's journal: `journalctl --user -u atlas-chrome`",
+            ),
+        )
+    return (
+        _tail("engine.log", "the end of the engine's log", folder / "engine.log", ENGINE_LOG_TAIL),
+        _tail(
+            "chrome.log", "the end of Atlas's Chrome's log", folder / "chrome.log", OTHER_LOG_TAIL
+        ),
+    )
+
+
+def _tail(name: str, about: str, path: Path, most: int) -> Part:
+    try:
+        with path.open("rb") as file:
+            size = file.seek(0, io.SEEK_END)
+            file.seek(max(0, size - most))
+            data = file.read()
+    except FileNotFoundError:
+        return Missing(name, about, f"there is none at {path}")
+    except OSError as error:
+        return Missing(name, about, f"it couldn't be read ({error.strerror})")
+    return Included(name, about, _from_a_whole_line(data, cut=size > most))
+
+
+def _from_a_whole_line(data: bytes, *, cut: bool) -> str:
+    if cut and (end := data.find(b"\n")) != -1:
+        data = data[end + 1 :]
+    return data.decode("utf-8", errors="replace")
+
+
+def _crashes(folder: Path, made: datetime) -> list[Part]:
+    about = "a crash report of the desktop (a minidump)"
+    since = (made - CRASHES_WITHIN).timestamp()
+    try:
+        recent = [
+            path
+            for path in folder.glob("*.dmp")
+            if path.is_file() and path.stat().st_mtime >= since
+        ]
+    except OSError:
+        return []
+    # Named by when each came (`api.desktop_uploads`), so the names sort oldest first.
+    return [
+        Included(f"crash-reports/{path.name}", about, path.read_bytes())
+        for path in sorted(recent)[-CRASHES:]
+    ]
+
+
+def _key_file_values(path: Path) -> tuple[str, ...]:
+    try:
+        lines = path.read_text().splitlines()
+    except (FileNotFoundError, UnicodeDecodeError):
+        return ()
+    values: list[str] = []
+    for line in lines:
+        name, equals, value = line.strip().removeprefix("export ").partition("=")
+        value = value.strip().strip("'\"")
+        if equals and name and not name.startswith("#") and len(value) >= _SHORTEST_SECRET:
+            values.append(value)
+    return tuple(sorted(values, key=len, reverse=True))
+
+
+def _masked(text: str, secrets: tuple[str, ...]) -> bytes:
+    for secret in secrets:
+        text = text.replace(secret, "[REDACTED]")
+    return redact(text).encode()
+
+
+def _mb(size: int) -> str:
+    return f"{size / 1_000_000:g} MB"
+
+
+def _readme(made: datetime, chat: Chat | None, parts: list[Part]) -> str:
+    build = release_build()
+    lines = [
+        "Atlas debug report",
+        "",
+        f"Made {made.astimezone(UTC).strftime('%Y-%m-%d %H:%M')} UTC by Atlas {__version__}"
+        + (f" (build {build[:12]})" if build else "")
+        + f" on {platform.platform(terse=True)}.",
+        "",
+        f"Attach this file to a GitHub issue: {ISSUES}",
+        "",
+        "GitHub issues are public. Read this report before you attach it, and remove anything",
+        "private. Known secrets were masked in every text file. A crash report holds a piece of",
+        "the crashed process's memory and is not masked.",
+    ]
+    if chat is not None and any(isinstance(part, Included) for part in chat.trace):
+        lines += [
+            "",
+            f'trace.txt and trace.json hold the chat "{chat.title or "Untitled"}" (session'
+            f" {chat.session_id}): its messages, Atlas's answers, and what Atlas read for it,"
+            " such as emails, pages and records.",
+        ]
+    lines += ["", "In this report:"]
+    lines += [f"- {p.name}: {p.about}" for p in parts if isinstance(p, Included)]
+    missing = [p for p in parts if isinstance(p, Missing)]
+    if missing:
+        lines += ["", "Not in this report:"]
+        lines += [f"- {p.name} ({p.about}): {p.why}" for p in missing]
+    return "\n".join(lines) + "\n"

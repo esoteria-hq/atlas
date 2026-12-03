@@ -223,9 +223,9 @@ layers = [
     # Cards and how they are decided; mail as the model reads it.
     "approvals | mail_evidence",
     # What reads over the store and the user's connections; these may import each other: a run's
-    # Trace as text and JSON.
-    """connections : devices : mail_times : published_results : sign_in_mail : strict_json : \
-    trace_view""",
+    # Trace as text and JSON, and the debug report the API builds from it.
+    """connections : debug_report : devices : mail_times : published_results : sign_in_mail : \
+    strict_json : trace_view""",
     # The profile's database (the store) and the provider clients, neither importing the other.
     "integrations | store",
     # The configuration, the apps table, and the settings and tables built on them; these may

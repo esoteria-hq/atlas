@@ -20,6 +20,7 @@ from atlas.api.auth import RequireProfileToken
 from atlas.api.background_loops import BackgroundLoops
 from atlas.api.compatibility import RequireDesktopVersion, compatibility
 from atlas.api.contracts.health import Health
+from atlas.api.debug_reports import add_debug_report_routes
 from atlas.api.desktop_crashes import add_desktop_crash_routes
 from atlas.api.desktop_logs import add_desktop_log_routes
 from atlas.api.device_ws import Heard, add_device_routes
@@ -56,6 +57,7 @@ def source_routes(app: FastAPI, using: Using, instant: InstantSources | None) ->
 
 def http_routes(
     app: FastAPI,
+    using: Using,
     speech_to_text: SpeechToText | None,
     recordings: RecordingProcessor,
     devices: Devices,
@@ -67,6 +69,7 @@ def http_routes(
     app.get("/client/compatibility")(compatibility)
     add_desktop_crash_routes(app)
     add_desktop_log_routes(app)
+    add_debug_report_routes(app, using.database, using.clock)
     app.get("/health")(_health(loops))
     add_voice_routes(app, speech_to_text or deepgram_stt.from_config())
     add_recording_routes(app, recordings)
