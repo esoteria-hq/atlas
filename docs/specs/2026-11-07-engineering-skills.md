@@ -1,7 +1,8 @@
 # 15: Engineering and product skills
 
 **What to build:** Atlas does engineering and product work. The engineering and product template
-skills now marked "leave" come in under the skill import rules, with Cursor replaced by the coding job:
+skills now marked "leave" come in under the skill import rules, with the hosted coding agent replaced by
+the coding job:
 Engineer Bot's playbook; Engineering Lead's onboard, decompose, chase, digest and pr-attribution;
 the SWE bot's router, triage, code, babysit, test and monitor; QA bot's post-merge fail gate; Proto
 Bot's build and codebase; figma bro's design-to-code handoff and motion notes; PM bot's PRD cut;
@@ -28,7 +29,7 @@ package passing the import checks and the skill scan.
   is never force-pushed); "never merge without approval" stays and names Atlas's merge; the Notion
   board keeps "Notion database rows and properties" and hosted PR media "short-lived public links";
   "use a high-effort model" deleted (a coding job takes no model).
-- Engineering Lead: `engineering-loop-setup` (onboard), `decompose-into-coding-jobs` (Cursor
+- Engineering Lead: `engineering-loop-setup` (onboard), `decompose-into-coding-jobs` (hosted
   Projects become one coding job per unit on the task list), `chase-coding-work`, `pr-attribution`
   (a coding job commits as the user, so the trailer credits a teammate who asked) and
   `engineering-digest`. The chase says CodingAgent follows only this conversation's jobs; another

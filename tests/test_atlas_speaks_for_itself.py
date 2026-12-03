@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 IDENTIFIERS = (
     "atlas/api/research.py",
     "atlas/integrations/catalogues/*/*.json",
-    "docs/adr/2026-10-11-*-search-remains-unavailable-without-a-hard-charge-bound.md",
+    "docs/adr/*-search-remains-unavailable-without-a-hard-charge-bound.md",
     "docs/specs/2026-10-11-public-research-*.md",
     "skills/x-official-x-mcp-guide/SKILL.md",
     "tests/api/test_ws_public_research.py",
