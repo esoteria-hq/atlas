@@ -302,6 +302,28 @@ def test_connect_prints_the_line_that_points_this_computers_app_at_the_engine(
     assert "HTTPS" not in connected.stdout
 
 
+def test_connect_makes_an_existing_atlas_folder_and_client_file_private(
+    container: Container, tmp_path: Path
+) -> None:
+    container.start()
+    users_home = tmp_path / "users-computer"
+    (users_home / ".atlas").mkdir(parents=True, mode=0o755)
+    (users_home / ".atlas").chmod(0o755)
+    (users_home / ".atlas" / "client.json").write_text("{}")
+    (users_home / ".atlas" / "client.json").chmod(0o644)
+
+    connected = container.connect()
+
+    paste = next(line for line in connected.stdout.splitlines() if "client.json" in line)
+    subprocess.run(
+        ["sh", "-c", paste], env={"HOME": str(users_home), "PATH": "/usr/bin:/bin"}, check=True
+    )
+    client_file = users_home / ".atlas" / "client.json"
+    assert json.loads(client_file.read_text())["token"] == "made-by-setup"
+    assert stat.S_IMODE(client_file.stat().st_mode) == 0o600
+    assert stat.S_IMODE(client_file.parent.stat().st_mode) == 0o700
+
+
 def test_connect_from_another_computer_names_its_address_and_says_to_keep_it_private(
     container: Container,
 ) -> None:
