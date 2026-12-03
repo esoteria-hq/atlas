@@ -26,6 +26,7 @@ from typing import Any, Literal, Protocol
 
 from atlas import config, time_zones
 from atlas.connector_tiles import mac_app_tile
+from atlas.devices import local_folders
 from atlas.store import devices as stored
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,12 @@ CONNECTOR_NAMES: Mapping[str, str] = {
     "obsidian": "Obsidian",
     "mac_glances": "Glances",
 }
+
+# The engine's own Device: Files on the computer the engine runs on, where no Mac app answers for
+# them (`api.engine_files`). A computer's files have one owner, the Atlas app on a Mac and the
+# engine's own Device anywhere else, so an app on any other platform never answers for Files
+# (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md).
+ENGINE_DEVICE_ID = "engine"
 
 
 class Line(Protocol):
@@ -154,9 +161,8 @@ class Devices:
         is no longer quiet."""
         used = self._used.setdefault(device_id, next(self._order))
         self._quiet.discard(device_id)
-        device = OnTheLine(
-            device_id, name, platform, frozenset(connectors), line, used, _folders(files_open)
-        )
+        owned = _owned(device_id, platform, connectors)
+        device = OnTheLine(device_id, name, platform, owned, line, used, _folders(files_open))
         self._on_line = [d for d in self._on_line if d.device_id != device_id] + [device]
         self._remember(device)
         return device
@@ -171,7 +177,7 @@ class Devices:
         connectors: Collection[str],
         files_open: Collection[str] | None = None,
     ) -> None:
-        device.connectors = frozenset(connectors)
+        device.connectors = _owned(device.device_id, device.platform, connectors)
         folders = _folders(files_open)
         if device.files_open is not None and folders != device.files_open:
             device.files_changed_at = self._clock()
@@ -355,6 +361,8 @@ class Devices:
         app = CONNECTOR_NAMES.get(connector, connector)
         if device_id is not None:
             named = [d for d in self._on_line if d.device_id == device_id]
+            if named and named[0].device_id == ENGINE_DEVICE_ID:
+                self._nothing_to_read_here(connector)
             if not named:
                 name = stored.name_of(self._database, device_id) or "The user's Mac"
                 raise NotAnswered(
@@ -374,6 +382,7 @@ class Devices:
         on = self.switched_on(connector)
         if on:
             return on
+        self._nothing_to_read_here(connector)
         remembered = stored.with_connector(self._database, connector)
         if not remembered:
             if connector == "obsidian":
@@ -394,6 +403,13 @@ class Devices:
             away=True,
         )
 
+    def _nothing_to_read_here(self, connector: str) -> None:
+        """Raises NotAnswered, saying where to switch Files on where the engine runs, when its own
+        Device is on the line with nothing to read for `connector`."""
+        own = next((d for d in self._on_line if d.device_id == ENGINE_DEVICE_ID), None)
+        if connector == "mac_files" and own is not None and connector not in own.connectors:
+            raise NotAnswered(local_folders.nothing_to_read(own.name, own.platform), asked=False)
+
     def _remember(self, device: OnTheLine) -> None:
         stored.seen(
             self._database,
@@ -403,6 +419,14 @@ class Devices:
             connectors=device.connectors,
             now=self._clock().timestamp(),
         )
+
+
+def _owned(device_id: str, platform: str, connectors: Collection[str]) -> frozenset[str]:
+    """`connectors`, less Files on a Device that doesn't own its computer's files: an app on a
+    computer that isn't a Mac, whose files the engine's own Device answers for."""
+    if platform == "macos" or device_id == ENGINE_DEVICE_ID:
+        return frozenset(connectors)
+    return frozenset(connectors) - {"mac_files"}
 
 
 def _folders(files_open: Collection[str] | None) -> frozenset[str] | None:

@@ -26,3 +26,22 @@ assert.match(standInRefusal(home, home), /own home/);
 assert.match(standInRefusal('/Users', home), /own home/);
 """
     subprocess.run(["node", "--input-type=module", "-e", script], cwd=root, check=True)
+
+
+def test_a_runs_engine_reads_files_only_from_its_stand_in_home() -> None:
+    root = Path(__file__).resolve().parents[2]
+    folder = (root / ".claude/skills/verify-atlas/stand-in-home.mjs").as_uri()
+    script = f"""
+import assert from 'node:assert/strict';
+import {{filesSetting}} from {folder!r};
+assert.equal(filesSetting('', undefined), 'files: false\\n');
+assert.equal(
+  filesSetting(
+    'rep_name: Dana\\nfiles:\\n  home: /old\\n  downloads: off\\nvoice: x\\n',
+    '/home/v/files-home',
+  ),
+  'rep_name: Dana\\nvoice: x\\nfiles:\\n  home: "/home/v/files-home"\\n',
+);
+assert.equal(filesSetting('files: false\\n', undefined), 'files: false\\n');
+"""
+    subprocess.run(["node", "--input-type=module", "-e", script], cwd=root, check=True)

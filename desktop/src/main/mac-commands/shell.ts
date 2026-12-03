@@ -24,7 +24,8 @@ export interface ShellPorts {
   home: string;
   /** The user's own environment. */
   env: Record<string, string | undefined>;
-  /** How the computer's shell runs a command: zsh on a Mac, PowerShell on Windows (`shellOf`). */
+  /** How the computer's shell runs a command: zsh on a Mac, the user's own on Linux, PowerShell
+   * on Windows (`shellOf`). */
   shell: (command: string) => { program: string; args: string[] };
   /** Stops a job and everything it started. */
   stop?: (pid: number) => Promise<void>;
@@ -51,15 +52,21 @@ interface Job {
   changed: Set<() => void>;
 }
 
-/** The computer's own shell for a command: zsh as a login shell, so the user's PATH and tools are
- * there, or PowerShell on Windows. */
-export function shellOf(platform: NodeJS.Platform): ShellPorts["shell"] {
-  return platform === "win32"
-    ? (command) => ({
-        program: "powershell.exe",
-        args: ["-NoProfile", "-NonInteractive", "-Command", command],
-      })
-    : (command) => ({ program: "/bin/zsh", args: ["-l", "-c", command] });
+/** The computer's own shell for a command, as a login shell, so the user's PATH and tools are
+ * there: zsh on a Mac; on Linux, where zsh is often missing, the user's own (`SHELL`), else bash;
+ * PowerShell on Windows. */
+export function shellOf(
+  platform: NodeJS.Platform,
+  env: Record<string, string | undefined> = process.env,
+): ShellPorts["shell"] {
+  if (platform === "win32")
+    return (command) => ({
+      program: "powershell.exe",
+      args: ["-NoProfile", "-NonInteractive", "-Command", command],
+    });
+  const own = env["SHELL"];
+  const program = platform === "linux" ? (own && isAbsolute(own) ? own : "/bin/bash") : "/bin/zsh";
+  return (command) => ({ program, args: ["-l", "-c", command] });
 }
 
 /** Stops a job's whole process tree: its process group on a Mac, `taskkill /T` on Windows. */

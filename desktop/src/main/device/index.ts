@@ -33,7 +33,13 @@ import { jobBoxProfile } from "../coding-jobs/box";
 import { macCodingJobs } from "../coding-jobs/jobs";
 import { codingSkillsFolder } from "../coding-jobs/skills";
 import { installedOpenCode } from "../coding-jobs/opencode-install";
-import { computerName, helloOf, readThisDevice, writeThisDevice } from "./this-device";
+import {
+  computerName,
+  helloOf,
+  platformSaid,
+  readThisDevice,
+  writeThisDevice,
+} from "./this-device";
 import { readTimeZone, watchTimeZone } from "./time-zone";
 
 /** The rep using this computer is told the engine this often at most. */
@@ -60,7 +66,7 @@ export async function startDeviceLine({
 }> {
   let device = readThisDevice();
   const name = await computerName();
-  const platform = process.platform === "darwin" ? "macos" : "windows";
+  const platform = platformSaid();
   const home = homedir();
   // The account's own home, from macOS rather than HOME: a run started with a stand-in HOME
   // (a verify run's `--files`) still guards it.

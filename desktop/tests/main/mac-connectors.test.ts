@@ -6,7 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createMacConnectors, type MacConnectorPorts } from "../../src/main/device/mac-connectors";
-import { helloOf, readThisDevice, writeThisDevice } from "../../src/main/device/this-device";
+import {
+  helloOf,
+  platformSaid,
+  readThisDevice,
+  writeThisDevice,
+} from "../../src/main/device/this-device";
 import type { MacConnectorState, MacFolder } from "../../src/preload/bridge";
 
 const fresh = () => join(mkdtempSync(join(tmpdir(), "atlas-device-")), ".atlas", "device.json");
@@ -41,6 +46,12 @@ describe("this Device", () => {
     writeThisDevice({ ...first, macRoute: true }, path);
 
     expect(readThisDevice(path, () => "id-2").macRoute).toBe(true);
+  });
+
+  it("tells the engine which kind of computer it is: a Mac, a Windows PC or a Linux one", () => {
+    expect(platformSaid("darwin")).toBe("macos");
+    expect(platformSaid("win32")).toBe("windows");
+    expect(platformSaid("linux")).toBe("linux");
   });
 
   it("says the Mac route in its hello only when it is on, so an older engine takes the hello", () => {

@@ -1,0 +1,297 @@
+"""The engine's own Device answers files.changed, files.scope and files.read from the folders on
+the computer it runs on, as a Mac answers them (tests/api/fake_mac_files.py is that model), with
+Filter 1 and the off-limits places applied. Every folder here is a temporary stand-in home."""
+
+import base64
+import hashlib
+import os
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from atlas import paths
+from atlas.api import engine_file_reach, engine_files
+from atlas.api.engine_files import EngineFiles
+from atlas.devices.devices import Refused
+
+pytestmark = pytest.mark.anyio
+
+type Json = dict[str, Any]
+
+LIMITS = {"most_bytes": 20 * 1024 * 1024, "most_pages": 250}
+# 2026-10-09 15:00 UTC.
+T = 1_791_558_000.0
+
+
+@pytest.fixture
+def home(tmp_path: Path) -> Path:
+    home = tmp_path / "home"
+    for folder in ("Desktop", "Documents", "Downloads"):
+        (home / folder).mkdir(parents=True)
+    return home
+
+
+@pytest.fixture
+def files(home: Path) -> EngineFiles:
+    return EngineFiles("linux", home, name="Framework")
+
+
+def put(home: Path, path: str, data: bytes | str = b"hello", *, changed: float = T) -> Path:
+    file = home / path
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_bytes(data.encode() if isinstance(data, str) else data)
+    os.utime(file, (changed, changed))
+    return file
+
+
+def config(text: str) -> None:
+    paths.config_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.config_file().write_text(text)
+
+
+async def changed(files: EngineFiles, **window: Any) -> Json:
+    params = {"since": None, "before": None, "cursor": None, **LIMITS, **window}
+    return await files.ask("files.changed", params)
+
+
+def listed(answer: Json) -> list[str]:
+    return [file["path"] for file in answer["files"]]
+
+
+async def test_files_changed_lists_the_documents_in_the_folders_newest_first(
+    files: EngineFiles, home: Path
+) -> None:
+    put(home, "Documents/Acme notes.md", "Dana runs ops at Acme.", changed=T)
+    put(home, "Desktop/Deck.pptx", b"deck", changed=T + 60)
+    put(home, "Downloads/MSA.pdf", b"%PDF", changed=T - 60)
+
+    answer = await changed(files)
+
+    assert listed(answer) == [
+        "~/Desktop/Deck.pptx",
+        "~/Documents/Acme notes.md",
+        "~/Downloads/MSA.pdf",
+    ]
+    notes = answer["files"][1]
+    assert notes == {
+        "path": "~/Documents/Acme notes.md",
+        "size": len("Dana runs ops at Acme."),
+        "changed": T,
+        "pages": None,
+        "fingerprint": hashlib.sha256(b"Dana runs ops at Acme.").hexdigest(),
+    }
+    assert answer["cursor"] is None
+
+
+async def test_filter_1_leaves_out_hidden_code_and_other_kinds_of_files(
+    files: EngineFiles, home: Path
+) -> None:
+    put(home, "Documents/plan.md")
+    put(home, "Documents/.hidden.md")
+    put(home, "Documents/.notes/kept.md")
+    put(home, "Documents/~$Deck.pptx")
+    put(home, "Documents/photo.png")
+    put(home, "Documents/app/node_modules/readme.md")
+    put(home, "Documents/repo/.git/HEAD", b"ref")
+    put(home, "Documents/repo/README.md")
+    put(home, "Documents/Tools.app/info.txt")
+    put(home, "Documents/big.pdf", b"x" * 2048)
+
+    answer = await changed(files, most_bytes=1024)
+
+    assert listed(answer) == ["~/Documents/plan.md"]
+
+
+async def test_files_changed_keeps_to_its_window_and_lists_a_file_copied_in_with_an_old_date(
+    files: EngineFiles, home: Path
+) -> None:
+    now = time.time()
+    put(home, "Documents/old.md", changed=now - 86_400 * 30)
+    put(home, "Documents/new.md", changed=now - 10)
+    put(home, "Documents/later.md", changed=now + 3_600)
+
+    answer = await changed(files, since=now - 3_600, before=now + 60)
+
+    assert listed(answer) == ["~/Documents/new.md", "~/Documents/old.md"]
+
+
+async def test_files_changed_comes_a_page_at_a_time(files: EngineFiles, home: Path) -> None:
+    for n in range(engine_files.PAGE_FILES + 5):
+        put(home, f"Documents/note {n:02}.md", changed=T + n)
+
+    first = await changed(files)
+    rest = await changed(files, cursor=first["cursor"])
+
+    assert len(first["files"]) == engine_files.PAGE_FILES
+    assert rest["cursor"] is None
+    every = listed(first) + listed(rest)
+    assert every == [f"~/Documents/note {n:02}.md" for n in reversed(range(55))]
+
+
+async def test_a_folder_switched_off_in_config_yaml_lists_nothing(
+    files: EngineFiles, home: Path
+) -> None:
+    put(home, "Documents/plan.md")
+    put(home, "Downloads/MSA.pdf")
+    config("files:\n  downloads: off\n")
+
+    assert listed(await changed(files)) == ["~/Documents/plan.md"]
+    assert files.files_open() == frozenset({"desktop", "documents"})
+
+
+async def test_files_false_switches_every_folder_off(files: EngineFiles, home: Path) -> None:
+    put(home, "Documents/plan.md")
+    config("files: false\n")
+
+    assert listed(await changed(files)) == []
+    assert files.files_open() == frozenset()
+
+
+async def test_documents_mounted_in_atlas_own_folder_are_listed(
+    files: EngineFiles, home: Path
+) -> None:
+    mounted = paths.mounted_documents()
+    mounted.mkdir(parents=True)
+    put(mounted, "Acme/brief.md")
+
+    answer = await changed(files)
+
+    assert listed(answer) == [f"{mounted}/Acme/brief.md"]
+    assert "mounted" in files.files_open()
+
+
+async def test_a_link_out_of_the_folders_to_where_keys_are_kept_is_never_listed(
+    files: EngineFiles, home: Path
+) -> None:
+    put(home, ".ssh/notes.md", "secret")
+    (home / "Documents/notes.md").symlink_to(home / ".ssh/notes.md")
+    (home / "Documents/ssh").symlink_to(home / ".ssh")
+    keys = paths.atlas_home() / "keys.txt"
+    put(keys.parent, "keys.txt", "DEEPSEEK_API_KEY=x")
+    (home / "Documents/keys.txt").symlink_to(keys)
+
+    assert listed(await changed(files)) == []
+
+
+async def test_files_changed_says_a_folder_was_left_unread_past_its_bound(
+    files: EngineFiles, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(engine_files, "MOST_WALKED", 5)
+    for n in range(10):
+        put(home, f"Documents/note {n}.md")
+
+    answer = await changed(files)
+
+    assert answer["incomplete_folders"] == ["~/Documents/"]
+
+
+async def test_files_scope_says_whether_a_path_is_in_the_background_reach(
+    files: EngineFiles, home: Path
+) -> None:
+    put(home, "Documents/plan.md")
+    put(home, "Downloads/MSA.pdf")
+    put(home, "Documents/node_modules/x.md")
+    config("files:\n  downloads: off\n")
+
+    async def scope(path: str, *, folder: bool = False) -> tuple[bool, bool]:
+        answer = await files.ask("files.scope", {"path": path, "folder": folder})
+        return answer["eligible"], answer["present"]
+
+    assert await scope("~/Documents/plan.md") == (True, True)
+    assert await scope("~/Documents/", folder=True) == (True, True)
+    assert await scope("~/Downloads/MSA.pdf") == (False, True)
+    assert await scope("~/Documents/node_modules/x.md") == (False, True)
+    assert await scope("~/Documents/gone.md") == (False, False)
+    assert await scope("~/.ssh/id_rsa") == (False, False)
+
+
+async def read_whole(files: EngineFiles, path: str) -> tuple[bytes, Json]:
+    data, fingerprint = b"", None
+    while True:
+        answer = await files.ask(
+            "files.read", {"path": path, "fingerprint": fingerprint, "offset": len(data)}
+        )
+        data += base64.b64decode(answer["data"])
+        fingerprint = answer["fingerprint"]
+        if answer["end"]:
+            return data, answer
+
+
+async def test_files_read_sends_a_file_a_chunk_at_a_time(files: EngineFiles, home: Path) -> None:
+    content = os.urandom(engine_file_reach.CHUNK_BYTES + 10)
+    put(home, "Documents/deck.pdf", content, changed=T)
+
+    data, last = await read_whole(files, f"{home}/Documents/deck.pdf")
+
+    assert data == content
+    assert last["path"] == "~/Documents/deck.pdf"
+    assert last["fingerprint"] == hashlib.sha256(content).hexdigest()
+    assert last["changed"] == T
+
+
+async def test_files_read_refuses_a_file_that_changed_while_it_was_read(
+    files: EngineFiles, home: Path
+) -> None:
+    put(home, "Documents/plan.md", "one")
+    first = await files.ask(
+        "files.read", {"path": "~/Documents/plan.md", "fingerprint": None, "offset": 0}
+    )
+    put(home, "Documents/plan.md", "two")
+
+    with pytest.raises(Refused) as refused:
+        await files.ask(
+            "files.read",
+            {"path": "~/Documents/plan.md", "fingerprint": first["fingerprint"], "offset": 0},
+        )
+
+    assert refused.value.code == "changed"
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["~/.ssh/id_rsa", "~/Documents/id_rsa", "~/Documents/.env", "~/Documents/linked"],
+)
+async def test_files_read_never_opens_where_keys_are_kept(
+    files: EngineFiles, home: Path, path: str
+) -> None:
+    put(home, ".ssh/id_rsa", "-----BEGIN OPENSSH PRIVATE KEY-----")
+    put(home, "Documents/id_rsa", "-----BEGIN OPENSSH PRIVATE KEY-----")
+    put(home, "Documents/.env", "KEY=1")
+    (home / "Documents/linked").symlink_to(home / ".ssh/id_rsa")
+
+    with pytest.raises(Refused) as refused:
+        await files.ask("files.read", {"path": path, "fingerprint": None, "offset": 0})
+
+    assert refused.value.code == "off_limits"
+    assert "PRIVATE KEY" not in refused.value.message
+
+
+async def test_files_read_keeps_to_the_folders_switched_on(files: EngineFiles, home: Path) -> None:
+    put(home, "notes.md")
+    put(home, "Downloads/MSA.pdf")
+    config("files:\n  downloads: off\n")
+
+    with pytest.raises(Refused) as outside:
+        await files.ask("files.read", {"path": "~/notes.md", "fingerprint": None, "offset": 0})
+    with pytest.raises(Refused) as off:
+        await files.ask(
+            "files.read", {"path": "~/Downloads/MSA.pdf", "fingerprint": None, "offset": 0}
+        )
+    with pytest.raises(Refused) as missing:
+        await files.ask(
+            "files.read", {"path": "~/Documents/gone.md", "fingerprint": None, "offset": 0}
+        )
+
+    assert outside.value.code == "bad_request"
+    assert "Desktop and Documents" in outside.value.message
+    assert off.value.code == "switched_off"
+    assert missing.value.code == "not_found"
+
+
+async def test_an_ask_files_does_not_answer_here_is_refused(files: EngineFiles) -> None:
+    with pytest.raises(Refused) as refused:
+        await files.ask("files.write", {"path": "~/Documents/x.md"})
+
+    assert refused.value.code == "bad_request"

@@ -1,4 +1,4 @@
-// Setting up Atlas on this Mac (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md):
+// Setting up Atlas on this Mac or Linux computer (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md):
 // the installer main runs, followed as a checklist (`set-up-words.ts`), then Next, which opens
 // Atlas again on the engine it set up (main's own lines are made as it starts), where onboarding
 // asks which AI Atlas uses. A failure says what went wrong in plain words, with Try again, and on

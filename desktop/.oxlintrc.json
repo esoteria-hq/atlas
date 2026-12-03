@@ -671,6 +671,7 @@
       "files": ["src/main/update-identity.ts"],
       "rules": { "hidden-consoles/windows-hide": "off" }
     },
+    { "files": ["src/main/appimage.ts"], "rules": { "hidden-consoles/windows-hide": "off" } },
     {
       "files": ["tests/**/*.tsx"],
       "rules": {

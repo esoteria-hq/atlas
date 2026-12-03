@@ -39,6 +39,7 @@ describe("the rail's look", () => {
   it.each([
     ["a Mac", "darwin", "⌘K"],
     ["a PC", "win32", "Ctrl+K"],
+    ["Linux", "linux", "Ctrl K"],
   ])("names Search's key as %s's keyboard does", async (_, platform, key) => {
     await openMainWindow({ engine: new FakeEngine(), platform });
     const search = within(rail()).getByRole("button", { name: "Search or ask" });

@@ -1,7 +1,8 @@
 // Onboarding (old Atlas apps/desktop/src/renderer/views/atlas/GrantChecklist.tsx;
 // docs/adr/2026-11-05-onboarding-connects-nothing.md,
 // docs/adr/2026-11-13-onboarding-asks-for-folders-and-requires-four.md): Let Atlas in with this
-// computer's own permissions, a takeover, and nothing at the website. The four that talking to
+// computer's own permissions, a takeover, and nothing at the website or on Linux, which has no
+// helper to allow (it goes straight on to Home, finished as Open Atlas finishes). The four that talking to
 // Atlas needs hold Open Atlas; calls and files sit under them, to allow now or later. It also
 // shows while a just-paid Atlas is still being set up, since the permissions are this computer's
 // alone: the foot says so, and Open Atlas then waits on the Plan's screen. Finishing is remembered
@@ -19,7 +20,7 @@ import { Orb } from "../../components/orb/Orb";
 import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
 import { toast } from "../../components/toast";
 import { composeKeyOf } from "../../lib/compose-key";
-import { asksOnlyTheMic, onTheWeb } from "../../lib/platform";
+import { asksOnlyTheMic, onLinux, onTheWeb } from "../../lib/platform";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { isPlanVerdict } from "../../../shared/sign-in-verdict";
@@ -60,9 +61,11 @@ export function Onboarding() {
         // the server says Atlas works, then Home.
         if (isPlanVerdict(reach.$reach.get())) return navigator.go("plan");
         navigator.go("home");
-        const hold = onTheWeb()
-          ? "Welcome in. Ask Atlas anything here."
-          : `Welcome in. ${talkKey()} in any app and ask about what's on your screen.`;
+        // Linux has no helper, so no key of Atlas's works in another app there.
+        const hold =
+          onTheWeb() || onLinux()
+            ? "Welcome in. Ask Atlas anything here."
+            : `Welcome in. ${talkKey()} in any app and ask about what's on your screen.`;
         after(WELCOME_TOAST_MS, () => toast(hold));
       },
       () => {
@@ -78,7 +81,8 @@ export function Onboarding() {
 }
 
 /** Onboarding on this computer: Which AI first on a Self-hosted Atlas whose engine has none,
- * then Let Atlas in. Blank while either answer is coming, so neither screen flashes first. */
+ * then Let Atlas in, or on Linux, which has no permission to ask for, straight on to Home. Blank
+ * while either answer is coming, so neither screen flashes first. */
 function OnThisComputer(props: Parameters<typeof LetAtlasIn>[0]) {
   const engine = useEngine();
   const selfHosted = useQuery(selfHostedQuery());
@@ -86,11 +90,12 @@ function OnThisComputer(props: Parameters<typeof LetAtlasIn>[0]) {
   if (selfHosted.isPending || (selfHosted.data === true && model.isPending))
     return <TakeoverFrame center>{null}</TakeoverFrame>;
   if (model.data?.use === "needs-key") return <ChooseAi model={model.data} />;
+  if (onLinux()) return <NothingToAsk onFinish={props.onFinish} unfinished={props.unfinished} />;
   return <LetAtlasIn {...props} />;
 }
 
-/** The website: nothing to ask, so straight on to Home; if that fails, why, and Open Atlas to try
- * again. */
+/** The website and Linux: nothing to ask, so straight on to Home; if that fails, why, and Open
+ * Atlas to try again. */
 function NothingToAsk({ onFinish, unfinished }: { onFinish: () => void; unfinished: boolean }) {
   const finished = useRef(false);
   useEffect(() => {

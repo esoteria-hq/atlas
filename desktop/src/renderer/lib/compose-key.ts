@@ -1,7 +1,7 @@
 // The chosen Compose and Dictate bindings and press modes, kept current in every hint.
 import { useEffect, useState } from "react";
-import { chordCaps, keyNameFor, type KeyChoices } from "../../shared/keys";
-import { onTheWeb, onWindows } from "./platform";
+import { chordCaps, keyNameFor, type KeyChoices, pcKeyNames } from "../../shared/keys";
+import { onTheWeb } from "./platform";
 import { useKeysHealth } from "./use-keys-health";
 
 export interface ComposeKey {
@@ -17,8 +17,8 @@ export function composeKeyOf(choices: KeyChoices): ComposeKey {
   if (onTheWeb())
     return { caps: ["Ctrl", "Shift", "Space"], name: "Ctrl+Shift+Space", how: "Hold" };
   return {
-    caps: onWindows()
-      ? keyNameFor({ key: choices.compose, platform: "win32" }).split("+")
+    caps: pcKeyNames(window.atlas.platform)
+      ? keyNameFor({ key: choices.compose, platform: window.atlas.platform }).split("+")
       : chordCaps(choices.compose),
     name: keyNameFor({ key: choices.compose, platform: window.atlas.platform }),
     how: choices.composeMode === "tap" ? "Tap" : "Hold",
@@ -32,8 +32,8 @@ export function dictateKeyOf(choices: KeyChoices): ComposeKey | null {
   const name = keyNameFor({ key, platform: window.atlas.platform });
   return {
     caps:
-      key === "fn" || onWindows()
-        ? keyNameFor({ key, platform: onWindows() ? "win32" : window.atlas.platform }).split("+")
+      key === "fn" || pcKeyNames(window.atlas.platform)
+        ? keyNameFor({ key, platform: window.atlas.platform }).split("+")
         : chordCaps(key),
     name,
     how: choices.dictateMode === "tap" ? "Tap" : "Hold",

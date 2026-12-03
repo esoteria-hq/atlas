@@ -535,6 +535,8 @@ const config = {
     { files: ["src/main/**/*.ts"], rules: { "hidden-consoles/windows-hide": "error" } },
     // Its Windows check flashes a console during an update; its fix belongs to the update's work.
     { files: ["src/main/update-identity.ts"], rules: { "hidden-consoles/windows-hide": "off" } },
+    // It runs on Linux alone, which opens no console.
+    { files: ["src/main/appimage.ts"], rules: { "hidden-consoles/windows-hide": "off" } },
 
     // no-restricted-syntax, built in: the storage selectors on shipped code, the waits in tests.
     { files: ["tests/**/*.tsx"], rules: { "no-restricted-syntax": ["error", ...TEST_WAITS] } },

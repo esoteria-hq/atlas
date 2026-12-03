@@ -25,6 +25,7 @@ import type { Reads } from "./source-map";
 const COMPUTER_NAMES: Readonly<Record<DevicePlatform, string>> = {
   macos: "Mac",
   windows: "Windows PC",
+  linux: "Linux computer",
 };
 
 /** The rep's name as the engine knows it, and renaming them: Home's greeting reads it in every

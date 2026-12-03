@@ -1,0 +1,63 @@
+# The engine reads files itself where no Mac app does
+
+Status: accepted (2026-12-03).
+
+On a Mac the engine reads the user's documents by asking the Atlas app over the device line
+(`files.changed`, `files.scope`, `files.read`, `files.search`, `files.list`;
+`docs/adr/2026-10-10-the-server-asks-the-reps-mac-over-a-line-the-mac-opens.md`). A Self-hosted
+Atlas on Linux, in Docker, or on Windows has no Mac app to ask, so the Rolodex had no documents
+source and chat's Files tools refused with "switch it on in Atlas on their Mac".
+
+## Decision
+
+- **The engine's own Device.** Where the engine runs off a Mac and is self-hosted
+  (`config.self_hosted`: no gateway serves it), `atlas serve` attaches a Device of its own
+  (`ENGINE_DEVICE_ID`, `api/engine_files.py`) whose line answers the five Files asks from the
+  engine's disk, as the Mac app answers them: Filter 1, the same shapes, the same refusals. Every
+  caller (the Files tools, `Read` with a `machineId`, the Rolodex's readings, the Device watches)
+  reaches it through `Devices` unchanged. Esoteria's server is Linux too, and is never
+  self-hosted, so it never reads its own disk.
+- **Platforms are data.** `atlas/devices/local_folders.py`'s `PLATFORMS`, keyed by
+  `sys.platform`, holds each platform's folders under the home folder, its off-limits places and
+  whether its names ignore case. Linux has Desktop, Documents and Downloads. A Mac has no entry.
+  Windows is a new entry there, with no new branch elsewhere.
+- **Docker reads a mount.** Documents mounted at `<ATLAS_HOME>/documents` are read as a folder of
+  their own ("Mounted documents"). That folder is exempt from the rule that keeps Atlas's own
+  folder off-limits, only while it is a real folder inside it, never a link.
+- **The user's switches live in config.yaml.** `files:` turns each folder off (`downloads: off`)
+  or all of them (`files: false`), and `files: home:` names the home folder to read (the user's
+  own when the engine runs as a service user, a verify run's stand-in). Each pass re-reads it.
+- **Reach is the folders, for chat too.** On a Mac chat reaches the whole Mac
+  (`docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md`). Here the engine may
+  run on a shared server under its own account, so chat reaches only the folders switched on.
+  Where keys and sign-ins are kept is refused however a path gets there, links followed first:
+  the Mac's list (SSH and cloud keys, browsers' profiles, password managers, `~/.atlas`, shell
+  start-up files, key-named files) with each platform's own places.
+- **Search without Spotlight.** A search walks names breadth first, at most 20,000 entries looked
+  at and 5,000 kept, as the Mac's own fallback walk does. It also looks inside files the common
+  reader reads, newest first: at most 2,000 files a search, 20 of them converted documents (about
+  half a second each), keeping what it read for the next search. `walked` says when it left some
+  unread. Changed files come from the files' own modification and status-change times, as the
+  Mac's check of each Spotlight hit does.
+
+## One owner of a computer's files
+
+Two Devices could answer for one disk: a Linux engine's own Device, and an Atlas app on the same
+computer. A computer's files have one owner: the Atlas app on a Mac, the engine's own Device
+anywhere else. `Devices` keeps Files off for any app whose platform isn't `macos` (only the
+engine's own Device is exempt), and the engine's own Device never attaches on a Mac.
+`tests/devices/test_one_files_owner.py` holds the rule. A Mac app on another computer, connected
+to a Linux engine, still answers for that Mac's files: a different disk.
+
+We chose the engine over a Linux or Windows app because the engine is there on every self-hosted
+computer, Docker and headless servers included, where no app runs. On a Mac the app keeps the
+folders, because macOS grants folder access to the app.
+
+## Consequences
+
+- The engine's own Device is remembered like any other Device, and shows in the Account's list
+  and in ListMachines under the computer's host name.
+- A verify run writes `files: false` to its profile, or `files: home: <stand-in>` with
+  `--files`, so a Linux run never reads the developer's own home.
+- Not yet: a Settings switch for these folders (config.yaml only), XDG's localized folder names,
+  and the Mac's matching of names that look alike but are spelled differently (`names.ts`).

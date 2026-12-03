@@ -55,7 +55,7 @@ export interface Failure {
 }
 
 /** The installer's exit codes (scripts/install.sh's head, which install.ps1 keeps) in the user's
- * words. */
+ * words, on each computer that sets Atlas up on itself. */
 export function failureOf(code: number | null, computer: ComputerWord): Failure {
   switch (code) {
     case 3:

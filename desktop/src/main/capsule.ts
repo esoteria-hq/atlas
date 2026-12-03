@@ -93,12 +93,18 @@ const withSheet = (view: CapsuleView): boolean =>
   view.kind === "review" ||
   (view.kind === "listening" && Boolean(view.under));
 
+/** How a parked capsule leaves the screen. On a Mac and Windows it stays shown, fully transparent:
+ * ordering a panel out and back in loses its all-Spaces behaviour on macOS 26 (old Atlas ADR-589,
+ * lessons L27). On Linux it hides, as a desktop with no compositor draws a transparent window
+ * black (a 600x114 box mid-screen from launch, live 2026-12-03). */
+const parksBy = (platform: string): "transparent" | "hidden" =>
+  platform === "linux" ? "hidden" : "transparent";
+
 /**
- * Created once and never closed or hidden: between takes it is parked fully transparent and
- * click-through. Ordering a panel out and back in loses its all-Spaces behaviour on macOS 26
- * (old Atlas ADR-589, lessons L27). Its renderer also owns the microphone. The window is made by
- * `open`, once the main window has shown, or by whatever first needs it; what main sends before
- * its renderer says it listens (`rendererReady`) waits, in order.
+ * Created once and never closed: between takes it is parked (`parksBy`) and click-through. Its
+ * renderer also owns the microphone. The window is made by `open`, once the main window has shown,
+ * or by whatever first needs it; what main sends before its renderer says it listens
+ * (`rendererReady`) waits, in order.
  */
 export class CapsuleWindow implements ComposeCapsule {
   onMeetingDisplaced: (() => void) | null = null;
@@ -151,14 +157,23 @@ export class CapsuleWindow implements ComposeCapsule {
 
   /** `marks`: keep each bead's key-to-paint timings for `inspect` (a verify run's only).
    * `announce`: says words for a screen reader while focus stays in the user's app, as this window
-   * never takes focus and its live region goes unheard (`announcer`). */
+   * never takes focus and its live region goes unheard (`announcer`).
+   * `platform`: the computer's, which decides how the capsule parks. */
   constructor(
-    private readonly options: { marks?: boolean; announce?: (words: string) => void } = {},
+    private readonly options: {
+      marks?: boolean;
+      announce?: (words: string) => void;
+      platform?: string;
+    } = {},
   ) {}
 
   /** Words a screen reader says while focus stays in the user's app. */
   announce(words: string): void {
     this.options.announce?.(words);
+  }
+
+  private get platform(): string {
+    return this.options.platform ?? process.platform;
   }
 
   /** A press the user started (the key, the menu bar's item, a verify call): the capsule may open
@@ -235,7 +250,7 @@ export class CapsuleWindow implements ComposeCapsule {
       hasShadow: false,
       // The sheet's keys work on the first click, though the capsule never takes focus.
       acceptFirstMouse: true,
-      type: process.platform === "darwin" ? "panel" : "toolbar",
+      type: this.platform === "darwin" ? "panel" : "toolbar",
       webPreferences: {
         preload: join(__dirname, "../preload/index.js"),
         contextIsolation: true,
@@ -268,7 +283,9 @@ export class CapsuleWindow implements ComposeCapsule {
     const devUrl = process.env["ELECTRON_RENDERER_URL"];
     if (devUrl) void window.loadURL(`${devUrl}#capsule`);
     else void window.loadFile(join(__dirname, "../renderer/index.html"), { hash: "capsule" });
-    window.once("ready-to-show", () => window.showInactive());
+    // Parked hidden, it shows only once a view is drawn (`appear`).
+    if (parksBy(this.platform) === "transparent")
+      window.once("ready-to-show", () => window.showInactive());
     return window;
   }
 
@@ -368,7 +385,7 @@ export class CapsuleWindow implements ComposeCapsule {
     // there: shown at once, the parked window showed for a frame, then a sheet's window grew and
     // macOS stretched what it held, a blur before the meeting offer (live 2026-10-22). A view
     // replacing one on screen shows at once, as its own animation carries the change.
-    if (wasShown && !this.revealing) this.open().setOpacity(1);
+    if (wasShown && !this.revealing) this.appear();
     else {
       this.revealing = true;
       this.revealTimer = setTimeout(() => this.reveal(), REVEAL_ANYWAY_MS);
@@ -455,7 +472,7 @@ export class CapsuleWindow implements ComposeCapsule {
     clearTimeout(this.revealTimer);
     if (!this.revealing) return;
     this.revealing = false;
-    if (this.view.kind !== "hidden") this.open().setOpacity(1);
+    if (this.view.kind !== "hidden") this.appear();
   }
 
   /** The window as it stands, for a verify run's `capsule state`: read only. */
@@ -555,9 +572,18 @@ export class CapsuleWindow implements ComposeCapsule {
     else this.waiting.push(told);
   }
 
+  /** On the screen, drawn. */
+  private appear(): void {
+    const window = this.open();
+    if (parksBy(this.platform) === "hidden" && !window.isVisible()) window.showInactive();
+    window.setOpacity(1);
+  }
+
   /** The next press starts as the capsule alone; its renderer says how tall it is from there. */
   private park(): void {
-    this.open().setOpacity(0);
+    const window = this.open();
+    window.setOpacity(0);
+    if (parksBy(this.platform) === "hidden") window.hide();
     this.height = LEAST_HEIGHT;
   }
 

@@ -60,7 +60,9 @@ ALLOWED = {
 
 
 @pytest.fixture
-def app_options() -> dict[str, Any]:
+def app_options(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    # The engine's own Device reads files from HOME: an empty stand-in, never the developer's.
+    monkeypatch.setenv("HOME", str(tmp_path / "stand-in-home"))
     return {
         "observe_sources": True,
         "discover_mail": True,

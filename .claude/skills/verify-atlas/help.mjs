@@ -30,6 +30,8 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
   up --keep <name>              a profile that outlives its runs, for real accounts: .verify/kept/<name>/home,
                                 engine on 127.0.0.1:8700 (the accounts' registered development return
                                 address); sign each account in once by hand, later runs reuse it
+  up --app <executable>         drive a packaged app (a Linux AppImage) as built instead of desktop/out:
+                                no build, its own sandbox choice, no say or stand-in helper
   up --installed <profile>      the app on a profile scripts/install.sh made (its ATLAS_HOME), against the
                                 engine its service runs; starts no engine, and down keeps the profile
   up --first-launch             the app on a profile never set up and no engine: Welcome, and Run on

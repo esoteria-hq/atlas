@@ -20,7 +20,7 @@ import type { SignInProvider } from "../../../preload/bridge";
 import type { SignInVerdict } from "../../api/sign-in";
 import { useSelfHosted } from "../../api/self-hosted";
 import { attempt } from "../../lib/attempt";
-import { computerWord } from "../../lib/platform";
+import { computerWord, onLinux } from "../../lib/platform";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { useScreenMeta } from "../shell/screen-meta";
@@ -123,7 +123,8 @@ export function SignedOut() {
                   Run on this {computerWord()}
                 </Button>
                 <p className="m-0 text-faint text-ink-3">
-                  Runs free on your {computerWord()} with your Claude or ChatGPT plan, or an AI key.
+                  Runs free on {onLinux() ? "this computer" : `your ${computerWord()}`} with your
+                  Claude or ChatGPT plan, or an AI key.
                 </p>
               </>
             )}

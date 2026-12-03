@@ -114,3 +114,27 @@ describe("updating Atlas on this Mac after the app updated", () => {
     await eventually(() => expect(checklist()[1]).toBe("> Getting Atlas"));
   });
 });
+
+describe("updating Atlas on Linux", () => {
+  it("says this computer: the hold, its checklist and a failure", async () => {
+    const fake = new FakeSelfHosting();
+    await openMainWindow({
+      server: SELF_HOSTED,
+      platform: "linux",
+      bridge: { selfHosting: fake.bridge },
+    });
+    await screen.findByRole("navigation", { name: "Atlas" });
+    await tell(fake, { phase: "running", to: "0.1.10", step: "service" });
+
+    const box = screen.getByRole("alertdialog", { name: "Updating Atlas on this computer" });
+    expect(box).toHaveTextContent(
+      "Atlas updated to 0.1.10, so Atlas on this computer is updating too.",
+    );
+    expect(checklist()[3]).toBe("> Keeping it running when your computer starts");
+    await tell(fake, { phase: "failed", to: "0.1.10", code: 6 });
+    expect(within(box).getByRole("alert")).toHaveTextContent(
+      "Atlas on this computer couldn't download its update, so it stays on the version from before. Check you're online, then Try again.",
+    );
+    expect(box.textContent).not.toMatch(/Mac/);
+  });
+});
