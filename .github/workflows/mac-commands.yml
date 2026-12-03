@@ -10,19 +10,6 @@ on:
     outputs:
       box:
         value: ${{ jobs.box.outputs.box }}
-  push:
-    branches: [main]
-    paths:
-      - "desktop/src/main/mac-commands/**"
-      - "desktop/src/main/coding-jobs/box.ts"
-      - "desktop/src/main/mac-files/off-limits.ts"
-      - "atlas/devices/off_limits.json"
-      - "desktop/src/main/device/asks.ts"
-      - "desktop/tests/main/mac-commands-box.test.ts"
-      - "desktop/tests/main/coding-jobs-box.test.ts"
-      - "desktop/tests/main/coding-jobs-mac.ts"
-      - "desktop/tests/main/processes.ts"
-      - ".github/workflows/mac-commands.yml"
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -38,7 +25,7 @@ on:
       - "desktop/tests/main/processes.ts"
       - ".github/workflows/mac-commands.yml"
 
-# A PR's newer push replaces its older run; main runs every commit to the end.
+# A PR's newer push replaces its older run. Merge candidates run to the end through ci.yml.
 concurrency:
   group: mac-commands-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

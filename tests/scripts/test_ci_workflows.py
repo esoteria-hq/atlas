@@ -691,6 +691,7 @@ def test_the_cloud_computer_suite_drives_the_chrome_a_cloud_computer_installs() 
 
 def test_the_mac_commands_check_runs_whenever_a_file_its_test_runs_changes() -> None:
     on = triggers(WORKFLOWS / "mac-commands.yml")
+    assert set(on) == {"pull_request", "workflow_call"}
     loaded: set[Path] = set()
     waiting = [ROOT / "desktop" / "tests" / "main" / "mac-commands-box.test.ts"]
     while waiting:
@@ -708,10 +709,9 @@ def test_the_mac_commands_check_runs_whenever_a_file_its_test_runs_changes() -> 
                 waiting.append(imported)
     files = sorted(str(path.relative_to(ROOT)) for path in loaded)
 
-    for event in ("push", "pull_request"):
-        paths = on[event]["paths"]
-        missing = [f for f in files if not any(fnmatch.fnmatch(f, path) for path in paths)]
-        assert missing == [], event
+    paths = on["pull_request"]["paths"]
+    missing = [f for f in files if not any(fnmatch.fnmatch(f, path) for path in paths)]
+    assert missing == []
 
 
 def test_the_queue_calls_the_mac_commands_workflow() -> None:
