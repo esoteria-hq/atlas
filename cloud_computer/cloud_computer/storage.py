@@ -2,7 +2,6 @@
 `/data/projects`, its historical name) has a kernel byte cap."""
 
 import contextlib
-import grp
 import json
 import os
 import shutil
@@ -35,6 +34,9 @@ class Storage:
         policy = {"project_bytes": project_bytes, "free_bytes": free_bytes}
         temporary = self.policy_file.with_suffix(".next")
         temporary.write_text(json.dumps(policy))
+        # Only a cloud computer sets one; Windows has no `grp`, and Atlas's Chrome imports this.
+        import grp
+
         with contextlib.suppress(KeyError):
             os.chown(temporary, -1, grp.getgrnam("cc-shared").gr_gid)
         os.chmod(temporary, 0o640)
