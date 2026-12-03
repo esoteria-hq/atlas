@@ -10,7 +10,6 @@ import logging
 import os
 import shutil
 import sqlite3
-import sys
 from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
 from pathlib import Path
@@ -221,7 +220,7 @@ def environment(token: SecretStr | None = None) -> dict[str, str]:
     Windows's own folders) emptied, the engine's keys (the models', the apps' sign-ins, the
     Vault's) among them, and an Anthropic key always; signed in with `token`, from `claude
     setup-token`, when the user pasted one."""
-    sees = _CLAUDE_SEES.union(paths.WINDOWS_OWN if sys.platform == "win32" else ())
+    sees = _CLAUDE_SEES.union(paths.windows_own())
     hidden = {
         name: ""
         for name in os.environ

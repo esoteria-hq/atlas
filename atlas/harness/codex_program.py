@@ -11,7 +11,6 @@ import json
 import logging
 import os
 import re
-import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
@@ -178,7 +177,7 @@ class Opened:
 def environment() -> dict[str, str]:
     """The environment the user's Codex starts with: `_CODEX_SEES` of the engine's, and on a PC
     Windows's own folders, nothing else."""
-    sees = _CODEX_SEES.union(paths.WINDOWS_OWN if sys.platform == "win32" else ())
+    sees = _CODEX_SEES.union(paths.windows_own())
     return {
         name: value
         for name, value in os.environ.items()

@@ -15,6 +15,12 @@ from pathlib import Path
 # find the user's home, temporary folder and settings.
 WINDOWS_OWN = ("SYSTEMROOT", "TEMP", "TMP", "PATHEXT", "USERPROFILE", "LOCALAPPDATA", "APPDATA")
 
+
+def windows_own() -> tuple[str, ...]:
+    """`WINDOWS_OWN` on a PC, none elsewhere: read when a program starts, not when this loads."""
+    return WINDOWS_OWN if sys.platform == "win32" else ()
+
+
 # The PATH every program the engine starts runs with (git, LibreOffice, Poppler): the engine reads
 # no environment variable but ATLAS_HOME and its secrets. The server's apt packages are in
 # /usr/bin; a developer's Mac has them from Homebrew (/opt/homebrew/bin, /usr/local/bin on Intel).
