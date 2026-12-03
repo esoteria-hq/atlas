@@ -111,7 +111,10 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   Atlas then says in a chat that it can't browse. On Linux the installer starts the Chrome it
   chose once, headless with its sandbox on, before it sets up the service: one that can't start
   ends the install with exit 10 and the line Chrome stopped on, or the Google Chrome words when its
-  sandbox stopped it (ESO-686). On a Mac it checks only that the service answers. A Chrome that
+  sandbox stopped it (ESO-686). One that can't load its libraries (a bare server or container)
+  gets, on Debian and Ubuntu, the apt command for the packages Chrome for Testing needs under that
+  release's names (renamed for 64-bit time from Debian 13 and Ubuntu 24.04), and elsewhere the
+  libraries `ldd` finds missing, to look for in the system's packages. On a Mac it checks only that the service answers. A Chrome that
   can't start later, at a page Atlas asks for, is refused by the service (424) in words that name
   Atlas's Chrome, never as a server error; on Linux they add that running the install command
   again says what to fix. A rerun that fails to set Atlas's Chrome up, when the Chrome an earlier
