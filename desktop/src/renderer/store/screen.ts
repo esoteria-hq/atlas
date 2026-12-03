@@ -131,7 +131,7 @@ export interface Screen {
    * opening a second stream. */
   $drawing: ReturnType<typeof atom<ScreenDrawing | null>>;
   /** Follow the session now open (its updates; the Screen hides until it browses). */
-  follow(sessionId: string | null): void;
+  follow(sessionId: string | null, placement?: ScreenPlacement): void;
   /** Open the Screen in the pane. It only watches: it never wakes the cloud computer. */
   show(): void;
   /** The user is about to need the open chat's cloud computer (typing in the chat): the engine
@@ -154,12 +154,23 @@ export interface Screen {
   stop(): void;
 }
 
+type ScreenPlacement = "chat" | "standalone";
+
 export function createScreen(engine: EngineClient, pane: SidePane): Screen {
   const $screen = atom<ScreenState>(EMPTY);
   const $endings = atom<Readonly<Record<string, HandBackEnding>>>({});
   const shown = (sessionId: string | null) =>
     pane.of(pane.$pane.get(), sessionId).showing?.kind === "screen";
-  const core: ScreenCore = { engine, pane, $screen, $endings, shown, revision: 0, heard: 0 };
+  const core: ScreenCore = {
+    engine,
+    pane,
+    $screen,
+    $endings,
+    shown,
+    revision: 0,
+    heard: 0,
+    placement: "standalone",
+  };
   /** Add how `sessionId`'s asks ended, as the engine keeps them, and the update it last told the
    * chat while the Screen still knows no stage for it (a push since is newer); unread, they wait
    * for the next. */
@@ -225,8 +236,9 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
     $screen,
     $endings,
     $drawing: atom<ScreenDrawing | null>(null),
-    follow: (sessionId) => {
+    follow: (sessionId, placement = "standalone") => {
       const now = $screen.get();
+      core.placement = placement;
       if (now.sessionId !== sessionId || now.paneSessionId !== sessionId) {
         core.revision++;
         $screen.set({
@@ -239,8 +251,9 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
         readEndings(sessionId);
         readState(core, sessionId);
       }
+      forgetUnstreamedScreen(core);
     },
-    show: () => pane.open($screen.get().paneSessionId, SCREEN_ITEM),
+    show: () => placeScreen(core, "open"),
     present: (intent) => {
       const { sessionId, paneSessionId, available } = $screen.get();
       if (!sessionId || sessionId !== paneSessionId || !available) return;
@@ -266,7 +279,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
         readPlace(core, sessionId);
       }
       $screen.set({ ...$screen.get(), asked: true, taskId: taskId ?? $screen.get().taskId });
-      pane.open(paneSessionId, SCREEN_ITEM);
+      placeScreen(core, "open");
     },
     takeOver: (asked = false, step) => takeOver(core, asked, step),
     handBack: (ending = "done", step) => handBack(core, ending, step),
@@ -291,10 +304,23 @@ interface ScreenCore {
   $screen: ReturnType<typeof atom<ScreenState>>;
   $endings: ReturnType<typeof atom<Readonly<Record<string, HandBackEnding>>>>;
   shown: (sessionId: string | null) => boolean;
+  placement: ScreenPlacement;
   revision: number;
   /** How many `computer.update`s the engine pushed for the followed computer, so a read that went
    * out before one changes nothing. */
   heard: number;
+}
+
+function usesPane(core: ScreenCore): boolean {
+  return core.placement === "standalone" || core.$screen.get().browser === "cloud_computer";
+}
+
+function placeScreen(core: ScreenCore, intent: "open" | "offer") {
+  if (usesPane(core)) core.pane[intent](core.$screen.get().paneSessionId, SCREEN_ITEM);
+}
+
+function forgetUnstreamedScreen(core: ScreenCore) {
+  if (!usesPane(core)) core.pane.forget(core.$screen.get().paneSessionId, SCREEN_ITEM);
 }
 
 const ACTIVITIES: ReadonlySet<ComputerState> = new Set(COMPUTER_ACTIVITIES);
@@ -312,7 +338,7 @@ function computerUpdated(
   sessionId: string,
   update: EventOf<"computer.update">["payload"],
 ) {
-  const { $screen, pane } = core;
+  const { $screen } = core;
   const now = $screen.get();
   if (sessionId !== now.sessionId) return;
   const { state, text, page_title, page_url, task_id, route, held_by, lifecycle, browser } = update;
@@ -339,8 +365,8 @@ function computerUpdated(
     asked: changedTask ? false : now.asked,
     handedBack: changedTask ? false : now.handedBack,
   });
-  if (browsing || (state === "ready" && task_id != null))
-    pane.offer(now.paneSessionId, SCREEN_ITEM);
+  forgetUnstreamedScreen(core);
+  if (browsing || (state === "ready" && task_id != null)) placeScreen(core, "offer");
 }
 
 /** Read `sessionId`'s Screen as the engine knows it (`screen.state`) and take from it what this
@@ -369,7 +395,9 @@ function readPlace(core: ScreenCore, sessionId: string | null) {
   if (!sessionId) return;
   core.engine.request("screen.state", { session_id: sessionId }).then(
     ({ browser }) => {
-      if (browser) core.$screen.set({ ...core.$screen.get(), browser });
+      if (!browser) return;
+      core.$screen.set({ ...core.$screen.get(), browser });
+      forgetUnstreamedScreen(core);
     },
     () => undefined,
   );
@@ -381,7 +409,11 @@ function readBack(
   { computer, holder, task_id, card_waiting, ask, browser }: ScreenStateResult,
 ) {
   // What the engine last told the chat, without its page or task, as a push would say it.
-  if (computer) computerUpdated(core, sessionId, computer);
+  if (computer)
+    computerUpdated(core, sessionId, {
+      ...computer,
+      browser: browser ?? computer.browser,
+    });
   const now = core.$screen.get();
   const held = holder === "rep";
   core.$screen.set({
@@ -395,7 +427,8 @@ function readBack(
     ask: ask ?? now.ask,
     asked: now.asked || ask !== null,
   });
-  if (held || card_waiting) core.pane.offer(now.paneSessionId, SCREEN_ITEM);
+  forgetUnstreamedScreen(core);
+  if (held || card_waiting) placeScreen(core, "offer");
 }
 
 /** Aim the Screen at `step`'s computer, the way `signIn` does, without opening the pane. */
@@ -420,11 +453,11 @@ function aim(core: ScreenCore, step?: AskedStep) {
 }
 
 async function takeOver(core: ScreenCore, asked: boolean, step?: AskedStep) {
-  const { $screen, engine, pane } = core;
+  const { $screen, engine } = core;
   aim(core, step);
   const revision = ++core.revision;
   const now = $screen.get();
-  pane.open(now.paneSessionId, SCREEN_ITEM);
+  placeScreen(core, "open");
   $screen.set({ ...$screen.get(), available: true, problem: null });
   try {
     const result = await engine

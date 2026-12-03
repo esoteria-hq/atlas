@@ -57,11 +57,11 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   (`chromium-browser` a script that runs it), and a snap can't write the profile in the hidden
   `~/.atlas`.
 - **Headless always; Take over shows it.** Atlas never opens a window while it works, in a chat or
-  in work nobody watches. The user's Take over (RequestTakeOver's card, or the Screen's "Show
-  Atlas's browser") restarts that task's Chrome visible on the same page, so the user can sign in
+  in work nobody watches. The user's Take over (RequestTakeOver's card, or the chat header's
+  "Open browser window") restarts that task's Chrome visible on the same page, so the user can sign in
   to a site or watch; Hand back hides it again. The saved sign-ins store carries what they signed
-  in to every later browser. The Screen shows no picture of Atlas's Chrome: it says where the
-  browser is and offers to show it.
+  in to every later browser. The chat keeps the controls in its header because Atlas's Chrome has
+  no Screen to stream.
 - **Web search without a key goes through the browser.** With a Tavily key, WebSearch and WebFetch
   use Tavily as before. Without one, on Atlas's Chrome, WebSearch reads DuckDuckGo's HTML results
   page and WebFetch opens the page and reads it as Markdown. A cloud computer's profile is

@@ -2,6 +2,11 @@
 
 The Screen and a chat's Cloud computer entry, Take over and Hand back, Teach a task and the cloud computer's lifecycle. Moved from `desktop/AGENTS.md`.
 
+A chat using Atlas's Chrome puts `Open browser window` and `Hand back` in its header. The
+Screen store follows that chat without offering a Screen to the side pane. Sign-in cards and the
+header use the same handover, including after reload. A full computer opens its live Screen as
+described below, including when a Self-hosted Atlas runs that computer in Docker.
+
 A chat that used the cloud computer has one Cloud computer entry at its top (The Screen, below):
 its stage as the engine last said it, lit while Atlas or a helper is on it. Its only card in a
 chat is the hand-over card (and a helper's sign-in), whose control wording follows the holder
