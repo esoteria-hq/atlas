@@ -373,6 +373,22 @@ def test_the_desktops_types_lint_and_builds_run_beside_its_test_shards_not_befor
     assert shards == [f"desktop-tests --shard={i}/{len(shards)}" for i in range(1, len(shards) + 1)]
 
 
+def test_real_app_uploads_only_the_smoke_evidence_and_logs() -> None:
+    steps = ci_jobs()["real-app"]["steps"]
+    upload = next(step for step in steps if step.get("with", {}).get("name") == "real-app-evidence")
+    options = upload["with"]
+
+    assert any(step.get("id") == "smoke" and "smoke.sh" in step["run"] for step in steps)
+    assert options["include-hidden-files"] is True
+    assert set(options["path"].splitlines()) == {
+        ".verify/*/evidence/smoke/*.png",
+        ".verify/*/evidence/smoke/*.aria.txt",
+        ".verify/*/logs/*.log",
+    }
+    expected_when_missing = "${{ steps.smoke.outcome == 'success' && 'error' || 'ignore' }}"
+    assert options["if-no-files-found"] == expected_when_missing
+
+
 def test_the_gate_checks_the_desktops_test_shards_ran_every_test_file() -> None:
     # Each test shard keeps its JUnit under the name `check` downloads; static keeps none.
     desktop = ci_jobs()["desktop"]
