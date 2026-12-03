@@ -273,6 +273,8 @@ def _climbs_in(text: str) -> list[Climb]:
     """Each path `text` builds from a module's place: the module ("" for its own file, else the
     name it is reached by), how many folders up it lands (one is the file's own folder), and the
     folders it spells below."""
+    if "__file__" not in text:
+        return []
     climbs: list[Climb] = []
     for climb in FROM_HERE.finditer(text):
         up = int(climb["n"]) + 1 if climb["n"] else climb["up"].count("parent")
@@ -357,11 +359,13 @@ def facts_of(text: str, package: str, path: str = "") -> Facts:
     tree = ast.parse(text)
     facts = Facts(lists_files=bool(WALKS.search(text)), climbs=_climbs(path, text, tree))
     # A string standing alone as a statement (a docstring) is never read as a path or a name.
-    docstrings = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr)}
+    docstrings: set[int] = set()
     bound: dict[str, str] = {}
     calls: list[ast.Call] = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
+        if isinstance(node, ast.Expr):
+            docstrings.add(id(node.value))
+        elif isinstance(node, ast.Import):
             for alias in node.names:
                 facts.names.add(alias.name)
                 local = alias.asname or alias.name.split(".")[0]
