@@ -477,13 +477,27 @@ start() {
   echo "$!" >"$here/run/$1.pid"
 }
 
+# Whether a process of group $1 still runs. A zombie doesn't: where the first process never reaps
+# (a container started with `sleep infinity`), one that ended stays a zombie until the container
+# does, and kill -0 still finds it.
+group_runs() {
+  group=$1
+  for stat in /proc/[0-9]*/stat; do
+    read -r line 2>/dev/null <"$stat" || continue
+    # After the name in parentheses: state, parent, group.
+    set -- ${line##*")"}
+    [ "$3" = "$group" ] && [ "$1" != Z ] && return 0
+  done
+  return 1
+}
+
 # TERM to the service's whole session, and KILL to what is left after 130 seconds, the engine's
 # time to finish its steps (TimeoutStopSec in atlas.service).
 stop() {
   if pid=$(running "$1"); then
     kill -TERM "-$pid" 2>/dev/null
     tries=0
-    while kill -0 "-$pid" 2>/dev/null && [ "$tries" -lt 1300 ]; do
+    while group_runs "$pid" && [ "$tries" -lt 1300 ]; do
       sleep 0.1
       tries=$((tries + 1))
     done
