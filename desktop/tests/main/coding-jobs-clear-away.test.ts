@@ -61,6 +61,23 @@ describe("a finished Project folder job's side copy when Atlas starts", { timeou
     git(project, "branch", "-d", BRANCH);
   });
 
+  it("is made again from the Work branch by a follow-up, its card's transcript read meanwhile", async () => {
+    const { project, side, reopen, ended } = await finished("commit", "none");
+    git(project, "merge", "--quiet", "--ff-only", BRANCH);
+    const again = reopen();
+    await again.clearAway();
+    expect(existsSync(side)).toBe(false);
+
+    const read = await again.handlers["coding.transcript"]({ job_id: JOB });
+    await again.handlers["coding.reply"]({ job_id: JOB, prompt: "Fix mobile too" });
+    await until(() => ended.length === 2);
+
+    expect(read.job_id).toBe(JOB);
+    expect(ended[1]).toMatchObject({ state: "done" });
+    expect(git(side, "rev-parse", "--abbrev-ref", "HEAD")).toBe(BRANCH);
+    expect(git(project, "log", "--format=%s", `main..${BRANCH}`)).toBe("Fix the login loop");
+  });
+
   it.each(["MERGED", "CLOSED"])(
     "goes once its pull request is %s, though a squash left the branch unmerged",
     async (state) => {
