@@ -427,7 +427,7 @@ The one key a profile made before Accounts was set up with, which every computer
 _Avoid_: token (in what the user reads), legacy key, master key
 
 **Device**:
-A computer, phone or browser signed in to the user's Account with its own key, listed with when each was last seen and signed out on its own. Atlas can reach Obsidian on a Mac or Windows computer, and iMessage, Apple Notes, Files, Commands and Apps on a Mac, each connected for that Device alone and reached only while it is awake with Atlas running.
+A computer, phone or browser signed in to the user's Account with its own key, listed with when each was last seen and signed out on its own. Atlas can reach Obsidian on a Mac or Windows computer, iMessage, Apple Notes and Files on a Mac, and Commands and Apps on a Mac or Windows computer, each connected for that Device alone and reached only while it is awake with Atlas running.
 _Avoid_: machine, client, seat
 
 **Files**:
@@ -447,7 +447,7 @@ A computer's "Execution on this computer", the setting for commands that change 
 _Avoid_: shell permission, local tool policy
 
 **Apps**:
-The switch on a Device (`mac_apps`, off until the user turns it on) that lets the userComputerUse Subagent work in that computer's apps from a chat: one app at a time, in the background, through the Helper, without taking the screen or the cursor. It needs Accessibility and Screen Recording for Atlas there.
+The switch on a Device (`mac_apps`, off until the user turns it on) that lets the userComputerUse Subagent work in that computer's apps from a chat: one app at a time, in the background, through the Helper, without taking the screen or the cursor. On a Mac it needs Accessibility and Screen Recording for Atlas there; Windows asks for neither, but keeps Atlas out of an app running as administrator.
 _Avoid_: computer use (in what the user reads), remote control, Mac apps
 
 **Glance**:
@@ -455,7 +455,7 @@ The text in the front window of the user's Mac, read when the user moves to anot
 _Avoid_: capture, snapshot, screen memory, screen reading, Rewind
 
 **App permission card**:
-The chat card that asks before Atlas first uses an app on the user's Mac in a request: "Let Atlas use Numbers on your Mac?", with Don't allow, Always allow and Allow. Allow lasts for the request; Always allow lasts until the user removes the app in Settings › Auto-review. Auto Review still checks each change Atlas makes in the app.
+The chat card that asks before Atlas first uses an app on the user's computer in a request: "Let Atlas use Numbers on your Mac?" ("on your PC" on Windows), with Don't allow, Always allow and Allow. Allow lasts for the request; Always allow lasts until the user removes the app in Settings › Auto-review. Auto Review still checks each change Atlas makes in the app.
 _Avoid_: use-app permission, Mac permission card (that is macOS's own Accessibility ask)
 
 **Allowed recipients**:

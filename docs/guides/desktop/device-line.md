@@ -312,7 +312,12 @@ and `screen_recording_denied` keep their codes and name the permission (and, as 
 does, mark the tile as needing it), a stale snapshot is `changed`, a password field `off_limits`.
 Its tile, off until switched on, is checked each read through the Helper's `permissions`
 (Accessibility and Screen Recording both) and opens Accessibility's pane when switched on without
-them; it shows on a Mac only until the Windows Helper builds the commands.
+them. On Windows it shows too: the Windows Helper answers both as allowed, since UI Automation
+asks no permission, and Windows's own failures have words of their own (`elevated_window`, an
+app running as administrator, is `off_limits`; `modifiers_unsupported` is `bad_request`;
+`automation_failed` is `failed`). A test fails any error the contract lists for an `app-*`
+command that `REFUSALS` has no words for. On a PC its tile says "this PC" and names Windows
+apps (`ON_WINDOWS` in `api/local-connectors.ts`).
 `spotlight.ts`'s `anywhereSpotlight` asks for each of the user's words as text in quotes only
 (`kMDItemTextContent == "acme*"cdw || kMDItemFSName == "*acme*"cd`), a kind as its content types
 (`kMDItemContentTypeTree`: `com.adobe.pdf`, `public.presentation`, `public.spreadsheet` or
