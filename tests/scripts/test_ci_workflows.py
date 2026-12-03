@@ -539,7 +539,11 @@ def test_the_desktop_names_the_one_bun_the_repo_pins() -> None:
 
 
 # Linux checks kept on GitHub's machines, each for the reason its workflow gives.
-ON_GITHUB = {("cloud-computer.yml", "conformance"): "ubuntu-22.04"}
+ON_GITHUB = {
+    ("cloud-computer.yml", "conformance"): "ubuntu-22.04",
+    # Each chip on its own GitHub machine (tests/scripts/test_docker_image_workflows.py).
+    ("docker-image.yml", "build"): "${{ matrix.runner }}",
+}
 
 
 def test_a_pull_requests_linux_checks_run_on_githubs_machines() -> None:
