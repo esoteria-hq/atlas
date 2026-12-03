@@ -1,7 +1,7 @@
 """scripts/install.sh installs a Self-hosted Atlas from a pasted line: its code, its profile and
-Vault key, the engine's service, an update and an uninstall, on a test computer of stand-ins
-(install_harness.py) whose services' files are read for what they would start. Atlas's Chrome's
-part is test_install_chrome.py."""
+Vault key, the engine's service, the `atlas` command a terminal finds, an update and an
+uninstall, on a test computer of stand-ins (install_harness.py) whose services' files are read
+for what they would start. Atlas's Chrome's part is test_install_chrome.py."""
 
 import base64
 import json
@@ -393,3 +393,132 @@ def test_a_rerun_on_a_model_that_works_says_so_and_lists_nothing_to_do(
     )
     for first_install_words in ("Next:", "Choose a model", "Codex", "Claude", "Settings"):
         assert first_install_words not in again.stdout
+
+
+DEBIAN_PROFILE = 'if [ -d "$HOME/.local/bin" ] ; then\n    PATH="$HOME/.local/bin:$PATH"\nfi\n'
+PATH_LINE = (
+    'case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac'
+)
+
+
+def found_by(machine: Computer, shell: list[str]) -> str:
+    """What `command -v atlas` says in a shell started as `shell` on this computer's home, from
+    the PATH a new terminal starts with."""
+    found = subprocess.run(
+        [*shell, "command -v atlas"],
+        env={"HOME": str(machine.home), "PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=HANG_GUARD,
+    )
+    return found.stdout.strip()
+
+
+def dotfiles(machine: Computer) -> dict[str, bytes]:
+    return {path.name: path.read_bytes() for path in machine.home.glob(".*") if path.is_file()}
+
+
+@pytest.mark.parametrize(
+    ("os_name", "startup_file"), [("Linux", ".profile"), ("Darwin", ".zprofile")]
+)
+def test_a_first_install_puts_the_atlas_command_where_a_new_terminal_finds_it(
+    tmp_path: Path, os_name: str, startup_file: str
+) -> None:
+    machine = computer(tmp_path, os_name)
+
+    installed = machine.install("--from", str(machine.source), "--no-app")
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert machine.command.readlink() == machine.atlas
+    assert (machine.home / startup_file).read_text().splitlines().count(PATH_LINE) == 1
+    sourced = ["sh", "-c", f'. "$HOME/{startup_file}" && eval "$0"']
+    assert found_by(machine, sourced) == str(machine.command)
+    assert "  - To use the atlas command, open a new terminal." in installed.stdout.splitlines()
+
+
+def test_a_bash_login_shell_finds_it_when_the_user_has_a_bash_profile(tmp_path: Path) -> None:
+    linux = computer(tmp_path)
+    (linux.home / ".bash_profile").write_text("# the user's own\n")
+
+    assert linux.install("--from", str(linux.source)).returncode == 0
+
+    assert found_by(linux, ["bash", "-l", "-c"]) == str(linux.command)
+    assert not (linux.home / ".profile").exists()
+
+
+@pytest.mark.parametrize("os_name", ["Linux", "Darwin"])
+def test_running_it_again_leaves_the_command_and_the_startup_file_as_they_were(
+    tmp_path: Path, os_name: str
+) -> None:
+    machine = computer(tmp_path, os_name)
+    assert machine.install("--from", str(machine.source), "--no-app").returncode == 0
+    before = dotfiles(machine)
+    commit(machine.source, "second")
+
+    again = machine.install("--no-app")
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert machine.command.readlink() == machine.atlas
+    assert dotfiles(machine) == before
+
+
+def test_a_startup_file_that_already_puts_local_bin_on_the_path_is_left_alone(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+    (linux.home / ".profile").write_text(DEBIAN_PROFILE)
+
+    assert linux.install("--from", str(linux.source)).returncode == 0
+
+    assert (linux.home / ".profile").read_text() == DEBIAN_PROFILE
+    assert found_by(linux, ["bash", "-l", "-c"]) == str(linux.command)
+
+
+def test_a_shell_it_has_no_startup_file_for_is_told_what_to_do(tmp_path: Path) -> None:
+    linux = computer(tmp_path)
+    linux.env["SHELL"] = "/usr/bin/fish"
+
+    installed = linux.install("--from", str(linux.source))
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert linux.command.readlink() == linux.atlas
+    assert dotfiles(linux) == {}
+    assert "Add ~/.local/bin to your PATH to use the atlas command." in installed.stdout
+    assert "open a new terminal" not in installed.stdout
+
+
+def users_own_command(linux: Computer, kind: str) -> Path:
+    linux.command.parent.mkdir(parents=True)
+    if kind == "program":
+        linux.command.write_text("#!/bin/sh\necho the user's own\n")
+    else:
+        linux.command.symlink_to(linux.home / "elsewhere" / "atlas")
+    return linux.command
+
+
+@pytest.mark.parametrize("kind", ["program", "link elsewhere"])
+def test_an_atlas_command_that_isnt_atlass_own_is_never_replaced_or_removed(
+    tmp_path: Path, kind: str
+) -> None:
+    linux = computer(tmp_path)
+    theirs = users_own_command(linux, kind)
+    before = theirs.read_text() if kind == "program" else theirs.readlink()
+
+    installed = linux.install("--from", str(linux.source))
+    removed = linux.install("--uninstall")
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert f"Left {theirs}: it isn't Atlas's own." in installed.stdout
+    assert removed.returncode == 0, removed.stdout + removed.stderr
+    assert (theirs.read_text() if kind == "program" else theirs.readlink()) == before
+
+
+def test_uninstall_removes_atlass_own_command(tmp_path: Path) -> None:
+    mac = computer(tmp_path, "Darwin")
+    assert mac.install("--from", str(mac.source), "--no-app").returncode == 0
+    assert mac.command.readlink() == mac.atlas
+
+    assert mac.install("--uninstall").returncode == 0
+
+    assert not mac.command.is_symlink()
