@@ -1,10 +1,10 @@
 """The folders the engine reads itself on the computer it runs on, where no Mac app answers for the
-user's files (a Self-hosted Atlas on Linux, in Docker too), and the places it never opens there
-(docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md). What differs by
-platform is data, `PLATFORMS` by `sys.platform`: its folders under the home folder, the places
-off-limits there, and whether its names ignore case. A Mac has no entry: there the Atlas app owns
-the folders macOS grants it. Each folder is on until config.yaml's `files:` switches it off
-(`files: false` switches them all off)."""
+user's files (a Self-hosted Atlas on Linux, in Docker too, or on Windows), and the places it never
+opens there (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md). What
+differs by platform is data, `PLATFORMS` by `sys.platform`: its folders under the home folder and
+where the system says it keeps them, the places off-limits there, and whether its names ignore
+case. A Mac has no entry: there the Atlas app owns the folders macOS grants it. Each folder is on
+until config.yaml's `files:` switches it off (`files: false` switches them all off)."""
 
 import os
 import re
@@ -15,6 +15,7 @@ from typing import cast
 
 from atlas import config_profile, paths
 from atlas.config_file import load
+from atlas.devices import windows_folders
 
 
 @dataclass(frozen=True)
@@ -26,16 +27,22 @@ class Folder:
     path: Path
 
 
+def _nowhere(_key: str) -> Path | None:
+    return None
+
+
 @dataclass(frozen=True)
 class Platform:
     """What the engine's own Device needs to know of one platform: its name on the device line
-    (`DevicePlatform`), its folders as (key, from the home folder), the places off-limits there
+    (`DevicePlatform`), its folders as (key, from the home folder), where the system says it keeps
+    a folder for the account when that isn't there (`located`), the places off-limits there
     beyond `EVERYWHERE`, from the home folder, and whether its file names ignore case."""
 
     said: str
     folders: tuple[tuple[str, str], ...]
     off_limits: tuple[str, ...]
     ignores_case: bool = False
+    located: Callable[[str], Path | None] = _nowhere
 
 
 # Off-limits on every platform, from a home folder: keys, sign-ins and Atlas's own folder, and
@@ -85,6 +92,16 @@ PLATFORMS: Mapping[str, Platform] = {
             ".config/systemd",
         ),
     ),
+    "win32": Platform(
+        said="windows",
+        folders=(("desktop", "Desktop"), ("documents", "Documents"), ("downloads", "Downloads")),
+        # Apps' own data, never the user's documents: browsers' profiles (Chrome, Edge, Firefox,
+        # Brave), DPAPI's keys and Credential Manager's files (Microsoft\Protect, Credentials,
+        # Vault), password managers' data, what starts at sign-in, and Atlas's own install.
+        off_limits=("AppData",),
+        ignores_case=True,
+        located=windows_folders.known,
+    ),
 }
 
 # Each folder's name as the user knows it.
@@ -132,14 +149,23 @@ def home() -> Path:
 
 def of(platform: str, home: Path) -> tuple[Folder, ...] | None:
     """The folders the engine reads on `platform` with `home` the user's home folder, the mounted
-    documents last; None where it reads none itself (a Mac)."""
+    documents last; None where it reads none itself (a Mac). In the account's own home a folder is
+    where the system says it keeps it, if it says; a stand-in home's are under it."""
     known = PLATFORMS.get(platform)
     if known is None:
         return None
+    own = _same_folder(home, account_home())
     return (
-        *(Folder(key, NAMES[key], home / below) for key, below in known.folders),
+        *(
+            Folder(key, NAMES[key], (own and known.located(key)) or home / below)
+            for key, below in known.folders
+        ),
         Folder(MOUNTED, NAMES[MOUNTED], paths.mounted_documents()),
     )
+
+
+def _same_folder(one: Path, other: Path) -> bool:
+    return os.path.normcase(os.path.realpath(one)) == os.path.normcase(os.path.realpath(other))
 
 
 def shown(key: str) -> str:

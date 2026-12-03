@@ -42,10 +42,11 @@ def own(devices: Devices) -> Any:
     return next(d for d in devices.switched_on("mac_files") if d.device_id == ENGINE_DEVICE_ID)
 
 
-async def test_a_self_hosted_engine_on_linux_answers_for_its_computers_files(
-    devices: Devices, home: Path
+@pytest.mark.parametrize(("platform", "said"), [("linux", "linux"), ("win32", "windows")])
+async def test_a_self_hosted_engine_off_a_mac_answers_for_its_computers_files(
+    devices: Devices, home: Path, platform: str, said: str
 ) -> None:
-    EngineDevice(devices, platform="linux", home=home, name="Framework").tick(0)
+    EngineDevice(devices, platform=platform, home=home, name="Framework").tick(0)
 
     answered = await devices.ask(
         "mac_files",
@@ -57,7 +58,7 @@ async def test_a_self_hosted_engine_on_linux_answers_for_its_computers_files(
 
     assert (answered.device_id, answered.device_name) == (ENGINE_DEVICE_ID, "Framework")
     assert base64.b64decode(answered.result["data"]) == b"Dana runs ops at Acme."
-    assert own(devices).platform == "linux"
+    assert own(devices).platform == said
     assert devices.files_open()[0].files_open == frozenset({"documents"})
 
 

@@ -33,9 +33,9 @@ def home(tmp_path: Path) -> Path:
     return home
 
 
-@pytest.fixture
-def files(home: Path) -> EngineFiles:
-    return EngineFiles("linux", home, name="Framework")
+@pytest.fixture(params=["linux", "win32"])
+def files(home: Path, request: pytest.FixtureRequest) -> EngineFiles:
+    return EngineFiles(request.param, home, name="Framework")
 
 
 def put(home: Path, path: str, data: bytes | str = b"hello", *, changed: float = T) -> Path:
