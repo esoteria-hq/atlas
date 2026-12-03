@@ -17,6 +17,12 @@ state folder, and starts each command from a short environment; the relay token 
 the card's Stop works with Commands off, is asked again and kept owed, and ends what the job
 detached; a job stops at a day; a follow-up as a turn ends is never lost.
 
+Amended on 3 Dec 2026
+(`docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md`): a
+job may work in a side copy (a git worktree) of one of the user's Project folders, its Work branch
+the project's own, and its box writes the part of the project's git folder a commit needs; never
+the project's settings, hooks, ignore list or the user's other branches.
+
 A user who says "do it on my Mac" wants a coding agent to work where Xcode, their local setup or
 their Claude Pro or Max subscription is. A coding job runs hundreds of commands, so a card for
 each would make it unusable. This rule was agreed with the developer for the coding agents spec (`.scratch/coding-agents/
@@ -39,8 +45,8 @@ Review as a follow-up on the cloud computer is, and Never allow still refuses it
 ## What the job is on the Mac
 
 - **An Atlas folder of its own.** The desktop app runs the job in `~/Atlas/coding-jobs/<job id>`,
-  never in the user's own copy of the repository. The repository is cloned into the folder's
-  `repo`, and the coding agent's own state (OpenCode's, gh's empty sign-in folder) goes in its
+  never in the user's own checkout. The repository is cloned into the folder's `repo` (or, since
+  3 Dec 2026, `repo` is a side copy of the user's Project folder), and the coding agent's own state (OpenCode's, gh's empty sign-in folder) goes in its
   `state`. The job's record, prompts, the coding agent's events and log, and its transcript are
   the app's, kept beside them where the box writes nothing: the coding agent writes its events and
   log only through files the app opened for it. So a job can't plant a link for the app to follow

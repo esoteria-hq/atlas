@@ -879,8 +879,12 @@ _Avoid_: repo (in what the user reads), codebase, Project
 A git project in the user's home folder on their Mac: its name (the folder's), its path, its current branch, and the GitHub repository its `origin` names when that is on GitHub. Atlas finds one without running git in it, and it need not be a Repository: the user never picked it for Atlas, and it may not be on GitHub at all.
 _Avoid_: project (alone), local repo, checkout, clone
 
+**Side copy**:
+A second working copy of one of the user's Project folders, made for a Coding job on their Mac and sharing the project's history, in which the job works on its Work branch while the user's own copy, its open files and uncommitted changes stay as they were.
+_Avoid_: worktree (in what the user reads), clone, sandbox copy
+
 **Work branch**:
-A branch Atlas made in a Repository for its own changes, the only place it writes code; the user's other branches change only through a pull request a person merges.
+A branch Atlas made in a Repository or a Project folder for its own changes, the only place it writes code; the user's other branches change only through a pull request a person merges, or, in a Project folder, by the user's own hand.
 _Avoid_: task branch, Atlas branch
 
 **CRM**:
@@ -1440,7 +1444,7 @@ The coding agent Atlas brings itself, so any user can have code written without 
 _Avoid_: default agent, OpenCode (what it runs on, not its name)
 
 **Coding job**:
-One piece of repository work Atlas hands a coding agent: started, checked, followed up and stopped the same way whichever coding agent does it, shown as a card under each message of Atlas's that names it (its state, Repository, branch, change counts, pull request and the files it saved; Open shows its own work beside the chat), and ending with Atlas woken to carry on from the branch or pull request it brings.
+One piece of repository work Atlas hands a coding agent, in a Repository, a new project, or a Side copy of one of the user's Project folders: started, checked, followed up and stopped the same way whichever coding agent does it, shown as a card under each message of Atlas's that names it (its state, Repository or project, branch, change counts, pull request and the files it saved; Open shows its own work beside the chat), and ending with Atlas woken to carry on from the branch or pull request it brings.
 _Avoid_: cloud agent run, task (a task is Atlas's own), coding session
 
 **New project**:

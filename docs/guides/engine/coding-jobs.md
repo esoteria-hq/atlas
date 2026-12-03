@@ -143,6 +143,19 @@ Project folders (`coding.projects`, a read), and gives the model each one's name
 the GitHub repository its origin names, labelled as others' words, saying when the walk was cut or
 macOS kept Atlas out of a folder.
 
+A Mac job may work in a Side copy of a Project folder
+(`docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md`):
+`CodingAgent` launch with `folder` (exclusive with `repo` and `new_repo`; a cloud launch with one is
+refused), or with a `repo` the user never picked, which `coding_on_the_mac._where_it_works` turns
+into the one Project folder whose origin names it (`coding.projects`, asked before the card; none
+or several are said, and nothing starts). A picked Repository is cloned as before. `coding.start`
+carries `folder` and `starting_ref`; the job keeps the folder in `coding_jobs.folder` and the
+project's name in `repo`, so `Job.project` names the project and its folder for the model, and its
+card the project's name alone. The approval card has a Folder line. The desktop checks the folder
+and makes the side copy (`desktop/src/main/coding-jobs/side-copy.ts`), its box writes only the
+part of the project's git folder a commit needs, and the end's `not_pushed` says where the branch
+is when nothing opened a pull request.
+
 GitHub tells Atlas of its changes (`capabilities.TELLS_OF_CHANGES`). The GitHub App's one webhook
 reaches each profile through the gateway's shared GitHub door, by the App's installation: the route
 broker routes each installation the user's sign-in reaches (`op: github`,

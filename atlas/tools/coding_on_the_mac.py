@@ -1,9 +1,12 @@
 """A coding job on the user's Mac (`CodingAgent` with where mac): any of the three coding agents,
 run there by the desktop app as one long-running job in an Atlas folder of its own
-(`~/Atlas/coding-jobs/<job id>`), never in the user's own copy of the repository; the repository
-cloned there and its Work branch pushed with the user's own GitHub sign-in on the Mac, its pull
-request opened with their `gh` when that is signed in
-(docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md). The job is approved once when
+(`~/Atlas/coding-jobs/<job id>`), never in the user's own checkout: a picked Repository cloned
+there, or a side copy of one of the user's Project folders (`folder`, or a `repo` the user never
+picked whose origin a Project folder names), its Work branch pushed with the user's own sign-in on
+the Mac, its pull request opened with their `gh` when that is signed in
+(docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
+docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md). The job
+is approved once when
 it starts, by that computer's Execution setting: Never allow refuses it, Ask every time puts the
 whole job on one card, and Always allow lets Auto Review check it as it runs
 (`auto_review_gate`). The Mac tells the engine when it ends (`api.mac_coding_jobs`), which wakes

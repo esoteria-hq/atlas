@@ -30,7 +30,9 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   (`where_atlas_browses()`). The profile's `config.yaml` names Atlas's Chrome as `atlas_chrome:`
   with its key in the profile's credentials, as it names a cloud computer. Browser tools are
   offered on either; Shell, files, the Screen's recordings and coding jobs only on a cloud
-  computer. The desktop hears which (`browser` on `computer.update` and `screen.state`).
+  computer, but for coding jobs on the user's Mac, which need none (corrected 3 Dec 2026:
+  `docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md`).
+  The desktop hears which (`browser` on `computer.update` and `screen.state`).
 - **It is the cloud computer's own service, run natively and browser only**
   (`cloud-computer serve --this-computer`). The engine reaches it with the cloud computer's client
   on 127.0.0.1 with a key, so every browser tool, the wire contract (`cloud_computer/wire.json`)
