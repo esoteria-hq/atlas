@@ -115,7 +115,19 @@ async def forget_everything(
             outcome = step.run(forgetting)
             if inspect.isawaitable(outcome):
                 await outcome
+    _off_the_disk(database)
     return Forgot(sessions=counted, kept_left_out=forgetting.kept_left_out)
+
+
+def _off_the_disk(database: sqlite3.Connection) -> None:
+    """The deleted rows' bytes taken off the disk: a delete leaves them in the database's free
+    pages and in the write-ahead log's frames until something overwrites them. VACUUM rebuilds
+    the database from its rows alone, and the checkpoint writes that into the file and empties
+    the log. Raises when another connection's read keeps the log from emptying."""
+    database.execute("VACUUM")
+    busy, _, _ = database.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    if busy:
+        raise sqlite3.OperationalError("the database's log was in use, so it wasn't emptied")
 
 
 def steps(phase: Phase, also: tuple[Declaration, ...] = ()) -> list[Step]:
