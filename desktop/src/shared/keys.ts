@@ -22,6 +22,11 @@ export interface KeyChord {
 /** Dictate's key: fn, or a chord for a keyboard whose fn never reaches macOS. */
 export type DictateKey = "fn" | Chord;
 
+/** Whether keys are named as a PC keyboard prints them (Ctrl, Alt, Win) rather than in a Mac's
+ * glyphs: on Windows, and on Linux, whose keyboards are PC keyboards too. */
+export const pcKeyNames = (platform: string): boolean =>
+  platform === "win32" || platform === "linux";
+
 /** A key as a hint draws it (the renderer's composeKeyOf, for main's own words, P11): Hold or
  * Tap, and one keycap a key. */
 export function keyHintOf(
@@ -31,7 +36,7 @@ export function keyHintOf(
 ): { how: "Hold" | "Tap"; caps: string[] } {
   const key = keyOf(choices, which);
   const caps =
-    key === "fn" || platform === "win32"
+    key === "fn" || pcKeyNames(platform)
       ? keyNameFor({ key, platform }).split("+")
       : chordCaps(key);
   return { how: modeOf(choices, which) === "tap" ? "Tap" : "Hold", caps };
@@ -390,10 +395,10 @@ export const sameChord = (a: DictateKey, b: DictateKey): boolean =>
 
 export const keyNameFor = ({ key, platform }: { key: DictateKey; platform: string }): string =>
   key === "fn"
-    ? platform === "win32"
+    ? pcKeyNames(platform)
       ? "Right Ctrl"
       : "fn"
-    : platform === "win32"
+    : pcKeyNames(platform)
       ? accelerator(key).replaceAll("Control", "Ctrl").replaceAll("Command", "Win")
       : chordName(key);
 
@@ -522,7 +527,7 @@ export function refusal({
     return "Windows keeps that combo for itself.";
   const fKey = /^F\d+$/.test(chord.code);
   if (!fKey && !held.has("command") && !held.has("option") && !held.has("control"))
-    return platform === "win32"
+    return pcKeyNames(platform)
       ? "Pick an F-key alone, or hold Ctrl, Alt or Windows with that key, so typing never sets it off."
       : "Pick an F-key alone, or hold ⌘, ⌃ or ⌥ with that key, so typing never sets it off.";
   if (letter && chord.modifiers.join() === "control" && EDITING_LETTERS.has(letter))
