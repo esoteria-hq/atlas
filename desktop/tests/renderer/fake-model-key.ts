@@ -85,7 +85,7 @@ const PROVIDERS: ModelProviderView[] = [
   {
     name: "gemini",
     shown: "Gemini",
-    models: ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"],
+    models: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"],
     keys_page: "https://aistudio.google.com/apikey",
     free_tier:
       "Free up to Google's limits on calls a minute and a day. On the free tier, Google may use what Atlas sends to improve its products.",

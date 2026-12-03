@@ -96,9 +96,11 @@ profile (`config.secret`, `harness/model_apis.py`). A profile had no key of its 
     signature is stored as a reasoning item naming its call and resent on it, to the same model;
     a call another model made goes with Google's documented `skip_thought_signature_validator`.
   - The Gemini row offers the models Google's pricing page lists free of charge on its free tier
-    (`gemini-3.8-flash`, `gemini-4-hydrogen`, `gemini-3.5-flash-lite`; aistudio.google.com/docs/
+    (`gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gemini-4-hydrogen`; aistudio.google.com/docs/
     pricing, read 2026-12-03), so the form says the key is free up to Google's limits, and that
     on the free tier Google may use what Atlas sends to improve its products, as that page says.
+    `gemini-3.5-flash-lite` comes first, the form's default: on the live free-tier key it alone
+    had room for a day of Atlas's calls (Consequences).
     Its request budget is 200,000 tokens, far below the models' 1,048,576: the free tier counts
     tokens a minute per project, and Atlas's chat sends about 58,000 tokens of instructions and
     tools on every call, so a smaller budget compresses a long chat before one call nears that

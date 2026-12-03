@@ -78,9 +78,9 @@ def test_settings_offers_each_provider_and_runs_on_atlass_key_until_one_is_saved
     assert offered["kimi"]["models"] == ["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"]
     assert offered["kimi"]["keys_page"] == "https://platform.kimi.ai/console/api-keys"
     assert offered["gemini"]["models"] == [
+        "gemini-3.5-flash-lite",
         "gemini-3.8-flash",
         "gemini-4-hydrogen",
-        "gemini-3.5-flash-lite",
     ]
     assert offered["gemini"]["keys_page"] == "https://aistudio.google.com/apikey"
     assert offered["gemini"]["free_tier"] and not offered["kimi"]["free_tier"]

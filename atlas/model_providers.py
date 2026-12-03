@@ -132,7 +132,9 @@ PROVIDERS: dict[ProviderName, Provider] = {
     # GET /models with the key in `x-goog-api-key` answers a key it doesn't take with a 400
     # `API_KEY_INVALID` (probed 2026-12-03). The budget is below the models' 1,048,576 windows
     # by far: the free tier counts tokens a minute per project, and a smaller budget compresses
-    # a long chat sooner, so one call stays well under that.
+    # a long chat sooner, so one call stays well under that. gemini-3.5-flash-lite comes first:
+    # live on 2026-12-03 it took 300 calls without meeting a day's limit, where gemini-3.8-flash
+    # allows 20 a day, counts its 503s among them, and answered only 503s for half an hour.
     "gemini": Provider(
         "gemini",
         "Gemini",
@@ -141,7 +143,7 @@ PROVIDERS: dict[ProviderName, Provider] = {
         "https://generativelanguage.googleapis.com/v1beta",
         "x-goog-api-key",
         "/models",
-        ("gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"),
+        ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"),
         200_000,
         "https://aistudio.google.com/apikey",
         "Free up to Google's limits on calls a minute and a day. On the free tier, Google may use"

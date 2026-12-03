@@ -161,12 +161,12 @@ describe("Settings › Model", () => {
     ).toEqual(PROVIDERS);
     await user.selectOptions(provider, "Gemini");
     const model = form.getByRole("combobox", { name: "Model" });
-    expect(model).toHaveValue("gemini-3.8-flash");
+    expect(model).toHaveValue("gemini-3.5-flash-lite");
     expect(
       [...document.querySelectorAll(`#${model.getAttribute("list")} option`)].map((each) =>
         each.getAttribute("value"),
       ),
-    ).toEqual(["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"]);
+    ).toEqual(["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]);
     expect(form.getByText("Make one at https://aistudio.google.com/apikey")).toBeVisible();
     expect(form.getByText(GEMINI_FREE)).toBeVisible();
     await user.selectOptions(provider, "Kimi");
@@ -187,7 +187,7 @@ describe("Settings › Model", () => {
 
     await user.type(form.getByLabelText("Gemini key"), GEMINI_KEY);
     await user.click(form.getByRole("button", { name: "Save" }));
-    expect(await section.findByText(/Gemini · gemini-3.8-flash/)).toBeInTheDocument();
+    expect(await section.findByText(/Gemini · gemini-3.5-flash-lite/)).toBeInTheDocument();
     expect(engine.modelKey.saved).toBe(GEMINI_KEY);
     expect(document.body.textContent).not.toContain(GEMINI_KEY);
   });
