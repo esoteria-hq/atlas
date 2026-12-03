@@ -10,8 +10,6 @@ it", AGENTS.md; docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floo
 import asyncio
 import sqlite3
 import uuid
-from collections.abc import Iterator
-from contextlib import closing
 from datetime import UTC, datetime
 
 import pytest
@@ -20,7 +18,6 @@ from atlas.memory.store import MemoryStore
 from atlas.store import sessions, tasks
 from atlas.store.approvals import Card, create_card
 from atlas.store.auto_review_rules import add_rule
-from atlas.store.db import migrate
 from atlas.store.requested_actions import Allowed
 from atlas.tools.action_decision.decision import Review
 from atlas.tools.action_decision.when_a_card_is_made import at_once
@@ -70,11 +67,8 @@ def _dm_with_priya(
 
 
 @pytest.fixture
-def database() -> Iterator[sqlite3.Connection]:
-    with closing(sqlite3.connect(":memory:", isolation_level=None)) as connection:
-        connection.execute("PRAGMA foreign_keys=ON")
-        migrate(connection)
-        yield connection
+def database(database_in_memory: sqlite3.Connection) -> sqlite3.Connection:
+    return database_in_memory
 
 
 def _draft(
