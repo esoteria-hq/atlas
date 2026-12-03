@@ -7,7 +7,7 @@ from difflib import SequenceMatcher
 from functools import cache
 from typing import Any, cast
 
-from atlas import paths
+from atlas import config, paths
 from atlas.tools.arguments import text
 from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
 
@@ -16,18 +16,55 @@ _CLOSE_ENOUGH = 0.45
 
 
 @cache
-def _surfaces() -> dict[str, JsonObject]:
+def _mapped() -> list[JsonObject]:
     loaded = cast(JsonObject, json.loads(paths.ui_map_file().read_text()))
-    return {surface["id"]: surface for surface in cast(list[JsonObject], loaded["surfaces"])}
+    return cast(list[JsonObject], loaded["surfaces"])
 
 
-# What a row holds only for its check against the renderer (tests/skills/test_ui_map.py).
-_CHECKED_ONLY = frozenset({"source", "anchor_source", "inside_an_item", "is_the_page"})
+def _surfaces() -> dict[str, JsonObject]:
+    """The surfaces this Atlas's app draws: a self-hosted one has no Billing or Invite, and no
+    row `hosted_only` marks (signing out, deleting the account)."""
+    self_hosted = config.self_hosted()
+    return {
+        surface["id"]: surface
+        for surface in _mapped()
+        if not (self_hosted and surface.get("hosted_only"))
+    }
+
+
+# What a row holds only for its check against the renderer (tests/skills/test_ui_map.py), and
+# what says whether this Atlas shows it and in what words.
+_CHECKED_ONLY = frozenset(
+    {
+        "source",
+        "anchor_source",
+        "inside_an_item",
+        "is_the_page",
+        "hosted_only",
+        "self_hosted_about",
+    }
+)
+
+
+def _about(entry: JsonObject) -> str:
+    """A surface's or row's about as this Atlas shows it: a self-hosted one's own words where
+    the map gives them."""
+    if config.self_hosted() and "self_hosted_about" in entry:
+        return str(entry["self_hosted_about"])
+    return str(entry["about"])
+
+
+def _rows(surface: JsonObject) -> list[JsonObject]:
+    """The surface's rows this Atlas's app draws."""
+    rows = cast(list[JsonObject], surface["rows"])
+    return [row for row in rows if not (config.self_hosted() and row.get("hosted_only"))]
 
 
 def _shown(row: JsonObject) -> JsonObject:
-    """A row as the model reads it: everything but what it was checked against."""
-    return {key: value for key, value in row.items() if key not in _CHECKED_ONLY}
+    """A row as the model reads it: everything but what it was checked against, in this Atlas's
+    words."""
+    shown = {key: value for key, value in row.items() if key not in _CHECKED_ONLY}
+    return {**shown, "about": _about(row)} if "about" in row else shown
 
 
 def _likeness(item: str, row: JsonObject) -> float:
@@ -43,12 +80,12 @@ def ui_map(args: JsonObject, context: ToolContext) -> str:
     surface = surfaces.get(text(args, "surface") or "")
     if surface is None:
         return tool_error("No such surface. Use one of these ids.", surfaces=sorted(surfaces))
-    rows = cast(list[JsonObject], surface["rows"])
+    rows = _rows(surface)
     found: dict[str, Any] = {"surface": surface["id"], "title": surface["title"]}
     item = text(args, "item")
     if item is None:
         return json.dumps(
-            {**found, "about": surface["about"], "rows": [_shown(row) for row in rows]},
+            {**found, "about": _about(surface), "rows": [_shown(row) for row in rows]},
             ensure_ascii=False,
         )
     wanted = item.casefold().strip()
