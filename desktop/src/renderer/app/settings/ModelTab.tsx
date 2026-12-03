@@ -75,8 +75,9 @@ export function ModelTab() {
           )}
           <KeyForm shown={shown} />
           <p className={NOTE}>
-            Atlas checks the key with its provider before keeping it. Your provider bills you for
-            what Atlas uses. The key is kept sealed and never shown again.
+            Atlas checks the key with its provider, or tries your own model, before keeping it. A
+            provider bills you for what Atlas uses; your own model costs nothing. The key is kept
+            sealed and never shown again.
           </p>
         </>
       )}
