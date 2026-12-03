@@ -41,7 +41,6 @@ business outcome. This guide does not add missing REST endpoints or CLI/runtime 
 ## Provenance and limits
 
 Catalog/manifest source: https://github.com/cursor/plugins/blob/9580c23696ac8d7abed0c166f2f9918800afb819/third_party/daloopa/mcp.json
-Public endpoint evidence: `.scratch/hosted-mcp-catalog/endpoint-evidence.json` and the supplemental
-public tools/authentication evidence (2026-10-26). This is not an authenticated account or
+Public endpoint evidence: public endpoint, tools and authentication probes (2026-10-26). This is not an authenticated account or
 business-result check. This Atlas-authored guide uses supported execution; no vendor
 script, local install command or full third-party instruction body is executed by this package.
