@@ -59,6 +59,8 @@ from atlas.api.contracts.mac_coding_jobs import (
     CodingDumpParams,
     CodingDumpResult,
     CodingJobOnTheMac,
+    CodingRemoveParams,
+    CodingRemoveResult,
     CodingReplyParams,
     CodingStartParams,
     CodingStatusParams,
@@ -492,6 +494,7 @@ type DeviceMethod = Literal[
     "coding.status",
     "coding.dump",
     "coding.transcript",
+    "coding.remove",
     "coding.projects",
     "apps.list",
     "apps.resolve",
@@ -549,6 +552,7 @@ type DeviceParams = (
     | CodingStatusParams
     | CodingDumpParams
     | CodingTranscriptParams
+    | CodingRemoveParams
     | CodingProjectsParams
     | AppsListParams
     | AppsResolveParams
@@ -602,6 +606,7 @@ type DeviceResult = (
     | CodingJobOnTheMac
     | CodingDumpResult
     | CodingTranscriptResult
+    | CodingRemoveResult
     | CodingProjectsResult
     | AppsListResult
     | AppsResolveResult

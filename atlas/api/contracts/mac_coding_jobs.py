@@ -1,9 +1,9 @@
 """A coding job on the user's Mac over the device line: the engine starts, follows up, stops,
-dumps and reads it (`coding.*`, through Commands), and the Mac tells the engine when it ends
-(`coding_job_ended`, answered by `coding_job_heard`). The desktop app runs the coding agent as one
-long-running job in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`, never in the user's
-own checkout: a picked Repository is cloned there, and a Project folder's job works there in a
-side copy (a git worktree) of the project; the app pushes and opens the pull request with the
+dumps, reads and removes it (`coding.*`, through Commands), and the Mac tells the engine when it
+ends (`coding_job_ended`, answered by `coding_job_heard`). The desktop app runs the coding agent as
+one long-running job in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`, never in the
+user's own checkout: a picked Repository is cloned there, and a Project folder's job works there in
+a side copy (a git worktree) of the project; the app pushes and opens the pull request with the
 user's own sign-in on the Mac
 (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md); the engine reads how a
 working job stands with `coding.status`, and its messages and steps with `coding.transcript`."""
@@ -160,6 +160,24 @@ class CodingDumpParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     job_id: JobId
+
+
+class CodingRemoveParams(BaseModel):
+    """Remove the job's folder on the Mac, its record and its repository or side copy with it, a
+    job still working stopped first; a Project folder's git is told the side copy is gone, and its
+    Work branch stays in the project. A job the Mac doesn't have is already removed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+
+
+class CodingRemoveResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    # Whether the Mac had the job's folder to remove.
+    removed: bool
 
 
 class CodingTranscriptParams(BaseModel):

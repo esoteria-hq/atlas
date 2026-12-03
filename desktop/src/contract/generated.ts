@@ -3161,6 +3161,7 @@ export type DeviceMethod =
   | "coding.status"
   | "coding.dump"
   | "coding.transcript"
+  | "coding.remove"
   | "coding.projects"
   | "apps.list"
   | "apps.resolve"
@@ -3218,6 +3219,7 @@ export type DeviceParams =
   | CodingStatusParams
   | CodingDumpParams
   | CodingTranscriptParams
+  | CodingRemoveParams
   | CodingProjectsParams
   | AppsListParams
   | AppsResolveParams
@@ -3271,6 +3273,7 @@ export type DeviceResult =
   | CodingJobOnTheMac
   | CodingDumpResult
   | CodingTranscriptResult
+  | CodingRemoveResult
   | CodingProjectsResult
   | AppsListResult
   | AppsResolveResult
@@ -4508,6 +4511,16 @@ export interface CodingStatusParams {
 /** Write the job's full transcript, as it stands, to a file in its folder. */
 export interface CodingDumpParams {
   job_id: JobId;
+}
+
+/** Remove the job's folder on the Mac, its record and its repository or side copy with it, a */
+export interface CodingRemoveParams {
+  job_id: JobId;
+}
+
+export interface CodingRemoveResult {
+  job_id: JobId;
+  removed: boolean;
 }
 
 /** The job's messages and steps as they stand, for its view (the card's Open). Refused as */
@@ -9207,6 +9220,8 @@ export interface DeviceMethods {
   "coding.dump": { params: CodingDumpParams; result: CodingDumpResult };
   /** List the Project folders in the user's home folder on the Mac: each git project's name, path, current branch and the GitHub repository its origin names, found by a bounded walk that reads git's files as text and never runs git. */
   "coding.projects": { params: CodingProjectsParams; result: CodingProjectsResult };
+  /** Remove a coding job's folder on the Mac, a job still working stopped first: its record and its repository, or its side copy of a Project folder, whose git is told it is gone; its Work branch stays in the project. */
+  "coding.remove": { params: CodingRemoveParams; result: CodingRemoveResult };
   /** Send a coding job on the Mac more work as `mode` says: at its coding agent's next step (steer), after its current reply (queue), or ending its turn first (interrupt). */
   "coding.reply": { params: CodingReplyParams; result: CodingJobOnTheMac };
   /** Start a coding job on the Mac in its own Atlas folder: the repository cloned there with the user's GitHub sign-in, the coding agent run as one long-running job, its Work branch pushed and its pull request opened with that sign-in when it's done. */

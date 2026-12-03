@@ -108,6 +108,8 @@ from atlas.api.contracts.mac_coding_jobs import (
     CodingDumpParams,
     CodingDumpResult,
     CodingJobOnTheMac,
+    CodingRemoveParams,
+    CodingRemoveResult,
     CodingReplyParams,
     CodingStartParams,
     CodingStatusParams,
@@ -580,6 +582,14 @@ DEVICE_METHODS = by_name(
         CodingTranscriptResult,
         "Answer a coding job's messages and steps on the Mac as they stand, for its view: the"
         " newest kept, as the cloud computer's transcript answers them.",
+    ),
+    MethodContract(
+        "coding.remove",
+        CodingRemoveParams,
+        CodingRemoveResult,
+        "Remove a coding job's folder on the Mac, a job still working stopped first: its record"
+        " and its repository, or its side copy of a Project folder, whose git is told it is gone;"
+        " its Work branch stays in the project.",
     ),
     MethodContract(
         "coding.projects",
