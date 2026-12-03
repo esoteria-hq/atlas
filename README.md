@@ -37,6 +37,10 @@ profile, under `~/.atlas` by default. To copy traces to Langfuse, see
 the profile securely, including its `keys.env` file, which holds the key to your
 Vault.
 
+Meeting recordings are transcribed on your Atlas engine by default. The first
+recording downloads about 800 MiB of local models. Transcription runs offline
+after that and needs no API key. A Write-up uses the model you choose in Settings.
+
 ## Read your traces
 
 Atlas keeps a trace of each run: what started it, every model call as sent, each tool call and
