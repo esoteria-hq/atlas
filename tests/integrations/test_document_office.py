@@ -1,19 +1,15 @@
 """LibreOffice conversions start from a profile already through its first start, never one that
 anyone else could have changed, and always with macros at the highest security."""
 
-import shutil
 import sys
 import tempfile
 from pathlib import Path
 
 import pytest
 
-from atlas import paths
-from atlas.integrations import document_office
+from atlas.integrations import document_office, file_text
 
-pytestmark = pytest.mark.skipif(
-    not shutil.which("soffice", path=paths.PROGRAMS), reason="needs LibreOffice"
-)
+pytestmark = pytest.mark.skipif(file_text.office_program() is None, reason="needs LibreOffice")
 
 
 @pytest.fixture
@@ -30,7 +26,7 @@ def _converted(tmp_path: Path, name: str) -> Path:
     source.write_text("Acme renews 40 seats.\n")
     root = tmp_path / name
     root.mkdir()
-    return document_office.convert(source, "pdf", root)
+    return document_office.convert(source, "pdf", root, office=file_text.office_program())
 
 
 def test_each_conversion_copies_one_started_profile_with_macros_at_the_highest_security(
