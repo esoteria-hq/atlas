@@ -18,10 +18,10 @@ concurrency:
 jobs:
   # Whether our own CI machine takes this run's jobs (scripts/own_runners.py), as ci.yml's
   # `changes` chooses for its own: the machine's runner label while it is up and OWN_RUNNERS is
-  # `on`, else empty, and each job runs on Blacksmith. Two vCPUs for a second's work.
+  # `on`, else empty, and each job runs on GitHub's machines.
   where:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     # Reads ci.yml's runs, to see whether the machine is down though its runners show online.
     permissions:
@@ -42,6 +42,8 @@ jobs:
           SHARDS: "[]"
           GH_TOKEN: ${{ github.token }}
           RUNNERS_TOKEN: ${{ secrets.OWN_RUNNERS_TOKEN }}
+          # A fork's pull request never runs on our machine.
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
         run: python3 scripts/own_runners.py
 
   # scripts/check's cloud-computer part: the service's format, lint, types, boundaries and tests.
@@ -49,7 +51,7 @@ jobs:
     needs: where
     if: ${{ !cancelled() && !github.event.pull_request.draft }}
     name: service (${{ matrix.shard }}/3)
-    runs-on: ${{ needs.where.outputs.machine || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ needs.where.outputs.machine || 'ubuntu-24.04' }}
     # The Chrome suite, split three ways, runs a worker per CPU (four on the runner), each test its
     # own Chrome: about three and a half minutes a part; the room left is for a slow runner, and
     # for a run that falls back to two workers. Individual stalls still dump their stacks after two
@@ -91,9 +93,9 @@ jobs:
   conformance:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
     # Debian 13's user-namespace sandbox needs a host without Ubuntu 24's unconfined-userns policy,
-    # so Ubuntu 22.04. GitHub's, not Blacksmith's: there the screen hand-back check refused 2 of 5
-    # runs (PR #283, runs 42840694502 and 42844766982) with no answer in the log; the check runs
-    # only when the cloud computer changes, so it stays here until that is understood. The
+    # so Ubuntu 22.04, on GitHub's own runner: on another runner the screen hand-back check refused
+    # 2 of 5 runs with no answer in the log; the check runs only when the cloud computer changes,
+    # so it stays here until that is understood. The
     # container installs Chrome stable itself (provision.sh).
     runs-on: ubuntu-22.04
     steps:

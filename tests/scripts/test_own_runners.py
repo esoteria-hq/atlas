@@ -183,6 +183,29 @@ def test_a_run_with_no_engine_tests_still_takes_the_machine_for_its_other_checks
     assert outputs(ci) == {"shards": "[]", "machine": LABEL}
 
 
+def test_a_pull_request_from_a_fork_never_reaches_the_machine(
+    ci: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("HEAD_REPOSITORY", "someone/atlas-agent")
+    asked: list[tuple[str, str]] = []
+
+    assert own_runners.main(api(GITHUB, asked)) == 0
+
+    assert not ci.exists()
+    assert not asked
+    assert "from a fork" in capsys.readouterr().out
+
+
+def test_a_pull_request_from_this_repositorys_own_branch_still_takes_the_machine(
+    ci: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HEAD_REPOSITORY", "esoteria-hq/atlas-agent")
+
+    assert own_runners.main(api(GITHUB, [])) == 0
+
+    assert outputs(ci)["machine"] == LABEL
+
+
 @pytest.mark.parametrize(
     "failure",
     [

@@ -1,4 +1,4 @@
-from check_pr_evidence import ROOT, problems
+from check_pr_evidence import REPO, ROOT, problems
 
 RUN = "Run `2026-11-08-06-06-54-11338`, `up --fixture productivity`: the reply stayed dismissed."
 
@@ -90,7 +90,7 @@ def test_a_coding_jobs_run_id_proves_a_coding_agents_new_version() -> None:
 
 SHA = "5ad67545dfe34c8b3e46dc9c904ecfecfef7e732"
 R = "2026-11-08-06-06-54-11338"
-PICTURE = "![{0}](https://github.com/esoteria-hq/atlas-agent/raw/" + SHA + "/{0}.png)"
+PICTURE = "![{0}](https://github.com/" + REPO + "/raw/" + SHA + "/{0}.png)"
 BEFORE_AND_AFTER = (
     "## Before and after\n"
     f"Before, on main: {PICTURE.format('2026-11-08-06-00-00-1/home/today')}\n"
@@ -170,11 +170,11 @@ def test_changes_off_the_screens_need_no_pictures() -> None:
 
 
 def test_pictures_from_another_repo_or_outside_a_run_do_not_count() -> None:
-    other = BEFORE_AND_AFTER.replace("esoteria-hq/atlas-agent", "someone/else")
+    other = BEFORE_AND_AFTER.replace(REPO, "someone/else")
     no_run = (
         "## Before and after\n"
-        f"![a](https://github.com/esoteria-hq/atlas-agent/raw/{SHA}/docs/a.png)\n"
-        f"![b](https://github.com/esoteria-hq/atlas-agent/raw/{SHA}/docs/b.png)\n"
+        f"![a](https://github.com/{REPO}/raw/{SHA}/docs/a.png)\n"
+        f"![b](https://github.com/{REPO}/raw/{SHA}/docs/b.png)\n"
     )
 
     for body in (other, no_run):
@@ -242,7 +242,7 @@ def test_pictures_github_would_show_as_text_do_not_count() -> None:
 
 
 def test_one_picture_spelled_two_ways_counts_once() -> None:
-    for twice in (H.replace("/home/", "/home/./"), H.replace("atlas-agent", "Atlas-Agent")):
+    for twice in (H.replace("/home/", "/home/./"), H.replace(REPO, REPO.upper())):
         body = f"{RUN}\n## Before and after\n{H}\n{twice}\n"
         assert len(problems(HOME, body)) == 1, body
 

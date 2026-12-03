@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   move:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     # No concurrency group: GitHub would cancel all but one waiting mover. Two movers may meet one
     # upload, and the second counts it as moved (scripts/move_evidence_uploads.py).
