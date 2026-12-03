@@ -189,6 +189,7 @@ def run_tlc(
         done = subprocess.run(
             [
                 str(java),
+                f"-Djava.io.tmpdir={states}",
                 *([f"-XX:ActiveProcessorCount={processors}"] if processors is not None else []),
                 "-XX:+UseParallelGC",
                 "-cp",
