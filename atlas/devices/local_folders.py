@@ -1,0 +1,182 @@
+"""The folders the engine reads itself on the computer it runs on, where no Mac app answers for the
+user's files (a Self-hosted Atlas on Linux, in Docker too), and the places it never opens there
+(docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md). What differs by
+platform is data, `PLATFORMS` by `sys.platform`: its folders under the home folder, the places
+off-limits there, and whether its names ignore case. A Mac has no entry: there the Atlas app owns
+the folders macOS grants it. Each folder is on until config.yaml's `files:` switches it off
+(`files: false` switches them all off)."""
+
+import os
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import cast
+
+from atlas import config_profile, paths
+from atlas.config_file import load
+
+
+@dataclass(frozen=True)
+class Folder:
+    """One folder Files reads: `key` names it on the device line and in config.yaml's `files:`."""
+
+    key: str
+    name: str
+    path: Path
+
+
+@dataclass(frozen=True)
+class Platform:
+    """What the engine's own Device needs to know of one platform: its name on the device line
+    (`DevicePlatform`), its folders as (key, from the home folder), the places off-limits there
+    beyond `EVERYWHERE`, from the home folder, and whether its file names ignore case."""
+
+    said: str
+    folders: tuple[tuple[str, str], ...]
+    off_limits: tuple[str, ...]
+    ignores_case: bool = False
+
+
+# Off-limits on every platform, from a home folder: keys, sign-ins and Atlas's own folder, and
+# what a shell runs as it starts (a file put there would run as the user).
+EVERYWHERE = (
+    ".ssh",
+    ".gnupg",
+    ".aws",
+    ".azure",
+    ".config/gcloud",
+    ".kube",
+    ".docker",
+    ".netrc",
+    ".git-credentials",
+    ".password-store",
+    ".atlas",
+    ".zshenv",
+    ".zprofile",
+    ".zshrc",
+    ".zlogin",
+    ".bash_profile",
+    ".bashrc",
+    ".profile",
+)
+
+PLATFORMS: Mapping[str, Platform] = {
+    "linux": Platform(
+        said="linux",
+        folders=(("desktop", "Desktop"), ("documents", "Documents"), ("downloads", "Downloads")),
+        off_limits=(
+            # Browsers' profiles: saved passwords, cookies and sign-ins.
+            ".mozilla",
+            ".config/google-chrome",
+            ".config/chromium",
+            ".config/BraveSoftware",
+            ".config/microsoft-edge",
+            ".config/vivaldi",
+            ".config/opera",
+            # Password managers and the desktop's keyring.
+            ".config/1Password",
+            ".config/Bitwarden",
+            ".config/keepassxc",
+            ".local/share/keyrings",
+            ".local/share/kwalletd",
+            # What the desktop starts on its own at login.
+            ".config/autostart",
+            ".config/systemd",
+        ),
+    ),
+}
+
+# Each folder's name as the user knows it.
+NAMES: Mapping[str, str] = {
+    "desktop": "Desktop",
+    "documents": "Documents",
+    "downloads": "Downloads",
+    "mounted": "Mounted documents",
+}
+MOUNTED = "mounted"
+
+# Names of files that are keys and secrets, each matching a whole name (off-limits.ts's
+# SECRET_NAME_PATTERNS): SSH keys, certificates' private halves, .env files. Not `.key`, which is
+# Keynote's.
+SECRET_NAMES = tuple(
+    re.compile(f"^{pattern}$", re.IGNORECASE)
+    for pattern in (r"id_(rsa|dsa|ecdsa|ed25519)[^/]*", r"[^/]*\.(pem|p12|pfx)", r"\.env(\.[^/]*)?")
+)
+
+
+def owns_files_here(platform: str) -> bool:
+    """Whether the engine's own Device answers for this computer's files: a Self-hosted Atlas (no
+    gateway serves it, so it runs on the user's own computer, never on Esoteria's server) on a
+    platform with no Mac app to ask."""
+    return platform in PLATFORMS and config_profile.self_hosted()
+
+
+def of(platform: str, home: Path) -> tuple[Folder, ...] | None:
+    """The folders the engine reads on `platform` with `home` the user's home folder, the mounted
+    documents last; None where it reads none itself (a Mac)."""
+    known = PLATFORMS.get(platform)
+    if known is None:
+        return None
+    return (
+        *(Folder(key, NAMES[key], home / below) for key, below in known.folders),
+        Folder(MOUNTED, NAMES[MOUNTED], paths.mounted_documents()),
+    )
+
+
+def switched_on(folders: tuple[Folder, ...]) -> tuple[Folder, ...]:
+    """Those of `folders` config.yaml's `files:` leaves on: each is on unless it says `off`, and
+    `files: false` turns them all off."""
+    switches = load(paths.config_file()).get("files")
+    if switches is False:
+        return ()
+    said = cast(dict[str, object], switches) if isinstance(switches, dict) else {}
+    return tuple(folder for folder in folders if said.get(folder.key) is not False)
+
+
+@dataclass(frozen=True)
+class OffLimits:
+    """Whether a real path (links followed) is off-limits: in one of the places off-limits under
+    the home folder or the account's own home, in Atlas's own folder but for the documents mounted
+    in it, or named as a key is."""
+
+    roots: tuple[str, ...]
+    mounted: str | None
+    atlas_home: str
+    fold: Callable[[str], str]
+
+    @classmethod
+    def of(cls, platform: str, home: Path, *, account_home: Path) -> "OffLimits":
+        """For `platform`, with `home` the home folder the engine reads from and `account_home`
+        the account's own (a stand-in HOME still guards the real one)."""
+        known = PLATFORMS[platform]
+        fold: Callable[[str], str] = str.lower if known.ignores_case else str
+        places = EVERYWHERE + known.off_limits
+        roots = tuple(
+            fold(str(Path(os.path.realpath(base)) / place))
+            for base in dict.fromkeys((home, account_home))
+            for place in places
+        )
+        atlas_home = os.path.realpath(paths.atlas_home())
+        mount = paths.mounted_documents()
+        # A mount that is a link could lead anywhere in Atlas's own folder, its keys among them.
+        real_mount = os.path.realpath(mount)
+        mounted = (
+            fold(real_mount)
+            if mount.is_dir() and not mount.is_symlink() and _within(real_mount, atlas_home)
+            else None
+        )
+        return cls(roots, mounted, fold(atlas_home), fold)
+
+    def __call__(self, real: str) -> bool:
+        name = os.path.basename(real)
+        if any(secret.match(name) for secret in SECRET_NAMES):
+            return True
+        path = self.fold(real)
+        if self.mounted is not None and _within(path, self.mounted):
+            return False
+        return _within(path, self.atlas_home) or any(_within(path, root) for root in self.roots)
+
+
+def _within(path: str, root: str) -> bool:
+    return path == root or path.startswith(root.rstrip(os.sep) + os.sep)

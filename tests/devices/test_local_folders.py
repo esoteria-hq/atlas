@@ -1,0 +1,144 @@
+"""The folders the engine reads itself where no Mac app answers for files, and the places it never
+opens there, as data per platform."""
+
+from pathlib import Path
+
+import pytest
+
+from atlas import config, config_profile, paths
+from atlas.devices import local_folders
+
+
+def test_on_linux_the_engine_reads_the_home_folders_and_the_mounted_documents(
+    tmp_path: Path,
+) -> None:
+    folders = local_folders.of("linux", tmp_path)
+
+    assert folders is not None
+    assert [(f.key, f.name, f.path) for f in folders] == [
+        ("desktop", "Desktop", tmp_path / "Desktop"),
+        ("documents", "Documents", tmp_path / "Documents"),
+        ("downloads", "Downloads", tmp_path / "Downloads"),
+        ("mounted", "Mounted documents", paths.atlas_home() / "documents"),
+    ]
+
+
+def test_on_a_mac_the_engine_reads_no_folder_itself(tmp_path: Path) -> None:
+    assert local_folders.of("darwin", tmp_path) is None
+
+
+def test_only_a_self_hosted_engine_off_a_mac_owns_the_files_of_its_computer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(config_profile, "_served_as", None)
+    assert local_folders.owns_files_here("linux")
+    assert not local_folders.owns_files_here("darwin")
+
+    config.serve_as("dana")
+
+    assert not local_folders.owns_files_here("linux")
+
+
+def _config(text: str) -> None:
+    paths.config_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.config_file().write_text(text)
+
+
+def test_each_folder_is_on_until_config_yaml_switches_it_off(tmp_path: Path) -> None:
+    folders = local_folders.of("linux", tmp_path)
+    assert folders is not None
+    assert [f.key for f in local_folders.switched_on(folders)] == [
+        "desktop",
+        "documents",
+        "downloads",
+        "mounted",
+    ]
+
+    _config("files:\n  downloads: off\n  mounted: false\n")
+
+    assert [f.key for f in local_folders.switched_on(folders)] == ["desktop", "documents"]
+
+
+def test_files_false_switches_every_folder_off(tmp_path: Path) -> None:
+    folders = local_folders.of("linux", tmp_path)
+    assert folders is not None
+    _config("files: false\n")
+
+    assert local_folders.switched_on(folders) == ()
+
+
+@pytest.fixture
+def off_limits(tmp_path: Path) -> local_folders.OffLimits:
+    home = tmp_path / "home"
+    (paths.atlas_home() / "documents").mkdir(parents=True)
+    return local_folders.OffLimits.of("linux", home, account_home=tmp_path / "account")
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "home/.ssh/config",
+        "home/.gnupg/pubring.kbx",
+        "home/.aws/credentials",
+        "home/.mozilla/firefox/profile/logins.json",
+        "home/.config/google-chrome/Default/Login Data",
+        "home/.local/share/keyrings/login.keyring",
+        "home/.password-store/bank.gpg",
+        "home/.bashrc",
+        "account/.ssh/id_ed25519.pub",
+        "home/Documents/id_rsa",
+        "home/Documents/old keys/ID_ED25519.bak",
+        "home/Desktop/server.pem",
+        "home/Downloads/.env.local",
+    ],
+)
+def test_where_keys_and_sign_ins_are_kept_is_off_limits(
+    off_limits: local_folders.OffLimits, tmp_path: Path, where: str
+) -> None:
+    assert off_limits(str(tmp_path / where))
+
+
+def test_atlas_own_folder_is_off_limits_but_the_documents_mounted_in_it(
+    off_limits: local_folders.OffLimits,
+) -> None:
+    home = paths.atlas_home()
+
+    assert off_limits(str(home / "keys.env"))
+    assert off_limits(str(home / "config.yaml"))
+    assert not off_limits(str(home / "documents" / "Acme notes.md"))
+
+
+@pytest.mark.parametrize(
+    "where",
+    ["home/Documents/Acme notes.md", "home/Desktop/keynote.key", "home/Downloads/MSA.pdf"],
+)
+def test_the_users_documents_are_not_off_limits(
+    off_limits: local_folders.OffLimits, tmp_path: Path, where: str
+) -> None:
+    assert not off_limits(str(tmp_path / where))
+
+
+def test_a_mounted_documents_folder_that_is_a_link_into_atlas_own_opens_nothing_there(
+    tmp_path: Path,
+) -> None:
+    home = paths.atlas_home()
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "documents").symlink_to(home)
+
+    off_limits = local_folders.OffLimits.of("linux", tmp_path / "home", account_home=tmp_path)
+
+    assert off_limits(str(home / "keys.env"))
+
+
+def test_documents_mounted_in_atlas_own_folder_under_the_home_folder_are_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    monkeypatch.setenv("ATLAS_HOME", str(home / ".atlas"))
+    (home / ".atlas" / "documents").mkdir(parents=True)
+
+    off_limits = local_folders.OffLimits.of("linux", home, account_home=home)
+
+    assert not off_limits(str(home / ".atlas" / "documents" / "Acme notes.md"))
+    assert off_limits(str(home / ".atlas" / "keys.env"))
+    assert off_limits(str(home / ".atlas" / "documents" / ".env"))
