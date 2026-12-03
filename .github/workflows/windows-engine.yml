@@ -58,9 +58,8 @@ jobs:
             Stop-Process -Id $engine.Id -Force
             Get-Content "$logs.out", "$logs.err"
           }
-      # Known to fail on Windows: Hermes-shaped memory files with Windows line endings don't
-      # convert, and a same-size rewrite that keeps config.yaml's time isn't seen, since st_ctime
-      # is the file's creation time there.
+      # Known to fail on Windows: a same-size rewrite that keeps config.yaml's time isn't seen,
+      # since st_ctime is the file's creation time there.
       - name: engine tests that hold on Windows
         run: >
           uv run pytest -p no:cacheprovider
@@ -70,5 +69,3 @@ jobs:
           tests/store/test_forget_hold.py
           tests/memory
           --deselect tests/test_config.py::test_a_same_size_rewrite_in_place_that_keeps_the_old_time_is_still_read
-          --deselect tests/memory/test_memory_writer.py::test_hermes_files_move_into_the_sections_once_with_every_line_kept_and_logged
-          --deselect tests/memory/test_review_regressions.py::test_restarting_conversion_keeps_already_moved_preferences_once

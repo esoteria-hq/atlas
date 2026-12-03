@@ -143,7 +143,9 @@ def forget_holding(forgotten: Callable[[str], bool]) -> None:
     if rewritten != lines:
         temporary = path.with_name(f".{path.name}.{secrets.token_hex(4)}")
         try:
-            temporary.write_text("".join(line + "\n" for line in rewritten), encoding="utf-8")
+            temporary.write_text(
+                "".join(line + "\n" for line in rewritten), encoding="utf-8", newline="\n"
+            )
             temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)
