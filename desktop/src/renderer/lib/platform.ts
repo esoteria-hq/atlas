@@ -11,6 +11,10 @@ export const onMac = (): boolean => window.atlas.platform === "darwin";
 /** Atlas in a browser: the website. */
 export const onTheWeb = (): boolean => window.atlas.platform === "web";
 
+/** A shortcut of the command key and `key` as this computer's keyboard names it: ⌘K on a Mac,
+ * Ctrl+K on a PC. */
+export const shortcutName = (key: string): string => (onWindows() ? `Ctrl+${key}` : `⌘${key}`);
+
 /** Windows and the website ask only for the microphone. */
 export const asksOnlyTheMic = (): boolean => onWindows() || onTheWeb();
 
