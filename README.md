@@ -37,38 +37,6 @@ profile, under `~/.atlas` by default. To copy traces to Langfuse, see
 the profile securely, including its `keys.env` file, which holds the key to your
 Vault.
 
-## Copy traces to your own Langfuse
-
-Atlas keeps a trace of every run in your profile. It can also copy each trace to
-a [Langfuse](https://langfuse.com) project of your own, on Langfuse Cloud or a
-server you run. Copying is off until you set it up.
-
-A trace holds each model call and tool call of a run in full, including the
-mail, documents and other content from your apps that the run read. Atlas
-removes secrets and records pictures only as their size. It deletes its copies
-after 90 days, and when you delete the chat they came from. Traces recorded
-before you set it up are copied too.
-
-Create a Langfuse project and its API keys, then run the following commands.
-The second command asks for the public key (`pk-lf-...`) and the secret key
-(`sk-lf-...`).
-
-```sh
-atlas=~/.local/share/atlas/code/.venv/bin/atlas
-"$atlas" langfuse set https://cloud.langfuse.com
-```
-
-For Langfuse's US region, use `https://us.cloud.langfuse.com`. For your own
-server, use its address. Atlas saves the address in `~/.atlas/config.yaml` and
-the keys in `~/.atlas/keys.env`. The engine starts copying within a few seconds,
-without a restart.
-
-`"$atlas" langfuse check` sends a test run to the project, reads it back and
-deletes it. It leaves an empty dataset named `conformance`.
-
-`"$atlas" langfuse off` stops copying and removes the address and keys. Copies
-already in Langfuse stay there until you delete them.
-
 ## Read your traces
 
 Atlas keeps a trace of each run: what started it, every model call as sent, each tool call and
@@ -89,6 +57,36 @@ atlas trace list --failed           # runs that failed, crashed or got a thumbs-
 atlas trace show <run id>           # one run, every model call as sent
 atlas trace timeline --since 24h    # runs and cards in time order
 ```
+
+## Copy traces to your own Langfuse
+
+Atlas keeps a trace of every run in your profile. It can also copy each trace to
+a [Langfuse](https://langfuse.com) project of your own, on Langfuse Cloud or a
+server you run. Copying is off until you set it up.
+
+A trace holds each model call and tool call of a run in full, including the
+mail, documents and other content from your apps that the run read. Atlas
+removes secrets and records pictures only as their size. It deletes its copies
+after 90 days, and when you delete the chat they came from. Traces recorded
+before you set it up are copied too.
+
+Create a Langfuse project and its API keys, then run the following command. It
+asks for the public key (`pk-lf-...`) and the secret key (`sk-lf-...`).
+
+```sh
+atlas langfuse set https://cloud.langfuse.com
+```
+
+For Langfuse's US region, use `https://us.cloud.langfuse.com`. For your own
+server, use its address. Atlas saves the address in `~/.atlas/config.yaml` and
+the keys in `~/.atlas/keys.env`. The engine starts copying within a few seconds,
+without a restart.
+
+`atlas langfuse check` sends a test run to the project, reads it back and
+deletes it. It leaves an empty dataset named `conformance`.
+
+`atlas langfuse off` stops copying and removes the address and keys. Copies
+already in Langfuse stay there until you delete them.
 
 ## Develop and test
 
