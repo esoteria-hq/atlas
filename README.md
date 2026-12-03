@@ -1,9 +1,13 @@
 # Atlas
 
-Atlas is a sales assistant you can run on your Mac. Ask a question in chat,
-prepare an email for review, or schedule a routine. The desktop app talks to a
-Python engine on your computer. When Atlas browses, it uses a separate Chrome
-profile. **Take over** opens its window and **Hand back** returns control to Atlas.
+Atlas is a proactive agent that runs on your Mac. Ask it for something in chat,
+and it also picks up work nobody asked for: it reads your mail, calendar and apps,
+drafts what needs your yes, and brings you what needs you. It is free and runs on
+your own Claude or ChatGPT plan, or an AI key you choose.
+
+The desktop app talks to a Python engine on your computer. When Atlas browses, it
+uses a separate Chrome profile. **Take over** opens its window and **Hand back**
+returns control to Atlas.
 
 ## Run from this checkout on a Mac
 
