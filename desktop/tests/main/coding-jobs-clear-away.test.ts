@@ -1,6 +1,7 @@
-// A coding job's folder on this Mac removed when the job is deleted (`coding.remove`), a Project
-// folder's git told its side copy is gone, so the user can delete the branch, which stays in the
-// project
+// A coding job's folder on this Mac cleared away: all of it when the job is deleted
+// (`coding.remove`), and a Project folder job's side copy alone once its Work branch is done, when
+// Atlas starts (`clearAway`), so side copies don't pile up and the user can delete the branch. The
+// branch itself always stays in the project
 // (.scratch/self-hosted-coding/issues/05-the-side-copy-is-cleared-away.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -32,6 +33,8 @@ async function finished(mode: string, project: "github" | "other" | "none") {
     project: join(made.home, PROJECT),
     folder,
     side: join(folder, "repo"),
+    /** Atlas starts again and clears away what is done. */
+    restarted: () => made.reopen().clearAway(),
   };
 }
 
@@ -41,6 +44,122 @@ function worktrees(project: string): string[] {
     .split("\n")
     .filter((line) => line.startsWith("worktree "));
 }
+
+describe("a finished Project folder job's side copy when Atlas starts", { timeout: 30_000 }, () => {
+  it("goes once its Work branch is merged into the project, the branch and the job's record staying", async () => {
+    const { project, folder, side, restarted } = await finished("commit", "none");
+    git(project, "merge", "--quiet", "--ff-only", BRANCH);
+
+    await restarted();
+
+    expect(existsSync(side)).toBe(false);
+    expect(worktrees(project)).toHaveLength(1);
+    expect(git(project, "rev-parse", "--verify", BRANCH)).toBe(git(project, "rev-parse", "main"));
+    expect(existsSync(join(folder, "job.json"))).toBe(true);
+    expect(existsSync(join(folder, "transcript.jsonl"))).toBe(true);
+    // Nothing holds the branch now: the user can delete it.
+    git(project, "branch", "-d", BRANCH);
+  });
+
+  it.each(["MERGED", "CLOSED"])(
+    "goes once its pull request is %s, though a squash left the branch unmerged",
+    async (state) => {
+      const { project, scratch, side, ended, restarted } = await finished("commit", "github");
+      expect(ended[0]?.pr_url).toBe("https://github.com/acme/site/pull/7");
+      git(project, "merge", "--quiet", "--squash", BRANCH);
+      git(project, "commit", "--quiet", "-m", "Fix the login loop (#7)");
+      writeFileSync(join(scratch, "pr-state"), `${state}\n`);
+
+      await restarted();
+
+      expect(existsSync(side)).toBe(false);
+      expect(worktrees(project)).toHaveLength(1);
+      expect(git(project, "rev-parse", "--verify", BRANCH)).toBe(ended[0]?.commits?.[0]?.sha);
+    },
+  );
+
+  it("stays while its pull request is open", async () => {
+    const { project, scratch, side, restarted } = await finished("commit", "github");
+    writeFileSync(join(scratch, "pr-state"), "OPEN\n");
+
+    await restarted();
+
+    expect(existsSync(join(side, "fixed.txt"))).toBe(true);
+    expect(worktrees(project)).toHaveLength(2);
+  });
+
+  it("goes once its Work branch is gone from the project", async () => {
+    const { project, side, restarted } = await finished("commit", "none");
+    git(project, "update-ref", "-d", `refs/heads/${BRANCH}`);
+
+    await restarted();
+
+    expect(existsSync(side)).toBe(false);
+    expect(worktrees(project)).toHaveLength(1);
+  });
+
+  it("goes once the branch it pushed is gone from the project's origin", async () => {
+    const { project, github, side, restarted } = await finished("commit", "other");
+    git(github, "branch", "--quiet", "-D", BRANCH);
+
+    await restarted();
+
+    expect(existsSync(side)).toBe(false);
+    expect(git(project, "rev-parse", "--verify", BRANCH)).toBeTruthy();
+  });
+
+  it("stays while its Work branch is unmerged and still there, in the project and on its origin", async () => {
+    const { project, side, restarted } = await finished("commit", "other");
+
+    await restarted();
+
+    expect(existsSync(join(side, "fixed.txt"))).toBe(true);
+    expect(worktrees(project)).toHaveLength(2);
+  });
+
+  it("goes when the job committed nothing, what it left uncommitted with it", async () => {
+    const { project, side, restarted } = await finished("leftover", "none");
+    expect(existsSync(join(side, "half-done.txt"))).toBe(true);
+
+    await restarted();
+
+    expect(existsSync(side)).toBe(false);
+    expect(worktrees(project)).toHaveLength(1);
+  });
+
+  it("stays while the job works", async () => {
+    const { home, scratch, runner } = mac("sleep", { project: "none" });
+    await runner.handlers["coding.start"](IN_PROJECT);
+    await until(() => existsSync(join(scratch, "child.pid")));
+
+    await runner.clearAway();
+
+    expect(existsSync(join(home, "Atlas", "coding-jobs", JOB, "repo", ".git"))).toBe(true);
+    expect(worktrees(join(home, PROJECT))).toHaveLength(2);
+  });
+
+  it("judges the branch the project holds, never one the job pointed its side copy at", async () => {
+    const { project, side, restarted } = await finished("gitfile", "none");
+
+    await restarted();
+
+    expect(existsSync(join(side, "fixed.txt"))).toBe(true);
+    expect(worktrees(project)).toHaveLength(2);
+  });
+
+  it("keeps a side copy whose origin can't be reached, and clears it away a later time", async () => {
+    const { project, github, side, restarted } = await finished("commit", "other");
+    git(github, "branch", "--quiet", "-D", BRANCH);
+    git(project, "remote", "set-url", "origin", join(github, "..", "gone.git"));
+
+    await restarted();
+    expect(existsSync(join(side, "fixed.txt"))).toBe(true);
+
+    git(project, "remote", "set-url", "origin", github);
+    await restarted();
+    expect(existsSync(side)).toBe(false);
+  });
+});
 
 describe("a coding job deleted on this Mac (coding.remove)", { timeout: 30_000 }, () => {
   it("removes its folder and its side copy, the project's git told so, its Work branch staying", async () => {

@@ -1,4 +1,5 @@
-// Coding jobs on this Mac (`coding.start`, `.reply`, `.stop`, `.status`, `.dump`, `.transcript`):
+// Coding jobs on this Mac (`coding.start`, `.reply`, `.stop`, `.status`, `.dump`, `.transcript`,
+// `.remove`; a finished job's side copy goes once its Work branch is done, `clear-away.ts`):
 // one long-running job each, in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`, never in
 // the user's own checkout. The repository is cloned into the folder's `repo` with the user's own
 // GitHub sign-in (git and their credential helper) onto the job's Work branch, or, for one of the
@@ -69,7 +70,7 @@ import { ownSession, saidSince, tellOwn } from "./own-agent-turns";
 import { jsonLines, PROGRAMS, quoted } from "./programs";
 import { commitsIn, type GitRead, progressIn } from "./progress";
 import { collected, pushWorkBranch, workRange } from "./push";
-import { removeJob } from "./clear-away";
+import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { chooseSideCopy, makeSideCopy, projectGit, publishSideCopy } from "./side-copy";
 import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
@@ -150,6 +151,9 @@ export interface MacCodingJobs {
   busy(): boolean;
   /** Kills every job's coding agent and what it left working before returning: Atlas quitting. */
   stopAll(): void;
+  /** Clears away the side copy of each finished job whose Work branch is done (`clear-away.ts`);
+   * one that fails is logged and tried again the next time. */
+  clearAway(): Promise<void>;
 }
 
 const QUIT = "Atlas on this Mac quit while the job worked; what it did so far is in its folder.";
@@ -434,11 +438,12 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     };
     const repository = join(folderOf(kept.job_id), REPOSITORY);
     const to = { url: cloneUrl(repo ?? ""), pr: repo ? { repo, into: null } : null };
-    const pushed = project
+    const { pushed, ...said } = project
       ? await publishSideCopy(run, pushes, project, work, summary)
       : await pushWorkBranch(run, pushes, { ...work, repository, to }, summary);
-    kept.pr_url = pushed.pr_url ?? kept.pr_url;
-    return pushed;
+    kept.pushed ||= pushed;
+    kept.pr_url = said.pr_url ?? kept.pr_url;
+    return said;
   };
 
   /** The turn `kept.turns`'s prompt, written with its files put in the repository; what it says,
@@ -594,6 +599,8 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     return kept;
   };
 
+  // The pass clearing away finished jobs' side copies, while one runs: never two at once.
+  let clearing: Promise<void> | null = null;
   // A job whose record has no end was cut short by Atlas quitting: told as failed.
   if (existsSync(root)) {
     for (const name of readdirSync(root)) {
@@ -775,6 +782,13 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
         stopStraysNow(placesOf(state.kept.job_id));
         removeTemp(tempOf(state.kept.job_id));
       }
+    },
+    clearAway: () => {
+      const working = (jobId: string) => live.has(jobId);
+      clearing ??= clearDoneSideCopies({ jobs: root, read, working, run }).finally(() => {
+        clearing = null;
+      });
+      return clearing;
     },
   };
 }

@@ -40,6 +40,9 @@ import { readTimeZone, watchTimeZone } from "./time-zone";
 
 /** The rep using this computer is told the engine this often at most. */
 const ACTIVE_EVERY_MS = 60_000;
+/** How often finished coding jobs' side copies are looked at again once Atlas started: a Work
+ * branch merged while the app runs for days is freed for the user to delete within the hour. */
+const CLEAR_AWAY_EVERY_MS = 60 * 60_000;
 /** The refusals that mean the computer withholds a permission, which the app's tile then asks for. */
 const WITHHELD = new Set<DeviceRefusalCode>([
   "no_permission",
@@ -148,6 +151,9 @@ export async function startDeviceLine({
           ended: (job) => line.codingJobEnded(job),
         })
       : undefined;
+  const clearAway = () => void codingJobs?.clearAway();
+  clearAway();
+  const clearing = codingJobs ? setInterval(clearAway, CLEAR_AWAY_EVERY_MS) : undefined;
   // The user's Project folders, which a coding job here starts from.
   const projects =
     process.platform === "darwin"
@@ -262,6 +268,7 @@ export async function startDeviceLine({
       line.stop();
       route?.stop();
       commandsShell.stopAll();
+      clearInterval(clearing);
       codingJobs?.stopAll();
     },
     busy: () => pendingAsks > 0 || commandsShell.busy() || (codingJobs?.busy() ?? false),

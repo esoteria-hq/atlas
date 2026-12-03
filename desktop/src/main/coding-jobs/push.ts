@@ -42,7 +42,9 @@ export interface WorkBranch {
   prUrl: string | null;
 }
 
-export type Pushed = Pick<CodingJobOnTheMac, "pr_url" | "not_pushed">;
+/** What the job's end says of its push, and whether its Work branch reached the origin (which the
+ * job's record keeps, never its end). */
+export type Pushed = Pick<CodingJobOnTheMac, "pr_url" | "not_pushed"> & { pushed: boolean };
 
 /** Runs a program, outside any box unless `command` is boxed, its output and errors together. */
 export function collected(
@@ -88,6 +90,7 @@ export async function pushWorkBranch(
     return {
       pr_url: null,
       not_pushed: `Nothing was pushed: ${work.branch} isn't the job's own Work branch, ${own}.`,
+      pushed: false,
     };
   }
   const copy = join(copies, work.jobId);
@@ -110,6 +113,7 @@ async function pushFrom(
   const notPushed = (why: string) => ({
     pr_url: null,
     not_pushed: `Nothing was pushed: ${why}`,
+    pushed: false,
   });
   const made = await run("git init --quiet --bare .", copy);
   const fetched =
@@ -153,12 +157,13 @@ async function pushFrom(
     return notPushed(`git said ${withoutSignIns(pushed.output.trim().slice(-500))}`);
   }
   const pr = work.to.pr;
-  if (work.prUrl || pr === null) return { pr_url: work.prUrl, not_pushed: null };
+  if (work.prUrl || pr === null) return { pr_url: work.prUrl, not_pushed: null, pushed: true };
   const signedIn = await run("gh auth status --hostname github.com", copy);
   if (signedIn.code !== 0) {
     return {
       pr_url: null,
       not_pushed: `Pushed ${work.branch} to ${pr.repo} with the user's GitHub sign-in on their Mac, but opened no pull request: GitHub's command-line tool (gh) isn't installed or signed in there. The user can open it from the branch on GitHub.`,
+      pushed: true,
     };
   }
   const body = join(copy, "pull-request.md");
@@ -176,9 +181,10 @@ async function pushFrom(
     return {
       pr_url: null,
       not_pushed: `Pushed ${work.branch}, but gh opened no pull request: ${opened.output.trim().slice(-500)}`,
+      pushed: true,
     };
   }
-  return { pr_url: url, not_pushed: null };
+  return { pr_url: url, not_pushed: null, pushed: true };
 }
 
 /** What git said, without a sign-in an address in it carries (`https://name:token@host`). */

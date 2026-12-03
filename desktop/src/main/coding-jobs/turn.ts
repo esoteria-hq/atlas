@@ -47,6 +47,9 @@ export interface Kept {
   /** Turns taken, each with its prompt in `turn-<n>.txt`. */
   turns: number;
   pr_url: string | null;
+  /** Whether its Work branch reached its origin; a job kept before this was recorded pushed it
+   * when it opened a pull request. */
+  pushed?: boolean;
   end: CodingJobOnTheMac | null;
   told: boolean;
 }
