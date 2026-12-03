@@ -405,6 +405,15 @@ def _model_off(run: RunContext, task: tasks.Task, error: ModelNotSetUp, *, press
     return True
 
 
+def _tried_later(run: RunContext, task: tasks.Task, error: ModelError) -> bool:
+    """Whether the run's failed call is set to be tried later (`task_progress.defer`), as often
+    as its route allows a model too busy (`ModelError.most_tries`)."""
+    most = error.most_tries(execution_policy().model_api_attempts, side=False)
+    return task_progress.defer(
+        run.connection, task, now=run.now(), asked=error.retry_after, most=most
+    )
+
+
 async def _reply_events(
     run: RunContext, grace: bool, total: Usage
 ) -> AsyncIterator[RunEvent | ModelReply]:
@@ -455,13 +464,7 @@ async def _reply_events(
             and not grace
             and not pressed
             and error.retryable
-            and task_progress.defer(
-                run.connection,
-                task,
-                now=run.now(),
-                asked=error.retry_after,
-                most=error.most_tries(execution_policy().model_api_attempts, side=False),
-            )
+            and _tried_later(run, task, error)
         ):
             if said:
                 yield MessageRetract(said)
