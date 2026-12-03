@@ -1,9 +1,10 @@
 """Drive an app in the background with the Windows helper's app-* commands, as ../contract.md says.
 
 The app is windows-app-fixture/, built here with the .NET SDK: a window behind every other that
-never activates. Notepad is launched once by `app-resolve` and closed. Without the .NET SDK the
-checks say so and skip the fixture. Posted keys and clicks land after the helper answers, so their
-effects are read back until they show, for up to two seconds.
+never activates. Notepad is launched by `app-resolve` twice, by the name the Start menu shows and
+by its executable, and closed each time. Without the .NET SDK the checks say so and skip the
+fixture. Posted keys and clicks land after the helper answers, so their effects are read back until
+they show, for up to two seconds.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from mac_app_driving import CANVAS, REPLY_SECONDS, Report, find, is_app, jpeg_si
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / "windows-app-fixture" / "AtlasAppFixture.csproj"
 NOTEPAD = "notepad.exe"
+NOTEPAD_NAME = "Notepad"
 SETTLE_SECONDS = 2.0
 EVENTS = {"ok": True, "via": "events"}
 AX = {"ok": True, "via": "ax"}
@@ -145,6 +147,30 @@ def launch_notepad(session: Session, report: Report) -> None:
         absent == {"ok": False, "error": "app_not_running"},
         absent,
     )
+    by_name = session.ask({"cmd": "app-resolve", "name": NOTEPAD_NAME})
+    report.check(
+        "app-resolve finds an installed app by the name the Start menu shows",
+        by_name == {"ok": False, "error": "app_not_running"},
+        by_name,
+    )
+    opened = session.ask({"cmd": "app-resolve", "name": NOTEPAD_NAME, "launch": True})
+    if opened.get("ok") is True:
+        pid = opened["app"]["pid"]
+        listed = session.ask({"cmd": "app-list"}).get("apps", [])
+        names = [opened["app"].get("name"), *[a.get("name") for a in listed if a.get("pid") == pid]]
+        report.check(
+            "app-resolve and app-list name an app as the Start menu does",
+            names == [NOTEPAD_NAME, NOTEPAD_NAME]
+            and str(opened["app"].get("bundle_id")).lower() == NOTEPAD,
+            {"resolved": opened, "listed": names[1:]},
+        )
+        os.kill(pid, signal.SIGTERM)
+        eventually(lambda: running_pids(session), lambda pids: pid not in pids)
+    report.check(
+        "app-resolve launches an app it found by name",
+        opened.get("ok") is True and opened.get("launched") is True,
+        opened,
+    )
     launched = session.ask({"cmd": "app-resolve", "bundle_id": NOTEPAD, "launch": True})
     report.check(
         "app-resolve launches an app without bringing it to the front",
@@ -156,6 +182,10 @@ def launch_notepad(session: Session, report: Report) -> None:
     )
     if launched.get("ok") is True:
         os.kill(launched["app"]["pid"], signal.SIGTERM)
+
+
+def running_pids(session: Session) -> set[int]:
+    return {app.get("pid") for app in session.ask({"cmd": "app-list"}).get("apps", [])}
 
 
 class fixture:

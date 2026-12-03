@@ -144,10 +144,12 @@ On Windows (how it does each: "How Windows does it", below):
 - Points, frames and `window`'s `x`, `y`, `width`, `height` are physical pixels, as `capture`'s
   `bounds` are; `scale` is canvas pixels per physical pixel. A window `id` is its window handle.
 - An app is a process with a taskbar button. `bundle_id` is its executable's file name
-  (`notepad.exe`), which `app-resolve` also takes without `.exe`; `name` is the executable's
-  description ("Notepad"), and `app-resolve`'s `name` also matches the executable's name. An
-  installed app is found by `name` in the Start menu's Apps folder (desktop and Store apps) and
-  by `bundle_id` through App Paths and the search path. `hidden`: no window on this desktop.
+  (`notepad.exe`), which `app-resolve` also takes without `.exe`; `name` is a Store app's Start
+  menu name, else the executable's description ("Notepad"; `frontmost` and `capture` name the app
+  the same way), and `app-resolve`'s `name` also matches the executable's name. An installed app
+  is found by `name` in the Start menu's Apps folder (desktop and Store apps) and by `bundle_id`
+  through App Paths and the search path; a Start menu that doesn't answer within the launch's
+  4.5 s is `automation_failed`. `hidden`: no window on this desktop.
 - `window`'s `subrole` is `standard`, or `dialog` for an owned window. `no_window` covers a
   window on another virtual desktop as a Space on the Mac.
 - `elements`: `role` is the UI Automation control type (`Button`, `Edit`, `Text`, `Window`, …),
@@ -621,7 +623,8 @@ On Windows, `conformance/windows_app_driving.py` (run by `run.py`) does the same
 activating at the bottom of the z-order and shows the long text's first visible line in a label, so
 scrolling is read from the app itself. Posted keys and clicks land after the reply, so their effects
 are read back for up to 2 s. It also checks `modifiers_unsupported`, and launches and closes Notepad
-through `app-resolve`. Without the .NET SDK on PATH it skips the fixture, saying so.
+through `app-resolve`, by the name the Start menu shows (checking that `app-resolve` and `app-list`
+name it so) and by its executable. Without the .NET SDK on PATH it skips the fixture, saying so.
 `elevated_window` needs an administrator's window, so a person checks it.
 
 Reference in old Atlas: the Mac fn tap is `apps/desktop/src/main/fn-tap.ts`
