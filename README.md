@@ -66,9 +66,9 @@ server you run. Copying is off until you set it up.
 
 A trace holds each model call and tool call of a run in full, including the
 mail, documents and other content from your apps that the run read. Atlas
-removes secrets and records pictures only as their size. It deletes its copies
-after 90 days, and when you delete the chat they came from. Traces recorded
-before you set it up are copied too.
+removes secrets and records pictures only as their size. While copying is on,
+it deletes its copies after 90 days, and when you delete the chat they came
+from. Traces recorded before you set it up are copied too.
 
 Create a Langfuse project and its API keys, then run the following command. It
 asks for the public key (`pk-lf-...`) and the secret key (`sk-lf-...`).
@@ -86,7 +86,8 @@ without a restart.
 deletes it. It leaves an empty dataset named `conformance`.
 
 `atlas langfuse off` stops copying and removes the address and keys. Copies
-already in Langfuse stay there until you delete them.
+already in Langfuse stay there until you delete them, and so do the copies in a
+Langfuse you used before you set another address.
 
 ## Develop and test
 
