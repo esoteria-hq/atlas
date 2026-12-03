@@ -21,8 +21,9 @@ Windows apps.
   AppImage stopped at "dlopen(): error loading libfuse.so.2" (measured 2026-12-03); with the static
   runtime it opened there.
 - **No code signature and no helper on Linux.** Linux has no code-signing system an AppImage can
-  use, and Atlas has no Linux native helper yet (`desktop/native/contract.md`), so Dictate's and
-  Compose's keys don't work there. The release stamp says both apart: `release` (a build a release
+  use, and Atlas has no Linux native helper yet (`desktop/native/contract.md`), so no key the
+  helper hears works there: only the chords Electron's global shortcuts hold, Compose's Alt+Space
+  and Dictate's backup Alt+Shift+Space (measured 2026-12-03). The release stamp says both apart: `release` (a build a release
   may carry, never a smoke build) and `signed` (code-signed). `scripts/publish_desktop.py` holds
   each target to its own rules in one table (`TARGETS`): Linux needs a release build, not a
   signature.
@@ -53,6 +54,11 @@ Windows apps.
 
 ## Consequences
 
+- **The capsule hides between takes on Linux.** On a Mac and Windows it stays shown at opacity
+  0 (`docs/adr/2026-10-14-the-capsule-is-a-system-wide-panel-hidden-from-recordings-light-only.md`);
+  a Linux desktop with no compositor draws a transparent window black, so there it showed as a
+  black box from launch (measured 2026-12-03). It shows only while it shows a view: Compose's key
+  and Dictate's backup key open it there.
 - **Chromium's sandbox is off on stock Ubuntu 23.10 and later.** Ubuntu's AppArmor refuses the
   unprivileged user namespaces Chromium's sandbox needs, and an AppImage can't carry a setuid
   helper, so the AppImage's start-up runs the app with `--no-sandbox` there, as most Electron
