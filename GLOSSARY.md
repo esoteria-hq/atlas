@@ -151,11 +151,11 @@ The server's only door from the internet: it recognises a user by a Device's key
 _Avoid_: proxy, router
 
 **Self-hosted Atlas**:
-Atlas a user runs on their own computer (a Mac mini) with no Gateway in front: the desktop app connects to it with no Esoteria sign-in, and leaves out what only the Gateway backs (Billing, Invite, Tell us, Sign out). The Mac app sets one up at its first launch when the user chooses On this Mac.
+Atlas a user runs on their own computer (a Mac mini) with no Gateway in front: the desktop app connects to it with no Esoteria sign-in, and leaves out what only the Gateway backs (Billing, Invite, Tell us, Sign out). The app sets one up at its first launch on a Mac or Windows PC.
 _Avoid_: local mode, open-source mode, dev server
 
 **First launch**:
-A Mac app's first opening on a computer never set up: Welcome to Atlas, where the user signs in with Esoteria or presses Run on this Mac. Either runs the installer (Setting up Atlas on this Mac) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses first. Windows keeps Welcome and its sign-in alone.
+The app's first opening on a Mac or Windows PC never set up: Welcome to Atlas, where the user signs in with Esoteria or presses Run on this Mac (Run on this PC). Either runs the installer (Setting up Atlas on this Mac, or PC) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses first.
 _Avoid_: setup wizard, first run
 
 **Esoteria sign-in**:
