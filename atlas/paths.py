@@ -276,12 +276,6 @@ def desktop_logs_dir() -> Path:
     return atlas_home() / "desktop-logs"
 
 
-def key_file() -> Path:
-    """keys.env: the profile's key file, KEY=value lines a Self-hosted Atlas's engine is started
-    with (`scripts/install.sh`)."""
-    return atlas_home() / "keys.env"
-
-
 def service_logs_dir(platform: str = sys.platform) -> Path | None:
     """~/Library/Logs/Atlas on a Mac, where launchd writes what a Self-hosted Atlas's engine
     (`engine.log`) and Atlas's Chrome (`chrome.log`) print (`scripts/install.sh`, `mac_logs`);
