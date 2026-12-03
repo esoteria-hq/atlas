@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from atlas.api.contracts.request_keys import Keyed
 
-type ModelProviderName = Literal["openai", "anthropic", "openrouter"]
+type ModelProviderName = Literal["openai", "anthropic", "openrouter", "deepseek", "kimi"]
 # Whose key the profile's model calls go out on, or why none can: no key saved on the own-key
 # Plan, or the saved one refused there; or the user's chats run on a subscription of theirs.
 type ModelUse = Literal[

@@ -62,7 +62,31 @@ def test_settings_offers_each_provider_and_runs_on_atlass_key_until_one_is_saved
     shown = rpc.call("model_key.get", {})
 
     assert shown["use"] == "atlas-key" and shown["provider"] is None
-    assert [each["shown"] for each in shown["providers"]] == ["OpenAI", "Anthropic", "OpenRouter"]
+    assert [each["shown"] for each in shown["providers"]] == [
+        "OpenAI",
+        "Anthropic",
+        "OpenRouter",
+        "DeepSeek",
+        "Kimi",
+    ]
+    offered = {each["name"]: each for each in shown["providers"]}
+    assert offered["deepseek"]["models"] == ["deepseek-flash", "deepseek-v4-pro"]
+    assert offered["deepseek"]["keys_page"] == "https://platform.deepseek.com/api_keys"
+    assert offered["kimi"]["models"] == ["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"]
+    assert offered["kimi"]["keys_page"] == "https://platform.kimi.ai/console/api-keys"
+
+
+def test_a_deepseek_key_deepseek_refuses_is_said_plainly_and_kept_nowhere(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    with pytest.raises(RpcError, match="DeepSeek refused that key. Check you copied all of it"):
+        rpc.call(
+            "model_key.save",
+            {"provider": "deepseek", "model": "deepseek-flash", "key": "sk-a-revoked-deepseek-key"},
+        )
+
+    assert providers.checks == ["api.deepseek.com/models"]
+    assert rpc.call("model_key.get", {})["provider"] is None
 
 
 def test_a_key_the_provider_takes_is_kept_and_never_answered_back(

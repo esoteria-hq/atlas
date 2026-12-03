@@ -5534,7 +5534,7 @@ export interface ModelHealthResult {
 
 // atlas.api.contracts.model_key: The user's own model key on the wire: Settings › Model's methods (model_key.get, .save,
 
-export type ModelProviderName = "openai" | "anthropic" | "openrouter";
+export type ModelProviderName = "openai" | "anthropic" | "openrouter" | "deepseek" | "kimi";
 
 export type ModelUse =
   | "atlas-key"

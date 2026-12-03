@@ -62,6 +62,12 @@ class FakeProviders(httpx2.AsyncBaseTransport):
         default_factory=list[tuple[httpx2.Headers, dict[str, Any]]]
     )
     checks: list[str] = field(default_factory=list[str])
+    # Each Responses API call's address and headers, its body in `openai.requests`.
+    responses: list[tuple[str, httpx2.Headers]] = field(
+        default_factory=list[tuple[str, httpx2.Headers]]
+    )
+    # The hosts whose key check can't be reached, as a network down or a provider away.
+    unreachable: set[str] = field(default_factory=set[str])
     side_reply: str = "Pilot outcome"
     # What a run's call takes when nothing is scripted (a fixture's model); None: a 400.
     fallback: tuple[Part, ...] | None = None
@@ -77,8 +83,11 @@ class FakeProviders(httpx2.AsyncBaseTransport):
         path = request.url.path
         if request.method == "GET":
             self.checks.append(f"{request.url.host}{path}")
+            if request.url.host in self.unreachable:
+                raise httpx2.ConnectError("scripted: unreachable", request=request)
             return httpx2.Response(200 if _key(request.headers) in self.keys else 401, json={})
         if path.endswith("/responses") and self.openai is not None:
+            self.responses.append((f"{request.url.host}{path}", request.headers))
             return await self.openai.handle_async_request(request)
         body = json.loads(request.content)
         self.requests.append((request.headers, body))

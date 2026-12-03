@@ -1,6 +1,7 @@
 """The user's own model key on the way out: whose key a profile's model call goes out on
 (`model_keys.use`), the transport that carries it on the user's (the Responses API's for OpenAI,
-the Messages API's for Anthropic and OpenRouter, `model_providers`), what the user is told when
+DeepSeek and Kimi, with each API's own differences; the Messages API's for Anthropic and
+OpenRouter, `model_providers`), what the user is told when
 the key is missing or refused, and the one cheap call that checks a key as it is saved
 (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md).
 
@@ -21,7 +22,7 @@ import openai
 from pydantic import SecretStr
 
 from atlas import config
-from atlas.harness.model_apis import OPENAI, ModelApi
+from atlas.harness.model_apis import MODEL_APIS, ModelApi
 from atlas.harness.model_call_limits import Heard
 from atlas.harness.model_errors import ModelNotSetUp, YourKeyNeeded
 from atlas.harness.pricing import Price
@@ -201,7 +202,7 @@ def _transport(
     policy = config.execution_policy()
     timeout = httpx2.Timeout(policy.model_idle_seconds, connect=policy.model_connect_seconds)
     http = httpx2.AsyncClient(transport=_http[0], timeout=timeout) if _http[0] else None
-    api = replace(OPENAI, name=chosen.shown, base_url=chosen.base_url, key_name="")
+    api = replace(MODEL_APIS[chosen.api], name=chosen.shown, base_url=chosen.base_url, key_name="")
     shape = OpenAITransport(
         openai.AsyncOpenAI(
             api_key=key, base_url=chosen.base_url, max_retries=0, timeout=timeout, http_client=http
