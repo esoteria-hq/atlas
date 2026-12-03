@@ -1,7 +1,7 @@
 """Keeps CI fast: a job or a named check over its budget fails (.github/ci-budgets.json).
 
     python3 scripts/ci_budgets.py jobs
-        ci.yml's check job: every finished job of this run's attempt (GITHUB_RUN_ID,
+        ci.yml's check job: each finished job on our machine in this attempt (GITHUB_RUN_ID,
         GITHUB_RUN_ATTEMPT, through `gh api`) against its budget for setup, running and total;
         fails naming each job over, its time and its budget.
     python3 scripts/ci_budgets.py time "<check>" -- <command>...
@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from ci_times import CHECKING_STEP, job_kind
+from own_runners import LABEL
 
 BUDGETS = Path(__file__).resolve().parents[1] / ".github" / "ci-budgets.json"
 PARTS = ("setup", "running", "total")
@@ -72,6 +73,8 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
     lines: list[str] = []
     problems: list[str] = []
     for job in sorted(jobs, key=lambda j: j["name"]):
+        if LABEL not in job["labels"]:
+            continue
         name = budget_name(job["name"])
         if name in budgets.get("unbudgeted", {}):
             continue
