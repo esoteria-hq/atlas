@@ -5,6 +5,8 @@
 // token in `takesTokens` is pasted (kept only in `token`); the ChatGPT subscription once their
 // Codex (`codex`) is found signed in with ChatGPT, named when it isn't the version Atlas was
 // proven with (`codexNote`). Choosing one leaves the other; saving a key or leaving switches back.
+// The user's own model server is kept once one of `servers` answers at its address with the model,
+// its `/v1` address and `serverNotes` beside it; any other is refused in the engine's words.
 import {
   type ModelKeyView,
   type ModelPlan,
@@ -88,12 +90,21 @@ const PROVIDERS: ModelProviderView[] = [
     free_tier:
       "Free up to Google's limits on calls a minute and a day. On the free tier, Google may use what Atlas sends to improve its products.",
   },
+  {
+    name: "model-server",
+    shown: "Your model server",
+    models: ["qwen3:8b", "qwen3:4b", "gpt-oss:20b"],
+    keys_page: null,
+    free_tier: null,
+  },
 ];
+
+const AND = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 export class FakeModelKey {
   /** The keys the providers take. */
   readonly takes = new Set<string>();
-  /** The key kept, as the engine seals it; null when none is. */
+  /** The key kept, as the engine seals it (empty for a model server that asks none); null when none is. */
   saved: string | null = null;
   plan: ModelPlan | null = null;
   claude: ClaudeCode = "signed-in";
@@ -106,6 +117,10 @@ export class FakeModelKey {
   codexNote: string | null = null;
   /** Atlas's key file holds a model key: with no gateway naming a plan, Atlas's AI runs on it. */
   keyFile = true;
+  /** The model servers the user runs, by the address they type: the models each has. */
+  readonly servers = new Map<string, string[]>();
+  /** What the engine says beside a saved model server: what Atlas can't do on the model. */
+  serverNotes: string[] = [];
   view: ModelKeyView = this.atlasKey();
 
   private atlasKey(): ModelKeyView {
@@ -117,6 +132,8 @@ export class FakeModelKey {
       model: null,
       saved_at: null,
       refused: null,
+      address: null,
+      notes: [],
       providers: PROVIDERS,
       subscription: null,
     };
@@ -125,20 +142,40 @@ export class FakeModelKey {
   /** The Plan the gateway named: on the own-key plan with no key, Atlas waits for one. */
   onPlan(plan: ModelPlan): void {
     this.plan = plan;
-    this.view = this.saved ? { ...this.view, plan } : this.atlasKey();
+    this.view = this.saved !== null ? { ...this.view, plan } : this.atlasKey();
   }
 
   /** No gateway and no model key in Atlas's key file: Atlas waits for the user's key or plan. */
   noKeyFile(): void {
     this.keyFile = false;
-    this.view = this.saved ? this.view : this.atlasKey();
+    this.view = this.saved !== null ? this.view : this.atlasKey();
   }
 
   readonly handlers: Pick<Handlers, Method> = {
     "model_key.get": (_params, { answer }) => answer(structuredClone(this.view)),
-    "model_key.save": ({ provider, model, key }, { answer, refuse }) => {
+    "model_key.save": ({ provider, model, key = "", address }, { answer, refuse }) => {
       const shown = PROVIDERS.find((each) => each.name === provider)?.shown ?? provider;
-      if (!this.takes.has(key))
+      let kept: Pick<ModelKeyView, "address" | "notes"> = { address: null, notes: [] };
+      if (provider === "model-server") {
+        const typed = address ?? "";
+        const has = this.servers.get(typed);
+        if (!has)
+          return refuse({
+            code: RPC_ERROR_CODES.UNAVAILABLE,
+            message: `Atlas couldn't reach a model server at ${typed}. Check it's running, and that the address and port are the ones it prints.`,
+          });
+        if (!has.includes(model))
+          return refuse({
+            code: RPC_ERROR_CODES.INVALID_PARAMS,
+            message: `Your model server has no model named ${model}. It has ${AND.format(has)}. Download it with \`ollama pull ${model}\`.`,
+          });
+        kept = { address: `${typed}/v1`, notes: [...this.serverNotes] };
+      } else if (address !== undefined && address !== null)
+        return refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message: `${shown} takes no address: Atlas knows where it is.`,
+        });
+      else if (!this.takes.has(key))
         return refuse({
           code: RPC_ERROR_CODES.INVALID_PARAMS,
           message: `${shown} refused that key. Check you copied all of it, or make a new one.`,
@@ -151,6 +188,7 @@ export class FakeModelKey {
         model,
         saved_at: NOW,
         refused: null,
+        ...kept,
         providers: PROVIDERS,
         subscription: null,
       };
@@ -173,9 +211,10 @@ export class FakeModelKey {
     },
     "model_key.leave_subscription": (_params, { answer }) => {
       this.token = null;
-      this.view = this.saved
-        ? { ...this.view, use: "own-key", subscription: null }
-        : this.atlasKey();
+      this.view =
+        this.saved !== null
+          ? { ...this.view, use: "own-key", subscription: null }
+          : this.atlasKey();
       answer(structuredClone(this.view));
     },
   };

@@ -5,7 +5,10 @@
 // offered where no gateway names a Plan (the engine is the user's own), each Use it checking the
 // user's own Claude Code or Codex is signed in (`model_key.use_subscription`) and saying plainly
 // what's missing, Claude's with a masked box for a token from `claude setup-token` on a server;
-// then Your own key, each field a row of its box. A key or token goes in a masked box, is checked
+// then Your own key, each field a row of its box, its providers ending with My own model: the
+// user's own model server (Ollama, LM Studio, llama.cpp, vLLM) by its address and model, a key only
+// if it asks for one, the server checked before it is kept and the engine's notes on what Atlas
+// can't do on the model said in Runs on. A key or token goes in a masked box, is checked
 // before it is kept, and never comes back: the section shows only the provider, the model and when
 // it was saved. On the own-key plan, no key (or a refused one) says plainly that Atlas waits for
 // one; where no gateway names a Plan, Atlas's AI is the key file's, and with none there Atlas waits
@@ -15,6 +18,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, Fragment, useState } from "react";
 import type {
+  ModelKeySaveParams,
   ModelKeyView,
   ModelProviderName,
   ModelProviderView,
@@ -33,6 +37,16 @@ import { Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
 // The field Settings' boxes use (Auto-review's rule box), sized to sit at a row's right end.
 const FIELD =
   "w-[260px] max-w-full rounded-[10px] bg-paper-3 px-3 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
+
+/** The provider that is the user's own model server, which they run themselves. */
+const MODEL_SERVER = "model-server" satisfies ModelProviderName;
+
+/** Whether `provider` is the user's own model server rather than a company they bring a key to. */
+export const isModelServer = (provider: Pick<ModelProviderView, "name">): boolean =>
+  provider.name === MODEL_SERVER;
+
+/** The address the user typed, as the engine kept it with `/v1` after it. */
+const typedAddress = (kept: string): string => kept.replace(/\/v1\/?$/, "");
 
 export function ModelTab() {
   const engine = useEngine();
@@ -92,9 +106,10 @@ function UseRow({ shown }: { shown: ModelKeyView }) {
     else toast(reason(left.error));
     setBusy(false);
   };
+  const server = provider !== undefined && isModelServer(provider);
   const removeButton = shown.provider && (
     <Button size="sm" variant="quiet" disabled={busy || offline} onClick={() => void remove()}>
-      Remove key
+      {server ? "Remove" : "Remove key"}
     </Button>
   );
   switch (shown.use) {
@@ -102,9 +117,11 @@ function UseRow({ shown }: { shown: ModelKeyView }) {
     case "chatgpt-subscription": {
       const subscription = shown.subscription;
       const how = subscription?.token ? ", signed in with your token" : "";
-      const other = provider
-        ? `Looking at pictures, coding jobs and reruns run on your ${provider.shown} key.`
-        : "Only looking at pictures, coding jobs and reruns still need an AI key below.";
+      const other = server
+        ? "Looking at pictures, coding jobs and reruns run on your own model."
+        : provider
+          ? `Looking at pictures, coding jobs and reruns run on your ${provider.shown} key.`
+          : "Only looking at pictures, coding jobs and reruns still need an AI key below.";
       const on =
         shown.use === "claude-subscription"
           ? { title: "Your Claude subscription", plan: "Claude plan through Claude Code" }
@@ -144,6 +161,24 @@ function UseRow({ shown }: { shown: ModelKeyView }) {
         </Row>
       );
     case "own-key":
+      if (server)
+        return (
+          <Row
+            title="Your own model"
+            sub={
+              <>
+                {`${shown.model ?? ""} at ${typedAddress(shown.address ?? "")}. Saved ${shown.saved_at ? dayOf(shown.saved_at) : ""}.`}
+                {shown.notes.map((note) => (
+                  <span key={note} className="block">
+                    {note}
+                  </span>
+                ))}
+              </>
+            }
+          >
+            {removeButton}
+          </Row>
+        );
       return (
         <Row
           title="Your own key"
@@ -311,21 +346,34 @@ export function Commands({ words }: { words: string }) {
 }
 
 /** The provider, the model (its suggestions offered, any other typed), and the key, masked: each
- * a row of the group's box, Save under it. A first launch's Which AI shows it too. */
-export function KeyForm({ shown }: { shown: ModelKeyView }) {
+ * a row of the group's box, Save under it; for the user's own model server, its address first and
+ * the key only if it asks for one. A first launch's Which AI shows it too, opened on `provider`. */
+export function KeyForm({
+  shown,
+  provider,
+}: {
+  shown: ModelKeyView;
+  provider?: ModelProviderName;
+}) {
   const engine = useEngine();
   const queries = useQueryClient();
   const offline = useOffline();
-  const first = shown.providers.find((each) => each.name === shown.provider) ?? shown.providers[0];
+  const first =
+    shown.providers.find((each) => each.name === (provider ?? shown.provider)) ??
+    shown.providers[0];
   const [name, setName] = useState<ModelProviderName | undefined>(first?.name);
   const chosen: ModelProviderView | undefined = shown.providers.find((each) => each.name === name);
   const [model, setModel] = useState(
     shown.provider === name && shown.model ? shown.model : (chosen?.models[0] ?? ""),
   );
+  const [address, setAddress] = useState(
+    shown.provider === MODEL_SERVER && shown.address ? typedAddress(shown.address) : "",
+  );
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   if (!chosen) return null;
+  const server = isModelServer(chosen);
   const pick = (picked: string) => {
     const next = shown.providers.find((each) => each.name === picked);
     if (!next) return;
@@ -340,12 +388,17 @@ export function KeyForm({ shown }: { shown: ModelKeyView }) {
     setKey("");
     setBusy(true);
     setProblem(null);
+    const asked: ModelKeySaveParams = { provider: chosen.name, model: model.trim(), key: sent };
     const saved = await attempt(
-      engine.once("model_key.save", { provider: chosen.name, model: model.trim(), key: sent }),
+      engine.once("model_key.save", server ? { ...asked, address: address.trim() } : asked),
     );
     if (saved.ok) {
       queries.setQueryData(MODEL_KEY, saved.value);
-      toast(`Atlas now runs on your ${chosen.shown} key.`);
+      toast(
+        server
+          ? "Atlas now runs on your own model."
+          : `Atlas now runs on your ${chosen.shown} key.`,
+      );
     } else setProblem(reason(saved.error));
     setBusy(false);
   };
@@ -364,12 +417,36 @@ export function KeyForm({ shown }: { shown: ModelKeyView }) {
             >
               {shown.providers.map((each) => (
                 <option key={each.name} value={each.name}>
-                  {each.shown}
+                  {isModelServer(each) ? "My own model" : each.shown}
                 </option>
               ))}
             </select>
           </Row>
-          <Row title="Model" sub="One it suggests, or any other your provider serves.">
+          {server && (
+            <Row
+              title="Address"
+              sub="Where your model server answers: Ollama, LM Studio, llama.cpp or vLLM, on this computer or another on your network."
+            >
+              <input
+                aria-label="Address"
+                className={FIELD}
+                type="text"
+                value={address}
+                disabled={busy}
+                spellCheck={false}
+                placeholder="http://localhost:11434"
+                onChange={(event) => setAddress(event.target.value)}
+              />
+            </Row>
+          )}
+          <Row
+            title="Model"
+            sub={
+              server
+                ? "One your server has that can call tools. Atlas tries it before saving."
+                : "One it suggests, or any other your provider serves."
+            }
+          >
             <input
               aria-label="Model"
               className={FIELD}
@@ -386,16 +463,20 @@ export function KeyForm({ shown }: { shown: ModelKeyView }) {
             </datalist>
           </Row>
           <Row
-            title={`${chosen.shown} key`}
+            title={server ? "Key" : `${chosen.shown} key`}
             sub={
-              <>
-                {`Make one at ${chosen.keys_page}`}
-                {chosen.free_tier && <span className="block">{chosen.free_tier}</span>}
-              </>
+              server ? (
+                "Only if your server asks for one."
+              ) : (
+                <>
+                  {chosen.keys_page && `Make one at ${chosen.keys_page}`}
+                  {chosen.free_tier && <span className="block">{chosen.free_tier}</span>}
+                </>
+              )
             }
           >
             <input
-              aria-label={`${chosen.shown} key`}
+              aria-label={server ? "Key" : `${chosen.shown} key`}
               className={FIELD}
               type="password"
               autoComplete="off"
@@ -410,16 +491,27 @@ export function KeyForm({ shown }: { shown: ModelKeyView }) {
         <div className="flex flex-wrap items-center justify-end gap-3 px-1">
           {problem && (
             <p role="alert" className="m-0 mr-auto text-meta text-ink-2">
-              {problem}
+              <Commands words={problem} />
+            </p>
+          )}
+          {busy && server && (
+            <p className="m-0 mr-auto text-meta text-ink-3">
+              A model on a computer without a graphics card can take a few minutes to answer.
             </p>
           )}
           <Button
             type="submit"
             size="sm"
             variant="primary"
-            disabled={busy || offline || !model.trim() || key.trim().length < 8}
+            disabled={
+              busy || offline || !model.trim() || (server ? !address.trim() : key.trim().length < 8)
+            }
           >
-            {busy ? `Checking with ${chosen.shown}…` : "Save"}
+            {busy
+              ? server
+                ? "Checking your model server…"
+                : `Checking with ${chosen.shown}…`
+              : "Save"}
           </Button>
         </div>
       </Group>
