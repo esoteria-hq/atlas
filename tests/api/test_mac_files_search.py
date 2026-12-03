@@ -85,7 +85,7 @@ def test_a_search_narrowed_by_folder_kind_and_time_sends_them_to_the_mac(
     assert "No files" in tool_output(fake_openai)["message"]
 
 
-def test_a_search_with_more_matches_says_how_to_narrow_and_a_walk_says_spotlight_couldnt_help(
+def test_a_search_with_more_matches_says_how_to_narrow_and_a_walk_says_it_read_names_only(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "mac_files") as mac:
@@ -96,7 +96,7 @@ def test_a_search_with_more_matches_says_how_to_narrow_and_a_walk_says_spotlight
 
     message = tool_output(fake_openai)["message"]
     assert "More files matched" in message
-    assert "Spotlight" in message
+    assert "by name only" in message
 
 
 def test_a_search_with_nothing_to_look_for_is_refused_before_asking_the_mac(
@@ -116,7 +116,7 @@ def test_with_files_switched_on_for_no_mac_atlas_says_where_to_switch_it_on(
     rpc.events_until_complete()
 
     error = tool_output(fake_openai)["error"]
-    assert "Files isn't switched on for any of the user's Macs" in error
+    assert "Files isn't switched on for any of the user's computers" in error
 
 
 def test_a_folder_macos_keeps_atlas_out_of_waits_for_the_user_to_allow_it(

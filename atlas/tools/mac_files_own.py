@@ -35,8 +35,8 @@ _FOLDERS = {
 _AS_SWITCHED_ON = "Desktop, Documents, Downloads and iCloud Drive, as each is switched on"
 _OWN_REACH = (
     "Not read: {path} isn't in the folders the user leaves on for Files. Work Atlas starts on its"
-    " own reads only those folders ({folders}); the rest of the Mac only when the user asks. Leave"
-    " it, or ask the user in Atlas's chat."
+    " own reads only those folders ({folders}); the rest of the computer only when the user asks."
+    " Leave it, or ask the user in Atlas's chat."
 )
 _SEARCH_A_FOLDER = (
     "Not searched: work Atlas starts on its own searches only the folders the user leaves on for"

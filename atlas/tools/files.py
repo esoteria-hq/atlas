@@ -384,8 +384,8 @@ _SEARCH_SCHEMA: JsonObject = {
         " first: by words in"
         " them, words in their name, and type. Returns each file's account, file_id, name, type,"
         " when it changed, owner and link. To read one, call ReadConnectedFile with its"
-        " account and file_id. Not for files on the user's Mac (SearchMacFiles) or on the cloud"
-        " computer (SearchFiles)."
+        " account and file_id. Not for files on the user's computer (SearchMacFiles) or on the"
+        " cloud computer (SearchFiles)."
     ),
     "parameters": {
         "type": "object",
