@@ -2,18 +2,17 @@
 
 Every push to main keeps the times its green merge-queue run recorded (test-times.yml), the
 engine's and the desktop's, as a cache on main that every CI run can read. A run's `changes` job
-takes the newest it can reach into one folder and hands the folder to every shard as an artifact
-of the run, so all of a run's shards deal by the same times: a file can't fall between two
-shards' deals, or into both, and the desktop's shards can be checked to have run every test
-file once (scripts/desktop_shards_ran.py). With no full run's times reachable (none kept yet, or
-the cache expired), the committed tests/durations.json and desktop/tests/bun-durations.json
-deal, and the run says so.
+takes the newest it can reach and passes it to every shard in a job output. It also uploads the
+snapshot for durations_from_ci.py. A file can't fall between two shards' deals or into both, and
+the desktop's shards are checked for complete file coverage (scripts/desktop_shards_ran.py).
+When the cache has no full run's times, the committed tests/durations.json and
+desktop/tests/bun-durations.json deal, and the run says so.
 
     python3 scripts/shard_times.py chosen <folder> [<cache key matched>]
         In `changes`: writes the folder's source, says which times deal, and puts the engine's
         over tests/durations.json for the selection's plan.
-    python3 scripts/shard_times.py use <folder>
-        In a shard: puts the folder's times over the committed files and says whose they are.
+    python3 scripts/shard_times.py use
+        In a shard: reads SHARD_TIMES from changes and applies the same snapshot.
     python3 scripts/shard_times.py keep <folder> <run id> <commit>
         In test-times.yml, after scripts/durations_from_ci.py: copies the times it wrote into
         the folder the cache keeps.
@@ -21,9 +20,13 @@ deal, and the run says so.
 
 from __future__ import annotations
 
+import base64
+import gzip
+import json
+import os
 import shutil
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,7 +36,7 @@ FILES = {
     ENGINE: ROOT / "tests" / "durations.json",
     DESKTOP: ROOT / "desktop" / "tests" / "bun-durations.json",
 }
-# The artifact a run's `changes` hands the folder to its shards in (ci.yml).
+# The snapshot a run's `changes` keeps for durations_from_ci.py.
 ARTIFACT = "shard-times"
 SOURCE = "source.txt"
 COMMITTED = "committed"
@@ -66,12 +69,35 @@ def use(folder: Path) -> str:
         sys.exit(
             f"shard_times: {folder} holds no {SOURCE}; the changes job hands it to every shard"
         )
+    return _apply(source, lambda name: (folder / name).read_text())
+
+
+def _apply(source: str, read: Callable[[str], str]) -> str:
     if source == COMMITTED:
         return "Shard times: the committed files (no full run's times could be reached)."
     for name, place in FILES.items():
         if place.parent.is_dir():
-            shutil.copyfile(folder / name, place)
+            place.write_text(read(name))
     return f"Shard times: {source}."
+
+
+def _publish(folder: Path, output: Path) -> None:
+    source = (folder / SOURCE).read_text().strip()
+    snapshot = {SOURCE: source}
+    if source != COMMITTED:
+        snapshot.update({name: (folder / name).read_text() for name in FILES})
+    payload = base64.b64encode(gzip.compress(json.dumps(snapshot).encode(), mtime=0)).decode()
+    if len(payload) + len("SHARD_TIMES=") >= 128 * 1024:
+        sys.exit("shard_times: the compressed snapshot exceeds Linux's environment string limit")
+    with output.open("a") as out:
+        out.write(f"times={payload}\n")
+
+
+def _use_output(payload: str) -> str:
+    if not payload:
+        sys.exit("shard_times: missing shard times from the changes job")
+    snapshot: dict[str, str] = json.loads(gzip.decompress(base64.b64decode(payload, validate=True)))
+    return _apply(snapshot[SOURCE], snapshot.__getitem__)
 
 
 def keep(folder: Path, run: str, commit: str) -> None:
@@ -88,8 +114,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         case ["chosen", folder, *matched] if len(matched) <= 1:
             print(chosen(Path(folder), matched[0] if matched else ""))
             use(Path(folder))
-        case ["use", folder]:
-            print(use(Path(folder)))
+            if output := os.environ.get("GITHUB_OUTPUT"):
+                _publish(Path(folder), Path(output))
+        case ["use"]:
+            print(_use_output(os.environ.get("SHARD_TIMES", "")))
         case ["keep", folder, run, commit]:
             keep(Path(folder), run, commit)
         case _:
