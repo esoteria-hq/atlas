@@ -1543,8 +1543,13 @@ uninstall() {
   fi
   [ "$os" = macos ] && [ -d /Applications/Atlas.app ] &&
     say_note "The Atlas app is still in Applications; drag it to the Bin to remove it."
-  [ "$os" = linux ] && [ -f "$HOME/Applications/Atlas.AppImage" ] &&
-    say_note "The Atlas app is still in ~/Applications; delete Atlas.AppImage to remove it."
+  if [ "$os" = linux ]; then
+    shared="${XDG_DATA_HOME:-$HOME/.local/share}"
+    rm -f "$shared/applications/ai.esoteria.atlas.desktop" \
+      "$shared/icons/hicolor/1024x1024/apps/ai.esoteria.atlas.png"
+    [ -f "$HOME/Applications/Atlas.AppImage" ] &&
+      say_note "The Atlas app is still in ~/Applications; delete Atlas.AppImage to remove it."
+  fi
   rm -f "$log"
   [ -n "$machine" ] && printf 'done\tuninstalled\n'
   exit 0
