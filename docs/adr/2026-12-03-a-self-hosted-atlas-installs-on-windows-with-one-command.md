@@ -24,10 +24,21 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/eso
   `~\.atlas`. uv 0.11.2's Windows zip and Chrome for Testing's `win64` zip are checked by
   SHA-256. uv is told not to register its Python in the Windows registry, so everything Atlas
   installs is in its folder.
-- **The code is GitHub's zip of the ref, not a git checkout.** A Windows PC has no git, and a
-  portable git would be another pinned download of about 40 MB used for one fetch. GitHub serves
-  any branch, tag or commit as a zip, and writes its commit into the zip. A folder (`-From`) is
-  copied as it is. Both are fetched beside the code first, so a fetch that fails leaves the
+- **Atlas brings its own git.** The Rolodex keeps its pages in git, and a PC has none. Git for
+  Windows's MinGit 2.56.1, the git made for programs to carry, is fetched into the install's
+  folder and checked by SHA-256. Windows finds a program the engine starts on the engine's own
+  PATH, not on the PATH the engine gives it, so the engine's task puts that folder first on the
+  engine's PATH; `atlas.paths.PROGRAMS` is left as it is.
+- **Atlas brings the Visual C++ runtime its packages need.** A PE import scan of everything it
+  installs found onnxruntime (loaded by markitdown's file-type check, so by every Word and slide
+  read) importing `msvcp140.dll`, which Python doesn't carry and a PC without the runtime lacks;
+  Python carries `vcruntime140.dll`. Installing Microsoft's runtime needs admin rights, so the
+  installer copies its DLLs from the `msvc-runtime` wheel (pinned by SHA-256) into the install's
+  Python folder, where Windows looks before System32.
+- **The code is GitHub's zip of the ref, not a git checkout.** GitHub serves any branch, tag or
+  commit as a zip, and writes its commit into the zip. A folder (`-From`) is copied as it is.
+  Fetching with the install's own git would take any git address, but it comes in with the
+  packages, after the code. Both are fetched beside the code first, so a fetch that fails leaves the
   running Atlas as it was. Then the running engine and Chrome are stopped, since Windows won't
   replace files a running program holds open, and the new files are mirrored over the old,
   keeping the Python environments.
@@ -56,15 +67,23 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/eso
 
 ## Considered options
 
-- **A portable git (MinGit)** would keep install.sh's checkout and accept any git address. It
-  is another pinned download for one fetch, and it can't sign in to a private repository without
-  a terminal either.
+- **The user's own Git for Windows.** Most PCs have none, and Atlas would then need a step the
+  user does by hand.
+- **Git for Windows's PortableGit**, as Hermes Agent brings, is a self-extracting program with a
+  shell and tools Atlas doesn't use. MinGit is a plain zip.
 - **A VBScript launcher run by `wscript.exe`**, as Hermes Agent's gateway uses. Windows is
   removing VBScript, and the install already has a Python without a console.
 - **A PowerShell launcher** shows a console window at sign-in, and a console at sign-in can be
   sent the close event that ends it.
 
+- **Microsoft's runtime installer** (`vc_redist.x64.exe`) installs for the whole PC and needs
+  admin rights.
+
 ## Consequences
+
+- **Microsoft's license lets a program carry its runtime DLLs** if the one who distributes it
+  holds a Visual Studio license; the installer downloads them from the `msvc-runtime` wheel on
+  PyPI, which packages Microsoft's files unmodified.
 
 - **An update or uninstall stops the engine at once.** Windows has no signal like the one that
   lets a Mac's engine finish its runs' steps first. The engine handles this like a crash: its
@@ -72,6 +91,7 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/eso
 - **The default source must be public**, since GitHub's zip of a private repository needs a
   sign-in. Until then `-From` names a folder.
 - **Intel and AMD PCs only.** An ARM64 PC exits 4 until the Windows release covers it.
-- **Proven on a Windows 11 test PC with UAC off**, as its administrator account. A standard
-  user registered both tasks; a standard user's sign-in starting them, and a restart, are still
-  to be shown.
+- **Proven on a Windows 11 test PC with UAC off**, as its administrator account: install, update,
+  restarts, browsing and uninstall. A user without admin rights ran the whole install and
+  registered both tasks, with no session of their own to start them in. Their sign-in starting
+  the tasks, and a restart of the PC, are still to be shown.

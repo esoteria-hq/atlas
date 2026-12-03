@@ -95,9 +95,10 @@
   (`~/.config/systemd/user/atlas.service`, whose `EnvironmentFile` is `keys.env`), with
   `ATLAS_HOME` set (docs/adr/2026-11-29-a-self-hosted-atlas-installs-with-one-command.md).
   On Windows `scripts/install.ps1` keeps the same files in `%LOCALAPPDATA%\atlas`, the code
-  fetched as GitHub's zip of the ref or copied from a folder, and runs the engine and Atlas's
-  Chrome as two Scheduled Tasks of the user's own through `scripts/windows_service.py`, which
-  gives the program `keys.env` and Python's UTF-8 mode and starts it again when it ends; their
+  fetched as GitHub's zip of the ref or copied from a folder, with a git of its own (MinGit) for
+  the Rolodex, and runs the engine and Atlas's Chrome as two Scheduled Tasks of the user's own
+  through `scripts/windows_service.py`, which gives the program `keys.env`, Python's UTF-8 mode
+  and, for the engine, that git first on its PATH, and starts it again when it ends; their
   logs are in `logs\` there
   (docs/adr/2026-12-03-a-self-hosted-atlas-installs-on-windows-with-one-command.md).
 
