@@ -15,8 +15,12 @@ from tests.scripts.install_harness import (
     CHROME_LABEL,
     MAC_LABEL,
     Computer,
+    a_program,
+    chrome_service_arguments,
+    chrome_unit,
     commit,
     computer,
+    installed_chrome,
     unit_lines,
 )
 from tests.waits import HANG_GUARD
@@ -27,51 +31,14 @@ def chrome_downloaded(log: list[str]) -> bool:
     return any(line.startswith("download") and "chrome" in line for line in log)
 
 
-def installed_chrome(computer: Computer) -> Path:
-    """The Chrome each computer has installed: Google Chrome's app on a Mac, else the stand-in."""
-    if computer.env["FAKE_OS"] == "Darwin":
-        return computer.home / "Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-    return Path(computer.env["FAKES"]) / "google-chrome"
-
-
-def chrome_service_arguments(computer: Computer, chrome: Path | None = None) -> list[str]:
-    """The service's command, naming the Chrome it runs: `chrome`, else the installed one."""
-    data = computer.atlas_home / "atlas-chrome"
-    return [
-        str(computer.install_dir / "code" / "cloud_computer" / ".venv" / "bin" / "cloud-computer"),
-        "serve",
-        "--this-computer",
-        "--data-dir",
-        str(data),
-        "--key-hash-file",
-        str(data / "key.sha256"),
-        "--port",
-        "8791",
-        "--chrome",
-        str(chrome or installed_chrome(computer)),
-    ]
-
-
 def chrome_launch_agent(mac: Computer) -> Path:
     return mac.home / "Library" / "LaunchAgents" / f"{CHROME_LABEL}.plist"
-
-
-def chrome_unit(linux: Computer) -> Path:
-    return linux.home / ".config" / "systemd" / "user" / "atlas-chrome.service"
 
 
 def path_with_no_chrome(computer: Computer, tmp_path: Path) -> str:
     """The stand-ins' PATH with no Chrome or Chromium on it, the host's included."""
     (Path(computer.env["FAKES"]) / "google-chrome").unlink()
     return computer.env["PATH"]
-
-
-def a_program(computer: Computer, name: str, body: str) -> Path:
-    """A program called `name` among the stand-ins, running `body`."""
-    program = Path(computer.env["FAKES"]) / name
-    program.write_text("#!/bin/bash\n" + body)
-    program.chmod(0o755)
-    return program
 
 
 def test_a_fresh_install_starts_atlas_chrome_before_the_engine(tmp_path: Path) -> None:

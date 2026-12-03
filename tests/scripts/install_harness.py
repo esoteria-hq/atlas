@@ -2,7 +2,8 @@
 `curl … | bash` runs it, the script on stdin. The code comes from a local repository; uv, the
 engine (`atlas`), launchctl, systemctl, curl, uname, unzip, sysctl and an installed Chrome are
 stand-ins on PATH that record how they were run. The host's own programs are on PATH too, but
-never its Chrome or Chromium."""
+never its Chrome or Chromium. The computer's distribution is Debian's unless a test writes
+another into its os-release (`Computer.os_release`)."""
 
 import os
 import subprocess
@@ -150,6 +151,10 @@ class Computer:
         return self.install_dir / "code" / ".venv" / "bin" / "atlas"
 
     @property
+    def os_release(self) -> Path:
+        return Path(self.env["ATLAS_INSTALL_OS_RELEASE"])
+
+    @property
     def keys(self) -> Path:
         return self.atlas_home / "keys.env"
 
@@ -233,7 +238,9 @@ def computer(tmp_path: Path, os_name: str = "Linux") -> Computer:
         "FAKE_OS": os_name,
         "ATLAS_INSTALL_UV": str(fakes / "uv"),
         "LANG": "C.UTF-8",
+        "ATLAS_INSTALL_OS_RELEASE": str(tmp_path / "os-release"),
     }
+    (tmp_path / "os-release").write_text('PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nID=debian\n')
     if os_name == "Darwin":
         mac_chrome = home / "Applications" / "Google Chrome.app" / "Contents" / "MacOS"
         mac_chrome.mkdir(parents=True)
@@ -250,3 +257,40 @@ def unit_lines(computer: Computer, name: str = "atlas.service") -> dict[str, lis
             key, value = line.split("=", 1)
             found.setdefault(key, []).append(value)
     return found
+
+
+def installed_chrome(computer: Computer) -> Path:
+    """The Chrome each computer has installed: Google Chrome's app on a Mac, else the stand-in."""
+    if computer.env["FAKE_OS"] == "Darwin":
+        return computer.home / "Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    return Path(computer.env["FAKES"]) / "google-chrome"
+
+
+def chrome_service_arguments(computer: Computer, chrome: Path | None = None) -> list[str]:
+    """The service's command, naming the Chrome it runs: `chrome`, else the installed one."""
+    data = computer.atlas_home / "atlas-chrome"
+    return [
+        str(computer.install_dir / "code" / "cloud_computer" / ".venv" / "bin" / "cloud-computer"),
+        "serve",
+        "--this-computer",
+        "--data-dir",
+        str(data),
+        "--key-hash-file",
+        str(data / "key.sha256"),
+        "--port",
+        "8791",
+        "--chrome",
+        str(chrome or installed_chrome(computer)),
+    ]
+
+
+def chrome_unit(linux: Computer) -> Path:
+    return linux.home / ".config" / "systemd" / "user" / "atlas-chrome.service"
+
+
+def a_program(computer: Computer, name: str, body: str) -> Path:
+    """A program called `name` among the stand-ins, running `body`."""
+    program = Path(computer.env["FAKES"]) / name
+    program.write_text("#!/bin/bash\n" + body)
+    program.chmod(0o755)
+    return program
