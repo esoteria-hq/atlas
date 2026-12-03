@@ -41,7 +41,8 @@ def test_each_conversion_copies_one_started_profile_with_macros_at_the_highest_s
 
     assert first.read_bytes().startswith(b"%PDF") and second.read_bytes().startswith(b"%PDF")
     (kept,) = temporary.glob("atlas-office-profile-*")
-    assert kept.stat().st_mode & 0o077 == 0
+    # Windows keeps no mode bits; its temporary folder is closed to other users instead.
+    assert sys.platform == "win32" or kept.stat().st_mode & 0o077 == 0
     for converted in (first, second):
         settings = (converted.parent / "profile/user/registrymodifications.xcu").read_text()
         assert 'oor:name="MacroSecurityLevel"' in settings and "<value>3</value>" in settings
