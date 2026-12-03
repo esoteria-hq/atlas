@@ -162,6 +162,22 @@ async def test_documents_mounted_in_atlas_own_folder_are_listed(
     assert "mounted" in files.files_open()
 
 
+async def test_documents_mounted_where_the_image_names_them_are_listed_and_read(
+    files: EngineFiles, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Docker's image mounts them outside its volume and names the folder in ATLAS_DOCUMENTS.
+    mounted = tmp_path / "documents"
+    monkeypatch.setenv("ATLAS_DOCUMENTS", str(mounted))
+    put(mounted, "Acme/brief.md", "Acme renews in March")
+
+    answer = await changed(files)
+    data, _ = await read_whole(files, f"{mounted}/Acme/brief.md")
+
+    assert listed(answer) == [f"{mounted}/Acme/brief.md"]
+    assert "mounted" in files.files_open()
+    assert data == b"Acme renews in March"
+
+
 async def test_a_link_out_of_the_folders_to_where_keys_are_kept_is_never_listed(
     files: EngineFiles, home: Path
 ) -> None:

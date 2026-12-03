@@ -258,6 +258,31 @@ def test_a_data_folder_it_cant_write_stops_with_what_to_do(container: Container)
     assert not container.served()
 
 
+def test_a_profile_folder_docker_made_for_a_mount_inside_it_stops_with_what_to_do(
+    container: Container,
+) -> None:
+    # A folder mounted inside the volume (-v ...:/data/atlas/documents) makes Docker create
+    # /data/atlas as root, so the image's user can't make the profile in it.
+    (container.atlas_home / "documents").mkdir(parents=True)
+    container.atlas_home.chmod(0o555)
+    try:
+        started = subprocess.run(
+            ["bash", str(START)],
+            env=container.env,
+            capture_output=True,
+            text=True,
+            timeout=HANG_GUARD,
+        )
+    finally:
+        container.atlas_home.chmod(0o700)
+
+    assert started.returncode != 0
+    assert f"can't write {container.atlas_home}" in started.stderr
+    assert "/documents" in started.stderr and "chown -R 1000:1000" in started.stderr
+    assert "Traceback" not in started.stderr + started.stdout
+    assert not container.served()
+
+
 def test_a_user_the_container_doesnt_know_stops_with_what_to_do(container: Container) -> None:
     # `docker run --user 4321` gives a uid with no name, and the engine names its profile by it.
     a_program(
