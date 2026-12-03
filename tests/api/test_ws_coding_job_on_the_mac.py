@@ -17,6 +17,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from atlas import config
 from tests.api.fake_mac import FakeMac, mac_on_the_line
 from tests.api.own_coding_agents import switch_on
 from tests.api.picked_repository import fake_providers as fake_providers
@@ -410,6 +411,32 @@ def test_a_follow_up_and_a_dump_go_to_the_same_job_on_the_mac(
 
     note = task_note(fake_openai.requests[-1])
     assert "The menu wrapped on narrow screens" in note
+
+
+def test_with_no_public_relay_address_the_mac_reaches_the_relay_through_the_engines_own(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    # A Self-hosted Atlas: no route broker and no `model_relay:`, so no public address. The app
+    # reads a path against the address it already reaches the engine at.
+    config.save_line("model_relay", "null")
+    relay = f"/model-relay/{config.profile_name()}/v1"
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session, job_id, start = launched_always(client, rpc, fake_openai, mac)
+        fake_openai.reply("Done.")
+        ended(mac, done(job_id))
+        rpc.events_until_complete(session_id=session)
+        fake_openai.reply(
+            coding_agent({"action": "reply", "job_id": job_id, "prompt": "Fix mobile too"}, "more")
+        )
+        fake_openai.reply("Sent it the mobile layout too.")
+        rpc.call("prompt.submit", {"session_id": session, "text": "Also fix the mobile layout"})
+        more = mac.next_ask()
+        mac.answer(more, working(job_id, restarted=True))
+        rpc.events_until_complete(session_id=session)
+
+    assert start["relay"]["base_url"] == relay and start["relay"]["token"]
+    assert more["method"] == "coding.reply"
+    assert more["params"]["relay"]["base_url"] == relay and more["params"]["relay"]["token"]
 
 
 def test_get_reads_how_far_a_working_job_got_from_its_mac(

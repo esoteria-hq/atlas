@@ -39,4 +39,10 @@ def public_url_of(address: str) -> str | None:
 def address(public_url: str, profile: str) -> str:
     """The base address an OpenAI-compatible client is given for `profile`'s relay, on the server
     at `public_url` (`https://<domain>`): it adds `/responses` itself."""
-    return f"{public_url}{PREFIX}{profile}/v1"
+    return public_url + path(profile)
+
+
+def path(profile: str) -> str:
+    """`profile`'s relay base as a path alone, for the desktop app where the engine has no public
+    address (a Self-hosted Atlas): the app reads it against the address it reaches the engine at."""
+    return f"{PREFIX}{profile}/v1"

@@ -17,6 +17,7 @@ the job's folder, which the brief names as on the cloud computer."""
 import hashlib
 import json
 
+from atlas import config, model_relay_route
 from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, CodingAgentName
 from atlas.coding_job_results import ASK_THE_USER, ENDED, SHOW_IT_AND_SUM_UP, from_the_mac
 from atlas.connections import coding_job_github
@@ -56,10 +57,6 @@ _OFFER = " Offer to run it on the cloud computer instead (launch again with wher
 _WINDOWS = (
     "Coding jobs run only on a Mac, and the user's computer with Commands on is a Windows PC, so"
     " nothing started."
-)
-_NO_RELAY = (
-    "Atlas's coding agent can't reach Atlas's model from the user's Mac: this server has no public"
-    " address for its model relay."
 )
 # The coding skills a coding job is given wherever it runs (cloud_computer/coding_agent/skills/,
 # which the desktop app carries too), named in its brief.
@@ -132,9 +129,7 @@ async def launch(
     job_id = "job-" + hashlib.sha256(f"{task.id}\0{context.tool_call_id}".encode()).hexdigest()[:24]
     branch = f"atlas/{job_id}"
     now = context.clock().timestamp()
-    relay = await _relay(agent, job_id, context, now)
-    if isinstance(relay, str):
-        return relay
+    relay = await _relay(agent, job_id, task.id, context, now)
     prompt = text(args, "prompt") or ""
     title = text(args, "title") or title_of(prompt)
     params: JsonObject = {
@@ -273,9 +268,7 @@ async def reply(job: Job, args: JsonObject, context: ToolContext) -> str:
     if isinstance(attachments, str):
         return attachments
     now = context.clock().timestamp()
-    relay = await _relay(job.agent, job.job_id, context, now)
-    if isinstance(relay, str):
-        return relay
+    relay = await _relay(job.agent, job.job_id, task.id, context, now)
     saved = saved_secrets(context) if job.secret_names else {}
     params: JsonObject = {
         "job_id": job.job_id,
@@ -400,15 +393,12 @@ def _held(computer: OnTheLine, context: ToolContext) -> str | None:
 
 
 async def _relay(
-    agent: CodingAgentName, job_id: str, context: ToolContext, now: float
-) -> JsonObject | str | None:
-    """The model relay with a fresh token, for Atlas's coding agent only; the error when the
-    relay has no public address."""
+    agent: CodingAgentName, job_id: str, task_id: str, context: ToolContext, now: float
+) -> JsonObject | None:
+    """The model relay with a fresh token, for Atlas's coding agent only: at its public address,
+    else at its path alone, which the Mac reads against the engine's address it reaches."""
     if not KINDS[agent].relayed:
         return None
-    address = await model_relay_address()
-    task = context.task
-    if address is None or task is None:
-        return tool_error(_NO_RELAY + _OFFER)
-    token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task.id, now=now)
+    address = await model_relay_address() or model_relay_route.path(config.profile_name())
+    token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task_id, now=now)
     return {"base_url": address, "token": token}
