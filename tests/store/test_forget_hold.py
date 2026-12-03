@@ -11,7 +11,7 @@ import pytest
 
 from atlas.store import forget_hold, jobs, memory_upkeep
 from atlas.store.db import connect
-from tests.waits import HANG_GUARD, quiet_for
+from tests.waits import HANG_GUARD, quiet_for, until
 
 
 def _a_run_going(database: sqlite3.Connection) -> jobs.Claim:
@@ -108,7 +108,8 @@ def test_a_crashed_forget_releases_its_hold() -> None:
             assert not forget_hold.free()
             child.terminate()
             child.wait(timeout=HANG_GUARD)
-            assert forget_hold.free()
+            # Windows lets go of a dead process's lock a moment after the process ends.
+            until(forget_hold.free)
             assert jobs.claim_due_job(database, now=5000, leases={memory_upkeep.JOB: 300})
         finally:
             if child.poll() is None:
