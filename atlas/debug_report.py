@@ -1,6 +1,7 @@
 """The debug report: one zip the user saves from Help, Save a debug report…, and attaches to a
 GitHub issue. It holds the desktop's log, the tails of the engine's, Atlas's Chrome's and the
-installer's logs, the newest crash reports and, when the user chooses, the open chat's Trace.
+installer's logs, how many crash reports there were and, when the user chooses, the open
+chat's Trace.
 Every text part has the key file's values and credential shapes masked again before it goes in
 (docs/adr/2026-12-03-a-debug-report-is-a-file-the-user-attaches-to-an-issue.md)."""
 
@@ -29,7 +30,6 @@ ENGINE_LOG_TAIL = 5 * 1024 * 1024
 OTHER_LOG_TAIL = 1024 * 1024
 # The desktop keeps four logs of 5 MB at most (desktop/src/main/log-file.ts).
 DESKTOP_LOG_TAIL = 20 * 1024 * 1024
-CRASHES = 5
 CRASHES_WITHIN = timedelta(days=14)
 # The most of a chat's Trace a report carries, as `traces.run_size` sums it; written out it runs a
 # fifth larger and zipped about a quarter of that. Masking it takes most of the report's time,
@@ -44,8 +44,8 @@ _SHORTEST_SECRET = 8
 
 @dataclass(frozen=True)
 class Included:
-    """A file in the report. Text goes in masked; bytes go as they are: a crash report, or a
-    chat's Trace, masked a run at a time as it was read (`chat_trace`)."""
+    """A file in the report. Text goes in masked; bytes go as they are: a chat's Trace, masked a
+    run at a time as it was read (`chat_trace`)."""
 
     name: str
     about: str
@@ -173,7 +173,7 @@ def built(
         else Missing("desktop.log", _DESKTOP_LOG, "the desktop sent no log"),
         *_service_logs(places.service_logs),
         _installer_log(places.install_log),
-        *_crashes(places.crashes, made),
+        _crashes(places.crashes, made),
     ]
     budget = most_bytes - _README_ROOM
     fitted: list[Part] = []
@@ -305,26 +305,29 @@ def _from_a_whole_line(data: bytes, *, cut: bool) -> str:
     return data.decode("utf-8", errors="replace")
 
 
-def _crashes(folder: Path, made: datetime) -> list[Part]:
-    about = "a crash report of the desktop (a minidump)"
+def _crashes(folder: Path, made: datetime) -> Missing:
+    """The desktop's crash reports, named but left on this computer: a minidump holds a piece of
+    the crashed process's memory, which can't be masked or read before it goes on a public issue."""
     since = (made - CRASHES_WITHIN).timestamp()
     try:
-        recent = [
-            path
+        times = [
+            path.stat().st_mtime
             for path in folder.glob("*.dmp")
             if path.is_file() and path.stat().st_mtime >= since
         ]
     except OSError:
-        recent = []
-    if not recent:
-        return [
-            Missing("crash-reports/", "the desktop's crash reports", "none in the last 14 days")
-        ]
-    # Named by when each came (`api.desktop_uploads`), so the names sort oldest first.
-    return [
-        Included(f"crash-reports/{path.name}", about, path.read_bytes())
-        for path in sorted(recent)[-CRASHES:]
-    ]
+        times = []
+    about = "the desktop's crash reports"
+    if not times:
+        return Missing("crash-reports/", about, "none in the last 14 days")
+    newest = datetime.fromtimestamp(max(times), UTC).strftime("%Y-%m-%d %H:%M")
+    return Missing(
+        "crash-reports/",
+        about,
+        f"{len(times)} in the last 14 days, the newest at {newest} UTC. They stay on this"
+        " computer: a crash report holds a piece of Atlas's memory, which can't be masked, so a"
+        " developer who needs one will ask you for it.",
+    )
 
 
 def _key_file_values(path: Path) -> tuple[str, ...]:
@@ -370,8 +373,7 @@ def _readme(made: datetime, chat: Chat | None, parts: list[Part]) -> str:
         f"Attach this file to a GitHub issue: {ISSUES}",
         "",
         "GitHub issues are public. Read this report before you attach it, and remove anything",
-        "private. Known secrets were masked in every text file. A crash report holds a piece of",
-        "the crashed process's memory and is not masked.",
+        "private. Known secrets were masked in every text file.",
     ]
     if chat is not None and (held := [p.name for p in chat.trace if isinstance(p, Included)]):
         lines += [

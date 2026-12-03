@@ -564,8 +564,8 @@ The small window the desktop shows instead of its main window when a launch fail
 _Avoid_: crash card (the in-page card when a page throws), error dialog, recovery screen
 
 **Debug report**:
-One file the user saves from Help to attach to a bug report on GitHub: Atlas's logs and newest crash reports, and, only when the user includes it, the Trace of the open chat's newest runs, with known secrets masked.
-_Avoid_: logs (one part of it), diagnostics bundle, crash report (a minidump inside it)
+One file the user saves from Help to attach to a bug report on GitHub: Atlas's logs, how many crash reports came lately (never the reports themselves), and, only when the user includes it, the Trace of the open chat's newest runs, with known secrets masked.
+_Avoid_: logs (one part of it), diagnostics bundle, crash report (a minidump the desktop keeps)
 
 **Page copy**:
 What each page of the desktop's main window last showed, and each chat's newest messages, kept on the user's computer so the next window opens every page and chat with it at once and reads it again quietly behind it. It belongs to one sign-in, each read in it to the shape of what it holds (an app update drops only the reads it reshaped), lasts a week, and sign-out deletes it, files and all; a Forget or Forget everything empties it the same way once Atlas has forgotten, so none of the forgotten words stay on the computer. The server's data is never touched by it. The website keeps none.

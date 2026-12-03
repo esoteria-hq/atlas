@@ -14,8 +14,8 @@ read the chat's Trace, its own log and the crash reports, and the desktop posts 
 report holds README.txt (what it is, the version, what's in it and what isn't and why), the Trace
 of the open chat's newest runs, up to about 10 MB, as text and JSON when the user includes the
 chat, the desktop's log, the tails of
-the engine's, Atlas's Chrome's and the installer's logs, and the newest five crash reports of
-the last two weeks. Every text part has the key file's values and credential shapes masked
+the engine's, Atlas's Chrome's and the installer's logs, and how many crash reports came in
+the last two weeks and when the newest did. Every text part has the key file's values and credential shapes masked
 again, and the zip stays under GitHub's 25 MB attachment limit. The engine keeps nothing.
 
 ## Considered options
@@ -34,8 +34,10 @@ again, and the zip stays under GitHub's 25 MB attachment limit. The engine keeps
   user's messages, the model's answers and every tool's output (emails, records, pages), and the
   masking removes only known secrets. So the chat goes in only when the user says so, and both
   the dialog and README.txt say that GitHub issues are public.
-- Crash reports still go to the user's own engine at launch, as the amended ADR says; the report
-  carries the newest of them, unmasked, since a minidump is binary.
+- Crash reports still go to the user's own engine at launch, as the amended ADR says, and stay
+  there: the report only counts them. A minidump holds a piece of the process's memory that
+  can't be masked, and a binary file is one the user can't read before posting it in public. A
+  developer who needs one asks that user for it.
 - On Linux the engine and Atlas's Chrome log to systemd's journal, which the engine doesn't read;
   README.txt says how to get it.
 - `trace_view` moved down an import layer, below the API, so the route can render a Trace.

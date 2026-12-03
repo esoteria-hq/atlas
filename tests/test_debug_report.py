@@ -1,6 +1,8 @@
-"""The debug report the user saves from Help: which logs go in on a Mac and elsewhere, the newest
-crash reports, every text masked of known secrets, and a cap that leaves a part out by name."""
+"""The debug report the user saves from Help: which logs go in on a Mac and elsewhere, crash
+reports named but left on the Mac, every text masked of known secrets, and a cap that leaves a
+part out by name."""
 
+import base64
 import io
 import os
 import zipfile
@@ -104,42 +106,47 @@ def test_every_text_has_the_key_files_values_and_credential_shapes_masked(
     assert "eyJhbGciOiJIUzI1NiJ9" not in files["desktop.log"].decode()
 
 
-def test_the_newest_crash_reports_of_the_last_two_weeks_go_in(tmp_path: Path) -> None:
+def test_crash_reports_stay_on_the_mac_and_readme_says_how_many_and_when(tmp_path: Path) -> None:
     at = places(tmp_path)
     at.crashes.mkdir()
-    names = [f"202612{day:02d}T090000000000Z-1a2b3c4d-0.1.10.dmp" for day in range(1, 8)]
+    names = [f"202612{day:02d}T090000000000Z-1a2b3c4d-0.1.10.dmp" for day in (1, 2)]
     for name in names:
         (at.crashes / name).write_bytes(b"MDMP" + name.encode())
+    for name, hours_ago in zip(names, (30, 1), strict=True):
+        when = MADE.timestamp() - hours_ago * 3600
+        os.utime(at.crashes / name, (when, when))
     old = at.crashes / "20261101T090000000000Z-1a2b3c4d-0.1.9.dmp"
     old.write_bytes(b"MDMP old")
     long_ago = (MADE - timedelta(days=20)).timestamp()
     os.utime(old, (long_ago, long_ago))
 
-    files = opened(debug_report.built(made=MADE, chat=None, desktop_log=None, places=at))
+    report = debug_report.built(made=MADE, chat=None, desktop_log=None, places=at)
 
-    crashes = sorted(name for name in files if name.startswith("crash-reports/"))
-    assert crashes == [f"crash-reports/{name}" for name in names[-debug_report.CRASHES :]]
-    assert files[crashes[-1]] == b"MDMP" + names[-1].encode()
+    files = opened(report)
+    assert not [name for name in files if name.startswith("crash-reports/")]
+    assert not [data for data in files.values() if data.startswith(b"MDMP")]
+    said = files["README.txt"].decode()
+    assert "2 in the last 14 days, the newest at 2026-12-03 13:02 UTC" in said
+    assert "can't be masked" in said
+    assert "not masked" not in said
 
 
 def test_a_part_that_would_take_the_report_past_its_cap_is_left_out_by_name(
     tmp_path: Path,
 ) -> None:
     at = places(tmp_path)
-    at.crashes.mkdir()
-    # Random bytes don't shrink when zipped.
-    (at.crashes / "20261203T090000000000Z-1a2b3c4d-0.1.10.dmp").write_bytes(os.urandom(300_000))
+    # Random letters barely shrink when zipped.
+    noisy = base64.b64encode(os.urandom(300_000)).decode()
 
     report = debug_report.built(
-        made=MADE, chat=None, desktop_log="a line\n", places=at, most_bytes=200_000
+        made=MADE, chat=None, desktop_log=noisy, places=at, most_bytes=200_000
     )
 
     files = opened(report)
     assert len(report) <= 200_000
-    assert "desktop.log" in files
-    assert not [name for name in files if name.startswith("crash-reports/")]
+    assert "desktop.log" not in files
     said = files["README.txt"].decode()
-    assert "crash-reports/20261203T090000000000Z-1a2b3c4d-0.1.10.dmp" in said
+    assert "desktop.log" in said
     assert "would pass" in said
 
 
