@@ -170,12 +170,13 @@ def wait_for_plan(
     resets_at: float | None,
     jitter: Callable[[], float] = random.random,
 ) -> bool:
-    """Set the task, whose run met the user's own Claude or ChatGPT plan at its usage limit, to be
-    tried again once the plan resets: at `resets_at` (Unix seconds), when the plan named a reset
-    still to come, and up to PLAN_RESET_SPREAD after it (`jitter`, 0 to 1); otherwise from
-    OUTAGE_FIRST_WAIT_SECONDS doubling to OUTAGE_MOST_WAIT_SECONDS, as work waits out a busy
-    model. It waits `plan-limit` and is never paused, however long the limit lasts: it passes by
-    itself. False when the task no longer owns its run."""
+    """Set the task, whose run met the user's own Claude or ChatGPT plan at its usage limit (or
+    their own key's free allowance for the day used up), to be tried again once the plan resets:
+    at `resets_at` (Unix seconds), when the plan named a reset still to come, and up to
+    PLAN_RESET_SPREAD after it (`jitter`, 0 to 1); otherwise from OUTAGE_FIRST_WAIT_SECONDS
+    doubling to OUTAGE_MOST_WAIT_SECONDS, as work waits out a busy model. It waits `plan-limit`
+    and is never paused, however long the limit lasts: it passes by itself. False when the task
+    no longer owns its run."""
     with transaction(database):
         if not tasks.owned(database, task, now=now):
             return False

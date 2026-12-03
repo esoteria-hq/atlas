@@ -105,6 +105,18 @@ ALLOWANCE_USED_UP = (
 )
 
 
+class UsedUpUntil(ModelError):
+    """The user's own provider takes no more calls until `resets_at` (Unix seconds): its free
+    tier's requests for the day are used up. Trying sooner can't work, so a run's turn is never
+    tried again early: work nobody waits on waits for it to renew, as for a plan at its usage limit
+    (`plan_limit.waits`), and the user's own turn ends saying so. A call beside a run is worth
+    trying later (a chat's title), so it is retryable."""
+
+    def __init__(self, message: str, *, resets_at: float, now: float) -> None:
+        super().__init__(message, status=429, retryable=True, retry_after=resets_at - now)
+        self.resets_at = resets_at
+
+
 class InputTooLarge(ModelError):
     """The complete request exceeds the route budget; input must be reduced explicitly."""
 

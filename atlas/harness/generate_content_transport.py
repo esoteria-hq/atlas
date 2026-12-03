@@ -34,6 +34,7 @@ from atlas.harness.model_errors import (
     ModelNotSetUp,
     ModelTooSlow,
     OutputLimitReached,
+    UsedUpUntil,
     plainly,
 )
 from atlas.harness.openai_transport import (
@@ -383,13 +384,12 @@ class GenerateContentTransport:
             renews = _next_pacific_midnight(now)
             wait = (renews - now).total_seconds()
             hours = max(1, round(wait / 3600))
-            return ModelError(
+            return UsedUpUntil(
                 f"Your free {self._name} allowance for {self.model} is used up for today. It"
                 f" renews at midnight Pacific time, in about {hours} hour{'s' * (hours != 1)}."
                 f" Until then, choose another {self._name} model in Settings › Model.",
-                status=429,
-                retryable=True,
-                retry_after=wait,
+                resets_at=renews.timestamp(),
+                now=now.timestamp(),
             )
         delays = [
             str(detail.get("retryDelay") or "")

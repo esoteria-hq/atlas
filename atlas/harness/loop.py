@@ -22,6 +22,7 @@ from atlas.harness import (
     conversation_notes,
     early_wake,
     guide_reminders,
+    plan_limit,
     silence_reminders,
     stopped_calls,
     subscription_choice,
@@ -53,6 +54,7 @@ from atlas.harness.events import (
 )
 from atlas.harness.loop_guards import LoopGuard
 from atlas.harness.loop_history import model_history
+from atlas.harness.model_errors import UsedUpUntil
 from atlas.harness.openai_transport import (
     ContextOverflow,
     InputTooLarge,
@@ -442,7 +444,13 @@ async def _reply_events(
         # A Compose press never waits: its pill shows no answer that comes later, so it says why
         # at once (docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md).
         pressed = run.tool_context.run.in_compose
-        if (
+        if isinstance(error, UsedUpUntil):
+            if not grace and (waiting := plan_limit.waits(run, total, error.resets_at)):
+                if said:
+                    yield MessageRetract(said)
+                yield waiting
+                return
+        elif (
             task
             and not grace
             and not pressed

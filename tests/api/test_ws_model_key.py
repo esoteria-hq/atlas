@@ -319,6 +319,11 @@ def test_a_routine_left_undescribed_for_want_of_a_key_is_described_once_one_is_s
     assert described == ("Sums up your unread mail.",)
 
 
+def _settled(rpc: Rpc, task_id: str) -> dict[str, Any] | None:
+    [task] = rpc.call("task.list", {"task_id": task_id})["tasks"]
+    return task if task["status"] in {"waiting", "failed", "completed"} else None
+
+
 def _save_gemini(rpc: Rpc, providers: FakeProviders) -> None:
     providers.keys.add(GEMINI_KEY)
     rpc.call(
@@ -355,6 +360,28 @@ def test_a_chat_whose_free_gemini_allowance_is_used_up_today_says_so_plainly(
         " midnight Pacific time"
     )
     assert fake_openai.requests == []
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert task["status"] != "waiting", "trying again before the allowance renews can't work"
+
+
+def test_a_routines_run_when_the_free_gemini_allowance_is_used_up_waits_for_it_to_renew(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    _save_gemini(rpc, providers)
+    routine = rpc.call(
+        "routine.save",
+        {
+            "name": "Shipping",
+            "instruction": "Check shipping changes",
+            "trigger": {"kind": "schedule", "cron": "0 9 * * 1"},
+        },
+    )["routine"]["id"]
+    providers.fail(Quota("day"))
+
+    task_id = rpc.call("routine.run", {"routine_id": routine})["task_id"]
+
+    waiting = until(lambda: _settled(rpc, task_id))
+    assert (waiting["status"], waiting["wait_reason"]) == ("waiting", "plan-limit")
 
 
 def test_the_chat_answers_on_the_users_key_once_saved_and_on_atlass_once_removed(
