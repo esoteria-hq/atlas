@@ -192,7 +192,7 @@ finish() {
 # Tries a Self-hosted Atlas's cloud computer in Docker on a real Mac (ESO-589), the way a user
 # meets it: the real app and engine (a verify-atlas run, the live model), `atlas cloud-computer
 # docker`, then browsing, the Screen, the terminal, files and a restart. Run it from the root of an
-# atlas-agent checkout on main:
+# Atlas checkout on main:
 #
 #   infra/cloud-computer/try-on-a-mac.sh
 #

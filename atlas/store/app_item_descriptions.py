@@ -183,7 +183,7 @@ def _github(app: str, observation: Observation, _address: str | None) -> AppItem
     title = f"{name}#{number} · {issue.get('title')}" if name else issue.get("title")
     state = "Merged" if pull.get("merged") else issue.get("state")
     people = _people(issue.get("user"), *cast(list[Json], issue.get("assignees") or []))
-    # Its repository by name alone beside its number: "atlas-agent#12".
+    # Its repository by name alone beside its number: "storefront#12".
     ref = f"{str(name).rsplit('/', 1)[-1]}#{number}" if name and number else None
     return _item(app, title, state, people, issue.get("html_url"), ref)
 

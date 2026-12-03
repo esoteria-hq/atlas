@@ -27,7 +27,6 @@ from typing import Any
 
 from own_runners import LABEL, OWN
 
-REPO = "esoteria-hq/atlas-agent"
 # The steps that check something; every step before them is setup. A new checking step in a
 # workflow is named here, or its job reads as all setup and no running.
 CHECKING_STEP = re.compile(r"scripts/check|smoke\.sh|ci_changes\.py|formal\.py|every job passed")
@@ -167,7 +166,7 @@ def _with_jobs(run: Run) -> Run:
     page = 1
     while True:
         found = _gh(
-            f"repos/{REPO}/actions/runs/{run['id']}/jobs?per_page=100&page={page}&filter=latest"
+            f"repos/{{owner}}/{{repo}}/actions/runs/{run['id']}/jobs?per_page=100&page={page}&filter=latest"
         )
         jobs += found["jobs"]
         if len(jobs) >= found["total_count"] or not found["jobs"]:
@@ -181,7 +180,7 @@ def fetch(workflow: str, count: int, branch: str | None) -> list[Run]:
     query = f"&branch={branch}" if branch else ""
     while len(runs) < count:
         found = _gh(
-            f"repos/{REPO}/actions/workflows/{workflow}/runs?per_page=100&page={page}&status=completed{query}"
+            f"repos/{{owner}}/{{repo}}/actions/workflows/{workflow}/runs?per_page=100&page={page}&status=completed{query}"
         )
         if not found["workflow_runs"]:
             break

@@ -23,7 +23,7 @@ from tests.fakes.fake_typesafe import FakeTypeSafe
 from tests.fakes.google_data import Mail
 
 GITHUB = {
-    "List-ID": "esoteria-hq/atlas-agent <atlas-agent.esoteria-hq.github.com>",
+    "List-ID": "acme/storefront <storefront.acme.github.com>",
     "List-Unsubscribe": "<https://github.com/notifications/unsubscribe/AAB7>",
     "Precedence": "list",
     "X-GitHub-Reason": "ci_activity",
@@ -37,9 +37,9 @@ PERSON = Mail(
 CI_RUN = Mail(
     "ci-run",
     sender="Rowan <notifications@github.com>",
-    subject="[esoteria-hq/atlas-agent] PR run failed: ci (feadfc4)",
+    subject="[acme/storefront] PR run failed: ci (feadfc4)",
     text="ci workflow run\r\nStatus: Failure",
-    to='"esoteria-hq/atlas-agent" <atlas-agent@noreply.github.com>',
+    to='"acme/storefront" <storefront@noreply.github.com>',
     headers=GITHUB,
 )
 NEWSLETTER = Mail(

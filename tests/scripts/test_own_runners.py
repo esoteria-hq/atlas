@@ -144,7 +144,7 @@ def ci(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
         "SHARDS": json.dumps(PLAN),
         "GH_TOKEN": "run-token",
         "RUNNERS_TOKEN": "runners-token",
-        "GITHUB_REPOSITORY": "esoteria-hq/atlas-agent",
+        "GITHUB_REPOSITORY": "esoteria-hq/atlas",
         "GITHUB_RUN_ID": str(ME),
         "GITHUB_OUTPUT": str(output),
     }.items():
@@ -186,7 +186,7 @@ def test_a_run_with_no_engine_tests_still_takes_the_machine_for_its_other_checks
 def test_a_pull_request_from_a_fork_never_reaches_the_machine(
     ci: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("HEAD_REPOSITORY", "someone/atlas-agent")
+    monkeypatch.setenv("HEAD_REPOSITORY", "someone/atlas")
     asked: list[tuple[str, str]] = []
 
     assert own_runners.main(api(GITHUB, asked)) == 0
@@ -199,7 +199,7 @@ def test_a_pull_request_from_a_fork_never_reaches_the_machine(
 def test_a_pull_request_from_this_repositorys_own_branch_still_takes_the_machine(
     ci: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("HEAD_REPOSITORY", "esoteria-hq/atlas-agent")
+    monkeypatch.setenv("HEAD_REPOSITORY", "esoteria-hq/atlas")
 
     assert own_runners.main(api(GITHUB, [])) == 0
 

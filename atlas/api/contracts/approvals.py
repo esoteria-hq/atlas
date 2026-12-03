@@ -356,7 +356,7 @@ class AppItem(BaseModel):
     people: list[str]
     # Opens it in its app or the browser; null when the app gave no way to.
     link: str | None
-    # Its short reference in its app ("ENG-412", "atlas-agent#12", an invoice's number), which the
+    # Its short reference in its app ("ENG-412", "storefront#12", an invoice's number), which the
     # about line shows beside the app's name; null when it has none.
     ref: str | None = None
 

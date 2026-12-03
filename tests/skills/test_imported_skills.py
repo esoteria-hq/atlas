@@ -314,20 +314,41 @@ CANVAS_TOOLS = (
 )
 
 
-def test_a_package_breaking_the_rules_is_caught(tmp_path: Path) -> None:
+# Mapping entries a test supplies, so its names are its own: an old tool, an old link scheme, an
+# old folder and an old phrase, each with the Atlas route it names.
+OLD_NAMES = [
+    {"imported": "list.write", "atlas": "TodoWrite", "names": ["list.write"]},
+    {"imported": "ListOldTools", "atlas": "GetDynamicTools", "names": ["ListOldTools"]},
+    {"imported": "an oldbox:// link", "atlas": "PublishFile", "names": ["oldbox://"]},
+    {
+        "imported": "the old folder",
+        "atlas": "the cloud computer's work folder",
+        "names": ["oldfiles/"],
+    },
+    {"imported": "a skill in the old catalog", "atlas": "Skill", "names": ["from the old catalog"]},
+]
+
+
+def test_a_package_breaking_the_rules_is_caught(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = rules()
+    monkeypatch.setattr(
+        import_checks, "rules", lambda: {**real, "mapping": [*real["mapping"], *OLD_NAMES]}
+    )
     folder = tmp_path / "sloppy"
     (folder / "references").mkdir(parents=True)
     (folder / "SKILL.md").write_text(
         "---\nname: sloppy\ndescription: A process\n---\n"
-        "Save it with todo.write.\n"
+        "Save it with list.write.\n"
         "Atlas can't do this step yet: teleporting\n"
-        "List the tools with GetMcpTools.\n"
+        "List the tools with ListOldTools.\n"
         "Follow the `purchases` skill, then the `pdf` skill (missing).\n"
         "Read `references/kit.md` and [the notes](references/notes.md).\n"
         "Its [setup](references/notes.md#setup) beats [the old one](references/old.md#setup).\n"
         "See https://docs.example.com/billing/scripts/prorations and .xcassets/Colors.xcassets.\n"
-        "Attach [the file](sandbox://workspace/a.mp3) and [Open in Overcast]({links.overcast}).\n"
-        "Take a Screenshot, Read the shop skill from your catalog, then call Task.\n"
+        "Attach [the file](oldbox://oldfiles/a.mp3) and [Open in Overcast]({links.overcast}).\n"
+        "Take a Screenshot, Read the shop skill from the old catalog, then call Task.\n"
         "Never paste a link.\n"
     )
     (folder / "references" / "notes.md").write_text("Notes.")
@@ -347,18 +368,15 @@ def test_a_package_breaking_the_rules_is_caught(tmp_path: Path) -> None:
         [
             "SOURCE.json lists references/gone.md, which the package lacks",
             "SKILL.md: can't-do line names unknown capability 'teleporting'",
-            "SKILL.md: names 'todo.write'; Atlas's name is TodoWrite",
-            "SKILL.md: names 'GetMcpTools'; Atlas's name is GetDynamicTools, CallDynamicTool, the "
-            "using-<app> guide",
+            "SKILL.md: names 'list.write'; Atlas's name is TodoWrite",
+            "SKILL.md: names 'ListOldTools'; Atlas's name is GetDynamicTools",
             "SKILL.md: skill purchases doesn't resolve and isn't marked (missing)",
             "SKILL.md: skill pdf is marked missing but exists",
             "SKILL.md: file references/kit.md doesn't resolve and isn't marked (missing)",
             "SKILL.md: file references/old.md doesn't resolve and isn't marked (missing)",
-            "SKILL.md: names 'sandbox://'; Atlas's name is PublishFile, then the file on a "
-            "MEDIA: line",
-            "SKILL.md: names 'workspace/'; Atlas's name is the cloud computer's work folder: "
-            "work/ for a file tool, ~/ or $HOME/ in a shell command (HOME is work/)",
-            "SKILL.md: names 'from your catalog'; Atlas's name is Skill",
+            "SKILL.md: names 'oldbox://'; Atlas's name is PublishFile",
+            "SKILL.md: names 'oldfiles/'; Atlas's name is the cloud computer's work folder",
+            "SKILL.md: names 'from the old catalog'; Atlas's name is Skill",
         ]
     )
 
