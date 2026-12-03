@@ -305,9 +305,10 @@ function Get-ArchiveUrl([string]$Source, [string]$Ref) {
 
 # Copies $From's files over $To, removing what $From doesn't have, but never a Python
 # environment, a git folder or Node's packages: in $To those are the install's own, and in a
-# developer's folder they aren't Atlas's code.
+# developer's folder they aren't Atlas's code. Nor a link: the repository's one (.agents\skills)
+# is for coding agents, and robocopy can't read it as a file.
 function Copy-Tree([string]$From, [string]$To) {
-  $result = Invoke-Program "robocopy.exe" @($From, $To, "/MIR", "/XD", ".venv", ".git", "node_modules",
+  $result = Invoke-Program "robocopy.exe" @($From, $To, "/MIR", "/XJ", "/XD", ".venv", ".git", "node_modules",
     "__pycache__", "/NFL", "/NDL", "/NJH", "/NJS", "/NP", "/R:2", "/W:1")
   return $result.Code -lt 8
 }

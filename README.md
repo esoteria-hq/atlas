@@ -9,14 +9,21 @@ The desktop app talks to a Python engine on your computer. When Atlas browses, i
 uses a separate Chrome profile. **Take over** opens its window and **Hand back**
 returns control to Atlas.
 
-## Run from this checkout on a Mac
+## Run from this checkout
 
-Start in the root of your Git checkout. This installs the engine and its local
-browser service from your checked-out commit. The installer uses a launch agent
-to start the engine at login.
+On a Mac, start in the root of your Git checkout. This installs the engine and
+its local browser service from your checked-out commit. The installer uses a
+launch agent to start the engine at login.
 
 ```sh
 bash scripts/install.sh --from "$PWD" --ref "$(git rev-parse HEAD)" --no-app
+```
+
+On a Windows PC, the engine installs from the checkout in PowerShell. Two
+Scheduled Tasks start it and Atlas's Chrome when you sign in.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -From $PWD -NoApp
 ```
 
 To run the matching desktop app from the same checkout, install Node.js 24 and
