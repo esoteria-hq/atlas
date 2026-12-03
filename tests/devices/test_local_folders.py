@@ -142,3 +142,16 @@ def test_documents_mounted_in_atlas_own_folder_under_the_home_folder_are_read(
     assert not off_limits(str(home / ".atlas" / "documents" / "Acme notes.md"))
     assert off_limits(str(home / ".atlas" / "keys.env"))
     assert off_limits(str(home / ".atlas" / "documents" / ".env"))
+
+
+def test_the_mounted_documents_are_named_from_the_home_folder_where_they_are_under_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("ATLAS_HOME", str(home / ".atlas"))
+    assert local_folders.shown("mounted") == "~/.atlas/documents"
+
+    monkeypatch.setenv("ATLAS_HOME", "/data/atlas")
+    assert local_folders.shown("mounted") == "/data/atlas/documents"
+    assert local_folders.shown("documents") == "~/Documents"

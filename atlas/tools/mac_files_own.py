@@ -16,6 +16,7 @@ sent one there (runs 2026-11-17-12-29-49-88020, 2026-11-17-13-11-00-69088)."""
 
 from dataclasses import dataclass
 
+from atlas.devices import local_folders
 from atlas.devices.devices import Devices
 from atlas.tools.on_the_mac import ask_mac
 from atlas.tools.registry import ToolContext, tool_error
@@ -75,7 +76,12 @@ def open_folders(context: ToolContext, device_id: str | None) -> OpenFolders | N
     if mac is None or mac.files_open is None:
         return None
     return OpenFolders(
-        mac.device_id, [path for folder, path in _FOLDERS.items() if folder in mac.files_open]
+        mac.device_id,
+        [
+            _FOLDERS.get(folder) or local_folders.shown(folder)
+            for folder in dict.fromkeys((*_FOLDERS, *local_folders.NAMES))
+            if folder in mac.files_open
+        ],
     )
 
 
