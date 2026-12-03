@@ -38,10 +38,10 @@ from tests.fakes.google_data import Mail
 from tests.waits import HANG_GUARD
 
 ME = "sam@acme.com"
-REPO = "esoteria-hq/atlas-agent"
+REPO = "acme/storefront"
 # What GitHub's notification mail carries: a list of its own, and a way off it.
 GITHUB = {
-    "List-ID": f"{REPO} <atlas-agent.esoteria-hq.github.com>",
+    "List-ID": f"{REPO} <storefront.acme.github.com>",
     "List-Unsubscribe": "<https://github.com/notifications/unsubscribe/AAB7>",
     "Precedence": "list",
     "X-GitHub-Reason": "ci_activity",
@@ -52,7 +52,7 @@ CI_RUN = Mail(
     subject=f"[{REPO}] PR run failed: ci - One writer per stored desktop value (feadfc4)",
     text=f"[{REPO}] ci workflow run\r\n\r\nRepository: {REPO}\r\nWorkflow: ci\r\n"
     "Duration: 7 min\r\nStatus: Failure\r\nView results: https://github.com/esoteria-hq/x",
-    to=f'"{REPO}" <atlas-agent@noreply.github.com>',
+    to=f'"{REPO}" <storefront@noreply.github.com>',
     cc="Ci activity <ci_activity@noreply.github.com>",
     headers=GITHUB,
 )
@@ -61,7 +61,7 @@ BOT_REPORT = Mail(
     sender='"blacksmith-sh[bot]" <notifications@github.com>',
     subject=f"Re: [{REPO}] One writer per stored desktop value (PR #248)",
     text="Blacksmith test report: 2 tests failed in desktop (launch.test.ts). Retried 3 times.",
-    to=f'"{REPO}" <atlas-agent@noreply.github.com>',
+    to=f'"{REPO}" <storefront@noreply.github.com>',
     headers={**GITHUB, "X-GitHub-Reason": "author"},
 )
 NO_REPLY = Mail(
@@ -82,7 +82,7 @@ MERGED = Mail(
     sender="Rowan V Holland <notifications@github.com>",
     subject=f"Re: [{REPO}] One writer per stored desktop value (PR #248)",
     text="Merged #248 into main.\r\n\r\n-- \r\nReply to this email directly, view it on GitHub.",
-    to=f'"{REPO}" <atlas-agent@noreply.github.com>',
+    to=f'"{REPO}" <storefront@noreply.github.com>',
     headers={**GITHUB, "X-GitHub-Reason": "state_change"},
 )
 # What a salesperson's tools send on their own, about a buyer or the user's money.
@@ -132,7 +132,7 @@ CHECK_PASSED = Mail(
     subject=f"[{REPO}] PR run succeeded: ci - One writer per stored desktop value (c0ffee1)",
     text=f"[{REPO}] ci workflow run\r\n\r\nRepository: {REPO}\r\nWorkflow: ci\r\n"
     "Duration: 6 min\r\nStatus: Success",
-    to=f'"{REPO}" <atlas-agent@noreply.github.com>',
+    to=f'"{REPO}" <storefront@noreply.github.com>',
     headers={**GITHUB, "X-GitHub-Reason": "ci_activity"},
 )
 # CI mail as the live Decision model scored it, with the stop question it now also answers.

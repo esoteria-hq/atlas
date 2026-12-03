@@ -2,7 +2,7 @@
 sentence saying what Atlas needs from the user and why ("Connect GitHub so Atlas can read why main
 is failing"), which its one main key does. What happened goes in the card's message, folded under
 Details. Live 2026-11-07 a check's card led with "The failed job's annotation and traceback are
-only visible to an account with access to esoteria-hq/atlas-agent." and four paragraphs, and never
+only visible to an account with access to acme/storefront." and four paragraphs, and never
 said what the user was to do.
 
 Atlas writes the line as its stuck_reason, refused unless it is one such sentence (`refusal`); a

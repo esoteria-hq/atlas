@@ -79,7 +79,7 @@ The agent harness is a **library**, not a process: `serve` and `worker` both cre
 ## 4. Repo tree
 
 ```
-atlas-agent/
+atlas/
 ├── AGENTS.md                    # hub for coding agents: what Atlas is, global rules, routing table
 ├── CLAUDE.md                    # one line: see AGENTS.md
 ├── README.md
