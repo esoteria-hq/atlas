@@ -192,6 +192,51 @@ describe("Settings › Model", () => {
     expect(document.body.textContent).not.toContain(GEMINI_KEY);
   });
 
+  it("changes only the model on the saved key, without the key pasted again", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.takes.add(GEMINI_KEY);
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+    await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Gemini");
+    await user.type(form.getByLabelText("Gemini key"), GEMINI_KEY);
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect(await section.findByText(/Gemini · gemini-3.5-flash-lite/)).toBeInTheDocument();
+
+    const model = form.getByRole("combobox", { name: "Model" });
+    await user.clear(model);
+    await user.type(model, "gemini-3.8-flash");
+    expect(form.getByLabelText("Gemini key")).toHaveValue("");
+    expect(form.getByLabelText("Gemini key")).toHaveAttribute(
+      "placeholder",
+      "Leave empty to keep your saved key",
+    );
+    await user.click(form.getByRole("button", { name: "Save" }));
+
+    expect(await section.findByText(/Gemini · gemini-3.8-flash/)).toBeInTheDocument();
+    expect(saves(engine).at(-1)).toEqual({
+      provider: "gemini",
+      model: "gemini-3.8-flash",
+      key: null,
+    });
+    expect(engine.modelKey.saved).toBe(GEMINI_KEY);
+  });
+
+  it("asks for the new provider's own key when the provider changes", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.takes.add(GEMINI_KEY);
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+    await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Gemini");
+    await user.type(form.getByLabelText("Gemini key"), GEMINI_KEY);
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect(await section.findByText(/Gemini · gemini-3.5-flash-lite/)).toBeInTheDocument();
+
+    await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Anthropic");
+
+    expect(form.getByLabelText("Anthropic key")).toHaveAttribute("placeholder", "");
+    expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
   it("saves the user's own DeepSeek key, and says plainly when DeepSeek refuses one", async () => {
     const engine = new FakeEngine();
     engine.modelKey.takes.add(DEEPSEEK_KEY);
@@ -459,6 +504,33 @@ describe("Settings › Model", () => {
           key: "",
         },
       ]);
+    });
+
+    it("keeps the server's key for another model at the same address, never for another", async () => {
+      const engine = new FakeEngine();
+      engine.modelKey.servers.set("http://localhost:11434", ["qwen3:4b", "qwen3:8b"]);
+      engine.modelKey.servers.set("http://192.168.1.20:11434", ["qwen3:8b"]);
+      const { user, section } = await openModel(engine);
+      const form = within(await section.findByRole("form", { name: "Your own key" }));
+      await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "My own model");
+      await user.type(form.getByRole("textbox", { name: "Address" }), "http://localhost:11434");
+      await user.clear(form.getByRole("combobox", { name: "Model" }));
+      await user.type(form.getByRole("combobox", { name: "Model" }), "qwen3:4b");
+      await user.type(form.getByLabelText("Key"), "vllm-token");
+      await user.click(form.getByRole("button", { name: "Save" }));
+      const runsOn = within(section.getByRole("region", { name: "Runs on" }));
+      expect(await runsOn.findByText(/qwen3:4b at http:\/\/localhost:11434/)).toBeInTheDocument();
+
+      await user.clear(form.getByRole("combobox", { name: "Model" }));
+      await user.type(form.getByRole("combobox", { name: "Model" }), "qwen3:8b");
+      await user.click(form.getByRole("button", { name: "Save" }));
+      expect(await runsOn.findByText(/qwen3:8b at http:\/\/localhost:11434/)).toBeInTheDocument();
+      await user.clear(form.getByRole("textbox", { name: "Address" }));
+      await user.type(form.getByRole("textbox", { name: "Address" }), "http://192.168.1.20:11434");
+      await user.click(form.getByRole("button", { name: "Save" }));
+      expect(await runsOn.findByText(/qwen3:8b at http:\/\/192\.168\.1\.20/)).toBeInTheDocument();
+
+      expect(saves(engine).map((each) => each.key)).toEqual(["vllm-token", null, ""]);
     });
 
     it("says while it checks that a model without a graphics card can take minutes", async () => {

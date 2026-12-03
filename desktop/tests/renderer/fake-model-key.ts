@@ -1,6 +1,8 @@
 // The fake engine's Settings › Model, as atlas/api/model_key_handlers.py carries it out: a key in
 // `takes` is kept (the key itself only in `saved`, as the engine seals it), any other is refused in
-// the provider's name; Remove goes back to Atlas's key, or to waiting for one on the own-key plan.
+// the provider's name; a save with no key keeps the one saved for the same provider (a model
+// server's only at the same address), or is refused; Remove goes back to Atlas's key, or to waiting
+// for one on the own-key plan.
 // The Claude subscription is chosen once the user's Claude Code (`claude`) is found signed in, or a
 // token in `takesTokens` is pasted (kept only in `token`); the ChatGPT subscription once their
 // Codex (`codex`) is found signed in with ChatGPT, named when it isn't the version Atlas was
@@ -155,6 +157,19 @@ export class FakeModelKey {
     "model_key.get": (_params, { answer }) => answer(structuredClone(this.view)),
     "model_key.save": ({ provider, model, key = "", address }, { answer, refuse }) => {
       const shown = PROVIDERS.find((each) => each.name === provider)?.shown ?? provider;
+      let sent = key;
+      if (sent === null) {
+        const sameServer = provider !== "model-server" || this.view.address === `${address}/v1`;
+        if (this.saved === null || this.view.provider !== provider || !sameServer)
+          return refuse({
+            code: RPC_ERROR_CODES.INVALID_PARAMS,
+            message:
+              provider === "model-server"
+                ? "Type your server's key again: Atlas sends the saved one only to the address it was saved for."
+                : `Paste your ${shown} key.`,
+          });
+        sent = this.saved;
+      }
       let kept: Pick<ModelKeyView, "address" | "notes"> = { address: null, notes: [] };
       if (provider === "model-server") {
         const typed = address ?? "";
@@ -175,12 +190,12 @@ export class FakeModelKey {
           code: RPC_ERROR_CODES.INVALID_PARAMS,
           message: `${shown} takes no address: Atlas knows where it is.`,
         });
-      else if (!this.takes.has(key))
+      else if (!this.takes.has(sent))
         return refuse({
           code: RPC_ERROR_CODES.INVALID_PARAMS,
           message: `${shown} refused that key. Check you copied all of it, or make a new one.`,
         });
-      this.saved = key;
+      this.saved = sent;
       this.view = {
         use: "own-key",
         plan: this.plan,
