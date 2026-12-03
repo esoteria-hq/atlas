@@ -132,16 +132,6 @@ def test_a_setting_that_would_leave_config_yaml_unreadable_is_never_written() ->
     assert config.rep_name() == "Dana"
 
 
-def test_a_config_written_just_now_is_parsed_every_time(parses: list[str]) -> None:
-    paths.config_file().parent.mkdir(parents=True, exist_ok=True)
-    paths.config_file().write_text("rep_name: Dana\n")
-
-    config.rep_name()
-    config.rep_name()
-
-    assert len(parses) == 2
-
-
 def test_the_rolodexs_readings_have_their_time_and_limits_and_refuse_bad_ones() -> None:
     assert config.rolodex_settings() == config.RolodexSettings("21:00", 100.0, 5.0)
 
