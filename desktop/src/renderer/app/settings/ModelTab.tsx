@@ -10,7 +10,8 @@
 // if it asks for one, the server checked before it is kept and the engine's notes on what Atlas
 // can't do on the model said in Runs on. A key or token goes in a masked box, is checked
 // before it is kept, and never comes back: the section shows only the provider, the model and when
-// it was saved. On the own-key plan, no key (or a refused one) says plainly that Atlas waits for
+// it was saved. Changing only the model leaves the key box empty to keep the saved key, which the
+// engine checks again (a server's only at the same address). On the own-key plan, no key (or a refused one) says plainly that Atlas waits for
 // one; where no gateway names a Plan, Atlas's AI is the key file's, and with none there Atlas waits
 // for a key or a subscription. Remove key goes back to Atlas's AI (`model_key.remove`); choosing one subscription leaves
 // the other; saving a key, or Stop using, switches the chats back from a subscription
@@ -375,6 +376,12 @@ export function KeyForm({
   const [problem, setProblem] = useState<string | null>(null);
   if (!chosen) return null;
   const server = isModelServer(chosen);
+  // An empty key box keeps the key saved for this provider (a server's only at its address), so
+  // changing the model alone needs no key pasted again; the engine checks it again.
+  const keepsKey =
+    shown.provider === chosen.name &&
+    (!server || address.trim() === typedAddress(shown.address ?? "")) &&
+    !key.trim();
   const pick = (picked: string) => {
     const next = shown.providers.find((each) => each.name === picked);
     if (!next) return;
@@ -389,7 +396,11 @@ export function KeyForm({
     setKey("");
     setBusy(true);
     setProblem(null);
-    const asked: ModelKeySaveParams = { provider: chosen.name, model: model.trim(), key: sent };
+    const asked: ModelKeySaveParams = {
+      provider: chosen.name,
+      model: model.trim(),
+      key: keepsKey ? null : sent,
+    };
     const saved = await attempt(
       engine.once("model_key.save", server ? { ...asked, address: address.trim() } : asked),
     );
@@ -484,7 +495,9 @@ export function KeyForm({
               spellCheck={false}
               value={key}
               disabled={busy}
-              placeholder={shown.provider === chosen.name ? "Paste a new key to replace it" : ""}
+              placeholder={
+                shown.provider === chosen.name ? "Leave empty to keep your saved key" : ""
+              }
               onChange={(event) => setKey(event.target.value)}
             />
           </Row>
@@ -505,7 +518,10 @@ export function KeyForm({
             size="sm"
             variant="primary"
             disabled={
-              busy || offline || !model.trim() || (server ? !address.trim() : key.trim().length < 8)
+              busy ||
+              offline ||
+              !model.trim() ||
+              (server ? !address.trim() : !keepsKey && key.trim().length < 8)
             }
           >
             {busy
