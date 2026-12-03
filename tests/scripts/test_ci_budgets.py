@@ -6,7 +6,7 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from ci_budgets import budget_name, check_budget, load, missing_cloud_checks, over, timed
+from ci_budgets import budget_name, check_budget, load, missing_merge_checks, over, timed
 from own_runners import OWN
 
 REPO = Path(__file__).resolve().parents[2]
@@ -98,7 +98,10 @@ def test_a_called_cloud_service_shard_has_a_budget() -> None:
 
 
 @pytest.mark.parametrize("bad", [None, "missing", "stale", "skipped", "failed"])
-def test_the_merge_gate_checks_cloud_test_steps_at_the_candidate_sha(bad: str | None) -> None:
+@pytest.mark.parametrize("target", ["cloud-computer / conformance", "mac-commands / box"])
+def test_the_merge_gate_checks_conformance_at_the_candidate_sha(
+    bad: str | None, target: str
+) -> None:
     jobs = [
         {
             "name": f"cloud-computer / service ({shard}/3)",
@@ -113,22 +116,29 @@ def test_the_merge_gate_checks_cloud_test_steps_at_the_candidate_sha(bad: str | 
         }
         for shard in range(1, 4)
     ]
-    name = "cloud-computer / conformance"
     conformance = {
-        "name": name,
-        "head_sha": "different" if bad == "stale" else "queued",
-        "conclusion": "failure" if bad == "failed" else "success",
-        "steps": [
-            {
-                "name": "Run infra/cloud-computer/conformance/in-docker.sh",
-                "conclusion": "skipped" if bad == "skipped" else "success",
-            }
-        ],
+        "cloud-computer / conformance": "Run infra/cloud-computer/conformance/in-docker.sh",
+        "mac-commands / box": (
+            "Run bun run test tests/main/mac-commands-box.test.ts "
+            "tests/main/coding-jobs-box.test.ts"
+        ),
     }
-    if bad != "missing":
-        jobs.append(conformance)
+    for name, step in conformance.items():
+        outcome = bad if name == target else None
+        if outcome == "missing":
+            continue
+        jobs.append(
+            {
+                "name": name,
+                "head_sha": "different" if outcome == "stale" else "queued",
+                "conclusion": "failure" if outcome == "failed" else "success",
+                "steps": [
+                    {"name": step, "conclusion": "skipped" if outcome == "skipped" else "success"}
+                ],
+            }
+        )
 
-    assert missing_cloud_checks(jobs, "queued") == ([name] if bad else [])
+    assert missing_merge_checks(jobs, "queued") == ([target] if bad else [])
 
 
 def test_the_check_job_and_a_job_that_checked_nothing_are_not_held() -> None:
