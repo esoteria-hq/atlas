@@ -168,10 +168,17 @@ def is_document(kind: str) -> bool:
     return kind in _DOCUMENTS
 
 
+def office_program() -> str | None:
+    """LibreOffice, where it is on the PATH the programs the engine starts get
+    (`paths.program_environment`), or None."""
+    return shutil.which("libreoffice", path=paths.PROGRAMS) or shutil.which(
+        "soffice", path=paths.PROGRAMS
+    )
+
+
 def converts_office() -> bool:
-    """Whether LibreOffice is here to convert old Office and iWork files, on the PATH the
-    programs the engine starts get (`paths.program_environment`)."""
-    return any(shutil.which(name, path=paths.PROGRAMS) for name in ("libreoffice", "soffice"))
+    """Whether LibreOffice is here to convert old Office and iWork files."""
+    return office_program() is not None
 
 
 def extract(content: bytes, kind: str, *, inside: str | None = None) -> Extraction:
@@ -224,7 +231,10 @@ def _converted(content: bytes, kind: str, suffix: str) -> bytes | Extraction:
         source = Path(folder) / ("file" + ending)
         source.write_bytes(content)
         try:
-            return document_office.convert(source, suffix, Path(folder)).read_bytes()
+            converted = document_office.convert(
+                source, suffix, Path(folder), office=office_program()
+            )
+            return converted.read_bytes()
         except (ValueError, OSError, subprocess.TimeoutExpired):
             return Extraction(
                 status="failed",
