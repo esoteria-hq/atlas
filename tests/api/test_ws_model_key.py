@@ -4,6 +4,7 @@ answers on the user's key once saved, and removing it goes back to Atlas's key."
 
 import base64
 import json
+import time
 from collections.abc import Iterator
 from contextlib import closing
 from datetime import timedelta
@@ -12,9 +13,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import config
+from atlas import config, paths
 from atlas.api import routine_descriptions
-from atlas.harness import own_model
+from atlas.harness import own_model, titles
+from atlas.harness.compression_text import SUMMARIZER_INSTRUCTIONS as SUMMARIZER
 from atlas.store import model_holds, model_keys, model_spend, routines
 from atlas.store.db import connect
 from atlas.store.routine_descriptions import MOST_TRIES
@@ -22,8 +24,9 @@ from tests.api.keyless_engine import keyless_engine
 from tests.api.loop_passes import Passes
 from tests.api.rpc import Rpc, RpcError
 from tests.api.test_model_holds import held, held_now
+from tests.api.test_ws_compression import long_session
 from tests.fakes.clock import MovableClock
-from tests.fakes.fake_model_providers import FakeProviders, Quota
+from tests.fakes.fake_model_providers import HIGH_DEMAND, FakeProviders, Quota, ToolUse
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.waits import until
 
@@ -363,6 +366,92 @@ def test_a_chat_whose_free_gemini_allowance_is_used_up_today_says_so_plainly(
     assert fake_openai.requests == []
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     assert task["status"] != "waiting", "trying again before the allowance renews can't work"
+
+
+def _title_tries(session: str) -> int:
+    with closing(connect()) as database:
+        return database.execute(
+            "SELECT title_tries FROM sessions WHERE id = ?", (session,)
+        ).fetchone()[0]
+
+
+def test_a_chat_on_a_busy_gemini_model_tries_it_once_more_and_its_title_only_once(
+    rpc: Rpc,
+    providers: FakeProviders,
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(titles, "RETRY_WAITS", (0.0, 0.0, 0.0))
+    _save_gemini(rpc, providers)
+    providers.busy.add(GEMINI_KEY)
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Who renews first?")
+    clock.now += timedelta(seconds=6)
+    rpc.events_until_complete()
+
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert (task["status"], task["wait_reason"]) == ("waiting", "provider-exhausted")
+    until(lambda: _title_tries(session) >= 1)
+    time.sleep(0.3)
+    turns = [body for _, body in providers.requests if "tools" in body]
+    side = [body for _, body in providers.requests if "tools" not in body]
+    assert (len(turns), len(side)) == (2, 1), "Google counts every 503 against the day"
+
+
+def test_a_summary_for_compression_on_a_busy_gemini_model_is_asked_once_a_try(
+    rpc: Rpc, fake_openai: FakeOpenAI, providers: FakeProviders
+) -> None:
+    session = long_session(fake_openai, rpc)
+    _save_gemini(rpc, providers)
+    providers.busy.add(GEMINI_KEY)
+
+    rpc.submit(session, "And Globex?")
+
+    summaries = [body for _, body in providers.requests if _instructions(body) == SUMMARIZER]
+    assert len(summaries) == 1
+
+
+def test_a_closing_call_on_a_busy_gemini_model_is_asked_once(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    paths.config_file().write_text("execution:\n  iterations: 1\n")
+    _save_gemini(rpc, providers)
+    providers.reply(ToolUse("SearchPastChats", {"query": "Acme"}))
+    for _ in range(3):
+        providers.fail(HIGH_DEMAND)
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Research Acme")
+
+    closing_calls = [
+        body
+        for _, body in providers.requests
+        if body.get("toolConfig") == {"functionCallingConfig": {"mode": "NONE"}}
+    ]
+    assert len(closing_calls) == 1
+
+
+def _instructions(body: dict[str, Any]) -> str:
+    return "".join(part["text"] for part in body.get("systemInstruction", {}).get("parts", []))
+
+
+def test_a_chat_on_a_busy_anthropic_model_on_the_users_key_still_gets_its_six_tries(
+    rpc: Rpc, providers: FakeProviders, clock: MovableClock
+) -> None:
+    _save(rpc, CLAUDE_KEY)
+    for _ in range(6):
+        providers.fail(529)
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Who renews first?")
+    for wait in (5, 10, 20, 40, 80):
+        clock.now += timedelta(seconds=wait + 1)
+        rpc.events_until_complete()
+
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert (task["status"], task["wait_reason"]) == ("waiting", "provider-exhausted")
+    assert len([body for _, body in providers.requests if "tools" in body]) == 6
 
 
 def test_a_routines_run_when_the_free_gemini_allowance_is_used_up_waits_for_it_to_renew(

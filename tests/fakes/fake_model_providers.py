@@ -14,6 +14,8 @@ is given. A request with no tools is a side call (a chat's title, a summary) and
     fake.reply("Hel", StreamError("overloaded_error"))    # an error event after a 200 began
     fake.reply("Acme", Stopped("model_context_window_exceeded"))  # the reply's stop reason
     fake.fail(Quota("day"))                               # Gemini's free tier used up today
+    fake.busy.add("AIza-a-key")                           # every call on it: Google's 503
+    fake.side_reply = HIGH_DEMAND                         # every side call refused so
     fake.requests                                        # each Messages request: (headers, body)
 """
 
@@ -111,6 +113,14 @@ class Quota:
 # A scripted failure answered as Google's own.
 type Refusal = GoogleError | Quota
 
+# Google's 503 for a model too busy to answer (live 2026-12-03, gemini-3.8-flash for half an hour).
+HIGH_DEMAND = GoogleError(
+    503,
+    "UNAVAILABLE",
+    "This model is currently experiencing high demand. Spikes in demand are usually temporary."
+    " Please try again later.",
+)
+
 GOOGLE = "generativelanguage.googleapis.com"
 # What Google answers, with a 400, for a key it doesn't take (probed 2026-12-03).
 KEY_NOT_VALID = "API key not valid. Please pass a valid API key."
@@ -133,7 +143,9 @@ class FakeProviders(httpx2.AsyncBaseTransport):
     )
     # The hosts whose key check can't be reached, as a network down or a provider away.
     unreachable: set[str] = field(default_factory=set[str])
-    side_reply: str = "Pilot outcome"
+    side_reply: "str | Refusal" = "Pilot outcome"
+    # The keys the provider takes whose every model call it answers as too busy (HIGH_DEMAND).
+    busy: set[str] = field(default_factory=set[str])
     # What a run's call takes when nothing is scripted (a fixture's model); None: a 400.
     fallback: tuple[Part, ...] | None = None
     _script: list[tuple[Any, ...] | int | Refusal] = field(
@@ -153,7 +165,7 @@ class FakeProviders(httpx2.AsyncBaseTransport):
             self.checks.append(f"{request.url.host}{path}")
             if request.url.host in self.unreachable:
                 raise httpx2.ConnectError("scripted: unreachable", request=request)
-            if _key(request.headers) in self.keys:
+            if _key(request.headers) in self.keys | self.busy:
                 return httpx2.Response(200, json={})
             if request.url.host == GOOGLE:
                 return _google_error(400, "INVALID_ARGUMENT", KEY_NOT_VALID, "API_KEY_INVALID")
@@ -164,12 +176,15 @@ class FakeProviders(httpx2.AsyncBaseTransport):
         body = json.loads(request.content)
         self.requests.append((request.headers, body))
         google = request.url.host == GOOGLE
+        if _key(request.headers) in self.busy:
+            return HIGH_DEMAND.answer() if google else _error(503, "overloaded")
         if _key(request.headers) not in self.keys:
             if google:
                 return _google_error(400, "INVALID_ARGUMENT", KEY_NOT_VALID, "API_KEY_INVALID")
             return _error(401, "invalid x-api-key")
         if "tools" not in body:
-            scripted: tuple[Any, ...] | int | Refusal = (self.side_reply,)
+            side = self.side_reply
+            scripted: tuple[Any, ...] | int | Refusal = (side,) if isinstance(side, str) else side
         elif not self._script:
             if self.fallback is None:
                 return _error(400, "unscripted request")
