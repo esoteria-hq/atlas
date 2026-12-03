@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest";
 import type { ServerConnection } from "../../src/preload/bridge";
 import type { SetUp } from "../../src/shared/self-hosting";
+import { eventually } from "./eventually";
 import { FakeEngine } from "./fake-engine";
 import { brought } from "../../src/renderer/lib/scroll-into-view";
 import { FakeComputer } from "./fake-grants";
@@ -296,6 +297,19 @@ describe("a first launch on Linux", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Atlas is already being set up on this computer. Try again in a minute.",
     );
+    expect(document.body.textContent).not.toMatch(/Mac/);
+  });
+
+  it("Welcome has no cloud line, and a sign-in goes straight to Setting up Atlas on this computer", async () => {
+    const { user, fake, reopen } = await welcome({ platform: "linux" });
+    window.atlas.signIn = { ...window.atlas.signIn, start: async () => "signed-in", reopen };
+
+    expect(screen.queryByText(/Esoteria's cloud/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Continue with Google" }));
+
+    expect(await heading("Setting up Atlas on this computer")).toBeVisible();
+    expect(fake.runs).toBe(1);
+    expect(reopen).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toMatch(/Mac/);
   });
 
