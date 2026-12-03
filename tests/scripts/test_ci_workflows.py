@@ -36,8 +36,7 @@ AFTER_WHERE_SKIPS_A_DRAFT = "${{ !cancelled() && !github.event.pull_request.draf
 # the mover has nothing to read in the queue, so it runs on an open, ready PR alone.
 OPEN_PR = "!github.event.pull_request.draft && github.event.pull_request.state != 'closed'"
 PR_CHECKS_RUN_WHEN = {
-    ("pr-evidence.yml", "where"): f"${{{{ {OPEN_PR} }}}}",
-    ("pr-evidence.yml", "evidence"): f"${{{{ !cancelled() && {OPEN_PR} }}}}",
+    ("pr-evidence.yml", "evidence"): f"${{{{ {OPEN_PR} }}}}",
     ("pr-evidence.yml", "move-uploads"): (
         f"${{{{ !cancelled() && github.event_name == 'pull_request' && {OPEN_PR} }}}}"
     ),
@@ -209,16 +208,18 @@ def test_the_evidence_check_reads_a_queued_prs_description_from_github() -> None
     assert "merge_group.head_ref" in json.dumps(queued)
 
 
-def test_a_queued_change_lands_only_when_every_pr_check_job_passed() -> None:
-    # The queue requires `evidence`, so it fails when `where`, which isn't required, didn't pass;
-    # the mover, the only other job, doesn't run in the queue.
+def test_evidence_runs_without_waiting_for_the_upload_movers_runner() -> None:
     jobs = jobs_of(WORKFLOWS / "pr-evidence.yml")
-    gate = [step for step in jobs["evidence"]["steps"] if "where" in str(step.get("if"))]
-
-    assert [step["if"] for step in gate] == [
-        "${{ !cancelled() && needs.where.result != 'success' }}"
-    ]
-    assert set(jobs) == {"where", "evidence", "move-uploads"}
+    evidence = jobs["evidence"]
+    assert set(jobs) == {"evidence", "move-uploads"}
+    assert "needs" not in evidence
+    assert evidence["runs-on"] == "ubuntu-24.04"
+    [route] = [step for step in evidence["steps"] if step.get("id") == "route"]
+    assert route["if"] == "${{ github.event_name == 'pull_request' && vars.OWN_RUNNERS == 'on' }}"
+    assert route["continue-on-error"] is True
+    assert route["env"] == {**ci_jobs()["changes"]["steps"][-1]["env"], "SHARDS": "[]"}
+    assert evidence["outputs"]["machine"] == "${{ steps.route.outputs.machine }}"
+    assert jobs["move-uploads"]["needs"] == "evidence"
 
 
 def test_merged_prs_never_share_a_pr_check_run_group() -> None:
@@ -438,8 +439,6 @@ ON_MACHINE = "needs.changes.outputs.machine"
 # The other workflows' jobs on our own machine while it is up, each routed by its workflow's
 # `where` job, and the GitHub machine each takes when it is down.
 ROUTED_BY_WHERE = {
-    ("pr-evidence.yml", "evidence"): "ubuntu-24.04",
-    ("pr-evidence.yml", "move-uploads"): "ubuntu-24.04",
     ("cloud-computer.yml", "service"): "ubuntu-24.04",
 }
 WHERE_MACHINE = "needs.where.outputs.machine"
@@ -560,6 +559,8 @@ def test_a_pull_requests_linux_checks_run_on_githubs_machines() -> None:
                 assert runs_on == "${{ matrix.runs-on || 'ubuntu-24.04' }}"
             elif workflow.name == "ci.yml" and name in ON_OWN:
                 assert runs_on == f"${{{{ {ON_MACHINE} || '{ON_OWN[name]}' }}}}", name
+            elif (workflow.name, name) == ("pr-evidence.yml", "move-uploads"):
+                assert runs_on == "${{ needs.evidence.outputs.machine || 'ubuntu-24.04' }}"
             elif (workflow.name, name) in ROUTED_BY_WHERE:
                 fallback = ROUTED_BY_WHERE[workflow.name, name]
                 assert runs_on == f"${{{{ {WHERE_MACHINE} || '{fallback}' }}}}", name
