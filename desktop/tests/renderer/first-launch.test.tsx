@@ -7,7 +7,6 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest";
 import type { ServerConnection } from "../../src/preload/bridge";
 import type { SetUp } from "../../src/shared/self-hosting";
-import { eventually } from "./eventually";
 import { FakeEngine } from "./fake-engine";
 import { brought } from "../../src/renderer/lib/scroll-into-view";
 import { FakeComputer } from "./fake-grants";
@@ -81,7 +80,6 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
 
     expect(await heading("Setting up Atlas on this Mac")).toBeVisible();
     expect(fake.runs).toBe(1);
-    expect(fake.cloudChosen).toBe(0);
     expect(reopen).not.toHaveBeenCalled();
   });
 
@@ -104,32 +102,22 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
   });
 });
 
-describe("Where should Atlas work?", () => {
-  it("after signing in with Google, the cloud is open, and choosing it connects and opens Atlas again", async () => {
-    const { user, fake, reopen } = await welcome();
-    window.atlas.signIn = {
-      ...window.atlas.signIn,
-      start: async () => {
-        fake.signedIn = true;
-        return "signed-in";
-      },
-      reopen,
-    };
+describe("Signing in at Welcome on a Mac that can run Atlas itself", () => {
+  it.each(["Google", "Microsoft"])(
+    "with %s, goes straight to setting Atlas up on this Mac, with no choice of where",
+    async (provider) => {
+      const { user, fake, reopen } = await welcome();
+      window.atlas.signIn = { ...window.atlas.signIn, start: async () => "signed-in", reopen };
 
-    await user.click(screen.getByRole("button", { name: "Continue with Google" }));
+      expect(screen.queryByText(/Esoteria's cloud/)).toBeNull();
+      await user.click(screen.getByRole("button", { name: `Continue with ${provider}` }));
 
-    expect(await heading("Where should Atlas work?")).toBeVisible();
-    expect(reopen).not.toHaveBeenCalled();
-    const cloud = await screen.findByRole("button", {
-      name: "In Esoteria's cloud",
-    });
-    await eventually(() => expect(cloud).toBeEnabled());
-    expect(screen.queryByText(/Skipped signing in/)).toBeNull();
-
-    await user.click(cloud);
-    expect(fake.cloudChosen).toBe(1);
-    expect(reopen).toHaveBeenCalledTimes(1);
-  });
+      expect(await heading("Setting up Atlas on this Mac")).toBeVisible();
+      expect(fake.runs).toBe(1);
+      expect(reopen).not.toHaveBeenCalled();
+      expect(screen.queryByRole("heading", { name: "Where should Atlas work?" })).toBeNull();
+    },
+  );
 });
 
 describe("Setting up Atlas on this Mac", () => {

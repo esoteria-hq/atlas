@@ -34,10 +34,11 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
                                 no build, its own sandbox choice, no say or stand-in helper
   up --installed <profile>      the app on a profile scripts/install.sh made (its ATLAS_HOME), against the
                                 engine its service runs; starts no engine, and down keeps the profile
-  up --first-launch             the app on a profile never set up and no engine: Welcome, and On this Mac
-                                runs scripts/install.sh into the run's profile (ATLAS_INSTALL_FROM names
-                                the code's folder); down uninstalls what it set up. Only in a throwaway
-                                place: a container with systemd, or a Mac with no Atlas installed
+  up --first-launch             the app on a profile never set up and no engine: Welcome, and Run on
+                                this Mac runs scripts/install.sh into the run's profile
+                                (ATLAS_INSTALL_FROM names the code's folder); down uninstalls what it
+                                set up. Only in a throwaway place: a container with systemd, or a Mac
+                                with no Atlas installed
   doctor                      is this run worth driving? exits 1 with the failed checks
   title                         the main window's title and address
   click <role> <name> [--exact] [--right]   --right right-clicks (a chat row's menu in the rail)

@@ -236,7 +236,7 @@ module's, page's or component's name, finds its topic.
   ⌘K, toasts), work sections and Make, reaching Atlas, the page frame and page asks, and what Atlas
   keeps for itself.
 - `docs/guides/desktop/onboarding.md`: onboarding, its permissions, Let Atlas back in, and a Mac's
-  first launch (Where should Atlas work?, setting Atlas up on this Mac, which AI it uses).
+  first launch (setting Atlas up on this Mac, which AI it uses).
 - `docs/guides/desktop/documents.md`: the Documents page and brief workflows.
 - `docs/guides/desktop/calendar.md`: the Calendar, a meeting's page, meeting recording.
 - `docs/guides/desktop/connectors.md`: the Connectors page, API and hosted MCP connectors, signing

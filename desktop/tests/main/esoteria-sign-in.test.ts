@@ -1,5 +1,5 @@
 // Where an Esoteria sign-in's key goes: a first launch where Atlas can run on this computer keeps
-// it apart until the user chooses where Atlas works, and a self-hosted client.json is never
+// it apart from the connection the installer writes, and a self-hosted client.json is never
 // overwritten (main/self-hosting/esoteria-sign-in.ts).
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,7 +10,6 @@ import {
   readKeptSignIn,
   saveSignIn,
   type SignInFiles,
-  chooseCloud,
 } from "../../src/main/self-hosting/esoteria-sign-in";
 
 const ESOTERIA = "https://atlas.esoteria.ai";
@@ -70,25 +69,5 @@ describe("an Esoteria sign-in", () => {
     saveSignIn(ESOTERIA, "desktop-key", { runsHere: true, files });
 
     expect(statSync(files.kept).mode.toString(8).slice(-3)).toBe("600");
-  });
-});
-
-describe("choosing Esoteria's cloud", () => {
-  it("connects this computer with the kept sign-in", () => {
-    const files = profile();
-    saveSignIn(ESOTERIA, "desktop-key", { runsHere: true, files });
-
-    chooseCloud(files);
-
-    expect(readConnection(files.client)).toEqual({ serverUrl: ESOTERIA, token: "desktop-key" });
-  });
-
-  it("refuses with no sign-in kept, and over a self-hosted client.json", () => {
-    expect(() => chooseCloud(profile())).toThrow(/No Esoteria sign-in/);
-
-    const files = profile(SELF_HOSTED);
-    saveSignIn(ESOTERIA, "desktop-key", { runsHere: true, files });
-    expect(() => chooseCloud(files)).toThrow(/runs Atlas itself/);
-    expect(readConnection(files.client)?.selfHosted).toBe(true);
   });
 });
