@@ -25,7 +25,8 @@ profile (`config.secret`, `harness/model_apis.py`). A profile had no key of its 
   `cloud_secrets` are (`store/model_keys.py`). It leaves the store only for the model's client.
   It is masked in everything Atlas shows the model or keeps, and no answer carries it. Settings ›
   Model saves it (`model_key.save`) only after one free read with it works: `GET /v1/models` at
-  OpenAI and Anthropic, `GET /api/v1/key` at OpenRouter. A refused key is said in plain words
+  OpenAI and Anthropic, `GET /api/v1/key` at OpenRouter, `GET /models` at DeepSeek and
+  `GET /v1/models` at Kimi. A refused key is said in plain words
   and nothing is kept.
 - **Whose key a call goes out on is one table** (`model_keys.use`). A working own key is used on
   either Plan. On the own-key Plan, a missing, refused or unopenable key stops the call with
@@ -47,6 +48,13 @@ profile (`config.secret`, `harness/model_apis.py`). A profile had no key of its 
 - **How each provider is reached is a table** (`atlas/model_providers.py`), not an if chain:
   its API, address, key header, check call, suggested models and request budget.
   - OpenAI uses the existing Responses transport with the user's client and model.
+  - DeepSeek and Kimi, added 2026-12-03, use it too, at their own addresses. Each row names the
+    Model API whose differences its calls take (`api`, a name in `harness.model_apis`), so a call
+    on the user's DeepSeek or Kimi key is shaped as Atlas's own call to that API
+    (docs/adr/2026-10-24-models-run-on-any-responses-api.md): their efforts, reasoning resent as
+    text, DeepSeek's thought before calls and `user` id, Kimi's wrap-up without tools. OpenAI,
+    Anthropic and OpenRouter name OpenAI's, as before; the Messages transport says OpenAI's
+    body again.
   - Anthropic uses a new Messages API transport (`harness/messages_transport.py`). It takes the
     Responses body the existing transport writes and says it again as a Messages request:
     instructions as the cached system prompt, developer notes as the user's turn, each turn's

@@ -37,7 +37,8 @@ One history format and two transports (the Responses API's, and the Messages API
 - **A user's own model key.** Every `OpenAITransport` built with the profile's database asks
   `own_model.OwnModel` on each call whose key it goes out on (`store.model_keys.use`;
   docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md). On the user's OpenAI key
-  it is the same Responses transport with their client and model; on their Anthropic or
+  it is the same Responses transport with their client and model, and so on their DeepSeek or
+  Kimi key, with that Model API's differences (the provider row's `api`); on their Anthropic or
   OpenRouter key, `messages_transport.py`, which takes the Responses body this transport writes
   (`responses_body`) and says it again as a Messages API request: instructions as the cached
   system prompt, developer notes as the user's turn, each turn's tool results first, tools as
