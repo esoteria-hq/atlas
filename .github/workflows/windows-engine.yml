@@ -1,7 +1,8 @@
 name: windows-engine
 # The engine on native Windows: its packages install from the lockfile, `atlas serve` starts on a
-# new profile and answers /health, then the engine tests that hold on Windows pass. The list grows
-# as each part of Atlas comes to Windows. pytest runs directly, since scripts/check is bash.
+# new profile and answers /health, then the engine tests that hold on Windows pass, the Windows
+# installer's among them. The list grows as each part of Atlas comes to Windows. pytest runs
+# directly, since scripts/check is bash. The installer is also read by PowerShell's parser on Linux.
 on:
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
@@ -11,6 +12,8 @@ on:
       - "tests/**"
       - "pyproject.toml"
       - "uv.lock"
+      - "scripts/install.ps1"
+      - "scripts/windows_service.py"
       - ".github/workflows/windows-engine.yml"
 
 # A PR's newer push replaces its older run.
@@ -69,6 +72,42 @@ jobs:
           tests/test_config.py
           tests/store/test_forget_hold.py
           tests/memory
+          tests/scripts/test_install_ps1.py
+          tests/scripts/test_windows_service.py
           --deselect tests/test_config.py::test_a_same_size_rewrite_in_place_that_keeps_the_old_time_is_still_read
           --deselect tests/memory/test_memory_writer.py::test_hermes_files_move_into_the_sections_once_with_every_line_kept_and_logged
           --deselect tests/memory/test_review_regressions.py::test_restarting_conversion_keeps_already_moved_preferences_once
+
+  # scripts/install.ps1 runs in Windows PowerShell 5.1, which reads a file without a BOM in the
+  # PC's own code page and knows none of PowerShell 7's newer syntax; pwsh 7 parses it here.
+  installer:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - name: the Windows installer parses, in ASCII, with Windows PowerShell 5.1's syntax
+        run: |
+          $file = "scripts/install.ps1"
+          $tokens = $null; $errors = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
+          $problems = @($errors | ForEach-Object { "line $($_.Extent.StartLineNumber): $($_.Message)" })
+          $language = "System.Management.Automation.Language"
+          $newer = $ast.FindAll({
+              param($node)
+              $node -is "$language.TernaryExpressionAst" -or $node -is "$language.PipelineChainAst" -or
+              ($node -is "$language.BinaryExpressionAst" -and "$($node.Operator)" -eq "QuestionQuestion") -or
+              ($node -is "$language.AssignmentStatementAst" -and "$($node.Operator)" -eq "QuestionQuestionEquals") -or
+              ($node -is "$language.MemberExpressionAst" -and $node.NullConditional)
+            }, $true)
+          $problems += @($newer | ForEach-Object { "line $($_.Extent.StartLineNumber): PowerShell 7 only: $($_.Extent.Text)" })
+          $lines = [IO.File]::ReadAllLines((Resolve-Path $file))
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match '[^\x00-\x7F]') { $problems += "line $($i + 1): not ASCII" }
+          }
+          $problems
+          if ($problems.Count -gt 0) { exit 1 }
+          "$file parses for Windows PowerShell 5.1"
