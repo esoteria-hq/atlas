@@ -1,9 +1,9 @@
 """Keeps CI fast: a job or a named check over its budget fails (.github/ci-budgets.json).
 
     python3 scripts/ci_budgets.py jobs
-        ci.yml's check job: every job on our runner in this attempt (GITHUB_RUN_ID,
+        ci.yml's check job: each finished job on our machine in this attempt (GITHUB_RUN_ID,
         GITHUB_RUN_ATTEMPT, through `gh api`) against its budget for setup, running and total;
-        fails naming each finished job over, its time and its budget.
+        fails naming each job over, its time and its budget.
     python3 scripts/ci_budgets.py time "<check>" -- <command>...
         runs the command and says how long it took; on CI (CI=true) a check named in the
         budgets fails when its CPU time was over its budget, though the command passed.
@@ -73,6 +73,8 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
     lines: list[str] = []
     problems: list[str] = []
     for job in sorted(jobs, key=lambda j: j["name"]):
+        if LABEL not in job["labels"]:
+            continue
         name = budget_name(job["name"])
         if name in budgets.get("unbudgeted", {}):
             continue
@@ -95,13 +97,13 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
     return lines, problems
 
 
-def _own_jobs() -> list[Job]:
+def _run_jobs() -> list[Job]:
     path = (
         f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
         f"/attempts/{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}/jobs?per_page=100"
     )
     found = subprocess.run(["gh", "api", path], capture_output=True, text=True, check=True)
-    return [job for job in json.loads(found.stdout)["jobs"] if LABEL in job["labels"]]
+    return json.loads(found.stdout)["jobs"]
 
 
 def check_budget(name: str, budgets: dict[str, Any]) -> float | None:
@@ -135,7 +137,7 @@ def timed(name: str, command: Sequence[str], budgets: dict[str, Any]) -> int:
 def main(argv: Sequence[str]) -> int:
     budgets = load()
     if argv[:1] == ["jobs"]:
-        lines, problems = over(_own_jobs(), budgets)
+        lines, problems = over(_run_jobs(), budgets)
         print("\n".join(lines))
         for problem in problems:
             print(f"ci budgets: {problem}")

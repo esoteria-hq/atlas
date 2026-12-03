@@ -1,15 +1,13 @@
 """Keep CI fast: a job or a named check over its budget fails, naming its time and its budget."""
 
-import json
 import sys
 from pathlib import Path
-from subprocess import CompletedProcess
 from typing import Any, cast
 
 import pytest
 import yaml
-from ci_budgets import budget_name, check_budget, load, main, over, timed
-from own_runners import LABEL, OWN
+from ci_budgets import budget_name, check_budget, load, over, timed
+from own_runners import OWN
 
 REPO = Path(__file__).resolve().parents[2]
 BUDGETS = load()
@@ -23,6 +21,7 @@ def job(name: str, setup: int, running: int, after: int = 3) -> dict[str, Any]:
 
     return {
         "name": name,
+        "labels": ["atlas-ci"],
         "started_at": at(0),
         "completed_at": at(setup + running + after),
         "steps": [
@@ -43,6 +42,13 @@ def test_jobs_within_their_budgets_pass() -> None:
     assert lines == ["desktop (2/4): setup 8/25 s, running 24/45 s, total 35/70 s"]
 
 
+def test_mixed_runners_only_hold_jobs_on_our_machine_to_their_budgets() -> None:
+    selector = job("changes", 1, 20) | {"labels": ["ubuntu-24.04"]}
+    _, problems = over([selector, job("python-static", 30, 30)], BUDGETS)
+
+    assert problems == ["python-static: setup took 30 s, over its budget of 25 s"]
+
+
 def test_a_slow_job_is_named_with_its_time_and_its_budget() -> None:
     _, problems = over([job("desktop (2/4)", 8, 60)], BUDGETS)
 
@@ -50,31 +56,6 @@ def test_a_slow_job_is_named_with_its_time_and_its_budget() -> None:
         "desktop (2/4): running took 60 s, over its budget of 45 s",
         "desktop (2/4): total took 71 s, over its budget of 70 s",
     ]
-
-
-@pytest.mark.parametrize(("running", "exit_code"), [(24, 0), (60, 1)])
-def test_job_budget_gate_checks_only_jobs_on_our_runner(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    running: int,
-    exit_code: int,
-) -> None:
-    jobs = [
-        {**job("changes", 9, 20), "labels": ["ubuntu-24.04"]},
-        {**job("desktop (2/4)", 8, running), "labels": ["self-hosted", LABEL]},
-    ]
-    monkeypatch.setenv("GITHUB_REPOSITORY", "esoteria-hq/atlas")
-    monkeypatch.setenv("GITHUB_RUN_ID", "47117800006")
-
-    def fake_gh(args: list[str], **_kwargs: object) -> CompletedProcess[str]:
-        return CompletedProcess(args, 0, stdout=json.dumps({"jobs": jobs}))
-
-    monkeypatch.setattr("ci_budgets.subprocess.run", fake_gh)
-
-    assert main(["jobs"]) == exit_code
-    said = capsys.readouterr().out
-    assert "changes:" not in said
-    assert f"desktop (2/4): setup 8/25 s, running {running}/45 s" in said
 
 
 def test_a_slow_setup_is_named_too() -> None:
@@ -104,7 +85,12 @@ def test_a_job_with_no_budget_fails_so_a_new_job_gets_one() -> None:
 
 
 def test_the_check_job_and_a_job_that_checked_nothing_are_not_held() -> None:
-    skipped: dict[str, Any] = {"name": "formal", "started_at": None, "completed_at": None}
+    skipped: dict[str, Any] = {
+        "name": "formal",
+        "labels": [],
+        "started_at": None,
+        "completed_at": None,
+    }
 
     assert over([job("check", 50, 50), skipped], BUDGETS) == ([], [])
 

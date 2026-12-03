@@ -213,6 +213,63 @@ get_packages() {
   [ -x "$atlas" ] || fail 7 "the packages installed, but $atlas isn't there."
 }
 
+# The `atlas` command a terminal runs: a link in ~/.local/bin, where Claude Code and Codex put
+# theirs, to the engine's own. An `atlas` there that isn't this link is the user's and stays.
+command_link() { echo "$HOME/.local/bin/atlas"; }
+own_command_link() {
+  [ -L "$(command_link)" ] && [ "$(readlink "$(command_link)")" = "$install_dir/code/.venv/bin/atlas" ]
+}
+
+# Guarded, so a shell that reads this line and another file's puts ~/.local/bin on PATH once.
+PATH_LINE='case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac'
+PATH_SET_UP='^[[:space:]]*([^#[:space:]].*)?PATH=.*\.local/bin'
+
+link_command() {
+  link=$(command_link)
+  if ! own_command_link; then
+    if [ -e "$link" ] || [ -L "$link" ]; then
+      say_note "Left $link: it isn't Atlas's own. Atlas's command is $atlas."
+      return 0
+    fi
+    if ! { mkdir -p "$(dirname "$link")" && ln -s "$atlas" "$link"; }; then
+      say_note "Couldn't link $link; Atlas's command is $atlas."
+      return 0
+    fi
+  fi
+  put_command_on_path
+}
+
+# A new terminal's PATH comes from its login shell's startup files, never from this script's: the
+# app runs it with ~/.local/bin added. A Mac's Terminal starts zsh as a login shell, which reads
+# all four of zsh's files; a login bash reads only the first of its three that exists.
+put_command_on_path() {
+  case "${SHELL:-}" in
+    */zsh) login=.zprofile; read_too=".zshenv .zshrc .zlogin" ;;
+    */bash)
+      login=.profile
+      [ -f "$HOME/.bash_login" ] && login=.bash_login
+      [ -f "$HOME/.bash_profile" ] && login=.bash_profile
+      read_too=""
+      ;;
+    *)
+      say_note "Add ~/.local/bin to your PATH to use the atlas command."
+      return 0
+      ;;
+  esac
+  on_path=""
+  for file in $login $read_too; do
+    grep -Eq "$PATH_SET_UP" "$HOME/$file" 2>/dev/null && on_path=yes
+  done
+  if [ -z "$on_path" ]; then
+    if ! printf "\n# The atlas command, from Atlas's installer\n%s\n" "$PATH_LINE" >>"$HOME/$login"; then
+      say_note "Couldn't add ~/.local/bin to your PATH in ~/$login."
+      return 0
+    fi
+    say_note "Added ~/.local/bin to your PATH in ~/$login."
+  fi
+  case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) new_terminal=yes ;; esac
+}
+
 # client.json's field `$2`, or nothing: "self_hosted" reads as true or false.
 client_field() {
   "$python" -c 'import json, sys
@@ -519,6 +576,7 @@ next_steps() {
   if [ "$os" = linux ] && [ ! -e "/var/lib/systemd/linger/$(id -un)" ]; then
     say_next "To keep Atlas running while you're logged out, run: loginctl enable-linger $(id -un)"
   fi
+  [ -n "$new_terminal" ] && say_next "To use the atlas command, open a new terminal."
   say_next "Run this command again any time to update Atlas; your data stays."
 }
 
@@ -962,6 +1020,7 @@ install() {
   get_uv
   get_code
   get_packages
+  link_command
   write_settings
   set_up_profile
   make_vault_key
@@ -1003,6 +1062,7 @@ uninstall() {
     [ -n "$remove_data" ] && quietly docker volume rm atlas-cloud-computer-data
   fi
   say_step code "Removing Atlas's code"
+  own_command_link && rm -f "$(command_link)"
   if [ -f "$install_dir/.atlas-install" ]; then
     rm -rf "$install_dir"
   elif [ -e "$install_dir" ]; then
@@ -1075,6 +1135,7 @@ main() {
   chrome_blocked=""
   chrome_said=""
   chrome=""
+  new_terminal=""
   detect_system
   if [ "$mode" = uninstall ]; then uninstall; else install; fi
 }
