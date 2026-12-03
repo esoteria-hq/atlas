@@ -1,0 +1,32 @@
+{
+  "new": [
+    {
+      "name": "Run Atlas on your Mac",
+      "sentence": "Atlas can now run free on your own Mac: choose Run on this Mac when it first opens."
+    },
+    {
+      "name": "Your Claude or ChatGPT plan",
+      "sentence": "Run Atlas on the Claude or ChatGPT plan you already pay for, in Settings › Model."
+    },
+    {
+      "name": "Atlas's own Chrome",
+      "sentence": "On your Mac, Atlas browses in a Chrome of its own, apart from yours."
+    },
+    {
+      "name": "App and engine stay in step",
+      "sentence": "Updating the app also updates the Atlas it runs on your Mac, to the same version."
+    },
+    {
+      "name": "Times read as you say them",
+      "sentence": "Times read like 8 am everywhere, and long chat names fade instead of being cut."
+    }
+  ],
+  "fixed": [
+    "If Atlas's Chrome can't start, every page says why and gives the command that fixes it.",
+    "Sharing a file from Atlas on your Mac offers the file itself, never a link that only works there.",
+    "A first Rolodex fill cut off by a lost sign-in says it stopped, with Reconnect.",
+    "The New chat key is named Start a new chat for screen readers.",
+    "Add a key brings its form into view, with the cursor ready in Provider."
+  ],
+  "more_fixes": 39
+}

@@ -1,6 +1,6 @@
 [project]
 name = "atlas"
-version = "0.1.9"
+version = "0.1.10"
 description = "Atlas engine: the proactive sales agent that runs per profile on the server"
 requires-python = ">=3.12,<3.13"
 dependencies = [
