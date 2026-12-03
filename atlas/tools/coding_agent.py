@@ -97,10 +97,15 @@ def _launch_said(own: Own) -> str:
 
 
 _LAUNCH = (
-    "start a new coding job. Requires prompt and repo (a GitHub Repository the user picked for"
-    " Atlas, as owner/name; repositories lists them), unless new_repo is true. When the user names"
-    ' a project by name ("my billing app"), projects finds it on the user\'s Mac and the GitHub'
-    " repository it belongs to, which is the repo to launch on. The job gets the"
+    "start a new coding job. Requires prompt and one of: repo (a GitHub Repository the user picked"
+    " for Atlas, as owner/name; repositories lists them), folder (a Project folder on the user's"
+    ' Mac, where: mac only) or new_repo true. When the user names a project by name ("my billing'
+    " app\"), projects finds it on the user's Mac: launch with its path as folder and where: mac."
+    " A job in a folder works in a side copy of that project on its own Work branch, from the"
+    " project's current commit or the branch starting_ref names, never touching the user's own"
+    " checkout; at its end the branch is in the project, pushed with the user's own sign-in when"
+    " the project has a remote, its pull request opened when that is on GitHub. On the Mac, a repo"
+    " the user never picked is the Project folder its origin names. The job gets the"
     " Repository with its history, from its default branch or the branch starting_ref names; when"
     " it's done, Atlas pushes its Work branch and opens its pull request to that branch from the"
     " job's title and summary (a draft when draft is true), with no card: never open one yourself."
@@ -284,7 +289,8 @@ _AND_MORE = (
     " prompt. If a set is over the total, split it between the launch and a follow-up"
     " reply.\n\n"
     "Coding jobs run on the cloud computer, or on the user's Mac in an Atlas folder of their"
-    " own, and never edit the user's own copy of a repository. On the Mac images and files go"
+    " own, and never edit the user's own checkout: a job in a Project folder works in a side copy"
+    " of it. On the Mac images and files go"
     " into the job's repository too, the same ways named, at most 12 MB together on one call."
     " Atlas's coding agent's model calls are Atlas's own; never ask the user for a key for it."
 )
@@ -340,9 +346,15 @@ _PROPERTIES: JsonObject = {
     },
     "repo": {
         "type": "string",
-        "description": "Required for launch unless new_repo is true: a GitHub"
-        " Repository the user picked for Atlas, as owner/name (acme/site). Any other is"
-        " refused.",
+        "description": "For launch, unless folder or new_repo: a GitHub Repository the user"
+        " picked for Atlas, as owner/name (acme/site); on the Mac, also one a Project folder's"
+        " origin names. Any other is refused.",
+    },
+    "folder": {
+        "type": "string",
+        "description": "For launch on the Mac (where: mac), unless repo or new_repo: a Project"
+        " folder's path as projects gives it (~/code/billing). The job works in a side copy of"
+        " it.",
     },
     "new_repo": {
         "type": "boolean",
@@ -353,8 +365,9 @@ _PROPERTIES: JsonObject = {
     },
     "starting_ref": {
         "type": "string",
-        "description": "Optional for launch: the Repository's branch the job starts from"
-        " and its pull request goes back to; its default branch when omitted.",
+        "description": "Optional for launch: the Repository's or Project folder's branch the"
+        " job starts from and its pull request goes back to; when omitted, the Repository's"
+        " default branch, or the Project folder's current commit.",
     },
     "draft": {
         "type": "boolean",
@@ -507,6 +520,7 @@ def _card(call: Call) -> ActionCard:
         "Start",
         (
             Line("Title", "title"),
+            Line("Folder", "folder"),
             Line("Task", "prompt"),
             Line("Files", "files", shown=_files),
             Line("Images", "images", shown=_files),

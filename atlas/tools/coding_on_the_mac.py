@@ -16,6 +16,8 @@ the job's folder, which the brief names as on the cloud computer."""
 
 import hashlib
 import json
+from dataclasses import dataclass
+from typing import cast
 
 from atlas import config, model_relay_route
 from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, CodingAgentName, NoModel
@@ -23,7 +25,7 @@ from atlas.coding_job_results import ASK_THE_USER, ENDED, SHOW_IT_AND_SUM_UP, fr
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import NotPicked
 from atlas.connections.reach import NotConnected
-from atlas.devices.devices import Devices, OnTheLine
+from atlas.devices.devices import Answered, Devices, OnTheLine
 from atlas.integrations.coding_agents import model_relay_address
 from atlas.model_providers import ModelWire
 from atlas.store import coding_job_tokens, coding_jobs, mac_execution
@@ -54,6 +56,8 @@ CODING_AGENT = "CodingAgent"
 _ANSWER_S = 60
 # How long the Mac has to say how a job stands: its counts are git's read of the job's folder.
 _STATUS_S = 30
+# How long the Mac has to say which Project folders it has: a walk of the home folder.
+_PROJECTS_S = 30
 _OFFER = " Offer to run it on the cloud computer instead (launch again with where: cloud_computer)."
 _WINDOWS = (
     "Coding jobs run only on a Mac, and the user's computer with Commands on is a Windows PC, so"
@@ -75,7 +79,7 @@ _BROWSER = (
 # kept in its own folder, with the push rules the server can't enforce there.
 _BRIEF = (
     "Atlas, the user's assistant, handed you this coding job on the user's Mac. The repository is"
-    " the folder you work in, a folder of Atlas's own, on its Work branch {branch}. Work only in"
+    " the folder you work in, {what}, on its Work branch {branch}. Work only in"
     " it: the Mac refuses a write anywhere else but its temporary folders and build caches, the"
     " user's own copies of their repositories included. Find the cause before you"
     " change anything, make the change the task asks for, run the tests, and commit your work on"
@@ -91,6 +95,16 @@ _PUSHED = (
 )
 _STAYS = (
     " This repository is new and stays in its folder on the user's Mac; there is nothing to push."
+)
+# A Project folder's job: its branch ends in the user's project, which shares its git data with
+# the side copy; the Mac lets it change only its own branch there.
+_IN_THE_PROJECT = (
+    " When you're done, the branch is in the user's project, and Atlas pushes it with the user's"
+    " own sign-in when the project has a remote, opening its pull request from your summary when"
+    " that is on GitHub. You have no sign-in here, so don't push or open one yourself. Only this"
+    " Work branch is pushed, never with force, so don't amend or rebase what you committed, and"
+    " nothing is pushed when a commit changes anything under .github/. Make no other branch, tag"
+    " or stash: the project's are the user's, and the Mac refuses them."
 )
 
 
@@ -118,29 +132,35 @@ async def launch(
     attachments = await _attachments(args, context)
     if isinstance(attachments, str):
         return attachments
+    try:
+        place = await _where_it_works(args, context, computer)
+    except (NotPicked, NotConnected, NotOnTheMac) as error:
+        return tool_error(str(error))
     if context.reviewed_card_id is None and _mode(computer, context) == "ask":
         if context.prepare_review is None:
             return tool_error(ASKED_IN_A_CHAT.format(mac=computer.name) + _OFFER)
         named = {**args, "where": "mac", "device_id": computer.device_id}
+        if isinstance(place, InAFolder):
+            named = {**{k: v for k, v in named.items() if k != "repo"}, "folder": place.path}
         return await context.prepare_review(CODING_AGENT, named, context)
-    try:
-        repo = await _picked_repository(args, context)
-    except (NotPicked, NotConnected) as error:
-        return tool_error(str(error))
     job_id = "job-" + hashlib.sha256(f"{task.id}\0{context.tool_call_id}".encode()).hexdigest()[:24]
     branch = f"atlas/{job_id}"
     now = context.clock().timestamp()
     relay = await _relay(agent, job_id, task.id, context, now)
     prompt = text(args, "prompt") or ""
     title = text(args, "title") or title_of(prompt)
+    in_a_folder = place if isinstance(place, InAFolder) else None
+    repo = place if isinstance(place, str) else None
     params: JsonObject = {
         "job_id": job_id,
         "agent": agent,
         "repo": repo,
+        "folder": in_a_folder.path if in_a_folder else None,
+        "starting_ref": text(args, "starting_ref") if in_a_folder else None,
         "work_branch": branch,
         "title": title,
         "prompt": prompt,
-        "brief": _BRIEF.format(branch=branch) + (_PUSHED if repo else _STAYS),
+        "brief": _brief(branch, place),
         "draft": flag(args, "draft"),
         "relay": relay,
         "attachments": attachments,
@@ -156,13 +176,14 @@ async def launch(
         device_id=computer.device_id,
         changes=True,
     )
-    # A new project's code is in the folder's `repo`, beside the job's record and transcript.
+    # A new project's code is in the folder's `repo`, beside the job's record and transcript; a
+    # Project folder's job is kept by the project's name and its folder.
     job = Job(
         job_id,
         task.id,
         agent,
         MAC,
-        repo or f"~/Atlas/coding-jobs/{job_id}/repo",
+        repo or (in_a_folder.name if in_a_folder else f"~/Atlas/coding-jobs/{job_id}/repo"),
         title,
         branch,
         now,
@@ -171,6 +192,7 @@ async def launch(
         device_id=computer.device_id,
         model=model,
         secret_names=tuple(secrets or {}),
+        folder=in_a_folder.path if in_a_folder else None,
     )
     if isinstance(answered, str):
         return _not_started(answered, job, context)
@@ -193,19 +215,98 @@ async def launch(
     )
 
 
-async def _picked_repository(args: JsonObject, context: ToolContext) -> str | None:
-    """The Repository the job works in, as GitHub names it; None for a new project. Raises
-    `NotPicked` or `NotConnected` when Atlas can't reach the one named."""
-    repo = text(args, "repo")
+@dataclass(frozen=True)
+class InAFolder:
+    """A Project folder on the user's Mac a job works in a side copy of, by its path from the
+    home folder (`~/code/billing`)."""
+
+    path: str
+
+    @property
+    def name(self) -> str:
+        """The project's name, its folder's, as the user calls it."""
+        return self.path.rstrip("/").rsplit("/", 1)[-1]
+
+
+class NotOnTheMac(LookupError):
+    """The Repository named is neither picked nor the origin of one Project folder on the Mac."""
+
+
+async def _where_it_works(
+    args: JsonObject, context: ToolContext, computer: OnTheLine
+) -> str | InAFolder | None:
+    """Where the job works: the Project folder `folder` names; a picked Repository, cloned as
+    before (as GitHub names it); else the Project folder on the Mac whose origin is the `repo`
+    named; None for a new project. Raises `NotOnTheMac` when no one folder there is it, and
+    `NotPicked` or `NotConnected` when GitHub refused the Repository for another reason."""
+    folder, repo = text(args, "folder"), text(args, "repo")
+    if folder is not None:
+        return InAFolder(folder)
     if repo is None or flag(args, "new_repo"):
         return None
-    return (await coding_job_github.picked(using(context), repo)).full_name
+    try:
+        return (await coding_job_github.picked(using(context), repo)).full_name
+    except (NotPicked, NotConnected):
+        mine = await _project_folders_of(repo, context, computer)
+    if len(mine) == 1:
+        return InAFolder(mine[0])
+    if not mine:
+        raise NotOnTheMac(
+            f"{repo} isn't on {computer.name}: no Project folder there has it as its origin"
+            " (projects lists them), and it isn't a Repository the user picked for Atlas, so"
+            " nothing started. Tell the user plainly; Atlas doesn't clone it onto their Mac yet."
+        )
+    raise NotOnTheMac(
+        f"Several Project folders on {computer.name} have {repo} as their origin:"
+        f" {', '.join(mine)}. Ask the user which one in a question card, then launch with its path"
+        " as folder. Nothing started."
+    )
+
+
+async def _project_folders_of(repo: str, context: ToolContext, computer: OnTheLine) -> list[str]:
+    """The paths of the Project folders on the Mac whose origin is the GitHub repository `repo`;
+    none when the Mac couldn't say."""
+    answered = await asked_projects(context, computer)
+    if isinstance(answered, str):
+        return []
+    folders = cast(list[JsonObject], answered.result["folders"])
+    return [
+        str(each["path"])
+        for each in folders
+        if str(cast(JsonObject, each["origin"]).get("repo", "")).lower() == repo.lower()
+    ]
+
+
+async def asked_projects(context: ToolContext, computer: OnTheLine) -> Answered | str:
+    """The Mac's answer to `coding.projects` (`CodingProjectsResult`), a read; else why not."""
+    return await ask_mac(
+        context,
+        COMMANDS,
+        "coding.projects",
+        {},
+        within_s=_PROJECTS_S,
+        device_id=computer.device_id,
+        changes=False,
+    )
+
+
+def _brief(branch: str, place: str | InAFolder | None) -> str:
+    """What the job is told beside the user's task, by where it works."""
+    if isinstance(place, InAFolder):
+        what = (
+            f"a side copy (a git worktree) of the user's project {place.name}, in a folder of"
+            " Atlas's own; the user's own checkout of it stays as it is"
+        )
+        return _BRIEF.format(what=what, branch=branch) + _IN_THE_PROJECT
+    brief = _BRIEF.format(what="a folder of Atlas's own", branch=branch)
+    return brief + (_PUSHED if place else _STAYS)
 
 
 def _not_started(answered: str, job: Job, context: ToolContext) -> str:
-    """Why the Mac didn't take the start, offering the cloud computer. When it may have started,
-    its end is taken when the Mac tells it, or, when the user's Stop cut the ask short, its token
-    ends and its Stop is owed there; otherwise its token ends now."""
+    """Why the Mac didn't take the start, offering the cloud computer (but for a Project folder's
+    job, which only the Mac reaches). When it may have started, its end is taken when the Mac tells
+    it, or, when the user's Stop cut the ask short, its token ends and its Stop is owed there;
+    otherwise its token ends now."""
     now = job.started_at
     refused = json.loads(answered)
     if refused.get("uncertain"):
@@ -215,6 +316,8 @@ def _not_started(answered: str, job: Job, context: ToolContext) -> str:
     else:
         coding_job_tokens.revoke(context.database, job_id=job.job_id, now=now)
     offer = _OFFER if job.agent == ATLAS else _OFFER[:-1] + " or Atlas's coding agent."
+    if job.folder is not None:
+        offer = ""
     return json.dumps({**refused, "error": refused["error"] + offer}, ensure_ascii=False)
 
 

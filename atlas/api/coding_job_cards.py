@@ -88,7 +88,7 @@ def view(session_id: str, job: Job, database: sqlite3.Connection) -> CodingJobCa
         title=job.title,
         agent=AGENT_NAMES.get(job.agent, "A coding agent"),
         where=job.place,
-        project=job.repo if _REPOSITORY.match(job.repo) else NEW_PROJECT,
+        project=_project(job),
         state=cast(CodingJobState, job.state),
         branch=None if branch is None or _ATLAS_BRANCH.match(branch) else branch,
         changes=CodingJobChanges(added=counts.added, removed=counts.removed, files=counts.files)
@@ -98,6 +98,12 @@ def view(session_id: str, job: Job, database: sqlite3.Connection) -> CodingJobCa
         artifacts=[_artifact(database, job, each) for each in result.artifacts] if result else [],
         started_at=job.started_at,
     )
+
+
+def _project(job: Job) -> str:
+    """Its Repository, or its Project folder by its name (never the folder's path), else a new
+    project."""
+    return job.repo if job.folder is not None or _REPOSITORY.match(job.repo) else NEW_PROJECT
 
 
 def _pull_request(database: sqlite3.Connection, job: Job) -> CodingJobPullRequest | None:

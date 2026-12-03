@@ -4447,6 +4447,10 @@ export type CodingModel = string;
 
 export type NamedSecrets = { [key: string]: string };
 
+export type ProjectFolderPath = string;
+
+export type StartingRef = string;
+
 export type CodingWire = "responses" | "messages";
 
 /** The model relay Atlas's coding agent's model calls go to, and the job's token for it. */
@@ -4468,6 +4472,8 @@ export interface CodingStartParams {
   job_id: JobId;
   agent: MacCodingAgent;
   repo: string | null;
+  folder?: ProjectFolderPath | null;
+  starting_ref?: StartingRef | null;
   work_branch: string;
   title: string;
   prompt: string;

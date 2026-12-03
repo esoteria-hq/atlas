@@ -22,10 +22,10 @@ from atlas.store.coding_jobs import Job
 from atlas.tools.arguments import flag, text
 from atlas.tools.coding_agent_choice import agent_is, switched_off
 from atlas.tools.coding_job_views import artifact, named, shown
-from atlas.tools.coding_on_the_mac import the_mac
+from atlas.tools.coding_on_the_mac import asked_projects, the_mac
 from atlas.tools.computer_commands import COMMANDS
 from atlas.tools.connected import using
-from atlas.tools.on_the_mac import ask_mac, on_mac
+from atlas.tools.on_the_mac import on_mac
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 from atlas.tools.untrusted import FROM_OTHERS
@@ -185,15 +185,7 @@ async def projects(args: JsonObject, context: ToolContext) -> str:
     mac = the_mac(args, context, on_windows=_PROJECTS_ON_WINDOWS)
     if isinstance(mac, str):
         return tool_error(mac)
-    answered = await ask_mac(
-        context,
-        COMMANDS,
-        "coding.projects",
-        {},
-        within_s=_PROJECTS_S,
-        device_id=mac.device_id,
-        changes=False,
-    )
+    answered = await asked_projects(context, mac)
     if isinstance(answered, str):
         return answered
     found = answered.result

@@ -66,7 +66,8 @@ class CodingJobCard(BaseModel):
     # The coding agent as the user reads it: "Atlas's coding agent", "Claude Code" or "Codex".
     agent: str
     where: CodingJobPlace
-    # The Repository as owner/name, or "New project" for one not on GitHub (never its folder).
+    # The Repository as owner/name, the user's Project folder by its name, or "New project" for
+    # one not on GitHub (never a folder's path).
     project: str
     state: CodingJobState
     # The branch it works on, when it reads as words; null for Atlas's own `atlas/job-<id>`.

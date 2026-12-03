@@ -69,12 +69,19 @@ _GITHUB_TOKEN = re.compile(r"(?i)(^|_)(GH|GITHUB)(_|$)|GITHUB_PAT|GH_TOKEN")
 
 async def launch(args: JsonObject, context: ToolContext) -> str:
     prompt, repo, new_repo = text(args, "prompt"), text(args, "repo"), flag(args, "new_repo")
+    folder = text(args, "folder")
     if prompt is None:
         return tool_error("Give the coding job's `prompt`: the problem, not a guessed fix.")
-    if repo is None and not new_repo:
+    if folder is not None and (repo is not None or new_repo):
         return tool_error(
-            "Name the `repo` (a Repository the user picked, as owner/name), or pass new_repo: true"
-            " for a greenfield ask."
+            "Give one place for the job: a folder (a Project folder on the user's Mac), a repo or"
+            " new_repo, never two."
+        )
+    if repo is None and folder is None and not new_repo:
+        return tool_error(
+            "Name the `repo` (a Repository the user picked, as owner/name), the `folder` (a"
+            " Project folder on the user's Mac, as projects gives it), or pass new_repo: true for"
+            " a greenfield ask."
         )
     named = coding_attachments.named(args)
     if isinstance(named, str):
@@ -93,6 +100,11 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
         return secrets
     if where == MAC:
         return await coding_on_the_mac.launch(args, agent, context, model=model, secrets=secrets)
+    if folder is not None:
+        return tool_error(
+            f"{folder} is a Project folder on the user's Mac, so its job runs there: launch again"
+            " with where: mac. Nothing started."
+        )
     task = context.task
     if task is None:
         return tool_error("A coding job needs a task to belong to.")
