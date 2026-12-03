@@ -352,7 +352,7 @@ def _masked(text: str, secrets: tuple[str, ...]) -> bytes:
         text = text.replace(secret, "[REDACTED]")
     home = str(Path.home())
     if home != "/":
-        text = re.sub(re.escape(home) + r"(?![\w.-])", "~", text)
+        text = re.sub(re.escape(home) + r"(?![\w-]|\.[\w-])", "~", text)
     return redact(text).encode()
 
 

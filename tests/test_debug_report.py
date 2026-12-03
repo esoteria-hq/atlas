@@ -179,14 +179,17 @@ def test_the_users_home_folder_reads_as_a_tilde_in_every_text_part(
     assert at.service_logs is not None
     (at.service_logs / "engine.log").write_text(f"opened {home}/Documents/plan.pdf\n")
 
-    report = debug_report.built(
-        made=MADE, chat=None, desktop_log=f"saved {home}/Downloads/a.zip\n", places=at
-    )
+    desktop_log = f"saved {home}/Downloads/a.zip\nkept in {home}. Not in {home}-old or {home}.bak\n"
+
+    report = debug_report.built(made=MADE, chat=None, desktop_log=desktop_log, places=at)
 
     files = opened(report)
     assert files["engine.log"] == b"opened ~/Documents/plan.pdf\n"
-    assert files["desktop.log"] == b"saved ~/Downloads/a.zip\n"
+    assert files["desktop.log"] == (
+        f"saved ~/Downloads/a.zip\nkept in ~. Not in {home}-old or {home}.bak\n".encode()
+    )
     said = files["README.txt"].decode()
     assert "~/Library/Logs/Atlas/chrome.log" in said
     for name, data in files.items():
-        assert b"dana-whitfield" not in data, name
+        if name != "desktop.log":
+            assert b"dana-whitfield" not in data, name
