@@ -69,11 +69,11 @@ The user's own key to a model provider (OpenAI, Anthropic or OpenRouter) and the
 _Avoid_: BYOK, API key (alone), user key
 
 **Claude subscription**:
-The model choice of a Self-hosted Atlas whose work runs on the Claude Pro or Max plan the user already pays for, through their own Claude Code login on that computer (or a token from `claude setup-token` pasted on a server), with no model key. Chosen in Settings › Model once Atlas checks Claude Code is signed in; saving a key, or Stop using, switches back. Claude runs every run's turn and the calls beside it (titles, summaries, Auto Review); Atlas still decides every action. A look at a picture, a coding job's model and a Rerun's replay still need a model key.
+The model choice of a Self-hosted Atlas whose work runs on the Claude Pro or Max plan the user already pays for, through their own Claude Code login on that computer (or a token from `claude setup-token` pasted on a server), with no model key. Chosen in Settings › Model once Atlas checks Claude Code is signed in; saving a key, or Stop using, switches back. Claude runs every run's turn and the calls beside it (titles, summaries, Auto Review); Atlas still decides every action. A look at a picture, a coding job's model and a Rerun's replay still need a model key; a coding job asked for without one is refused before it starts, saying so.
 _Avoid_: Claude login mode, Claude Max mode, subscription key
 
 **ChatGPT subscription**:
-The model choice of a Self-hosted Atlas whose work runs on the ChatGPT plan the user already pays for, through their own Codex on that computer, signed in with `codex login`, with no model key. Chosen in Settings › Model once Atlas checks Codex is signed in with ChatGPT; choosing the Claude subscription leaves it, and saving a key, or Stop using, switches back. Codex runs every run's turn and the calls beside it (titles, summaries, Auto Review) with its own tools off; Atlas still decides every action. A look at a picture, a coding job's model and a Rerun's replay still need a model key.
+The model choice of a Self-hosted Atlas whose work runs on the ChatGPT plan the user already pays for, through their own Codex on that computer, signed in with `codex login`, with no model key. Chosen in Settings › Model once Atlas checks Codex is signed in with ChatGPT; choosing the Claude subscription leaves it, and saving a key, or Stop using, switches back. Codex runs every run's turn and the calls beside it (titles, summaries, Auto Review) with its own tools off; Atlas still decides every action. A look at a picture, a coding job's model and a Rerun's replay still need a model key; a coding job asked for without one is refused before it starts, saying so.
 _Avoid_: Codex mode, OpenAI login, ChatGPT key
 
 **Card box**:
@@ -1452,7 +1452,7 @@ What Atlas reads of the user's Claude Code or Codex on their Mac when they ask, 
 _Avoid_: connected activity, AI tool setup, Claude Code import
 
 **Model relay**:
-The engine's door through which Atlas's coding agent calls Atlas's own model, with a token made for its coding job and ended with it, so the cloud computer never holds a model key.
+The engine's door through which Atlas's coding agent calls the model the user's chats run on (their Own model key while it works, else the key Atlas runs on), with a token made for its coding job and ended with it, so neither the cloud computer nor the user's Mac holds a model key. A Mac reaches it at the same address the app reaches the engine at when the engine has no public one (a Self-hosted Atlas). On the Claude or ChatGPT subscription with no key it serves nothing, and a coding job is refused, saying it still needs a model key.
 _Avoid_: model proxy, API key, LLM gateway
 
 **Coordinator**:
