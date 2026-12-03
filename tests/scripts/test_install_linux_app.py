@@ -1,11 +1,14 @@
 """On Linux the installer gets the Atlas app as it does on a Mac: the AppImage the Linux feed names
 for this computer's chip (the one the app updates itself from), checked against the feed's
-SHA-512, put in ~/Applications with an entry in the apps menu
-(docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md). The test computer is install_harness.py's."""
+SHA-512, put in ~/Applications with an entry in the apps menu, which uninstall takes out again
+while the AppImage stays (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md). The test computer
+is install_harness.py's."""
 
 import base64
 import hashlib
 from pathlib import Path
+
+import pytest
 
 from tests.scripts.install_harness import Computer, computer
 
@@ -120,3 +123,27 @@ def test_no_app_or_one_already_there_downloads_nothing(tmp_path: Path) -> None:
     assert not any(line.startswith(f"download {FEEDS}") for line in linux.log())
     assert app.read_text() == "the user's own copy"
     assert any("Open Atlas from your apps menu" in line for line in installed.stdout.splitlines())
+
+
+@pytest.mark.parametrize("data_home", [None, "data"])
+def test_uninstall_takes_atlas_out_of_the_apps_menu_and_keeps_the_app(
+    tmp_path: Path, data_home: str | None
+) -> None:
+    linux = computer(tmp_path)
+    published(linux, tmp_path)
+    shared = linux.home / ".local" / "share"
+    if data_home is not None:
+        shared = tmp_path / data_home
+        linux.env["XDG_DATA_HOME"] = str(shared)
+    assert linux.install("--from", str(linux.source)).returncode == 0
+    entry = shared / "applications" / "ai.esoteria.atlas.desktop"
+    icon = shared / "icons/hicolor/1024x1024/apps/ai.esoteria.atlas.png"
+    assert entry.exists() and icon.exists()
+
+    removed = linux.install("--uninstall")
+
+    assert removed.returncode == 0, removed.stdout + removed.stderr
+    assert not entry.exists()
+    assert not icon.exists()
+    assert (linux.home / "Applications" / "Atlas.AppImage").exists()
+    assert "delete Atlas.AppImage to remove it" in removed.stdout
