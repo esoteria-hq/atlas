@@ -6,7 +6,9 @@ differences; Anthropic and OpenRouter through the Messages API, which OpenRouter
 every model it routes to; Gemini through its own generateContent."""
 
 from dataclasses import dataclass
+from ipaddress import ip_address
 from typing import Literal
+from urllib.parse import urlsplit
 
 type ProviderName = Literal["openai", "anthropic", "openrouter", "deepseek", "kimi", "gemini"]
 # The API a provider's calls go through: the Responses API's transport, the Messages API's, or
@@ -144,3 +146,65 @@ PROVIDERS: dict[ProviderName, Provider] = {
 def provider(name: str) -> Provider | None:
     """The provider `name` names; None for one Atlas doesn't take a key to."""
     return next((each for each in PROVIDERS.values() if each.name == name), None)
+
+
+class AddressRefused(ValueError):
+    """The server's address can't be used as typed; the message says why, in the user's words."""
+
+
+@dataclass(frozen=True)
+class ServerAddress:
+    """A model server's address as Atlas keeps it, and whether what goes to it crosses the
+    network unencrypted: plain http to a computer other than this one."""
+
+    url: str
+    exposed: bool
+
+
+def server_address(typed: str) -> ServerAddress:
+    """The address of the user's own model server as typed: http assumed when no scheme is, kept
+    without a trailing slash. Raises AddressRefused, in the user's words, for another scheme, no
+    host, a sign-in or a query in it (a token there would be kept and logged with the address),
+    a space or a port out of range."""
+    typed = typed.strip()
+    if any(c.isspace() for c in typed):
+        raise AddressRefused("Type the address on one line with no spaces.")
+    if typed and "://" not in typed:
+        typed = f"http://{typed}"
+    try:
+        parts = urlsplit(typed)
+        port = parts.port
+    except ValueError:
+        raise AddressRefused(
+            "That address's port isn't a number Atlas can reach. Use the one your server prints,"
+            " such as 11434 for Ollama."
+        ) from None
+    if not typed or not parts.hostname:
+        raise AddressRefused(
+            "Type the address of your model server, such as http://localhost:11434 for Ollama."
+        )
+    if parts.scheme not in ("http", "https"):
+        raise AddressRefused("Use an address starting with http:// or https://.")
+    if parts.username is not None or parts.password is not None:
+        raise AddressRefused(
+            "Leave the sign-in out of the address. If your server asks for a key, put it in the"
+            " key box."
+        )
+    if parts.query or parts.fragment or typed.endswith(("?", "#")):
+        raise AddressRefused(
+            "Leave anything after ? or # out of the address. If your server asks for a key, put"
+            " it in the key box."
+        )
+    host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+    url = f"{parts.scheme}://{host}{f':{port}' if port is not None else ''}{parts.path}"
+    return ServerAddress(url.rstrip("/"), parts.scheme == "http" and not _this_computer(host))
+
+
+def _this_computer(host: str) -> bool:
+    name = host.strip("[]").lower()
+    if name == "localhost" or name.endswith(".localhost"):
+        return True
+    try:
+        return ip_address(name).is_loopback
+    except ValueError:
+        return False
