@@ -15,12 +15,14 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 from collections.abc import Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DURATIONS = ROOT / "tests" / "durations.json"
+SHARD_DIRECTORY = "ATLAS_TEST_SHARD_DIR"
 # pytest's "no tests ran": a part of files that hold only skipped or no tests.
 NO_TESTS = 5
 
@@ -80,26 +82,29 @@ def run(parts: Sequence[Sequence[str]], options: Sequence[str], command: Sequenc
                 sys.stdout.write(f"[{number}] {line}")
                 sys.stdout.flush()
 
-    started = [
-        subprocess.Popen(
-            [*command, *files, *options],
-            cwd=ROOT,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            bufsize=1,
-        )
-        for files in parts
-    ]
-    readers = [
-        threading.Thread(target=stream, args=(number, process))
-        for number, process in enumerate(started, 1)
-    ]
-    for reader in readers:
-        reader.start()
-    codes = [process.wait() for process in started]
-    for reader in readers:
-        reader.join()
+    with tempfile.TemporaryDirectory(prefix="atlas-test-shard-") as shared:
+        env = os.environ | {SHARD_DIRECTORY: shared}
+        started = [
+            subprocess.Popen(
+                [*command, *files, *options],
+                cwd=ROOT,
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+            )
+            for files in parts
+        ]
+        readers = [
+            threading.Thread(target=stream, args=(number, process))
+            for number, process in enumerate(started, 1)
+        ]
+        for reader in readers:
+            reader.start()
+        codes = [process.wait() for process in started]
+        for reader in readers:
+            reader.join()
     for number, (files, code) in enumerate(zip(parts, codes, strict=True), 1):
         ended = "passed" if code in (0, NO_TESTS) else f"failed ({code})"
         print(f"== part {number}: {len(files)} files, {ended}")

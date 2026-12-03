@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 import yaml
+from shard_parts import SHARD_DIRECTORY
 
 from atlas import credential_values, paths
 from atlas.api import (
@@ -48,12 +49,11 @@ from tests.fakes.side_calls import (
 
 @pytest.fixture(scope="session")
 def migrated_database(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A database with every migration applied, built once per run: the first test process to need
-    it builds it in the run's own temporary folder, every xdist worker's beside it, named by what
-    the migrations are, and the rest take that one (each worker migrated its own, a second and a
-    half of CPU apiece, while every worker was starting at once)."""
+    """The migrated database every test in this shard copies into its own profile."""
     run = tmp_path_factory.getbasetemp()
-    if "PYTEST_XDIST_WORKER" in os.environ:
+    if shared := os.environ.get(SHARD_DIRECTORY):
+        run = Path(shared)
+    elif "PYTEST_XDIST_WORKER" in os.environ:
         run = run.parent
     built = run / f"migrated-{_migrations_key()}.db"
     with (run / "migrated.lock").open("w") as lock:
