@@ -331,7 +331,7 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
 
     assert call["uses"] == "./.github/workflows/cloud-computer.yml"
     assert "needs" not in call
-    assert "workflow_call" in triggers(workflow)
+    assert set(triggers(workflow)) == {"pull_request", "workflow_call"}
     assert jobs_of(workflow)["service"]["strategy"]["matrix"] == {"shard": [1, 2, 3]}
     assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("/in-docker.sh")
 
