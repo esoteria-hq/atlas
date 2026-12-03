@@ -35,6 +35,12 @@ def chrome_launch_agent(mac: Computer) -> Path:
     return mac.home / "Library" / "LaunchAgents" / f"{CHROME_LABEL}.plist"
 
 
+def mac_chrome_service(mac: Computer) -> list[str]:
+    """The service's command the launch agent runs, after the log writer's words before it."""
+    program = plistlib.loads(chrome_launch_agent(mac).read_bytes())["ProgramArguments"]
+    return program[program.index(str(mac.home / "Library" / "Logs" / "Atlas" / "chrome.log")) + 1 :]
+
+
 def path_with_no_chrome(computer: Computer, tmp_path: Path) -> str:
     """The stand-ins' PATH with no Chrome or Chromium on it, the host's included."""
     (Path(computer.env["FAKES"]) / "google-chrome").unlink()
@@ -75,7 +81,7 @@ def test_the_mac_launch_agent_for_atlas_chrome_runs_it_at_login_before_the_engin
     assert installed.returncode == 0, installed.stdout + installed.stderr
     agent = plistlib.loads(chrome_launch_agent(mac).read_bytes())
     assert agent["Label"] == CHROME_LABEL
-    assert agent["ProgramArguments"] == chrome_service_arguments(mac)
+    assert mac_chrome_service(mac) == chrome_service_arguments(mac)
     assert agent["RunAtLoad"] is True and agent["KeepAlive"] is True
     assert agent["StandardErrorPath"] == str(mac.home / "Library" / "Logs" / "Atlas" / "chrome.log")
     bootstraps = [line for line in mac.log() if line.startswith("launchctl bootstrap")]
@@ -248,7 +254,7 @@ def test_an_installed_chrome_is_named_to_the_service_without_a_download(
         service = shlex.split(unit_lines(machine, "atlas-chrome.service")["ExecStart"][0])
         assert "DISPLAY" not in chrome_unit(machine).read_text()
     else:
-        service = plistlib.loads(chrome_launch_agent(machine).read_bytes())["ProgramArguments"]
+        service = mac_chrome_service(machine)
     assert service == chrome_service_arguments(machine)
 
 

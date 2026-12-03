@@ -320,13 +320,81 @@ mac_plist() {
 mac_logs() { echo "$HOME/Library/Logs/Atlas"; }
 linux_unit() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$LINUX_UNIT"; }
 
+# launchd and atlas-service never rotate a log, so each service runs through this: it becomes the
+# service, keeping its process id and signals, and a reader it leaves behind writes what the
+# service and its children say to log $1, moving it aside at 5 MB and keeping three old ones.
+write_log_writer() {
+  cat >"$install_dir/log-writer" <<'EOF'
+"""Runs a command with its output in a log that stays within 20 MB, for scripts/install.sh.
+
+  python -I log-writer <log> <command> [<argument>...]
+
+It becomes the command, which keeps this process id, so launchd's and atlas-service's signals
+reach it. A reader forked first ignores those signals and writes until the command and every
+child holding its output have gone, so their last lines are kept."""
+
+import os
+import signal
+import sys
+
+LIMIT = 5 * 1024 * 1024
+KEPT = 3
+
+
+def rotate(log):
+    for number in range(KEPT, 0, -1):
+        try:
+            os.replace(f"{log}.{number - 1}" if number > 1 else log, f"{log}.{number}")
+        except FileNotFoundError:
+            pass
+
+
+def keep(reader, log):
+    for stop in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(stop, signal.SIG_IGN)
+    out = None
+    while chunk := os.read(reader, 65536):
+        try:
+            if out is not None and os.fstat(out).st_size + len(chunk) > LIMIT:
+                os.close(out)
+                out = None
+                rotate(log)
+            if out is None:
+                out = os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            os.write(out, chunk)
+        except OSError:
+            pass  # A full disk loses these lines; the command still has somewhere to write.
+
+
+log, command = sys.argv[1], sys.argv[2:]
+reader, writer = os.pipe()
+if os.fork() == 0:
+    os.close(writer)
+    keep(reader, log)
+    os._exit(0)
+os.close(reader)
+os.dup2(writer, 1)
+os.dup2(writer, 2)
+os.close(writer)
+os.execvp(command[0], command)
+EOF
+}
+
+# The words that run a service through the log writer into log $1, one to a line.
+logged_to() { printf '%s\n' "$python" -I "$install_dir/log-writer" "$1"; }
+
+# Words one to a line, as a plist's strings.
+plist_strings() { while IFS= read -r word; do printf '    <string>%s</string>\n' "$(xml "$word")"; done; }
+
 write_mac_service() {
   plist=$(mac_plist)
   logs=$(mac_logs)
   mkdir -p "$(dirname "$plist")" "$logs"
+  write_log_writer
   # launchd has no EnvironmentFile, and `launchctl print` shows a job's environment, so the plist
   # holds no key: a shell reads the profile's keys.env and then becomes the engine (exec), so
-  # launchd still holds the engine's own process.
+  # launchd still holds the engine's own process. The log writer becomes it too; launchd's own
+  # output path is the same log, for a shell or writer that can't start to say why there.
   cat >"$plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -339,6 +407,7 @@ write_mac_service() {
     <string>-c</string>
     <string>set -a &amp;&amp; . "\$0" &amp;&amp; set +a &amp;&amp; exec "\$@"</string>
     <string>$(xml "$atlas_home/keys.env")</string>
+$(logged_to "$logs/engine.log" | plist_strings)
     <string>$(xml "$atlas")</string>
     <string>serve</string>
     <string>--host</string>
@@ -445,15 +514,17 @@ EOF
 # The command that starts and stops the services above: the installer's, a desktop login's
 # (autostart_entry) and the user's after a restart, which the next steps name.
 write_atlas_service() {
+  write_log_writer
   {
     cat <<EOF
 #!/bin/sh
 # Starts or stops Atlas on this computer, which has no systemd user session to keep it running,
 # written by scripts/install.sh: Atlas's Chrome and the engine, each in a session of its own, its
-# process id in run/ and what it says in logs/.
+# process id in run/ and what it says in logs/, through log-writer, which keeps each log small.
 #   atlas-service start [engine|chrome]   starts each that isn't running
 #   atlas-service stop [engine|chrome]    stops each that is
 here=$(sh_quote "$install_dir")
+python=$(sh_quote "$python")
 EOF
     cat <<'EOF'
 cd / || exit 1
@@ -472,8 +543,8 @@ start() {
   [ -x "$here/services/$1" ] || return 0
   running "$1" >/dev/null && return 0
   mkdir -p "$here/run" "$here/logs"
-  [ ! -f "$here/logs/$1.log" ] || mv -f "$here/logs/$1.log" "$here/logs/$1.log.1"
-  setsid "$here/services/$1" </dev/null >"$here/logs/$1.log" 2>&1 &
+  setsid "$python" -I "$here/log-writer" "$here/logs/$1.log" "$here/services/$1" \
+    </dev/null >>"$here/logs/$1.log" 2>&1 &
   echo "$!" >"$here/run/$1.pid"
 }
 
@@ -530,7 +601,8 @@ write_autostart() {
 # run that hands Atlas to systemd and for --uninstall.
 leave_processes() {
   [ -x "$install_dir/atlas-service" ] && quietly "$install_dir/atlas-service" stop
-  rm -rf "$install_dir/atlas-service" "$install_dir/services" "$install_dir/run" "$(autostart_entry)"
+  rm -rf "$install_dir/atlas-service" "$install_dir/services" "$install_dir/run" \
+    "$install_dir/log-writer" "$(autostart_entry)"
 }
 
 # Removes the units an earlier run gave systemd, which this login can't reach, so a systemd that
@@ -965,6 +1037,7 @@ chrome_command() {
 write_chrome_mac_service() {
   logs=$(mac_logs)
   mkdir -p "$(dirname "$(chrome_plist)")" "$logs"
+  write_log_writer
   {
     cat <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -975,7 +1048,7 @@ write_chrome_mac_service() {
   <key>ProgramArguments</key>
   <array>
 EOF
-    chrome_command | while IFS= read -r word; do printf '    <string>%s</string>\n' "$(xml "$word")"; done
+    { logged_to "$logs/chrome.log" && chrome_command; } | plist_strings
     cat <<EOF
   </array>
   <key>EnvironmentVariables</key>
