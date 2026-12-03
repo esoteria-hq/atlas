@@ -180,6 +180,28 @@ def test_the_floor_refuses_a_deleting_command_before_any_card_in_every_mode(
     assert nothing_asked
 
 
+def test_an_in_place_substitution_reaches_the_mac_and_code_perl_would_run_is_refused(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
+        start_run(
+            fake_openai, rpc, "RunMacCommand", {"command": "perl -pe 's/(?{unlink \"f\"})//' a"}
+        )
+        rpc.events_until_complete()
+        refused = tool_output(fake_openai)
+        nothing_asked = mac.asks_nothing_for(0.3)
+
+        edit = "cd ~/code/demo-billing && perl -pi -e 's/\\bbiling\\b/billing/g' README.md"
+        start_run(fake_openai, rpc, "RunMacCommand", {"command": edit})
+        ask = mac.next_ask()
+        mac.answer(ask, ran(""))
+        rpc.events_until_complete()
+
+    assert "error" in refused and nothing_asked
+    assert ask["params"]["command"] == edit
+
+
 def test_a_background_job_is_checked_until_its_pattern_shows_then_stopped(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
