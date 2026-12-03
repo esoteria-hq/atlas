@@ -119,6 +119,23 @@ def test_every_program_the_engine_starts_names_its_environment() -> None:
     )
 
 
+def test_only_a_process_family_leads_or_kills_a_process_group() -> None:
+    grouping = {"start_new_session", "process_group", "preexec_fn"}
+    found = [
+        f"{path.relative_to(ATLAS.parent)}:{getattr(node, 'lineno', 0)}"
+        for path in sorted(ATLAS.rglob("*.py"))
+        if path != ATLAS / "process_families.py"
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if (isinstance(node, ast.keyword) and node.arg in grouping)
+        or (isinstance(node, ast.Attribute) and node.attr in {"killpg", "setsid", "setpgid"})
+    ]
+
+    assert found == [], (
+        "A process group exists only on Mac and Linux: start a program that starts others with "
+        f"atlas.process_families, a Job Object on Windows. {found}"
+    )
+
+
 @pytest.mark.parametrize(
     "source",
     [
