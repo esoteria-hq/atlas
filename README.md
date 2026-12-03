@@ -27,7 +27,59 @@ without systemd, the installer starts Atlas itself. After a restart, start it
 again with `~/.local/share/atlas/atlas-service start`. In Docker, Atlas's browser
 needs the container started with `--cap-add=SYS_ADMIN`. On arm64 Linux, Atlas's
 browser uses your own Google Chrome or Chromium, not a snap; the installer says
-how to get one.
+how to get one. To run Atlas in Docker, use its image instead (below).
+
+## Run in Docker
+
+Atlas's image runs anywhere Docker does, on x64 or arm64: a home server, a NAS,
+a cloud server or your own computer. The engine and Atlas's browser run in one
+container, and everything of yours stays in a Docker volume, never in the image.
+
+```sh
+docker run -d --name atlas --restart unless-stopped --cap-add=SYS_ADMIN --stop-timeout 120 \
+  -p 127.0.0.1:8700:8700 -v atlas-data:/data ghcr.io/esoteria-hq/atlas
+```
+
+`--cap-add=SYS_ADMIN` lets Chrome's sandbox start in the container; Atlas never
+browses without it. Nothing in the container runs as root, so no Atlas process
+holds that capability. Without it Atlas still runs but can't browse, and the
+app says how to start the container again.
+
+Then connect the Atlas app. On the computer running Docker:
+
+```sh
+docker exec atlas atlas-connect
+```
+
+It prints one line. Paste it in a terminal on the computer where you use the
+Atlas app, then open Atlas. The line writes `~/.atlas/client.json` there with
+the engine's address and token, in place of any Atlas the app used before.
+
+- **The app on the same computer:** run it as above. The engine is reachable
+  from this computer only.
+- **The app on another computer:** publish the port on an address that
+  computer can reach, such as `-p 192.168.1.20:8700:8700`, and run
+  `docker exec atlas atlas-connect --address http://192.168.1.20:8700`. Over
+  plain http the token and everything Atlas shows cross the network
+  unencrypted, so use it only on your own private network or a VPN such as
+  Tailscale. Across the internet, put HTTPS in front of the engine with a
+  reverse proxy and give that `https://` address.
+
+To update, pull the new image and start a new container on the same volume;
+your data, Vault key and token stay:
+
+```sh
+docker pull ghcr.io/esoteria-hq/atlas
+docker rm -f atlas
+# then the docker run command above
+```
+
+The volume `atlas-data` holds your profile (`/data/atlas`) with its `keys.env`,
+the key to your Vault: back it up securely. To keep it in a folder of your own
+instead, give the folder to the container's user, uid 1000
+(`sudo chown -R 1000:1000 <folder>`), and mount it with `-v <folder>:/data`.
+Choose your AI in **Settings → Model**: your own AI key works as it is. Take
+over can't show Atlas's browser from a container, which has no screen.
 
 ## Run from this checkout
 
