@@ -1,10 +1,10 @@
 """Drive an app in the background with the Windows helper's app-* commands, as ../contract.md says.
 
 The app is windows-app-fixture/, built here with the .NET SDK: a window behind every other that
-never activates. Notepad is launched by `app-resolve` twice, by the name the Start menu shows and
-by its executable, and closed each time. Without the .NET SDK the checks say so and skip the
-fixture. Posted keys and clicks land after the helper answers, so their effects are read back until
-they show, for up to two seconds.
+never activates; `window-text` reads it too (`windows_window_text.py`). Notepad is launched by
+`app-resolve` twice, by the name the Start menu shows and by its executable, and closed each time.
+Without the .NET SDK the checks say so and skip the fixture. Posted keys and clicks land after the
+helper answers, so their effects are read back until they show, for up to two seconds.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any, cast
 
+import windows_window_text
 from mac_app_driving import CANVAS, REPLY_SECONDS, Report, find, is_app, jpeg_size, middle
 
 HERE = Path(__file__).resolve().parent
@@ -130,6 +131,7 @@ def checks(binary: str) -> int:
                 drive(session, report, pid)
                 session.watch = None
                 session.foreground = None
+            windows_window_text.web_browsers(session, report, fixture)
         launch_notepad(session, report)
     finally:
         session.close()
@@ -200,8 +202,9 @@ class fixture:
             check=True,
             capture_output=True,
         )
+        self.exe = os.path.join(self.folder.name, "AtlasAppFixture.exe")
         self.process = subprocess.Popen(
-            [os.path.join(self.folder.name, "AtlasAppFixture.exe")],
+            [self.exe],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )
@@ -308,6 +311,7 @@ def drive(session: Session, report: Report, pid: int) -> None:
     report.check(
         "app-state never reads a password field", "fixture-password" not in json.dumps(state)
     )
+    windows_window_text.window_text(session, report, pid, state)
     target = {"pid": pid, "window": window["id"]}
     typing(session, report, pid, target, {"snapshot": state["snapshot"]}, field, secret)
     text_selection(session, report, pid, target)
@@ -316,6 +320,7 @@ def drive(session: Session, report: Report, pid: int) -> None:
     horizontal_scroll(session, report, pid, target)
     picture(session, report, target)
     refusals(session, report, pid, target, state)
+    windows_window_text.window_text_cap(session, report, pid, target)
     after = session.ask({"cmd": "frontmost"})
     report.check(
         "the app stayed in the background throughout",

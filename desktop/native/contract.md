@@ -27,8 +27,8 @@ inside one.
 | `secure-input` | **done** | **done** | —                                                                                                                                                           | `enabled`: a password field owns the keyboard; on Mac, `screen_recording`: the current preflight permission observation            | —                                                                                                                                                 |
 | `permissions`  | **done** | **done** | `request`?: `"accessibility"` \| `"input_monitoring"` \| `"screen_recording"` \| `"meeting_audio"` shows that prompt first; `automation`?: bundle ids (Mac) | `accessibility`, `input_monitoring`, `screen_recording`: booleans; on a Mac also `meeting_audio`, `contacts`, `automation` (below) | `bad_request`                                                                                                                                     |
 | `capture`      | **done** | **done** | `blocked`?: where no picture is taken (below); `expected_app`?: Mac press-time app                                                                          | What's in front (below)                                                                                                            | `bad_request`, `no_frontmost_app`, `target_changed` (Mac)                                                                                         |
-| `window-text`  | **done** | —        | `blocked`?: as `capture`'s; `pid`?: read this app instead of the front one                                                                                  | The window's text (below)                                                                                                          | `bad_request`, `no_frontmost_app`, `app_not_running`, the refusals below                                                                          |
-| `watch-focus`  | **done** | —        | `on`: boolean                                                                                                                                               | — (then focus events stream, below)                                                                                                | `bad_request`, `accessibility_denied`                                                                                                             |
+| `window-text`  | **done** | **done** | `blocked`?: as `capture`'s; `pid`?: read this app instead of the front one                                                                                  | The window's text (below)                                                                                                          | `bad_request`, `no_frontmost_app`, `app_not_running`, the refusals below                                                                          |
+| `watch-focus`  | **done** | **done** | `on`: boolean                                                                                                                                               | — (then focus events stream, below)                                                                                                | `bad_request`, `accessibility_denied`                                                                                                             |
 | `activate`     | **done** | —        | `pid`: a running app                                                                                                                                        | `activated`: whether macOS took the request to make that app the active one                                                        | `bad_request`, `app_not_running`                                                                                                                  |
 
 ### The Mac's Contacts
@@ -295,10 +295,10 @@ The supported browsers are Chrome, Chrome Canary, Chromium, Brave, Edge, Arc, Di
 Technology Preview, matched by bundle id. Dia's id was read from an installed copy; Comet's is its
 published id, not checked against an installed copy.
 
-### `window-text`: the window's text (Mac)
+### `window-text`: the window's text
 
-What a Glance keeps: the text of the front app's window through Accessibility, never a picture.
-Mac first: Windows answers `window-text` and `watch-focus` with `unknown_command` until it is built.
+What a Glance keeps: the text of the front app's window through Accessibility (UI Automation on
+Windows), never a picture.
 `pid` reads that app's window instead (the app a `focus.app` event named, or one in the
 background, as the conformance fixture is); `app_not_running` when no app has it. The window is
 the one `capture` pictures: the focused standard window, else the first, never a minimized one.
@@ -320,7 +320,8 @@ and carries nothing read from the window; they are checked in this order:
 | ---------------------- | -------------------------------------------------------------------------------------------------- |
 | `secure_input`         | A password field owns the keyboard (checked again after the read, which is then dropped).          |
 | `blocked_app`          | The app is in `blocked.apps`, matched as `capture` matches it.                                     |
-| `accessibility_denied` | Accessibility isn't granted.                                                                       |
+| `accessibility_denied` | Accessibility isn't granted (Mac).                                                                 |
+| `elevated_window`      | The app runs as administrator, and Windows keeps its window from Atlas (Windows).                  |
 | `no_window`            | The app shows no window to read on this Space (none open, or all minimized).                       |
 | `blocked_host`         | A page's host in a web browser is in `blocked.hosts`, matched as `capture` matches it.             |
 | `unknown_page`         | A web browser's page can't be placed: an address unread, or whether the window is private unknown. |
@@ -328,7 +329,9 @@ and carries nothing read from the window; they are checked in this order:
 
 A **web browser** is any app Launch Services lists among the apps that open an https address
 (`NSWorkspace.urlsForApplications(toOpen:)`, asked once per app bundle): a general rule, so
-Firefox, Zen, Orion or a browser no list names is one too. An Electron app (Slack, Notion,
+Firefox, Zen, Orion or a browser no list names is one too. On Windows it is any app registered to
+open https addresses (`RegisteredApplications` or `StartMenuInternet`, for the user and the
+machine), or one by a browser's image name (a portable copy). An Electron app (Slack, Notion,
 Cursor) claims only its own scheme and reads as any app; the few others that claim https too
 (iTerm, ChatGPT) are treated as browsers, leaning to refusing. A browser's window is read only
 once its page is placed: its own controls are looked through, breadth-first outside every web area
@@ -345,6 +348,18 @@ own (outside every web area, so never the page) whose title, description or valu
 brackets. It leans to refusing: a bookmark named "Private" refuses a normal window too. None of
 this was seen in a real private window yet (Conformance); a browser that marks its private
 windows some other way is read as a normal window (any other browser is never read).
+
+On Windows a page is a UI Automation document (Chromium's `RootWebArea`; in a browser, every
+document), its address the document's value. The supported browsers are those whose private
+windows were seen saying so (Windows 11, 2026-12-03): Edge (avatar button "InPrivate
+browsing", title "… - [InPrivate] - Microsoft Edge"), Chrome (avatar button "Incognito", its
+frame's name "… - Google Chrome (Incognito)"; Chrome's window title does not say, and an
+Incognito window opened from a normal one shares its process and command line) and Firefox
+("Private browsing info" button, title "… - Mozilla Firefox Private Browsing"). A control's
+name equal to one of the Mac's labels, "InPrivate browsing" or "Private browsing info", or
+ending in "(Incognito)", "(InPrivate)" or "(Private)", says private; so does a title holding
+"[InPrivate]" or ending as the Mac's do or in "Private Browsing". Brave, Vivaldi, Opera and the
+rest are `unknown_page` until their private windows are seen.
 
 ## Key events (after `keys`)
 
@@ -366,7 +381,7 @@ Configured keyboard/mouse trigger downs and their matching ups are consumed. Mod
 flags pass through; unrelated input still reaches the foreground app. Shortcut mouse presses
 do not also emit `click`.
 
-## Focus events (after `watch-focus`, Mac)
+## Focus events (after `watch-focus`)
 
 They come only between `watch-focus` with `on: true` and `on: false`, so `keys` alone streams
 none; a second `on` changes nothing. Like key events, they are lines with `event` and no `ok`.
@@ -561,6 +576,20 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   in the background; an app that checks the live cursor, needs mouse capture or reads the keyboard
   state may ignore them: screenshot to see whether one took. A double click is sent as Windows
   sends one (down, up, double-click, up). A wheel is 120 per step (3 lines by default).
+- `window-text`: the app's frontmost standard window (as app-\* finds it) walked through UI
+  Automation's control view with a cache request, as `app-state` is. A line is a text's or a
+  link's name, or an edit box's, combo box's or (outside a web page) document's value; a document
+  with no value gives its visible text through its text pattern. A value is read only once the
+  element is known not to be a password field. `secure_input` is `secure-input`'s answer before
+  and after the read. Chromium builds a page's tree only once a client asks, about 310 ms after the
+  first ask (measured on Chrome, Wikipedia; asking Chromium's render window through MSAA changed
+  nothing), so a browser's first read waits up to 0.5 s for a page to appear. Its working set
+  grew about 38 MB once it had (measured on that page). An Electron app's first read may come
+  back without its page's text for the same reason.
+- `watch-focus`: WinEvent hooks out of context on a thread with its own message loop:
+  `EVENT_SYSTEM_FOREGROUND` for `focus.app` and `focus.window` (a Store app unwrapped from
+  ApplicationFrameHost), and `EVENT_OBJECT_NAMECHANGE` on the foreground window itself for
+  `focus.title`, hooked only in the process that owns that window and moved with it.
 
 ## Error codes (all commands)
 
@@ -615,8 +644,7 @@ refusal; only whether it read shows, never its text. These need a person: a Chro
 app's page text (measured once in Dia, above), a `blocked_host` refusal (a browser in front),
 `unknown_page` in Firefox and on a new-tab page, a private or incognito window in each browser, and
 the focus events themselves (switching apps, windows and tabs; `focus.app` and `focus.title` were
-seen once while a person used Dia and Cursor). Windows answers both commands `unknown_command`,
-which `run.py` checks there.
+seen once while a person used Dia and Cursor).
 
 On Windows, `conformance/windows_app_driving.py` (run by `run.py`) does the same with
 `windows-app-fixture/`, a WinForms app it builds with `dotnet build`, whose window opens without
@@ -626,6 +654,11 @@ are read back for up to 2 s. It also checks `modifiers_unsupported`, and launche
 through `app-resolve`, by the name the Start menu shows (checking that `app-resolve` and `app-list`
 name it so) and by its executable. Without the .NET SDK on PATH it skips the fixture, saying so.
 `elevated_window` needs an administrator's window, so a person checks it.
+`conformance/windows_window_text.py` checks `window-text` there as on the Mac: the fixture read
+by `pid`, its password never read, refused as a `blocked` app, cut at the cap; registered for
+this user as a program that opens https addresses, the fixture is refused `unknown_page`; each
+running browser answers with its page's address or a refusal. A private window in each
+browser, a real page's text and the focus events need a person.
 
 Reference in old Atlas: the Mac fn tap is `apps/desktop/src/main/fn-tap.ts`
 and `packages/capture/native/`; the Windows helper is `packages/capture/native-win/` and its key
