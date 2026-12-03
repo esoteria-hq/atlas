@@ -52,15 +52,21 @@ def main() -> None:
     for phase in sorted({p for found in runs.values() for p in found}):
         seen = [found[phase] for found in runs.values() if phase in found]
         across[phase] = {"runs": len(seen)}
-        for metric in ("p50", "p99", "max", "seconds", "over_100ms", "errors"):
-            values = [float(s[metric]) for s in seen]
+        for metric in ("p50", "p99", "max", "seconds", "over_100ms", "errors", "zip_bytes",
+                       "peak_rss_mb"):
+            values = [float(s[metric]) for s in seen if metric in s]
+            if not values:
+                continue
             across[phase][metric] = {"median": statistics.median(values),
                                      "min": min(values), "max": max(values)}
     (results / f"{label}summary.json").write_text(json.dumps({"runs": runs, "across": across},
                                                             indent=2))
     for phase, numbers in across.items():
         line = f"{phase:<14} n={numbers['runs']}"
-        for metric in ("p50", "p99", "max", "seconds", "over_100ms", "errors"):
+        for metric in ("p50", "p99", "max", "seconds", "over_100ms", "errors", "zip_bytes",
+                       "peak_rss_mb"):
+            if metric not in numbers:
+                continue
             m = numbers[metric]
             line += f"  {metric} {m['median']:.1f} [{m['min']:.1f}-{m['max']:.1f}]"
         print(line)

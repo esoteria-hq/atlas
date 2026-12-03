@@ -20,6 +20,7 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -27,7 +28,8 @@ from pathlib import Path
 import httpx
 
 HERE = Path(__file__).parent
-REPO = HERE.parent.parent
+# BENCH_REPO=<checkout>: the engine runs from another checkout, so two code states can alternate.
+REPO = Path(os.environ.get("BENCH_REPO", HERE.parent.parent))
 TOKEN = "dev"
 IDLE = 10.0
 QUIET = 5.0
@@ -51,6 +53,44 @@ def wait_until(check, seconds: float, what: str) -> None:
     raise SystemExit(f"timed out waiting for {what}")
 
 
+def resident_kb(group: int) -> int:
+    """The largest resident set among the processes of the engine's process group (`uv run` and
+    the `atlas serve` Python under it), in KiB."""
+    largest = 0
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            fields = stat.read_text().rsplit(")", 1)[1].split()
+            if int(fields[2]) != group:
+                continue
+            for line in (stat.parent / "status").read_text().splitlines():
+                if line.startswith("VmRSS:"):
+                    largest = max(largest, int(line.split()[1]))
+        except (OSError, IndexError, ValueError):
+            continue
+    return largest
+
+
+class Resident(threading.Thread):
+    """Samples the engine's resident set every 50 ms into rss.csv."""
+
+    def __init__(self, group: int, out: Path) -> None:
+        super().__init__(daemon=True)
+        self.group, self.out, self.stopping = group, out, threading.Event()
+        self.samples: list[tuple[float, int]] = []
+
+    def run(self) -> None:
+        with open(self.out, "w", buffering=1) as file:
+            file.write("at,rss_kb\n")
+            while not self.stopping.wait(0.05):
+                sample = (time.time(), resident_kb(self.group))
+                self.samples.append(sample)
+                file.write(f"{sample[0]:.3f},{sample[1]}\n")
+
+    def peak_mb(self, start: float, end: float) -> float:
+        inside = [kb for at, kb in self.samples if start <= at <= end]
+        return round(max(inside, default=0) / 1024, 1)
+
+
 def run(case: str, seeded: Path, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     home = out / "home"
@@ -70,8 +110,11 @@ def run(case: str, seeded: Path, out: Path) -> None:
     spy = ["uvx", "py-spy", "record", "--subprocesses", "--threads", "--gil", "--format",
            "speedscope", "--rate", "200", "-o", profiled, "--"] if profiled else []
     # BENCH_GC=1: the engine logs each full garbage collection to gc.csv.
+    # BENCH_STACKS=1: the engine samples every thread's stack every 10 ms to stacks.jsonl.
     serve = ([*uv, "python", str(HERE / "gc_logged_serve.py"), str(out / "gc.csv")]
-             if os.environ.get("BENCH_GC") else [*uv, "atlas"])
+             if os.environ.get("BENCH_GC")
+             else [*uv, "python", str(HERE / "stacks_serve.py"), str(out / "stacks.jsonl")]
+             if os.environ.get("BENCH_STACKS") else [*uv, "atlas"])
     engine = subprocess.Popen([*spy, *serve, "serve", "--port", str(port)], env=env, stdout=log,
                               stderr=subprocess.STDOUT, cwd=REPO, start_new_session=True)
     fake = None
@@ -82,6 +125,8 @@ def run(case: str, seeded: Path, out: Path) -> None:
         headers = {"Authorization": f"Bearer {TOKEN}"}
         wait_until(lambda: httpx.get(f"{base}/health", headers=headers).status_code == 200, 300,
                    "the engine's /health")
+        resident = Resident(engine.pid, out / "rss.csv")
+        resident.start()
         time.sleep(5)
         probe = subprocess.Popen([*uv, "python", str(HERE / "probe.py"), str(port), TOKEN,
                                   str(out / "probe.csv")], cwd=REPO, start_new_session=True)
@@ -124,7 +169,10 @@ def run(case: str, seeded: Path, out: Path) -> None:
             start = time.time()
             time.sleep(QUIET)
             windows.append({"phase": "after", "start": start, "end": time.time()})
+        for window in windows:
+            window["peak_rss_mb"] = resident.peak_mb(window["start"], window["end"])
         phases["windows"] = windows
+        resident.stopping.set()
     finally:
         for process in (probe, fake, engine):
             if process is not None and process.poll() is None:
@@ -155,7 +203,11 @@ def report_contents(answer: httpx.Response, runs: int) -> dict[str, object]:
     with zipfile.ZipFile(io.BytesIO(answer.content)) as report:
         names = report.namelist()
         found["files"] = names
-        found["readme"] = report.read("README.txt").decode()[:2000]
+        found["readme"] = report.read("README.txt").decode()[:4000]
+        found["runs_line"] = next((line for line in found["readme"].splitlines()
+                                   if " runs, oldest first" in line or "run, oldest first" in line),
+                                  None)
+        found["sizes"] = {name: report.getinfo(name).compress_size for name in names}
         if "trace.json" in names:
             found["runs_in_trace_json"] = len(json.loads(report.read("trace.json"))["runs"])
             found["trace_json_bytes"] = report.getinfo("trace.json").file_size

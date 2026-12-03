@@ -1,0 +1,15 @@
+15:05:09 before2 report 1 (load 6.22 22.96 22.73)
+warning: `VIRTUAL_ENV=/home/vivek/code/atlas/.claude/worktrees/agent-a090b28211adbc027/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead
+15:07:23 newest report 1 (load 6.28 16.83 20.47)
+15:08:04 before2 report 2 (load 5.96 15.46 19.86)
+warning: `VIRTUAL_ENV=/home/vivek/code/atlas/.claude/worktrees/agent-a090b28211adbc027/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead
+15:10:16 newest report 2 (load 6.06 11.95 17.95)
+15:10:57 before2 report 3 (load 5.65 11.12 17.41)
+warning: `VIRTUAL_ENV=/home/vivek/code/atlas/.claude/worktrees/agent-a090b28211adbc027/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead
+15:13:10 newest report 3 (load 5.83 9.10 15.83)
+15:13:50 before2 report 4 (load 4.76 8.37 15.26)
+warning: `VIRTUAL_ENV=/home/vivek/code/atlas/.claude/worktrees/agent-a090b28211adbc027/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead
+15:16:02 newest report 4 (load 4.24 6.89 13.81)
+15:16:43 before2 report 5 (load 8.77 7.69 13.78)
+warning: `VIRTUAL_ENV=/home/vivek/code/atlas/.claude/worktrees/agent-a090b28211adbc027/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead
+15:19:00 newest report 5 (load 12.07 9.19 13.50)

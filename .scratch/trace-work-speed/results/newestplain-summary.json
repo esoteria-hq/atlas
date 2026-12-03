@@ -1,0 +1,298 @@
+{
+  "runs": {
+    "newestplain-report-1": {
+      "idle": {
+        "seconds": 10.0,
+        "answers": 627,
+        "errors": 0,
+        "p50": 0.72,
+        "p99": 1.81,
+        "max": 6.22,
+        "over_100ms": 0,
+        "peak_rss_mb": 298.6
+      },
+      "report_50": {
+        "seconds": 2.01,
+        "answers": 77,
+        "errors": 0,
+        "p50": 0.94,
+        "p99": 114.49,
+        "max": 114.49,
+        "over_100ms": 1,
+        "status": 200,
+        "zip_bytes": 2347604,
+        "seeded_runs": 50,
+        "runs_line": "trace.txt and trace.json hold the newest 7 of the chat's 50 runs, oldest first, from the chat \"Long chat of 50 runs\" (session seed-c1761303111d): its messages, Atlas's answers, and what Atlas read for it, such as emails, pages and records.",
+        "sizes": {
+          "README.txt": 775,
+          "trace.txt": 234765,
+          "trace.json": 2111756
+        },
+        "runs_in_trace_json": 7,
+        "trace_json_bytes": 10516529,
+        "trace_txt_bytes": 1087171,
+        "peak_rss_mb": 327.9
+      },
+      "report_300": {
+        "seconds": 1.95,
+        "answers": 67,
+        "errors": 0,
+        "p50": 1.04,
+        "p99": 171.49,
+        "max": 171.49,
+        "over_100ms": 2,
+        "status": 200,
+        "zip_bytes": 2314315,
+        "seeded_runs": 300,
+        "runs_line": "trace.txt and trace.json hold the newest 6 of the chat's 300 runs, oldest first, from the chat \"Long chat of 300 runs\" (session seed-d372c54d322f): its messages, Atlas's answers, and what Atlas read for it, such as emails, pages and records.",
+        "sizes": {
+          "README.txt": 774,
+          "trace.txt": 218406,
+          "trace.json": 2094827
+        },
+        "runs_in_trace_json": 6,
+        "trace_json_bytes": 10363424,
+        "trace_txt_bytes": 1012070,
+        "peak_rss_mb": 344.9
+      }
+    },
+    "newestplain-report-2": {
+      "idle": {
+        "seconds": 10.0,
+        "answers": 635,
+        "errors": 0,
+        "p50": 0.61,
+        "p99": 2.67,
+        "max": 4.75,
+        "over_100ms": 0,
+        "peak_rss_mb": 296.8
+      },
+      "report_50": {
+        "seconds": 1.97,
+        "answers": 77,
+        "errors": 0,
+        "p50": 0.82,
+        "p99": 116.08,
+        "max": 116.08,
+        "over_100ms": 1,
+        "status": 200,
+        "zip_bytes": 2347604,
+        "seeded_runs": 50,
+        "runs_line": "trace.txt and trace.json hold the newest 7 of the chat's 50 runs, oldest first, from the chat \"Long chat of 50 runs\" (session seed-c1761303111d): its messages, Atlas's answers, and what Atlas read for it, such as emails, pages and records.",
+        "sizes": {
+          "README.txt": 775,
+          "trace.txt": 234765,
+          "trace.json": 2111756
+        },
+        "runs_in_trace_json": 7,
+        "trace_json_bytes": 10516529,
+        "trace_txt_bytes": 1087171,
+        "peak_rss_mb": 327.8
+      },
+      "report_300": {
+        "seconds": 1.89,
+        "answers": 69,
+        "errors": 0,
+        "p50": 0.68,
+        "p99": 124.38,
+        "max": 124.38,
+        "over_100ms": 2,
+        "status": 200,
+        "zip_bytes": 2314315,
+        "seeded_runs": 300,
+        "runs_line": "trace.txt and trace.json hold the newest 6 of the chat's 300 runs, oldest first, from the chat \"Long chat of 300 runs\" (session seed-d372c54d322f): its messages, Atlas's answers, and what Atlas read for it, such as emails, pages and records.",
+        "sizes": {
+          "README.txt": 774,
+          "trace.txt": 218406,
+          "trace.json": 2094827
+        },
+        "runs_in_trace_json": 6,
+        "trace_json_bytes": 10363424,
+        "trace_txt_bytes": 1012070,
+        "peak_rss_mb": 345.3
+      }
+    },
+    "newestplain-report-3": {
+      "idle": {
+        "seconds": 10.0,
+        "answers": 634,
+        "errors": 0,
+        "p50": 0.61,
+        "p99": 2.56,
+        "max": 5.13,
+        "over_100ms": 0,
+        "peak_rss_mb": 296.9
+      },
+      "report_50": {
+        "seconds": 1.93,
+        "answers": 73,
+        "errors": 0,
+        "p50": 0.63,
+        "p99": 141.88,
+        "max": 141.88,
+        "over_100ms": 1,
+        "status": 200,
+        "zip_bytes": 2347601,
+        "seeded_runs": 50,
+        "runs_line": "trace.txt and trace.json hold the newest 7 of the chat's 50 runs, oldest first, from the chat \"Long chat of 50 runs\" (session seed-c1761303111d): its messages, Atlas's answers, and what Atlas read for it, such as emails, pages and records.",
+        "sizes": {
+          "README.txt": 772,
+          "trace.txt": 234765,
+          "trace.json": 2111756
+        },
+        "runs_in_trace_json": 7,
+        "trace_json_bytes": 10516529,
+        "trace_txt_bytes": 1087171,
+        "peak_rss_mb": 328.5
+      },
+      "report_300": {
+        "seconds": 1.87,
+        "answers": 72,
+        "errors": 0,
+        "p50": 0.65,
+        "p99": 65.35,
+        "max": 65.35,
+        "over_100ms": 0,
+        "status": 200,
+        "zip_bytes": 2314315,
+        "seeded_runs": 300,
+        "runs_line": "trace.txt and trace.json hold the newest 6 of the chat's 300 runs, oldest first, from the chat \"Long chat of 300 runs\" (session seed-d372c54d322f): its messages, Atlas's answers, and what Atlas read for it, such as emails, pages and records.",
+        "sizes": {
+          "README.txt": 774,
+          "trace.txt": 218406,
+          "trace.json": 2094827
+        },
+        "runs_in_trace_json": 6,
+        "trace_json_bytes": 10363424,
+        "trace_txt_bytes": 1012070,
+        "peak_rss_mb": 344.8
+      }
+    }
+  },
+  "across": {
+    "idle": {
+      "runs": 3,
+      "p50": {
+        "median": 0.61,
+        "min": 0.61,
+        "max": 0.72
+      },
+      "p99": {
+        "median": 2.56,
+        "min": 1.81,
+        "max": 2.67
+      },
+      "max": {
+        "median": 5.13,
+        "min": 4.75,
+        "max": 6.22
+      },
+      "seconds": {
+        "median": 10.0,
+        "min": 10.0,
+        "max": 10.0
+      },
+      "over_100ms": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "errors": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "peak_rss_mb": {
+        "median": 296.9,
+        "min": 296.8,
+        "max": 298.6
+      }
+    },
+    "report_300": {
+      "runs": 3,
+      "p50": {
+        "median": 0.68,
+        "min": 0.65,
+        "max": 1.04
+      },
+      "p99": {
+        "median": 124.38,
+        "min": 65.35,
+        "max": 171.49
+      },
+      "max": {
+        "median": 124.38,
+        "min": 65.35,
+        "max": 171.49
+      },
+      "seconds": {
+        "median": 1.89,
+        "min": 1.87,
+        "max": 1.95
+      },
+      "over_100ms": {
+        "median": 2.0,
+        "min": 0.0,
+        "max": 2.0
+      },
+      "errors": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "zip_bytes": {
+        "median": 2314315.0,
+        "min": 2314315.0,
+        "max": 2314315.0
+      },
+      "peak_rss_mb": {
+        "median": 344.9,
+        "min": 344.8,
+        "max": 345.3
+      }
+    },
+    "report_50": {
+      "runs": 3,
+      "p50": {
+        "median": 0.82,
+        "min": 0.63,
+        "max": 0.94
+      },
+      "p99": {
+        "median": 116.08,
+        "min": 114.49,
+        "max": 141.88
+      },
+      "max": {
+        "median": 116.08,
+        "min": 114.49,
+        "max": 141.88
+      },
+      "seconds": {
+        "median": 1.97,
+        "min": 1.93,
+        "max": 2.01
+      },
+      "over_100ms": {
+        "median": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "errors": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "zip_bytes": {
+        "median": 2347604.0,
+        "min": 2347601.0,
+        "max": 2347604.0
+      },
+      "peak_rss_mb": {
+        "median": 327.9,
+        "min": 327.8,
+        "max": 328.5
+      }
+    }
+  }
+}
