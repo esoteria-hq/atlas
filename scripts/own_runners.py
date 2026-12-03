@@ -14,9 +14,10 @@ unread at DEADLINE, any other error or a missing token leaves every job on Black
 writes no output, and ci.yml takes the plan `pick` wrote. The line of other runs' jobs unread
 leaves the runners' answer standing.
 
-    python3 scripts/own_runners.py    reads SHARDS (the plan), GH_TOKEN, RUNNERS_TOKEN and the
-                                      run's own variables; writes `shards=` and, while the
-                                      machine is up, `machine=` to $GITHUB_OUTPUT
+    python3 scripts/own_runners.py    reads SHARDS (the plan), GH_TOKEN, RUNNERS_TOKEN,
+                                      HEAD_REPOSITORY and the run's own variables; writes
+                                      `shards=` and, while the machine is up, `machine=` to
+                                      $GITHUB_OUTPUT, never for a fork's pull request
 
 Standard library only, so the job needs no install.
 """
@@ -172,6 +173,10 @@ def _get(path: str, token: str) -> Json:
 def main(get: Get = _get) -> int:
     env = os.environ
     shards: list[dict[str, str]] = json.loads(env["SHARDS"])
+    head = env.get("HEAD_REPOSITORY", "")
+    if head and head != env["GITHUB_REPOSITORY"]:
+        print(f"own runners: a pull request from a fork ({head}) never runs on our machine")
+        return 0
     tokens = {"runners": env.get("RUNNERS_TOKEN", ""), "actions": env.get("GH_TOKEN", "")}
     try:
         takes, why = choose(get, tokens, env["GITHUB_REPOSITORY"], int(env["GITHUB_RUN_ID"]))

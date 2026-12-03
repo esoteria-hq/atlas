@@ -107,3 +107,20 @@ def test_a_shard_on_our_own_machine_skips_what_needs_root_or_blacksmiths_caches(
     assert kept["if"] == "${{ matrix.runs-on }}"
     own = times.replace("${{ matrix.shard }}", own_runners.OWN_SHARD + "3")
     assert own.startswith(OWN_ARTIFACTS) and fnmatch.fnmatch(own, ARTIFACTS)
+
+
+def test_every_routing_step_says_which_repository_the_pull_request_came_from() -> None:
+    routing = [
+        (workflow.name, step)
+        for workflow in sorted(WORKFLOWS.glob("*.yml"))
+        for job in jobs_of(workflow).values()
+        for step in job.get("steps", [])
+        if step.get("run") == "python3 scripts/own_runners.py"
+    ]
+
+    assert len(routing) == 3
+    for name, step in routing:
+        assert (
+            step["env"].get("HEAD_REPOSITORY")
+            == "${{ github.event.pull_request.head.repo.full_name }}"
+        ), f"{name}: a fork's pull request must never reach our machine"

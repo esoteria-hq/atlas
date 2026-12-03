@@ -53,6 +53,8 @@ jobs:
           SHARDS: "[]"
           GH_TOKEN: ${{ github.token }}
           RUNNERS_TOKEN: ${{ secrets.OWN_RUNNERS_TOKEN }}
+          # A fork's pull request never runs on our machine.
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
         run: python3 scripts/own_runners.py
 
   evidence:
