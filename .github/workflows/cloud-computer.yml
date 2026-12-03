@@ -1,5 +1,9 @@
 name: cloud-computer
 on:
+  workflow_call:
+    secrets:
+      OWN_RUNNERS_TOKEN:
+        required: false
   push:
     branches: [main]
     paths:
@@ -12,7 +16,7 @@ on:
 
 # A PR's newer push replaces its older run; main runs every commit to the end.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: cloud-computer-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

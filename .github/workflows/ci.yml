@@ -324,14 +324,21 @@ jobs:
           key: atlas-formal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/formal.py') }}
       - run: scripts/check formal
 
+  cloud-computer:
+    if: ${{ github.event_name == 'merge_group' }}
+    uses: ./.github/workflows/cloud-computer.yml
+    permissions:
+      actions: read
+      contents: read
+    secrets:
+      OWN_RUNNERS_TOKEN: ${{ secrets.OWN_RUNNERS_TOKEN }}
+
   # One check that stands for this workflow: it passes only when every job above passed, or was
-  # skipped because `changes` said the change can't affect it, so a PR's merge waits on one name
-  # and splitting or adding a job changes nothing else (tests/scripts/test_ci_workflows.py holds
-  # `needs` to every other job). It runs even when a job failed, because a job skipped after a
-  # failure would otherwise read as passed.
+  # skipped on PR feedback by the selector. The separate cloud-computer workflow also checks the
+  # PRs that reach it. A merge candidate needs that suite's result for its own commit.
   check:
     if: ${{ always() && !github.event.pull_request.draft }}
-    needs: [changes, python-static, python-tests, desktop, real-app, formal]
+    needs: [changes, python-static, python-tests, desktop, real-app, formal, cloud-computer]
     # With `changes` failed or skipped there is no machine named, and it runs on GitHub's machines.
     runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 5
@@ -345,8 +352,11 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e '.changes.outputs as $runs | all(to_entries[];
-            .value.result == "success" or (.value.result == "skipped" and $runs[.key] == "false"))' > /dev/null
+          echo "$RESULTS" | jq -e --arg event "$GITHUB_EVENT_NAME" '
+            .changes.outputs as $runs | all(to_entries[];
+              .value.result == "success" or
+              ($event == "pull_request" and .value.result == "skipped" and
+                (.key == "cloud-computer" or $runs[.key] == "false")))' > /dev/null
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
           sparse-checkout: |
@@ -361,8 +371,8 @@ jobs:
       # Keep our machine fast: a job over its budget for setup, running or in all fails the run,
       # naming the job, its time and its budget (.github/ci-budgets.json, scripts/ci_budgets.py).
       # The gate checks each job's runner label. The selector always runs on GitHub.
+      # For a merge candidate, also verify the three cloud service shards and conformance ran.
       - name: every job within its budget
-        if: ${{ needs.changes.outputs.machine != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/ci_budgets.py jobs
