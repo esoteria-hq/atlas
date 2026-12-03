@@ -32,7 +32,8 @@
 - `WS /device` (`device_ws.py`) is a Device's line
   (`docs/adr/2026-10-10-the-server-asks-the-reps-mac-over-a-line-the-mac-opens.md`), not
   JSON-RPC, opened by the desktop's main process with the token like the other sockets. Its first
-  frame is `hello` (the Device's id, name, platform, the connectors switched on there and the
+  frame is `hello` (the Device's id, name, platform (`macos`, `windows` or `linux`; a Linux app
+  said `windows` before 2026-12-03, and Mac-only work such as coding jobs refuses both), the connectors switched on there and the
   zone its clock is in, which an older Atlas leaves out, and `mac_route`, whether the cloud
   computer's browsing goes through it, false when left out, and `files_open`, with Files on the
   folders left in that macOS lets Atlas open now, None when left out), answered with `ready`, as

@@ -27,7 +27,9 @@ own Undo and Redo, named through `window.atlas.menu.setUndo`, else typing's; Vie
 five pages ⌘1 to ⌘5, Back ⌘[, Forward ⌘], Toggle Sidebar ⌃⌘S and full screen, Reload and the
 developer tools only in developer mode; Atlas with the tray's `voiceItems` and Connectors…;
 Window; Help with Send logs to Esoteria, `main/desktop-logs.ts`, which the tray's menu offers
-off a Mac) and the Dock's menu (the same voice and meeting items). What the window does about
+off a Mac) and the Dock's menu (the same voice and meeting items). On Linux it takes away the
+File, Edit, View and Window menus Electron gives every window, so a Linux window has no menu bar;
+a text field's own keys (copy, paste, undo) work without them. Windows keeps them. What the window does about
 a command (`back`, `forward`, `search`, `fold`, `undo`, `redo`) comes through
 `window.atlas.menu.onCommand`; pages go through the tray's page request. The Dock's icon carries
 the Now count from Needs you (PR #94). A right click in the main window offers

@@ -63,6 +63,8 @@ Windows apps.
   deletes the old AppImage before it moves the new one in (Hermes renames first, a later
   improvement).
 - **The release builds three apps**, and the Linux ones add two runners to each release.
-- Not yet: a Linux native helper and Linux words where the app says "Mac". The installer without
+- Not yet: a Linux native helper. Linux words where the app said "Mac" came after: the first
+  launch and updating Atlas say "this computer", keys are named as on Windows, Let Atlas in and
+  the menu bar are gone, and the device line says `linux`. The installer without
   a systemd user session came after
   (`docs/adr/2026-12-03-a-self-hosted-atlas-runs-without-systemd.md`).
