@@ -17,7 +17,7 @@ from pydantic import SecretStr
 from atlas import config
 from atlas.harness import own_model
 from atlas.store import coding_job_tokens, model_keys, tasks, usage
-from tests.api.test_model_relay import NOW, _asked, _events, _relay
+from tests.api.test_model_relay import NOW, opencode_asks, relay_call, streamed_events
 from tests.api.test_model_relay import database as database
 from tests.api.test_model_relay import job_task as job_task
 from tests.fakes.fake_model_providers import FakeProviders
@@ -78,7 +78,7 @@ def test_the_relay_passes_the_messages_api_through_on_the_users_key_at_no_cost(
 
     assert answer.status_code == 200, answer.text
     assert answer.headers["content-type"].startswith("text/event-stream")
-    events = _events(answer)
+    events = streamed_events(answer)
     said = [e["delta"]["text"] for e in events if e["type"] == "content_block_delta"]
     assert "".join(said) == "Fixed on your key."
     assert [events[0]["type"], events[-1]["type"]] == ["message_start", "message_stop"]
@@ -133,7 +133,7 @@ def test_a_job_on_the_responses_api_goes_on_the_key_files_key_beside_an_anthropi
     token = coding_job_tokens.mint(database, job_id="job-cloud", task_id=job_task.id, now=NOW)
     fake_openai.reply("Done.")
 
-    answer = _relay(browser, token, _asked())
+    answer = relay_call(browser, token, opencode_asks())
 
     assert answer.status_code == 200, answer.text
     assert fake_openai.requests[-1]["model"] == "gpt-6-luna"

@@ -10,6 +10,7 @@ import json
 import time
 from collections.abc import Iterator
 from contextlib import closing
+from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -105,8 +106,9 @@ def test_on_the_users_anthropic_key_a_mac_job_speaks_the_messages_api_to_the_rel
     client: TestClient, rpc: Rpc, on_an_anthropic_key: FakeProviders
 ) -> None:
     launch = {"namespace": "cloud-computer", "toolName": "CodingAgent", "arguments": LAUNCH}
+    verdict = cast(dict[str, Any], allowed().arguments)
     on_an_anthropic_key.reply(ToolUse("CallDynamicTool", launch, "toolu_launch"))
-    on_an_anthropic_key.reply(ToolUse(ANSWER_TOOL, dict(allowed().arguments)))
+    on_an_anthropic_key.reply(ToolUse(ANSWER_TOOL, verdict))
     with mac_on_the_line(client, "mac_commands") as mac:
         rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
         session = rpc.call("session.create")["session_id"]

@@ -17,7 +17,7 @@ from atlas import config
 from atlas.harness import own_model
 from atlas.store import coding_job_tokens, model_keys, tasks, usage
 from tests.api.rep_client import rep_client
-from tests.api.test_model_relay import NOW, _asked, _events, _relay
+from tests.api.test_model_relay import NOW, opencode_asks, relay_call, streamed_events
 from tests.api.test_model_relay import database as database
 from tests.api.test_model_relay import job_task as job_task
 from tests.fakes.fake_model_providers import FakeProviders
@@ -52,10 +52,12 @@ def test_with_the_users_own_key_the_relay_calls_their_model_at_no_cost_to_esoter
     token = coding_job_tokens.mint(database, job_id="job-own", task_id=job_task.id, now=NOW)
     fake_openai.reply("Fixed on your key.")
 
-    answer = _relay(browser, token, _asked())
+    answer = relay_call(browser, token, opencode_asks())
 
     assert answer.status_code == 200, answer.text
-    said = [e["delta"] for e in _events(answer) if e["type"] == "response.output_text.delta"]
+    said = [
+        e["delta"] for e in streamed_events(answer) if e["type"] == "response.output_text.delta"
+    ]
     assert "".join(said) == "Fixed on your key."
     assert fake_openai.requests[-1]["model"] == OWN_MODEL
     (call,) = usage.calls_of(database, "coding_job")
@@ -76,7 +78,7 @@ def test_a_used_up_model_allowance_holds_no_call_on_the_users_own_key(
     config.save_model_allowance(used_up=True)
     fake_openai.reply("Done.")
 
-    answer = _relay(browser, token, _asked())
+    answer = relay_call(browser, token, opencode_asks())
 
     assert answer.status_code == 200, answer.text
     assert fake_openai.requests[-1]["model"] == OWN_MODEL
@@ -100,7 +102,7 @@ def test_on_a_subscription_with_no_key_a_coding_jobs_call_says_coding_needs_a_ke
         # This engine keeps the real time, which a token's lifetime is counted on.
         now = time.time()
         token = coding_job_tokens.mint(database, job_id="job-plan", task_id=job_task.id, now=now)
-        answer = _relay(engine, token, _asked())
+        answer = relay_call(engine, token, opencode_asks())
 
     assert answer.status_code == 503
     said = answer.json()["error"]["message"]
