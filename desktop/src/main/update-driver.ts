@@ -7,17 +7,27 @@ import { verifyPackageIdentity } from "./update-identity";
 import type { DesktopTarget, UpdateDriver } from "./updater";
 
 /** electron-updater's AppImage updater, installing as `installAppImage` does: its own install
- * started the new copy from this Atlas, which handed it every descriptor Atlas held open. */
-class AppImageInstaller extends electronUpdater.AppImageUpdater {
-  protected override doInstall(options: { readonly isForceRunAfter: boolean }): boolean {
-    const update = this.installerPath;
-    if (update === null) throw new Error("The update payload is missing.");
-    if (
-      !installAppImage(update, process.env, process.execPath, process.pid, options.isForceRunAfter)
-    )
-      throw new Error("Atlas doesn't run from its own AppImage, so it can't update it.");
-    return true;
+ * started the new copy from this Atlas, which handed it every descriptor Atlas held open. Made
+ * only on Linux, as electron-updater's class is read when this runs. */
+function appImageInstaller(): electronUpdater.AppImageUpdater {
+  class AppImageInstaller extends electronUpdater.AppImageUpdater {
+    protected override doInstall(options: { readonly isForceRunAfter: boolean }): boolean {
+      const update = this.installerPath;
+      if (update === null) throw new Error("The update payload is missing.");
+      if (
+        !installAppImage(
+          update,
+          process.env,
+          process.execPath,
+          process.pid,
+          options.isForceRunAfter,
+        )
+      )
+        throw new Error("Atlas doesn't run from its own AppImage, so it can't update it.");
+      return true;
+    }
   }
+  return new AppImageInstaller();
 }
 
 /** Call check, download, prepare, then install. Mac preparation stages and verifies natively;
@@ -27,7 +37,7 @@ export function nativeUpdateDriver(platform: string, failed: (error: Error) => v
     platform === "darwin"
       ? new electronUpdater.MacUpdater()
       : platform === "linux"
-        ? new AppImageInstaller()
+        ? appImageInstaller()
         : new electronUpdater.NsisUpdater();
   updater.autoDownload = false;
   updater.autoInstallOnAppQuit = false;
