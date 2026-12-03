@@ -19,6 +19,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pydantic import SecretStr
 
+from atlas import config
 from atlas.bearer import RunsOn
 from atlas.credential_values import remember
 from atlas.model_providers import (
@@ -104,14 +105,30 @@ def use(plan: PlanKey | None, own: OwnKey | None, *, atlas_key: bool) -> ModelUs
     return "atlas-key"
 
 
+# Said where Atlas is hosted and the user picks their own model server.
+RUN_IT_YOURSELF = (
+    "Your own model works on Atlas you run yourself. Choose a provider's key here instead."
+)
+
+
+def takes(chosen: Provider) -> bool:
+    """Whether this Atlas offers, keeps and calls a key for `chosen`: the user's own model server
+    only on an Atlas they run themselves, since on Esoteria's server the address they type would
+    reach Esoteria's own network."""
+    return chosen.base_url is not None or config.self_hosted()
+
+
 def checked(provider_name: str, model: str, key: SecretStr) -> tuple[Provider, str, SecretStr]:
     """The provider, and the model and key as typed without the spaces around them, as they are
     checked with the provider and kept. Raises KeyRefused, in the user's words, for a provider
-    Atlas doesn't take, no model, one too long or holding a control character (a line break, a
-    tab), or a key of the wrong size. A model server may take no key: an empty one is kept."""
+    Atlas doesn't take (here, `takes`), no model, one too long or holding a control character (a
+    line break, a tab), or a key of the wrong size. A model server may take no key: an empty one
+    is kept."""
     chosen = provider(provider_name)
     if chosen is None:
         raise KeyRefused(f"Atlas doesn't take a key for {provider_name}.")
+    if not takes(chosen):
+        raise KeyRefused(RUN_IT_YOURSELF)
     plain, model = key.get_secret_value().strip(), model.strip()
     if not model:
         raise KeyRefused("Choose a model.")
@@ -182,7 +199,7 @@ def saved(database: sqlite3.Connection) -> OwnKey | None:
         "SELECT provider, model, saved_at, refused_at, refused_said, address, window_tokens,"
         " acts, sees FROM own_model_key"
     ).fetchone()
-    if row is None or (chosen := provider(str(row[0]))) is None:
+    if row is None or (chosen := provider(str(row[0]))) is None or not takes(chosen):
         return None
     if chosen.base_url is None and row[5] is None:
         return None
@@ -215,9 +232,12 @@ def opened(database: sqlite3.Connection) -> OpenedKey | None:
 def kept(database: sqlite3.Connection, provider_name: str, address: str | None) -> SecretStr:
     """The key saved before, for a save that changes only the model: the same provider's, and for
     the user's own model server only at the address it was saved for, so it never goes to
-    another unasked. Raises KeyRefused, in the user's words, when there is none to keep (none
-    saved, another provider's, or one that won't open), and VaultUnavailable."""
+    another unasked. Raises KeyRefused, in the user's words, for a provider this Atlas doesn't
+    take (`takes`) or when there is none to keep (none saved, another provider's, or one that
+    won't open), and VaultUnavailable."""
     chosen = provider(provider_name)
+    if chosen is not None and not takes(chosen):
+        raise KeyRefused(RUN_IT_YOURSELF)
     shown = chosen.shown if chosen else provider_name
     saved_key = opened(database)
     if saved_key is None or saved_key.own.provider != provider_name:

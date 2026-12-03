@@ -235,6 +235,7 @@ def view(connection: RpcConnection) -> ModelKeyView:
                 free_tier=each.free_tier,
             )
             for each in PROVIDERS.values()
+            if model_keys.takes(each)
         ],
         subscription=_subscription(database),
     )
