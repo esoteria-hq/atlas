@@ -43,6 +43,7 @@ import {
   keyNameFor,
   systemAccelerator,
 } from "../shared/keys";
+import { dictateKeysNow } from "../shared/key-health";
 import { isVerifyRun, ONLY_ON_A_VERIFY_RUN, serveVerifyMenu } from "./verify-run";
 import { answeredAll, tell } from "./answer";
 import { alertsEdge } from "../preload/edges/alerts";
@@ -473,7 +474,13 @@ function startKeys({
     helper,
     capsule,
     beadAtKeyDown: () => beadAtKeyDown(keyOf(keyChoices.choices, "dictate")),
-    teach: teaching(presses, () => keyHintOf(keyChoices.choices, "dictate", process.platform)),
+    teach: teaching(presses, () =>
+      keyHintOf(
+        dictateKeysNow(keyChoices.choices, keyWatch.now, process.platform) ?? keyChoices.choices,
+        "dictate",
+        process.platform,
+      ),
+    ),
     escape: escape.port(),
     pasteKey,
     compose: {

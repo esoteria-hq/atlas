@@ -1,5 +1,6 @@
 // The chosen Compose and Dictate bindings and press modes, kept current in every hint.
 import { useEffect, useState } from "react";
+import { dictateKeysNow } from "../../shared/key-health";
 import { chordCaps, keyNameFor, type KeyChoices, pcKeyNames } from "../../shared/keys";
 import { onTheWeb } from "./platform";
 import { useKeysHealth } from "./use-keys-health";
@@ -54,9 +55,11 @@ export function useComposeKey(): ComposeKey {
   return useKeysHealth().trouble && !onTheWeb() ? { ...key, how: "Tap" } : key;
 }
 
-/** The user's Dictate key now, and again whenever they choose another; null on the web. */
+/** The user's Dictate key now, and again whenever they choose another or main holds a backup
+ * (`dictateKeysNow`); null on the web, and on Linux until a key there can be heard. */
 export function useDictateKey(): ComposeKey | null {
-  return dictateKeyOf(useKeyChoices());
+  const now = dictateKeysNow(useKeyChoices(), useKeysHealth(), window.atlas.platform);
+  return now && dictateKeyOf(now);
 }
 
 /** "hold ⌥Space", "tap ⌃⌥K": the key in a sentence. */
