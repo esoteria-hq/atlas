@@ -373,7 +373,13 @@ its browser reaches sites by, from `computer.update`'s `route` (`screen-words.ts
 awake), and follows it as the engine tells the session of each change
 (`tests/renderer/screen.test.tsx`).
 
-## Glances (Mac)
+## Glances (Mac and Windows)
+
+A PC has Glances too, off until the user switches it on in Settings › Privacy › On this PC: a new
+PC starts without `mac_glances` and is never switched on by itself, until the developer has
+checked by hand that private browser windows are skipped (decided 2026-12-03,
+`.scratch/windows/spec.md`). Windows asks for no Accessibility, so the helper's grants read true
+there and nothing waits. The rest of this section holds for both.
 
 `main/glances/` (`.scratch/glances/spec.md`): while this Mac's Glances switch (`mac_glances`,
 on unless the user turns it off in Settings › Privacy › On this Mac, through

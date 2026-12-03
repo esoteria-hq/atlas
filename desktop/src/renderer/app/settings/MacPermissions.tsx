@@ -1,12 +1,14 @@
 // Settings › Privacy › On this Mac: the Glances switch (`window.atlas.mac.glances`), on unless the
 // user turns it off, saying what it reads and what it never reads. Switched on while
 // Accessibility is off, Glances says it is waiting for Accessibility, with the way to System
-// Settings. The permissions themselves are Settings › This Mac's. Only a Mac has it.
+// Settings. The permissions themselves are Settings › This Mac's. A PC has it as On this PC, off
+// until the user switches it on (Windows asks for no Accessibility).
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { GrantState } from "../../../preload/bridge";
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
+import { onWindows } from "../../lib/platform";
 import { Group, Row, ROWS, useKeptSwitch } from "./settings-parts";
 
 const GLANCES_READS =
@@ -24,9 +26,10 @@ export function MacPermissions() {
   if (!glances) return null;
   // A state this Mac can't read never says Glances is held.
   const waiting = glances.on && (accessibility === "denied" || accessibility === "prompt");
+  const here = onWindows() ? "On this PC" : "On this Mac";
   return (
-    <Group title="On this Mac">
-      <ul className={ROWS} aria-label="On this Mac">
+    <Group title={here}>
+      <ul className={ROWS} aria-label={here}>
         <Row
           anchor="glances"
           title="Glances"

@@ -451,7 +451,7 @@ The switch on a Device (`mac_apps`, off until the user turns it on) that lets th
 _Avoid_: computer use (in what the user reads), remote control, Mac apps
 
 **Glance**:
-The text in the front window of the user's Mac, read when the user moves to another app, window or page while Glances is on (on unless the user turns it off), and kept by day on the user's server for 90 days. It is never a picture, and it leaves out password fields, private windows and what the built-in list keeps out (password managers, banks, payroll, health, sign-in pages). Glances are never in the prompt: Atlas searches them by keyword, as it does its chats. What Atlas learns from one is seen, never said, with the page or app and when as its evidence; only what the user typed there is their own words.
+The text in the front window of the user's Mac or PC, read when the user moves to another app, window or page while Glances is on (on a Mac unless the user turns it off; on a PC only once they switch it on), and kept by day on the user's server for 90 days. It is never a picture, and it leaves out password fields, private windows and what the built-in list keeps out (password managers, banks, payroll, health, sign-in pages). Glances are never in the prompt: Atlas searches them by keyword, as it does its chats. What Atlas learns from one is seen, never said, with the page or app and when as its evidence; only what the user typed there is their own words.
 _Avoid_: capture, snapshot, screen memory, screen reading, Rewind
 
 **App permission card**:

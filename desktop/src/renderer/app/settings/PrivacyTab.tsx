@@ -2,7 +2,7 @@
 // SettingsData.ts's export and forget): Your data, where What Atlas knows and What Atlas
 // did open, and the user's two doors to it: Export everything, every session and their memory as
 // one file in Downloads, and Forget everything, behind a confirm that says what goes and what
-// stays; then, on a Mac, the Glances switch (MacPermissions.tsx). An Atlas that keeps no settings
+// stays; then, on a Mac or a PC, the Glances switch (MacPermissions.tsx). An Atlas that keeps no settings
 // has neither door.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
