@@ -29,12 +29,14 @@ def test_a_program_the_engine_starts_gets_no_secret_of_the_engines(
 ) -> None:
     for name in ("ATLAS_VAULT_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "TAVILY_API_KEY"):
         monkeypatch.setenv(name, "a-secret-value-12345")
-    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    # What a program sees of the engine's own: its language, or on Windows its temporary folder.
+    seen = "TEMP" if sys.platform == "win32" else "LANG"
+    monkeypatch.setenv(seen, "en_US.UTF-8")
 
     given = paths.program_environment()
 
     assert given["PATH"] == paths.PROGRAMS
-    assert given["LANG"] == "en_US.UTF-8"
+    assert given[seen] == "en_US.UTF-8"
     assert "a-secret-value-12345" not in given.values()
 
 
@@ -50,10 +52,10 @@ def test_a_program_the_engine_starts_on_windows_finds_windows_and_the_users_fold
         check=True,
         env=given,
     )
-    assert found.stdout.decode().split() == [
-        os.environ["SYSTEMROOT"],
-        os.environ["TEMP"],
-        os.path.join(os.environ["SYSTEMROOT"], "System32", "where.exe"),
+    assert [os.path.normcase(line) for line in found.stdout.decode().split()] == [
+        os.path.normcase(os.environ["SYSTEMROOT"]),
+        os.path.normcase(os.environ["TEMP"]),
+        os.path.normcase(os.path.join(os.environ["SYSTEMROOT"], "System32", "where.exe")),
     ]
 
 
