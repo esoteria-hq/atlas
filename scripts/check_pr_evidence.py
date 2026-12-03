@@ -55,7 +55,7 @@ RUN_ID = re.compile(r"\b\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}-\d+\b")
 REASON = re.compile(r"^[\s>*-]*Nothing to drive:\s*(?P<why>.*)$", re.MULTILINE)
 NO_PICTURES = re.compile(r"^[\s>*-]*Nothing to show:\s*(?P<why>.*)$", re.MULTILINE)
 BEFORE_AND_AFTER = re.compile(r"Before and after\b", re.IGNORECASE)
-REPO = os.environ.get("GITHUB_REPOSITORY", "esoteria-hq/atlas-agent")
+REPO = os.environ.get("GITHUB_REPOSITORY", "esoteria-hq/atlas")
 # A picture `verify-atlas publish` put in this repo: /<owner>/<repo>/raw/<commit>/<run id>/<file>.
 PUBLISHED = re.compile(
     rf"/(?P<repo>[^/]+/[^/]+)/raw/(?P<shown>[0-9a-f]{{40}}/{RUN_ID.pattern}/.+\.(?:png|jpe?g|gif))",
