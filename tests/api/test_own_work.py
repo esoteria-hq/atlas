@@ -127,6 +127,8 @@ EVERYTHING = [
     "memory_upkeep",
     "skill_review",
     "lessons_review",
+    # The copy of Traces to the user's Langfuse, in a loop of its own.
+    "trace_copy",
     *EVERY_PASS[EVERY_PASS.index("command_wakes") : -1],
     "restart_yield",
     "cloud_upkeep",
@@ -221,6 +223,7 @@ def test_with_all_its_own_work_the_engine_lists_every_concern_in_start_order(
         "memory_upkeep",
         "skill_review",
         "lessons_review",
+        "trace_copy",
         "cloud_upkeep",
         "atlas_mailboxes",
         "campaign_exclusions",
