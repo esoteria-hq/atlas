@@ -72,14 +72,14 @@ jobs:
       # `package` builds the platform's native helper itself (scripts/package-desktop.mjs).
       # The signing identity reaches this step alone: the others run the packages' code, the
       # tests and outside actions, any of which could carry it off.
-      # Linux has no code signature, so its builds get no signing secret.
+      # Linux has no code signature, so its builds get no signing or notarizing secret.
       - name: Build signed packages
         env:
           CSC_LINK: ${{ matrix.platform == 'darwin' && secrets.MAC_CSC_LINK || matrix.platform == 'win32' && secrets.WINDOWS_CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ matrix.platform == 'darwin' && secrets.MAC_CSC_KEY_PASSWORD || matrix.platform == 'win32' && secrets.WINDOWS_CSC_KEY_PASSWORD || '' }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_ID: ${{ matrix.platform == 'darwin' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.platform == 'darwin' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ matrix.platform == 'darwin' && secrets.APPLE_TEAM_ID || '' }}
         run: bun run --cwd desktop package
       - name: Verify Mac signature and packaged process
         if: matrix.platform == 'darwin'
