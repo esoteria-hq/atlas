@@ -1,5 +1,6 @@
 // Settings › Model: whose AI Atlas runs on. Atlas's own, included in the Plan, the user's own
-// key to OpenAI, Anthropic or OpenRouter, with the model they choose (GLOSSARY: Own model key), or
+// key to OpenAI, Anthropic, OpenRouter, DeepSeek or Kimi, with the model they choose (GLOSSARY: Own
+// model key), or
 // for their chats a subscription of the user's own (GLOSSARY: Claude subscription, ChatGPT
 // subscription). Four groups: Runs on, its one row; Claude subscription and ChatGPT subscription,
 // offered where no gateway names a Plan (the engine is the user's own), each Use it checking the

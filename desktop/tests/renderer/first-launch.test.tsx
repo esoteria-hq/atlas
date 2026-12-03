@@ -304,7 +304,7 @@ describe("Which AI should Atlas use?", () => {
     ).toBeVisible();
     expect(
       within(rowOf("An AI key")).getByText(
-        "OpenAI, Anthropic or OpenRouter. You pay that provider for what Atlas uses.",
+        "OpenAI, Anthropic, OpenRouter, DeepSeek or Kimi. You pay that provider for what Atlas uses.",
       ),
     ).toBeVisible();
     expect(screen.getByText("You can switch any time in Settings › Model.")).toBeVisible();

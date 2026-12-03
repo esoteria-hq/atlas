@@ -63,6 +63,18 @@ const PROVIDERS: ModelProviderView[] = [
     models: ["anthropic/claude-sonnet-5.5", "anthropic/claude-opus-5.5"],
     keys_page: "https://openrouter.ai/settings/keys",
   },
+  {
+    name: "deepseek",
+    shown: "DeepSeek",
+    models: ["deepseek-flash", "deepseek-v4-pro"],
+    keys_page: "https://platform.deepseek.com/api_keys",
+  },
+  {
+    name: "kimi",
+    shown: "Kimi",
+    models: ["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"],
+    keys_page: "https://platform.kimi.ai/console/api-keys",
+  },
 ];
 
 export class FakeModelKey {

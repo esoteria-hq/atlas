@@ -12,6 +12,7 @@ import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
 
 const CLAUDE_KEY = "sk-ant-api03-the-users-own-key";
+const DEEPSEEK_KEY = "sk-deepseek-the-users-own-key";
 const SETUP_TOKEN = "sk-ant-oat01-the-users-own-setup-token";
 
 async function openModel(engine = new FakeEngine()) {
@@ -96,6 +97,51 @@ describe("Settings › Model", () => {
     expect(engine.modelKey.saved).toBe(CLAUDE_KEY);
     expect(form.getByLabelText("Anthropic key")).toHaveValue("");
     expect(document.body.textContent).not.toContain(CLAUDE_KEY);
+  });
+
+  it("offers DeepSeek and Kimi, each with its models and where to make a key", async () => {
+    const { user, section } = await openModel();
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+    const provider = form.getByRole("combobox", { name: "Provider" });
+
+    expect(
+      within(provider)
+        .getAllByRole("option")
+        .map((each) => each.textContent),
+    ).toEqual(["OpenAI", "Anthropic", "OpenRouter", "DeepSeek", "Kimi"]);
+    const suggested = () =>
+      [
+        ...document.querySelectorAll(
+          `#${form.getByRole("combobox", { name: "Model" }).getAttribute("list")} option`,
+        ),
+      ].map((each) => each.getAttribute("value"));
+    await user.selectOptions(provider, "DeepSeek");
+    expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("deepseek-flash");
+    expect(suggested()).toEqual(["deepseek-flash", "deepseek-v4-pro"]);
+    expect(form.getByText("Make one at https://platform.deepseek.com/api_keys")).toBeVisible();
+    await user.selectOptions(provider, "Kimi");
+    expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("kimi-k3.1-pro");
+    expect(suggested()).toEqual(["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"]);
+    expect(form.getByText("Make one at https://platform.kimi.ai/console/api-keys")).toBeVisible();
+  });
+
+  it("saves the user's own DeepSeek key, and says plainly when DeepSeek refuses one", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.takes.add(DEEPSEEK_KEY);
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+    await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "DeepSeek");
+
+    await user.type(form.getByLabelText("DeepSeek key"), "sk-a-revoked-deepseek-key");
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect(await form.findByRole("alert")).toHaveTextContent("DeepSeek refused that key.");
+    expect(engine.modelKey.saved).toBeNull();
+
+    await user.type(form.getByLabelText("DeepSeek key"), DEEPSEEK_KEY);
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect(await section.findByText(/DeepSeek · deepseek-flash/)).toBeInTheDocument();
+    expect(engine.modelKey.saved).toBe(DEEPSEEK_KEY);
+    expect(document.body.textContent).not.toContain(DEEPSEEK_KEY);
   });
 
   it("says plainly when the provider refuses the key, and keeps nothing", async () => {
