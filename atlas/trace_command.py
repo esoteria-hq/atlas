@@ -3,28 +3,17 @@ user's or every user's (`trace_profiles`), as a list, one Trace, a timeline or a
 Cards log of what Atlas brought on its own (`cards`); and its misses as noise-eval cases
 (`misses`)."""
 
+from __future__ import annotations
+
 import argparse
-import asyncio
 import json
 import sqlite3
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import httpx
-
-from atlas import (
-    config,
-    paths,
-    trace_listing,
-    trace_proactive,
-    trace_profiles,
-    trace_timeline,
-    trace_view,
-    trace_why,
-)
-from atlas.integrations.langfuse import Langfuse, LangfuseUnavailable
-from atlas.linear_event_setup import CommandParsers
+from atlas import config, paths, trace_listing, trace_profiles, trace_view
 from atlas.store import (
     cards_log,
     cards_log_view,
@@ -34,6 +23,9 @@ from atlas.store import (
     trace_outbox,
     traces,
 )
+
+if TYPE_CHECKING:
+    from atlas.linear_event_setup import CommandParsers
 
 
 def add_command(commands: CommandParsers) -> None:
@@ -220,10 +212,14 @@ def _said(
                 for profile in profiles
             )
         case "timeline":
+            from atlas import trace_timeline
+
             if since is None:
                 since = (until or now.timestamp()) - 24 * 3600
             return trace_timeline.timeline(profiles[0].database, since=since, until=until)
         case "proactive":
+            from atlas import trace_proactive
+
             return trace_proactive.proactive(
                 profiles[0].database,
                 since=since or 0,
@@ -235,6 +231,8 @@ def _said(
         case "misses":
             return _misses(profiles[0], args, now=now)
         case "why":
+            from atlas import trace_why
+
             asked = (args.sender, args.subject, args.message, args.text, args.issue, args.file)
             if not (any(asked) or args.source):
                 parser.exit(
@@ -370,8 +368,12 @@ def _shown(database: sqlite3.Connection, which: str, parser: argparse.ArgumentPa
 
 
 def _save(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
-    # Imported here: a Rerun's code loads the harness and every tool, which only saving needs.
+    import asyncio
+
+    import httpx
+
     from atlas import rerun_run, trace_sets
+    from atlas.integrations.langfuse import Langfuse, LangfuseUnavailable
 
     settings = trace_profiles.langfuse(args.rep, root=args.profiles_root)
     if settings is None:
