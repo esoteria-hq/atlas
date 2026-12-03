@@ -4444,10 +4444,13 @@ export type CodingModel = string;
 
 export type NamedSecrets = { [key: string]: string };
 
+export type CodingWire = "responses" | "messages";
+
 /** The model relay Atlas's coding agent's model calls go to, and the job's token for it. */
 export interface CodingRelay {
   base_url: string;
   token: string;
+  wire?: CodingWire;
 }
 
 /** A file handed to the job with a launch or follow-up: put in its repository's `uploads/`, */

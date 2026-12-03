@@ -36,6 +36,7 @@ from openai.types.responses import (
 )
 
 from atlas import config
+from atlas.coding_agent_kinds import NoModel
 from atlas.config import Effort, ReasoningSummary
 from atlas.credential_values import remember
 from atlas.harness import (
@@ -68,6 +69,7 @@ from atlas.harness.responses_errors import (
 )
 from atlas.harness.responses_errors import missing_key as missing_key
 from atlas.harness.wall_clock import utc_now
+from atlas.model_providers import ModelWire
 from atlas.pictures import Picture
 from atlas.source_evidence import ContextNote, summary_evidence, tool_result
 from atlas.store import allowances, traces
@@ -304,11 +306,15 @@ class OpenAITransport:
             return str(needed)
         return own.relayed() if isinstance(own, MessagesTransport) else _NO_MESSAGES_KEY
 
-    def relay_refusal(self) -> str | None:
-        """Why a coding job's calls through the model relay can't go out now (`relayed`), in the
-        user's words; None when they can."""
+    def coding_wire(self, *, messages: bool) -> ModelWire | NoModel:
+        """The API a new coding job's calls through the model relay go through: the Messages API
+        while the user's own Anthropic or OpenRouter key is the one their runs take and the job's
+        coding agent speaks it too (`messages`: on the Mac), else the Responses API; or why no
+        model can serve them (`relayed`)."""
+        if messages and not isinstance(self.relayed_messages(), str):
+            return "messages"
         relayed = self.relayed()
-        return relayed if isinstance(relayed, str) else None
+        return NoModel(relayed) if isinstance(relayed, str) else "responses"
 
     async def stream(
         self, request: ModelRequest, *, heard: Heard = None

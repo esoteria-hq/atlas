@@ -435,6 +435,8 @@ def test_with_no_public_relay_address_the_mac_reaches_the_relay_through_the_engi
         rpc.events_until_complete(session_id=session)
 
     assert start["relay"]["base_url"] == relay and start["relay"]["token"]
+    # On the key file's key its calls speak the Responses API.
+    assert start["relay"]["wire"] == "responses"
     assert more["method"] == "coding.reply"
     assert more["params"]["relay"]["base_url"] == relay and more["params"]["relay"]["token"]
 

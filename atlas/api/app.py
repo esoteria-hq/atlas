@@ -405,14 +405,14 @@ def _desk(
 ) -> ApprovalDesk:
     """The desk taking the rep's decisions, carrying out reviewed actions with the tools'
     context a run would have, each as a one-off task (`one_offs`), whose coding job's model
-    `transport` says (`relay_refusal`)."""
+    `transport` says (`coding_wire`)."""
     review_context = ToolContext(
         session_id="",
         memory=MemoryStore(),
         database=using.database,
         providers=using.providers,
         devices=devices,
-        relay_refusal=transport.relay_refusal,
+        coding_wire=lambda messages: transport.coding_wire(messages=messages),
         cloud_computer=using.cloud_computer,
         clock=using.clock,
         routine_control=routine_control,

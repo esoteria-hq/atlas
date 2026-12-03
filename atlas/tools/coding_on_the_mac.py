@@ -18,13 +18,14 @@ import hashlib
 import json
 
 from atlas import config, model_relay_route
-from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, CodingAgentName
+from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, CodingAgentName, NoModel
 from atlas.coding_job_results import ASK_THE_USER, ENDED, SHOW_IT_AND_SUM_UP, from_the_mac
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import NotPicked
 from atlas.connections.reach import NotConnected
 from atlas.devices.devices import Devices, OnTheLine
 from atlas.integrations.coding_agents import model_relay_address
+from atlas.model_providers import ModelWire
 from atlas.store import coding_job_tokens, coding_jobs, mac_execution
 from atlas.store.coding_jobs import Job
 from atlas.tools import coding_attachments
@@ -396,9 +397,12 @@ async def _relay(
     agent: CodingAgentName, job_id: str, task_id: str, context: ToolContext, now: float
 ) -> JsonObject | None:
     """The model relay with a fresh token, for Atlas's coding agent only: at its public address,
-    else at its path alone, which the Mac reads against the engine's address it reaches."""
+    else at its path alone, which the Mac reads against the engine's address it reaches; and the
+    API its calls go through, the one the user's model speaks (`ToolContext.coding_wire`)."""
     if not KINDS[agent].relayed:
         return None
     address = await model_relay_address() or model_relay_route.path(config.profile_name())
     token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task_id, now=now)
-    return {"base_url": address, "token": token}
+    wire = context.coding_wire(True) if context.coding_wire is not None else "responses"
+    sent: ModelWire = "responses" if isinstance(wire, NoModel) else wire
+    return {"base_url": address, "token": token, "wire": sent}

@@ -8,7 +8,7 @@ included (`coding_job_launch`)."""
 import contextlib
 import json
 
-from atlas.coding_agent_kinds import KINDS, MAC, CodingAgentName
+from atlas.coding_agent_kinds import KINDS, MAC, CodingAgentName, NoModel
 from atlas.coding_job_results import ENDED, Result
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import REPOSITORY_NAME, NotMade, NotPushed
@@ -110,14 +110,16 @@ async def cancel(args: JsonObject, context: ToolContext) -> str:
     return json.dumps(shown(job, await heard(job, receipt, context)), ensure_ascii=False)
 
 
-def without_a_model(agent: CodingAgentName, context: ToolContext, nothing: str) -> str | None:
+def without_a_model(
+    agent: CodingAgentName, context: ToolContext, nothing: str, *, on_the_mac: bool
+) -> str | None:
     """The call's error, saying `nothing` happened, when the model relay can't call a model
     for Atlas's coding agent now (on a subscription with no key); None for a coding agent it
     doesn't serve, or when it can."""
-    if not KINDS[agent].relayed or context.relay_refusal is None:
+    if not KINDS[agent].relayed or context.coding_wire is None:
         return None
-    refused = context.relay_refusal()
-    return None if refused is None else tool_error(f"{nothing} {refused}")
+    wire = context.coding_wire(on_the_mac)
+    return tool_error(f"{nothing} {wire.said}") if isinstance(wire, NoModel) else None
 
 
 async def reply(args: JsonObject, context: ToolContext) -> str:
@@ -137,7 +139,8 @@ async def reply(args: JsonObject, context: ToolContext) -> str:
     mode = reply_mode(args)
     if mode is None:
         return tool_error("`mode` is queue, steer or interrupt.")
-    if (refused := without_a_model(job.agent, context, "Nothing was sent.")) is not None:
+    on_the_mac = job.place == MAC
+    if refused := without_a_model(job.agent, context, "Nothing was sent.", on_the_mac=on_the_mac):
         return refused
     if job.place == MAC:
         return await coding_on_the_mac.reply(job, args, context)

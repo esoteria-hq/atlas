@@ -30,7 +30,8 @@ the same first (`ToolContext.relay_refusal`, `coding_job_asks.without_a_model`),
 starts: no relay token, no ask to the Mac or the cloud computer. A job on the user's own
 Anthropic or OpenRouter key calls the relay's Messages door instead (`/v1/messages`, a Mac job
 only: the cloud computer's coding agent speaks the Responses API, and goes on the key file's key
-beside such a key): each call is passed through on that key and model
+beside such a key; a Mac job's start and follow-ups name the API in `CodingRelay.wire`, from
+`OpenAITransport.coding_wire`): each call is passed through on that key and model
 (`OpenAITransport.relayed_messages`), with only the coding agent's own tools, reserved, traced and
 recorded the same way. A Responses call goes with the run's effort, `store: false`
 and the API's own needs (DeepSeek's

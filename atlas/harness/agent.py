@@ -551,7 +551,7 @@ class Agent:
             clock=self._clock,
             stopped=control.stopped,
             devices=self._devices,
-            relay_refusal=self._transport.relay_refusal,
+            coding_wire=lambda messages: self._transport.coding_wire(messages=messages),
             task=task,
             delegate=self._delegations.invoke,
             authorize=request_scope.check,

@@ -33,13 +33,21 @@ type CodingModel = Annotated[str, Field(max_length=80, pattern=r"^[A-Za-z0-9][A-
 type NamedSecrets = Annotated[dict[str, str], Field(max_length=32)]
 
 
+# The API a job's model calls speak to the relay: the Responses API, or, on the user's own
+# Anthropic or OpenRouter key, the Messages API (`/v1/messages`).
+type CodingWire = Literal["responses", "messages"]
+
+
 class CodingRelay(BaseModel):
     """The model relay Atlas's coding agent's model calls go to, and the job's token for it."""
 
     model_config = ConfigDict(extra="forbid")
 
+    # Its address, or, from an engine with no public address (a Self-hosted Atlas), its path
+    # alone, which the Mac reads against the engine's address it reaches.
     base_url: str
     token: str = Field(repr=False)
+    wire: CodingWire = "responses"
 
 
 class CodingAttachment(BaseModel):
