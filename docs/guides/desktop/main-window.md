@@ -3,7 +3,6 @@
 The main window's frame, as its spec (`.scratch/main-window/spec.md`) sets it out: the keyboard, the look, the shell (rail, top bar, ⌘K, toasts), work sections and Make, reaching Atlas, the page frame and page asks, and what Atlas keeps for itself. Moved from `desktop/AGENTS.md`.
 
 Old Atlas's paper-and-ink front end, ported a page per ticket (`.scratch/main-window/issues/`).
-Where each piece lives in old Atlas: `docs/old-atlas.md`.
 
 **Keyboard** (REDESIGN-R5 3.3; `components/use-roving-list.ts`, `lib/keyboard-focus.ts`). Each
 page has one list the arrows walk; its stops are its rows and, when one is open, the open card, in

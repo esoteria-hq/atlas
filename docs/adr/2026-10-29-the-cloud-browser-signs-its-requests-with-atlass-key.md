@@ -42,4 +42,3 @@ directory (`infra/server/README.md`, Web Bot Auth).
   so the key's signatures never reach a site on the machine or its network.
 - A machine takes, changes or drops the key only at its next boot. A rotated key fails
   verification on a machine still holding the old one until then, no worse off than unsigned.
-- Sources, measurements and how it was proven: `.scratch/cloud-computer-grok/issues/22-web-bot-auth.md`.

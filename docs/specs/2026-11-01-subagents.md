@@ -1,11 +1,7 @@
-# Subagents work the way Grok Bot's do
+# Subagents
 
 Status: ready-for-agent
 
-Source: Grok Bot's shipped helper prompts and tool lists in PR #166
-(`.scratch/grokbot-architecture/prompts/real-system-prompt/helpers/`, builder `ce1748b`, 30 Oct 2026),
-its main prompt's "Delegating and multitasking" and "The box desktop" sections
-(`…/latest-ce1748b/system-prompt.md`) and its `Task` tool (`…/snapshot-2026-10-09/tools.md`).
 Decided with the developer in a grilling session on 30 Oct 2026. This spec reverses two lines of
 `.scratch/background-subagents/spec.md`'s Out of Scope ("A cheaper or different model for
 Subagents" and "Named Subagent types with their own prompts").
@@ -27,16 +23,16 @@ the default cloud computer a third browsing Subagent waits two minutes and then 
 Atlas also talks about its machinery. It tells the user "what is running", and nothing stops it
 from saying "subagent" or a task id.
 
-Grok Bot works differently, and the developer wants Atlas to work the same way. Its main agent
-is a coordinator. It answers quick things itself, hands anything longer to a background executor,
-hands every browser step to a computerUse helper, and stays free to talk to the user. Each helper
-type has its own short prompt, its own tools (with a written reason for every tool it lacks) and,
-for video, its own model. The main agent keeps one helper per workstream, resumes it for
-follow-ups, and never mentions helpers to the user.
+The developer wants Atlas's main agent to be a coordinator instead. It answers quick things
+itself, hands anything longer to a background executor, hands every browser step to a computerUse
+Subagent, and stays free to talk to the user. Each Subagent type has its own short prompt, its own
+tools (with a written reason for every tool it lacks) and, for video, its own model. The main agent
+keeps one Subagent per workstream, resumes it for follow-ups, and never mentions Subagents to the
+user.
 
 ## Solution
 
-Atlas gets Grok Bot's six Subagent types, each named as Grok Bot names it:
+Atlas has six Subagent types:
 
 - the **executor** Subagent, for general work, which can also be started readonly so that its
   tools cannot change anything;
@@ -56,7 +52,7 @@ a read-only look at its screen. Atlas tells the user it has started, keeps talki
 each result when it arrives. It speaks about the work ("Checking Acme's pricing now"), never about
 executors, Subagents, task ids or dispatching.
 
-Atlas starts Subagents with Grok Bot's tools, written in Atlas's naming:
+Atlas starts Subagents with four tools:
 `subagent_start` (title, self-contained prompt, type, resume, attachments, background or
 waiting), `subagent_check`, `subagent_message` (a new instruction to a running Subagent without
 restarting it) and `subagent_stop` (one, or all). Each type's model is a setting in
@@ -159,7 +155,7 @@ Subagents cannot change routines, memory, skills or the profile; Atlas makes tho
 63. As a developer, I want the video model's key in the key file, so that secrets stay where every other secret is.
 64. As a developer, I want the Subagent's type and title on the wire contract, so that the desktop shows them from generated types.
 65. As a developer, I want the native helper's new app-driving commands in its contract and its conformance run, so that Mac and Windows implement the same thing.
-66. As a developer, I want the decisions recorded as ADRs, so that a future reader knows why Atlas now copies Grok Bot here.
+66. As a developer, I want the decisions recorded as ADRs, so that a future reader knows why Atlas works this way.
 67. As an Admin, I want each Subagent's type, model and outcome in its Trace, so that I can see which type did what and what it cost.
 
 ## Implementation Decisions
@@ -167,16 +163,15 @@ Subagents cannot change routines, memory, skills or the profile; Atlas makes tho
 ### Subagent types
 
 - A Subagent has a **Subagent type**: `executor`, `knowledgeWork`, `computerUse`,
-  `userComputerUse`, `watchVideo` or `videoReview`, Grok Bot's names kept as they are. The type is
+  `userComputerUse`, `watchVideo` or `videoReview`. The type is
   stored on the child task, is part of the task's wire contract, and is fixed for the Subagent's
   life, including when it is resumed.
 - `executor` takes a `readonly` flag. Readonly is enforced by its tools: no tool that changes
   anything is offered. The prompt line "Operate in readonly mode: do not modify anything." is
   added as well.
-- Each type has a **manifest**: the tools it gets, and for every tool it lacks, the written reason,
-  grouped as Grok Bot groups them (`tools-by-agent.md`). Atlas's own tools that Grok Bot lacks
-  (CRM changes, prospects, campaigns, finance, paid Atlas lookups, Instantly) are placed in the
-  manifests by the same principles:
+- Each type has a **manifest**: the tools it gets, and for every tool it lacks, the written reason.
+  Every tool, the sales tools (CRM changes, prospects, campaigns, finance, paid Atlas lookups,
+  Instantly) included, is placed in the manifests by these principles:
   - only the main agent talks to the user;
   - browser and desktop driving belongs to computerUse;
   - the user's own computer belongs to userComputerUse;
@@ -195,7 +190,7 @@ Subagents cannot change routines, memory, skills or the profile; Atlas makes tho
 ### Prompts
 
 - One shared **Subagent base prompt** replaces `build_system_prompt(subagent=True)`. Its sections
-  are Grok Bot's helper base (`buildSandSubagentSystemPrompt`), in Atlas's words:
+  are:
   - a role line naming the type ("You are Atlas running as the executor Subagent.");
   - only the final message is relayed;
   - no way to talk to the user;
@@ -214,17 +209,15 @@ Subagents cannot change routines, memory, skills or the profile; Atlas makes tho
     (with the `Status: done | partial | blocked` first line) and Desktop.
   - **userComputerUse:** The user's computer, with its confirmation policy.
   - **watchVideo and videoReview:** the video-specialist prompts, with no tools.
-  - **knowledgeWork:** nothing beyond the base, as in Grok Bot. Its difference is its manifest.
-- Grok Bot's Cursor-specific text is translated to Atlas's tools and words. Examples: the
-  untrusted fence becomes Atlas's fence, `DraftExternalMessage` becomes "Atlas raises the card",
-  the box becomes the cloud computer, and `box-chrome` becomes the cloud computer's own browser
-  start.
+  - **knowledgeWork:** nothing beyond the base. Its difference is its manifest.
+- The prompts name only Atlas's tools and words: the untrusted fence is Atlas's fence, a send is
+  "Atlas raises the card", and the machine is the cloud computer, with its own browser start.
 - The assignment keeps its engine-written parts: where the work came from, and the paid quote when
   there is one. The model's `prompt` replaces `job` / `background` / `bring_back`. The legacy
   argument shapes are accepted for sessions already stored.
-- A Subagent starts with no context. Grok Bot's forked-context switch is not built.
-- The main instructions get Grok Bot's "Delegating and multitasking" rules in Atlas's words, in
-  every surface except Compose. That covers:
+- A Subagent starts with no context. A forked-context switch is not built.
+- The main instructions get "Delegating and multitasking" rules, in every surface except
+  Compose. That covers:
   - the two-rounds rule;
   - one executor per workstream, resumed for follow-ups;
   - one or two running, four as a soft maximum unless the user asks for parallel work;
@@ -238,7 +231,7 @@ Subagents cannot change routines, memory, skills or the profile; Atlas makes tho
 
   The "Bigger jobs" section's current Subagent text is replaced, and Compose's main instructions
   carry no delegation text.
-- The main instructions get Grok Bot's "The box desktop" rule in Atlas's words: Atlas can look at
+- The main instructions get a rule for the task's screen: Atlas can look at
   the task's screen but never clicks, types or scrolls there itself; every browser step goes to
   computerUse. The site-playbook rule (paste a site skill's snippet into the brief) carries over
   for the site skills Atlas has.
@@ -274,12 +267,12 @@ Subagents cannot change routines, memory, skills or the profile; Atlas makes tho
 ### computerUse and the browser
 
 - A computerUse Subagent drives **its parent task's** browser and display. It does not get a new
-  browser of its own. That is why only one runs per task at a time, as in Grok Bot. A second
+  browser of its own. That is why only one runs per task at a time. A second
   start while one is running is refused, with the running one's id.
 - The main agent's browser-driving tools leave every main toolset. It keeps a read-only look at
   its screen (the snapshot and screenshot reads). Sign-in hand-off (`browser_ask_user`, Take over,
   Hand back) moves to computerUse, and the task waits on the sign-in as it does today.
-- Shared sign-ins across tasks are PR #170's work (`.scratch/cloud-computer-grok/`). This work
+- Shared sign-ins across tasks are PR #170's work. This work
   does not depend on it and does not repeat it. Once #170 merges, a computerUse Subagent starts
   signed in like any task.
 - Other Subagent types never get a browser. executor and knowledgeWork use web search and fetch,
@@ -287,7 +280,7 @@ Subagents cannot change routines, memory, skills or the profile; Atlas makes tho
 
 ### userComputerUse and the native helper
 
-- New native helper commands, mirroring Grok Bot's `computer_*` tools, on Mac and Windows:
+- New native helper commands, on Mac and Windows:
   - list apps;
   - resolve an app;
   - check permissions;
@@ -326,7 +319,7 @@ Subagents cannot change routines, memory, skills or the profile; Atlas makes tho
 - The task contract gains `subagent_type` and `description`, and the TypeScript types are
   regenerated. The Task panel shows the title for each Subagent.
 - ADRs written with this work:
-  - Subagents come in Grok Bot's types, each with its own prompt, tools and model.
+  - Subagents come in six types, each with its own prompt, tools and model.
   - The main agent coordinates: it delegates past two rounds of tool calls in every surface
     except Compose, and never drives the browser.
   - A computerUse Subagent drives its parent task's browser.
@@ -366,22 +359,17 @@ Subagents cannot change routines, memory, skills or the profile; Atlas makes tho
 ## Out of Scope
 
 - Routine runs, rounds, wake-ups and Open item checks running as Subagents that report through a
-  wake-parent tool, as Grok Bot runs routines. Wanted later, not built here.
-- Grok Bot's meeting request agent, and its nightly dream, sortMemories, carryOver and skills
-  passes.
+  wake-parent tool. Wanted later, not built here.
+- A meeting request agent, and nightly dream, sortMemories, carryOver and skills passes.
 - Shared sign-ins, the Vault and the Secure Form (PR #170).
-- Grok Bot's `CloudAgent` coding VMs, `SendToAgent` between bots, and the bot's own email inboxes.
-- The executor's forked-parent-context switch and Grok Bot's lean executor prompt variant.
+- Coding VMs, messages between agents, and Atlas's own email inboxes.
+- The executor's forked-parent-context switch and a lean executor prompt variant.
 - Subagents starting Subagents (depth stays 1).
 
 ## Further Notes
 
-- The tracking word for this is "Subagent type" in `GLOSSARY.md`. Grok Bot's "helper" is never
-  used, because "Helper" is Atlas's native binary.
-- Grok Bot's prompts were written for Cursor's box harness. Where a rule names a Cursor tool or
-  behaviour Atlas lacks (CloudAgent, the bot's own inboxes, iMessage), it is left out, not
-  invented.
-- Grok Bot's own models for executor and knowledgeWork are unknown, which is why they default to
-  Atlas's main model.
+- The tracking word for this is "Subagent type" in `GLOSSARY.md`. "Helper" is never used for a
+  Subagent, because "Helper" is Atlas's native binary.
+- executor and knowledgeWork have no model of their own, so they default to Atlas's main model.
 - On the default cloud computer (`t3.medium`), only two task browsers fit. Driving the parent's
   browser keeps a busy chat from using two slots for one task.

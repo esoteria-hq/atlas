@@ -8,7 +8,7 @@ Max plan. Chosen in Settings › Model (or with `model: claude-subscription` in 
 user's own `claude` program on their own login (`atlas/harness/claude_turns.py`). Anthropic's help
 article 15036540, read on 2026-11-29, says the Agent SDK and `claude -p` "still draw from your
 subscription limits" when signed in with a Claude plan; the changes it announced for 2026 are
-paused. The developer decided on 2026-11-29 to ship it as Capy and OpenMausBot do.
+paused. The developer decided on 2026-11-29 to ship it.
 
 ## Decision
 

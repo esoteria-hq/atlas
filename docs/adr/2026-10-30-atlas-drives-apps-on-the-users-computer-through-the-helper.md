@@ -50,7 +50,7 @@ user.
 ## Consequences
 
 Windows is wired the same way, but its Helper answers `unknown_command` until
-`.scratch/grokbot-subagents/issues/13-windows-helper-drives-apps.md` builds the commands, and the
+the Windows Helper's commands are built, and the
 Apps switch shows on a Mac only until then. The Helper's 5 s request timeout caps every step,
 which is why a wait is three seconds at most. A routine that needs an app on the user's computer
 reports it as blocked rather than driving the computer while the user is away.

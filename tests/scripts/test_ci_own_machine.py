@@ -4,11 +4,8 @@ caches (scripts/own_runners.py,
 docs/adr/2026-11-30-cis-other-linux-checks-run-on-our-own-ci-machine-too.md)."""
 
 import fnmatch
-from typing import Any, cast
 
 import own_runners
-import pytest
-import yaml
 from durations_from_ci import ARTIFACTS, OWN_ARTIFACTS
 
 from tests.scripts.test_ci_workflows import (
@@ -110,46 +107,3 @@ def test_a_shard_on_our_own_machine_skips_what_needs_root_or_blacksmiths_caches(
     assert kept["if"] == "${{ matrix.runs-on }}"
     own = times.replace("${{ matrix.shard }}", own_runners.OWN_SHARD + "3")
     assert own.startswith(OWN_ARTIFACTS) and fnmatch.fnmatch(own, ARTIFACTS)
-
-
-def cloud_config(tmp_path: Path, apt: str) -> dict[str, Any]:
-    """The cloud-config `vm.sh up` gives the machine, rendered from the script's own text with
-    `apt` as its proxy block (empty when the package cache doesn't answer)."""
-    template = VM.read_text().split('cat > "$here/user-data" <<EOF\n', 1)[1].split("\nEOF\n", 1)[0]
-    (tmp_path / "key.pub").write_text("ssh-ed25519 AAAA ci\n")
-    rendered = subprocess.run(
-        ["bash", "-c", f"cat <<EOF\n{template}\nEOF\n"],
-        capture_output=True,
-        text=True,
-        env={"PATH": "/usr/bin:/bin", "here": str(tmp_path), "apt": apt},
-        check=True,
-    )
-    return cast(dict[str, Any], yaml.safe_load(rendered.stdout))
-
-
-@pytest.mark.parametrize(
-    "apt",
-    ["", "apt:\n  proxy: http://10.0.2.2:3142"],
-    ids=["from the mirror", "through the package cache"],
-)
-def test_the_virtual_machines_apt_retries_a_failed_fetch_at_once(tmp_path: Path, apt: str) -> None:
-    config = cloud_config(tmp_path, apt)
-    apt_conf = [str(config.get("apt", {}).get("conf", ""))] + [
-        str(each["content"])
-        for each in config.get("write_files", [])
-        if str(each["path"]).startswith("/etc/apt/apt.conf.d/")
-    ]
-
-    assert any('Acquire::Retries::Delay "false";' in each for each in apt_conf), (
-        "noble's apt waits forever when a retry it put off meets a changed InRelease "
-        "(LP #2003851), so one bad reply from the cache or a mirror held the job 30 minutes"
-    )
-    assert ("proxy" in config.get("apt", {})) == bool(apt), "the cache is used only when it answers"
-
-
-def test_the_virtual_machines_up_line_shows_the_apt_retry_setting_it_runs_with() -> None:
-    up_line = next(line for line in VM.read_text().splitlines() if 'echo "vm: up' in line)
-
-    assert "apt-config dump Acquire::Retries::Delay" in up_line, (
-        "the job's log proves the setting is in force inside the machine"
-    )

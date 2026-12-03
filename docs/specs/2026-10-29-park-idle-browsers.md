@@ -19,7 +19,7 @@ Spec: `docs/specs/2026-10-29-cloud-computer.md`.
   `docs/adr/2026-10-29-idle-task-browsers-close-to-their-page-note.md`.
 - **Rule.** `cloud_computer/idle_closing.py`: once a minute, 30 idle minutes, or 5 while memory
   runs low (MemAvailable under 15% of MemTotal, or `/proc/pressure/memory` `some avg10` over 10%;
-  the 10% is my pick for Grok's "pressure rises"), oldest-idle first, at most 5 a check.
+  the 10% is my pick), oldest-idle first, at most 5 a check.
   `Browsers.close_idle` closes one browser per hold of the pool lock, so other tasks' requests go
   between closes. A frozen browser is thawed first so write-back reads running pages.
 - **Idle** = no request, no turn held, Atlas in control (Take over, and so teaching, keeps it), no
@@ -31,6 +31,6 @@ Spec: `docs/specs/2026-10-29-cloud-computer.md`.
   memory reading and check timing) and a runner case in `test_terminal_runner.py`. Capture can't
   run headless on a Mac (it needs a task's Linux display), so "capture is never closed" is covered
   by the code path, not a test; the Linux conformance run is where it could be added.
-- **Left.** The figures are Grok's, not measured on Atlas's machines. Passive Screen viewing does
+- **Left.** The figures are not measured on Atlas's machines. Passive Screen viewing does
   not keep a browser (it stays idle, as for freezing), so a user only watching sees its display go
   after the idle time.

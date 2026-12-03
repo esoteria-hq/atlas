@@ -8,8 +8,8 @@ approach away to try another.
 1. **Name the decision** the prototype exists to make: which layout, interaction or density, or
    for a behaviour question which behaviour, timing or approach. No decision means no prototype:
    go to Feature.
-2. **Gather references** when the design space is open: prior art, Old Atlas, the Grok Bot, Muse,
-   Town and Minimi studies (`AGENTS.md`, Reference repos). Skip when the direction is set.
+2. **Gather references** when the design space is open: prior art and
+   comparable products. Skip when the direction is set.
 3. **Build it throwaway** with the `prototype` skill, in the scratchpad, apart from the product
    code. When comparing, put the variants behind one switcher, each labelled
    (**exhaust-the-design-space**).

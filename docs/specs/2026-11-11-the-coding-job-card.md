@@ -1,13 +1,10 @@
-# 22: The coding job card at Grok Bot's level
+# 22: The coding job card
 
 **What to build:** the card and the job view of round-2 decision 7.
 
 **Blocked by:** 20
 
 **Status:** done (branch coding-jobs/22-card; see Comments for what is partial)
-
-Read `research/grok-bot-coding.md` section 2 and the 0.79.3 card it cites
-(`~/code/grok-re/static/v0793/.../chunk-cloud-agent-card-elevated-*.js`).
 
 - [x] The card shows status (Starting, Working, Done, Failed, Stopped), title, the repository or
       the new project's name (never internal ids), branch, "+N −N, N files", the PR with its state
@@ -45,7 +42,7 @@ words, one job's whole card or one card of rows for several. `CodingJobWorkResul
 [{role, text, steps [{tool, status, title}]}], cut, summary, commits, unavailable}` for Open. The
 PR's state is `coding_job_repositories.pr_state`, set from GitHub's `pull_request` deliveries.
 
-**Choices.** The launch no longer makes a card (Grok Bot's card shows only by SendToUser), so the
+**Choices.** The launch no longer makes a card (the card shows only by SendToUser), so the
 card is no asked card and never puts its launch under the run going; and a chat whose job waits
 only on its coding jobs (`coding-job` wait) isn't "Atlas at work" on the desktop, so the working
 line goes when the turn ends. Atlas's Work branch stays `atlas/job-<id>` (the Mac contract pins it,
@@ -53,7 +50,7 @@ the server's push rules key on it, ticket 23 is in the start code): the card hid
 renaming it; a readable Work branch is a follow-up. Open shows the job's view in the side pane, read
 every 3 s while it runs; a Mac job's steps stay on the Mac (no Mac read without touching
 `desktop/src/main/coding-jobs/`), so its view says so and shows its summary and commits. The full
-card keeps a Stop (Grok Bot's full card has none; its rows do).
+card keeps a Stop, as its rows do.
 
 **Checks.** Ruff and pyright on every changed Python file (34), `lint-imports` (26 kept),
 `scripts/check_docs.py`, `check_changes.py` (only coding_agent.py's length, from ticket 20).

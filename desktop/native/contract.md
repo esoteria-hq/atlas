@@ -83,7 +83,7 @@ Actions answer `via`: `ax` (an Accessibility action or attribute), `ax_press`, `
 Request fields are checked first (`bad_request`, `unknown_key`), then that `pid` is a running app
 (`app_not_running`), then Accessibility (`accessibility_denied`), then the snapshot, element and
 window. **written** means in the Windows helper and its conformance but not yet compiled or run on
-Windows (`.scratch/grokbot-subagents/issues/13-windows-helper-drives-apps.md`); it becomes
+Windows; it becomes
 **done** once CI's Windows conformance passes. Windows answers these shapes with the differences
 under "On Windows" below.
 
@@ -623,7 +623,7 @@ are read back for up to 2 s. It also checks `modifiers_unsupported`, and launche
 through `app-resolve`. Without the .NET SDK on PATH it skips the fixture, saying so.
 `elevated_window` needs an administrator's window, so a person checks it.
 
-Reference in old Atlas (`docs/old-atlas.md`): the Mac fn tap is `apps/desktop/src/main/fn-tap.ts`
+Reference in old Atlas: the Mac fn tap is `apps/desktop/src/main/fn-tap.ts`
 and `packages/capture/native/`; the Windows helper is `packages/capture/native-win/` and its key
 mapping is in `docs/WINDOWS-CLIENT.md`.
 

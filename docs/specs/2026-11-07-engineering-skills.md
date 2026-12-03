@@ -1,7 +1,7 @@
-# 15: Grok Bot's engineering and product bot skills
+# 15: Engineering and product skills
 
-**What to build:** Atlas does what Grok Bot's Engineering and Product bots do. Their template skills
-now marked "leave" come in under the skill import rules, with Cursor replaced by the coding job:
+**What to build:** Atlas does engineering and product work. The engineering and product template
+skills now marked "leave" come in under the skill import rules, with Cursor replaced by the coding job:
 Engineer Bot's playbook; Engineering Lead's onboard, decompose, chase, digest and pr-attribution;
 the SWE bot's router, triage, code, babysit, test and monitor; QA bot's post-merge fail gate; Proto
 Bot's build and codebase; figma bro's design-to-code handoff and motion notes; PM bot's PRD cut;
@@ -19,7 +19,7 @@ and the Nightly Audit Engineer's routine as a skill.
 
 ## Comments
 
-2026-11-07: built from the capture with a fit file each (`.scratch/template-skills/fits/`), every
+2026-11-07: built from the templates with a fit file each (`.scratch/template-skills/fits/`), every
 package passing the import checks and the skill scan.
 
 **Imported (19), category Engineering unless said.**
@@ -74,8 +74,8 @@ this as a PR". The eval itself wasn't run: it needs a model key.
 
 **Checks run.** tests/skills (all), tests/evals/test_skill_picking.py, the prompt and skill-listing
 tests (chat v2 prompt, run kind prompts, the user in model words, skill list, template skills
-listed, connector skills and guides listed, skills, load-first rules, Muse life and selling skills,
-Grok errand skills, dashboards are canvases, routine read, Atlas offers its service) and
+listed, connector skills and guides listed, skills, load-first rules, life and selling skills,
+errand skills, dashboards are canvases, routine read, Atlas offers its service) and
 tests/test_cli.py; ruff and pyright on the changed test files. Not driven with verify-atlas: the
 skills' effect rests on a live model and a real Repository.
 

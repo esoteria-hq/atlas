@@ -8,8 +8,8 @@ the user's computer, carrying out the work the user asks for within that request
 ### Codebases
 
 **Old Atlas**:
-The previous Atlas codebase, `esoteria-hq/esoteria-atlas` (local: `~/code/esoteria-atlas`), which we port pieces from. See `docs/old-atlas.md`.
-_Avoid_: esoteria-atlas, legacy Atlas, v1
+The previous Atlas codebase, which pieces of this one were ported from.
+_Avoid_: legacy Atlas, v1
 
 **Hermes**:
 Hermes Agent (`NousResearch/hermes-agent`, local: `~/code/hermes-agent`), the open-source agent whose patterns this repo follows.

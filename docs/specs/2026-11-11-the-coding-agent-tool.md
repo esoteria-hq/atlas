@@ -1,14 +1,11 @@
-# 20: The `CodingAgent` tool does what Grok Bot's `CloudAgent` does
+# 20: The `CodingAgent` tool's coding abilities
 
-**What to build:** every coding ability Grok Bot's coordinator has, on Atlas's coding jobs:
+**What to build:** the full set of coding abilities, on Atlas's coding jobs:
 round-2 decisions 2, 3, 4, 8 and 9.
 
 **Blocked by:** 18
 
 **Status:** done (branch coding-jobs/20-tool; see Comments for what is partial)
-
-Read `research/grok-bot-coding.md` sections 1, 3 and 5 first; match Grok Bot's wording for each
-action's description where it fits Atlas.
 
 - [x] Actions: `list` (scope launched | all, include archived, limit), `find_by_pr`, `models`
       (per coding agent; used only when the user asks for a model), `repositories` (the user's
@@ -20,7 +17,7 @@ action's description where it fits Atlas.
 - [x] Launch takes `starting_ref`, `title`, `model` (only when asked) and `secret_names` (names of
       the user's saved secrets, set as environment variables for the job; never values; `.env`
       files refused).
-- [x] Attachments follow Grok Bot's limits: files up to 25 MB, videos up to 15 MB, 46 MB per call,
+- [x] Attachments are limited: files up to 25 MB, videos up to 15 MB, 46 MB per call,
       local files only, other binaries refused, each saved under `uploads/` and listed in the prompt.
 - [x] A new project starts with no repository; `publish_repository` (name and private or public,
       from a question card the user answered) makes it on their GitHub and pushes. The 2026-11-08
@@ -35,10 +32,10 @@ action's description where it fits Atlas.
 - [x] The tool works on a profile with only a Mac (no cloud computer), offering `where: mac`.
 - [x] A PR a job opened with no card is a Result in Today's output, tagged per decision 9.
 - [x] Auto Review allows launch and reply by default and blocks only a brief that publishes or
-      sends data somewhere the user didn't name (Grok Bot's rule, `research/grok-bot-coding.md` §5).
+      sends data somewhere the user didn't name.
 - [x] Skills: `source-control` no longer says every merge waits on a card; Atlas never approves a PR
-      written by the person it works for (comments instead); the GitHub routine trigger has Grok
-      Bot's 15 events and refuses repo-wide `pr-pushed`, `pr-comment`, `inline-review-comment` and
+      written by the person it works for (comments instead); the GitHub routine trigger has
+      15 events and refuses repo-wide `pr-pushed`, `pr-comment`, `inline-review-comment` and
       `review-commented`, and CI without a PR needs `ciBranch`.
 - [x] Tests on seam 1 (the engine end to end, with the pretend cloud computer and pretend GitHub)
       for each action and rule above.
@@ -74,9 +71,9 @@ Mac's start is the desktop's, ticket 21's area), and `secret_names` only to Atla
 (the user's own get only their key; the service's filter stays). `publish_repository` is refused
 for a new project on the Mac (its push is the desktop's). Artifacts of a cloud job are on the cloud
 computer already, in its folder; a Mac job's stay on the Mac and are listed with Mac paths. The
-GitHub routine trigger and the attachment limits were already Grok Bot's (contract
-`GitHubTrigger`, `skills/writing-routines`, `coding_attachments.py`); checked, unchanged. Left out
-of Grok Bot's actions as decision 2 says: `publish_app`, Projects, `is_canvas`, `custom_mode`,
+GitHub routine trigger and the attachment limits were already in place (contract
+`GitHubTrigger`, `skills/writing-routines`, `coding_attachments.py`); checked, unchanged. Actions
+left out as decision 2 says: `publish_app`, Projects, `is_canvas`, `custom_mode`,
 `task_id`, `model_params`.
 
 **Checks.** Ruff and pyright on every changed file; `lint-imports` (26 kept). Engine tests:
@@ -117,5 +114,5 @@ run under Ask every time is owed. Watch and adopt, find_by_pr, delete, the runaw
 Result row are proved on seam 1 only.
 
 **Seen, not fixed.** Asked for "a new project: a tiny Python script", Atlas wrote it with Shell
-instead of a job (Grok Bot's hand-off covers non-trivial work, so this may be right). It offered
+instead of a job (the hand-off rule covers non-trivial work, so this may be right). It offered
 publishing once in words before the question card, and sent a "Waiting on prime-report" message.

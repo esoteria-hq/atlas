@@ -1,4 +1,4 @@
-# 15: Grok Bot's details on draft cards
+# 15: Details on draft cards
 
 **What to build:** Draft cards show their fields editable without pressing Edit, the rate-limit line while sending ("Gmail is rate limiting, retrying in N s" / "still rate limiting, nothing was sent"), "Changed in this revision" highlighting after a redraft, Allow recipient as a visible key, and the user's day around the meeting on an invite.
 

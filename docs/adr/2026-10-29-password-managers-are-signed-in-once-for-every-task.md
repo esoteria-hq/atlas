@@ -52,5 +52,3 @@ fill's is.
 - A break-in as the browser's user reaches the managers' stored state, still encrypted by their
   master password or key, beside every saved session; for a Bitwarden the user set never to lock,
   the key is there too.
-- How it was built, measured and proven, and the live check left:
-  `.scratch/cloud-computer-grok/issues/14-password-managers.md`.

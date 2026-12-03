@@ -1,6 +1,6 @@
 # Cancel on a Secure Form ends it
 
-Status: accepted (2026-12-01, ESO-687). Amends `2026-11-02-cards-take-grok-bots-layout-in-atlas-look.md`
+Status: accepted (2026-12-01, ESO-687). Amends `2026-11-02-cards-take-one-layout-in-atlas-look.md`
 (its Consequences line on the Secure Form).
 
 The Secure Form's panel had Cancel and Submit, and Cancel only closed the panel: the form stayed

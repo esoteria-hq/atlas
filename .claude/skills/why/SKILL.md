@@ -44,16 +44,11 @@ empty search is a finding. Spawn one investigator per source below, all in one m
    Always spawn. Best at rationale captured during review. Playbook: the git and `gh` commands
    above, plus `git log -G '<regex>'`, co-changed files in the same commits, and
    `rg -n -C2 '(TODO|FIXME|HACK|NOTE)' <file>`.
-2. **The written record**: ADRs (`docs/adr/`), specs (`docs/specs/`), `GLOSSARY.md`, the
-   architecture page (`docs/architecture/`), each area's `AGENTS.md`, and specs and tickets in
+2. **The written record**: ADRs (`docs/adr/`), specs (`docs/specs/`), `GLOSSARY.md`, each area's `AGENTS.md`, and specs and tickets in
    `.scratch/<feature>/` with their `## Comments`. Always spawn. Best at decisions written before
    they became code. Playbook: `rg -l` for the target's symbols and its glossary words across
    these paths, then read each hit whole.
-3. **The reference studies**, when the target follows another product (Grok Bot, Hermes, Old
-   Atlas, Muse, Town, Minimi; `AGENTS.md`, Reference repos and studies). Best at "we copied this
-   from X". Playbook: the study copies under `~/code/atlas-studies/`, `~/code/grok-re`,
-   `~/code/hermes-agent` and `~/code/esoteria-atlas`, quoted by file and line.
-4. **Any other MCP in this session** that holds evidence of a different kind: a tracker, long-form
+3. **Any other MCP in this session** that holds evidence of a different kind: a tracker, long-form
    docs, team chat, traces or errors. One investigator per MCP, its playbook written from the MCP's
    own tools.
 

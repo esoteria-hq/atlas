@@ -1,34 +1,31 @@
-# Cloud computer: Grok Bot's machine and sign-ins, Atlas's safety inside it
+# Cloud computer: one machine, saved sign-ins, Atlas's safety inside it
 
 Status: ready-for-agent
 
 Decided in a grilling session on 2026-10-29 (per_5). The sources were the Cloud computer tab of the
-Skills Spec Sheet (claude.ai/artifact/LqyopVeJmVu6Wv94GsiqDH, sections 00–10), Grok Bot's
-`COMPUTER.md`, the `sign-in`, `vault`, `in-chat-forms`, `no-connector-fallback` and `routines`
-skills in PR #166, and per_4's Auto Review spec (`.scratch/approvals-auto-review/spec.md`, branch
-`approvals-auto-review`). Decisions: `docs/adr/2026-10-29-sign-ins-are-saved-once-for-every-task.md`,
+Skills Spec Sheet (claude.ai/artifact/LqyopVeJmVu6Wv94GsiqDH, sections 00–10) and per_4's Auto
+Review spec (`.scratch/approvals-auto-review/spec.md`, branch `approvals-auto-review`). Decisions: `docs/adr/2026-10-29-sign-ins-are-saved-once-for-every-task.md`,
 `docs/adr/2026-10-29-the-cloud-computer-may-hold-the-users-command-line-logins.md`,
 `docs/adr/2026-10-29-fast-wake-is-a-firecracker-trial-not-ec2-hibernation.md`.
 
 ## Problem Statement
 
-The user's cloud computer feels slower and more fiddly than Grok Bot's:
+The user's cloud computer feels slow and fiddly:
 
 - **Logins don't carry over.** Each chat, routine or helper gets its own Chrome profile. If the user
   signs in to LinkedIn in one chat, the next chat is signed out unless the user picks that sign-in
-  for it. On Grok Bot, the user signs in once and every bot is signed in from then on.
+  for it. The user should sign in once and have every task signed in from then on.
 - **Every password or code means Take over.** The user has to take the Screen's mouse and keyboard
-  and type it themselves. That is slow, and awkward from a phone. Grok Bot has saved logins, a
-  password manager, codes read from the inbox and a Secure Form, and hands over the screen only
+  and type it themselves. That is slow, and awkward from a phone. Atlas should try saved logins, a
+  password manager, codes read from the inbox and a Secure Form, and hand over the screen only
   when none of those work.
 - **Command-line tools can't stay signed in.** `gh` isn't installed, and nothing Atlas signs in to
-  on the terminal is kept. On Grok Bot, a CLI login is a one-time setup that serves every later
-  run.
+  on the terminal is kept. A CLI login should be a one-time setup that serves every later run.
 - **Captchas always stop for the user,** even the ones Atlas could pass itself.
 - **Waking is slow and forgetful.** After 5 idle minutes the machine stops. The next computer step
   waits about a minute, and open pages, half-filled forms and running programs are gone. Atlas's
   EC2 hibernation keeps memory, but was measured slower than a cold start: 67 s against 51 s.
-  Grok Bot's Firecracker machine resumes from a snapshot.
+  A Firecracker machine resumes from a snapshot.
 - **The machine is older.** It runs Debian 12, which is now on long-term support, with no ripgrep
   and no gh.
 - **Some reliability is unproven or broken.** Nobody has checked that disk backups run or that a
@@ -38,7 +35,7 @@ The user's cloud computer feels slower and more fiddly than Grok Bot's:
 
 ## Solution
 
-Grok Bot's machine and sign-in experience, with Atlas's safety kept inside. Built in this order:
+A faster machine and fewer sign-in steps, with Atlas's safety kept inside. Built in this order:
 
 1. **Fix reliability first.** Prove backups and one restore. Write the page-address note
    atomically. Tell the run when a background command ends. Prove the recovery checks on a real
@@ -48,7 +45,7 @@ Grok Bot's machine and sign-in experience, with Atlas's safety kept inside. Buil
 3. **Saved sign-ins.** The user signs in to a site once, in any chat, routine or helper, and from
    then on every task starts signed in there until the site signs them out. Two tasks can use the
    same site at the same moment. Logins already made in older tasks are carried over.
-4. **The Vault and the Secure Form, in Grok Bot's sign-in order.** Atlas tries these in turn:
+4. **The Vault and the Secure Form, in a fixed sign-in order.** Atlas tries these in turn:
    - a value the user sent in chat;
    - already signed in;
    - a login saved in the Vault;
@@ -67,7 +64,7 @@ Grok Bot's machine and sign-in experience, with Atlas's safety kept inside. Buil
 8. **Signed-in command-line tools.** `gh` and similar tools sign in once and stay signed in.
    Every terminal command goes through Auto Review: what the user asked for runs, and what nobody
    asked for becomes a card.
-9. **Grok's smaller machine pieces.** Start waking the machine as soon as a request needs it. Sign
+9. **Smaller machine pieces.** Start waking the machine as soon as a request needs it. Sign
    browser requests with Web Bot Auth. Park idle task browsers when memory runs low.
 10. **Fast-wake trial.** Self-host E2B's open-source Firecracker engine on one of our own AWS
     machines and measure the time from paused to a usable, signed-in browser. We switch only if
@@ -93,7 +90,7 @@ Grok Bot's machine and sign-in experience, with Atlas's safety kept inside. Buil
 11. As a user, I want the cloud computer on a supported, current operating system, so that it keeps getting security fixes.
 12. As a user, I want Python 3.13 and a current Node LTS on the cloud computer, so that scripts Atlas writes use current versions.
 13. As a user, I want ripgrep on the cloud computer, so that Atlas searches my files quickly.
-14. As a user, I want gh on the cloud computer, so that Atlas can do GitHub work from the terminal the way Grok Bot does.
+14. As a user, I want gh on the cloud computer, so that Atlas can do GitHub work from the terminal.
 15. As a developer, I want every existing cloud computer check re-run on the new image, so that nothing that worked on Debian 12 breaks.
 
 ### Saved sign-ins
@@ -165,7 +162,7 @@ Grok Bot's machine and sign-in experience, with Atlas's safety kept inside. Buil
 65. As a user, I want money, deletes, access changes and sends to many people to always get a card whatever the terminal does, so that the floor still holds.
 66. As a user, I want a CLI login used for reads and for work I asked for directly, never to get round an action Atlas's own tools refused, so that the login doesn't become a loophole.
 
-### Grok's smaller pieces
+### Smaller pieces
 
 67. As a user, I want the machine to start waking as soon as my request clearly needs the browser, a file or a command, so that most of the wake time is hidden.
 68. As a user, I want a question that only needs my email or calendar to leave the machine asleep, so that it isn't woken for nothing.
@@ -177,7 +174,7 @@ Grok Bot's machine and sign-in experience, with Atlas's safety kept inside. Buil
 71. As a developer, I want E2B's open-source engine run on one of our own AWS machines with Atlas's cloud computer inside, so that we measure fast wake without a vendor holding logins.
 72. As a developer, I want the time from paused to a usable browser that is still signed in measured over many cycles across several days, so that the switch decision rests on numbers.
 73. As a developer, I want the trial's cost per user and its failure modes recorded, so that the decision record weighs them.
-74. As a user, I eventually want the cloud computer to wake in seconds with my open pages and forms still there, so that it feels like Grok Bot's.
+74. As a user, I eventually want the cloud computer to wake in seconds with my open pages and forms still there, so that it feels always on.
 
 ## Implementation Decisions
 
@@ -193,8 +190,7 @@ Grok Bot's machine and sign-in experience, with Atlas's safety kept inside. Buil
 - **Background command notices.** When a background command ends, or its output matches a pattern
   the run registered when starting it, the engine wakes or informs the owning run with that exact
   command's saved outcome, keyed by its command id. A notice that arrives after the user's Stop is
-  dropped. Polling stays available. This follows Grok's AwaitShell wake and Muse's delivered
-  result.
+  dropped. Polling stays available.
 - **Recovery checks on a real machine:** a private login survives a cold restart; a sign-in is used
   by a second task; long unattended work completes. Each is recorded with the other cloud
   computer acceptance evidence. These run again after saved sign-ins ship.
@@ -221,14 +217,13 @@ Grok Bot's machine and sign-in experience, with Atlas's safety kept inside. Buil
 - **Every task browser loads the store when it starts and writes its changes back as they
   happen,** merged per cookie, a change replacing only the version its browser last saw, so a
   browser holding an older session takes the newer one instead of overwriting it. A sign-out
-  (cookie deleted) is written back too. Tasks keep their own Chrome profile for tabs, history and preferences, which is Grok's
-  shape: own profile, shared login files.
+  (cookie deleted) is written back too. Tasks keep their own Chrome profile for tabs, history and preferences:
+  own profile, shared login files.
 - **Reuse browser-use's storage-state handling** (`StorageStateWatchdog`: load and save storage
   state over CDP) for load and write-back. Don't write our own. Atlas's existing per-origin cookie
   and local-storage cloning, used for selections today, is the fallback where browser-use falls
   short.
-- **Considered:** Grok's approach of linking every profile's cookie database file to one shared
-  file. Not chosen, because Chrome holds its cookie database locked while running. The ticket
+- **Considered:** linking every profile's cookie database file to one shared file. Not chosen, because Chrome holds its cookie database locked while running. The ticket
   confirms this before settling.
 - **No turn-taking between Atlas tasks on the same origin.** The one remaining exclusion: while
   the user holds Take over on a task whose page is on an origin, Atlas's other tasks don't type,
@@ -322,8 +317,8 @@ Grok Bot's machine and sign-in experience, with Atlas's safety kept inside. Buil
 
 ### Sign-in order
 
-The order and behaviour come from Grok's `sign-in` skill. They are written into Atlas's sign-in
-skill and the browser instructions; secrets are enforced in code.
+The order and behaviour are written into Atlas's sign-in skill and the browser instructions;
+secrets are enforced in code.
 
 0. A value the user sent in chat: use it for that field and keep it out of replies.
 1. Already signed in, through saved sign-ins.
@@ -394,13 +389,13 @@ Also:
   - the code floor (money, destructive deletes, access changes, more than 10 recipients) applies
     on top;
   - Mac commands are unchanged: read-only box, no card.
-- **Instruction rule** (Grok's wording): a CLI login is for reads and work the user asked for
+- **Instruction rule:** a CLI login is for reads and work the user asked for
   directly, never to get around an action Atlas's own tools refused. Atlas's GitHub tools stay the
   first choice for GitHub writes.
 - The cloud computer still holds no Atlas keys and no connector tokens. It now holds website
   sessions and the CLI logins the user set up. See the decision record on command-line logins.
 
-### Grok's smaller pieces
+### Smaller pieces
 
 - **Early wake.** The engine starts the machine's wake as soon as a request is classified as
   needing the browser, a file or a command, not when the app opens. An email or calendar-only
@@ -408,9 +403,9 @@ Also:
 - **Web Bot Auth.** Sign the cloud browser's outgoing requests with HTTP message signatures under a
   published key directory, as Cloudflare's signed-agents programme defines. Start from Cloudflare's
   open-source `web-bot-auth` code. Registration with Cloudflare is a developer step.
-- **Parking idle browsers.** Grok parks a screen after 30 idle minutes, or 5 when free memory
-  drops under 15%, at most 5 per tick. Atlas parks idle task browsers the same way, with their
-  page note kept so they reopen where they were.
+- **Parking idle browsers.** Atlas parks an idle task browser after 30 idle minutes, or 5 when
+  free memory drops under 15%, at most 5 per tick, with its page note kept so it reopens where it
+  was.
 
 ### Fast-wake trial
 
@@ -478,7 +473,7 @@ Also:
 - Cards in the Vault.
 - A Settings list of signed-in sites.
 - AWS Lambda MicroVMs, E2B's hosted cloud and any hosted browser.
-- Grok's admin rights and open network for commands.
+- Admin rights and an open network for commands.
 - Passkeys forwarded to the Mac.
 - Desktop Office editing on the cloud computer, which stays a known limit.
 
@@ -491,13 +486,13 @@ Also:
     Secure Form, the Vault and password managers;
   - per_4's Auto Review list gains terminal commands;
   - the ADRs named at the top record each boundary move.
-- **Grok's skills are already imported.** The `skills-upgrade` branch has imported Grok's `vault`,
-  `sign-in` and `in-chat-forms` skills word for word, each with "Atlas can't do this step yet: the
-  password vault" lines, and with Grok's 1Password step deleted. When the Vault, the Secure Form
+- **The sign-in skills are already imported.** The `skills-upgrade` branch has imported the
+  `vault`, `sign-in` and `in-chat-forms` skills, each with "Atlas can't do this step yet: the
+  password vault" lines, and with their 1Password step deleted. When the Vault, the Secure Form
   and password managers ship, those imported skills are the instructions:
   - remove the can't-do lines;
   - restore the password-manager step (1Password and Bitwarden);
-  - map Grok's `Vault` and `RequestUserForm` to Atlas's `vault_*` tools and `request_user_form`;
+  - map the skills' `Vault` and `RequestUserForm` to Atlas's `vault_*` tools and `request_user_form`;
   - rename "the password vault" to **the Vault**, following the glossary, in the skills-upgrade
     mapping table;
   - remove the card parts of `vault` (no cards, to stay out of PCI scope).
@@ -505,5 +500,3 @@ Also:
   Don't write a second set of sign-in instructions.
 - **Glossary terms** used: Saved sign-ins, Secure Form, Vault, Obsidian vault, Take over, Screen,
   cloud computer.
-- **Grok's sources in PR #166:** `COMPUTER.md` and the skills `sign-in`, `vault`, `in-chat-forms`,
-  `no-connector-fallback` and `routines`.
