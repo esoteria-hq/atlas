@@ -5,7 +5,9 @@ stand-ins on PATH that record how they were run. The host's own programs are on 
 never its Chrome or Chromium. The computer's distribution is Debian's unless a test writes
 another into its os-release (`Computer.os_release`)."""
 
+import contextlib
 import os
+import signal
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -17,6 +19,8 @@ SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "install.sh"
 MAC_LABEL = "ai.esoteria.atlas.engine"
 CHROME_LABEL = "ai.esoteria.atlas.chrome"
 CHROME_NAMES = ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser")
+# The host's own systemd never answers a test, even one that takes the stand-in away.
+SYSTEMD_PROGRAMS = ("systemctl", "journalctl", "loginctl")
 CHROME_FOR_TESTING = (
     "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.88/linux64/"
     "chrome-linux64.zip"
@@ -29,7 +33,11 @@ FAKES = {
 mkdir -p .venv/bin
 if [ "${{PWD##*/}}" = cloud_computer ]; then
   echo "uv $* in cloud_computer" >> "$LOG"
-  printf '#!/bin/sh\n' > .venv/bin/cloud-computer
+  cat > .venv/bin/cloud-computer <<'SERVICE'
+#!/bin/sh
+echo "chrome $$ $*" >> "$SERVED"
+exec sleep 600
+SERVICE
   chmod +x .venv/bin/cloud-computer
   exit 0
 fi
@@ -37,7 +45,10 @@ echo "uv $*" >> "$LOG"
 ln -sf {sys.executable} .venv/bin/python
 cp "$FAKES/atlas-engine" .venv/bin/atlas
 """,
+    # `atlas serve` runs until stopped, and writes down its process id, Vault key and arguments,
+    # as the cloud-computer stand-in does (SERVED).
     "atlas-engine": """echo "atlas $* ATLAS_HOME=$ATLAS_HOME" >> "$LOG"
+[ "$1" = serve ] && echo "engine $$ ${ATLAS_VAULT_KEY:-} $*" >> "$SERVED" && exec sleep 600
 # `atlas model` says what RUNS_ON holds: the line for a profile already on a model that works.
 [ "$1" = model ] && [ -n "${RUNS_ON:-}" ] && echo "$RUNS_ON"
 if [ "$1" = setup ]; then
@@ -78,7 +89,14 @@ case "$1" in
 esac
 exit 0
 """,
+    # With NO_SYSTEMD it answers as in a container or WSL whose init isn't systemd.
     "systemctl": """echo "systemctl $*" >> "$LOG"
+if [ -n "${NO_SYSTEMD:-}" ]; then
+  echo "System has not been booted with systemd as init system (PID 1). Can't operate." >&2
+  echo "Failed to connect to bus: Host is down" >&2
+  exit 1
+fi
+[ "$*" = "--user is-system-running" ] && echo running
 [ -n "${FAIL_CHROME_SERVICE:-}" ] && [ "$*" = "--user restart atlas-chrome.service" ] && exit 1
 exit 0
 """,
@@ -167,6 +185,31 @@ class Computer:
         path = Path(self.env["LOG"])
         return path.read_text().splitlines() if path.exists() else []
 
+    def served(self, name: str) -> list[tuple[int, str]]:
+        """Each start of the engine or Atlas's Chrome (`name`) the services made, in order: its
+        process id and what it wrote down (the engine's Vault key and arguments, Chrome's
+        arguments)."""
+        path = Path(self.env["SERVED"])
+        lines = path.read_text().splitlines() if path.exists() else []
+        return [
+            (int(line.split(" ", 2)[1]), line.split(" ", 2)[2])
+            for line in lines
+            if line.split(" ", 1)[0] == name
+        ]
+
+    def running(self, name: str) -> list[int]:
+        """The process ids of `name`'s starts that still run."""
+        return [pid for pid, _ in self.served(name) if alive(pid)]
+
+    def stop_what_it_started(self) -> None:
+        """Kills the process group of each start still running, so no test leaves one behind."""
+        for name in ("engine", "chrome"):
+            for pid in self.running(name):
+                with contextlib.suppress(ProcessLookupError):
+                    group = os.getpgid(pid)
+                    if group != os.getpgid(0):
+                        os.killpg(group, signal.SIGKILL)
+
     def mac_engine(self) -> str | None:
         """The engine's job as `launchctl print` shows it (running or exiting), or None when
         launchd has no such job."""
@@ -191,6 +234,15 @@ class Computer:
             timeout=HANG_GUARD,
             cwd=self.home,
         )
+
+
+def alive(pid: int) -> bool:
+    """Whether process `pid` runs: there, and not a zombie waiting to be reaped."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+    except OSError:
+        return False
+    return stat.rsplit(")", 1)[1].split()[0] != "Z"
 
 
 def git(repo: Path, *args: str) -> str:
@@ -224,7 +276,9 @@ def computer(tmp_path: Path, os_name: str = "Linux") -> Computer:
     tools.mkdir()
     for folder in (Path("/usr/bin"), Path("/bin")):
         for program in folder.iterdir():
-            if program.name not in CHROME_NAMES and not (tools / program.name).exists():
+            if program.name in CHROME_NAMES + SYSTEMD_PROGRAMS:
+                continue
+            if not (tools / program.name).exists():
                 (tools / program.name).symlink_to(program)
     for name, body in FAKES.items():
         (fakes / name).write_text("#!/bin/bash\n" + body)
@@ -239,6 +293,8 @@ def computer(tmp_path: Path, os_name: str = "Linux") -> Computer:
         "ATLAS_INSTALL_UV": str(fakes / "uv"),
         "LANG": "C.UTF-8",
         "ATLAS_INSTALL_OS_RELEASE": str(tmp_path / "os-release"),
+        "SERVED": str(tmp_path / "served"),
+        "XDG_RUNTIME_DIR": str(tmp_path / "runtime"),
     }
     (tmp_path / "os-release").write_text('PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nID=debian\n')
     if os_name == "Darwin":

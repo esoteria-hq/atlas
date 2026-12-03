@@ -6,6 +6,8 @@
 #   curl -fsSL …/install.sh | bash -s -- --from ~/code/atlas --cloud-computer docker
 #
 # It never asks anything, so a program (the Mac app's first launch) can run it as a person does.
+# On Linux with no systemd user session (a container, WSL without systemd) it starts the engine
+# and Atlas's Chrome itself, and `atlas-service start` in its folder starts them after a restart.
 # Running it again updates the code and its packages and restarts the engine; the profile's data
 # and keys are never replaced. Written for macOS's /bin/bash 3.2 and both BSD and GNU tools.
 #
@@ -390,6 +392,140 @@ WantedBy=default.target
 EOF
 }
 
+# Whether this login has a systemd user session to keep Atlas running: its manager answers. A
+# container, WSL without systemd and a distribution with another init have none, so Atlas runs as
+# processes the installer starts (atlas-service). su and sudo -u leave XDG_RUNTIME_DIR unset though
+# the user's manager may run, as Hermes Agent found.
+systemd_user_session() {
+  command -v systemctl >/dev/null 2>&1 || return 1
+  if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -O "/run/user/$(id -u)" ]; then
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+  fi
+  case "$(systemctl --user is-system-running </dev/null 2>/dev/null)" in
+    running | degraded | starting | initializing) return 0 ;;
+  esac
+  return 1
+}
+
+sh_quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+
+autostart_entry() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/$MAC_LABEL.desktop"; }
+
+# Without systemd, each service is a script in services/ that runs its command again two seconds
+# after it stops, as the unit's Restart=always does.
+write_engine_process() {
+  mkdir -p "$install_dir/services"
+  cat >"$install_dir/services/engine" <<EOF
+#!/bin/sh
+# Atlas's engine for this user, written by scripts/install.sh where there is no systemd user
+# session: $LINUX_UNIT's \`atlas serve\` on 127.0.0.1, run again whenever it stops.
+set -a && . $(sh_quote "$atlas_home/keys.env") && set +a
+export ATLAS_HOME=$(sh_quote "$atlas_home") PATH=$(sh_quote "$(service_path)")
+cd $(sh_quote "$atlas_home") || exit 1
+umask 077
+while :; do $(sh_quote "$atlas") serve --host 127.0.0.1 --port $port; sleep 2; done
+EOF
+  chmod 755 "$install_dir/services/engine"
+}
+
+write_chrome_process() {
+  mkdir -p "$install_dir/services"
+  cat >"$install_dir/services/chrome" <<EOF
+#!/bin/sh
+# Atlas's Chrome for this user, written by scripts/install.sh where there is no systemd user
+# session: $CHROME_UNIT's command, run again whenever it stops.
+export PATH=$(sh_quote "$(service_path)")
+cd $(sh_quote "$atlas_home/atlas-chrome") || exit 1
+umask 077
+while :; do $(chrome_command | while IFS= read -r word; do printf '%s ' "$(sh_quote "$word")"; done); sleep 2; done
+EOF
+  chmod 755 "$install_dir/services/chrome"
+}
+
+# The command that starts and stops the services above: the installer's, a desktop login's
+# (autostart_entry) and the user's after a restart, which the next steps name.
+write_atlas_service() {
+  {
+    cat <<EOF
+#!/bin/sh
+# Starts or stops Atlas on this computer, which has no systemd user session to keep it running,
+# written by scripts/install.sh: Atlas's Chrome and the engine, each in a session of its own, its
+# process id in run/ and what it says in logs/.
+#   atlas-service start [engine|chrome]   starts each that isn't running
+#   atlas-service stop [engine|chrome]    stops each that is
+here=$(sh_quote "$install_dir")
+EOF
+    cat <<'EOF'
+cd / || exit 1
+
+# The process id run/ holds for service $1 while that process is still the service: after a
+# restart the number can belong to another program.
+running() {
+  pid=$(cat "$here/run/$1.pid" 2>/dev/null) || return 1
+  case "$pid" in "" | *[!0-9]*) return 1 ;; esac
+  tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | grep -qxF "$here/services/$1" || return 1
+  echo "$pid"
+}
+
+start() {
+  [ -x "$here/services/$1" ] || return 0
+  running "$1" >/dev/null && return 0
+  mkdir -p "$here/run" "$here/logs"
+  [ ! -f "$here/logs/$1.log" ] || mv -f "$here/logs/$1.log" "$here/logs/$1.log.1"
+  setsid "$here/services/$1" </dev/null >"$here/logs/$1.log" 2>&1 &
+  echo "$!" >"$here/run/$1.pid"
+}
+
+# TERM to the service's whole session, and KILL to what is left after 130 seconds, the engine's
+# time to finish its steps (TimeoutStopSec in atlas.service).
+stop() {
+  if pid=$(running "$1"); then
+    kill -TERM "-$pid" 2>/dev/null
+    tries=0
+    while kill -0 "-$pid" 2>/dev/null && [ "$tries" -lt 1300 ]; do
+      sleep 0.1
+      tries=$((tries + 1))
+    done
+    kill -KILL "-$pid" 2>/dev/null
+  fi
+  rm -f "$here/run/$1.pid"
+}
+
+case "${1:-}" in
+  start) for name in ${2:-chrome engine}; do start "$name"; done ;;
+  stop) for name in ${2:-engine chrome}; do stop "$name"; done ;;
+  *) echo "usage: $0 start|stop [engine|chrome]" >&2; exit 2 ;;
+esac
+EOF
+  } >"$install_dir/atlas-service"
+  chmod 755 "$install_dir/atlas-service"
+}
+
+# A desktop that runs the login entries in ~/.config/autostart starts Atlas at login.
+write_autostart() {
+  entry=$(autostart_entry)
+  mkdir -p "$(dirname "$entry")"
+  printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Atlas' \
+    "Comment=Starts Atlas's engine and Atlas's Chrome when you log in" \
+    "Exec=\"$install_dir/atlas-service\" start" 'Terminal=false' 'NoDisplay=true' \
+    'X-GNOME-Autostart-enabled=true' >"$entry"
+}
+
+# Stops the processes an earlier run started without systemd and removes what starts them, for a
+# run that hands Atlas to systemd and for --uninstall.
+leave_processes() {
+  [ -x "$install_dir/atlas-service" ] && quietly "$install_dir/atlas-service" stop
+  rm -rf "$install_dir/atlas-service" "$install_dir/services" "$install_dir/run" "$(autostart_entry)"
+}
+
+# Removes the units an earlier run gave systemd, which this login can't reach, so a systemd that
+# comes back doesn't start a second Atlas beside the processes.
+leave_systemd_units() {
+  user_units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+  rm -f "$user_units/$LINUX_UNIT" "$user_units/$CHROME_UNIT" \
+    "$user_units/default.target.wants/$LINUX_UNIT" "$user_units/default.target.wants/$CHROME_UNIT"
+}
+
 # bootout returns while the engine is still stopping, and until launchd has dropped the job it
 # refuses to bootstrap the label again; it kills the engine once ExitTimeOut has passed.
 stop_mac_service() {
@@ -412,9 +548,14 @@ start_service() {
     quietly launchctl enable "$domain/$MAC_LABEL"
     quietly launchctl bootstrap "$domain" "$(mac_plist)" ||
       fail 8 "launchd wouldn't start the engine ($(mac_plist))."
+  elif [ "$supervisor" = processes ]; then
+    write_engine_process
+    write_atlas_service
+    quietly "$install_dir/atlas-service" stop engine
+    quietly "$install_dir/atlas-service" start engine ||
+      fail 8 "the engine couldn't be started ($install_dir/atlas-service)."
+    write_autostart
   else
-    quietly systemctl --user show-environment ||
-      fail 8 "this login has no systemd user manager (systemctl --user), which keeps the engine running."
     write_linux_unit
     if ! { quietly systemctl --user daemon-reload &&
       quietly systemctl --user enable "$LINUX_UNIT" &&
@@ -427,6 +568,8 @@ start_service() {
 engine_log_tail() {
   if [ "$os" = macos ]; then
     tail -n 30 "$(mac_logs)/engine.log" >>"$log" 2>&1
+  elif [ "$supervisor" = processes ]; then
+    tail -n 30 "$install_dir/logs/engine.log" >>"$log" 2>&1
   else
     journalctl --user -u "$LINUX_UNIT" -n 30 --no-pager </dev/null >>"$log" 2>&1
   fi
@@ -581,8 +724,17 @@ next_steps() {
     say_next "Choose a model: install Claude Code (curl -fsSL https://claude.ai/install.sh | bash), run claude once to sign in, then in Atlas choose Settings › Model › Use my Claude subscription."
   fi
   say_next "Or your ChatGPT plan: install Codex (curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release $CODEX_VERSION), run codex login, then Settings › Model › Use my ChatGPT subscription."
-  if [ "$os" = linux ] && [ ! -e "/var/lib/systemd/linger/$(id -un)" ]; then
+  if [ "$supervisor" = systemd ] && [ ! -e "/var/lib/systemd/linger/$(id -un)" ]; then
     say_next "To keep Atlas running while you're logged out, run: loginctl enable-linger $(id -un)"
+  elif [ "$supervisor" = processes ]; then
+    if [ -n "${XDG_CURRENT_DESKTOP:-}" ]; then
+      say_next "Atlas starts when you log in to this desktop. If it isn't running, start it with: $install_dir/atlas-service start"
+    else
+      say_next "Nothing starts Atlas when this computer restarts, as it has no systemd user session. To start it then, run: $install_dir/atlas-service start"
+    fi
+    if [ -n "${WSL_DISTRO_NAME:-}" ] || grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; then
+      say_next "On WSL, systemd keeps Atlas running: add a [boot] section with systemd=true to /etc/wsl.conf, run wsl --shutdown in Windows, then run this command again."
+    fi
   fi
   say_next "Run this command again any time to update Atlas; your data stays."
 }
@@ -850,6 +1002,11 @@ start_chrome_service() {
     stop_mac_service "$CHROME_LABEL" || return 1
     quietly launchctl enable "gui/$(id -u)/$CHROME_LABEL"
     quietly launchctl bootstrap "gui/$(id -u)" "$(chrome_plist)"
+  elif [ "$supervisor" = processes ]; then
+    write_chrome_process
+    write_atlas_service
+    quietly "$install_dir/atlas-service" stop chrome
+    quietly "$install_dir/atlas-service" start chrome
   else
     write_chrome_linux_unit
     quietly systemctl --user daemon-reload &&
@@ -890,6 +1047,8 @@ wait_for_chrome() {
   done
   if [ "$os" = macos ]; then
     tail -n 30 "$(mac_logs)/chrome.log" >>"$log" 2>&1
+  elif [ "$supervisor" = processes ]; then
+    tail -n 30 "$install_dir/logs/chrome.log" >>"$log" 2>&1
   else
     journalctl --user -u "$CHROME_UNIT" -n 30 --no-pager </dev/null >>"$log" 2>&1
   fi
@@ -937,6 +1096,9 @@ service_chrome() {
   if [ "$os" = macos ]; then
     [ -f "$(chrome_plist)" ] &&
       sed -n '/<string>--chrome<\/string>/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$(chrome_plist)"
+  elif [ "$supervisor" = processes ]; then
+    [ -f "$install_dir/services/chrome" ] &&
+      sed -n "s/.*'--chrome' '\([^']*\)'.*/\1/p" "$install_dir/services/chrome"
   else
     [ -f "$(chrome_unit)" ] && sed -n 's/^ExecStart=.*"--chrome" "\([^"]*\)".*/\1/p' "$(chrome_unit)"
   fi
@@ -974,10 +1136,16 @@ remove_atlas_chrome() {
     [ -f "$(chrome_plist)" ] || return 0
     quietly launchctl bootout "gui/$(id -u)/$CHROME_LABEL"
     rm -f "$(chrome_plist)"
-  elif [ -f "$(chrome_unit)" ]; then
+    return 0
+  fi
+  if [ -f "$(chrome_unit)" ]; then
     quietly systemctl --user disable --now "$CHROME_UNIT"
     rm -f "$(chrome_unit)"
     quietly systemctl --user daemon-reload
+  fi
+  if [ -f "$install_dir/services/chrome" ]; then
+    quietly "$install_dir/atlas-service" stop chrome
+    rm -f "$install_dir/services/chrome"
   fi
 }
 
@@ -1041,7 +1209,14 @@ write_settings() {
 
 install() {
   check_programs git curl tar
-  if [ "$os" = macos ]; then check_programs launchctl; else check_programs systemctl; fi
+  if [ "$os" = macos ]; then
+    check_programs launchctl
+  elif systemd_user_session; then
+    supervisor=systemd
+  else
+    supervisor=processes
+    check_programs setsid
+  fi
   mkdir -p "$install_dir" || fail 1 "couldn't make $install_dir."
   touch "$install_dir/.atlas-install"
   take_lock
@@ -1069,6 +1244,8 @@ install() {
   set_up_profile
   make_vault_key
   [ "$cloud_computer" = docker ] && run_cloud_computer
+  [ "$supervisor" = systemd ] && leave_processes
+  [ "$supervisor" = processes ] && leave_systemd_units
   if [ "$browser" = yes ]; then run_atlas_chrome; else stop_atlas_chrome; fi
   start_service
   wait_for_engine
@@ -1098,6 +1275,7 @@ uninstall() {
       rm -f "$(linux_unit)"
       quietly systemctl --user daemon-reload
     fi
+    leave_processes
   fi
   remove_atlas_chrome
   if command -v docker >/dev/null 2>&1 && quietly docker container inspect atlas-cloud-computer; then
@@ -1181,6 +1359,7 @@ main() {
   chrome_missing=""
   chrome_said=""
   chrome=""
+  supervisor=""
   detect_system
   if [ "$mode" = uninstall ]; then uninstall; else install; fi
 }
