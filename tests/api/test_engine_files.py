@@ -328,3 +328,71 @@ async def test_an_ask_files_does_not_answer_here_is_refused(files: EngineFiles) 
         await files.ask("files.write", {"path": "~/Documents/x.md"})
 
     assert refused.value.code == "bad_request"
+
+
+SECRETS = {
+    ".ssh/server-notes.txt": "SECRETMARKER ssh host notes",
+    ".aws/credentials.txt": "SECRETMARKER aws_secret_access_key",
+    ".git-credentials": "https://dana:SECRETMARKER@github.com",
+    ".netrc": "machine example.com password SECRETMARKER",
+    "project/.ssh/config.md": "SECRETMARKER Host acme",
+    "backup/home/.docker/config.json": '{"auths": "SECRETMARKER"}',
+    "backup/home/.config/gcloud/notes.md": "SECRETMARKER gcloud",
+}
+ORDINARY = {
+    "notes.md": "SECRETMARKER is the codename of the Acme launch",
+    "ssh-notes/plan.md": "SECRETMARKER rollout plan",
+    "project/.docker/README.md": "how the project builds",
+}
+
+
+@pytest.fixture(params=["mounted", "documents"])
+def open_folder(
+    request: pytest.FixtureRequest, home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[Path, str]:
+    """An open folder and how the engine names it: Docker's /documents, or ~/Documents."""
+    if request.param == "documents":
+        return home / "Documents", "~/Documents"
+    mounted = tmp_path / "documents"
+    mounted.mkdir()
+    monkeypatch.setenv("ATLAS_DOCUMENTS", str(mounted))
+    return mounted, str(mounted)
+
+
+async def test_secrets_anywhere_in_an_open_folder_are_never_listed_searched_read_or_changed(
+    home: Path, open_folder: tuple[Path, str]
+) -> None:
+    folder, shown = open_folder
+    for path, text in {**SECRETS, **ORDINARY}.items():
+        put(folder, path, text)
+    files = EngineFiles("linux", home, name="Framework")
+
+    async def entries(path: str) -> list[str]:
+        answer = await files.ask("files.list", {"path": path, "hidden": True, "limit": 50})
+        return [entry["name"] for entry in answer["entries"]]
+
+    async def search(**asked: Any) -> list[str]:
+        params = {"words": None, "name": None, "kind": None, "folder": None}
+        params |= {"changed_after": None, "changed_before": None, "limit": 50, **asked}
+        answer = await files.ask("files.search", params)
+        return [found["path"] for found in answer["files"]]
+
+    assert await entries(shown) == ["backup", "project", "ssh-notes", "notes.md"]
+    assert await entries(f"{shown}/project") == [".docker"]
+    assert await entries(f"{shown}/backup/home") == [".config", ".docker"]
+    assert await search(words="SECRETMARKER") == [f"{shown}/notes.md", f"{shown}/ssh-notes/plan.md"]
+    assert await search(name="ssh") == [f"{shown}/ssh-notes"]
+    assert await search(name="credentials") == []
+    assert listed(await changed(files)) == [f"{shown}/notes.md", f"{shown}/ssh-notes/plan.md"]
+    data, _ = await read_whole(files, f"{shown}/project/.docker/README.md")
+    assert data == b"how the project builds"
+    for path in SECRETS:
+        with pytest.raises(Refused) as refused:
+            await files.ask(
+                "files.read", {"path": f"{shown}/{path}", "fingerprint": None, "offset": 0}
+            )
+        assert refused.value.code == "off_limits", path
+    for place in (".ssh", "project/.ssh", ".aws"):
+        with pytest.raises(Refused) as refused:
+            await entries(f"{shown}/{place}")
+        assert refused.value.code == "off_limits", place

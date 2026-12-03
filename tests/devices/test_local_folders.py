@@ -98,6 +98,67 @@ def test_where_keys_and_sign_ins_are_kept_is_off_limits(
     assert off_limits(str(tmp_path / where))
 
 
+@pytest.mark.parametrize(
+    "where",
+    [
+        "home/Documents/project/.ssh/config",
+        "home/Documents/backup/.aws/credentials",
+        "home/Desktop/old laptop/.gnupg/pubring.kbx",
+        "home/Downloads/copy/.git-credentials",
+        "home/Documents/copy/.netrc",
+        "home/Documents/copy/.password-store/bank.gpg",
+        "home/Documents/copy/.kube/config",
+        "home/Documents/copy/.azure/accessTokens.json",
+        "home/Documents/copy/.docker/config.json",
+        "home/Documents/copy/.config/gcloud/credentials.db",
+        "home/Documents/copy/.mozilla/firefox/profile/logins.json",
+        "home/Documents/copy/.config/BraveSoftware/Default/Login Data",
+        "home/Documents/copy/.config/Bitwarden/data.json",
+        "home/Documents/copy/.local/share/keyrings/login.keyring",
+        "atlas-home/documents/.ssh/server-notes.txt",
+        "atlas-home/documents/home/.aws/credentials",
+    ],
+)
+def test_where_keys_and_sign_ins_are_kept_is_off_limits_at_any_depth_of_an_open_folder(
+    off_limits: local_folders.OffLimits, tmp_path: Path, where: str
+) -> None:
+    assert off_limits(str(tmp_path / where))
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "home/Documents/.bashrc",
+        "home/Documents/.atlas/keys.env",
+        "home/Documents/.docker/buildx/instances",
+        "home/Desktop/.config/autostart/notes.desktop",
+        "atlas-home/documents/.profile",
+        "atlas-home/documents/.atlas/keys.env",
+    ],
+)
+def test_the_places_off_limits_at_home_are_off_limits_at_each_open_folder_too(
+    off_limits: local_folders.OffLimits, tmp_path: Path, where: str
+) -> None:
+    assert off_limits(str(tmp_path / where))
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "home/Documents/ssh-notes/plan.md",
+        "home/Documents/aws/credentials.md",
+        "home/Documents/dotfiles/.bashrc",
+        "home/Documents/project/.docker/Dockerfile",
+        "home/Documents/project/.config/app.yaml",
+        "atlas-home/documents/project/.atlas/notes.md",
+    ],
+)
+def test_names_like_a_secret_place_below_an_open_folder_are_not_off_limits(
+    off_limits: local_folders.OffLimits, tmp_path: Path, where: str
+) -> None:
+    assert not off_limits(str(tmp_path / where))
+
+
 def test_atlas_own_folder_is_off_limits_but_the_documents_mounted_in_it(
     off_limits: local_folders.OffLimits,
 ) -> None:
