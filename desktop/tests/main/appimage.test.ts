@@ -1,12 +1,29 @@
 // Atlas updates itself on Linux only when it runs from its own AppImage: APPIMAGE alone can be left
-// over from another AppImage that started it (a terminal or editor running as one). Reopened, it
-// starts that AppImage again once it has ended.
+// over from another AppImage that started it (a terminal or editor running as one). Reopened or
+// updated, it starts that AppImage again once it has ended, holding nothing the old copy held.
 import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { ownAppImage, reopenAppImage } from "../../src/main/appimage";
+import { installAppImage, ownAppImage, reopenAppImage } from "../../src/main/appimage";
+
+const APPIMAGE_TS = join(import.meta.dirname, "../../src/main/appimage.ts");
+
+/** A stand-in AppImage in a folder of its own: run, it writes its arguments to `started`. */
+function standIn(): { folder: string; image: string; started: string } {
+  const folder = mkdtempSync(join(tmpdir(), "atlas-reopen-"));
+  const started = join(folder, "started");
+  const image = join(folder, "Atlas.AppImage");
+  writeFileSync(image, `#!/bin/sh\necho "$@" > ${started}\n`);
+  chmodSync(image, 0o755);
+  return { folder, image, started };
+}
+
+const startedWith = async (started: string) => {
+  await vi.waitFor(() => expect(existsSync(started)).toBe(true), { timeout: 3000 });
+  return readFileSync(started, "utf8");
+};
 
 const MOUNT = "/tmp/.mount_AtlasXy12";
 
@@ -36,11 +53,7 @@ describe("whether Atlas runs from its own AppImage", () => {
 
 describe("reopening Atlas from its own AppImage", () => {
   it("starts the AppImage with Atlas's arguments once this Atlas has ended", async () => {
-    const folder = mkdtempSync(join(tmpdir(), "atlas-reopen-"));
-    const started = join(folder, "started");
-    const image = join(folder, "Atlas.AppImage");
-    writeFileSync(image, `#!/bin/sh\necho "$@" > ${started}\n`);
-    chmodSync(image, 0o755);
+    const { image, started } = standIn();
     const atlas = spawn("sleep", ["0.5"]);
     const ended = new Promise((resolve) => atlas.on("exit", resolve));
     const env = { APPIMAGE: image, APPDIR: dirname(process.execPath) };
@@ -59,5 +72,104 @@ describe("reopening Atlas from its own AppImage", () => {
 
   it("does nothing when Atlas doesn't run from its own AppImage", () => {
     expect(reopenAppImage({}, "/opt/Atlas/Atlas", [], process.pid)).toBe(false);
+  });
+
+  // Started holding the old Atlas's descriptors, the new copy kept the AppImage runtime's keepalive
+  // pipe and the crash reporter's socket open, and with them the old copy's mount, its deleted file
+  // and its crash reporter, for as long as it ran (live 2026-12-03). Atlas's main process runs on
+  // Node, whose children inherit every descriptor not marked close-on-exec (Bun's don't).
+  it("starts the AppImage holding none of the descriptors this Atlas had open", async () => {
+    const { folder, image } = standIn();
+    const held = join(folder, "held");
+    const marker = join(folder, "atlas-had-this-open");
+    writeFileSync(marker, "");
+    writeFileSync(
+      image,
+      `#!/bin/sh\nfor fd in /proc/$$/fd/*; do readlink "$fd"; done > ${held}.tmp; mv ${held}.tmp ${held}\n`,
+    );
+    const env = JSON.stringify({ APPIMAGE: image, APPDIR: "/" });
+    const atlas = [
+      `const { reopenAppImage } = await import(${JSON.stringify(APPIMAGE_TS)});`,
+      `reopenAppImage(${env}, process.execPath, [], process.pid);`,
+    ].join(" ");
+    spawn("bash", ["-c", 'exec 44<"$0"; exec node --input-type=module -e "$1"', marker, atlas], {
+      stdio: "ignore",
+    });
+
+    await vi.waitFor(() => expect(existsSync(held)).toBe(true), { timeout: 3000 });
+    expect(readFileSync(held, "utf8").split("\n")).not.toContain(marker);
+  });
+
+  // A container started with `sleep infinity` reaps nothing, so an Atlas that ended stays a zombie.
+  it("starts the AppImage once this Atlas has ended, though nothing reaps it", async () => {
+    const { image, started } = standIn();
+    const reaper = spawn("sh", ["-c", 'sh -c "exit 0" & echo $!; exec sleep 30'], {
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    try {
+      const pid = Number(
+        await new Promise<string>((resolve) => reaper.stdout.once("data", (line) => resolve(`${line}`))),
+      );
+      await vi.waitFor(
+        () => expect(readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.[0]).toBe("Z"),
+        { timeout: 3000 },
+      );
+
+      reopenAppImage({ APPIMAGE: image, APPDIR: "/" }, process.execPath, ["--x"], pid);
+
+      expect(await startedWith(started)).toBe("--x\n");
+    } finally {
+      reaper.kill();
+    }
+  });
+});
+
+describe("installing an update to Atlas's own AppImage", () => {
+  it("puts the update in its place and starts it, with no arguments, once this Atlas has ended", async () => {
+    const { folder, image, started } = standIn();
+    const update = join(folder, "Atlas-0.1.11.AppImage");
+    writeFileSync(update, readFileSync(image));
+    chmodSync(update, 0o755);
+    writeFileSync(image, "the old copy");
+    const atlas = spawn("sleep", ["0.5"]);
+    const ended = new Promise((resolve) => atlas.on("exit", resolve));
+    const env = { APPIMAGE: image, APPDIR: "/" };
+
+    expect(installAppImage(update, env, process.execPath, atlas.pid ?? 0, true)).toBe(true);
+
+    expect(readFileSync(image, "utf8")).toContain("echo");
+    expect(existsSync(update)).toBe(false);
+    expect(existsSync(started)).toBe(false);
+    await ended;
+    expect(await startedWith(started)).toBe("\n");
+  });
+
+  // An ordinary Quit installs a ready update and stays closed; electron-updater ran the new copy
+  // from Atlas instead and waited for it to end.
+  it("starts nothing when not to relaunch", async () => {
+    const { folder, image, started } = standIn();
+    const update = join(folder, "Atlas-0.1.11.AppImage");
+    writeFileSync(update, readFileSync(image));
+    chmodSync(update, 0o755);
+    const atlas = spawn("sleep", ["0.1"]);
+    const ended = new Promise((resolve) => atlas.on("exit", resolve));
+
+    expect(
+      installAppImage(update, { APPIMAGE: image, APPDIR: "/" }, process.execPath, atlas.pid ?? 0, false),
+    ).toBe(true);
+    await ended;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+
+    expect(existsSync(started)).toBe(false);
+    expect(existsSync(update)).toBe(false);
+  });
+
+  it("installs nothing when Atlas doesn't run from its own AppImage", () => {
+    const { folder, image } = standIn();
+    const update = join(folder, "Atlas-0.1.11.AppImage");
+    writeFileSync(update, "the new copy");
+
+    expect(installAppImage(update, {}, "/opt/Atlas/Atlas", process.pid, true)).toBe(false);
+    expect(readFileSync(image, "utf8")).toContain("echo");
   });
 });
