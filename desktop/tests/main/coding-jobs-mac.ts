@@ -70,6 +70,9 @@ case "$FAKE_AGENT" in
     git init -q ../state/decoy && git -C ../state/decoy commit -q --allow-empty -m "Decoy"
     git -C ../state/decoy branch -q "$(git rev-parse --abbrev-ref HEAD)"
     echo "gitdir: $(cd ../state/decoy/.git && pwd)" > .git;;
+  links) ln -s "$FAKE_OUTSIDE/kept" escape && ln -s "$FAKE_OUTSIDE/kept" ../state/escape
+    echo "$prompt" > fixed.txt && git add fixed.txt && git commit -qm "Fix the login loop";;
+  leftover) echo "$prompt" > half-done.txt;;
   push-main) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
     git push -q origin HEAD:refs/heads/main 2> ../state/push.txt; echo "pushed=$?" >> ../state/push.txt;;
   *) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
@@ -212,7 +215,8 @@ export const SKILL_NAMES = [
   "test-driven-development",
 ];
 
-/** A pretend gh: signed in unless told otherwise, opening pull request 7. */
+/** A pretend gh: signed in unless told otherwise, opening pull request 7, whose state (OPEN,
+ * MERGED or CLOSED) is what the test wrote to `FAKE_GH_PR_STATE`; none fails. */
 const GH = `#!/bin/sh
 echo "$@" >> "$FAKE_GH_LOG"
 while [ -n "$FAKE_GH_GATE" ] && [ -e "$FAKE_GH_GATE" ]; do sleep 0.05; done
@@ -220,6 +224,7 @@ case "$1 $2" in
   "auth status") [ -n "$FAKE_GH_SIGNED_OUT" ] && exit 1; exit 0;;
   "pr create") for word; do [ "$previous" = "--body-file" ] && cat "$word" >> "$FAKE_GH_LOG"; previous=$word; done
     echo "https://github.com/acme/site/pull/7";;
+  "pr view") cat "$FAKE_GH_PR_STATE" 2>/dev/null || { echo "no pull requests found" >&2; exit 1; };;
 esac
 `;
 
@@ -309,6 +314,7 @@ export function mac(
     PYTHONDONTWRITEBYTECODE: "1",
     FAKE_AGENT_TOKEN: join(scratch, "token.log"),
     FAKE_GH_LOG: join(scratch, "gh.log"),
+    FAKE_GH_PR_STATE: join(scratch, "pr-state"),
     FAKE_OPENCODE_CONFIG: join(scratch, "opencode.json"),
     FAKE_OPENCODE_PID: join(scratch, "opencode.pid"),
     FAKE_SKILLS_SEEN: join(scratch, "skills.seen"),
@@ -319,7 +325,7 @@ export function mac(
   const exported = Object.entries(pretend)
     .map(([name, value]) => `export ${name}=${quoted(value)}; `)
     .join("");
-  const runner = macCodingJobs({
+  const ports: CodingJobPorts = {
     home,
     shell: (command) => {
       commands.push(command);
@@ -343,9 +349,25 @@ export function mac(
     skills: SKILLS,
     engine: () => engine,
     ended: (job) => ended.push(job),
-  });
+  };
+  const runner = macCodingJobs(ports);
   runners.push(runner);
-  return { home, scratch, temps, github: join(github, "site.git"), runner, ended, commands };
+  /** Atlas started again on this Mac. */
+  const reopen = () => {
+    const again = macCodingJobs(ports);
+    runners.push(again);
+    return again;
+  };
+  return {
+    home,
+    scratch,
+    temps,
+    github: join(github, "site.git"),
+    runner,
+    reopen,
+    ended,
+    commands,
+  };
 }
 
 /** The user's Project folder in the test's home, and the files git keeps of it that a job never

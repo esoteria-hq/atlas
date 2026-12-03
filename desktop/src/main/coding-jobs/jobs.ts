@@ -68,7 +68,8 @@ import { relayAddress } from "./relay";
 import { ownSession, saidSince, tellOwn } from "./own-agent-turns";
 import { jsonLines, PROGRAMS, quoted } from "./programs";
 import { commitsIn, type GitRead, progressIn } from "./progress";
-import { pushWorkBranch, workRange } from "./push";
+import { collected, pushWorkBranch, workRange } from "./push";
+import { removeJob } from "./clear-away";
 import { chooseSideCopy, makeSideCopy, projectGit, publishSideCopy } from "./side-copy";
 import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
@@ -139,6 +140,7 @@ export interface MacCodingJobs {
     | "coding.status"
     | "coding.dump"
     | "coding.transcript"
+    | "coding.remove"
   >;
   /** The ends the engine hasn't said it heard, told again (after each hello). */
   tellAgain(): void;
@@ -242,28 +244,8 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
   };
   const nameOf = (agent: MacCodingAgent) => (agent === "atlas" ? ATLAS_NAME : PROGRAMS[agent].name);
 
-  /** Runs a program, its output and errors together. */
-  const collect = (
-    command: { program: string; args: string[] },
-    cwd: string,
-    environment: Record<string, string | undefined> = env,
-  ) =>
-    new Promise<{ code: number | null; output: string }>((resolve) => {
-      const { program, args } = command;
-      const child = spawn(program, args, {
-        cwd,
-        env: environment,
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      let output = "";
-      child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
-      child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
-      child.on("error", (error) => resolve({ code: null, output: error.message }));
-      child.on("close", (code) => resolve({ code, output }));
-    });
-
   /** Runs a command line in the user's shell, its output and errors together. */
-  const run = (command: string, cwd: string) => collect(ports.shell(command), cwd);
+  const run = (command: string, cwd: string) => collected(ports.shell(command), cwd, env);
 
   /** A command line in the box's shell inside the job's box, as the job's coding agent runs. */
   const boxedCommand = (kept: Kept, command: string) => {
@@ -295,7 +277,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
   const readerOf =
     (kept: Kept): GitRead =>
     async (gitArgs) =>
-      collect(
+      collected(
         boxedCommand(kept, `git ${gitArgs}`),
         join(folderOf(kept.job_id), REPOSITORY),
         await boxEnvOf(kept),
@@ -759,6 +741,12 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           ? await served.server.messages(served.session).catch(() => events)
           : events;
         return read(openCodeEntries(messages));
+      },
+      // Deleted: a job still working stopped first.
+      "coding.remove": async ({ job_id }) => {
+        const state = live.get(job_id);
+        if (state) await halt(state, "stopped");
+        return { job_id, removed: await removeJob(run, root, job_id, read(job_id)?.project) };
       },
     },
     tellAgain: () => {

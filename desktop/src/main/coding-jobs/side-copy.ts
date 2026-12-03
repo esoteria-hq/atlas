@@ -19,7 +19,7 @@ import { pushWorkBranch, type Pushed, type Run, type WorkBranch } from "./push";
 
 /** git on the user's project, outside the box: no hook it holds runs, and no file system monitor
  * starts. */
-const GIT = "git -c core.hooksPath=/dev/null -c core.fsmonitor=false";
+export const GIT = "git -c core.hooksPath=/dev/null -c core.fsmonitor=false";
 
 /** The Project folder a job works a side copy of, as its record keeps it; each path where it
  * really is. */

@@ -7,6 +7,7 @@
 // (atlas/connections/coding_job_github.py): the job's own Work branch only (`atlas/<job id>`),
 // never forced (GitHub refuses a push that isn't a fast-forward), nothing when the job rewrote the
 // commit it started from or changed anything under .github/ (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CodingJobOnTheMac } from "../../contract/generated";
@@ -42,6 +43,26 @@ export interface WorkBranch {
 }
 
 export type Pushed = Pick<CodingJobOnTheMac, "pr_url" | "not_pushed">;
+
+/** Runs a program, outside any box unless `command` is boxed, its output and errors together. */
+export function collected(
+  command: { program: string; args: string[] },
+  cwd: string,
+  env: Record<string, string | undefined>,
+): Promise<{ code: number | null; output: string }> {
+  return new Promise((resolve) => {
+    const child = spawn(command.program, command.args, {
+      cwd,
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    child.on("error", (error) => resolve({ code: null, output: error.message }));
+    child.on("close", (code) => resolve({ code, output }));
+  });
+}
 
 // What a pull request's description says of where its code runs, as the server's says
 // (atlas/connections/coding_job_github.py, RUNS_IN_CI).
@@ -86,7 +107,10 @@ async function pushFrom(
   summary: string,
 ): Promise<Pushed> {
   const ref = `refs/heads/${work.branch}`;
-  const notPushed = (why: string) => ({ pr_url: null, not_pushed: `Nothing was pushed: ${why}` });
+  const notPushed = (why: string) => ({
+    pr_url: null,
+    not_pushed: `Nothing was pushed: ${why}`,
+  });
   const made = await run("git init --quiet --bare .", copy);
   const fetched =
     made.code === 0
