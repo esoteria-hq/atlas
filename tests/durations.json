@@ -1215,7 +1215,6 @@
 "tests/scripts/test_check_changes_migrations.py": 0.38,
 "tests/scripts/test_check_docs.py": 0.09,
 "tests/scripts/test_check_pr_evidence.py": 0.2,
-"tests/scripts/test_check_pr_issue.py": 0.04,
 "tests/scripts/test_ci_changes.py": 0.53,
 "tests/scripts/test_ci_times.py": 0.03,
 "tests/scripts/test_ci_workflows.py": 0.46,

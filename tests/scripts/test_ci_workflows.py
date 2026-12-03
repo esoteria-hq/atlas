@@ -38,7 +38,6 @@ OPEN_PR = "!github.event.pull_request.draft && github.event.pull_request.state !
 PR_CHECKS_RUN_WHEN = {
     ("pr-evidence.yml", "where"): f"${{{{ {OPEN_PR} }}}}",
     ("pr-evidence.yml", "evidence"): f"${{{{ !cancelled() && {OPEN_PR} }}}}",
-    ("pr-evidence.yml", "linear-issue"): f"${{{{ !cancelled() && {OPEN_PR} }}}}",
     ("pr-evidence.yml", "move-uploads"): (
         f"${{{{ !cancelled() && github.event_name == 'pull_request' && {OPEN_PR} }}}}"
     ),
@@ -199,17 +198,15 @@ def test_a_ci_job_installs_its_apt_packages_from_kept_lists_before_the_mirror(
     assert "apt-get update" in kept_on_main and "--no-download" not in kept_on_main
 
 
-def test_the_pr_checks_read_a_queued_prs_description_and_title_from_github() -> None:
-    # The queue's event carries no PR, so each check looks up the PR its queued branch names.
-    jobs = jobs_of(WORKFLOWS / "pr-evidence.yml")
-    for name in ("evidence", "linear-issue"):
-        queued = [
-            step
-            for step in jobs[name]["steps"]
-            if step.get("if") == "github.event_name == 'merge_group'"
-        ]
-        assert queued, name
-        assert "merge_group.head_ref" in json.dumps(queued), name
+def test_the_evidence_check_reads_a_queued_prs_description_from_github() -> None:
+    # The queue's event carries no PR, so the check looks up the PR its queued branch names.
+    queued = [
+        step
+        for step in jobs_of(WORKFLOWS / "pr-evidence.yml")["evidence"]["steps"]
+        if step.get("if") == "github.event_name == 'merge_group'"
+    ]
+    assert queued
+    assert "merge_group.head_ref" in json.dumps(queued)
 
 
 def test_a_queued_change_lands_only_when_every_pr_check_job_passed() -> None:
@@ -221,7 +218,7 @@ def test_a_queued_change_lands_only_when_every_pr_check_job_passed() -> None:
     assert [step["if"] for step in gate] == [
         "${{ !cancelled() && needs.where.result != 'success' }}"
     ]
-    assert set(jobs) == {"where", "evidence", "linear-issue", "move-uploads"}
+    assert set(jobs) == {"where", "evidence", "move-uploads"}
 
 
 def test_merged_prs_never_share_a_pr_check_run_group() -> None:
@@ -441,7 +438,6 @@ ON_MACHINE = "needs.changes.outputs.machine"
 ROUTED_BY_WHERE = {
     ("pr-evidence.yml", "evidence"): "ubuntu-24.04",
     ("pr-evidence.yml", "move-uploads"): "ubuntu-24.04",
-    ("pr-evidence.yml", "linear-issue"): "ubuntu-24.04",
     ("cloud-computer.yml", "service"): "ubuntu-24.04",
 }
 WHERE_MACHINE = "needs.where.outputs.machine"

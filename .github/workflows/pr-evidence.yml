@@ -1,10 +1,9 @@
 name: evidence
 # A PR that changes what users see or what Atlas does names its verify-atlas run, or why nothing
 # could be driven, and a screen change shows its published before and after pictures, or why
-# nothing looks different (scripts/check_pr_evidence.py), and every PR's title names its Linear issue
-# (scripts/check_pr_issue.py). Editing the description or title checks them again, and moves the
-# picture uploads the description links (`move-uploads`, evidence-uploads.yml). The merge queue
-# requires `evidence` and `linear-issue`, so they run for a queued change too, reading the queued
+# nothing looks different (scripts/check_pr_evidence.py). Editing the description checks it again,
+# and moves the picture uploads the description links (`move-uploads`, evidence-uploads.yml). The
+# merge queue requires `evidence`, so it runs for a queued change too, reading the queued
 # PR from GitHub: the queue's event carries no PR, and its branch,
 # gh-readonly-queue/main/pr-<number>-<commit>, names it
 # (docs/adr/2026-11-21-main-takes-changes-only-through-a-merge-queue.md).
@@ -118,33 +117,3 @@ jobs:
       - run: uv run --frozen --only-group pr-checks python scripts/move_evidence_uploads.py --linked
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
-
-  # The title starts with its Linear issue, `ESO-155: …` (AGENTS.md, Issue tracker). Editing the
-  # title checks it again.
-  linear-issue:
-    needs: where
-    if: ${{ !cancelled() && !github.event.pull_request.draft && github.event.pull_request.state != 'closed' }}
-    runs-on: ${{ needs.where.outputs.machine || 'ubuntu-24.04' }}
-    timeout-minutes: 5
-    permissions:
-      # A queued change's check reads its PR from GitHub.
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
-      - if: github.event_name == 'pull_request'
-        run: python3 scripts/check_pr_issue.py
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-      # The queued PR's title and author, passed as quoted arguments, never as shell text.
-      - if: github.event_name == 'merge_group'
-        run: |
-          number="${QUEUED##*/pr-}"
-          number="${number%%-*}"
-          python3 scripts/check_pr_issue.py \
-            --title "$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json title --jq .title)" \
-            --author "$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json author --jq .author.login)"
-        env:
-          QUEUED: ${{ github.event.merge_group.head_ref }}
-          GH_TOKEN: ${{ github.token }}
