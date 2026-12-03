@@ -793,8 +793,9 @@ snap_chrome() {
 
 # Whether Chrome $1 starts with its sandbox on: headless, on a throwaway profile, never with
 # --no-sandbox, since Atlas browses pages nobody checked. chrome_said is this trial's: empty when
-# it starts, else the line it stopped on (a fatal error, or a library it couldn't load), a missing
-# sandbox's without Chrome's advice to turn it off. It runs in a subshell that writes no core file
+# it starts, else the line it stopped on (a fatal error, a missing sandbox, which Debian's Chromium
+# says as an error, or a library it couldn't load), a missing sandbox's without Chrome's advice to
+# turn it off. It runs in a subshell that writes no core file
 # and keeps the shell's own "Aborted" line off the screen.
 chrome_starts() {
   chrome_said=""
@@ -807,7 +808,8 @@ chrome_starts() {
   started=$?
   cat "$trial/said" >>"$log"
   if [ "$started" -ne 0 ]; then
-    chrome_said=$(sed -n -e 's/^\[[^]]*:FATAL:[^]]*\] *//p' -e '/error while loading shared libraries/p' \
+    chrome_said=$(sed -n -e 's/^\[[^]]*:FATAL:[^]]*\] *//p' -e 's/^\[[^]]*:ERROR:[^]]*\] *\(No usable sandbox!\)/\1/p' \
+      -e '/error while loading shared libraries/p' \
       "$trial/said" | tail -n 1 | sed 's/^\(No usable sandbox!\).*/\1/' | tr '\t' ' ' | cut -c1-300)
   fi
   rm -rf "$trial"
