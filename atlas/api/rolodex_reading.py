@@ -104,13 +104,15 @@ _MAC_FILES, _IMESSAGE = "mac_files", "imessage"
 _MAC_SOURCES = {_IMESSAGE: "imessage", _MAC_FILES: "mac documents"}
 
 _DOCUMENTS_WORDS = (
-    "A reading of the user's documents: the Mac was away when the last reading ran and is back."
+    "A reading of the user's documents: their computer was away when the last reading ran and"
+    " is back."
     " Read the documents changed since log.md last says documents were read (if never, back"
     f" {_DOCUMENT_YEARS} years) with ListChangedMacDocuments and Read (its machineId), bring the"
     " pages up to date, and log `documents | read to <the newest change read>`."
 )
 _CHANGED_WORDS = (
-    "A reading of the user's documents: a document on the Mac changed since they were last read."
+    "A reading of the user's documents: a document on their computer changed since they were"
+    " last read."
     " Read the documents changed since log.md last says documents were read with"
     " ListChangedMacDocuments and Read (its machineId), bring every page that cites them up to"
     " date with what they say now, and log `documents | read to <the newest change read>`."
@@ -121,7 +123,7 @@ _ASK_MAC_WITHIN_S = 60
 _HEADINGS: dict[ReadingKind, str] = {
     "first_fill": "Rolodex first fill",
     "nightly": "Rolodex reading",
-    "documents": "Rolodex reading of the Mac's documents",
+    "documents": "Rolodex reading of the user's documents",
     "upload": "Rolodex reading of files the user handed in",
     "glances": "Rolodex reading of Glances",
 }
@@ -596,7 +598,7 @@ def _first_fill_words(today: date, owed: list[Owed], batch: str) -> str:
     if owed:
         mail_from = _years_back(today, _MAIL_YEARS)
         documents = (
-            f", the Mac's documents back to {_years_back(today, _DOCUMENT_YEARS)}"
+            f", the documents on their computer back to {_years_back(today, _DOCUMENT_YEARS)}"
             if any(each.source == _MAC_SOURCES[_MAC_FILES] for each in owed)
             else ""
         )

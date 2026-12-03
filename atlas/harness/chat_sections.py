@@ -693,9 +693,9 @@ WHAT_A_PAGE_HOLDS = (
 )
 HOW_IT_IS_KEPT = (
     "The Rolodex reading keeps the pages, every hour something is new, from the user's mail, "
-    "calendar, CRM, Slack and Mac. Someone who first wrote today may have no page yet, and mass "
-    "mail, system mail and pitches the user ignored get none: no page doesn't mean a stranger, so "
-    "search their mail."
+    "calendar, CRM, Slack and computer. Someone who first wrote today may have no page yet, and "
+    "mass mail, system mail and pitches the user ignored get none: no page doesn't mean a "
+    "stranger, so search their mail."
 )
 
 # Every bullet but changing a page (UpdateRolodex) is every run's that reads the Rolodex.
