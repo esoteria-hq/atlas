@@ -34,9 +34,12 @@ Windows apps.
 - **Only the AppImage updates itself** (`main/appimage.ts`). APPIMAGE alone can be left over from
   another AppImage that started Atlas, so Atlas updates only when it runs inside the APPDIR the
   runtime mounted (Hermes Agent's `ownAppImage`, the same rule). electron-updater checks the
-  download's SHA-512 against the feed; before installing, Atlas also reads the stamp inside the
-  downloaded AppImage (`--appimage-extract resources/atlas-release.json`, which takes out that one
-  file without opening the app) and installs it only when it names the checked release.
+  download's SHA-512 against the feed it reads over HTTPS; then Atlas reads the stamp inside the
+  downloaded AppImage and installs it only when it names the checked release. To read the stamp
+  it runs the download's own AppImage runtime, not the app, with `--appimage-extract
+  resources/atlas-release.json`, which takes out that one file. Installing runs the download
+  moments later anyway. Reading the stamp from the AppImage's squashfs without running anything
+  is a possible later improvement.
 - **The release checks the AppImage as people run it**: through its own start-up, unpacked first
   (`APPIMAGE_EXTRACT_AND_RUN=1`, for a runner with no FUSE), under Xvfb, with
   `scripts/verify-desktop-package.py`, which expects no helper on Linux.
@@ -65,13 +68,17 @@ Windows apps.
   AppImages do (measured on Ubuntu 24.04, 2026-12-03). The window loads Atlas's own pages; the web
   is browsed in Atlas's Chrome, apart from it. An AppArmor profile installed with root would let
   the sandbox run.
-- **Updating replaces the file in place**, which needs its folder writable; Atlas deletes the old
-  AppImage before it moves the new one in, as electron-updater does (Hermes renames first, a later
-  improvement). The new copy starts only once the old Atlas has ended, from a shell outside the
+- **Updating replaces the file in place**, which needs its folder writable. Atlas moves the new
+  AppImage in beside the old one, then renames it over the old one in one step, as Hermes does:
+  a move that fails leaves the old AppImage in place (electron-updater deletes the old file
+  first). The new copy starts only once the old Atlas has ended, from a shell outside the
   mount that closes every descriptor it inherited (`main/appimage.ts`): started by Atlas itself,
   as electron-updater starts it, it held the old runtime's keepalive pipe and crash reporter's
   socket, so the old copy's mount, deleted file and crash reporter ran beside it (measured
   2026-12-03). A Quit with an update ready installs it and stays closed.
+- **Linux updates trust the release site over HTTPS**, as the one-line installer does: the feed,
+  its SHA-512 and the AppImage come from that site, and nothing is signed yet. Signing the feed or
+  the AppImage with a key the app carries is a follow-up.
 - **The release builds three apps**, and the Linux ones add two runners to each release.
 - Not yet: a Linux native helper. Linux words where the app said "Mac" came after: the first
   launch and updating Atlas say "this computer", keys are named as on Windows, Let Atlas in and

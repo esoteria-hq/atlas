@@ -10,10 +10,11 @@ one answer, and asking it adds a page that only slows the person down.
 
 ## Decision
 
-- **No Where should Atlas work?** On a computer that can run Atlas itself (a Mac, or Linux in
-  development), Welcome's Continue with Google or Microsoft goes straight to Setting up Atlas on
-  this Mac, as Run on this Mac does. The page, its cloud choice (`chooseCloud`) and the check
-  behind it (`signedInWithEsoteria`) are gone.
+- **No Where should Atlas work?** On a computer that can run Atlas itself (a Mac, or Linux: the
+  Linux AppImage as well as a development run), Welcome's Continue with Google or Microsoft goes
+  straight to Setting up Atlas on this Mac (on this computer, on Linux), as Run on this Mac
+  does. The page, its cloud choice (`chooseCloud`) and the check behind it
+  (`signedInWithEsoteria`) are gone.
 - **The sign-in stays.** It is still kept apart from `client.json` (`esoteria-sign-in.json`), so it
   says who the user is and connects nothing; the installer writes the connection.
 - **Welcome drops its cloud line.** "To use Esoteria's cloud, sign in with your work account." no

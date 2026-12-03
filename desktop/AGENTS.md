@@ -1,4 +1,4 @@
-# desktop/: the Electron app (Mac + Windows)
+# desktop/: the Electron app (Mac, Windows and Linux)
 
 The rules every change to the desktop keeps, then a map: one line per topic, naming the file that
 holds its detail. Read the rules before you touch anything in `desktop/`, and open the topic's
