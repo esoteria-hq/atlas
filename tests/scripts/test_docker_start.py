@@ -279,6 +279,7 @@ def test_connect_prints_the_line_that_points_this_computers_app_at_the_engine(
         "self_hosted": True,
     }
     assert stat.S_IMODE(client_file.stat().st_mode) == 0o600
+    assert stat.S_IMODE(client_file.parent.stat().st_mode) == 0o700
     assert "HTTPS" not in connected.stdout
 
 

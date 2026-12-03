@@ -54,7 +54,7 @@ except ValueError:
 
 print("On the computer you use the Atlas app on, paste this line in a terminal:")
 print()
-print(f"mkdir -p ~/.atlas && (umask 077 && printf \x27%s\\n\x27 \x27{fields}\x27 > ~/.atlas/client.json)")
+print(f"(umask 077 && mkdir -p ~/.atlas && printf \x27%s\\n\x27 \x27{fields}\x27 > ~/.atlas/client.json)")
 print()
 print(f"Then open Atlas. It connects to {server_url}, in place of any Atlas it connected to before.")
 if not local:
