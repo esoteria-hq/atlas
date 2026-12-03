@@ -98,6 +98,7 @@ from atlas.api.contracts.obsidian import (
     ObsidianWriteParams,
     ObsidianWriteResult,
 )
+from atlas.api.contracts.project_folders import CodingProjectsParams, CodingProjectsResult
 
 # A connector Atlas reaches only on the rep's computer, once the rep switches it on there.
 # mac_files is the user's files: anywhere on the Mac for chat, the Wiki folders for the LLM wiki;
@@ -491,6 +492,7 @@ type DeviceMethod = Literal[
     "coding.status",
     "coding.dump",
     "coding.transcript",
+    "coding.projects",
     "apps.list",
     "apps.resolve",
     "apps.permissions",
@@ -547,6 +549,7 @@ type DeviceParams = (
     | CodingStatusParams
     | CodingDumpParams
     | CodingTranscriptParams
+    | CodingProjectsParams
     | AppsListParams
     | AppsResolveParams
     | AppsPermissionsParams
@@ -599,6 +602,7 @@ type DeviceResult = (
     | CodingJobOnTheMac
     | CodingDumpResult
     | CodingTranscriptResult
+    | CodingProjectsResult
     | AppsListResult
     | AppsResolveResult
     | AppsPermissionsResult

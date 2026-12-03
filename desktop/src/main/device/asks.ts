@@ -84,6 +84,8 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "coding.status": "mac_commands",
   "coding.dump": "mac_commands",
   "coding.transcript": "mac_commands",
+  // A read of the user's Project folders, which a coding job on this Mac starts from.
+  "coding.projects": "mac_commands",
   "apps.list": "mac_apps",
   "apps.resolve": "mac_apps",
   "apps.permissions": "mac_apps",
