@@ -11,6 +11,10 @@ from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
 
+# Windows's own folders, without which a program on a PC can't load the system's libraries or
+# find the user's home, temporary folder and settings.
+WINDOWS_OWN = ("SYSTEMROOT", "TEMP", "TMP", "PATHEXT", "USERPROFILE", "LOCALAPPDATA", "APPDATA")
+
 # The PATH every program the engine starts runs with (git, LibreOffice, Poppler): the engine reads
 # no environment variable but ATLAS_HOME and its secrets. The server's apt packages are in
 # /usr/bin; a developer's Mac has them from Homebrew (/opt/homebrew/bin, /usr/local/bin on Intel).
@@ -29,18 +33,8 @@ if sys.platform == "win32":
             rf"{os.environ.get('LOCALAPPDATA', '')}\Microsoft\WinGet\Links",
         )
     )
-    # Windows's own folders, without which a program can't load the system's libraries or find
-    # the user's temporary folder and settings; and UTF-8 for the engine's Python workers, which
-    # would otherwise write in the user's code page.
-    _PROGRAMS_SEE = (
-        "SYSTEMROOT",
-        "TEMP",
-        "TMP",
-        "PATHEXT",
-        "USERPROFILE",
-        "LOCALAPPDATA",
-        "APPDATA",
-    )
+    # UTF-8 for the engine's Python workers, which would otherwise write in the user's code page.
+    _PROGRAMS_SEE = WINDOWS_OWN
     _PLATFORM = {"PYTHONUTF8": "1"}
 else:
     PROGRAMS = "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"

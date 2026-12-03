@@ -32,7 +32,9 @@ paused. The developer decided on 2026-11-29 to ship it.
   environment and `options.env` over it, and can't remove a variable, so every variable is set
   empty there but what `claude` needs to find the user's login and run: `PATH`, `HOME`, `USER`,
   `LOGNAME`, `SHELL`, `TMPDIR`, `TERM`, `LANG`, `LC_*`, `XDG_*`, `CLAUDE_CONFIG_DIR` and
-  `CLAUDE_CODE_OAUTH_TOKEN` (the token `claude setup-token` gives, for 02). The models' keys, the
+  `CLAUDE_CODE_OAUTH_TOKEN` (the token `claude setup-token` gives, for 02), and on a Windows PC
+  Windows's own folders (`paths.WINDOWS_OWN`: without `USERPROFILE` Claude Code can't find the
+  user's home and stops before its first word, seen 2026-12-03). The models' keys, the
   apps' sign-in secrets and the Vault's key reach it empty, and `ANTHROPIC_API_KEY` and
   `ANTHROPIC_AUTH_TOKEN` are always empty, so a stray key can't turn the plan into API billing
   (`claude_subscription.environment`; the rule every program the engine starts keeps,
