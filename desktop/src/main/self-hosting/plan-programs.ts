@@ -10,6 +10,7 @@ import { join } from "node:path";
 import type { PlanName, PlanProgram, PlanStep } from "../../shared/self-hosting";
 import { isRecord, readJson } from "../../shared/narrow";
 import type { Environment } from "../login-environment";
+import { programFile } from "./plan-installs";
 
 /** How long a status check may take: starting either program is about a second. */
 const CHECK_MS = 20_000;
@@ -99,19 +100,26 @@ export interface PlanPrograms {
 }
 
 /** The program's file: the first on the PATH, else where its installers put it (under `home`, or
- * absolute under `root`); null when it isn't installed. */
+ * absolute under `root`); null when it isn't installed. On a PC it is the `.exe`, and its
+ * installers put it in ~/.local/bin alone. */
 export function findProgram(
   name: PlanName,
   env: Environment,
   home: string,
   root: string,
+  platform: NodeJS.Platform = process.platform,
 ): string | null {
   const program = PROGRAMS[name];
-  const onPath = (env["PATH"] ?? "")
-    .split(":")
+  const pc = platform === "win32";
+  const file = programFile(program.command, platform);
+  // Windows spells it Path, and a copy of its environment keeps that spelling.
+  const path = Object.entries(env).find(([key]) => key.toUpperCase() === "PATH")?.[1] ?? "";
+  const onPath = path
+    .split(pc ? ";" : ":")
     .filter(Boolean)
-    .map((folder) => join(folder, program.command));
-  const placed = program.places.map((place) => join(place.startsWith("/") ? root : home, place));
+    .map((folder) => join(folder, file));
+  const places = pc ? [join(".local", "bin", file)] : program.places;
+  const placed = places.map((place) => join(place.startsWith("/") ? root : home, place));
   return [...onPath, ...placed].find(runnable) ?? null;
 }
 

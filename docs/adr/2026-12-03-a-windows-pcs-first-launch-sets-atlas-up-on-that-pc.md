@@ -35,5 +35,9 @@ on a Mac: Welcome, then Setting up Atlas on this PC, then Atlas.
 ## Consequences
 
 - When release packaging takes install.ps1 into the resources, the bundled copy can go.
-- The plans' programs (Claude Code, Codex) have no Windows build pinned, so Which AI on a PC works
-  through an AI key until they do.
+- The plans' programs (Claude Code, Codex) are pinned for a PC too (ticket 16): each vendor's
+  x64 Windows build of the same version, `claude.exe` and `codex.exe` in `~/.local/bin`, which
+  neither puts on the PATH, so the app and the engine both look there. On the PC both started,
+  and the engine's checks reached the user's sign-in (Codex answered signed out; Claude Code's
+  turn failed authentication) once Claude Code was given Windows's own folders. A chat on either
+  plan still waits on a real subscription's sign-in to be proven on a PC.

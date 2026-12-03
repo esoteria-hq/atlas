@@ -35,7 +35,7 @@ const SELF_HOSTED: ServerConnection = {
 };
 
 /** Atlas opened again on the engine the installer set up: not onboarded, and no AI yet. */
-async function openedOnThisMac(fake = new FakeSelfHosting()) {
+async function openedOnThisMac(fake = new FakeSelfHosting(), platform = "darwin") {
   const engine = new FakeEngine();
   engine.modelKey.noKeyFile();
   const computer = new FakeComputer({ onboarded: false });
@@ -43,6 +43,7 @@ async function openedOnThisMac(fake = new FakeSelfHosting()) {
     server: SELF_HOSTED,
     engine,
     computer,
+    platform,
     bridge: { selfHosting: fake.bridge },
   });
   await heading("Which AI should Atlas use?");
@@ -324,6 +325,30 @@ describe("Which AI should Atlas use?", () => {
       ),
     ).toBeVisible();
     expect(screen.getByText("You can switch any time in Settings › Model.")).toBeVisible();
+  });
+
+  it("on a PC offers both plans, and Set it up installs the plan's program on this PC", async () => {
+    const fake = new FakeSelfHosting();
+    fake.plans.claude = "missing";
+    fake.plans.chatgpt = "signed-out";
+    const { user } = await openedOnThisMac(fake, "win32");
+
+    expect(
+      await within(rowOf("My Claude plan")).findByText(
+        "Claude Code isn't on this PC yet. Atlas installs it for you.",
+      ),
+    ).toBeVisible();
+    expect(
+      await within(rowOf("My ChatGPT plan")).findByText(
+        "Codex is on this PC but not signed in to your plan.",
+      ),
+    ).toBeVisible();
+
+    await user.click(within(rowOf("My Claude plan")).getByRole("button", { name: "Set it up" }));
+
+    expect(await heading("Setting up your Claude plan")).toBeVisible();
+    expect(screen.getByText("Installing Claude Code…")).toBeVisible();
+    expect(fake.isInstalling("claude")).toBe(true);
   });
 
   it("Use it on a signed-in plan runs Atlas on it, and onboarding goes on to Let Atlas in", async () => {
