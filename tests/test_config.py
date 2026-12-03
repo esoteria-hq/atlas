@@ -110,10 +110,6 @@ def test_a_same_size_rewrite_in_place_that_keeps_the_old_time_is_still_read() ->
     _settled_config("rep_name: Dana\n")
     assert config.rep_name() == "Dana"
     before = paths.config_file().stat()
-    # File times move in coarse ticks (a few ms on Linux): an edit comes at least a tick after
-    # the write before it, so its status change time differs. On a fast runner the rewrite
-    # landed in the same tick and nothing could tell it apart.
-    time.sleep(0.05)
 
     with paths.config_file().open("r+") as file:
         file.write("rep_name: Rosa\n")
