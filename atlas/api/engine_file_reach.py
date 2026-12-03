@@ -176,6 +176,12 @@ def and_(names: list[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
+def a_link(path: str) -> bool:
+    """Whether `path` is a link: a symbolic one, or a junction, Windows's link to a folder, which
+    os.walk would walk into."""
+    return os.path.islink(path) or os.path.isjunction(path)
+
+
 def from_home(real: str, home: str) -> str:
     """`real` from `~` when it is under `home`, its folders parted by "/" as a Mac's paths are
     on every computer; else where it is."""

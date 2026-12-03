@@ -5,6 +5,8 @@ Filter 1 and the off-limits places applied. Every folder here is a temporary sta
 import base64
 import hashlib
 import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -295,3 +297,23 @@ async def test_an_ask_files_does_not_answer_here_is_refused(files: EngineFiles) 
         await files.ask("files.write", {"path": "~/Documents/x.md"})
 
     assert refused.value.code == "bad_request"
+
+
+def junction(link: Path, target: Path) -> None:
+    subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True
+    )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a junction is Windows's link to a folder")
+async def test_a_junction_to_a_folder_is_never_walked_into(
+    files: EngineFiles, home: Path, tmp_path: Path
+) -> None:
+    put(tmp_path, "elsewhere/notes.md")
+    junction(home / "Documents" / "linked", tmp_path / "elsewhere")
+    junction(home / "Documents" / "My Music", tmp_path / "gone")
+
+    answer = await changed(files)
+
+    assert listed(answer) == []
+    assert answer["incomplete_folders"] == []
