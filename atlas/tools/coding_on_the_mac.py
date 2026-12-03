@@ -152,14 +152,11 @@ async def launch(
     relay = await _relay(agent, job_id, task.id, context, now)
     prompt = text(args, "prompt") or ""
     title = text(args, "title") or title_of(prompt)
-    in_a_folder = place if isinstance(place, InAFolder) else None
-    repo = place if isinstance(place, str) else None
+    sent, kept_as, folder = _placed(place, args, job_id)
     params: JsonObject = {
         "job_id": job_id,
         "agent": agent,
-        "repo": repo,
-        "folder": in_a_folder.path if in_a_folder else None,
-        "starting_ref": text(args, "starting_ref") if in_a_folder else None,
+        **sent,
         "work_branch": branch,
         "title": title,
         "prompt": prompt,
@@ -179,14 +176,12 @@ async def launch(
         device_id=computer.device_id,
         changes=True,
     )
-    # A new project's code is in the folder's `repo`, beside the job's record and transcript; a
-    # Project folder's job is kept by the project's name and its folder.
     job = Job(
         job_id,
         task.id,
         agent,
         MAC,
-        repo or (in_a_folder.name if in_a_folder else f"~/Atlas/coding-jobs/{job_id}/repo"),
+        kept_as,
         title,
         branch,
         now,
@@ -195,7 +190,7 @@ async def launch(
         device_id=computer.device_id,
         model=model,
         secret_names=tuple(secrets or {}),
-        folder=in_a_folder.path if in_a_folder else None,
+        folder=folder,
     )
     if isinstance(answered, str):
         return _not_started(answered, job, context)
@@ -291,6 +286,23 @@ async def asked_projects(context: ToolContext, computer: OnTheLine) -> Answered 
         device_id=computer.device_id,
         changes=False,
     )
+
+
+def _placed(
+    place: str | InAFolder | None, args: JsonObject, job_id: str
+) -> tuple[JsonObject, str, str | None]:
+    """Where the job works as `coding.start` says it, as the job's `repo` keeps it (its Repository,
+    a Project folder's name, or a new project's folder, beside the job's record and transcript)
+    and its Project folder."""
+    if isinstance(place, InAFolder):
+        sent: JsonObject = {
+            "repo": None,
+            "folder": place.path,
+            "starting_ref": text(args, "starting_ref"),
+        }
+        return sent, place.name, place.path
+    sent = {"repo": place, "folder": None, "starting_ref": None}
+    return sent, place or f"~/Atlas/coding-jobs/{job_id}/repo", None
 
 
 def _brief(branch: str, place: str | InAFolder | None) -> str:
