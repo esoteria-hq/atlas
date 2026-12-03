@@ -1,7 +1,8 @@
 """Settings › Model's own model server through the engine: the address is checked as typed, the
 server is checked before anything is kept (the model listed, a tool call answered, a window big
 enough), what fails is said plainly and kept nowhere, what Atlas can't do on the model is said
-beside it, and the chat then answers on it."""
+beside it, and the chat then answers on it. Only an Atlas the user runs themselves offers it, takes
+it or calls it: on Esoteria's server an address would reach Esoteria's own network."""
 
 import base64
 import json
@@ -9,6 +10,8 @@ from collections.abc import Iterator
 
 import pytest
 
+from atlas import config_profile
+from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.harness import own_model
 from tests.api.rpc import Json, Rpc, RpcError
 from tests.fakes.fake_model_server import FakeModelServer, Served
@@ -202,3 +205,38 @@ def test_the_chat_answers_on_the_users_own_model_server(
     assert "Acme renews first, from your own model." in json.dumps(events)
     assert any(body.get("stream") and body["model"] == "qwen3:4b" for _, body in server.calls)
     assert fake_openai.requests == []
+
+
+@pytest.fixture
+def hosted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A profile the gateway serves on Esoteria's server, as `atlas serve --profile` names it."""
+    monkeypatch.setattr(config_profile, "_served_as", "dana")
+
+
+@pytest.mark.usefixtures("hosted")
+def test_a_hosted_atlas_neither_offers_nor_takes_a_model_server(
+    rpc: Rpc, server: FakeModelServer
+) -> None:
+    offered = [each["name"] for each in rpc.call("model_key.get", {})["providers"]]
+
+    with pytest.raises(RpcError, match="Your own model works on Atlas you run yourself") as refused:
+        _save(rpc, "http://169.254.169.254")
+
+    assert "model-server" not in offered and "openai" in offered
+    assert refused.value.code == RpcErrorCode.INVALID_PARAMS
+    assert server.asked == [] and server.calls == []
+    assert rpc.call("model_key.get", {})["provider"] is None
+
+
+def test_a_model_server_saved_before_is_never_called_once_atlas_is_hosted(
+    rpc: Rpc, fake_openai: FakeOpenAI, server: FakeModelServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _save(rpc)
+    asked = len(server.calls)
+    monkeypatch.setattr(config_profile, "_served_as", "dana")
+    fake_openai.reply("Acme renews first.")
+
+    rpc.submit(rpc.call("session.create")["session_id"], "Who renews first?")
+
+    assert len(server.calls) == asked
+    assert rpc.call("model_key.get", {})["provider"] is None
