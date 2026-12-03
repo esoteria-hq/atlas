@@ -22,7 +22,7 @@ def delete_folder(folder: Path) -> None:
         if not isinstance(error, OSError):
             raise error
         # Elsewhere a file's own mode never stops its delete.
-        if sys.platform == "win32" and isinstance(error, PermissionError):
+        if isinstance(error, PermissionError) and sys.platform == "win32":
             try:
                 os.chmod(path, stat.S_IWRITE)
                 delete(path)
