@@ -91,7 +91,8 @@
   and is never rewritten after. The engine runs as `atlas serve --host 127.0.0.1 --port <port>`
   under a launchd agent (`~/Library/LaunchAgents/ai.esoteria.atlas.engine.plist`, which holds no
   key: its `/bin/sh` sources `keys.env`, then `exec`s the engine; its log in
-  `~/Library/Logs/Atlas/`) or a systemd user unit
+  `~/Library/Logs/Atlas/`, kept within 20 MB by the install folder's `log-writer`) or a systemd
+  user unit
   (`~/.config/systemd/user/atlas.service`, whose `EnvironmentFile` is `keys.env`), with
   `ATLAS_HOME` set (docs/adr/2026-11-29-a-self-hosted-atlas-installs-with-one-command.md).
 
