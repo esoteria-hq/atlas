@@ -39,6 +39,7 @@ from atlas.api.engine_file_reach import (
     readable,
     resolve,
 )
+from atlas.api.engine_file_search import Insides, list_folder, search
 from atlas.devices import local_folders
 from atlas.devices.devices import JsonObject, Refused
 from atlas.devices.local_folders import OffLimits
@@ -86,6 +87,7 @@ class EngineFiles:
         self.account_home = account_home or home
         self.name = name
         self.fingerprints = Fingerprints()
+        self.insides = Insides()
 
     def files_open(self) -> frozenset[str]:
         """The folders switched on in config.yaml that are on this computer."""
@@ -303,6 +305,8 @@ def _answers() -> Iterator[tuple[str, _Answer]]:
     yield "files.changed", changed
     yield "files.scope", scope
     yield "files.read", read
+    yield "files.search", search
+    yield "files.list", list_folder
 
 
 _ANSWERS: dict[str, _Answer] = dict(_answers())
