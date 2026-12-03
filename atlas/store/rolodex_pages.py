@@ -761,7 +761,9 @@ def git(folder: Path, *args: str) -> str:
 def git_bytes(folder: Path, *args: str, given: bytes | None = None) -> bytes:
     """`git` with `given` on its input and its output as bytes (fast-export, fast-import)."""
     result = subprocess.run(
-        [paths.program("git"), "-C", str(folder), *args],
+        # Git for Windows refuses a path past 260 characters unless told otherwise; with it, the
+        # longest name is Windows's to allow, as for every other file Atlas writes.
+        [paths.program("git"), "-c", "core.longpaths=true", "-C", str(folder), *args],
         input=given,
         capture_output=True,
         check=True,
