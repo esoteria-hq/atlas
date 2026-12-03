@@ -28,11 +28,17 @@ log=$(mktemp "${TMPDIR:-/tmp}/atlas-start.XXXXXX")
 app_elsewhere=""
 chrome_said=""
 
-# The volume is the user's data; one Docker made is the container user's, a host folder may not be.
+# Atlas runs as the image's own user, atlas (uid 1000): the engine names its profile by its user,
+# which a uid given with --user has no name for.
+if ! id -un >/dev/null 2>&1; then
+  echo "Atlas start: Atlas runs as the image's own user, uid 1000, and this container runs as uid $(id -u), which has no name here. Start it without --user; give a folder you mount to uid 1000 (sudo chown -R 1000:1000 <folder>)." >&2
+  exit 1
+fi
+# The volume is the user's data: one Docker made is the image user's, a host folder may not be.
 data=$(dirname "$atlas_home")
 mkdir -p "$data" 2>/dev/null
 if ! [ -w "$data" ]; then
-  printf 'Atlas start: can'"'"'t write %s, where Atlas keeps your data. Give the container a volume of its own (-v atlas-data:/data), or run it as the owner of the folder you mounted (--user "$(id -u):$(id -g)").\n' "$data" >&2
+  echo "Atlas start: can't write $data, where Atlas keeps your data. Give the container a volume of its own (-v atlas-data:/data), or give the folder you mounted to the container's user, uid 1000 (sudo chown -R 1000:1000 <folder>)." >&2
   exit 1
 fi
 

@@ -254,7 +254,26 @@ def test_a_data_folder_it_cant_write_stops_with_what_to_do(container: Container)
 
     assert started.returncode != 0
     assert f"can't write {container.data}" in started.stderr
-    assert "--user" in started.stderr
+    assert "sudo chown -R 1000:1000" in started.stderr
+    assert not container.served()
+
+
+def test_a_user_the_container_doesnt_know_stops_with_what_to_do(container: Container) -> None:
+    # `docker run --user 4321` gives a uid with no name, and the engine names its profile by it.
+    a_program(
+        container.root / "programs",
+        "id",
+        '[ "$1" = -un ] && { echo "id: cannot find name for user ID 4321" >&2; exit 1; }\n'
+        'exec /usr/bin/id "$@"\n',
+    )
+
+    started = subprocess.run(
+        ["bash", str(START)], env=container.env, capture_output=True, text=True, timeout=HANG_GUARD
+    )
+
+    assert started.returncode != 0
+    assert "uid 1000" in started.stderr and "without --user" in started.stderr
+    assert not (container.atlas_home / "client.json").exists()
     assert not container.served()
 
 
