@@ -1,9 +1,9 @@
 """Keeps CI fast: a job or a named check over its budget fails (.github/ci-budgets.json).
 
     python3 scripts/ci_budgets.py jobs
-        ci.yml's check job: every finished job of this run's attempt (GITHUB_RUN_ID,
+        ci.yml's check job: every job on our runner in this attempt (GITHUB_RUN_ID,
         GITHUB_RUN_ATTEMPT, through `gh api`) against its budget for setup, running and total;
-        fails naming each job over, its time and its budget.
+        fails naming each finished job over, its time and its budget.
     python3 scripts/ci_budgets.py time "<check>" -- <command>...
         runs the command and says how long it took; on CI (CI=true) a check named in the
         budgets fails when its CPU time was over its budget, though the command passed.
@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from ci_times import CHECKING_STEP, job_kind
+from own_runners import LABEL
 
 BUDGETS = Path(__file__).resolve().parents[1] / ".github" / "ci-budgets.json"
 PARTS = ("setup", "running", "total")
@@ -94,13 +95,13 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
     return lines, problems
 
 
-def _run_jobs() -> list[Job]:
+def _own_jobs() -> list[Job]:
     path = (
         f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
         f"/attempts/{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}/jobs?per_page=100"
     )
     found = subprocess.run(["gh", "api", path], capture_output=True, text=True, check=True)
-    return json.loads(found.stdout)["jobs"]
+    return [job for job in json.loads(found.stdout)["jobs"] if LABEL in job["labels"]]
 
 
 def check_budget(name: str, budgets: dict[str, Any]) -> float | None:
@@ -134,7 +135,7 @@ def timed(name: str, command: Sequence[str], budgets: dict[str, Any]) -> int:
 def main(argv: Sequence[str]) -> int:
     budgets = load()
     if argv[:1] == ["jobs"]:
-        lines, problems = over(_run_jobs(), budgets)
+        lines, problems = over(_own_jobs(), budgets)
         print("\n".join(lines))
         for problem in problems:
             print(f"ci budgets: {problem}")

@@ -1,13 +1,15 @@
 """Keep CI fast: a job or a named check over its budget fails, naming its time and its budget."""
 
+import json
 import sys
 from pathlib import Path
+from subprocess import CompletedProcess
 from typing import Any, cast
 
 import pytest
 import yaml
-from ci_budgets import budget_name, check_budget, load, over, timed
-from own_runners import OWN
+from ci_budgets import budget_name, check_budget, load, main, over, timed
+from own_runners import LABEL, OWN
 
 REPO = Path(__file__).resolve().parents[2]
 BUDGETS = load()
@@ -48,6 +50,31 @@ def test_a_slow_job_is_named_with_its_time_and_its_budget() -> None:
         "desktop (2/4): running took 60 s, over its budget of 45 s",
         "desktop (2/4): total took 71 s, over its budget of 70 s",
     ]
+
+
+@pytest.mark.parametrize(("running", "exit_code"), [(24, 0), (60, 1)])
+def test_job_budget_gate_checks_only_jobs_on_our_runner(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    running: int,
+    exit_code: int,
+) -> None:
+    jobs = [
+        {**job("changes", 9, 20), "labels": ["ubuntu-24.04"]},
+        {**job("desktop (2/4)", 8, running), "labels": ["self-hosted", LABEL]},
+    ]
+    monkeypatch.setenv("GITHUB_REPOSITORY", "esoteria-hq/atlas")
+    monkeypatch.setenv("GITHUB_RUN_ID", "47117800006")
+
+    def fake_gh(args: list[str], **_kwargs: object) -> CompletedProcess[str]:
+        return CompletedProcess(args, 0, stdout=json.dumps({"jobs": jobs}))
+
+    monkeypatch.setattr("ci_budgets.subprocess.run", fake_gh)
+
+    assert main(["jobs"]) == exit_code
+    said = capsys.readouterr().out
+    assert "changes:" not in said
+    assert f"desktop (2/4): setup 8/25 s, running {running}/45 s" in said
 
 
 def test_a_slow_setup_is_named_too() -> None:
