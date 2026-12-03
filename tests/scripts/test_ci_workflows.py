@@ -330,7 +330,7 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
 
     assert call["uses"] == "./.github/workflows/cloud-computer.yml"
     assert "needs" not in call
-    assert "workflow_call" in triggers(workflow)
+    assert set(triggers(workflow)) == {"pull_request", "workflow_call"}
     assert jobs_of(workflow)["service"]["strategy"]["matrix"] == {"shard": [1, 2, 3]}
     assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("/in-docker.sh")
 
@@ -370,6 +370,22 @@ def test_the_desktops_types_lint_and_builds_run_beside_its_test_shards_not_befor
     assert checks.count("desktop-static") == 1
     assert checks.count("desktop-builds") == 1
     assert shards == [f"desktop-tests --shard={i}/{len(shards)}" for i in range(1, len(shards) + 1)]
+
+
+def test_real_app_uploads_only_the_smoke_evidence_and_logs() -> None:
+    steps = ci_jobs()["real-app"]["steps"]
+    upload = next(step for step in steps if step.get("with", {}).get("name") == "real-app-evidence")
+    options = upload["with"]
+
+    assert any(step.get("id") == "smoke" and "smoke.sh" in step["run"] for step in steps)
+    assert options["include-hidden-files"] is True
+    assert set(options["path"].splitlines()) == {
+        ".verify/*/evidence/smoke/*.png",
+        ".verify/*/evidence/smoke/*.aria.txt",
+        ".verify/*/logs/*.log",
+    }
+    expected_when_missing = "${{ steps.smoke.outcome == 'success' && 'error' || 'ignore' }}"
+    assert options["if-no-files-found"] == expected_when_missing
 
 
 def test_the_gate_checks_the_desktops_test_shards_ran_every_test_file() -> None:

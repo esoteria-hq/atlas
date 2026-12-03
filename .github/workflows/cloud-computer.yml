@@ -4,17 +4,13 @@ on:
     secrets:
       OWN_RUNNERS_TOKEN:
         required: false
-  push:
-    branches: [main]
-    paths:
-      ["cloud_computer/**", "infra/cloud-computer/**", "scripts/check", ".github/workflows/cloud-computer.yml"]
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       ["cloud_computer/**", "infra/cloud-computer/**", "scripts/check", ".github/workflows/cloud-computer.yml"]
 
-# A PR's newer push replaces its older run; main runs every commit to the end.
+# A PR's newer push replaces its older run. Merge candidates run to the end through ci.yml.
 concurrency:
   group: cloud-computer-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
