@@ -1,0 +1,116 @@
+"""The engine's own Device comes on the line where it owns its computer's files (a Self-hosted
+Atlas off a Mac), with Files on while a folder of it is open, and every Files ask reaches it as
+it reaches a Mac. The home folder is a temporary stand-in."""
+
+import base64
+import sys
+from collections.abc import Iterator
+from contextlib import closing
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from atlas import config, config_profile, paths
+from atlas.api.engine_device import EngineDevice
+from atlas.devices import local_folders
+from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, NotAnswered
+from atlas.store.db import connect
+from tests.api.rpc import Rpc, RpcError
+from tests.waits import until
+
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    home = tmp_path / "home"
+    (home / "Documents").mkdir(parents=True)
+    (home / "Documents" / "Acme notes.md").write_text("Dana runs ops at Acme.")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr(config_profile, "_served_as", None)
+    return home
+
+
+@pytest.fixture
+def devices() -> Iterator[Devices]:
+    with closing(connect()) as database:
+        yield Devices(database)
+
+
+def own(devices: Devices) -> Any:
+    return next(d for d in devices.switched_on("mac_files") if d.device_id == ENGINE_DEVICE_ID)
+
+
+async def test_a_self_hosted_engine_on_linux_answers_for_its_computers_files(
+    devices: Devices, home: Path
+) -> None:
+    EngineDevice(devices, platform="linux", home=home, name="Framework").tick(0)
+
+    answered = await devices.ask(
+        "mac_files",
+        "files.read",
+        {"path": "~/Documents/Acme notes.md", "fingerprint": None, "offset": 0},
+        within_s=5,
+        changes=False,
+    )
+
+    assert (answered.device_id, answered.device_name) == (ENGINE_DEVICE_ID, "Framework")
+    assert base64.b64decode(answered.result["data"]) == b"Dana runs ops at Acme."
+    assert own(devices).platform == "linux"
+    assert devices.files_open()[0].files_open == frozenset({"documents"})
+
+
+def test_on_a_mac_or_on_the_server_the_engine_answers_for_no_files(
+    devices: Devices, home: Path
+) -> None:
+    EngineDevice(devices, platform="darwin", home=home, name="MacBook").tick(0)
+    assert devices.on_line() == frozenset()
+
+    config.serve_as("dana")
+    EngineDevice(devices, platform="linux", home=home, name="atlas-dana").tick(0)
+    assert devices.on_line() == frozenset()
+
+
+async def test_a_folder_switched_off_or_on_is_told_at_the_next_tick(
+    devices: Devices, home: Path
+) -> None:
+    engine = EngineDevice(devices, platform="linux", home=home, name="Framework")
+    engine.tick(0)
+    (home / "Downloads").mkdir()
+    paths.config_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.config_file().write_text("files:\n  documents: off\n")
+
+    engine.tick(1)
+
+    assert own(devices).files_open == frozenset({"downloads"})
+    assert own(devices).files_changed_at is not None
+
+    paths.config_file().write_text("files: false\n")
+    engine.tick(2)
+
+    assert devices.switched_on("mac_files") == []
+    with pytest.raises(NotAnswered) as refused:
+        await devices.ask("mac_files", "files.changed", {}, within_s=5, changes=False)
+    assert "the computer Atlas runs on" in str(refused.value)
+
+
+@pytest.fixture
+def app_options(home: Path) -> dict[str, Any]:
+    return {"own_work": {"engine_files"}}
+
+
+@pytest.mark.skipif(
+    sys.platform not in local_folders.PLATFORMS, reason="a Mac's files are the Atlas app's"
+)
+def test_the_engine_with_its_own_files_serves_them_to_the_website(rpc: Rpc) -> None:
+    def read() -> dict[str, Any] | None:
+        try:
+            return rpc.call("mac_file.read", {"path": "~/Documents/Acme notes.md"})
+        except RpcError:
+            return None
+
+    answer = until(read)
+
+    assert answer["device_id"] == ENGINE_DEVICE_ID
+    assert base64.b64decode(answer["data"]) == b"Dana runs ops at Acme."

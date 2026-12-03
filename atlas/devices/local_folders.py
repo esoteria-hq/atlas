@@ -112,6 +112,16 @@ def owns_files_here(platform: str) -> bool:
     return platform in PLATFORMS and config_profile.self_hosted()
 
 
+def account_home() -> Path:
+    """The account's own home folder, never read from HOME: a stand-in HOME (a verify run's) still
+    guards the real one."""
+    try:
+        import pwd  # Windows has no pwd: there HOME is the account's own.
+    except ImportError:
+        return Path.home()
+    return Path(pwd.getpwuid(os.getuid()).pw_dir)
+
+
 def of(platform: str, home: Path) -> tuple[Folder, ...] | None:
     """The folders the engine reads on `platform` with `home` the user's home folder, the mounted
     documents last; None where it reads none itself (a Mac)."""
@@ -122,6 +132,18 @@ def of(platform: str, home: Path) -> tuple[Folder, ...] | None:
         *(Folder(key, NAMES[key], home / below) for key, below in known.folders),
         Folder(MOUNTED, NAMES[MOUNTED], paths.mounted_documents()),
     )
+
+
+def shown(key: str) -> str:
+    """Where the folder `key` is as the engine's own Device names it: from `~` under the home
+    folder (HOME), else where it is."""
+    if key != MOUNTED:
+        return f"~/{NAMES.get(key, key)}"
+    mount = paths.mounted_documents()
+    try:
+        return f"~/{mount.relative_to(Path.home())}"
+    except ValueError:
+        return str(mount)
 
 
 def nothing_to_read(computer: str, said: str) -> str:

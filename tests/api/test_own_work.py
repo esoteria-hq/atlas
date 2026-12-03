@@ -64,6 +64,7 @@ EVERY_PASS = [
     "next_checks",
     "guest_asks",
     "approval_reveals",
+    "engine_files",
     "rounds",
     "day_starters",
     "coordinator",
