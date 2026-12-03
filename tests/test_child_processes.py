@@ -4,6 +4,8 @@ could hand them to anything it runs or parses."""
 
 import ast
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -34,6 +36,25 @@ def test_a_program_the_engine_starts_gets_no_secret_of_the_engines(
     assert given["PATH"] == paths.PROGRAMS
     assert given["LANG"] == "en_US.UTF-8"
     assert "a-secret-value-12345" not in given.values()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows's own folders")
+def test_a_program_the_engine_starts_on_windows_finds_windows_and_the_users_folders() -> None:
+    given = paths.program_environment()
+
+    for name in ("SYSTEMROOT", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA"):
+        assert given[name] == os.environ[name], name
+    found = subprocess.run(
+        ["cmd", "/c", "echo %SystemRoot%& echo %TEMP%& where where"],
+        capture_output=True,
+        check=True,
+        env=given,
+    )
+    assert found.stdout.decode().split() == [
+        os.environ["SYSTEMROOT"],
+        os.environ["TEMP"],
+        os.path.join(os.environ["SYSTEMROOT"], "System32", "where.exe"),
+    ]
 
 
 def test_the_users_claude_code_gets_no_secret_of_the_engines(
