@@ -1,6 +1,6 @@
 # The transport and model calls
 
-One history format and three transports (the Responses API's, the Messages API's for a user's own Anthropic or OpenRouter key, and generateContent's for their Gemini key), the model APIs, reasoning, cache scopes, notes, structured output, model errors and their deadlines, a model nobody can call, and usage and pricing. Moved from `atlas/harness/AGENTS.md`.
+One history format and three transports (the Responses API's, the Messages API's for a user's own Anthropic or OpenRouter key, and generateContent's for their Gemini key; their own model server takes the Responses API's), the model APIs, reasoning, cache scopes, notes, structured output, model errors and their deadlines, a model nobody can call, and usage and pricing. Moved from `atlas/harness/AGENTS.md`.
 
 - **One history format, two transports.** History is stored as `atlas.store.sessions.Message`;
   `openai_transport.py` converts it to Responses API input at the edge (reasoning items before
@@ -67,6 +67,18 @@ One history format and three transports (the Responses API's, the Messages API's
   429 names the quota: a minute's is retryable after the `RetryInfo` delay, and a day's is
   `UsedUpUntil` midnight Pacific time, which work nobody waits on waits out as `plan-limit` and
   the user's own turn ends on, saying so.
+  On the user's own model server (Ollama, LM Studio, llama.cpp's llama-server or vLLM) it is the
+  Responses transport again, at the address its check kept (`model_providers.ServerModel`,
+  checked by `harness.model_server`), with `model_apis.SERVER`'s differences: reasoning resent as
+  the words it came as, OpenAI's three efforts, `no-key` as the key when the user gave none. Its
+  budget is the window the server runs the model with. A model the check found calls no tools is
+  sent none (Ollama refuses a call with tools to it), so its words end the run and are sent; one
+  that takes no pictures gets a note in place of each picture the user sent, and a look at a page
+  (`vision.py`) fails at once with `own_model.CANT_SEE` (`CantSee`), nothing sent. The server's
+  "exceeds the available context size" is an overflow. A call it fails otherwise is said of the
+  user's server (`own_model._SERVER_SAYS`): not reached (retried), too slow to begin, a refused
+  request, a problem on its side (retried)
+  (docs/adr/2026-12-03-a-user-can-run-atlas-on-their-own-model-server.md).
 
 - **A profile on the user's Claude subscription** (chosen in Settings › Model, kept in the
   profile by `store.model_keys.choose_subscription`, or `model: claude-subscription` in its
@@ -168,7 +180,9 @@ One history format and three transports (the Responses API's, the Messages API's
   request queued for the model alive with `: keep-alive` lines for up to 10 minutes, and a chat
   sat on one for 5 (live 2026-11-07).
   After the model begins, it times only real silence, any event or keep-alive line putting it
-  back, and fails a call silent for `model_idle_seconds` (90). Both
+  back, and fails a call silent for `model_idle_seconds` (90). A model on the user's own server
+  takes `model_server_first_token_seconds` (1800) and `model_server_idle_seconds` (300) instead:
+  without a graphics card it reads Atlas's first request for many minutes. Both
   fail as retryable ("Atlas's model took too long to answer"), traced `stalled:first-token` or
   `stalled:idle`. While a reasoning item is open on an API that
   keeps its thinking to itself (OpenAI: summaries come now and then, or never once refused) a
