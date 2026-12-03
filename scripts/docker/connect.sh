@@ -2,7 +2,8 @@
 # Prints what connects the Atlas app on the user's computer to the engine in this container
 # (docs/adr/2026-12-03-a-self-hosted-atlas-runs-in-docker.md): one line to paste in a terminal
 # there, which writes the client.json the app reads, with this profile's token and the address the
-# app reaches the engine at. It makes no new token, so an app already connected stays connected.
+# app reaches the engine at, and leaves it and its folder readable by the user alone, even when they
+# were there before. It makes no new token, so an app already connected stays connected.
 #
 #   docker exec atlas atlas-connect                                  the app on the Docker computer
 #   docker exec atlas atlas-connect --address http://<host>:8700     the app on another computer
@@ -54,7 +55,10 @@ except ValueError:
 
 print("On the computer you use the Atlas app on, paste this line in a terminal:")
 print()
-print(f"(umask 077 && mkdir -p ~/.atlas && printf \x27%s\\n\x27 \x27{fields}\x27 > ~/.atlas/client.json)")
+print(
+    "(umask 077 && mkdir -p ~/.atlas && chmod 700 ~/.atlas"
+    f" && printf \x27%s\\n\x27 \x27{fields}\x27 > ~/.atlas/client.json && chmod 600 ~/.atlas/client.json)"
+)
 print()
 print(f"Then open Atlas. It connects to {server_url}, in place of any Atlas it connected to before.")
 if not local:
