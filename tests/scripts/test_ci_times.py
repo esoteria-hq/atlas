@@ -102,3 +102,25 @@ def test_shards_on_our_own_machine_are_their_own_kind_and_bill_nothing() -> None
 
     assert text.count("python-tests (shard)") == text.count("python-tests (own shard)") == 1
     assert billed_vcpu_minutes(own) == 0
+
+
+def test_github_runners_do_not_generate_blacksmith_charges() -> None:
+    job = _job() | {"labels": ["ubuntu-24.04"]}
+
+    assert billed_vcpu_minutes(job) == 0
+
+
+def test_the_same_job_on_different_runners_has_separate_timing_rows() -> None:
+    job = _job("python-static")
+    run = {
+        "event": "pull_request",
+        "conclusion": "success",
+        "created_at": "2026-11-21T10:00:00Z",
+        "jobs": [job | {"labels": [LABEL]}, job | {"labels": ["ubuntu-24.04"]}],
+    }
+
+    text = "\n".join(report([run], days=1.0))
+
+    assert text.count("python-static") == 2
+    assert LABEL in text and "ubuntu-24.04" in text
+    assert "Blacksmith compute: $0.00 a run" in text
