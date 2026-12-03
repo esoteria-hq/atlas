@@ -6,6 +6,8 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from atlas.integrations.git_scratch import scratch
 
 
@@ -50,3 +52,15 @@ def test_a_repositorys_history_goes_in_and_comes_back_whole(tmp_path: Path) -> N
     _git(tmp_path, "clone", "-q", "-b", "main", str(tmp_path / "back.bundle"), str(copy))
     assert _git(copy, "rev-parse", "HEAD") == tip
     assert (copy / "plan.md").read_text() == "Northwind renews in March.\n"
+
+
+def test_a_scratch_starts_whatever_the_engines_environment_says(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PATH", "/nowhere")
+
+    async def started() -> None:
+        async with scratch():
+            pass
+
+    asyncio.run(started())
