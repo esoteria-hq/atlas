@@ -17,7 +17,7 @@ from cloud_computer.app import create_app
 from cloud_computer.chrome import Chrome, ChromeError, find_chrome
 from cloud_computer.keys import hash_of
 from cloud_computer.this_computer import ThisComputer
-from tests.conftest import ASKER, KEY, PRODUCTION_BUDGET, local_proxy
+from tests.conftest import KEY, PRODUCTION_BUDGET, local_proxy
 
 INSTALLED_ON_WINDOWS = Path("Google", "Chrome", "Application", "chrome.exe")
 WHERE_WINDOWS_INSTALLS = ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")
@@ -31,6 +31,9 @@ WINDOWS_FOLDERS = {
     "PROGRAMFILES": r"C:\Program Files",
 }
 ONLY_MAC_OR_LINUX = {"--use-mock-keychain", "--password-store=basic", "--disable-dev-shm-usage"}
+# What the engine sends with every browser request, once it has claimed the task
+# (atlas/integrations/cloud_computer.py).
+AS_THE_ENGINE_ASKS = {"session_id": "s1", "trigger": "chat", "task_id": "t1", "epoch": 1}
 PLATFORM_TOKENS = {
     "darwin": "Macintosh; Intel Mac OS X 10_15_7",
     "linux": "X11; Linux x86_64",
@@ -201,8 +204,13 @@ def test_atlas_chrome_opens_a_page_as_plain_chrome_of_this_platform(
         browser_proxy=local_proxy(),
     )
     with TestClient(app, headers={"Authorization": f"Bearer {KEY}"}) as service:
-        priced = service.post("/browser/navigate", json={**ASKER, "url": f"{pages}/pricing.html"})
-        named = service.post("/browser/navigate", json={**ASKER, "url": f"{pages}/user-agent"})
+        assert service.post("/tasks/claim", json=AS_THE_ENGINE_ASKS).status_code == 200
+        priced = service.post(
+            "/browser/navigate", json={**AS_THE_ENGINE_ASKS, "url": f"{pages}/pricing.html"}
+        )
+        named = service.post(
+            "/browser/navigate", json={**AS_THE_ENGINE_ASKS, "url": f"{pages}/user-agent"}
+        )
 
     assert priced.status_code == 200, priced.text
     assert "$40 per seat" in priced.json()["snapshot"]

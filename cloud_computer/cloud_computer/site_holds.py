@@ -23,6 +23,7 @@ from pathlib import Path
 
 from cloud_computer.browsers import DisplayBusy
 from cloud_computer.contracts_private_fill import page_origin
+from cloud_computer.file_flags import NOFOLLOW
 
 HELD_BY_USER = (
     "The user is using this site on the Screen with Take over. Atlas stays off the site "
@@ -147,7 +148,7 @@ def _carry_hold_over(data: Path, holds: Path) -> None:
 
 def _save(path: Path, value: object) -> None:
     temporary = path.with_suffix(".next")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | NOFOLLOW, 0o600)
     with os.fdopen(descriptor, "w") as file:
         json.dump(value, file)
         file.flush()

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from cloud_computer.browser import RepTookOver
 from cloud_computer.contracts_base import task_digest
+from cloud_computer.file_flags import NOFOLLOW
 
 
 def _one_at_a_time[**P, R](change: Callable[P, R]) -> Callable[P, R]:
@@ -217,9 +218,7 @@ class Leases:
     ) -> None:
         file = self._path(task_id)
         temporary = file.with_suffix(".tmp")
-        descriptor = os.open(
-            temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600
-        )
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | NOFOLLOW, 0o600)
         with os.fdopen(descriptor, "w") as stream:
             json.dump(
                 {
