@@ -82,22 +82,45 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
     expect(reopen).not.toHaveBeenCalled();
   });
 
-  it("on Windows, keeps today's Welcome: no skip, and a sign-in opens Atlas again", async () => {
-    const { user, reopen } = await welcome({ platform: "win32" });
-    window.atlas.signIn = {
-      ...window.atlas.signIn,
-      start: async () => "signed-in",
-      reopen,
-    };
+  it("on Windows, offers Run on this PC, and a sign-in sets Atlas up on this PC too", async () => {
+    const { user, fake, reopen } = await welcome({ platform: "win32" });
+    window.atlas.signIn = { ...window.atlas.signIn, start: async () => "signed-in", reopen };
 
-    expect(screen.queryByRole("button", { name: "Run on this Mac" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Run on this PC" })).toHaveFocus();
     expect(
-      screen.getByText(
-        "Use your work account. Signing in only tells Atlas who you are; nothing is connected yet.",
-      ),
+      screen.getByText("Runs free on your PC with your Claude or ChatGPT plan, or an AI key."),
     ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Continue with Google" }));
-    expect(reopen).toHaveBeenCalledTimes(1);
+
+    expect(await heading("Setting up Atlas on this PC")).toBeVisible();
+    expect(fake.runs).toBe(1);
+    expect(reopen).not.toHaveBeenCalled();
+    expect(checklist()).toEqual([
+      "> Getting what Atlas runs on",
+      "Getting Atlas",
+      "Starting Atlas",
+      "Keeping it running when your PC starts",
+    ]);
+    expect(
+      screen.getByText(
+        "Atlas lives in your home folder. Nothing you do in Atlas leaves this PC except to the apps and AI you connect.",
+      ),
+    ).toBeVisible();
+  });
+
+  it.each([
+    [3, "This computer is missing a program Atlas needs, so nothing was installed."],
+    [5, "Atlas is already being set up on this PC. Try again in a minute."],
+    [6, "Atlas couldn't download its code. Check you're online, then Try again."],
+    [8, "Atlas was set up but didn't start. Try again."],
+  ])("on Windows, a failure with exit code %s says so plainly", async (code, says) => {
+    const { user, fake } = await welcome({ platform: "win32" });
+    await user.click(screen.getByRole("button", { name: "Run on this PC" }));
+
+    await tell(fake, { phase: "failed", code });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(says);
+    expect(screen.queryByRole("button", { name: "Get Apple's tools" })).toBeNull();
   });
 });
 

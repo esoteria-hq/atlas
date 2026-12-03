@@ -14,6 +14,10 @@ export const onTheWeb = (): boolean => window.atlas.platform === "web";
 /** Windows and the website ask only for the microphone. */
 export const asksOnlyTheMic = (): boolean => onWindows() || onTheWeb();
 
+/** What the copy calls this computer: "this Mac", or on Windows "this PC". */
+export type ComputerWord = "Mac" | "PC";
+export const computerWord = (): ComputerWord => (onWindows() ? "PC" : "Mac");
+
 /** The key the rep holds to dictate into any app. */
 export const dictateKeyName = (): string =>
   keyNameFor({ key: window.atlas.keys.now().dictate, platform: window.atlas.platform });

@@ -9,7 +9,7 @@ import { Orb } from "../../components/orb/Orb";
 import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
-import { onMac } from "../../lib/platform";
+import { computerWord } from "../../lib/platform";
 import { useSetUp } from "../../store/self-hosting";
 import { useScreenMeta } from "../shell/screen-meta";
 import type { NoBrowser } from "../../../shared/self-hosting";
@@ -22,7 +22,8 @@ export function SettingUpHere() {
   const [reopening, setReopening] = useState(false);
   const [stuck, setStuck] = useState(false);
   const states = rowStates(setUp);
-  const failure = setUp.phase === "failed" ? failureOf(setUp.code, onMac()) : null;
+  const computer = computerWord();
+  const failure = setUp.phase === "failed" ? failureOf(setUp.code, computer) : null;
 
   const next = async () => {
     setReopening(true);
@@ -40,7 +41,9 @@ export function SettingUpHere() {
         state={setUp.phase === "running" || setUp.phase === "idle" ? "working" : undefined}
       />
       <div className="flex flex-col items-center gap-2">
-        <h1 className="m-0 font-display text-page font-normal">Setting up Atlas on this Mac</h1>
+        <h1 className="m-0 font-display text-page font-normal">
+          Setting up Atlas on this {computer}
+        </h1>
         <p className="m-0 text-body text-ink-2">About a minute, once. You can leave this open.</p>
       </div>
       {failure ? (
@@ -64,8 +67,8 @@ export function SettingUpHere() {
       )}
       {setUp.phase === "done" && setUp.browser && <NoBrowserYet browser={setUp.browser} />}
       <p className="m-0 max-w-[52ch] text-faint text-ink-3">
-        Atlas lives in your home folder. Nothing you do in Atlas leaves this Mac except to the apps
-        and AI you connect.
+        Atlas lives in your home folder. Nothing you do in Atlas leaves this {computer} except to
+        the apps and AI you connect.
       </p>
       {setUp.phase === "done" && (
         <Button variant="primary" disabled={reopening} onClick={() => void next()}>
