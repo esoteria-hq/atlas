@@ -6,6 +6,7 @@ Nothing else in the engine spells out ~/.atlas or a file location.
 
 import hashlib
 import os
+import sys
 from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
@@ -13,10 +14,40 @@ from pathlib import Path
 # The PATH every program the engine starts runs with (git, LibreOffice, Poppler): the engine reads
 # no environment variable but ATLAS_HOME and its secrets. The server's apt packages are in
 # /usr/bin; a developer's Mac has them from Homebrew (/opt/homebrew/bin, /usr/local/bin on Intel).
-PROGRAMS = "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"
-# What a program the engine starts may see of the engine's environment besides PATH: its language
-# and temporary folder, never the server's keys (the Vault's among them).
-_PROGRAMS_SEE = ("LANG", "LC_ALL", "TMPDIR")
+# On Windows each program has a folder of its own, which LibreOffice's installer leaves off the
+# user's PATH; winget links the programs it installs, ffmpeg among them, into one folder.
+if sys.platform == "win32":
+    _WINDOWS = os.environ.get("SYSTEMROOT", r"C:\Windows")
+    _INSTALLED = os.environ.get("PROGRAMFILES", r"C:\Program Files")
+    PROGRAMS = os.pathsep.join(
+        (
+            rf"{_WINDOWS}\System32",
+            _WINDOWS,
+            rf"{_INSTALLED}\Git\cmd",
+            rf"{_INSTALLED}\LibreOffice\program",
+            rf"{_INSTALLED}\nodejs",
+            rf"{os.environ.get('LOCALAPPDATA', '')}\Microsoft\WinGet\Links",
+        )
+    )
+    # Windows's own folders, without which a program can't load the system's libraries or find
+    # the user's temporary folder and settings; and UTF-8 for the engine's Python workers, which
+    # would otherwise write in the user's code page.
+    _PROGRAMS_SEE = (
+        "SYSTEMROOT",
+        "TEMP",
+        "TMP",
+        "PATHEXT",
+        "USERPROFILE",
+        "LOCALAPPDATA",
+        "APPDATA",
+    )
+    _PLATFORM = {"PYTHONUTF8": "1"}
+else:
+    PROGRAMS = "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"
+    # What a program the engine starts may see of the engine's environment besides PATH: its
+    # language and temporary folder, never the server's keys (the Vault's among them).
+    _PROGRAMS_SEE = ("LANG", "LC_ALL", "TMPDIR")
+    _PLATFORM: dict[str, str] = {}
 # The pools a program the engine starts would size by the machine's cores, held to one size, so a
 # document worker's memory cap holds the same work on 2 cores as on 64 (ESO-298). Unbounded,
 # OpenBLAS (loaded with numpy by the workbook, Word and slide readers) starts a thread per core
@@ -34,6 +65,7 @@ def program_environment() -> dict[str, str]:
         "PATH": PROGRAMS,
         **{name: os.environ[name] for name in _PROGRAMS_SEE if name in os.environ},
         **_ONE_POOL,
+        **_PLATFORM,
     }
 
 
