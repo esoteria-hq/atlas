@@ -45,7 +45,8 @@ user's checkout stays as it was.
   of the checkout and the git folder (the last matching rule wins), the box allows: new objects (any
   write to `tmp_*` and `*.lock` files, otherwise only making a file or folder and setting its time),
   the job's own ref, its lock and its log (and making their folders), and the copy's own folder
-  but for `gitdir`, `commondir` and `config.worktree`; then denies `objects/info/`. It reads the
+  but for `gitdir`, `commondir`, `config.worktree` and `locked` (a lock would keep `prune` from
+  ever clearing the copy away); then denies `objects/info/`. It reads the
   project's git folder. `config`, `hooks/` and `info/` stay unwritable because git outside the box
   (the app's reads, the push, the user's own git) reads them: a setting or hook planted there would
   run outside the box with the user's sign-ins. The copy's `gitdir` and `commondir` stay unwritable
@@ -109,9 +110,7 @@ user's checkout stays as it was.
   checked out in a worktree. A branch the job never pushed and that is squashed or rebased into
   the project, or one whose pull request is still open, keeps its side copy until the user deletes
   the job or the branch (or removes it with `git worktree remove`); a branch merged on GitHub
-  is free within the hour while Atlas runs. A job that locks its own side copy in git
-  (`worktrees/<name>/locked`, which its box may write) keeps it from `prune` until the user
-  unlocks it.
+  is free within the hour while Atlas runs.
 - **A follow-up to a job whose side copy was cleared away** makes it again from the Work branch,
   or from where the job first started when the branch is gone.
 - **Refs kept in git's newer reftable format** aren't files, so the box's rules don't cover them and

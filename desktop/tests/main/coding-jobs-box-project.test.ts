@@ -125,6 +125,7 @@ describe.runIf(process.platform === "darwin")(
         `echo '#!/bin/sh' > '${join(common, "hooks", "post-checkout")}'`,
         ...named.map((path) => `echo /elsewhere > '${path}'`),
         `echo '[core]' > '${join(admin, "config.worktree")}'`,
+        `echo held > '${join(admin, "locked")}'`,
         "git config core.hooksPath /tmp",
       ].map((command) => boxed(command));
 
@@ -132,6 +133,7 @@ describe.runIf(process.platform === "darwin")(
       expect([...kept, ...named].map((path) => readFileSync(path, "utf8"))).toEqual(before);
       expect(existsSync(join(common, "hooks", "post-checkout"))).toBe(false);
       expect(existsSync(join(admin, "config.worktree"))).toBe(false);
+      expect(existsSync(join(admin, "locked"))).toBe(false);
     });
 
     it("changes none of the user's other branches, stashes or tags", () => {

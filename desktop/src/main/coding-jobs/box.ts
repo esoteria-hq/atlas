@@ -206,7 +206,8 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
 /** What a job in a side copy of a Project folder may write of the project's git folder (C):
  * new objects (their temporary files and git's lock files whole; a finished object only made, or
  * its time freshened: never removed, changed or its mode opened), its own Work branch's ref and
- * log, and its side copy's own folder (A) but for the files naming where that copy and C are.
+ * log, and its side copy's own folder (A) but for the files naming where that copy and C are,
+ * and its `locked`, which would keep `git worktree prune` from ever clearing the copy away.
  * Nothing else there: C's `config`, `hooks/` and `info/` (which git outside the box reads, so a
  * setting or hook there would run outside it), `packed-refs`, the user's other branches, stashes
  * and tags, and `objects/info/` (another place to read objects from). The user's checkout is
@@ -234,7 +235,7 @@ function projectGitRules({ checkout, common, admin, branch }: ProjectGit): strin
           `(allow file-write* (require-all (subpath ${quotedPath(admin)}) (require-not (literal ${quotedPath(admin)}))))`,
         ]
       : []),
-    `(deny file-write* (subpath ${at("objects/info")})${admin ? ["gitdir", "commondir", "config.worktree"].map((name) => ` (literal ${quotedPath(join(admin, name))})`).join("") : ""})`,
+    `(deny file-write* (subpath ${at("objects/info")})${admin ? ["gitdir", "commondir", "config.worktree", "locked"].map((name) => ` (literal ${quotedPath(join(admin, name))})`).join("") : ""})`,
   ];
 }
 
