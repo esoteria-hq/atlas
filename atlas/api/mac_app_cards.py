@@ -1,4 +1,4 @@
-"""What the user's answer on a card asking to use an app on their Mac does (GLOSSARY: App
+"""What the user's answer on a card asking to use an app on their computer does (GLOSSARY: App
 permission card; `tools.mac_app_permission` raises it): Allow lets the request use the app, and
 Always allow (a click only) keeps it allowed until the user removes it in Settings
 (`store.mac_app_grants`), each having the run make its call again, which Auto Review still
@@ -12,8 +12,9 @@ from atlas.store.mac_app_grants import MAC_APP_CARD
 from atlas.tools.mac_app_permission import NOT_ALLOWED
 
 _ALLOWED = (
-    "The user allowed Atlas to use {app} on their Mac {how}. Nothing has run yet: make the exact "
-    "same {tool} call again now, with the same arguments. Auto Review still checks each change."
+    "The user allowed Atlas to use {app} on their computer {how}. Nothing has run yet: make the "
+    "exact same {tool} call again now, with the same arguments. Auto Review still checks each "
+    "change."
 )
 
 

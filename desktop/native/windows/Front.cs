@@ -23,9 +23,11 @@ internal static class Front
         return (window, app);
     }
 
-    /// The product name ("Google Chrome", "Microsoft Edge"), else the image name.
+    /// The name the user knows it by: a Store app's Start menu name ("Notepad"), else the product
+    /// name ("Google Chrome", "Microsoft Edge"), else the image name.
     public static string AppName(Process app)
     {
+        if (StartMenu.NameOf(app) is { } listed) return listed;
         try
         {
             var path = app.MainModule?.FileName;

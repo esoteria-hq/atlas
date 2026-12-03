@@ -1,7 +1,8 @@
-"""Asking first to use an app on the user's Mac (GLOSSARY: App permission card;
+"""Asking first to use an app on the user's computer (GLOSSARY: App permission card;
 .scratch/card-parity/issues/13-mac-app-permission.md): a request's
 first `mac_app_*` call that sees into an app or acts in it, for an app the user doesn't always
-allow, raises "Let Atlas use Notes on your Mac?" in the request's chat and waits on it, the run
+allow, raises "Let Atlas use Notes on your Mac?" ("on your PC" on Windows) in the request's chat
+and waits on it, the run
 ending there. Allow lets the request use that app, Always allow every request
 (`store.mac_app_grants`); the run then makes the exact call again, and Auto Review still checks
 each change. Don't allow refuses the request's calls to that app. Checked at dispatch before
@@ -14,7 +15,7 @@ from atlas.store import action_reviews, mac_app_grants, tasks
 from atlas.store.approvals import create_card
 from atlas.store.mac_app_grants import MAC_APP_CARD
 from atlas.tools.action_decision.decision import Refused, WaitsOnCard
-from atlas.tools.mac_app_steps import answered
+from atlas.tools.mac_app_steps import answered, on_a_pc
 from atlas.tools.registry import JsonObject, ToolContext
 
 # The calls that see into one app (named by its pid) or act in it; listing the running apps,
@@ -33,8 +34,8 @@ USES_AN_APP = frozenset(
         "PerformMacAppAction",
     }
 )
-# What a card asking to use an app names as where it acts.
-YOUR_MAC = "Your Mac"
+# What a card asking to use an app names as where it acts, by the computer's platform.
+_COMPUTER = {"macos": "Mac", "windows": "PC"}
 # The key the model reads a raised card's result by (`registry._ends_run`).
 ASKED = "app_permission"
 
@@ -43,23 +44,24 @@ FIND_IT_FIRST = (
     "is before using it. If you already found it, update Atlas on that computer."
 )
 NOT_ALLOWED = (
-    "The user didn't allow Atlas to use {app} on their Mac. Don't retry it; do the job another "
-    "way or ask what they'd like."
+    "The user didn't allow Atlas to use {app} on their computer. Don't retry it; do the job "
+    "another way or ask what they'd like."
 )
 _ASKING = (
     "Nothing was done in {app} yet: the user is asked on a card in their chat whether Atlas may "
-    "use {app} on their Mac. Your run ends here; you're woken with their answer, and on Allow you "
-    "make this exact call again."
+    "use {app} on their computer. Your run ends here; you're woken with their answer, and on "
+    "Allow you make this exact call again."
 )
 _STILL_WAITING = (
-    "The user hasn't answered whether Atlas may use {app} on their Mac yet, so nothing was done. "
-    "End your run now; you're woken with their answer."
+    "The user hasn't answered whether Atlas may use {app} on their computer yet, so nothing was "
+    "done. End your run now; you're woken with their answer."
 )
 
 
-def title(app: str) -> str:
-    """The card's question."""
-    return f"Let Atlas use {app} on your Mac?"
+def title(app: str, platform: object = "macos") -> str:
+    """The card's question, on the platform its card names (a card made before it named one asked
+    about a Mac)."""
+    return f"Let Atlas use {app} on your {_COMPUTER.get(str(platform), 'Mac')}?"
 
 
 def summary(app: str) -> str:
@@ -93,14 +95,21 @@ def asked(name: str, parsed: JsonObject, context: ToolContext) -> WaitsOnCard | 
     if said == "waiting":
         waiting = json.dumps({ASKED: "waiting", "message": _STILL_WAITING.format(app=app)})
         return WaitsOnCard(waiting, None, ends_run=True, takes_heading=False)
+    platform = "windows" if on_a_pc(context) else "macos"
     card = create_card(
         database,
         session_id=turn.session_id,
         tool_call_id=context.tool_call_id,
         connection_id=None,
-        account=YOUR_MAC,
+        account=f"Your {_COMPUTER[platform]}",
         kind=MAC_APP_CARD,
-        payload={"tool": name, "arguments": parsed, "app": app, "bundle_id": bundle_id},
+        payload={
+            "tool": name,
+            "arguments": parsed,
+            "app": app,
+            "bundle_id": bundle_id,
+            "platform": platform,
+        },
         summary=summary(app),
         now=context.clock().timestamp(),
     )

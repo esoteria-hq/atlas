@@ -21,7 +21,7 @@ from typing import Any, cast
 from atlas.pictures import Picture
 from atlas.tools.arguments import text
 from atlas.tools.mac_app_permission import FIND_IT_FIRST, app_of
-from atlas.tools.mac_app_steps import answered
+from atlas.tools.mac_app_steps import pinned
 from atlas.tools.on_the_mac import ask_mac, on_mac, used_last
 from atlas.tools.registry import (
     AsItRuns,
@@ -49,10 +49,10 @@ _WINDOW_PICTURE = (
 )
 _LOOK_AGAIN = " Look again with LookAtMacApp or ReadMacAppState to see what it changed."
 _VIA = {
-    "ax": "through Accessibility",
-    "ax_press": "by pressing it through Accessibility",
-    "ax_focus": "by focusing it through Accessibility",
-    "ax_menu": "by opening its menu through Accessibility",
+    "ax": "through the app's accessibility interface",
+    "ax_press": "by pressing it through the app's accessibility interface",
+    "ax_focus": "by focusing it through the app's accessibility interface",
+    "ax_menu": "by opening its menu through the app's accessibility interface",
     "events": "as events sent to the app, which it may not have taken",
 }
 
@@ -168,7 +168,7 @@ def _handler(spec: _Spec) -> Callable[[JsonObject, ToolContext], Any]:
             spec.method,
             params,
             within_s=spec.within_s(params),
-            device_id=_pinned(context) or used_last(context, USERS_APPS),
+            device_id=pinned(context) or used_last(context, USERS_APPS),
             changes=spec.changes,
         )
         if isinstance(reply, str):
@@ -180,18 +180,6 @@ def _handler(spec: _Spec) -> Callable[[JsonObject, ToolContext], Any]:
         return json.dumps({**on_mac(reply), **said}, ensure_ascii=False)
 
     return invoke
-
-
-def _pinned(context: ToolContext) -> str | None:
-    """The computer that answered the task's first app call, when one did."""
-    return next(
-        (
-            device
-            for _, said in answered(context)
-            if isinstance(device := said.get("machineId"), str)
-        ),
-        None,
-    )
 
 
 async def _looked(args: JsonObject, result: JsonObject, mac: str, context: ToolContext) -> str:
@@ -286,10 +274,11 @@ _SPECS = (
     _Spec(
         "ListMacApps",
         "apps.list",
-        "List the apps running on the user's computer that have a Dock icon, each with its pid, "
-        "bundle_id, whether it is in front and whether it is hidden. Start here to find the app "
-        "to drive. Not for Spotlight, Notification Center or menu bar extras: they aren't listed "
-        "and can't be driven. Returns the apps and the computer they run on.",
+        "List the apps running on the user's computer that have a Dock icon (on Windows, a "
+        "taskbar button), each with its pid, bundle_id, whether it is in front and whether it is "
+        "hidden. Start here to find the app to drive. Not for Spotlight, Notification Center or "
+        "menu bar extras, or Windows's Start menu or tray icons: they aren't listed and can't be "
+        "driven. Returns the apps and the computer they run on.",
         {},
         said=_listed,
         step=("check", "the apps open on your computer"),
@@ -303,7 +292,10 @@ _SPECS = (
         "pid, and whether it was opened.",
         {
             "name": _string("The app's name, such as Notes."),
-            "bundle_id": _string("Its bundle id, such as com.apple.Notes."),
+            "bundle_id": _string(
+                "Its bundle id, such as com.apple.Notes; on Windows, its program's file name, "
+                "such as notepad.exe."
+            ),
             "launch": _boolean("Open it when it isn't running."),
         },
         said=_resolved,
@@ -312,9 +304,10 @@ _SPECS = (
     _Spec(
         "CheckMacAppPermissions",
         "apps.permissions",
-        "Whether the user's computer lets Atlas drive apps (Accessibility) and see their windows "
-        "(Screen Recording). Not needed before acting: an action refused for a missing permission "
-        "says which. Returns each permission, on or off.",
+        "Whether the user's computer lets Atlas drive apps and see their windows: on a Mac, "
+        "Accessibility and Screen Recording; Windows asks for neither. Not needed before acting: "
+        "an action refused for a missing permission says which. Returns each permission, on or "
+        "off.",
         {},
         said=_permitted,
         step=("check", "what your computer lets Atlas do"),
@@ -419,7 +412,10 @@ _SPECS = (
         "apps.key",
         "Press a key in the app, with modifiers joined by +: return, tab, escape, backspace, "
         "arrows, home, end, pageup, f1 to f12 or one character, with cmd, shift, alt, ctrl or fn "
-        "(cmd+shift+s). Not cmd+L, cmd+T or cmd+N in a web browser: it comes to the front. "
+        "(cmd+shift+s). Not cmd+L, cmd+T or cmd+N in a web browser: it comes to the front. On "
+        "Windows a key with ctrl or cmd (the Windows key), or shift on a key that isn't a "
+        "character, is refused, as Windows can't send them to an app in the background: use the "
+        "app's menu or button instead. "
         "Returns how the key was sent.",
         {"pid": _PID, "key": _string("The key, such as return or cmd+f. Required.")},
         ("pid", "key"),
@@ -463,8 +459,9 @@ _SPECS = (
     _Spec(
         "PerformMacAppAction",
         "apps.action",
-        "Do one of the actions an element lists in ReadMacAppState, such as AXPress, AXShowMenu "
-        "or AXRaise. Not for an element that lists no actions: click it with ClickInMacApp. "
+        "Do one of the actions an element lists in ReadMacAppState, such as AXPress or AXShowMenu "
+        "on a Mac, Invoke or Toggle on Windows. Not for an element that lists no actions: click "
+        "it with ClickInMacApp. "
         "Returns how it was done.",
         {
             "pid": _PID,

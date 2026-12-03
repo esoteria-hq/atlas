@@ -1,4 +1,4 @@
-// Settings › Auto-review › Apps on your Mac: the apps the user pressed Always allow for on an app
+// Settings › Auto-review › Apps on your Mac (on your PC on Windows): the apps the user pressed Always allow for on an app
 // permission card ("Let Atlas use Numbers on your Mac?"), which Atlas uses without asking, each
 // with Remove, after which Atlas asks again the next time a request uses it
 // (`api/mac-app-grants.ts`). Auto Review still checks each change Atlas makes in them.
@@ -7,6 +7,7 @@ import { useMacAppGrants, useRemoveMacAppGrant } from "../../api/mac-app-grants"
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
+import { onWindows } from "../../lib/platform";
 import { useOffline } from "../../store/reach";
 import { Group, NotReady, OffNote, Row, ROWS, VALUE } from "./settings-parts";
 
@@ -22,7 +23,7 @@ export function MacAppGrantsSection() {
     setRemoving(null);
   };
   return (
-    <Group title="Apps on your Mac" anchor="mac-apps">
+    <Group title={onWindows() ? "Apps on your PC" : "Apps on your Mac"} anchor="mac-apps">
       {!read.data ? (
         <NotReady failed={read.isError} onRetry={() => void read.refetch()} />
       ) : read.data.apps.length === 0 ? (

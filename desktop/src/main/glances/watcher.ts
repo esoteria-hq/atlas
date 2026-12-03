@@ -1,7 +1,7 @@
-// The Glance watcher (Mac only): while this Device's Glances switch is on and macOS lets Atlas use
-// Accessibility, it has the helper report the user's moves (`watch-focus`), and a short pause after
-// the last move (another app, window or tab, or a click) reads the front window's text
-// (`window-text`). A read of a window on the never-read list (never-read.ts), of Atlas's own
+// The Glance watcher (a Mac or a PC): while this Device's Glances switch is on and the computer
+// lets Atlas use Accessibility (Windows asks for none), it has the helper report the user's moves
+// (`watch-focus`), and a short pause after the last move (another app, window or tab, or a click)
+// reads the front window's text (`window-text`). A read of a window on the never-read list (never-read.ts), of Atlas's own
 // windows, of an app's site or a mail app for an account the user didn't connect
 // (app-accounts.ts), or adding nothing to its page's last kept read (near-copies.ts) is
 // dropped; the rest go to the outbox as Glances. The switch going off or Accessibility going stops it at once, a read
@@ -15,6 +15,9 @@ import { GLANCE_NEVER_READ, isNeverRead } from "./never-read";
 import { KeptPages, type PageRead } from "./near-copies";
 import type { GlanceOutbox } from "./outbox";
 import type { GlanceTally } from "./tally";
+
+/** The computers whose helper reads windows and follows focus: a Mac and a PC. */
+const GLANCE_PLATFORMS: ReadonlySet<string> = new Set(["darwin", "win32"]);
 
 /** How long the user's moves pause before the window is read. */
 export const PAUSE_MS = 2_000;
@@ -74,7 +77,7 @@ export class GlanceWatcher {
 
   /** This Device's Glances switch, as it is now. */
   switched(on: boolean): void {
-    if (this.options.platform !== "darwin") return;
+    if (!GLANCE_PLATFORMS.has(this.options.platform)) return;
     if (!on) {
       clearInterval(this.accessChecks);
       this.stopWatching("off");
