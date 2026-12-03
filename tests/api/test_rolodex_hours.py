@@ -22,6 +22,7 @@ from tests.api.rolodex_readings import (
     READ_PRIYA,
     connect_crm,
     ended,
+    hosted,
     log_heading,
     looked,
     looked_at_least,
@@ -207,6 +208,7 @@ def test_once_the_first_fill_cant_pay_the_hourly_reading_reads_the_people_it_lef
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
+    hosted()
     config.save_rep_timezone("UTC")
     fake_google.mailbox("dana@example.com").add(
         *(

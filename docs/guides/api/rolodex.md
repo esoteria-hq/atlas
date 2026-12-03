@@ -177,6 +177,7 @@ The Rolodex's pages and methods, `rolodex.changed`, the Rolodex's readings, and 
   connections and iMessage back three years, documents five. A reading is a task
   admitted as a job (`Agent.admit`, toolset `rolodex_reading`, surface `rolodex`, titled "Rolodex
   first fill", "Rolodex reading" and so on) whose message says what to read, with a spending cap
+  (none on a self-hosted Atlas whose `config.yaml` sets no limit, `rolodex_readings.left_of`)
   (`allowances.set_spend_cap`) of its share (`rolodex_readings.READING_SHARE`, three quarters,
   the rest kept for its check) of what is left: of `first_fill_usd` for the first fill, of
   `daily_usd` for the user's day for the rest (the first fill's spending counts towards the day

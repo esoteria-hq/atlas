@@ -124,15 +124,28 @@ def isolated_home(
 SUITE_MODEL = "gpt-6-luna"
 
 
-@pytest.fixture(autouse=True)
-def shipped_models(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """The shipped models.yaml's path. Every test reads a copy of it with SUITE_MODEL as its
-    model, so a change of default model is a config change the suite doesn't see."""
+@pytest.fixture(scope="session")
+def suite_models_template(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    """The shipped model settings and the suite's default, serialized once per process."""
     shipped = paths.models_file()
-    models = tmp_path / "models.yaml"
+    template = tmp_path_factory.mktemp("models") / "models.yaml"
     settings = yaml.safe_load(shipped.read_text())
     settings["llm"]["model"] = SUITE_MODEL
-    models.write_text(yaml.safe_dump(settings))
+    template.write_text(yaml.safe_dump(settings))
+    # The shipped settings start settled. A test's own write still gets a fresh timestamp.
+    written = shipped.stat()
+    os.utime(template, ns=(written.st_atime_ns, written.st_mtime_ns))
+    return shipped, template
+
+
+@pytest.fixture(autouse=True)
+def shipped_models(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suite_models_template: tuple[Path, Path]
+) -> Path:
+    """The shipped models.yaml's path. Each test can edit its own copy of the suite's settings."""
+    shipped, template = suite_models_template
+    models = tmp_path / "models.yaml"
+    shutil.copy2(template, models)
     monkeypatch.setattr(paths, "models_file", lambda: models)
     return shipped
 

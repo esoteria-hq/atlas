@@ -14,6 +14,7 @@ from tests.api.rolodex_hourly_cases import at, leave_a_note, mail_from_tom, mail
 from tests.api.rolodex_hourly_cases import clock as clock
 from tests.api.rolodex_readings import (
     ended,
+    hosted,
     log_heading,
     mail_from_priya,
     quiet,
@@ -97,6 +98,7 @@ def test_readings_stop_for_the_day_once_its_limit_is_spent_and_go_on_the_next_da
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
+    hosted()
     mail_read(rpc, browser, fake_google)
     mail_from_priya(fake_google, at(10, 15))
     fake_openai.reply("Read Priya.")
