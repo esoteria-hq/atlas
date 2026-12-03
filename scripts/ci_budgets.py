@@ -97,6 +97,26 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
     return lines, problems
 
 
+def missing_cloud_checks(jobs: Sequence[Job], sha: str) -> list[str]:
+    """Cloud checks without a successful test step on the current merge candidate."""
+    expected = {
+        f"cloud-computer / service ({part})": f"Run scripts/check cloud-computer --shard={part}"
+        for part in ("1/3", "2/3", "3/3")
+    }
+    expected["cloud-computer / conformance"] = "Run infra/cloud-computer/conformance/in-docker.sh"
+    passed = {
+        job["name"]
+        for job in jobs
+        if job.get("head_sha") == sha
+        and job.get("conclusion") == "success"
+        and any(
+            step.get("name") == expected.get(job["name"]) and step.get("conclusion") == "success"
+            for step in job.get("steps", [])
+        )
+    }
+    return sorted(expected.keys() - passed)
+
+
 def _run_jobs() -> list[Job]:
     path = (
         f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
@@ -137,11 +157,20 @@ def timed(name: str, command: Sequence[str], budgets: dict[str, Any]) -> int:
 def main(argv: Sequence[str]) -> int:
     budgets = load()
     if argv[:1] == ["jobs"]:
-        lines, problems = over(_run_jobs(), budgets)
+        jobs = _run_jobs()
+        lines, problems = over(jobs, budgets)
         print("\n".join(lines))
         for problem in problems:
             print(f"ci budgets: {problem}")
-        return 1 if problems else 0
+        missing = []
+        if os.environ.get("GITHUB_EVENT_NAME") == "merge_group":
+            sha = os.environ["GITHUB_SHA"]
+            missing = missing_cloud_checks(jobs, sha)
+            for name in missing:
+                print(f"ci: {name} has no passing test result for {sha}")
+            if not missing:
+                print(f"ci: verified the cloud-computer service shards and conformance at {sha}")
+        return int(bool(problems or missing))
     if argv[:1] == ["time"] and len(argv) > 3 and argv[2] == "--":
         return timed(argv[1], argv[3:], budgets)
     print(__doc__)
