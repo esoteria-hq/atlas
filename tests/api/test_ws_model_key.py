@@ -129,6 +129,70 @@ def test_a_gemini_key_is_checked_in_its_header_never_in_the_address(
     assert GEMINI_KEY not in json.dumps(providers.addresses)
 
 
+@pytest.mark.parametrize(
+    ("provider", "key", "first", "then"),
+    [
+        ("openai", "sk-proj-the-users-own-key", "gpt-6-luna", "gpt-5.6-luna"),
+        ("anthropic", CLAUDE_KEY, "claude-sonnet-5-5", "claude-haiku-5-5"),
+        ("openrouter", "sk-or-v1-the-users-key", "anthropic/claude-sonnet-5.5", "openai/gpt-6"),
+        ("deepseek", "sk-the-users-deepseek-key", "deepseek-flash", "deepseek-v4-pro"),
+        ("kimi", "sk-the-users-kimi-key", "kimi-k3.1-pro", "kimi-k3"),
+        ("gemini", GEMINI_KEY, "gemini-3.8-flash", "gemini-3.5-flash-lite"),
+    ],
+)
+def test_changing_only_the_model_keeps_the_saved_key_and_checks_it_again(
+    rpc: Rpc, providers: FakeProviders, provider: str, key: str, first: str, then: str
+) -> None:
+    providers.keys.add(key)
+    rpc.call("model_key.save", {"provider": provider, "model": first, "key": key})
+
+    saved = rpc.call("model_key.save", {"provider": provider, "model": then, "key": None})
+
+    assert (saved["use"], saved["provider"], saved["model"]) == ("own-key", provider, then)
+    assert len(providers.checks) == 2, "the saved key is checked again with the new model"
+    with closing(connect()) as database:
+        opened = model_keys.opened(database)
+    assert opened is not None and opened.key.get_secret_value() == key
+
+
+def test_a_saved_key_the_provider_now_refuses_isnt_kept_for_another_model(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    _save_gemini(rpc, providers)
+    providers.keys.clear()
+
+    with pytest.raises(RpcError, match="Gemini refused that key"):
+        rpc.call(
+            "model_key.save",
+            {"provider": "gemini", "model": "gemini-3.5-flash-lite", "key": None},
+        )
+
+    assert rpc.call("model_key.get", {})["model"] == "gemini-3.8-flash"
+
+
+def test_changing_the_provider_asks_for_that_providers_key(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    _save_gemini(rpc, providers)
+
+    with pytest.raises(RpcError, match="Paste your Anthropic key"):
+        rpc.call(
+            "model_key.save",
+            {"provider": "anthropic", "model": "claude-sonnet-5-5", "key": None},
+        )
+
+    shown = rpc.call("model_key.get", {})
+    assert (shown["provider"], shown["model"]) == ("gemini", "gemini-3.8-flash")
+    assert all("anthropic" not in check for check in providers.checks)
+
+
+def test_with_no_key_saved_one_must_be_pasted(rpc: Rpc, providers: FakeProviders) -> None:
+    with pytest.raises(RpcError, match="Paste your Gemini key"):
+        rpc.call("model_key.save", {"provider": "gemini", "model": "gemini-3.8-flash", "key": None})
+
+    assert providers.checks == []
+
+
 def test_a_gemini_key_google_cant_be_asked_about_is_kept_nowhere(
     rpc: Rpc, providers: FakeProviders
 ) -> None:

@@ -79,6 +79,63 @@ def test_a_model_that_cant_call_tools_is_kept_with_what_atlas_cant_do_on_it(
     ]
 
 
+def test_changing_only_the_model_keeps_the_servers_key_at_the_same_address(
+    rpc: Rpc, server: FakeModelServer
+) -> None:
+    server.key = "vllm-token"
+    server.models["qwen3:8b"] = Served(window=131_072)
+    rpc.call(
+        "model_key.save",
+        {
+            "provider": "model-server",
+            "model": "qwen3:4b",
+            "address": "http://127.0.0.1:11434",
+            "key": "vllm-token",
+        },
+    )
+
+    saved = rpc.call(
+        "model_key.save",
+        {
+            "provider": "model-server",
+            "model": "qwen3:8b",
+            "address": "http://127.0.0.1:11434",
+            "key": None,
+        },
+    )
+
+    assert (saved["use"], saved["model"]) == ("own-key", "qwen3:8b")
+
+
+def test_a_servers_key_never_goes_to_another_address_unasked(
+    rpc: Rpc, server: FakeModelServer
+) -> None:
+    server.key = "vllm-token"
+    rpc.call(
+        "model_key.save",
+        {
+            "provider": "model-server",
+            "model": "qwen3:4b",
+            "address": "http://127.0.0.1:11434",
+            "key": "vllm-token",
+        },
+    )
+    server.host = "192.168.1.20:11434"
+
+    with pytest.raises(RpcError, match="Type your server's key again"):
+        rpc.call(
+            "model_key.save",
+            {
+                "provider": "model-server",
+                "model": "qwen3:4b",
+                "address": "192.168.1.20:11434",
+                "key": None,
+            },
+        )
+
+    assert rpc.call("model_key.get", {})["address"] == "http://127.0.0.1:11434/v1"
+
+
 def test_nothing_listening_is_said_plainly_and_kept_nowhere(
     rpc: Rpc, server: FakeModelServer
 ) -> None:
