@@ -64,7 +64,7 @@ import { answerFiles } from "./downloads";
 import { GlobalKey } from "./global-key";
 import { borrowKeys } from "./menu-quiet";
 import { alsoOnKey, runningProcesses } from "./key-neighbours";
-import { Helper, helperPath, startHelper } from "./helper";
+import { Helper, helperPath, helperUnpacksTo, startHelper } from "./helper";
 import { answerPasskey, passkeyPlace } from "./passkey";
 import type { PixelPoints } from "./helper/commands";
 import type { KeyEvent } from "./helper/protocol";
@@ -134,6 +134,11 @@ if (!packageSmoke()) {
 /** Everything a running Atlas is, from before Electron is ready. */
 function startAtlas(): void {
   keepCrashDumps();
+  // Every start of the helper (keys, meetings, passkeys) inherits where it unpacks itself.
+  Object.assign(
+    process.env,
+    helperUnpacksTo(process.platform, app.isPackaged, process.resourcesPath),
+  );
   // Before ready: a standard scheme, so each sealed page is an origin of its own.
   protocol.registerSchemesAsPrivileged([{ scheme: SEALED_SCHEME, privileges: { standard: true } }]);
   // A GPU or utility process that died is restarted by Chromium; it is only logged.
