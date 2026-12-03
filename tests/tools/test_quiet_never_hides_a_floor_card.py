@@ -6,8 +6,6 @@ order (`card_arrival`, `floor.keeps_its_card`; root AGENTS.md, "When a card come
 
 import sqlite3
 import uuid
-from collections.abc import Iterator
-from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -16,7 +14,6 @@ import pytest
 from atlas.memory.store import MemoryStore
 from atlas.store import action_reviews, approvals, notifications, sessions, tasks
 from atlas.store.approvals import create_card
-from atlas.store.db import migrate
 from atlas.tools import card_arrival
 from atlas.tools.registry import JsonObject, ToolContext, definitions
 
@@ -28,11 +25,8 @@ LAUNCH: JsonObject = {"campaign": "Q4 outbound", "leads": 400}
 
 
 @pytest.fixture
-def database() -> Iterator[sqlite3.Connection]:
-    with closing(sqlite3.connect(":memory:", isolation_level=None)) as connection:
-        connection.execute("PRAGMA foreign_keys=ON")
-        migrate(connection)
-        yield connection
+def database(database_in_memory: sqlite3.Connection) -> sqlite3.Connection:
+    return database_in_memory
 
 
 def wake_up(database: sqlite3.Connection) -> tuple[str, tasks.Task]:

@@ -29,7 +29,9 @@ from own_runners import OWN
 
 # The steps that check something; every step before them is setup. A new checking step in a
 # workflow is named here, or its job reads as all setup and no running.
-CHECKING_STEP = re.compile(r"scripts/check|smoke\.sh|ci_changes\.py|formal\.py|every job passed")
+CHECKING_STEP = re.compile(
+    r"scripts/check|smoke\.sh|conformance/in-docker\.sh|ci_changes\.py|formal\.py|every job passed"
+)
 # Blacksmith's x64 price: a 2 vCPU runner is $0.004 a minute, billed by the started minute.
 DOLLARS_PER_VCPU_MINUTE = 0.002
 VCPUS = re.compile(r"blacksmith-(\d+)vcpu-.+")

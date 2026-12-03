@@ -6,7 +6,7 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from ci_budgets import budget_name, check_budget, load, over, timed
+from ci_budgets import budget_name, check_budget, load, missing_cloud_checks, over, timed
 from own_runners import OWN
 
 REPO = Path(__file__).resolve().parents[2]
@@ -84,6 +84,53 @@ def test_a_job_with_no_budget_fails_so_a_new_job_gets_one() -> None:
     assert problems == ["lighthouse: no budget in .github/ci-budgets.json; add one"]
 
 
+def test_a_called_cloud_service_shard_has_a_budget() -> None:
+    called = yaml.safe_load((REPO / ".github/workflows/cloud-computer.yml").read_text())
+    service = called["jobs"]["service"]["name"].replace("${{ matrix.shard }}", "2")
+    name = f"cloud-computer / {service}"
+
+    assert over([job(name, setup=8, running=143)], BUDGETS)[1] == []
+    _, problems = over([job(name, setup=8, running=171)], BUDGETS)
+    assert problems == [
+        f"{name}: running took 171 s, over its budget of 170 s",
+        f"{name}: total took 182 s, over its budget of 180 s",
+    ]
+
+
+@pytest.mark.parametrize("bad", [None, "missing", "stale", "skipped", "failed"])
+def test_the_merge_gate_checks_cloud_test_steps_at_the_candidate_sha(bad: str | None) -> None:
+    jobs = [
+        {
+            "name": f"cloud-computer / service ({shard}/3)",
+            "head_sha": "queued",
+            "conclusion": "success",
+            "steps": [
+                {
+                    "name": f"Run scripts/check cloud-computer --shard={shard}/3",
+                    "conclusion": "success",
+                }
+            ],
+        }
+        for shard in range(1, 4)
+    ]
+    name = "cloud-computer / conformance"
+    conformance = {
+        "name": name,
+        "head_sha": "different" if bad == "stale" else "queued",
+        "conclusion": "failure" if bad == "failed" else "success",
+        "steps": [
+            {
+                "name": "Run infra/cloud-computer/conformance/in-docker.sh",
+                "conclusion": "skipped" if bad == "skipped" else "success",
+            }
+        ],
+    }
+    if bad != "missing":
+        jobs.append(conformance)
+
+    assert missing_cloud_checks(jobs, "queued") == ([name] if bad else [])
+
+
 def test_the_check_job_and_a_job_that_checked_nothing_are_not_held() -> None:
     skipped: dict[str, Any] = {
         "name": "formal",
@@ -100,6 +147,8 @@ def test_every_job_ci_yml_runs_has_a_budget() -> None:
     jobs = cast(dict[str, dict[str, Any]], workflow["jobs"])
     names: set[str] = set()
     for key, spec in jobs.items():
+        if "uses" in spec:
+            continue
         matrix: dict[str, Any] = spec.get("strategy", {}).get("matrix", {})
         include = cast(list[dict[str, str]] | str, matrix.get("include", []))
         named = str(spec.get("name", key))

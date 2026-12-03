@@ -36,6 +36,7 @@ AFTER_WHERE_SKIPS_A_DRAFT = "${{ !cancelled() && !github.event.pull_request.draf
 # the mover has nothing to read in the queue, so it runs on an open, ready PR alone.
 OPEN_PR = "!github.event.pull_request.draft && github.event.pull_request.state != 'closed'"
 PR_CHECKS_RUN_WHEN = {
+    ("ci.yml", "cloud-computer"): "${{ github.event_name == 'merge_group' }}",
     ("pr-evidence.yml", "evidence"): f"${{{{ {OPEN_PR} }}}}",
     ("pr-evidence.yml", "move-uploads"): (
         f"${{{{ !cancelled() && github.event_name == 'pull_request' && {OPEN_PR} }}}}"
@@ -268,13 +269,17 @@ def test_the_ci_check_job_waits_on_every_other_job() -> None:
     assert set(jobs["check"]["needs"]) == set(jobs) - {"check"}
 
 
-def gate_passes(results: dict[str, Any]) -> bool:
+def gate_passes(results: dict[str, Any], *, event: str = "pull_request") -> bool:
     """Whether ci's `check` step passes on these `needs` results."""
     steps = ci_jobs()["check"]["steps"]
     script = next(step["run"] for step in steps if step.get("name") == "every job passed")
     done = subprocess.run(
         ["bash", "-c", script],
-        env={"RESULTS": json.dumps(results), "PATH": "/usr/bin:/bin"},
+        env={
+            "RESULTS": json.dumps(results),
+            "GITHUB_EVENT_NAME": event,
+            "PATH": "/usr/bin:/bin",
+        },
         capture_output=True,
         check=False,
     )
@@ -286,6 +291,7 @@ def needs(outcome: str, **others: str) -> dict[str, Any]:
     results: dict[str, Any] = {
         "changes": {"result": "success", "outputs": dict.fromkeys(JOBS, "true")},
         "python-static": {"result": "success", "outputs": {}},
+        "cloud-computer": {"result": "skipped", "outputs": {}},
     }
     for job in JOBS:
         results[job] = {"result": others.get(job.replace("-", "_"), outcome), "outputs": {}}
@@ -317,6 +323,28 @@ def test_the_ci_gate_fails_when_changes_itself_failed() -> None:
     results["changes"] = {"result": "failure", "outputs": {}}
 
     assert not gate_passes(results)
+
+
+def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None:
+    call = ci_jobs()["cloud-computer"]
+    workflow = WORKFLOWS / "cloud-computer.yml"
+
+    assert call["uses"] == "./.github/workflows/cloud-computer.yml"
+    assert "needs" not in call
+    assert "workflow_call" in triggers(workflow)
+    assert jobs_of(workflow)["service"]["strategy"]["matrix"] == {"shard": [1, 2, 3]}
+    assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("/in-docker.sh")
+
+
+@pytest.mark.parametrize(
+    ("result", "passes"),
+    [("success", True), ("skipped", False), ("failure", False), ("cancelled", False)],
+)
+def test_the_merge_gate_requires_the_cloud_workflow_to_pass(result: str, passes: bool) -> None:
+    results = needs("success")
+    results["cloud-computer"] = {"result": result, "outputs": {}}
+
+    assert gate_passes(results, event="merge_group") is passes
 
 
 def test_a_change_breaking_many_engine_tests_stops_its_shard_before_the_job_times_out() -> None:
@@ -553,6 +581,9 @@ def test_a_pull_requests_linux_checks_run_on_githubs_machines() -> None:
 
     for workflow in checked:
         for name, job in jobs_of(workflow).items():
+            if "uses" in job:
+                assert job["if"] == PR_CHECKS_RUN_WHEN[workflow.name, name]
+                continue
             runs_on = job["runs-on"]
             if (workflow.name, name) == ("ci.yml", "python-tests"):
                 # Unless own_runners routed the shard to our own machine.
@@ -775,7 +806,7 @@ def test_the_gate_holds_every_job_to_its_budget_once_they_all_passed() -> None:
 
     assert job["permissions"] == {"actions": "read", "contents": "read"}
     assert budgets["run"] == "python3 scripts/ci_budgets.py jobs"
-    assert budgets["if"] == f"${{{{ {ON_MACHINE} != '' }}}}"
+    assert "if" not in budgets
     assert steps.index(fetched) < steps.index(budgets)
     for path in (".github/ci-budgets.json", "scripts/ci_budgets.py", "scripts/ci_times.py"):
         assert path in fetched["with"]["sparse-checkout"]
