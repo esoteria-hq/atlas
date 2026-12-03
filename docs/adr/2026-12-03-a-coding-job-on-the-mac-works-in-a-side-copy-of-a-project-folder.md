@@ -60,6 +60,23 @@ user's checkout stays as it was.
   user's git names it, read outside the box: on GitHub it is pushed and its pull request opened with
   the user's `gh`; elsewhere it is pushed and no pull request opened; with no origin nothing is
   pushed. Each end says the branch is in the project.
+- **Cleared away** (ticket 05, `.scratch/self-hosted-coding/issues/05-the-side-copy-is-cleared-away.md`).
+  Deleting a job (`CodingAgent` delete, after the user's yes) sends `coding.remove`: the Mac stops
+  a job still working, removes the job's whole folder, a clone's or a new project's too, with a
+  removal that never follows a link, and runs `git worktree prune` from the project's git folder
+  the record keeps. A Mac that doesn't remove it leaves the job undeleted, so asking again
+  finishes it. And as the app starts, then hourly (the app runs for days, and a branch merged
+  meanwhile should be free to delete the same day), it clears away the side copy alone of each
+  finished job whose Work branch is done, keeping the job's record and transcript so its card still
+  reads: the project or the branch is gone; the branch is merged into the branch the job targets
+  or the project's default (the origin's, else the checkout's); its pull request was merged or
+  closed (`gh pr view` with the user's sign-in, since a squash or rebase merge leaves the branch
+  unmerged); or the origin no longer has the branch the job pushed (`git ls-remote`). A job that
+  committed nothing has nothing to merge, so its side copy goes too. What a job left uncommitted
+  goes with it: the job's, not the user's, whose own checkout is never touched, and never pushed.
+  A working job's side copy never goes, nor one whose branch is unmerged and still there. Atlas
+  never deletes a Work branch. Every git command here reads the project's git folder, never the
+  side copy's `.git` file; one that fails is logged and tried again next time.
 
 ## Considered options
 
@@ -72,6 +89,13 @@ user's checkout stays as it was.
   own settings (its Git LFS and hooks), and the spec chose a worktree. Kept as the way to close the
   risk below.
 - **The whole of `refs/`, `logs/` and `packed-refs` writable (the spec):** above.
+- **Removing exactly the side copy's own folder in the project's git folder instead of `git
+  worktree prune`:** git names that folder after the side copy's (`repo`, `repo1`, …), so once
+  pruned by the user's git its name can be another job's, which the app would then delete. Prune
+  forgets only a worktree whose folder is gone, as the user's own `git worktree prune` would,
+  the user's other stale worktrees included.
+- **Clearing a side copy as its job ends:** a follow-up often comes next and works on in the same
+  side copy, and what a stopped or cut-short job left uncommitted would go before anyone looked.
 
 ## Consequences
 
@@ -81,9 +105,15 @@ user's checkout stays as it was.
   object the project has. The shared clone above closes this if it matters.
 - **The base's unpushed commits go with the push.** A side copy started from a branch the user
   never pushed carries those commits to the origin with the Work branch.
-- **A side copy left behind holds its branch:** git refuses to delete a branch checked out in a
-  worktree, so the user removes the side copy first (`git worktree remove`) until Atlas clears it
-  away itself (ticket 05).
+- **A side copy holds its branch until it is cleared away:** git refuses to delete a branch
+  checked out in a worktree. A branch the job never pushed and that is squashed or rebased into
+  the project, or one whose pull request is still open, keeps its side copy until the user deletes
+  the job or the branch (or removes it with `git worktree remove`); a branch merged on GitHub
+  is free within the hour while Atlas runs. A job that locks its own side copy in git
+  (`worktrees/<name>/locked`, which its box may write) keeps it from `prune` until the user
+  unlocks it.
+- **A follow-up to a job whose side copy was cleared away** makes it again from the Work branch,
+  or from where the job first started when the branch is gone.
 - **Refs kept in git's newer reftable format** aren't files, so the box's rules don't cover them and
   a commit there fails in the box. No project like it is refused yet.
 - **Proven on a Mac only by CI:** `desktop/tests/main/coding-jobs-box-project.test.ts` holds the box

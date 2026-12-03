@@ -21,7 +21,9 @@ Amended on 3 Dec 2026
 (`docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md`): a
 job may work in a side copy (a git worktree) of one of the user's Project folders, its Work branch
 the project's own, and its box writes the part of the project's git folder a commit needs; never
-the project's settings, hooks, ignore list or the user's other branches.
+the project's settings, hooks, ignore list or the user's other branches. Deleting a job removes
+its folder on the Mac (`coding.remove`), and a finished job's side copy is cleared away once its
+Work branch is done.
 
 A user who says "do it on my Mac" wants a coding agent to work where Xcode, their local setup or
 their Claude Pro or Max subscription is. A coding job runs hundreds of commands, so a card for

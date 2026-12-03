@@ -154,7 +154,14 @@ project's name in `repo`, so `Job.project` names the project and its folder for 
 card the project's name alone. The approval card has a Folder line. The desktop checks the folder
 and makes the side copy (`desktop/src/main/coding-jobs/side-copy.ts`), its box writes only the
 part of the project's git folder a commit needs, and the end's `not_pushed` says where the branch
-is when nothing opened a pull request.
+is when nothing opened a pull request. `CodingAgent` delete of a Mac job (`coding_job_asks.delete`)
+stops it if it works, then sends `coding.remove` (`coding_on_the_mac.remove`): the desktop removes
+the job's folder, a clone's or a new project's too, and a Project folder's git prunes the side
+copy (`desktop/src/main/coding-jobs/clear-away.ts`); a Mac that doesn't answer or refuses leaves
+the job undeleted, saying so. The Work branch stays in the project. The desktop also clears away,
+at its start and hourly, the side copy of each finished job whose Work branch is done (gone, merged,
+its pull request merged or closed, or gone from the origin it was pushed to), keeping the job's
+record and transcript; the engine isn't asked.
 
 GitHub tells Atlas of its changes (`capabilities.TELLS_OF_CHANGES`). The GitHub App's one webhook
 reaches each profile through the gateway's shared GitHub door, by the App's installation: the route

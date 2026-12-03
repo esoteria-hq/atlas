@@ -880,7 +880,7 @@ A git project in the user's home folder on their Mac: its name (the folder's), i
 _Avoid_: project (alone), local repo, checkout, clone
 
 **Side copy**:
-A second working copy of one of the user's Project folders, made for a Coding job on their Mac and sharing the project's history, in which the job works on its Work branch while the user's own copy, its open files and uncommitted changes stay as they were.
+A second working copy of one of the user's Project folders, made for a Coding job on their Mac and sharing the project's history, in which the job works on its Work branch while the user's own copy, its open files and uncommitted changes stay as they were. Atlas clears it away once the job is deleted, or once the job finished and its Work branch is done with (merged, its pull request closed, or deleted); the branch itself stays in the project.
 _Avoid_: worktree (in what the user reads), clone, sandbox copy
 
 **Work branch**:
