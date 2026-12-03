@@ -442,3 +442,10 @@ def canvas_runtime() -> Path:
     root = Path(__file__).parent.parent
     packaged = root / "canvas" / "runtime.js"
     return packaged if packaged.exists() else root / "desktop" / "out" / "canvas" / "runtime.js"
+
+
+def mounted_documents() -> Path:
+    """Where a Self-hosted Atlas with no desktop of its own (Docker) finds the user's documents: a
+    folder mounted at `documents` in the profile's home, which its own Device reads beside the
+    home folder's Desktop, Documents and Downloads (`atlas.devices.local_folders`)."""
+    return atlas_home() / "documents"

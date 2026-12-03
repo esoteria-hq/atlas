@@ -77,6 +77,15 @@
   `files.fetch` (up to 1 MiB of a listed file, base64) stay in the contract, and nothing in the
   engine asks them since the LLM wiki's reading retired. `tests/api/fake_mac.py`'s `mac.serving(folders)` answers every ask
   from a `tests/api/fake_mac_files.py` `MacFolders` (its docstring is the fixture's API).
+  Where no Mac app answers (a Self-hosted Atlas on Linux or in Docker), `atlas serve`'s
+  `engine_files` own work puts the engine's own Device (`ENGINE_DEVICE_ID`, `engine_device.py`) on
+  the line, its `Line` the engine itself (`engine_files.py`, `engine_file_reach.py`,
+  `engine_file_search.py`): `files.changed` by the files' own times, `files.scope`, `files.read`,
+  and `files.search` and `files.list` over a bounded walk, the folders `atlas/devices/local_folders.py`
+  names for the platform and config.yaml's `files:` leaves on, for chat too; `files.present`,
+  `files.fetch` and the changes are refused. A computer's files have one owner: `Devices` keeps
+  Files off for an app whose platform isn't `macos`
+  (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md).
   iMessage (`imessage`, contracts in `contracts/imessage.py`): `imessage.search` and
   `imessage.read` with `full` answer each `TextMessage` whole (`guid`, `mentions`, `edited_at`,
   `unsent_at`; a read also `reactions`, `reply_to` and group `event`s); without it, the shape an

@@ -29,6 +29,15 @@ needs the container started with `--cap-add=SYS_ADMIN`. On arm64 Linux, Atlas's
 browser uses your own Google Chrome or Chromium, not a snap; the installer says
 how to get one.
 
+On Linux, Atlas reads the documents in your Desktop, Documents and Downloads
+folders for its Rolodex and for chat. In Docker, mount your documents into the
+profile at `~/.atlas/documents`, for example with
+`-v "$HOME/Documents:/root/.atlas/documents:ro"`. To leave a folder out, add it to
+`~/.atlas/config.yaml` under `files:`, as in `downloads: off`. Use `files: false`
+to leave out all of them. Atlas never opens where keys and sign-ins are kept,
+such as `~/.ssh`, browser profiles, password managers, `~/.atlas` itself and
+files named like keys.
+
 ## Run from this checkout
 
 Start in the root of your Git checkout. This installs the engine and its local

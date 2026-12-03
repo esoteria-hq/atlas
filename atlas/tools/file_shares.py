@@ -27,7 +27,7 @@ NO_LINKS = (
 
 def refusal(name: str) -> str | None:
     """Why a ShareFile call can't run on this Atlas, before any card; else None."""
-    return NO_LINKS if name == "ShareFile" and config.routed_name() is None else None
+    return NO_LINKS if name == "ShareFile" and config.self_hosted() else None
 
 
 async def file_share(args: JsonObject, context: ToolContext) -> str:

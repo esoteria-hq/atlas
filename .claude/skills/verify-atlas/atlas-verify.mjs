@@ -26,7 +26,7 @@ import { actionTarget, clickTarget, disclose, sayToWindow, setField, undoAfter }
 import { fault } from "./faults.mjs";
 import { engineCall } from "./engine-rpc.mjs";
 import { alive, relaunched, stopGroup } from "./processes.mjs";
-import { standInRefusal } from "./stand-in-home.mjs";
+import { filesSetting, standInRefusal } from "./stand-in-home.mjs";
 import { buildDesktop, failedStarts, freePort, runFolders, setUpStep } from "./start-up.mjs";
 import { startWebsite } from "./website.mjs";
 import { VERIFY_HELPER_ENV, writeKeyHelper } from "./key-helper.mjs";
@@ -327,6 +327,10 @@ async function up() {
       `unknown isolated fixture; choose ${Object.keys(FIXTURES).join(" or ")}`,
     );
   mkdirSync(home, { recursive: true });
+  // The engine reads files itself where no Mac app does (a Linux engine): only the stand-in's, or
+  // none, never this computer's own.
+  const config = join(home, "config.yaml");
+  writeFileSync(config, filesSetting(existsSync(config) ? readFileSync(config, "utf8") : "", files));
   runFolders(dir, process.env.ATLAS_VERIFY_SHARED);
   // The Vault opens only under ATLAS_VAULT_KEY from the key file (`atlas/store/vault.py`). Each
   // profile gets its own, kept in the profile so a kept one's Vault opens again on reuse and a

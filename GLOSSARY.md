@@ -431,7 +431,7 @@ A computer, phone or browser signed in to the user's Account with its own key, l
 _Avoid_: machine, client, seat
 
 **Files**:
-Everything on a Mac that Atlas can find, read, open in its app and change when the user asks, reached through that Mac (`mac_files`) where it sits, and none of it kept on the server; Compose only reads it. Where passwords and sign-ins are kept stays out even when asked, and anything Atlas deletes or saves over goes to the Trash.
+Everything on a Mac that Atlas can find, read, open in its app and change when the user asks, reached through that Mac (`mac_files`) where it sits, and none of it kept on the server; Compose only reads it. On a Self-hosted Atlas off a Mac, the engine reads Files itself, as its own Device: only the folders it reads (Desktop, Documents, Downloads, and documents mounted for it in Docker), which it finds, lists and reads but never changes. Where passwords and sign-ins are kept stays out even when asked, and anything Atlas deletes or saves over goes to the Trash.
 _Avoid_: Mac files, local files, the mirror
 
 **Commands**:
