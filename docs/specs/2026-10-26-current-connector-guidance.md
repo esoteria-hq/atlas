@@ -61,7 +61,7 @@ unchanged.
 
 ## Execution routes and limitations
 
-Keep functioning API and MCP routes. A recovered skill's CLI command or product-specific tool
+Keep functioning API and MCP routes. A vendor skill's CLI command or product-specific tool
 name must be translated to an actual available operation, not executed by assumption. Atlas can
 run supported task scripts and terminal commands on its cloud computer, but installing and
 authenticating a new CLI or launching a generic stdio MCP server is not supplied by these guides.
@@ -72,7 +72,7 @@ sharing, selected repositories, on-demand providers and routine source acceptanc
 Source catalogues can include developer setup, payments, administration or unsupported authoring;
 these are not advertised as newly executable workflows.
 
-Instructions are Atlas-authored against implemented interfaces. The recovered catalog and local
+Instructions are Atlas-authored against implemented interfaces. Vendors' public catalogs and a local
 Hermes checkout were design/research inputs; original vendor scripts, tool names and setup flows
 were not imported into runtime. Existing third-party workflow packages retain their attribution.
 

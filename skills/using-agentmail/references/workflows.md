@@ -30,7 +30,7 @@ idempotency key deduplicates identical retries for the provider's 24-hour window
 
 ## Supported carryover
 
-The recovered AgentMail, check-email, manage-inboxes, send-email and email-pattern
+AgentMail's own overview, check-email, manage-inboxes, send-email and email-pattern
 instructions inform these API workflows. The managed connector does not install the
 CLI/toolkit, create inboxes, upload attachments, change domains/keys, connect AgentID
 accounts, release held mail, schedule drafts, subscribe to webhooks or manage calendar

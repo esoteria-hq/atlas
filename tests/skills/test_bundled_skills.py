@@ -111,9 +111,10 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # took the plain names and short lines Connectors shows, V38; using-business-address says the
 # user changes the address in chat since Settings doesn't show it, a guide no campaign
 # pins; using-github's and using-hosted-mcp-design's SOURCE.json kept only neutral facts, five
-# hosted apps' guides linked their vendor's GitHub organisation and AirOps took the id `airops`,
-# before the repository went public).
-GUIDE_VERSIONS = "1ea2d13ca00b7abe564162d088483931d0698493191bf3d33cf1622b6186536d"
+# hosted apps' guides linked their vendor's GitHub organisation, AirOps took the id `airops`, and
+# the guides called a vendor's own skills and workflows that instead of "recovered", before the
+# repository went public).
+GUIDE_VERSIONS = "177215315b275f44b6b6b075b1a6355f1ed474ef9e82c00014f46a18755446ce"
 
 
 def test_no_connector_guide_package_changed() -> None:

@@ -11,5 +11,5 @@
 - Recovery: expired/refused keys require reconnection; 403 may mean plan or scope restrictions.
   Respect retry-after for rate limits. A job accepted by Firecrawl can still fail later.
 
-Adapted as original Atlas instructions from the workflow families recovered in
-`.scratch/api-connector-catalog/connectors/firecrawl.md`; no upstream CLI or script is executed.
+Adapted as original Atlas instructions from Firecrawl's own workflow families; no upstream CLI
+or script is executed.

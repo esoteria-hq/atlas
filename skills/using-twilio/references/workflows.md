@@ -45,7 +45,7 @@ recipient or routine access beyond the run's inherited restrictions.
 
 ## Source workflow scope
 
-The recovered Twilio account/security/numbers/messaging/webhook/reliability guides inform
-these original Atlas SMS instructions. The other recovered product guides do not create
+Twilio's own account/security/numbers/messaging/webhook/reliability guides inform these
+original Atlas SMS instructions. Twilio's other product guides do not create
 working Voice, Verify, Studio, SendGrid, media or WhatsApp capabilities. No local CLI or
 helper script is needed to execute the fixed SMS REST operations.

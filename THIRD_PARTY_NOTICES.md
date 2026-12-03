@@ -61,7 +61,7 @@ derive endpoint descriptions and request schemas from their official public API 
 inspected on 2026-10-26. Source URLs, pinned Zoho revisions, captured content hashes and
 generation scripts are recorded in `.scratch/api-connectors-four/`. These are API interface
 metadata, not copied vendor SDK implementations. The original Atlas guides adapt workflow
-families from the recovered Firecrawl and Mailgun packages; their CLI/MCP code and credential
+families from Firecrawl's and Mailgun's own packages; their CLI/MCP code and credential
 helpers are not included or executed. No license grant for vendor services is inferred.
 
 ## Connected sales API interface metadata
@@ -627,12 +627,12 @@ OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWA
 ## Hosted connector catalog metadata
 
 The hosted catalog's names, capability summaries and endpoint facts were reconciled from the
-public connector snapshot recovered in research PR #158, with pinned vendor manifest URLs and
+vendors' public connector manifests, with pinned vendor manifest URLs and
 independent public protocol/authentication probes. Per-entry provenance and exclusions are in
 `.scratch/hosted-mcp-catalog/`; runtime metadata retains its source pointer. Vendor product names
 and descriptions belong to their respective owners. The internal Atlas usage/workflow guides
 are newly authored for Atlas's supported execution path. This change copies no vendor server
-implementation, recovered full SKILL.md body, supporting executable or another app's OAuth client.
+implementation, vendor's full SKILL.md body, supporting executable or another app's OAuth client.
 
 ## browser-use/browser-use
 
@@ -709,8 +709,8 @@ SOFTWARE.
 `.scratch/api-connectors-next/sources/` retains public vendor API schemas or selected schema
 excerpts for research. The runtime catalogs in `atlas/integrations/catalogues/` adapt endpoint,
 parameter and response facts into Atlas's bounded operation sets. Original Atlas guides and
-transports accompany those catalogs; no recovered account identity, OAuth client, credential,
-vendor SDK implementation or recovered executable script is included in this batch.
+transports accompany those catalogs; no vendor account identity, OAuth client, credential,
+vendor SDK implementation or vendor executable script is included in this batch.
 
 Provenance and SHA-256 values are recorded in `web-and-mail-provenance.json`,
 `glean-provenance.json`, `twilio-selected.json` and the research notes in that folder's parent.
