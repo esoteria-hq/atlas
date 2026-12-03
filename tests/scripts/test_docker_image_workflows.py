@@ -1,12 +1,15 @@
 """Atlas's Docker image in CI: a pull request that touches it builds it on each chip's own GitHub
 machine and starts it once, and never logs in or pushes; only a published release on main
-publishes it, both chips under one name at ghcr.io/esoteria-hq/atlas, and only the jobs that push
-may write packages. The Dockerfile pins each base by digest and runs Atlas as a user of its own."""
+publishes it, both chips under one name at ghcr.io/esoteria-hq/atlas, and only the engine's own
+`v<version>` release, never a desktop release's `desktop-v<version>`; only the jobs that push may
+write packages. The Dockerfile pins each base by digest and runs Atlas as a user of its own."""
 
 import re
+import subprocess
 from pathlib import Path
 from typing import Any, cast
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -109,6 +112,55 @@ def test_a_release_pushes_nothing_until_its_tag_is_on_main_and_its_image_has_sta
 
     assert checkout["with"]["fetch-depth"] == 0
     assert on_main < order.index(login) and smoke < order.index(login) < order.index(pushed)
+
+
+def _runs_for(tag: str) -> bool:
+    """Whether the release job starts for a release tagged `tag`: its `if`, as Actions reads it."""
+    condition = workflow(RELEASES)["jobs"]["build"].get("if")
+    if condition is None:
+        return True
+    match = re.fullmatch(r"startsWith\(github\.event\.release\.tag_name, '([^']*)'\)", condition)
+    assert match, f"no reading for the release job's if: {condition!r}"
+    return tag.startswith(match[1])
+
+
+def _checked(tag: str, tmp_path: Path) -> subprocess.CompletedProcess[str]:
+    """The release's tag check run on a checkout of engine 0.1.10 that is on main."""
+    [check] = [
+        s for s in steps(workflow(RELEASES)["jobs"]["build"]) if "--is-ancestor" in s.get("run", "")
+    ]
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "0.1.10"\n')
+    git = ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t"]
+    for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "0.1.10"]):
+        subprocess.run([*git, *args], check=True)
+    subprocess.run([*git, "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+    return subprocess.run(
+        ["bash", "-c", check["run"]],
+        cwd=tmp_path,
+        env={"RELEASE_TAG": tag, "PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_the_engines_own_release_publishes(tmp_path: Path) -> None:
+    assert _runs_for("v0.1.10")
+    checked = _checked("v0.1.10", tmp_path)
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+
+
+def test_a_desktop_release_neither_publishes_nor_fails_the_image_release() -> None:
+    assert not _runs_for("desktop-v0.1.10")
+
+
+@pytest.mark.parametrize("tag", ["vv0.1.10", "v0.1.1", "v0.1.10-rc1"])
+def test_a_tag_that_isnt_exactly_the_engines_version_publishes_nothing(
+    tag: str, tmp_path: Path
+) -> None:
+    assert _runs_for(tag)
+    checked = _checked(tag, tmp_path)
+    assert checked.returncode == 1
+    assert "doesn't name the engine's version" in checked.stdout
 
 
 def test_every_action_the_image_workflows_use_is_pinned_by_its_commit() -> None:
