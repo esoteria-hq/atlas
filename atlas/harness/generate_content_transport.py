@@ -8,7 +8,8 @@ signature it must be sent back with (aistudio.google.com/docs/thought-signatures
 as a reasoning item naming the call it came on and resent on that call, to the same model only; a
 call another model made goes with the value Google documents for one it didn't sign. Its free
 tier's limits answer 429 naming the quota used up: a minute's is tried again when Google says, a
-day's when it renews at midnight Pacific time."""
+day's when it renews at midnight Pacific time; a model the free tier doesn't include answers every
+quota at a limit of 0, and waits for the user to choose another."""
 
 import asyncio
 import json
@@ -369,16 +370,33 @@ class GenerateContentTransport:
             return self._limited(said)
         if status == 400 and _TOO_LONG in str(said.get("message") or ""):
             return ContextOverflow(_TOO_LONG_FOR_USER, status=status)
+        if status == 503:
+            return ModelError(
+                f"{self._name}'s {self.model} is too busy to answer right now. Try again in a"
+                f" moment, or choose another {self._name} model in Settings › Model.",
+                status=status,
+            )
         return ModelError(plainly(status), status=status)
 
     def _limited(self, said: JsonObject) -> ModelError:
         details = _details(said)
-        quotas = [
-            str(violation.get("quotaId") or "")
+        violations = [
+            violation
             for detail in details
             if detail.get("@type") == f"{_RPC}QuotaFailure"
             for violation in cast(list[JsonObject], detail.get("violations") or [])
         ]
+        if violations and all(str(v.get("quotaValue") or "0") == "0" for v in violations):
+            # Google answers a model its free tier doesn't include with every quota at once,
+            # none with a value ("limit: 0"): no wait renews it, so the user must choose.
+            return ModelNotSetUp(
+                f"{self._name}'s free tier doesn't include {self.model}. Choose another"
+                f" {self._name} model in Settings › Model, or turn on billing for your key in"
+                " Google AI Studio.",
+                cause=f"{self._name}'s free tier has no allowance for {self.model}",
+                status=429,
+            )
+        quotas = [str(violation.get("quotaId") or "") for violation in violations]
         if any("PerDay" in quota for quota in quotas):
             now = self._clock()
             renews = _next_pacific_midnight(now)

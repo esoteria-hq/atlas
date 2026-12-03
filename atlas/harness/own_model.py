@@ -183,6 +183,9 @@ class OwnModel:
                     f"Your {chosen.shown} account is out of credit. Top it up, or save another"
                     f" key in {SETTINGS}."
                 )
+            elif error.status == 429:
+                # A model the provider's free tier doesn't include: its words name it.
+                said = str(error)
             else:
                 said = (
                     f"{chosen.shown} wouldn't take a call on your key. Try again later, or save"
