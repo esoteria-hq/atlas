@@ -83,6 +83,15 @@ REFUSED = [
     "rsync -a --delete empty/ ~/Documents/",
     "npx rimraf node_modules",
     "tmutil deletelocalsnapshots /",
+    # Code perl runs, around or inside an in-place substitution.
+    "perl -pi -e 'unlink \"x\"' notes.txt",
+    "perl -pi -e 's/x/y/; unlink \"f\"' notes.txt",
+    "perl -pi -e 's/x/unlink \"f\"/e' notes.txt",
+    "perl -pi -e 's/x/@{[unlink \"f\"]}/' notes.txt",
+    "perl -pi -e 's/x/${\\ unlink \"f\"}/' notes.txt",
+    "perl -pe 's/(?{unlink \"f\"})//' notes.txt",
+    "perl -MFile::Path=rmtree -pi -e 's/x/y/' notes.txt",
+    "perl -e 'system(\"rm -rf ~/old\")'",
 ]
 ALLOWED = [
     "npm install --save-dev prettier",
@@ -114,6 +123,13 @@ ALLOWED = [
     "awk '{print $1}' log.txt",
     'echo "${HOME}"',
     "git switch main",
+    # An in-place substitution, as sed -i makes one.
+    "cd ~/code/demo-billing && perl -pi -e 's/\\bbiling\\b/billing/g' README.md",
+    "perl -i.bak -pe 's|v1|v2|' config.txt",
+    "perl -pi -e 's/colour/color/gi' a.md b.md",
+    "perl -pie 's/x/y/' notes.txt",
+    "perl scripts/tidy.pl --dry-run",
+    "perl -pi -e 'tr/a-z/A-Z/' notes.txt",
 ]
 
 

@@ -76,7 +76,6 @@ _WRAPPER_OPTION_VALUES = {
 _INLINE_CODE = {
     "node": frozenset({"-e", "--eval", "-p", "--print"}),
     "ruby": frozenset({"-e"}),
-    "perl": frozenset({"-e", "-E"}),
     "php": frozenset({"-r"}),
 }
 _PYTHON = re.compile(r"python(?:[23](?:\.\d+)?)?")
@@ -244,7 +243,70 @@ _INNER_LINES: dict[str, Callable[[list[str]], _Inner]] = {
 }
 # Whether a command that only deletes, erases or discards with some of its arguments is clear
 # with these, by its name.
+# perl's option letters that take the rest of their word, or the next word, as a value: a folder, a
+# split pattern, a module to load (which runs its import, so it counts as code).
+_PERL_VALUES = frozenset("IFMmCd")
+# A substitution or a transliteration with one delimiter for its parts, and what follows it: its
+# flags. A substitution's `e` runs its replacement as code.
+_SUBSTITUTION = re.compile(r"\s*(s|tr|y)([^\w\s{(\[<])(.*)\s*;?\s*", re.S)
+# What inside a substitution runs code as perl reads it: an expression in a pattern, a block
+# interpolated into a replacement (`@{[ ... ]}`, `${\ ... }`).
+_CODE_INSIDE = re.compile(r"\(\?\??\{|[$@]\s*\{")
+
+
+def _perl_clear(rest: list[str]) -> bool:
+    """Whether perl runs no code the floor can't read: its program a file, or each -e an in-place
+    substitution or transliteration (as `sed -i` makes one), and no module loaded."""
+    at = 0
+    while at < len(rest) and rest[at].startswith("-") and rest[at] != "--":
+        cluster, at = rest[at][1:], at + 1
+        for place, letter in enumerate(cluster):
+            if letter in "eE":
+                code = cluster[place + 1 :]
+                if not code and at < len(rest):
+                    code, at = rest[at], at + 1
+                if not _plain_substitution(code):
+                    return False
+                break
+            if letter in "Mmd":
+                return False
+            if letter in _PERL_VALUES or letter == "i":
+                if letter != "i" and not cluster[place + 1 :]:
+                    at += 1
+                break
+    return True
+
+
+def _plain_substitution(code: str) -> bool:
+    found = _SUBSTITUTION.fullmatch(code)
+    if found is None:
+        return False
+    kind, delimiter, body = found.groups()
+    parts: list[str] = [""]
+    escaped = False
+    for char in body:
+        if escaped:
+            parts[-1] += "\\" + char
+            escaped = False
+        elif char == "\\":
+            escaped = True
+        elif char == delimiter:
+            parts.append("")
+        else:
+            parts[-1] += char
+    if len(parts) != 3:
+        return False
+    pattern, replacement, flags = parts
+    allowed = "gimsxnoar" if kind == "s" else "cdsr"
+    return (
+        all(flag in allowed for flag in flags.strip().rstrip(";").strip())
+        and _CODE_INSIDE.search(pattern) is None
+        and (kind != "s" or _CODE_INSIDE.search(replacement) is None)
+    )
+
+
 _CLEARS: dict[str, Callable[[list[str]], bool]] = {
+    "perl": _perl_clear,
     "find": _find_clear,
     "git": _git_clear,
     "diskutil": lambda rest: not (rest and _DISKUTIL_ERASE.fullmatch(rest[0])),
