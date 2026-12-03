@@ -280,6 +280,8 @@ class OpenAITransport:
             async for part in self._own.stream(own, request, heard):
                 yield part
             return
+        if request.picture is not None and not self._sees:
+            raise CantSee()
         if config.model_allowance_used_up():
             raise AllowanceUsedUp()
         try:
@@ -296,8 +298,6 @@ class OpenAITransport:
             api = self._api
             logger.error("no model key on the server: %s is missing for %s", api.key_name, api.name)
             raise no_key(self._database, api)
-        if request.picture is not None and not self._sees:
-            raise CantSee()
         tokens = input_tokens(request)
         if tokens > self.usable_tokens(request.answer_tokens, REASONING_HEADROOM_TOKENS):
             raise InputTooLarge(
@@ -306,11 +306,7 @@ class OpenAITransport:
             )
         body = self.responses_body(request)
         policy = config.execution_policy()
-        limits = Limits.of(
-            policy,
-            quiet_thinking=self._api.encrypted_reasoning,
-            own_server=self._server is not None,
-        )
+        limits = self._limits(policy)
         # Each read may wait out the longest silence the watch allows, which ends the call first.
         read = openai.Timeout(
             limits.longest + policy.model_connect_seconds, connect=policy.model_connect_seconds
@@ -410,6 +406,14 @@ class OpenAITransport:
                 error=failure,
             )
         raise cut_off(failure)
+
+    def _limits(self, policy: config.ExecutionPolicy) -> Limits:
+        """The call's time limits: the user's own model server's longer ones on that route."""
+        return Limits.of(
+            policy,
+            quiet_thinking=self._api.encrypted_reasoning,
+            own_server=self._server is not None,
+        )
 
     def usable_tokens(self, answer_tokens: int, reasoning_tokens: int) -> int:
         """The input a call answering in `answer_tokens` may carry on the model calls go out on
