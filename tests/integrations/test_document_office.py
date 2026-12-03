@@ -2,15 +2,17 @@
 anyone else could have changed, and always with macros at the highest security."""
 
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
 import pytest
 
+from atlas import paths
 from atlas.integrations import document_office
 
 pytestmark = pytest.mark.skipif(
-    not (shutil.which("libreoffice") or shutil.which("soffice")), reason="needs LibreOffice"
+    not shutil.which("soffice", path=paths.PROGRAMS), reason="needs LibreOffice"
 )
 
 
@@ -45,6 +47,9 @@ def test_each_conversion_copies_one_started_profile_with_macros_at_the_highest_s
         assert 'oor:name="MacroSecurityLevel"' in settings and "<value>3</value>" in settings
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="each Windows user's temporary folder is closed to the others"
+)
 def test_a_kept_profile_anyone_else_can_change_is_never_copied(
     tmp_path: Path, temporary: Path
 ) -> None:
