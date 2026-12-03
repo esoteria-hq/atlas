@@ -46,7 +46,7 @@ def test_on_a_mac_it_holds_the_tail_of_the_engines_log_chromes_log_and_the_insta
         "the first line\n" + line * (debug_report.ENGINE_LOG_TAIL // len(line) + 10) + "last line\n"
     )
     (at.service_logs / "chrome.log").write_text("chrome started\n")
-    at.install_log.write_text("Atlas install: done\n")
+    (tmp_path / "install.log").write_text("Atlas install: done\n")
 
     files = opened(debug_report.built(made=MADE, chat=None, desktop_log=None, places=at))
 
@@ -149,3 +149,14 @@ def test_this_computers_places_are_the_profiles(platform: str, isolated_home: Pa
     assert here.key_file == isolated_home / "keys.env"
     assert here.crashes == isolated_home / "desktop-crashes"
     assert (here.service_logs is None) == (platform != "darwin")
+
+
+def test_off_an_installed_atlas_the_readme_says_there_is_no_installers_log(
+    tmp_path: Path,
+) -> None:
+    at = places(tmp_path)
+    developers = Places(at.service_logs, None, at.crashes, at.key_file)
+
+    said = readme(debug_report.built(made=MADE, chat=None, desktop_log=None, places=developers))
+
+    assert "install.log (the installer's last run): the installer didn't set up this Atlas" in said

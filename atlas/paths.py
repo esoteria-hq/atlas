@@ -289,10 +289,12 @@ def service_logs_dir(platform: str = sys.platform) -> Path | None:
     return Path.home() / "Library" / "Logs" / "Atlas" if platform == "darwin" else None
 
 
-def install_log() -> Path:
-    """install.log: what the last run of `scripts/install.sh` did, beside the checkout it set up
-    (`$ATLAS_INSTALL_DIR/code`); absent from a developer's checkout."""
-    return checkout().parent / "install.log"
+def install_log(code: Path | None = None) -> Path | None:
+    """install.log: what the last run of `scripts/install.sh` did, beside the checkout (`code`,
+    this one by default) it set up in `$ATLAS_INSTALL_DIR`, which it marks `.atlas-install`; None
+    for a checkout it didn't set up, a developer's."""
+    folder = (code or checkout()).parent
+    return folder / "install.log" if (folder / ".atlas-install").exists() else None
 
 
 def codex_dir() -> Path:

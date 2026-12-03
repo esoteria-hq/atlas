@@ -64,7 +64,8 @@ class Places:
 
     # None off a Mac, where systemd's journal keeps the engine's and Chrome's output.
     service_logs: Path | None
-    install_log: Path
+    # None when the installer didn't set up this Atlas (a developer's checkout).
+    install_log: Path | None
     crashes: Path
     key_file: Path
 
@@ -134,7 +135,7 @@ def built(
         if desktop_log
         else Missing("desktop.log", _DESKTOP_LOG, "the desktop sent no log"),
         *_service_logs(places.service_logs),
-        _tail("install.log", "the installer's last run", places.install_log, OTHER_LOG_TAIL),
+        _installer_log(places.install_log),
         *_crashes(places.crashes, made),
     ]
     budget = most_bytes - _README_ROOM
@@ -212,6 +213,13 @@ def _service_logs(folder: Path | None) -> tuple[Part, ...]:
             "chrome.log", "the end of Atlas's Chrome's log", folder / "chrome.log", OTHER_LOG_TAIL
         ),
     )
+
+
+def _installer_log(path: Path | None) -> Part:
+    about = "the installer's last run"
+    if path is None:
+        return Missing("install.log", about, "the installer didn't set up this Atlas")
+    return _tail("install.log", about, path, OTHER_LOG_TAIL)
 
 
 def _tail(name: str, about: str, path: Path, most: int) -> Part:

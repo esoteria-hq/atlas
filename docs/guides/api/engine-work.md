@@ -52,8 +52,8 @@ background work. Recovery and routine rewrites then reuse the admitted package s
   README.txt, the chat's runs (at most 500) as `trace.txt` (`trace_view.shown`) and `trace.json`
   (`trace_view.exported`), `desktop.log` (its last 20 MiB), the last 5 MiB of `engine.log` and
   1 MiB of `chrome.log` from `paths.service_logs_dir()` on a Mac (on Linux README.txt names the
-  `journalctl` command instead), `install.log` (`paths.install_log()`), and the newest five crash
-  reports of the last 14 days. Each text part is masked of `paths.key_file()`'s values and by
+  `journalctl` command instead), `install.log` when the installer set this Atlas up
+  (`paths.install_log()`), and the newest five crash reports of the last 14 days. Each text part is masked of `paths.key_file()`'s values and by
   `text_security.redact`; a part that would take the zip past 25 MB (GitHub's attachment limit)
   is left out and named in README.txt with why. The Trace is read on the event loop, which owns
   the database; reading files and zipping run in a thread. It changes nothing, so it takes no
