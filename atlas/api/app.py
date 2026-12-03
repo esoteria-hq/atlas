@@ -196,9 +196,7 @@ def create_app(
     )
     app = _app(EngineWork(loops, concerns(engine, own_work, systemd), clock))
     heard = device_bootstrap.listener(using, _not_listening) if observe_sources else _not_listening
-    http_routes(
-        app, using, speech_to_text, recordings, devices, heard, sign_ins, cloud_computer, loops
-    )
+    http_routes(app, using, speech_to_text, recordings, devices, heard, sign_ins, loops)
     mac_route(app, mac_tunnel or tunnel_from_config(), cloud_computer, devices, mac_route_timing)
     accounts = _accounts(app, sign_ins, side, engine)
     add_model_relay_routes(app, connection, clients[0], language_model, profile, clock)

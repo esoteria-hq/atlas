@@ -62,7 +62,6 @@ def http_routes(
     devices: Devices,
     heard: Heard,
     sign_ins: SignIns,
-    cloud_computer: CloudComputer | None,
     loops: BackgroundLoops,
 ) -> None:
     app.get("/client/compatibility")(compatibility)
@@ -73,7 +72,7 @@ def http_routes(
     add_recording_routes(app, recordings)
     add_device_routes(app, devices, heard=heard, coding_ended=mac_coding_jobs.ended_with(devices))
     add_sign_in_routes(app, sign_ins)
-    add_screen_routes(app, cloud_computer)
+    add_screen_routes(app, using.cloud_computer)
     app.add_middleware(RequireDesktopVersion)
     app.add_middleware(RequireProfileToken)
 
