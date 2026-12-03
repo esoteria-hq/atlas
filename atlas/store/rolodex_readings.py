@@ -253,6 +253,11 @@ def spent(database: sqlite3.Connection, *kinds: ReadingKind, day: str | None = N
     return float(cost)
 
 
+def left_of(limit: float | None, spent: float) -> float | None:
+    """What is left of a reading's `limit` once `spent`: None while it has no limit."""
+    return None if limit is None else limit - spent
+
+
 def reading_cap(left: float) -> float:
     """What a reading may spend of the `left` dollars of its limit (`READING_SHARE`)."""
     return left * READING_SHARE
@@ -260,7 +265,7 @@ def reading_cap(left: float) -> float:
 
 def pays(
     database: sqlite3.Connection,
-    left: float,
+    left: float | None,
     least: float,
     *kinds: ReadingKind,
     day: str | None = None,
@@ -269,7 +274,10 @@ def pays(
     (`reading_cap`) more than `least`, what any model call reserves against a spending cap at
     the least, and more than the cap of the latest such reading (that `day`'s, with `day`) when
     its first call found that cap too little (it stopped at its limit before any call), which
-    nothing spent since can have changed but a higher limit."""
+    nothing spent since can have changed but a higher limit. With no limit (`left` None) every
+    reading is paid for."""
+    if left is None:
+        return True
     marks = ", ".join("?" for _ in kinds)
     row = database.execute(
         "SELECT t.spend_cap_usd, t.status = 'failed' AND instr(t.result, ?) > 0"

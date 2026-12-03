@@ -26,8 +26,9 @@
   `rep_timezone()`, `rolodex_settings()`: the `rolodex:` keys over
   `reading_settings.RolodexSettings`, `reading_time` (21:00 on the user's clock, HH:MM: the
   first hourly reading at or after it is the day's, which reads Slack and lints),
-  `first_fill_usd` (100) and `daily_usd` (5), a limit that isn't a finite positive number or a
-  time that isn't HH:MM raising ValueError; `prospects()`: a prospect list's most
+  `first_fill_usd` (100) and `daily_usd` (5), on a self-hosted Atlas none unless set (its user's
+  own model pays), a limit that isn't a finite positive number or a time that isn't HH:MM
+  raising ValueError; `prospects()`: a prospect list's most
   people, `max_per_list` 1000, and rows a page, `page` 25; `instantly()`: `stop_on_reply`, true,
   the user's setting for Atlas's campaigns, never offered to the model; `clay()`: `poll_every`, 30
   seconds, and `give_up_after`, 12 hours, each a number of seconds or `30s`, `5m`, `12h`;
