@@ -61,14 +61,14 @@ jobs:
       # Known to fail on Windows: Hermes-shaped memory files with Windows line endings don't
       # convert, and a same-size rewrite that keeps config.yaml's time isn't seen, since st_ctime
       # is the file's creation time there. The page renderer's tests need Poppler, which the
-      # runner lacks; the Rolodex forgets left out write their pages with Windows line endings.
+      # runner lacks. Forget everything leaves the Rolodex's read-only git objects behind, and
+      # Windows finds git on the engine's PATH, not the PATH the Rolodex hands it.
       - name: engine tests that hold on Windows
         run: >
           uv run pytest -p no:cacheprovider
           tests/test_file_locks.py
           tests/test_no_follow.py
           tests/test_config.py
-          tests/store/test_forget_hold.py
           tests/memory
           tests/test_child_processes.py
           tests/integrations/test_document_worker_family.py
@@ -80,11 +80,23 @@ jobs:
           tests/integrations/test_canvas_compiler.py
           tests/integrations/test_git_scratch.py
           tests/api/test_ws_message_files.py
-          tests/store/test_rolodex_forget.py::test_a_forgotten_line_is_in_no_file_and_no_commit
-          tests/store/test_rolodex_forget.py::test_forgetting_a_page_takes_it_and_its_source_notes_out_of_every_commit
-          tests/store/test_rolodex_forget.py::test_forgetting_matches_whole_words_only
+          tests/store/test_forget_hold.py
+          tests/store/test_rolodex_pages.py
+          tests/store/test_rolodex_page_checks.py
+          tests/store/test_rolodex_forget.py
+          tests/store/test_rolodex_forget_handles.py
+          tests/store/test_rolodex_forget_history.py
+          tests/store/test_rolodex_forget_other_pages.py
+          tests/store/test_rolodex_forget_reach.py
+          tests/store/test_rolodex_forgotten.py
+          tests/store/test_rolodex_forgotten_beyond_people.py
+          tests/tools/test_rolodex_forget_asks.py
+          tests/tools/test_rolodex_forget_held.py
+          tests/tools/test_rolodex_forget_keeps_out.py
           --deselect tests/integrations/test_file_text.py::test_a_page_renders_as_a_jpeg_whose_long_side_is_what_the_model_takes
           --deselect tests/integrations/test_file_text.py::test_a_page_the_pdf_doesnt_have_is_refused_with_a_reason
           --deselect tests/test_config.py::test_a_same_size_rewrite_in_place_that_keeps_the_old_time_is_still_read
           --deselect tests/memory/test_memory_writer.py::test_hermes_files_move_into_the_sections_once_with_every_line_kept_and_logged
           --deselect tests/memory/test_review_regressions.py::test_restarting_conversion_keeps_already_moved_preferences_once
+          --deselect tests/store/test_rolodex_forget.py::test_export_is_the_folders_files_and_forget_everything_deletes_it
+          --deselect tests/store/test_rolodex_pages.py::test_a_change_commits_whatever_the_engines_environment_says
