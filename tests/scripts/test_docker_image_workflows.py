@@ -181,3 +181,14 @@ def test_the_dockerfile_pins_each_base_by_digest_and_runs_atlas_as_its_own_user(
     assert 'ENTRYPOINT ["/usr/bin/tini", "-g", "--"]' in lines
     assert 'CMD ["atlas-start"]' in lines
     assert 'VOLUME ["/data"]' in lines
+
+
+def test_the_readme_mounts_documents_where_the_image_reads_them() -> None:
+    # The engine reads documents mounted at <ATLAS_HOME>/documents (paths.mounted_documents).
+    dockerfile = (ROOT / "Dockerfile").read_text()
+    [atlas_home] = re.findall(r"\bATLAS_HOME=(\S+)", dockerfile)
+    readme = (ROOT / "README.md").read_text()
+    mounts = re.findall(r'-v "\$HOME/Documents:([^":]+)', readme)
+
+    assert mounts == [f"{atlas_home}/documents"]
+    assert f"{atlas_home}/config.yaml" in readme
