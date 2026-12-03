@@ -36,13 +36,15 @@ class Platform:
     """What the engine's own Device needs to know of one platform: its name on the device line
     (`DevicePlatform`), its folders as (key, from the home folder), where the system says it keeps
     a folder for the account when that isn't there (`located`), the places off-limits there
-    beyond `EVERYWHERE`, from the home folder, and whether its file names ignore case."""
+    beyond `EVERYWHERE`, from the home folder, whether its file names ignore case, and what the
+    user calls the computer where its host name means nothing to them (`computer`)."""
 
     said: str
     folders: tuple[tuple[str, str], ...]
     off_limits: tuple[str, ...]
     ignores_case: bool = False
     located: Callable[[str], Path | None] = _nowhere
+    computer: str | None = None
 
 
 # Off-limits on every platform, from a home folder: keys, sign-ins and Atlas's own folder, and
@@ -101,6 +103,8 @@ PLATFORMS: Mapping[str, Platform] = {
         off_limits=("AppData",),
         ignores_case=True,
         located=windows_folders.known,
+        # Windows names a PC it set up itself DESKTOP-7H3K2LQ or the like.
+        computer="This PC",
     ),
 }
 

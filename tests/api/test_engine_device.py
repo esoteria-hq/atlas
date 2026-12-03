@@ -139,3 +139,9 @@ async def test_files_home_in_config_yaml_moves_what_the_engine_reads(
 
     assert base64.b64decode(answered.result["data"]) == b"Elsewhere's brief."
     assert own(devices).files_open == frozenset({"desktop"})
+
+
+def test_on_a_pc_the_engine_names_its_device_this_pc(devices: Devices, home: Path) -> None:
+    EngineDevice(devices, platform="win32", home=home).tick(0)
+
+    assert own(devices).name == "This PC"
