@@ -1,7 +1,7 @@
 // The rail in the sidebar mockup's look (ESO-415): its rows, keys and menus draw the rail's own
 // glyphs at a 1.7 stroke, every menu it opens wears the menus' rail look, Home is a house with its
 // door, the Work menu is named at its top, and the open rail's chats are their names alone.
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow } from "./open-main-window";
@@ -36,13 +36,14 @@ describe("the rail's look", () => {
     expect(strokes(newChat)).toEqual(["plus 1.7"]);
   });
 
-  it("names Search's key as the keyboard prints it: ⌘K on a Mac, Ctrl K on Linux", async () => {
-    await openMainWindow({ engine: new FakeEngine(), platform: "darwin" });
-    expect(within(rail()).getByRole("button", { name: "Search or ask" })).toHaveTextContent("⌘K");
-    cleanup();
-    await openMainWindow({ engine: new FakeEngine(), platform: "linux" });
+  it.each([
+    ["darwin", "⌘K"],
+    ["win32", "Ctrl K"],
+    ["linux", "Ctrl K"],
+  ])("names Search's key as the keyboard prints it on %s: %s", async (platform, key) => {
+    await openMainWindow({ engine: new FakeEngine(), platform });
     const search = within(rail()).getByRole("button", { name: "Search or ask" });
-    expect(search.querySelector("kbd")).toHaveTextContent(/^Ctrl K$/);
+    expect(search.querySelector("kbd")).toHaveTextContent(new RegExp(`^${key}$`));
   });
 
   it("draws Home as a house with its door", async () => {
