@@ -1,9 +1,9 @@
 # AirOps in Atlas
 
-Catalog ID: `airops-grok-plugin`. Hosted Streamable HTTP endpoint: `https://app.airops.com/mcp`.
+Catalog ID: `airops`. Hosted Streamable HTTP endpoint: `https://app.airops.com/mcp`.
 Capability context: Read your AirOps brand kits, AEO analytics, reports, grids and knowledge bases.
 Only the selected live MCP tools establish executable capabilities; this context does not promise
-all product features. Discover with SearchAppActions using app=`airops-grok-plugin` and the requested work.
+all product features. Discover with SearchAppActions using app=`airops` and the requested work.
 Call RunAppAction with that app, the exact connection ID, action and current arguments.
 
 ## Authentication and permissions
@@ -40,7 +40,7 @@ business outcome. This guide does not add missing REST endpoints or CLI/runtime 
 
 ## Provenance and limits
 
-Catalog/manifest source: https://github.com/airopshq/airops-grok-plugin/blob/4d7ef52617828d5af960a6a0f84e5af572c09bdd/.mcp.json
+Catalog/manifest source: https://github.com/airopshq
 Public endpoint evidence: `.scratch/hosted-mcp-catalog/endpoint-evidence.json` and the supplemental
 public tools/authentication evidence (2026-10-26). This is not an authenticated account or
 business-result check. This Atlas-authored guide uses supported execution; no recovered vendor

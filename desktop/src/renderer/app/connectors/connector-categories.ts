@@ -64,7 +64,7 @@ const HOSTED_CATEGORY: Readonly<Record<string, Category>> = {
   automation: "automation",
 };
 const HOSTED_SERVICE_CATEGORY: Readonly<Record<string, Category>> = {
-  "airops-grok-plugin": "marketing",
+  airops: "marketing",
   athenahq: "marketing",
   profound: "marketing",
   "ryze-ai": "marketing",
