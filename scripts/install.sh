@@ -757,10 +757,17 @@ chrome_for_testing() {
 # Ubuntu 23.10 and later let only a program its AppArmor names make an unprivileged user
 # namespace, which Chrome's sandbox needs: Chrome for Testing aborts there ("No usable sandbox!").
 # Ubuntu names Google Chrome's own package, which also brings a setuid sandbox, so that starts.
+# A container reads its host's setting, but its own rules decide: on such a host, Docker's
+# defaults stop every Chrome's sandbox, and with --cap-add=SYS_ADMIN any Chrome's starts.
 userns_restricted() {
-  [ "$os" = linux ] &&
+  [ "$os" = linux ] && ! in_container &&
     [ "$(PATH="$PATH:/usr/sbin:/sbin" sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]
 }
+
+# Docker's and Podman's mark inside a container.
+in_container() { [ -f "$system_root/.dockerenv" ] || [ -f "$system_root/run/.containerenv" ]; }
+
+sandbox_stopped_it() { case "$chrome_said" in *sandbox*) return 0 ;; esac; return 1; }
 
 # Ubuntu's Chromium is a snap (its chromium-browser a script that runs the snap), and a snap can't
 # write Atlas's Chrome's profile in the hidden ~/.atlas.
@@ -835,12 +842,13 @@ GOOGLE_CHROME_COMMAND="cd /tmp && curl -fLO https://dl.google.com/linux/direct/g
 CHROME_BLOCKED_WORDS="Atlas can't browse the web yet: this computer's security settings (AppArmor) stop the Chrome Atlas downloads from using its sandbox, and Atlas never browses without one. Install Google Chrome, which they let use it, with this command:"
 CHROME_CANT_START_WORDS="Atlas can't browse the web yet: Atlas's Chrome can't start on this computer. Chrome said:"
 CHROME_MISSING_WORDS="Atlas can't browse the web yet: it needs Google Chrome or Chromium on this computer and found none it can use."
+CONTAINER_FLAGS="--cap-add=SYS_ADMIN (or --security-opt seccomp=unconfined)"
 
 # How to get a Chrome where none is downloaded (ARM64 Linux), by the distribution: get_words for
 # the terminal, get_fix for the app, and get_command, the command that does it where one fits.
 # Debian's and Raspberry Pi OS's Chromium is their own package; Ubuntu's is a snap.
 how_to_get_chrome() {
-  distribution=$(. "${ATLAS_INSTALL_OS_RELEASE:-/etc/os-release}" 2>/dev/null && echo " ${ID:-} ${ID_LIKE:-} ")
+  distribution=$(. "$system_root/etc/os-release" 2>/dev/null && echo " ${ID:-} ${ID_LIKE:-} ")
   case "$distribution" in
     *" ubuntu "*)
       get_words="Ubuntu's own Chromium is a snap, which Atlas can't use, so install Google Chrome with this command:"
@@ -862,23 +870,28 @@ how_to_get_chrome() {
 
 # Sets chrome to the Chrome the service runs: an installed one, else Chrome for Testing, fetched
 # once. Where user namespaces are restricted none is fetched, since it couldn't start, and
-# chrome_blocked says so for exit 10's words. On Linux the one chosen has started once
-# (chrome_starts), so a Chrome that can't start here is said at install with Chrome's reason, or
-# as chrome_blocked when its sandbox stopped it, never found by the user's first web ask. Where
+# chrome_problem is blocked. On Linux the one chosen has started once (chrome_starts), so a Chrome
+# that can't start here is said at install with Chrome's reason, or as blocked when its sandbox
+# stopped it, never found by the user's first web ask; in a container, whose own settings stop
+# every Chrome's sandbox alike, as contained, with nothing fetched after an installed one. Where
 # Chrome for Testing has no build (ARM64 Linux), an installed Chrome's reason is the last word,
-# and with none installed chrome_missing says so.
+# and with none installed chrome_problem is missing.
 get_chrome() {
   chrome=""
   chrome_said=""
   installed_chrome_found && return 0
+  if in_container && sandbox_stopped_it; then
+    chrome_problem=contained
+    return 1
+  fi
   build=$(chrome_for_testing)
   if [ -z "$build" ]; then
-    [ -n "$chrome_said" ] || chrome_missing=yes
+    [ -n "$chrome_said" ] || chrome_problem=missing
     return 1
   fi
   chrome_said=""
   if userns_restricted; then
-    chrome_blocked=yes
+    chrome_problem=blocked
     return 1
   fi
   platform=${build% *}
@@ -891,7 +904,9 @@ get_chrome() {
   [ -x "$chrome" ] || fetch_chrome_for_testing || return 1
   [ "$os" = macos ] && return 0
   chrome_starts "$chrome" && return 0
-  case "$chrome_said" in *"No usable sandbox"*) chrome_blocked=yes ;; esac
+  if sandbox_stopped_it; then
+    if in_container; then chrome_problem=contained; else chrome_problem=blocked; fi
+  fi
   return 1
 }
 
@@ -1065,24 +1080,12 @@ run_atlas_chrome() {
     (cd "$atlas_home" && quietly env ATLAS_HOME="$atlas_home" "$atlas" chrome set-up --port "$chrome_port") &&
     start_chrome_service && wait_for_chrome; then
     say_note "Atlas's Chrome runs hidden on this computer, with its own profile in $atlas_home/atlas-chrome."
-  elif [ -n "$chrome_blocked" ]; then
-    say_note "$CHROME_BLOCKED_WORDS"
-    say_note "    $GOOGLE_CHROME_COMMAND"
-    say_note "Then run this again, and Atlas uses it."
-    chrome_failed=yes
-  elif [ -n "$chrome_missing" ]; then
-    how_to_get_chrome
-    say_note "$CHROME_MISSING_WORDS $get_words"
-    [ -z "$get_command" ] || say_note "    $get_command"
-    say_note "Then run this again, and Atlas uses it."
-    chrome_failed=yes
-  elif [ -n "$chrome_said" ]; then
-    say_note "$CHROME_CANT_START_WORDS"
-    say_note "    $chrome_said"
-    say_note "Fix that, then run this again."
-    chrome_failed=yes
   else
-    say_note "Atlas's Chrome didn't start, so Atlas can't browse the web yet; install.log says why. Run this again to try once more."
+    [ -n "$chrome_problem" ] || [ -z "$chrome_said" ] || chrome_problem=said
+    describe_chrome_problem
+    say_note "$problem_words"
+    [ -z "$problem_detail" ] || say_note "    $problem_detail"
+    [ -z "$problem_after" ] || say_note "$problem_after"
     chrome_failed=yes
   fi
   [ -n "$chrome_failed" ] || return 0
@@ -1149,33 +1152,64 @@ remove_atlas_chrome() {
   fi
 }
 
+# What exit 10 says for chrome_problem: problem_words, problem_detail (a command or Chrome's own
+# line) and problem_after in the terminal; problem_line on the machine line; problem_why and
+# problem_fix for the app; problem_command, the command that fixes it where one does.
+describe_chrome_problem() {
+  problem_command=""
+  problem_after="Then run this again, and Atlas uses it."
+  case "$chrome_problem" in
+    blocked)
+      problem_words=$CHROME_BLOCKED_WORDS
+      problem_command=$GOOGLE_CHROME_COMMAND
+      problem_why="AppArmor blocks its Chrome"
+      problem_fix="This computer's security settings (AppArmor) stop the Chrome Atlas downloads from using its sandbox, and Atlas never browses without one. Install Google Chrome with the command Copy command copies, then run Atlas's install command again."
+      ;;
+    missing)
+      how_to_get_chrome
+      problem_words="$CHROME_MISSING_WORDS $get_words"
+      problem_command=$get_command
+      problem_why="it found no Chrome or Chromium it can use"
+      problem_fix=$get_fix
+      ;;
+    contained)
+      problem_words="Atlas can't browse the web yet: this container stops Chrome from using its sandbox, and Atlas never browses without one. Give the container $CONTAINER_FLAGS when you start it, then run this again."
+      problem_after=""
+      problem_why="its container stops Chrome's sandbox"
+      problem_fix="Give Atlas's container $CONTAINER_FLAGS when you start it, then run Atlas's install command again."
+      ;;
+    said)
+      problem_words=$CHROME_CANT_START_WORDS
+      problem_detail=$chrome_said
+      problem_after="Fix that, then run this again."
+      problem_line="$CHROME_CANT_START_WORDS $chrome_said"
+      problem_why="its Chrome can't start. Chrome said: $chrome_said"
+      problem_fix="Fix what Chrome said, then run Atlas's install command again."
+      return 0
+      ;;
+    *)
+      problem_words="Atlas's Chrome didn't start, so Atlas can't browse the web yet; install.log says why. Run this again to try once more."
+      problem_detail=""
+      problem_after=""
+      problem_line="Atlas's Chrome didn't start, so Atlas can't browse the web yet."
+      problem_why="its Chrome didn't start"
+      problem_fix="Run Atlas's install command again to try once more: install.log says why."
+      return 0
+      ;;
+  esac
+  problem_detail=$problem_command
+  problem_line=$problem_words
+}
+
 # The machine line carries the words the app shows, and the command when one fixes it. Atlas keeps
 # why for the health line (`atlas chrome cant-start`) until its Chrome is set up again.
 exit_chrome_failed() {
-  if [ -n "$chrome_blocked" ]; then
-    note_chrome_cant_start "AppArmor blocks its Chrome" \
-      "This computer's security settings (AppArmor) stop the Chrome Atlas downloads from using its sandbox, and Atlas never browses without one. Install Google Chrome with the command Copy command copies, then run Atlas's install command again." \
-      "$GOOGLE_CHROME_COMMAND"
-  elif [ -n "$chrome_missing" ]; then
-    how_to_get_chrome
-    note_chrome_cant_start "it found no Chrome or Chromium it can use" "$get_fix" "$get_command"
-  elif [ -n "$chrome_said" ]; then
-    note_chrome_cant_start "its Chrome can't start. Chrome said: $chrome_said" \
-      "Fix what Chrome said, then run Atlas's install command again."
-  else
-    note_chrome_cant_start "its Chrome didn't start" \
-      "Run Atlas's install command again to try once more: install.log says why."
-  fi
-  if [ -n "$machine" ] && [ -n "$chrome_blocked" ]; then
-    printf 'failed\t10\t%s\t%s\n' "$CHROME_BLOCKED_WORDS" "$GOOGLE_CHROME_COMMAND"
-  elif [ -n "$machine" ] && [ -n "$chrome_missing" ]; then
-    printf 'failed\t10\t%s %s' "$CHROME_MISSING_WORDS" "$get_words"
-    [ -z "$get_command" ] || printf '\t%s' "$get_command"
+  describe_chrome_problem
+  note_chrome_cant_start "$problem_why" "$problem_fix" "$problem_command"
+  if [ -n "$machine" ]; then
+    printf 'failed\t10\t%s' "$problem_line"
+    [ -z "$problem_command" ] || printf '\t%s' "$problem_command"
     printf '\n'
-  elif [ -n "$machine" ] && [ -n "$chrome_said" ]; then
-    printf 'failed\t10\t%s %s\n' "$CHROME_CANT_START_WORDS" "$chrome_said"
-  elif [ -n "$machine" ]; then
-    printf 'failed\t10\t%s\n' "Atlas's Chrome didn't start, so Atlas can't browse the web yet."
   fi
   exit 10
 }
@@ -1350,13 +1384,15 @@ main() {
   fi
   [ -n "${HOME:-}" ] || { printf 'Atlas install: HOME is not set.\n' >&2; exit 4; }
   atlas_home=${ATLAS_HOME:-$HOME/.atlas}
+  # Where this computer's own files are read from (its distribution, a container's mark): / but in
+  # the installer's tests.
+  system_root=${ATLAS_INSTALL_SYSTEM_ROOT:-}
   install_dir=${ATLAS_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/atlas}
   app_elsewhere=""
   app_place=""
   cloud_failed=""
   chrome_failed=""
-  chrome_blocked=""
-  chrome_missing=""
+  chrome_problem=""
   chrome_said=""
   chrome=""
   supervisor=""

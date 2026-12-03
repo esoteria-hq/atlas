@@ -3,7 +3,8 @@
 engine (`atlas`), launchctl, systemctl, curl, uname, unzip, sysctl and an installed Chrome are
 stand-ins on PATH that record how they were run. The host's own programs are on PATH too, but
 never its Chrome or Chromium. The computer's distribution is Debian's unless a test writes
-another into its os-release (`Computer.os_release`)."""
+another into its os-release (`Computer.os_release`), and it is no container unless a test puts
+a container's mark in its `system_root`."""
 
 import contextlib
 import os
@@ -170,7 +171,12 @@ class Computer:
 
     @property
     def os_release(self) -> Path:
-        return Path(self.env["ATLAS_INSTALL_OS_RELEASE"])
+        return self.system_root / "etc" / "os-release"
+
+    @property
+    def system_root(self) -> Path:
+        """The folder the installer reads as /: its distribution and a container's mark."""
+        return Path(self.env["ATLAS_INSTALL_SYSTEM_ROOT"])
 
     @property
     def keys(self) -> Path:
@@ -292,11 +298,14 @@ def computer(tmp_path: Path, os_name: str = "Linux") -> Computer:
         "FAKE_OS": os_name,
         "ATLAS_INSTALL_UV": str(fakes / "uv"),
         "LANG": "C.UTF-8",
-        "ATLAS_INSTALL_OS_RELEASE": str(tmp_path / "os-release"),
+        "ATLAS_INSTALL_SYSTEM_ROOT": str(tmp_path / "system"),
         "SERVED": str(tmp_path / "served"),
         "XDG_RUNTIME_DIR": str(tmp_path / "runtime"),
     }
-    (tmp_path / "os-release").write_text('PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nID=debian\n')
+    (tmp_path / "system" / "etc").mkdir(parents=True)
+    (tmp_path / "system" / "etc" / "os-release").write_text(
+        'PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nID=debian\n'
+    )
     if os_name == "Darwin":
         mac_chrome = home / "Applications" / "Google Chrome.app" / "Contents" / "MacOS"
         mac_chrome.mkdir(parents=True)
