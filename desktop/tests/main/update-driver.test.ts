@@ -5,6 +5,7 @@ import { nativeUpdateDriver } from "../../src/main/update-driver";
 
 const boundary = vi.hoisted(() => ({
   identity: "a".repeat(40),
+  made: [] as string[],
   releaseNotes: undefined as unknown,
   native: undefined as unknown as EventEmitter & { checkForUpdates: ReturnType<typeof vi.fn> },
   package: undefined as unknown as EventEmitter & {
@@ -38,9 +39,13 @@ vi.mock("electron-updater", async () => {
     constructor() {
       super();
       boundary.package = this;
+      boundary.made.push(new.target.name);
     }
   }
-  return { default: { MacUpdater: PackageUpdater, NsisUpdater: PackageUpdater } };
+  class MacUpdater extends PackageUpdater {}
+  class NsisUpdater extends PackageUpdater {}
+  class AppImageUpdater extends PackageUpdater {}
+  return { default: { MacUpdater, NsisUpdater, AppImageUpdater } };
 });
 vi.mock("node:child_process", async () => {
   const { promisify } = await import("node:util");
@@ -63,6 +68,7 @@ vi.mock("node:child_process", async () => {
 });
 beforeEach(() => {
   boundary.identity = "a".repeat(40);
+  boundary.made = [];
   boundary.releaseNotes = undefined;
   boundary.native.removeAllListeners();
   vi.clearAllMocks();
@@ -112,6 +118,15 @@ describe("the package updater boundary", () => {
     );
     expect(() => driver.install(true)).toThrow("Installer could not start");
   });
+});
+
+it.each([
+  ["darwin", "MacUpdater"],
+  ["win32", "NsisUpdater"],
+  ["linux", "AppImageUpdater"],
+])("%s updates its own package through electron-updater's %s", (platform, updater) => {
+  nativeUpdateDriver(platform, () => undefined);
+  expect(boundary.made).toEqual([updater]);
 });
 
 it.each(["darwin", "win32"])(

@@ -19,6 +19,7 @@ import { AWAY_SECONDS, installWhileAway } from "./update-while-away";
 import { setQuitting, showMainWindow } from "./windows";
 import { atlasHome } from "./atlas-home";
 import { startups } from "./startups";
+import { ownAppImage } from "./appimage";
 
 const CHECK_EVERY_MS = 15 * 60_000;
 const HOME = atlasHome();
@@ -40,8 +41,12 @@ export function startUpdates(window: BrowserWindow, busy: () => boolean): Update
   const saveDrafts = startDrafts(window);
   let shutdown = false;
   let watchdog: ReturnType<typeof setTimeout> | undefined;
+  // On Linux only the AppImage updates itself; Atlas run any other way is updated as it was put there.
   const supported =
-    app.isPackaged && (process.platform === "darwin" || process.platform === "win32");
+    app.isPackaged &&
+    (process.platform === "darwin" ||
+      process.platform === "win32" ||
+      (process.platform === "linux" && ownAppImage(process.env, process.execPath) !== null));
   const stamp = installedStamp();
   const updater = createUpdater({
     current: app.getVersion(),

@@ -9,7 +9,11 @@ import type { DesktopTarget, UpdateDriver } from "./updater";
  * download/preparation reject, and native errors also reach failed. Downloads alone never stage. */
 export function nativeUpdateDriver(platform: string, failed: (error: Error) => void): UpdateDriver {
   const updater =
-    platform === "darwin" ? new electronUpdater.MacUpdater() : new electronUpdater.NsisUpdater();
+    platform === "darwin"
+      ? new electronUpdater.MacUpdater()
+      : platform === "linux"
+        ? new electronUpdater.AppImageUpdater()
+        : new electronUpdater.NsisUpdater();
   updater.autoDownload = false;
   updater.autoInstallOnAppQuit = false;
   updater.autoRunAppAfterInstall = true;
