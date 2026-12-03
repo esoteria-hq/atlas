@@ -16,7 +16,7 @@ with `breaks.json` and `covers.json`, and for a Lean model the `table.json` its 
   refreshed with `covers --update`.
 
     python scripts/formal.py install            pinned Java, TLC and Lean, in ~/.cache/atlas-formal
-    python scripts/formal.py check [model...]   every model passes, and every break fails
+    python scripts/formal.py check [--jobs N] [model...]   each model passes and catches its breaks
     python scripts/formal.py covers [--update]  the covered code is what each model last described
 """
 
@@ -35,8 +35,11 @@ import tarfile
 import tempfile
 import urllib.request
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+
+from shard_parts import cores
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "formal"
@@ -177,13 +180,16 @@ class Result:
 VIOLATED = re.compile(r"Error: Invariant (\w+) is violated")
 
 
-def run_tlc(folder: Path, spec: str, *, workers: str = "auto") -> Result:
+def run_tlc(
+    folder: Path, spec: str, *, workers: str = "auto", processors: int | None = None
+) -> Result:
     """TLC on `<spec>.tla` with `<spec>.cfg` in `folder`."""
     java, jar = install()
     with tempfile.TemporaryDirectory() as states:
         done = subprocess.run(
             [
                 str(java),
+                *([f"-XX:ActiveProcessorCount={processors}"] if processors is not None else []),
                 "-XX:+UseParallelGC",
                 "-cp",
                 str(jar),
@@ -284,15 +290,17 @@ def spec_name(folder: Path) -> str:
     return model_file(folder).stem
 
 
-def _checked(folder: Path, model: Path, *, workers: str = "auto") -> Result:
+def _checked(
+    folder: Path, model: Path, *, workers: str = "auto", processors: int | None = None
+) -> Result:
     if model.suffix == ".lean":
         return run_lean(folder, model.stem)
-    return run_tlc(folder, model.stem, workers=workers)
+    return run_tlc(folder, model.stem, workers=workers, processors=processors)
 
 
-def check_model(folder: Path) -> bool:
+def check_model(folder: Path, *, processors: int | None = None) -> bool:
     model = model_file(folder)
-    result = _checked(folder, model)
+    result = _checked(folder, model, processors=processors)
     if not result.passed:
         print(result.output)
         failed = ", ".join(sorted(result.violated)) or "nothing named"
@@ -312,7 +320,7 @@ def check_model(folder: Path) -> bool:
             for config in folder.glob("*.cfg"):
                 shutil.copy(config, copy)
             # One worker: an edit that breaks two properties is reported by the same one each run.
-            result = _checked(copy, model, workers="1")
+            result = _checked(copy, model, workers="1", processors=processors)
         if each.fails in result.violated:
             print(f"formal: {folder.name} catches {each.name!r} ({each.fails} fails)")
             continue
@@ -415,6 +423,7 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("install")
     check = commands.add_parser("check")
+    check.add_argument("--jobs", type=int, default=4, help="maximum model checks in parallel")
     check.add_argument("models", nargs="*")
     covers = commands.add_parser("covers")
     covers.add_argument("--update", action="store_true")
@@ -428,7 +437,23 @@ def main() -> int:
     folders = [MODELS / name for name in args.models] or sorted(
         {model.parent for pattern in ("*/*.tla", "*/*.lean") for model in MODELS.glob(pattern)}
     )
-    return 0 if all([check_model(folder) for folder in folders]) else 1
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
+    available = cores()
+    jobs = min(args.jobs, available, len(folders))
+    if jobs <= 1:
+        return 0 if all([check_model(folder) for folder in folders]) else 1
+    model_types = {model_file(folder).suffix for folder in folders}
+    if ".tla" in model_types:
+        install()
+    if ".lean" in model_types:
+        install_lean()
+    folders.sort(key=lambda folder: len(breaks(folder)), reverse=True)
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        checks = [
+            pool.submit(check_model, folder, processors=available // jobs) for folder in folders
+        ]
+        return 0 if all([check.result() for check in checks]) else 1
 
 
 if __name__ == "__main__":
