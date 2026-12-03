@@ -2,7 +2,7 @@
 // starting that AppImage again once this Atlas has ended
 // (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md).
 import { execFileSync, spawn } from "node:child_process";
-import { unlinkSync } from "node:fs";
+import { chmodSync, renameSync, rmSync } from "node:fs";
 import { sep } from "node:path";
 
 /** The AppImage Atlas runs from, or null. The AppImage runtime sets APPIMAGE and mounts the image
@@ -61,11 +61,10 @@ export function reopenAppImage(
   return true;
 }
 
-/** Puts the downloaded AppImage `update` in place of Atlas's own, as electron-updater does (the
- * old file deleted first, so its folder must be writable), and when `relaunch` starts it once the
- * process `pid` (this Atlas) has ended; says whether Atlas runs from its own AppImage to replace.
- * electron-updater instead started the new copy from Atlas itself, or ran it and waited for it to
- * end when not to relaunch. */
+/** Puts the downloaded AppImage `update` in place of Atlas's own (its folder must be writable), and
+ * when `relaunch` starts it once the process `pid` (this Atlas) has ended; says whether Atlas runs
+ * from its own AppImage to replace. electron-updater instead deleted the old file first, started
+ * the new copy from Atlas itself, or ran it and waited for it to end when not to relaunch. */
 export function installAppImage(
   update: string,
   env: Readonly<Record<string, string | undefined>>,
@@ -75,8 +74,17 @@ export function installAppImage(
 ): boolean {
   const image = ownAppImage(env, execPath);
   if (image === null) return false;
-  unlinkSync(image);
-  execFileSync("mv", ["-f", update, image]);
+  // Beside the old file first, then renamed over it in one step: a move that fails leaves Atlas's
+  // own AppImage in place, and the running copy keeps the file it opened.
+  const next = `${image}.next`;
+  execFileSync("mv", ["-f", update, next]);
+  try {
+    chmodSync(next, 0o755);
+    renameSync(next, image);
+  } catch (error) {
+    rmSync(next, { force: true });
+    throw error;
+  }
   if (relaunch) startOnceEnded(image, [], pid);
   return true;
 }

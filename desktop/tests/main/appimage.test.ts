@@ -2,7 +2,7 @@
 // over from another AppImage that started it (a terminal or editor running as one). Reopened or
 // updated, it starts that AppImage again once it has ended, holding nothing the old copy held.
 import { spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -170,6 +170,31 @@ describe("installing an update to Atlas's own AppImage", () => {
 
     expect(existsSync(started)).toBe(false);
     expect(existsSync(update)).toBe(false);
+  });
+
+  it("puts a download that can't run yet in place ready to run", () => {
+    const { folder, image } = standIn();
+    const update = join(folder, "Atlas-0.1.11.AppImage");
+    writeFileSync(update, "the new copy");
+    chmodSync(update, 0o644);
+
+    expect(
+      installAppImage(update, { APPIMAGE: image, APPDIR: "/" }, process.execPath, 0, false),
+    ).toBe(true);
+
+    expect(readFileSync(image, "utf8")).toBe("the new copy");
+    expect(statSync(image).mode & 0o111).toBe(0o111);
+  });
+
+  it("keeps Atlas's own AppImage when the new one can't be put in place", () => {
+    const { folder, image } = standIn();
+    const missing = join(folder, "gone", "Atlas-0.1.11.AppImage");
+
+    expect(() =>
+      installAppImage(missing, { APPIMAGE: image, APPDIR: "/" }, process.execPath, 0, false),
+    ).toThrow();
+
+    expect(readFileSync(image, "utf8")).toContain("echo");
   });
 
   it("installs nothing when Atlas doesn't run from its own AppImage", () => {
