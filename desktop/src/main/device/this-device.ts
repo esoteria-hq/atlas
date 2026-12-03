@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
-import type { DeviceConnector, DeviceHello } from "../../contract/generated";
+import type { DeviceConnector, DeviceHello, DevicePlatform } from "../../contract/generated";
 import { MAC_FOLDERS, type MacFolder } from "../../preload/bridge";
 import { isRecord, readJson } from "../../shared/narrow";
 import { atlasHome } from "../atlas-home";
@@ -147,6 +147,11 @@ export function writeThisDevice(device: ThisDevice, path = PATH): void {
       2,
     ),
   );
+}
+
+/** What kind of computer this is, as its hello tells the engine. */
+export function platformSaid(platform: string = process.platform): DevicePlatform {
+  return platform === "darwin" ? "macos" : platform === "linux" ? "linux" : "windows";
 }
 
 /** The computer's name as the rep set it (a Mac's Sharing name), else its host name. */
