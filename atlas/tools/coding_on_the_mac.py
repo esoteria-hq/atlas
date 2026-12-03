@@ -10,8 +10,8 @@ is approved once when
 it starts, by that computer's Execution setting: Never allow refuses it, Ask every time puts the
 whole job on one card, and Always allow lets Auto Review check it as it runs
 (`auto_review_gate`). The Mac tells the engine when it ends (`api.mac_coding_jobs`), which wakes
-the run as for the cloud computer; a follow-up, a read of how it stands (`get`), a dump and a
-cancel go to the Mac it runs on. A
+the run as for the cloud computer; a follow-up, a read of how it stands (`get`), a dump, a
+cancel and a delete (its folder removed there) go to the Mac it runs on. A
 Mac asleep or with Atlas closed, and a Windows computer, fail the launch saying so and offering the
 cloud computer. Images and files go with the start or follow-up (`coding_attachments.for_the_mac`)
 into the job's repository there, and the desktop gives the coding agent Atlas's coding skills in
@@ -61,6 +61,8 @@ _ANSWER_S = 60
 _STATUS_S = 30
 # How long the Mac has to say which Project folders it has: a walk of the home folder.
 _PROJECTS_S = 30
+# How long the Mac has to remove a job's folder: its repository's dependencies and builds with it.
+_REMOVE_S = 120
 _OFFER = " Offer to run it on the cloud computer instead (launch again with where: cloud_computer)."
 _WINDOWS = (
     "Coding jobs run only on a Mac, and the user's computer with Commands on is a Windows PC, so"
@@ -473,6 +475,28 @@ async def dump(job: Job, context: ToolContext) -> str:
         },
         ensure_ascii=False,
     )
+
+
+async def remove(job: Job, context: ToolContext) -> str | None:
+    """Remove the job's folder on its Mac (`coding.remove`): its record and its repository, or
+    its side copy of a Project folder, whose git is told it is gone; its Work branch stays in the
+    project. Why nothing was deleted, else None."""
+    answered = await ask_mac(
+        context,
+        COMMANDS,
+        "coding.remove",
+        {"job_id": job.job_id},
+        within_s=_REMOVE_S,
+        device_id=job.device_id,
+    )
+    if not isinstance(answered, str):
+        return None
+    said = cast(JsonObject, json.loads(answered))
+    said["error"] = (
+        f"Nothing was deleted: the job's folder is on the user's Mac, which didn't remove it."
+        f" {said['error']} Try again once it can."
+    )
+    return json.dumps(said, ensure_ascii=False)
 
 
 def the_mac(args: JsonObject, context: ToolContext, *, on_windows: str) -> OnTheLine | str:

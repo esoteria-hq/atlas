@@ -238,7 +238,8 @@ _ACTIONS: dict[str, Action] = {
     "delete": Action(
         coding_job_asks.delete,
         "delete a job (job_id): it can't be undone. Confirm with the user in a question card"
-        " first, then call with confirm: true. Its pull request stays.",
+        " first, then call with confirm: true. Its folder goes where it ran, the user's Mac"
+        " included; its pull request, and a Project folder's Work branch, stay.",
     ),
     "list_artifacts": Action(
         coding_job_reads.list_artifacts,

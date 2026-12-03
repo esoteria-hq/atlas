@@ -245,8 +245,9 @@ async def dump(args: JsonObject, context: ToolContext) -> str:
 
 async def delete(args: JsonObject, context: ToolContext) -> str:
     """Delete, only after the user said yes in a question card: a job still working is
-    stopped first, its folder and files on the cloud computer removed; its pull request stays. A
-    job on the user's Mac keeps its folder there."""
+    stopped first, its folder and files removed where it ran; its pull request and, for a
+    Project folder's job, its Work branch in the project stay. A job on a Mac that didn't remove
+    its folder isn't deleted, so asking again finishes it."""
     job = named_job(args, context, acts=True)
     if isinstance(job, str):
         return job
@@ -259,7 +260,10 @@ async def delete(args: JsonObject, context: ToolContext) -> str:
         stopped = await cancel({"job_id": job.job_id, "confirm": True}, context)
         if '"error"' in stopped and coding_jobs.find(context.database, job.job_id) is None:
             return stopped
-    if job.place != MAC and isinstance(context.cloud_computer, CloudComputer):
+    if job.place == MAC:
+        if (refused := await coding_on_the_mac.remove(job, context)) is not None:
+            return refused
+    elif isinstance(context.cloud_computer, CloudComputer):
         folder = f"{NEW_REPOSITORIES}/{job.job_id}"
         with contextlib.suppress(CloudComputerError, Stopped):
             await ask_whole_cloud_computer(
@@ -269,8 +273,14 @@ async def delete(args: JsonObject, context: ToolContext) -> str:
     coding_jobs.deleted(context.database, job.job_id, now=context.clock().timestamp())
     kept = coding_job_repositories.find(context.database, job.job_id)
     pull_request = f" Its pull request {kept.pr_url} stays open." if kept and kept.pr_url else ""
+    branch = (
+        f" Its folder on the user's Mac is removed; its Work branch atlas/{job.job_id} stays in"
+        f" the project {job.repo}."
+        if job.folder is not None
+        else ""
+    )
     return json.dumps(
-        {"job_id": job.job_id, "deleted": True, "message": "Deleted." + pull_request},
+        {"job_id": job.job_id, "deleted": True, "message": "Deleted." + branch + pull_request},
         ensure_ascii=False,
     )
 

@@ -3,19 +3,30 @@ device line: `CodingAgent` launch with `folder` (the path `projects` gives) star
 copy of that project, from the branch `starting_ref` names or its current one; a `repo` that isn't
 a Repository the user picked is the Project folder whose origin names it, asked of the Mac first;
 the card names the folder and the job's card the project by its name
-(.scratch/self-hosted-coding/issues/04-a-coding-job-works-in-a-project-folder.md)."""
+(.scratch/self-hosted-coding/issues/04-a-coding-job-works-in-a-project-folder.md); deleting a Mac
+job removes its folder there (`coding.remove`), a working one stopped first, and its Work branch
+stays in the project (.scratch/self-hosted-coding/issues/05-the-side-copy-is-cleared-away.md)."""
 
 from typing import Any
 
 from fastapi.testclient import TestClient
 
+from atlas.store import coding_jobs
+from atlas.store.db import connect
 from tests.api.fake_mac import FakeMac, mac_on_the_line
 from tests.api.picked_repository import fake_providers as fake_providers
 from tests.api.picked_repository import github as github
 from tests.api.picked_repository import picked as picked
 from tests.api.rpc import Rpc
 from tests.api.test_ws_approvals import decide
-from tests.api.test_ws_coding_job_on_the_mac import ask, done, ended, launched_always, working
+from tests.api.test_ws_coding_job_on_the_mac import (
+    ON_THE_MAC,
+    ask,
+    done,
+    ended,
+    launched_always,
+    working,
+)
 from tests.api.test_ws_coding_job_project_folders import BILLING, NOTES
 from tests.api.test_ws_coding_jobs import FIX, coding_agent, output
 from tests.api.test_ws_coding_jobs import named as named
@@ -180,3 +191,77 @@ def test_a_folder_on_the_cloud_computer_is_refused_plainly(
 
     refused = output(fake_openai, "launch")["error"]
     assert "where: mac" in refused
+
+
+def _deleted(job_id: str) -> bool:
+    job = coding_jobs.find(connect(), job_id)
+    assert job is not None
+    return job.deleted_at is not None
+
+
+def deleting(fake_openai: FakeOpenAI, rpc: Rpc, session: str, job_id: str) -> None:
+    """The chat's next turn deletes the job, the user having said yes; its events are still to
+    read."""
+    deleted = {"action": "delete", "job_id": job_id, "confirm": True}
+    fake_openai.reply(coding_agent(deleted, "delete"))
+    fake_openai.reply("Deleted.")
+    rpc.call("prompt.submit", {"session_id": session, "text": "Yes, delete it."})
+
+
+def test_deleting_a_project_folder_job_removes_its_folder_on_the_mac_its_branch_staying(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session, job_id, _ = launched_always(client, rpc, fake_openai, mac, IN_BILLING)
+        fake_openai.reply("The login fix is on its branch in billing.")
+        ended(mac, done(job_id, pr_url=None, not_pushed="The project has no remote."))
+        rpc.events_until_complete(session_id=session)
+
+        deleting(fake_openai, rpc, session, job_id)
+        removal = mac.next_ask()
+        assert (removal["method"], removal["params"]) == ("coding.remove", {"job_id": job_id})
+        mac.answer(removal, {"job_id": job_id, "removed": True})
+        rpc.events_until_complete(session_id=session)
+
+    deleted = output(fake_openai, "delete")
+    assert deleted["deleted"] is True
+    assert f"atlas/{job_id} stays in the project billing" in deleted["message"]
+    assert _deleted(job_id)
+
+
+def test_deleting_a_working_mac_job_stops_it_then_removes_its_folder(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session, job_id, _ = launched_always(client, rpc, fake_openai, mac, ON_THE_MAC)
+
+        deleting(fake_openai, rpc, session, job_id)
+        stop = mac.next_ask()
+        assert stop["method"] == "coding.stop"
+        mac.answer(stop, {**working(job_id), "state": "stopped", "summary": "", "commits": []})
+        removal = mac.next_ask()
+        assert removal["method"] == "coding.remove"
+        mac.answer(removal, {"job_id": job_id, "removed": True})
+        rpc.events_until_complete(session_id=session)
+
+    assert output(fake_openai, "delete")["deleted"] is True
+    assert _deleted(job_id)
+
+
+def test_a_mac_that_doesnt_remove_the_folder_leaves_the_job_undeleted(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session, job_id, _ = launched_always(client, rpc, fake_openai, mac, IN_BILLING)
+        fake_openai.reply("It's on its branch.")
+        ended(mac, done(job_id, pr_url=None, not_pushed="The project has no remote."))
+        rpc.events_until_complete(session_id=session)
+
+        deleting(fake_openai, rpc, session, job_id)
+        removal = mac.next_ask()
+        mac.refuse(removal, "switched_off", "Commands is switched off on this computer.")
+        rpc.events_until_complete(session_id=session)
+
+    refused = output(fake_openai, "delete")["error"]
+    assert "Nothing was deleted" in refused and "switched off" in refused
+    assert not _deleted(job_id)
