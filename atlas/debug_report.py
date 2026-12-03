@@ -251,7 +251,11 @@ def _crashes(folder: Path, made: datetime) -> list[Part]:
             if path.is_file() and path.stat().st_mtime >= since
         ]
     except OSError:
-        return []
+        recent = []
+    if not recent:
+        return [
+            Missing("crash-reports/", "the desktop's crash reports", "none in the last 14 days")
+        ]
     # Named by when each came (`api.desktop_uploads`), so the names sort oldest first.
     return [
         Included(f"crash-reports/{path.name}", about, path.read_bytes())

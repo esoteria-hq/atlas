@@ -83,6 +83,7 @@ def test_the_readme_says_what_it_is_when_it_was_made_and_that_issues_are_public(
     assert "GitHub issues are public" in said
     assert "desktop.log" in said
     assert "trace.txt" in said and "no chat was included" in said
+    assert "crash-reports/ (the desktop's crash reports): none in the last 14 days" in said
 
 
 def test_every_text_has_the_key_files_values_and_credential_shapes_masked(
