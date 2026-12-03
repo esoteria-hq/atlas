@@ -1,22 +1,14 @@
 {
   "name": "launch-plan",
-  "adaptation": "Grok Bot's marketplace template Project Manager (marketing-project-manager), skill 'plan', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md). It replaces Atlas's launch-planning skill.",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Josh Kim, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "marketing-project-manager",
-      "share_id": "AMa1ig4YyoxfYtWFe7PLi",
-      "creator": "Josh Kim",
       "skill": "plan",
       "category": "Marketing",
       "appearances": [
         "marketing-project-manager"
       ],
-      "path": ".scratch/template-skills/capture/templates/marketing-project-manager.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

@@ -27,19 +27,13 @@
       "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/prospecting/references/enrichment-playbook.md"
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "pg",
-      "share_id": "i03IaF768-ielyzegoGye",
-      "creator": "Krista Letz",
       "skill": "Build the target list",
       "category": "Sales",
       "appearances": [
         "pg"
       ],
-      "path": ".scratch/template-skills/capture/templates/pg.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "references/target-list.md"
       ],
@@ -49,19 +43,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "pg",
-      "share_id": "i03IaF768-ielyzegoGye",
-      "creator": "Krista Letz",
       "skill": "Research a prospect",
       "category": "Sales",
       "appearances": [
         "pg"
       ],
-      "path": ".scratch/template-skills/capture/templates/pg.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "references/target-list.md"
       ],
@@ -71,19 +59,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "prospector",
-      "share_id": "RpAQeGjhzaiO6_Rq_4fyC",
-      "creator": "Caro Scalercio",
       "skill": "prospecting-loop",
       "category": "Sales",
       "appearances": [
         "prospector"
       ],
-      "path": ".scratch/template-skills/capture/templates/prospector.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "references/target-list.md"
       ],

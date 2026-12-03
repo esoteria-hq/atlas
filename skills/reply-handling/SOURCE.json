@@ -15,19 +15,13 @@
       "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/handle-objection/SKILL.md"
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "pg",
-      "share_id": "i03IaF768-ielyzegoGye",
-      "creator": "Krista Letz",
       "skill": "Handle a reply",
       "category": "Sales",
       "appearances": [
         "pg"
       ],
-      "path": ".scratch/template-skills/capture/templates/pg.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

@@ -1,21 +1,9 @@
 {
   "name": "lifecycle-email",
-  "adaptation": "Muse's customer-outreach skill under Atlas's name lifecycle-email, copied as captured with only the edits CHANGES.md lists. It replaces Atlas's own lifecycle-email and keeps that name so the campaign-pinned cold-outreach's pointer to lifecycle-email still resolves (.scratch/skills-upgrade/spec.md, Atlas skills replaced). The frontmatter description is customer-outreach's skill.yaml description.",
-  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owners (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "muse",
-      "product": "Muse, workspace captured 2026-10-25",
-      "skill": "customer-outreach (/opt/muse/skills/customer-outreach/)",
-      "pr": "esoteria-hq/atlas-agent#144",
-      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/08-skills-text.txt",
-      "sections": [
-        "/opt/muse/skills/customer-outreach/SKILL.md",
-        "/opt/muse/skills/customer-outreach/skill.yaml"
-      ],
-      "blob": "c54e8cc634321ed50cea78b486fe78125c501b3d",
-      "captured": "2026-10-25",
-      "licence": "proprietary capture, no licence grant",
+      "origin": "built-in",
+      "skill": "customer-outreach",
       "files": [
         "SKILL.md"
       ]

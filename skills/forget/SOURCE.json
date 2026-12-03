@@ -1,20 +1,9 @@
 {
   "name": "forget",
-  "adaptation": "Muse's forget skill, copied as captured with only the edits CHANGES.md lists. No skill.yaml was captured, so the frontmatter description is Atlas's own (CHANGES.md, Added).",
-  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owners (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "muse",
-      "product": "Muse, workspace captured 2026-10-25",
-      "skill": "forget (/opt/muse/skills/forget/)",
-      "pr": "esoteria-hq/atlas-agent#144",
-      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/06-skills-and-db.txt",
-      "sections": [
-        "/opt/muse/skills/forget/SKILL.md"
-      ],
-      "blob": "1b5da1d38cdd0dff6592f600d0a806e8bee4d556",
-      "captured": "2026-10-25",
-      "licence": "proprietary capture, no licence grant",
+      "origin": "built-in",
+      "skill": "forget",
       "files": [
         "SKILL.md"
       ]

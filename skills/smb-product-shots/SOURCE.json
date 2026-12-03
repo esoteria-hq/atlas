@@ -1,25 +1,9 @@
 {
   "name": "smb-product-shots",
-  "adaptation": "Muse's smb-product-shots skill and its captured references (marketplace-photos, other-styles, picking-photos, website-pack), copied as captured with only the edits CHANGES.md lists. The frontmatter description is the same section's skill.yaml description. Two odd characters in the capture (stepÊ2 and 1920?1080) are kept as captured.",
-  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owners (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "muse",
-      "product": "Muse, workspace captured 2026-10-25",
-      "skill": "smb-product-shots (/opt/muse/skills/smb-product-shots/)",
-      "pr": "esoteria-hq/atlas-agent#144",
-      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/14c-skills-batch-C.txt",
-      "sections": [
-        "/opt/muse/skills/smb-product-shots/SKILL.md",
-        "/opt/muse/skills/smb-product-shots/references/marketplace-photos.md",
-        "/opt/muse/skills/smb-product-shots/references/other-styles.md",
-        "/opt/muse/skills/smb-product-shots/references/picking-photos.md",
-        "/opt/muse/skills/smb-product-shots/references/website-pack.md",
-        "/opt/muse/skills/smb-product-shots/skill.yaml"
-      ],
-      "blob": "de33e225dd916e6f61165bfe8b7a245d6b5a8d8b",
-      "captured": "2026-10-25",
-      "licence": "proprietary capture, no licence grant",
+      "origin": "built-in",
+      "skill": "smb-product-shots",
       "files": [
         "SKILL.md",
         "references/marketplace-photos.md",

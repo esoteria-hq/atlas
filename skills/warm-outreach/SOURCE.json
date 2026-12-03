@@ -21,19 +21,13 @@
       "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/small-business/skills/outreach-composer/SKILL.md"
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "account-book",
-      "share_id": "O3iqVd_ZrdRtrDJpxcKss",
-      "creator": "Anoop Baliga",
       "skill": "Outreach and follow-up drafts",
       "category": "Sales",
       "appearances": [
         "account-book"
       ],
-      "path": ".scratch/template-skills/capture/templates/account-book.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],
@@ -43,19 +37,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "follow-through-agent",
-      "share_id": "gj3IlHOOpzecm6xpmPJOt",
-      "creator": "Jon Grigull",
       "skill": "follow-through-drafts",
       "category": "Sales",
       "appearances": [
         "follow-through-agent"
       ],
-      "path": ".scratch/template-skills/capture/templates/follow-through-agent.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

@@ -33,19 +33,13 @@
       "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/revops/SKILL.md"
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "account-research",
-      "share_id": "B6nsTFJlkGP4R-BbdIzeV",
-      "creator": "Stefan Markarian",
       "skill": "account-sot-sync",
       "category": "Sales",
       "appearances": [
         "account-research"
       ],
-      "path": ".scratch/template-skills/capture/templates/account-research.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],
@@ -55,19 +49,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "sequencer",
-      "share_id": "6xnxd_CHg0cXVMQCwnRrZ",
-      "creator": "Simon Lackowski",
       "skill": "crm-adapter",
       "category": "Sales",
       "appearances": [
         "sequencer"
       ],
-      "path": ".scratch/template-skills/capture/templates/sequencer.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

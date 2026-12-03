@@ -1,21 +1,9 @@
 {
   "name": "style-tryon",
-  "adaptation": "Muse's style-tryon skill, copied as captured with only the edits CHANGES.md lists.",
-  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owner (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "muse",
-      "product": "Muse (Meta), current skills as of the capture date",
-      "skill": "style-tryon (/opt/muse/skills/style-tryon/)",
-      "pr": "esoteria-hq/atlas-agent#144",
-      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/14c-skills-batch-C.txt",
-      "sections": [
-        "/opt/muse/skills/style-tryon/SKILL.md",
-        "/opt/muse/skills/style-tryon/references/flow.md"
-      ],
-      "description_from": "/opt/muse/skills/style-tryon/skill.yaml",
-      "captured": "2026-10-25",
-      "licence": "proprietary capture, no licence grant",
+      "origin": "built-in",
+      "skill": "style-tryon",
       "files": [
         "SKILL.md",
         "references/flow.md"

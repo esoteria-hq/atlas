@@ -1,7 +1,6 @@
 {
   "name": "pptx",
-  "adaptation": "Atlas's own skill, with marketplace template skills merged in as sections or reference files; each merge is listed in CHANGES.md with what was taken and what was dropped.",
-  "licence": "Atlas's text is Atlas's own. The merged template text is a proprietary capture with no licence grant, copied by the developer's decision (.scratch/template-skills/spec.md).",
+  "adaptation": "Atlas's own skill, with template skills merged in as sections or reference files.",
   "sources": [
     {
       "product": "Atlas",
@@ -10,19 +9,13 @@
       "blob": "a197844022266ea4fbf8da8863609e77d4c61ec3"
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "ebr-value-deck-builder",
-      "share_id": "yA2-Ti3sPVNFO-zRzkwuX",
-      "creator": "Krista Letz",
       "skill": "pptx-compat",
       "category": "Sales",
       "appearances": [
         "ebr-value-deck-builder"
       ],
-      "path": ".scratch/template-skills/capture/templates/ebr-value-deck-builder.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

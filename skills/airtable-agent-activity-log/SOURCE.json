@@ -1,27 +1,20 @@
 {
   "name": "airtable-agent-activity-log",
-  "adaptation": "Grok Bot's Airtable plugin skill agent-activity-log (plugin 22025095-airtable), copied with every captured file and only the edits CHANGES.md lists.",
-  "licence": "MIT, as the capture records for this plugin (22025095-airtable/licenses/0-LICENSE.md in plugin-skills-part1.zip and the captured SKILL.md frontmatter (license: MIT)). The text belongs to its owners (Airtable (Airtable/skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "licence": "MIT, Copyright (c) 2026 Airtable; THIRD_PARTY_NOTICES.md holds the licence text.",
   "sources": [
     {
-      "origin": "grok-plugin",
-      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "origin": "plugin",
       "plugin": "22025095-airtable",
       "skill": "agent-activity-log",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
       "folder": "22025095-airtable/skills/agent-activity-log/",
-      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
       "upstream": "https://github.com/Airtable/skills/tree/295ab93b7d765912ee1a0dc7f1abb0ecaf73f138/plugins/airtable/skills/agent-activity-log",
-      "captured": "2026-10-27",
-      "licence": "MIT",
-      "licence_from": "22025095-airtable/licenses/0-LICENSE.md in plugin-skills-part1.zip and the captured SKILL.md frontmatter (license: MIT)",
       "files": [
         "SKILL.md"
       ],
       "sha256": {
         "SKILL.md": "8d3fc6a9fff917694ea855b836d57412bf90a206d9ab2fc90a6ffbff2f908df5"
-      }
+      },
+      "licence": "MIT"
     }
   ]
 }

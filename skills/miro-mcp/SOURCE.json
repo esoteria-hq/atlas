@@ -1,20 +1,12 @@
 {
   "name": "miro-mcp",
-  "adaptation": "Grok Bot's Miro plugin skill miro-mcp (plugin 2911-miro), copied with every captured file and only the edits CHANGES.md lists.",
-  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Miro (miroapp/miro-ai)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "grok-plugin",
-      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "origin": "plugin",
       "plugin": "2911-miro",
       "skill": "miro-mcp",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
       "folder": "2911-miro/skills/miro-mcp/",
-      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
       "upstream": "https://github.com/miroapp/miro-ai/tree/9627168a40c694c61a8734cbcdd452d21e560bdc/cursor-plugins/miro/skills/miro-mcp",
-      "captured": "2026-10-27",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

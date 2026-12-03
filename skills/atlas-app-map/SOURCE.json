@@ -1,17 +1,13 @@
 {
   "name": "atlas-app-map",
-  "adaptation": "Written by Atlas (.scratch/ui-map-and-slack-extras/spec.md). Grok Bot's app-ui-map skill and UiMap tool gave the idea of a skill indexing surfaces that a lookup tool reads; no text is copied. The surfaces are atlas/ui_map.json's, which tests/skills/test_ui_map.py holds to desktop/src/renderer/app.",
   "licence": "Atlas's own text.",
-  "outline_sources": [
-    {
-      "product": "Grok Bot 0.78.1",
-      "path": "~/code/grok-re/system-prompt/tools-all/TOOLS.md (UiMap)",
-      "used_for": "the idea only: a skill naming surfaces, a tool returning a surface's rows or one row, the closest row for an unknown item",
-      "licence": "proprietary capture, no licence grant"
-    }
-  ],
   "claims": {
-    "Surfaces": ["atlas/ui_map.json", "tests/skills/test_ui_map.py"],
-    "Links": ["desktop/src/renderer/app/session/ReplyWords.tsx (#atlas/ links open a page or Settings section)"]
+    "Surfaces": [
+      "atlas/ui_map.json",
+      "tests/skills/test_ui_map.py"
+    ],
+    "Links": [
+      "desktop/src/renderer/app/session/ReplyWords.tsx (#atlas/ links open a page or Settings section)"
+    ]
   }
 }

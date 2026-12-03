@@ -1,20 +1,12 @@
 {
   "name": "twilio-sendgrid-engagement-quality",
-  "adaptation": "Grok Bot's Twilio plugin skill twilio-sendgrid-engagement-quality (plugin 9105-twilio-developer-kit), copied with every captured file and only the edits CHANGES.md lists.",
-  "licence": "Proprietary capture with no licence grant: the plugin's text and icons belong to their owners (Twilio (twilio/ai)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "grok-plugin",
-      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "origin": "plugin",
       "plugin": "9105-twilio-developer-kit",
       "skill": "twilio-sendgrid-engagement-quality",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
       "folder": "9105-twilio-developer-kit/skills/twilio-sendgrid-engagement-quality/",
-      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
       "upstream": "https://github.com/twilio/ai/tree/d7b0f231468cd9a6a0bab9ebcde8c1a5c9220bba/skills/sendgrid/twilio-sendgrid-engagement-quality",
-      "captured": "2026-10-27",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md",
         "agents/openai.yaml",

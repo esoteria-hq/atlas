@@ -1,22 +1,14 @@
 {
   "name": "nightly-code-audit",
-  "adaptation": "Grok Bot's marketplace template Nightly Audit Engineer (nightly-audit-engineer), routine 'Nightly code-quality audit (4am)', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Lingxi Li, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "nightly-audit-engineer",
-      "share_id": "0LLQmzk-yzwHi0zuiV0lC",
-      "creator": "Lingxi Li",
       "skill": "Nightly code-quality audit (4am)",
       "category": "Engineering",
       "appearances": [
         "nightly-audit-engineer"
       ],
-      "path": ".scratch/template-skills/capture/templates/nightly-audit-engineer.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

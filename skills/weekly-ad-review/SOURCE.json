@@ -1,22 +1,14 @@
 {
   "name": "weekly-ad-review",
-  "adaptation": "Grok Bot's marketplace template Apple Search Ads Review (apple-search-ads-review), skill 'Weekly ad review', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Chris Everett, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "apple-search-ads-review",
-      "share_id": "gadc3bVOsg9iIwmzAGRve",
-      "creator": "Chris Everett",
       "skill": "Weekly ad review",
       "category": "Marketing",
       "appearances": [
         "apple-search-ads-review"
       ],
-      "path": ".scratch/template-skills/capture/templates/apple-search-ads-review.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

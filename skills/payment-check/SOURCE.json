@@ -1,6 +1,5 @@
 {
   "name": "payment-check",
-  "adaptation": "Written by Atlas (.scratch/skills-upgrade/spec.md, Written by Atlas: the Spec Sheet's plan for a duplicate and fraud check before any payment). No text is copied from another product.",
   "licence": "Atlas's own text.",
   "claims": {
     "Atlas never pays a bill itself": [

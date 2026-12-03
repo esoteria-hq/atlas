@@ -1,22 +1,14 @@
 {
   "name": "run-a-visibility-check",
-  "adaptation": "Grok Bot's marketplace template AI Search Visibility (ai-search-visibility), skill 'Run a visibility check', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Adam Tanguay, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "ai-search-visibility",
-      "share_id": "BFiw9Y7BzTQ-3jFBAro1X",
-      "creator": "Adam Tanguay",
       "skill": "Run a visibility check",
       "category": "Marketing",
       "appearances": [
         "ai-search-visibility"
       ],
-      "path": ".scratch/template-skills/capture/templates/ai-search-visibility.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

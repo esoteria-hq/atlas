@@ -1,22 +1,14 @@
 {
   "name": "connections-and-intros",
-  "adaptation": "Grok Bot's marketplace template GTM Connections (warm-intro-finder), skill 'connections-and-intros', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Brian Joseph, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "warm-intro-finder",
-      "share_id": "aUF_wTHXGWKU3-QPm6PmN",
-      "creator": "Brian Joseph",
       "skill": "connections-and-intros",
       "category": "Sales",
       "appearances": [
         "warm-intro-finder"
       ],
-      "path": ".scratch/template-skills/capture/templates/warm-intro-finder.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

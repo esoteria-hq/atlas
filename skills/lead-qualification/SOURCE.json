@@ -1,22 +1,14 @@
 {
   "name": "lead-qualification",
-  "adaptation": "Grok Bot's marketplace template Lead Pipeline Desk (leadsworth), skill 'Score and qualify leads', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md). It replaces Atlas's own lead-qualification and keeps that name, since campaigns pin it and select it by name.",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Miguel Cruz, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "leadsworth",
-      "share_id": "oPDkINUfpUXhJDdsfRZht",
-      "creator": "Miguel Cruz",
       "skill": "Score and qualify leads",
       "category": "Marketing",
       "appearances": [
         "leadsworth"
       ],
-      "path": ".scratch/template-skills/capture/templates/leadsworth.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

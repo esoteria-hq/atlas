@@ -33,19 +33,13 @@
       "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/enterprise-search/skills/knowledge-synthesis/SKILL.md"
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "account-research",
-      "share_id": "B6nsTFJlkGP4R-BbdIzeV",
-      "creator": "Stefan Markarian",
       "skill": "account-research",
       "category": "Sales",
       "appearances": [
         "account-research"
       ],
-      "path": ".scratch/template-skills/capture/templates/account-research.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

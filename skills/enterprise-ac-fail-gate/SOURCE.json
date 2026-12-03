@@ -1,22 +1,14 @@
 {
   "name": "enterprise-ac-fail-gate",
-  "adaptation": "Grok Bot's marketplace template QA bot (qa-bot), skill 'enterprise AC fail-gate', copied as captured with only the edits CHANGES.md lists, and qa-bot's 'Post-merge AC fail-gate' merged in (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Ulysses Ng, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "qa-bot",
-      "share_id": "lKQWoQAvYgg_7Bkg2R-m7",
-      "creator": "Ulysses Ng",
       "skill": "enterprise AC fail-gate",
       "category": "Engineering",
       "appearances": [
         "qa-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/qa-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],
@@ -25,27 +17,21 @@
       }
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "qa-bot",
-      "share_id": "lKQWoQAvYgg_7Bkg2R-m7",
-      "creator": "Ulysses Ng",
       "skill": "Post-merge AC fail-gate",
       "category": "Engineering",
       "appearances": [
         "qa-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/qa-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],
       "sha256": {
         "SKILL.md": "9f4dc35b845f283dc2f2e8503c66082d2e05fbf6ac6a224e0b8c537ad237bf3e"
       },
-      "routine": true,
-      "merged": true
+      "merged": true,
+      "routine": true
     }
   ]
 }

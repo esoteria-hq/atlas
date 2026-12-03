@@ -1,22 +1,14 @@
 {
   "name": "page-audit-and-refresh-plan",
-  "adaptation": "Grok Bot's marketplace template SEO & AEO Desk (seo-aeo-desk), skill 'Page audit and refresh plan', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md). It replaces Atlas's seo skill.",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Adam Tanguay, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "seo-aeo-desk",
-      "share_id": "0IhyZWxwbf2cFmsmroZQL",
-      "creator": "Adam Tanguay",
       "skill": "Page audit and refresh plan",
       "category": "Marketing",
       "appearances": [
         "seo-aeo-desk"
       ],
-      "path": ".scratch/template-skills/capture/templates/seo-aeo-desk.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

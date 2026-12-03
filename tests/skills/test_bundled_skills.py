@@ -110,8 +110,9 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # its checkout and push are only for the user's explicit ask, ticket 30; 44 hosted apps' guides
 # took the plain names and short lines Connectors shows, V38; using-business-address says the
 # user changes the address in chat since Settings doesn't show it, a guide no campaign
-# pins).
-GUIDE_VERSIONS = "7ac41978cec54640ebaa559d22de3b63e1d397ed97c1cfe28e501eb3147473f8"
+# pins; using-github's and using-hosted-mcp-design's SOURCE.json kept only neutral facts before
+# the repository went public).
+GUIDE_VERSIONS = "6efe249ba44bce2ee6105f4dd7e87466ba152f8e0b5df010c9a937fbe8eb1aa9"
 
 
 def test_no_connector_guide_package_changed() -> None:

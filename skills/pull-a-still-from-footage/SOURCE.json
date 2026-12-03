@@ -1,22 +1,14 @@
 {
   "name": "pull-a-still-from-footage",
-  "adaptation": "Grok Bot's marketplace template Stills & Clips Desk (image-gen-bot), skill 'Pull a still from footage', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Matt Palmer, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "image-gen-bot",
-      "share_id": "V8XugyLxzbQXLM9o5b3B-",
-      "creator": "Matt Palmer",
       "skill": "Pull a still from footage",
       "category": "Marketing",
       "appearances": [
         "image-gen-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/image-gen-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

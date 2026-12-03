@@ -27,19 +27,13 @@
       "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/deal-advance-gap/SKILL.md"
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "sell-bot",
-      "share_id": "znrhzY4AYMg4v3QTfU0IJ",
-      "creator": "Shub Gaur",
       "skill": "accounts",
       "category": "Sales",
       "appearances": [
         "sell-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/sell-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md",
         "references/stages-and-proposals.md"
@@ -51,19 +45,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "sell-bot",
-      "share_id": "znrhzY4AYMg4v3QTfU0IJ",
-      "creator": "Shub Gaur",
       "skill": "proposal-desk",
       "category": "Sales",
       "appearances": [
         "sell-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/sell-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "references/stages-and-proposals.md"
       ],

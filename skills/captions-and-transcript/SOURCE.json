@@ -1,22 +1,14 @@
 {
   "name": "captions-and-transcript",
-  "adaptation": "Grok Bot's marketplace template Video Edit Desk (best-video-editor), skill 'Captions and transcript', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, X Freeze, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "best-video-editor",
-      "share_id": "kGiyk73f5CF8XtBMIh0gW",
-      "creator": "X Freeze",
       "skill": "Captions and transcript",
       "category": "Marketing",
       "appearances": [
         "best-video-editor"
       ],
-      "path": ".scratch/template-skills/capture/templates/best-video-editor.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

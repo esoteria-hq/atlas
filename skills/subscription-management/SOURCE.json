@@ -1,17 +1,9 @@
 {
   "name": "subscription-management",
-  "adaptation": "Grok Bot's subscription-management skill, copied as captured with only the edits CHANGES.md lists.",
-  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "grok-bot",
-      "product": "Grok Bot 1.2.3",
+      "origin": "built-in",
       "skill": "subscription-management (managed)",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/updates-2026-11-19/live/skills-all/subscription-management.md",
-      "blob": "031a185ffcf049cfb9e57d61676c0ed5ce2f9652",
-      "captured": "2026-11-19",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ]

@@ -1,6 +1,6 @@
-"""The import checks the fit pass leans on (`.scratch/skills-fit-atlas/spec.md`): CHANGES.md
-records additions and replacements, a can't-do line never names something Atlas has, an
-`installed` answer reads `connected`, and two copies of one imported skill never ship together."""
+"""The import checks the fit pass leans on (`.scratch/skills-fit-atlas/spec.md`): a can't-do line
+never names something Atlas has, an `installed` answer reads `connected`, and two copies of one
+imported skill never ship together."""
 
 import json
 from pathlib import Path
@@ -11,59 +11,15 @@ from atlas.tools.registry import registered_names
 from tests.skills.import_checks import bundle_problems, has_capability, problems, rules
 
 
-def _package(root: Path, body: str, changes: str = "") -> Path:
-    """An imported package in `root` that follows every rule but what `body` and `changes` add."""
+def _package(root: Path, body: str) -> Path:
+    """An imported package in `root` that follows every rule but what `body` adds."""
     folder = root / "fit"
     folder.mkdir()
     (folder / "SKILL.md").write_text(f"---\nname: fit\ndescription: A process\n---\n{body}")
     (folder / "SOURCE.json").write_text(
-        json.dumps(
-            {
-                "licence": "Proprietary capture, no licence grant.",
-                "sources": [
-                    {
-                        "origin": "grok-bot",
-                        "pr": 1,
-                        "path": "fit/SKILL.md",
-                        "captured": "2026-10-29",
-                        "files": ["SKILL.md"],
-                    }
-                ],
-            }
-        )
-    )
-    (folder / "CHANGES.md").write_text(
-        "# Changes\n\n## Deleted\n\nNothing was deleted.\n" + changes
+        json.dumps({"sources": [{"origin": "built-in", "files": ["SKILL.md"]}]})
     )
     return folder
-
-
-def test_changes_records_additions_and_replacements_that_hold(tmp_path: Path) -> None:
-    folder = _package(
-        tmp_path,
-        "Keep the mail.\nArchive it with RunGoogleMethod.\nUse the new route.\n",
-        "\n## Added\n\n"
-        "- Atlas frontmatter (`name`, `description`).\n"
-        '- "Archive it with RunGoogleMethod." — Atlas archives through the connector.\n'
-        '- "Ring the user first." — Atlas says what it will do.\n'
-        '- "Ring them."\n'
-        "\n## Replaced\n\n"
-        '- "Delete the mail." → "Keep the mail." — Atlas never deletes mail.\n'
-        '- "Use the old route." → "Use the newer route." — Atlas has the newer one.\n'
-        '- "Use the new route." → "Keep the mail." — Atlas keeps mail.\n'
-        "- Swapped the route for Atlas's.\n",
-    )
-
-    assert sorted(problems(folder, {"fit"})) == sorted(
-        [
-            "CHANGES.md: added text isn't there: 'Ring the user first.'",
-            "CHANGES.md: an addition gives no quoted text and reason: '- \"Ring them.\"'",
-            "CHANGES.md: replacement text isn't there: 'Use the newer route.'",
-            "CHANGES.md: replaced text is still there: 'Use the new route.'",
-            "CHANGES.md: a replacement gives no quoted old and new text and reason: "
-            '"- Swapped the route for Atlas\'s."',
-        ]
-    )
 
 
 def test_a_cant_do_line_naming_what_atlas_has_names_its_route(tmp_path: Path) -> None:

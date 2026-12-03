@@ -1,22 +1,14 @@
 {
   "name": "market-capture-and-report",
-  "adaptation": "Grok Bot's marketplace template Market Researcher (market-researcher), skill 'capture-and-report', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Josh Kim, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "market-researcher",
-      "share_id": "xzkXiUbdYfPd7g30OhLGf",
-      "creator": "Josh Kim",
       "skill": "capture-and-report",
       "category": "Marketing",
       "appearances": [
         "market-researcher"
       ],
-      "path": ".scratch/template-skills/capture/templates/market-researcher.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

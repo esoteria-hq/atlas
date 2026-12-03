@@ -1,7 +1,5 @@
 {
   "name": "meeting-brief",
-  "adaptation": "Atlas's own skill, with marketplace template skills merged in as sections, rewritten in Grok Bot's skill style (harness v2 ticket 26); CHANGES.md lists what was kept, added and dropped.",
-  "licence": "Atlas's text is Atlas's own. The merged template text is a proprietary capture with no licence grant, copied by the developer's decision (.scratch/template-skills/spec.md).",
   "sources": [
     {
       "product": "Atlas",
@@ -10,19 +8,13 @@
       "blob": "1f3c136eea61e7bd66f23bc475b3d3da0244f3b0"
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "account-book",
-      "share_id": "O3iqVd_ZrdRtrDJpxcKss",
-      "creator": "Anoop Baliga",
       "skill": "Account brief before a call",
       "category": "Sales",
       "appearances": [
         "account-book"
       ],
-      "path": ".scratch/template-skills/capture/templates/account-book.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],
@@ -32,19 +24,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "account-book",
-      "share_id": "O3iqVd_ZrdRtrDJpxcKss",
-      "creator": "Anoop Baliga",
       "skill": "Week ahead call prep",
       "category": "Sales",
       "appearances": [
         "account-book"
       ],
-      "path": ".scratch/template-skills/capture/templates/account-book.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],
@@ -54,19 +40,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "sell-bot",
-      "share_id": "znrhzY4AYMg4v3QTfU0IJ",
-      "creator": "Shub Gaur",
       "skill": "prep-page",
       "category": "Sales",
       "appearances": [
         "sell-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/sell-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

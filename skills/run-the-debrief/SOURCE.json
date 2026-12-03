@@ -1,22 +1,14 @@
 {
   "name": "run-the-debrief",
-  "adaptation": "Grok Bot's marketplace template Recruiting Coordinator (mr-toms), skill 'Run the debrief', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Tommy Hansen, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "mr-toms",
-      "share_id": "KDahOjiDbbAvxqx9KaGcq",
-      "creator": "Tommy Hansen",
       "skill": "Run the debrief",
       "category": "Recruiting & People",
       "appearances": [
         "mr-toms"
       ],
-      "path": ".scratch/template-skills/capture/templates/mr-toms.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

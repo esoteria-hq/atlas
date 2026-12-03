@@ -376,7 +376,7 @@ def template_skills() -> frozenset[str]:
         if not record.is_file():
             continue
         sources: list[dict[str, object]] = json.loads(record.read_text()).get("sources", [])
-        if any(s.get("origin") == "grok-template" and not s.get("merged") for s in sources):
+        if any(s.get("origin") == "template" and not s.get("merged") for s in sources):
             found.add(folder.name)
     return frozenset(found)
 

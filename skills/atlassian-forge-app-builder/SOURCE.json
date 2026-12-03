@@ -1,21 +1,13 @@
 {
   "name": "atlassian-forge-app-builder",
-  "adaptation": "Grok Bot's Atlassian Forge plugin skill forge-app-builder (plugin 6391-forge-skills), copied with every captured file and only the edits CHANGES.md lists.",
-  "licence": "Apache-2.0, as the captured SKILL.md frontmatter declares for this skill (license: Apache-2.0). The text belongs to its owners (Atlassian (atlassian/forge-skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "licence": "Apache-2.0, Atlassian; THIRD_PARTY_NOTICES.md holds the licence text.",
   "sources": [
     {
-      "origin": "grok-plugin",
-      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "origin": "plugin",
       "plugin": "6391-forge-skills",
       "skill": "forge-app-builder",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
       "folder": "6391-forge-skills/skills/forge-app-builder/",
-      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
       "upstream": "https://github.com/atlassian/forge-skills/tree/4f04ae02879435f23808a4798da28f75d3ab74c3/skills/forge-app-builder",
-      "captured": "2026-10-27",
-      "licence": "Apache-2.0",
-      "licence_from": "the captured SKILL.md frontmatter (license: Apache-2.0)",
       "files": [
         ".gitignore",
         "README.md",
@@ -87,7 +79,8 @@
         "tests/test_deploy_forge_app.py": "e5940e4579250d86e8c1d3973859abebdd132292d99998991409185af020fb53",
         "tests/test_forge_env.py": "624cec2fdae2209e1eda2fff37693414fb24d5a024ec831c62549cf4e6006601",
         "tests/test_list_templates.py": "e1df29115af60db75e40589e1f85e60b73db45034a26618f465b3ebba1981204"
-      }
+      },
+      "licence": "Apache-2.0"
     }
   ]
 }

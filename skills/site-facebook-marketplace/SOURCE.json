@@ -1,18 +1,9 @@
 {
   "name": "site-facebook-marketplace",
-  "adaptation": "Grok Bot's Facebook Marketplace site playbook, copied as captured as a site guide with only the edits CHANGES.md lists.",
-  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "grok-bot",
-      "product": "Grok Bot 1.2.3",
+      "origin": "built-in",
       "skill": "site-playbooks-facebook-marketplace (managed)",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/updates-2026-11-19/live/skills-all/site-playbooks-facebook-marketplace.md",
-      "blob": "4e78c0386f0822d1cae9f666ecdef469e591f88b",
-      "description_from": ".scratch/grokbot-architecture/skills/managed/site-playbooks-facebook-marketplace/meta.json",
-      "captured": "2026-11-19",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ]

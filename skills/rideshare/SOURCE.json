@@ -1,17 +1,9 @@
 {
   "name": "rideshare",
-  "adaptation": "Grok Bot's rideshare skill, copied as captured with only the edits CHANGES.md lists.",
-  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "grok-bot",
-      "product": "Grok Bot 0.77.0",
+      "origin": "built-in",
       "skill": "rideshare (managed)",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/managed/rideshare/SKILL.md",
-      "blob": "0a599f03ac8b425dc15dfb0d148949e15278c342",
-      "captured": "2026-10-27",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ]

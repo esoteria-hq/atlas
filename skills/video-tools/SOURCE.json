@@ -1,22 +1,14 @@
 {
   "name": "video-tools",
-  "adaptation": "Grok Bot's marketplace template Video Editor (video-editor), skill 'video-tools', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Ethan Ng, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "video-editor",
-      "share_id": "14O3EsptD43aAhoAzvfq3",
-      "creator": "Ethan Ng",
       "skill": "video-tools",
       "category": "Marketing",
       "appearances": [
         "video-editor"
       ],
-      "path": ".scratch/template-skills/capture/templates/video-editor.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

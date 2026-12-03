@@ -1,21 +1,13 @@
 {
   "name": "airtable-marketing-ops",
-  "adaptation": "Grok Bot's Airtable plugin skill marketing-ops (plugin 22025095-airtable), copied with every captured file and only the edits CHANGES.md lists.",
-  "licence": "MIT, as the capture records for this plugin (22025095-airtable/licenses/0-LICENSE.md in plugin-skills-part1.zip and the captured SKILL.md frontmatter (license: MIT)). The text belongs to its owners (Airtable (Airtable/skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "licence": "MIT, Copyright (c) 2026 Airtable; THIRD_PARTY_NOTICES.md holds the licence text.",
   "sources": [
     {
-      "origin": "grok-plugin",
-      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "origin": "plugin",
       "plugin": "22025095-airtable",
       "skill": "marketing-ops",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
       "folder": "22025095-airtable/skills/marketing-ops/",
-      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
       "upstream": "https://github.com/Airtable/skills/tree/295ab93b7d765912ee1a0dc7f1abb0ecaf73f138/plugins/airtable/skills/marketing-ops",
-      "captured": "2026-10-27",
-      "licence": "MIT",
-      "licence_from": "22025095-airtable/licenses/0-LICENSE.md in plugin-skills-part1.zip and the captured SKILL.md frontmatter (license: MIT)",
       "files": [
         "SKILL.md",
         "references/build-shapes.md",
@@ -29,7 +21,8 @@
         "references/migrations.md": "7818fbd2291996223305912bfa3d700c9b0f599d4fb82b33533d6fbf2c9a3513",
         "references/schema-shapes.md": "d0c8ef65f669154c602f951eab82dab1ad6844ad51c90af5ca2aa3eb311a7fd1",
         "references/sub-workflows.md": "08e10ea5aa8ed779dda2ff2f700505a2ed265e1ad17d46bd6d0f973daa3666a9"
-      }
+      },
+      "licence": "MIT"
     }
   ]
 }

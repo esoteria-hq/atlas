@@ -135,20 +135,21 @@ SELLING_AND_FINANCE = {
 # seller-context's description said what it is for (2026-11-03 verification, issue 64), and
 # warm-outreach's when an Open item came to be closed, never resolved
 # (docs/adr/2026-11-03-open-items-are-written-only-as-blocks.md), and nine when their
-# descriptions came to say when to load them (evals/skill_picking). A running campaign notices
-# a changed version through `campaign_skills.unchanged`.
+# descriptions came to say when to load them (evals/skill_picking), and ten when their
+# SOURCE.json and CHANGES.md kept only neutral facts before the repository went public. A running
+# campaign notices a changed version through `campaign_skills.unchanged`.
 PINNED_VERSIONS = {
-    "account-research": "9bbb112c0a046030eeded1c9140aa34d74863c8946c3c7dbd54b6ba9ea329781",
-    "campaign": "036a55ff5672151de5e2a38baf510230a665f6b906928961f1df285cf0ec3160",
-    "campaign-review": "02bc317e03b678bcbbef65f7fa4f3dac0e94f9ad477edc1fbb64310a6e388c67",
-    "cold-outreach": "935046ff14de010bed702aafcb92bffa827ba7fd737d2b1b0e1d3fbc12c4b223",
-    "crm-work": "e20d11d15ce52e3e71ba80a094a7c0d884d4cdc574eb57cb2de4c7ac420570ff",
-    "lead-qualification": "867a1189577512b4e7c4516ba7cb68b1a321cae698abde585f37d7e147f02f76",
+    "account-research": "c57435e8c2aee197569e6d64d9c2b1d44a6407f2cda41aea81a0817fb8529f4f",
+    "campaign": "2d5e997230df7cc9c3d8bb03a232cba44744418c4aebcc33c0bd4c331ae31783",
+    "campaign-review": "006a3c4e25adf5f333981aa726cf38a8702b05513caaf0de246679a5aaac14ef",
+    "cold-outreach": "0388ee767a1689d8c3ac82ed70130c23a208ae3f85ca94728e42a49b3e71b127",
+    "crm-work": "5b67a14efd1ffde167a0fc45c10783dd690c6c13151064baaab4c2f2eb4e542d",
+    "lead-qualification": "83308f99a8a726963e3a77b5166d12a3b438509923814427634a21bdc96ffa60",
     "proactive-sales": "abacf110b806f3d4785defcdfe45d8652512f41e456ab96b11a135f525a709f7",
-    "prospecting": "5947b9b9467e28bddf88c273b7e931a252277452c07fcbad54d38de72c54f7cf",
-    "reply-handling": "6e109e175c351cf03de61aa8f7053e934bffe64e0d53e6201d6da5f51e1ecf59",
-    "seller-context": "3f0257ea72fe0d23a19d5e172b501d47c336df2f5cbbfc85812580868362eee7",
-    "warm-outreach": "32944b40f74f5087be0f11d1c92ddf7a5defb86b6dc0e6d65fc98d49e48c0614",
+    "prospecting": "b0fcb61ee9c27fb5cb8cad53e0b6d0389a9c5894976175556bff6c5580f0e861",
+    "reply-handling": "3af2a3de57cf892934ead5d0280f628e268256317aae9195533a79b869d081e0",
+    "seller-context": "fcbb3486272a29b82234d6b1246ff91bdb8f22f76da09eb62bf075c19bae9b49",
+    "warm-outreach": "27a3e2d7f76102ef81e317aeb63c89515d28c33e07469dfa654b7d8ddbcc5999",
 }
 
 
@@ -208,7 +209,7 @@ def _plugins() -> dict[str, str]:
         s.name: entry["plugin"]
         for s in _imported()
         for entry in json.loads((s.directory / "SOURCE.json").read_text())["sources"]
-        if entry.get("origin") == "grok-plugin"
+        if entry.get("origin") == "plugin"
     }
 
 
@@ -248,7 +249,7 @@ def test_every_skill_of_a_built_connectors_plugin_is_imported_as_captured() -> N
         )
         for s in _imported()
         for entry in json.loads((s.directory / "SOURCE.json").read_text())["sources"]
-        if entry.get("origin") == "grok-plugin"
+        if entry.get("origin") == "plugin"
     }
     table = connector_skills()
 
@@ -335,29 +336,16 @@ def test_a_package_breaking_the_rules_is_caught(tmp_path: Path) -> None:
             {
                 "sources": [
                     {
-                        "origin": "grok-bot",
-                        "path": "managed/sloppy/SKILL.md",
+                        "origin": "built-in",
                         "files": ["SKILL.md", "references/gone.md"],
                     }
                 ]
             }
         )
     )
-    (folder / "CHANGES.md").write_text(
-        "# Changes\n\n## Deleted\n\n- Never paste a link. False here.\n"
-        '- "Never paste a link." — Atlas pastes none.\n'
-    )
-
     assert sorted(problems(folder, {"pdf", "sloppy"})) == sorted(
         [
             "SOURCE.json lists references/gone.md, which the package lacks",
-            "SOURCE.json: managed/sloppy/SKILL.md has no pr",
-            "SOURCE.json: managed/sloppy/SKILL.md has no product version or capture date",
-            "SOURCE.json: managed/sloppy/SKILL.md doesn't say it is a proprietary capture with no "
-            "licence grant",
-            "CHANGES.md: a deletion gives no quoted text and reason: '- Never paste a link. False "
-            "here.'",
-            "CHANGES.md: deleted text is still there: 'Never paste a link.'",
             "SKILL.md: can't-do line names unknown capability 'teleporting'",
             "SKILL.md: names 'todo.write'; Atlas's name is TodoWrite",
             "SKILL.md: names 'GetMcpTools'; Atlas's name is GetDynamicTools, CallDynamicTool, the "
@@ -400,7 +388,7 @@ def test_a_kit_name_joined_to_the_next_word_is_caught_and_a_missing_kit_stays_on
                 "licence": "Proprietary capture, no licence grant.",
                 "sources": [
                     {
-                        "origin": "grok-bot",
+                        "origin": "built-in",
                         "pr": 1,
                         "path": "kit/SKILL.md",
                         "captured": "2026-10-27",
@@ -410,7 +398,6 @@ def test_a_kit_name_joined_to_the_next_word_is_caught_and_a_missing_kit_stays_on
             }
         )
     )
-    (folder / "CHANGES.md").write_text("# Changes\n\n## Deleted\n\nNothing was deleted.\n")
 
     assert sorted(problems(folder, set())) == [
         "SKILL.md: names 'Acme'; Atlas's name is " + CANVAS_TOOLS,
@@ -449,7 +436,7 @@ def test_a_file_link_resolves_beside_its_file_past_an_anchor_or_in_a_skill_it_na
                 "licence": "Proprietary capture, no licence grant.",
                 "sources": [
                     {
-                        "origin": "grok-bot",
+                        "origin": "built-in",
                         "pr": 1,
                         "path": "guide/",
                         "captured": "2026-10-27",
@@ -459,7 +446,6 @@ def test_a_file_link_resolves_beside_its_file_past_an_anchor_or_in_a_skill_it_na
             }
         )
     )
-    (folder / "CHANGES.md").write_text("# Changes\n\n## Deleted\n\nNothing was deleted.\n")
 
     assert problems(folder, {"guide", "other"}) == [
         "SKILL.md: file references/gone.md doesn't resolve and isn't marked (missing)"
@@ -483,7 +469,7 @@ def _plugin_package(
                 "licence": "Proprietary capture, no licence grant.",
                 "sources": [
                     {
-                        "origin": "grok-plugin",
+                        "origin": "plugin",
                         "plugin": "404-notion-workspace",
                         "skill": skill,
                         "pr": 166,
@@ -496,7 +482,6 @@ def _plugin_package(
             }
         )
     )
-    (folder / "CHANGES.md").write_text("# Changes\n\n## Deleted\n\nNothing was deleted.\n")
     return folder
 
 
@@ -546,7 +531,7 @@ def test_a_plugin_package_is_named_for_its_connector(tmp_path: Path) -> None:
 
     assert sorted(problems(misnamed, {"notion-search"})) == [
         "SOURCE.json gives no sha256 for SKILL.md",
-        "SOURCE.json: 404-notion-workspace/skills/find/ names no plugin",
+        "SOURCE.json: find names no plugin",
         "notion-search is the notion plugin skill find, so its name is notion-find",
     ]
 
@@ -574,7 +559,7 @@ def test_the_selling_and_finance_skills_replace_atlas_own() -> None:
     assert {"reconciliation", "invoice-collections", "paid-marketing", "social-content"}.isdisjoint(
         bundled
     )
-    assert source["sources"][0]["skill"].startswith("customer-outreach ")
+    assert source["sources"][0]["skill"] == "customer-outreach"
     assert "# Customer Outreach" in lifecycle
     assert "List membership alone is not consent." in lifecycle
     # The pinned cold-outreach still points at lifecycle-email by name, and that name resolves.
@@ -607,10 +592,10 @@ def test_the_second_batch_of_plugin_skills_comes_with_their_connectors() -> None
     assert found == {
         plugin: ({connector}, count) for plugin, (connector, count) in SECOND_BATCH.items()
     }
-    # Ramp's capture holds its MIT licence, which its packages name and the notices carry.
+    # Ramp's plugin is MIT, which its packages name and the notices carry.
     ramp = json.loads((paths.bundled_skills_dir() / "ramp-book-flight" / "SOURCE.json").read_text())
     assert ramp["sources"][0]["licence"] == "MIT"
-    assert ramp["sources"][0]["licence_from"].startswith("32766883-ramp/licenses/0-LICENSE")
+    assert ramp["licence"].startswith("MIT, Copyright (c) 2026 Ramp Business Corporation")
 
 
 def _template_manifest() -> list[dict[str, Any]]:
@@ -623,7 +608,7 @@ def _template_entries() -> list[tuple[str, dict[str, Any]]]:
         (s.name, entry)
         for s in _imported()
         for entry in json.loads((s.directory / "SOURCE.json").read_text())["sources"]
-        if entry.get("origin") == "grok-template"
+        if entry.get("origin") == "template"
     ]
 
 
@@ -685,11 +670,7 @@ def test_template_skills_replace_nine_atlas_skills() -> None:
         "Score and qualify leads",
     )
     assert "A is worth a same-day reply" in (qualification / "SKILL.md").read_text()
-    assert sorted(path.name for path in qualification.iterdir()) == [
-        "CHANGES.md",
-        "SKILL.md",
-        "SOURCE.json",
-    ]
+    assert sorted(path.name for path in qualification.iterdir()) == ["SKILL.md", "SOURCE.json"]
     # No bundled skill sends the model to a removed one ("the <name> skill", "the `<name>` skill").
     named = [
         (skill.name, old)
@@ -731,17 +712,17 @@ def test_a_template_script_changed_from_its_code_block_is_caught(tmp_path: Path)
     )
 
 
-def test_a_template_package_without_its_creator_or_category_is_caught(tmp_path: Path) -> None:
+def test_a_template_package_without_its_template_or_category_is_caught(tmp_path: Path) -> None:
     folder = tmp_path / "call-scorecard"
     shutil.copytree(paths.bundled_skills_dir() / "call-scorecard", folder)
     record = json.loads((folder / "SOURCE.json").read_text())
-    del record["sources"][0]["creator"]
+    del record["sources"][0]["template"]
     record["sources"][0]["category"] = "Gaming"
     (folder / "SOURCE.json").write_text(json.dumps(record))
 
     found = problems(folder, {"call-scorecard"})
 
-    assert any("has no creator" in p for p in found)
+    assert any("has no template" in p for p in found)
     assert any("names no Template skill category" in p for p in found)
 
 

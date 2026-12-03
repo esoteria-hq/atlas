@@ -2425,13 +2425,13 @@
   },
   {
    "template": "alfred",
-   "skill": "Grok Bot Organization Discovery & Architecture",
+   "skill": "Organization Discovery & Architecture",
    "outcome": "leave",
    "note": "Bot fleet management; meaningless for a single Atlas agent."
   },
   {
    "template": "alfred",
-   "skill": "Grok Bot System Design",
+   "skill": "System Design",
    "outcome": "leave",
    "note": "Bot-fleet design only."
   },
@@ -2527,7 +2527,7 @@
   },
   {
    "template": "dr-eggbot-v2",
-   "skill": "Design a Grok Bot",
+   "skill": "Design a bot",
    "outcome": "leave",
    "note": "About designing the bot itself."
   },
@@ -2901,7 +2901,7 @@
   },
   {
    "template": "projects-manager",
-   "skill": "Grok Bot project ops",
+   "skill": "project ops",
    "outcome": "leave",
    "note": "Manages the bot itself."
   },

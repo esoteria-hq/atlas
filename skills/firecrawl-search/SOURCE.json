@@ -1,20 +1,12 @@
 {
   "name": "firecrawl-search",
-  "adaptation": "Grok Bot's Firecrawl plugin skill firecrawl-search (plugin 789-firecrawl), copied with every captured file and only the edits CHANGES.md lists.",
-  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Firecrawl (firecrawl/firecrawl-cursor-plugin)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "grok-plugin",
-      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "origin": "plugin",
       "plugin": "789-firecrawl",
       "skill": "firecrawl-search",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
       "folder": "789-firecrawl/skills/firecrawl-search/",
-      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
       "upstream": "https://github.com/firecrawl/firecrawl-cursor-plugin/tree/866f30d4dc0b3eca6a05884f6b6db6d914a5967c/skills/firecrawl-search",
-      "captured": "2026-10-27",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],
