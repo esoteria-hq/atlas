@@ -71,7 +71,7 @@ def starts_at(routine: Routine) -> float | None:
     if routine.schedule:
         gap = min(
             next_run(routine.schedule, routine.timezone, slot) - slot,
-            slot - _previous_run(routine.schedule, routine.timezone, slot),
+            slot - previous_run(routine.schedule, routine.timezone, slot),
         )
         early, late = min(early, gap / 4), min(late, gap / 4)
         if next_run(routine.schedule, routine.timezone, slot - 1) != slot:
@@ -81,7 +81,7 @@ def starts_at(routine: Routine) -> float | None:
     return slot - early + (seed % (span + 1) if span else 0)
 
 
-def _previous_run(schedule: str, timezone: str, before: float) -> float:
+def previous_run(schedule: str, timezone: str, before: float) -> float:
     """The schedule's latest local occurrence strictly before the instant; a DST change may make
     it an hour out, which only narrows a flexible window."""
     zone = ZoneInfo(timezone)

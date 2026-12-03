@@ -19,8 +19,9 @@ from atlas.harness.agent import Agent
 from atlas.harness.rep_time import api_content, connected_now, on_rep_clock
 from atlas.integrations.cloud_computer_config import cloud_computer_configured
 from atlas.proactive import routine_block
-from atlas.proactive.schedules import next_run, starts_at
+from atlas.proactive.schedules import next_run, previous_run, starts_at
 from atlas.store import (
+    computer_sleeps,
     missed_runs,
     open_item_checks,
     round_started,
@@ -350,13 +351,16 @@ def tick(agent: Agent, database: sqlite3.Connection, now: float) -> None:
     due_first = sorted(routines.list_routines(database), key=lambda r: r.next_at or math.inf)
     for saved in due_first:
         routine = _keeping_the_reps_clock(database, saved, zone.key, now) if zone else saved
-        start = starts_at(routine)
-        if not routine.enabled or routine.next_at is None or start is None or start > now:
-            continue
-        if _is_check(database, routine.id):
+        if routine.next_at is None or not is_due(database, routine, now):
             continue
         with transaction(database):
-            slot = routine.next_at
+            # A sleep catches up once: the latest run still allowed to start, the earlier ones
+            # passed unrun. Without a sleep the next run is taken as it is.
+            asleep = computer_sleeps.counted(database, routine.id, routine.next_at)
+            if asleep and routine.schedule:
+                routine = _latest_started(routine, now)
+            slot, start = routine.next_at, starts_at(routine)
+            assert slot is not None and start is not None
             occurrence = f"scheduled:{slot}"
             # Lateness counts from the run's time, or from its flexible start when that is later.
             if routine.schedule and now - max(slot, start) > routine.max_delay_seconds:
@@ -367,11 +371,19 @@ def tick(agent: Agent, database: sqlite3.Connection, now: float) -> None:
                     occurrence,
                     "The occurrence is outside its catch-up window.",
                 )
-                missed_runs.tell(database, routine, slot, missed_runs.LATE, now)
+                why = (
+                    missed_runs.ASLEEP
+                    if computer_sleeps.asleep_at(database, slot)
+                    else missed_runs.LATE
+                )
+                missed_runs.tell(database, routine, slot, why, now)
                 result = Admission("off")
             else:
                 result = enqueue(agent, database, routine, slot, occurrence=occurrence)
-                if result.status == "running":
+                if result.status == "off" and asleep and routine_stuck.find(database, routine.id):
+                    # Said, so the sleep's catch-up ends rather than waiting on a run never coming.
+                    routines.skip(database, routine.id, slot, occurrence, STUCK)
+                elif result.status == "running":
                     # A one-off is exact, so it stays due and runs once the
                     # earlier run ends, never skipped into a disabled routine.
                     if routine.schedule is None:
@@ -395,6 +407,53 @@ def tick(agent: Agent, database: sqlite3.Connection, now: float) -> None:
                 else None
             )
             routines.advance(database, routine.id, next_at)
+
+
+# Why a run a sleep counted didn't start: its routine is stuck (`routine_stuck`).
+STUCK = "The routine is stuck."
+
+
+def _latest_started(routine: routines.Routine, now: float) -> routines.Routine:
+    """The recurring routine at the latest of its runs whose start has come by `now`. Two runs
+    before `now` has its start come whatever its timing, as a flexible window is never more than a
+    quarter of the gap to the next run, so the walk from there is short however long the sleep."""
+    schedule, zone, slot = routine.schedule, routine.timezone, routine.next_at
+    assert schedule and slot is not None
+    latest = replace(
+        routine, next_at=max(slot, previous_run(schedule, zone, previous_run(schedule, zone, now)))
+    )
+    while True:
+        assert latest.next_at is not None
+        later = replace(latest, next_at=next_run(schedule, zone, latest.next_at))
+        start = starts_at(later)
+        if start is None or start > now:
+            return latest
+        latest = later
+
+
+def is_due(database: sqlite3.Connection, routine: routines.Routine, now: float) -> bool:
+    """Whether `tick` takes up the routine's next run at `now`: it is on, its run's start has
+    come, and it is no Open item's check."""
+    start = starts_at(routine)
+    if not routine.enabled or routine.next_at is None or start is None or start > now:
+        return False
+    return not _is_check(database, routine.id)
+
+
+def runs_due(routine: routines.Routine, now: float) -> int:
+    """How many of the routine's runs fell due from its next run up to `now`. The scheduler starts
+    at most one of them (`tick`); the rest pass."""
+    if routine.next_at is None or routine.next_at > now:
+        return 0
+    if routine.schedule is None:
+        return 1
+    count, slot = 1, routine.next_at
+    while count < computer_sleeps.MAX_COUNTED_SLOTS:
+        slot = next_run(routine.schedule, routine.timezone, slot)
+        if slot > now:
+            break
+        count += 1
+    return count
 
 
 def _keeping_the_reps_clock(

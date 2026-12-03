@@ -49,7 +49,7 @@ import { answeredAll, tell } from "./answer";
 import { alertsEdge } from "../preload/edges/alerts";
 import { keysEdge } from "../preload/edges/keys";
 import { answerAccount } from "./account";
-import { answerConnection, readConnection } from "./connection";
+import { answerConnection, CLIENT_FILE, readConnection } from "./connection";
 import { startDeviceLine } from "./device";
 import { type Glances, type MoveEvent, answerGlanceHolds, startGlances } from "./glances";
 import type { AccountsLine } from "./glances/app-accounts";
@@ -77,8 +77,10 @@ import { answerCanvases } from "./canvas-pdf";
 import { answerPages, SEALED_SCHEME, SealedPages } from "./sealed-pages";
 import { answerSignIn, answerSignOut, SignInState } from "./sign-in";
 import { answerSelfHosting } from "./self-hosting";
+import { keepAwakeWhilePluggedIn } from "./keep-awake";
 import { createTray, type TrayPorts, type TrayState, voiceItems } from "./tray";
 import {
+  DESKTOP_STATE_FILE,
   pressesTaught,
   readDesktopState,
   readKeyChoices,
@@ -288,6 +290,13 @@ function startAtlas(): void {
         openExternal: (url) => void shell.openExternal(url),
       }).then((outcome) => script?.came(outcome));
     };
+    // Keep Mac awake while plugged in: the tray's checkbox, a Self-hosted Atlas on this Mac only.
+    const keepAwake = keepAwakeWhilePluggedIn({
+      clientFile: CLIENT_FILE,
+      stateFile: DESKTOP_STATE_FILE,
+      platform: process.platform,
+      log: (line) => console.info(line),
+    });
     const trayPorts: TrayPorts = {
       state: () => ({ ...keys.state(), meeting: keys.meetings.state, update: updates.state() }),
       onChange: (listener) => {
@@ -313,6 +322,7 @@ function startAtlas(): void {
       notice: keys.notice,
       needs: needs.menu,
       debugReport,
+      keepAwake,
     };
     const tray = createTray(trayPorts);
     const menuPorts: AppMenuPorts = {
@@ -354,6 +364,7 @@ function startAtlas(): void {
       },
     );
     app.on("will-quit", () => {
+      keepAwake.stop();
       selfHosting.stopAll();
       stopCrashReports();
       // The last second's presses, which the counter's timer would write after the app is gone.

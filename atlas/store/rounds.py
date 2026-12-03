@@ -103,12 +103,20 @@ def skipped(
     )
 
 
-def missed(database: sqlite3.Connection, occurrence: str, slot_at: float, *, now: float) -> None:
-    """The slot passed while Atlas wasn't running; one already recorded stays as it is."""
+# Why a slot was missed.
+NOT_RUNNING = "Atlas wasn't running"
+ASLEEP = "the computer Atlas runs on was asleep"
+
+
+def missed(
+    database: sqlite3.Connection, occurrence: str, slot_at: float, reason: str, *, now: float
+) -> None:
+    """The slot passed with Atlas not running or its computer asleep; one already recorded stays
+    as it is."""
     database.execute(
         "INSERT OR IGNORE INTO round_slots(occurrence,slot_at,state,reason,recorded_at)"
-        " VALUES(?,?,'missed','Atlas wasn''t running',?)",
-        (occurrence, slot_at, now),
+        " VALUES(?,?,'missed',?,?)",
+        (occurrence, slot_at, reason, now),
     )
 
 

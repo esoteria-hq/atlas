@@ -65,6 +65,7 @@ from atlas.api.skill_review import SkillReview
 from atlas.api.task_recovery import TaskRecovery, WaitingCards
 from atlas.api.teaching_processor import TeachingProcessor
 from atlas.api.tidy_up import TidyUp
+from atlas.api.wake_catch_up import SleepGauge, WakeCatchUp
 from atlas.api.write_up_parts import WriteUpReader
 from atlas.approvals import secure_form_fills
 from atlas.connections import campaign_opt_outs
@@ -158,6 +159,8 @@ class Engine:
     blitz: Blitz | None
     hosted: HostedMcp
     sign_ins: SignIns
+    # The kernel's count of time asleep (`wake_catch_up`); tests hand in their own.
+    sleep_gauge: SleepGauge | None = None
 
 
 # The service every piece of the engine's own work needs: its one-off tasks, which need in turn
@@ -190,7 +193,7 @@ def concerns(
         *_outbound_watchdog(engine, systemd),
         *_as_it_starts(engine),
         *_loops(engine),
-        *_recovery_upkeep(engine, recovery),
+        *_recovery_upkeep(engine, recovery, frozenset(work)),
         *_own_ticks(engine, frozenset(work)),
         _each_pass("command_wakes", lambda now: tasks.wake_commands(database, now=now)),
         *_waiting_cards(engine),
@@ -439,13 +442,16 @@ def _outbound_watchdog(engine: Engine, systemd: Systemd | None) -> list[Concern]
     ]
 
 
-def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
+def _recovery_upkeep(
+    engine: Engine, recovery: TaskRecovery, work: frozenset[OwnWork]
+) -> list[Concern]:
     """Each pass's upkeep before any work starts: leases, wakes, Atlas's own try of a yes that
     failed (`failed_yeses`), fixes carried on (login cards
     whose site is signed in leave Approvals), Secure Form values held for work that ended
     forgotten, work held for a reconnect carried on or stopped (`lost_access.resume`),
-    deliveries, routines' findings told in their chats, the routines due started and an invited
-    guest's asks made."""
+    deliveries, routines' findings told in their chats, the computer's sleep caught up on
+    (`wake_catch_up`, before the scheduler counts what fell due), the routines due started and an
+    invited guest's asks made."""
     agent, sessions, desk = engine.agent, engine.sessions, engine.desk
     database = engine.using.database
     return [
@@ -483,6 +489,16 @@ def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
         _each_pass(
             "retired_routine_sources",
             lambda now: retired_routine_sources.reconcile(agent, database, now),
+        ),
+        *(
+            [
+                _each_pass(
+                    "wake_catch_up",
+                    WakeCatchUp(database, engine.sleep_gauge, rounds="rounds" in work).tick,
+                )
+            ]
+            if engine.sleep_gauge is not None
+            else []
         ),
         _each_pass("scheduler", lambda now: scheduler.tick(agent, database, now)),
         _each_pass(

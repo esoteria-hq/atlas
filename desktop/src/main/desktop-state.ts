@@ -2,8 +2,9 @@
 // permissions were last seen allowed (to notice one macOS takes away), the folders the user was
 // asked for (`folders_asked`), and the keys the user chose
 // here (`src/shared/keys.ts`; keys depend on this computer's keyboard), where the main window
-// was (`window-bounds.ts`), and whether Atlas already set itself to open at login once
-// (`open-at-login.ts`). Kept in
+// was (`window-bounds.ts`), whether Atlas already set itself to open at login once
+// (`open-at-login.ts`), and whether the user chose Keep Mac awake while plugged in
+// (`keep-awake.ts`). Kept in
 // ~/.atlas/desktop-state.json; a missing or unreadable file is a computer that hasn't onboarded,
 // and a key it can't read is the default key. Each write keeps what it doesn't own and swaps a
 // whole new file in.
@@ -26,6 +27,8 @@ export interface DesktopState {
 }
 
 const PATH = join(atlasHome(), "desktop-state.json");
+/** desktop-state.json's place, for a module that reads or saves it through this one's functions. */
+export const DESKTOP_STATE_FILE = PATH;
 const KEYS = new Set<string>(GRANT_KEYS);
 
 function readRaw(path: string): Record<string, unknown> {
@@ -141,6 +144,14 @@ export function answersTaught(path = PATH): { taught(): number; count(): void } 
       writeAnswersTaught(taught, path);
     },
   };
+}
+
+/** Whether the user chose Keep Mac awake while plugged in (`keep-awake.ts`): off unless they did. */
+export const readKeepAwake = (path = PATH): boolean =>
+  readRaw(path)["keep_awake_plugged_in"] === true;
+
+export function writeKeepAwake(on: boolean, path = PATH): void {
+  writeRaw(path, { keep_awake_plugged_in: on });
 }
 
 /** Whether Atlas already switched open at login on here, the once it does it by itself. */

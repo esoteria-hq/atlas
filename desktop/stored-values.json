@@ -147,7 +147,7 @@
       "key": "desktop-state.json",
       "in": "file",
       "owner": "src/main/desktop-state.ts",
-      "what": "~/.atlas: onboarded, permissions last seen, the folders asked for, the user's keys, the window's bounds, audio preferences, open at login set once, presses the capsule taught, Sounds."
+      "what": "~/.atlas: onboarded, permissions last seen, the folders asked for, the user's keys, the window's bounds, audio preferences, open at login set once, presses the capsule taught, Sounds, Keep Mac awake while plugged in."
     },
     {
       "key": "client.json",

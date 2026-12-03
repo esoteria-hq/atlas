@@ -1,5 +1,5 @@
-// The native menu bar and system tray: Atlas's status, voice, meetings, pages, updates, Save a debug
-// report… off a Mac, and Quit.
+// The native menu bar and system tray: Atlas's status, voice, meetings, pages, Keep Mac awake while
+// plugged in, updates, Save a debug report… off a Mac, and Quit.
 import { systemAccelerator, keyNameFor, defaultKeys } from "../shared/keys";
 import { app, Menu, type MenuItemConstructorOptions, nativeImage, Tray } from "electron";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import type { MainWindowPage, UpdateState } from "../preload/bridge";
 import type { ConnectionState } from "../shared/engine-client";
 import { REACH_WORDS, type Reach } from "../shared/reach";
 import { readyToInstall } from "../shared/update-phase";
+import type { KeepAwake } from "./keep-awake";
 import { quietWhileOpen } from "./menu-quiet";
 import { type KeyChoices } from "../shared/keys";
 
@@ -42,6 +43,8 @@ export interface TrayPorts {
   /** Save a debug report… (main/debug-report.ts), offered here off a Mac, which has no Help menu
    * to offer it (app-menu.ts). */
   debugReport?(): void;
+  /** Keep Mac awake while plugged in (main/keep-awake.ts), a checkbox while it is offered. */
+  keepAwake?: Pick<KeepAwake, "offered" | "chosen" | "choose">;
 }
 
 /** Read live state on every opening. Voice actions run after the native menu gives focus back. */
@@ -82,6 +85,7 @@ function trayMenu(ports: TrayPorts): Menu {
     { type: "separator" },
     { label: "Connectors", click: () => ports.open("connectors") },
     { label: "Settings", click: () => ports.open("settings") },
+    ...keepAwakeItems(ports),
     ...(process.platform !== "darwin" && ports.debugReport
       ? [{ label: "Save a debug report…", click: () => ports.debugReport?.() }]
       : []),
@@ -105,6 +109,21 @@ function trayMenu(ports: TrayPorts): Menu {
       : []),
     { label: "Quit Atlas", click: () => app.quit() },
   ]);
+}
+
+/** Keep Mac awake while plugged in as a checkbox, shown as kept when the menu opened. */
+function keepAwakeItems(ports: TrayPorts): MenuItemConstructorOptions[] {
+  const keepAwake = ports.keepAwake;
+  if (!keepAwake?.offered()) return [];
+  const checked = keepAwake.chosen();
+  return [
+    {
+      type: "checkbox",
+      label: "Keep Mac awake while plugged in",
+      checked,
+      click: () => keepAwake.choose(!checked),
+    },
+  ];
 }
 
 /** Dictate, Compose and Record a meeting as the tray shows them, enabled as it enables them: the

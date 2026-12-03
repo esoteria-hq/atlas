@@ -1,9 +1,11 @@
 """Start Atlas's rounds through the rep's own day (`proactivity.rounds`), on the rep's saved time
 zone, none before one is saved: one round a slot (its occurrence the slot's moment), only the
-current slot after downtime, none while the last round is still at work or proactivity is off,
+current slot after downtime or a sleep, none while the last round is still at work or proactivity
+is off,
 the day's first round only once that day's morning brief went, ended without one or had its
 window pass, and the day's last told it closes the day. A slot that doesn't run says why
-(`rounds.skipped`), and slots that passed while Atlas wasn't running are recorded as missed.
+(`rounds.skipped`), and slots that passed while Atlas wasn't running, or the computer it runs on
+slept, are recorded as missed.
 Once a slot's round is done, its later passes read nothing more (`Rounds`). An Open item's Next
 check needs no round: it starts its own Wake-up when it comes due (`proactive.next_check_wakes`).
 The hours the user lets Atlas write first (`config.writing_first`) stop neither: a round brings
@@ -22,7 +24,7 @@ from atlas.config_proactivity import RoundSettings
 from atlas.devices.devices import Devices
 from atlas.harness.agent import Agent
 from atlas.proactive import round_messages
-from atlas.store import briefs, coordinator_reports, rounds, routines, tasks
+from atlas.store import briefs, computer_sleeps, coordinator_reports, rounds, routines, tasks
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
 
@@ -38,12 +40,12 @@ class Rounds:
     def __init__(self, agent: Agent, database: sqlite3.Connection, devices: Devices | None):
         self._agent, self._database, self._devices = agent, database, devices
         self._settled: str | None = None
-        self._started = False
+        self._seen: str | None = None
 
     def tick(self, now: float) -> None:
         """Start the slot's round when it is due; a full queue leaves it for a later pass. A slot
-        passed by says why; the first pass after a start marks the day's slots that passed while
-        Atlas wasn't running as missed."""
+        passed by says why; the first pass in a slot, after a start or a sleep, marks the day's
+        slots that passed with no pass at all as missed."""
         settings = config.proactivity_settings()
         zone = config.rep_timezone()
         if zone is None:
@@ -55,8 +57,8 @@ class Rounds:
         if slot is None:
             return
         moment = slot.astimezone(UTC).isoformat()
-        if not self._started:
-            self._started = True
+        if moment != self._seen:
+            self._seen = moment
             _missed(self._database, settings.rounds, slot, now)
         if not settings.enabled:
             _skipped(self._database, slot, "proactivity is off", now)
@@ -87,6 +89,7 @@ def _round(
         return False
     if coordinator_reports.working(database):
         # The Coordinator is deciding on reports; its round starts once it is done, this slot.
+        _skipped(database, slot, "the Coordinator is deciding on reports", now)
         return False
     if not round_messages.has_anything(database):
         _skipped(database, slot, "nothing for the round to go over", now)
@@ -136,7 +139,8 @@ def _missed(
     database: sqlite3.Connection, settings: RoundSettings, current: datetime, now: float
 ) -> None:
     """Today's slots between the last one known (ran, skipped or missed) and `current`: they
-    passed while Atlas wasn't running. With none known today (a new profile), nothing is."""
+    passed while Atlas wasn't running or the computer slept. With none known today (a new
+    profile), nothing is."""
     every = timedelta(minutes=settings.every_minutes)
     start = _day(current) + timedelta(hours=settings.day_start_hour)
     latest = rounds.latest_slot(database, since=start.timestamp(), until=current.timestamp())
@@ -147,8 +151,22 @@ def _missed(
         while slot < current:
             occurrence = "round:" + slot.astimezone(UTC).isoformat()
             if not rounds.known(database, occurrence):
-                rounds.missed(database, occurrence, slot.timestamp(), now=now)
+                at = slot.timestamp()
+                asleep = computer_sleeps.asleep_at(database, at)
+                reason = rounds.ASLEEP if asleep else rounds.NOT_RUNNING
+                rounds.missed(database, occurrence, at, reason, now=now)
             slot += every
+
+
+def slot_at(now: float) -> float | None:
+    """The moment of the Round slot `now` falls in, on the user's clock; None before their time
+    zone is known, with proactivity off or outside their day."""
+    settings = config.proactivity_settings()
+    zone = config.rep_timezone()
+    if zone is None or not settings.enabled:
+        return None
+    slot = _slot(settings.rounds, datetime.fromtimestamp(now, zone))
+    return slot.timestamp() if slot else None
 
 
 def _slot(settings: RoundSettings, local: datetime) -> datetime | None:

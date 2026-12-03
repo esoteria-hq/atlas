@@ -4,8 +4,11 @@ The tray's menu and its connection state, the Mac's menu bar and Dock menu, and 
 
 `main/tray.ts` builds the compact native menu from current main-process state each time the
 user clicks the Mac icon (Windows: right click; left click opens Atlas). It shows status, Open
-Atlas, Dictate, Compose, manual meeting recording, Connectors…, Settings…, a ready update's
-Restart to update, and Quit Atlas. Needs you adds the waiting list and a count of Now items,
+Atlas, Dictate, Compose, manual meeting recording, Connectors…, Settings…, Keep Mac awake while
+plugged in, a ready update's Restart to update, and Quit Atlas. Keep Mac awake while plugged in is
+a checkbox shown only on a Mac whose profile connects to a Self-hosted Atlas on this Mac
+(`main/keep-awake.ts`); it is off until the user turns it on, kept per profile in
+desktop-state.json. Needs you adds the waiting list and a count of Now items,
 inside the menu: the icon in the menu bar stands alone, with no number beside it (the user,
 2026-11-07). Voice starts wait until
 the native menu closes, then use the existing latched gestures; the next hotkey tap or menu Stop

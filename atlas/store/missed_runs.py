@@ -15,6 +15,7 @@ from atlas.store.routines import Routine
 
 # Why a run didn't happen, in the card's words.
 LATE = "Atlas wasn't running in time to start it"
+ASLEEP = "the computer Atlas runs on was asleep"
 FULL = "too much other work was waiting"
 
 
