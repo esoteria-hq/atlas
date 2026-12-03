@@ -20,23 +20,34 @@ const READ: ScreenStateResult = {
 async function following(read: Partial<ScreenStateResult> = {}) {
   let told: (event: { session_id: string; payload: ComputerUpdatePayload }) => void = () =>
     undefined;
+  let reconnected: () => void = () => undefined;
   const engine = {
     on: (name: string, handler: typeof told) => {
       if (name === "computer.update") told = handler;
       return () => undefined;
     },
-    onState: () => () => undefined,
+    onState: (listen: (state: "open") => void) => {
+      reconnected = () => listen("open");
+      return () => undefined;
+    },
     request: async (method: string) =>
       method === "screen.state" ? { ...READ, ...read } : { endings: [], computer: null },
   } as unknown as EngineClient;
-  const screen = createScreen(engine, createSidePane());
-  screen.follow("chat");
+  const pane = createSidePane();
+  const screen = createScreen(engine, pane);
+  screen.follow("chat", "chat");
   // The reads `follow` sends answer first.
   await Promise.resolve();
   await Promise.resolve();
   const update = (payload: Partial<ComputerUpdatePayload>) =>
     told({ session_id: "chat", payload: { state: "ready", text: "", ...payload } });
-  return { screen, update, browser: () => screen.$screen.get().browser };
+  return {
+    screen,
+    update,
+    reconnect: () => reconnected(),
+    browser: () => screen.$screen.get().browser,
+    shown: () => pane.of(pane.$pane.get(), "chat").showing,
+  };
 }
 
 it("is the cloud computer until the engine says otherwise, as an engine from before it never does", async () => {
@@ -81,6 +92,36 @@ it("uses the full computer after an engine switches from Atlas's Chrome", async 
   await Promise.resolve();
 
   expect(browser()).toBe("cloud_computer");
+  screen.stop();
+});
+
+it("offers the new full computer's page when its update beats the reconnect read", async () => {
+  const read: Partial<ScreenStateResult> = { browser: "atlas_chrome" };
+  const { screen, update, reconnect, browser, shown } = await following(read);
+  expect(browser()).toBe("atlas_chrome");
+
+  delete read.browser;
+  reconnect();
+  update({ task_id: "new-task", page_url: "https://example.com" });
+  await Promise.resolve();
+  await Promise.resolve();
+
+  expect(browser()).toBe("cloud_computer");
+  expect(screen.$screen.get().taskId).toBe("new-task");
+  expect(shown()?.kind).toBe("screen");
+  screen.stop();
+});
+
+it("keeps a newer explicit browser when the reconnect read comes back", async () => {
+  const { screen, update, reconnect, browser, shown } = await following();
+
+  reconnect();
+  update({ browser: "atlas_chrome", page_url: "https://example.com" });
+  await Promise.resolve();
+  await Promise.resolve();
+
+  expect(browser()).toBe("atlas_chrome");
+  expect(shown()).toBeNull();
   screen.stop();
 });
 
