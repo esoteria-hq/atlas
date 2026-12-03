@@ -64,9 +64,10 @@ docker exec atlas atlas-connect
   (`claude_subscription.users_claude`).
 - **CI builds it, and a release publishes it.** A pull request that touches the image builds each
   chip on its own GitHub machine and starts it once (`scripts/docker/smoke.sh`), with no login and
-  no push (`docker-image.yml`). A published release whose tag is on main and names the engine's
-  version does the same, pushes each chip by digest, and publishes both under the version's tag and
-  `latest`, unless it is a prerelease (`docker-release.yml`).
+  no push (`docker-image.yml`). The engine's own published release, tagged exactly `v<version>`
+  on main, does the same, pushes each chip by digest, and publishes both under the version's tag
+  and `latest`, unless it is a prerelease (`docker-release.yml`). A desktop release
+  (`desktop-v<version>`) never starts it.
 
 ## Considered options
 
