@@ -99,7 +99,9 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   bans Atlas's browsing bans the user's address.
 - **On Ubuntu 23.10 and later with no Google Chrome, Atlas can't browse until the user installs
   it**, which takes their `sudo` once. The command fetches Google's x86-64 package; Chrome for
-  Testing has no ARM64 Linux build, and there the installer asks for a Chromium that isn't a snap.
+  Testing has no ARM64 Linux build, and there the installer says how to get Chromium or Google
+  Chrome on that distribution, and in a container which settings let Chrome's sandbox start
+  (`docs/adr/2026-12-03-a-self-hosted-atlas-runs-without-systemd.md`).
 - **Take over restarts Chrome on the same address**, visible, and Hand back hidden again, so what
   Atlas typed into a form doesn't carry into the window; a website card the user sends themselves
   starts from an empty form.

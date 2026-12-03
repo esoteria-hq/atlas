@@ -22,11 +22,19 @@ app: in Applications on a Mac, and on Linux as `~/Applications/Atlas.AppImage`
 with an entry in your apps menu. Open Atlas and it connects with no sign-in.
 Running it again updates Atlas; `--uninstall` removes it.
 
+Where Linux has no systemd user session, such as a Docker container or WSL
+without systemd, the installer starts Atlas itself. After a restart, start it
+again with `~/.local/share/atlas/atlas-service start`. In Docker, Atlas's browser
+needs the container started with `--cap-add=SYS_ADMIN`. On arm64 Linux, Atlas's
+browser uses your own Google Chrome or Chromium, not a snap; the installer says
+how to get one.
+
 ## Run from this checkout
 
 Start in the root of your Git checkout. This installs the engine and its local
 browser service from your checked-out commit. The installer starts the engine at
-login with a launch agent on a Mac and a systemd user service on Linux.
+login with a launch agent on a Mac and a systemd user service on Linux, or
+starts it itself where Linux has no systemd user session.
 
 ```sh
 bash scripts/install.sh --from "$PWD" --ref "$(git rev-parse HEAD)" --no-app
