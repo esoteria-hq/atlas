@@ -165,7 +165,7 @@ export class FakeModelKey {
             code: RPC_ERROR_CODES.INVALID_PARAMS,
             message:
               provider === "model-server"
-                ? "Type your server's key again: Atlas sends the saved one only to the address it was saved for."
+                ? "Type the key again for this address. Atlas sends a saved key only to the address it was saved for."
                 : `Paste your ${shown} key.`,
           });
         sent = this.saved;

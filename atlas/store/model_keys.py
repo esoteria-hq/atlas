@@ -225,8 +225,8 @@ def kept(database: sqlite3.Connection, provider_name: str, address: str | None) 
     server = saved_key.own.server
     if server is not None and not _same_server(server.address, address or ""):
         raise KeyRefused(
-            "Type your server's key again: Atlas sends the saved one only to the address it was"
-            " saved for."
+            "Type the key again for this address. Atlas sends a saved key only to the address it"
+            " was saved for."
         )
     return saved_key.key
 

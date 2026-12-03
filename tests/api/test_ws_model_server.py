@@ -122,7 +122,7 @@ def test_a_servers_key_never_goes_to_another_address_unasked(
     )
     server.host = "192.168.1.20:11434"
 
-    with pytest.raises(RpcError, match="Type your server's key again"):
+    with pytest.raises(RpcError, match="Type the key again for this address"):
         rpc.call(
             "model_key.save",
             {
