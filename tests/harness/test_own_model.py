@@ -8,6 +8,7 @@ import base64
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
+from dataclasses import replace
 
 import pytest
 from pydantic import SecretStr
@@ -45,6 +46,8 @@ VAULT_KEY = base64.urlsafe_b64encode(bytes(range(32))).decode()
 CLAUDE_KEY = "sk-ant-api03-the-users-own-key"
 ROUTER_KEY = "sk-or-v1-the-users-own-key"
 OPENAI_KEY = "sk-proj-the-users-own-key"
+DEEPSEEK_KEY = "sk-deepseek-the-users-own-key"
+KIMI_KEY = "sk-kimi-the-users-own-key"
 NOW = 1_800_000_000.0
 
 
@@ -61,7 +64,7 @@ def database() -> Iterator[sqlite3.Connection]:
 
 @pytest.fixture
 def providers() -> Iterator[FakeProviders]:
-    fake = FakeProviders(keys={CLAUDE_KEY, ROUTER_KEY, OPENAI_KEY})
+    fake = FakeProviders(keys={CLAUDE_KEY, ROUTER_KEY, OPENAI_KEY, DEEPSEEK_KEY, KIMI_KEY})
     own_model.use_http(fake)
     yield fake
     own_model.use_http(None)
@@ -148,6 +151,107 @@ async def test_the_users_openai_key_goes_through_the_responses_api_with_their_mo
     assert isinstance(parts[-1], ModelReply) and parts[-1].text == "Acme."
     assert users_openai.requests[0]["model"] == "gpt-6-luna"
     assert servers_openai.requests == []
+
+
+def _after_another_models_call(*, calls_allowed: bool = True) -> ModelRequest:
+    history = [
+        Message("user", "Who renews first?"),
+        Message("assistant", "", tool_calls=[ToolCall("call_1", "Calendar", "{}")]),
+        Message("tool", "Acme, 1 Dec", tool_call_id="call_1", tool_name="Calendar"),
+    ]
+    return replace(_request(history), effort="medium", calls_allowed=calls_allowed)
+
+
+async def _sent_on_atlass_key(model: str, request: ModelRequest) -> dict[str, object]:
+    servers = FakeOpenAI()
+    servers.reply("Acme.")
+    await _parts(OpenAITransport(servers.client(), model=model, profile="dana"), request)
+    return servers.requests[0]
+
+
+@pytest.mark.parametrize(
+    ("name", "model", "key", "address"),
+    [
+        ("openai", "gpt-6-luna", OPENAI_KEY, "api.openai.com/v1/responses"),
+        ("deepseek", "deepseek-flash", DEEPSEEK_KEY, "api.deepseek.com/responses"),
+        ("kimi", "kimi-k3.1-pro", KIMI_KEY, "api.moonshot.ai/v1/responses"),
+    ],
+)
+@pytest.mark.parametrize("calls_allowed", [True, False])
+async def test_a_call_on_the_users_key_is_shaped_as_atlass_own_call_to_that_api(
+    database: sqlite3.Connection,
+    providers: FakeProviders,
+    name: str,
+    model: str,
+    key: str,
+    address: str,
+    calls_allowed: bool,
+) -> None:
+    users = FakeOpenAI()
+    providers.openai = users
+    model_keys.save(database, name, model, SecretStr(key), now=NOW)
+    users.reply("Acme.")
+    request = _after_another_models_call(calls_allowed=calls_allowed)
+
+    parts = await _parts(_atlas(FakeOpenAI(), database), request)
+
+    assert isinstance(parts[-1], ModelReply) and parts[-1].usage.cost_usd == 0
+    assert [(sent, headers["authorization"]) for sent, headers in providers.responses] == [
+        (address, f"Bearer {key}")
+    ]
+    assert users.requests == [await _sent_on_atlass_key(model, request)]
+
+
+async def test_a_users_deepseek_key_takes_deepseeks_efforts_ids_and_a_thought_before_calls(
+    database: sqlite3.Connection, providers: FakeProviders
+) -> None:
+    users = FakeOpenAI()
+    providers.openai = users
+    model_keys.save(database, "deepseek", "deepseek-flash", SecretStr(DEEPSEEK_KEY), now=NOW)
+    users.reply("Acme.")
+
+    await _parts(_atlas(FakeOpenAI(), database), _after_another_models_call())
+
+    body = users.requests[0]
+    assert body["model"] == "deepseek-flash"
+    assert body["reasoning"] == {"effort": "high"}
+    assert "include" not in body and body["user"]
+    kinds = [item.get("type") for item in body["input"]]
+    assert kinds[kinds.index("function_call") - 1] == "reasoning"
+
+
+async def test_a_users_kimi_key_takes_kimis_efforts_and_a_wrap_up_without_tools(
+    database: sqlite3.Connection, providers: FakeProviders
+) -> None:
+    users = FakeOpenAI()
+    providers.openai = users
+    model_keys.save(database, "kimi", "kimi-k3.1-pro", SecretStr(KIMI_KEY), now=NOW)
+    users.reply("Acme.")
+    request = replace(_after_another_models_call(calls_allowed=False), effort="none")
+
+    await _parts(_atlas(FakeOpenAI(), database), request)
+
+    body = users.requests[0]
+    assert body["model"] == "kimi-k3.1-pro"
+    assert body["reasoning"] == {"effort": "low"}
+    assert "tools" not in body and "tool_choice" not in body
+    assert "include" not in body and "user" not in body
+
+
+async def test_a_users_openai_key_keeps_openais_efforts_and_encrypted_reasoning(
+    database: sqlite3.Connection, providers: FakeProviders
+) -> None:
+    users = FakeOpenAI()
+    providers.openai = users
+    model_keys.save(database, "openai", "gpt-6-luna", SecretStr(OPENAI_KEY), now=NOW)
+    users.reply("Acme.")
+
+    await _parts(_atlas(FakeOpenAI(), database), _after_another_models_call(calls_allowed=False))
+
+    body = users.requests[0]
+    assert body["reasoning"] == {"effort": "medium"}
+    assert body["tool_choice"] == "none" and body["tools"]
+    assert body["include"] == ["reasoning.encrypted_content"] and "user" not in body
 
 
 async def test_a_key_the_provider_refuses_is_kept_as_refused_and_said_plainly(
@@ -383,6 +487,10 @@ def test_a_responses_body_says_the_same_as_a_messages_request() -> None:
         ("openrouter", ROUTER_KEY, "works"),
         ("openai", OPENAI_KEY, "works"),
         ("anthropic", "sk-ant-api03-revoked", "refused"),
+        ("deepseek", DEEPSEEK_KEY, "works"),
+        ("deepseek", "sk-deepseek-revoked", "refused"),
+        ("kimi", KIMI_KEY, "works"),
+        ("kimi", "sk-kimi-revoked", "refused"),
     ],
 )
 async def test_a_key_is_checked_with_one_free_read(
@@ -390,3 +498,20 @@ async def test_a_key_is_checked_with_one_free_read(
 ) -> None:
     assert await own_model.check_key(PROVIDERS[name], SecretStr(key)) == said  # pyright: ignore[reportArgumentType] - names from the table
     assert len(providers.checks) == 1
+
+
+@pytest.mark.parametrize(
+    ("name", "key", "read"),
+    [
+        ("deepseek", DEEPSEEK_KEY, "api.deepseek.com/models"),
+        ("kimi", KIMI_KEY, "api.moonshot.ai/v1/models"),
+    ],
+)
+async def test_deepseek_and_kimi_keys_are_checked_by_listing_models_and_unreached_is_no_refusal(
+    providers: FakeProviders, name: str, key: str, read: str
+) -> None:
+    assert await own_model.check_key(PROVIDERS[name], SecretStr(key)) == "works"  # pyright: ignore[reportArgumentType] - names from the table
+    providers.unreachable.add(read.split("/")[0])
+
+    assert await own_model.check_key(PROVIDERS[name], SecretStr(key)) == "unreached"  # pyright: ignore[reportArgumentType] - names from the table
+    assert providers.checks == [read, read]

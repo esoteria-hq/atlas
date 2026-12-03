@@ -34,10 +34,12 @@ from atlas.harness import (
     claude_subscription,
     codex_program,
     codex_subscription,
+    model_server,
     own_model,
     subscription_choice,
 )
-from atlas.model_providers import PROVIDERS, provider
+from atlas.harness.model_server import ServerUnfit, ServerUnreached
+from atlas.model_providers import PROVIDERS, AddressRefused, ServerModel, provider, server_address
 from atlas.store import model_holds, model_keys
 from atlas.store.model_keys import KeyRefused
 from atlas.store.vault import VaultUnavailable
@@ -45,7 +47,10 @@ from atlas.store.vault import VaultUnavailable
 if TYPE_CHECKING:
     import sqlite3
 
+    from pydantic import SecretStr
+
     from atlas.api.ws import RpcConnection
+    from atlas.model_providers import Provider
     from atlas.store.model_keys import SubscriptionName
 
 
@@ -54,15 +59,50 @@ async def get(connection: RpcConnection, _: ModelKeyGetParams) -> ModelKeyView:
 
 
 async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKeyView:
-    """Check the key with its provider and keep it. The check was a call that worked, so work
+    """Check the key with its provider and keep it; with no key, the one saved before
+    (`model_keys.kept`), checked again. The check was a call that worked, so work
     held for want of a key goes on at once (`_works`): a chat whose title call was refused
     meanwhile is named as its run carries on (`Titler.chat_goes_on`), and a routine's description
     comes on its loop's next pass (`routine_descriptions`), as after a used-up Model allowance is
     lifted."""
     try:
-        chosen, model, key = model_keys.checked(params.provider, params.model, params.key)
+        typed = params.key
+        if typed is None:
+            typed = model_keys.kept(connection.database, params.provider, params.address)
+        chosen, model, key = model_keys.checked(params.provider, params.model, typed)
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    server: ServerModel | None = None
+    if chosen.base_url is None:
+        server = await _checked_server(params.address or "", model, key)
+    elif params.address is not None:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            f"{chosen.shown} takes no address: Atlas knows where it is.",
+        )
+    else:
+        await _checked_key(chosen, key)
+    try:
+        model_keys.save(
+            connection.database,
+            chosen.name,
+            model,
+            key,
+            now=connection.accounts.clock().timestamp(),
+            server=server,
+        )
+    except KeyRefused as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    _works(connection)
+    return view(connection)
+
+
+async def _checked_key(chosen: Provider, key: SecretStr) -> None:
+    """Raises RpcError, in the user's words, unless the provider takes `key`."""
     match await own_model.check_key(chosen, key):
         case "refused":
             raise RpcError(
@@ -77,20 +117,17 @@ async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKe
             )
         case "works":
             pass
+
+
+async def _checked_server(typed: str, model: str, key: SecretStr) -> ServerModel:
+    """The user's own model server at `typed`, checked (`model_server.check`). Raises RpcError,
+    in the user's words: the address or what the server offers refused, or it can't be reached."""
     try:
-        model_keys.save(
-            connection.database,
-            chosen.name,
-            model,
-            key,
-            now=connection.accounts.clock().timestamp(),
-        )
-    except KeyRefused as error:
+        return await model_server.check(server_address(typed), model, key)
+    except (AddressRefused, ServerUnfit) as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
-    except VaultUnavailable as error:
-        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
-    _works(connection)
-    return view(connection)
+    except ServerUnreached as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from None
 
 
 async def remove(connection: RpcConnection, _: ModelKeyRemoveParams) -> ModelKeyView:
@@ -187,9 +224,15 @@ def view(connection: RpcConnection) -> ModelKeyView:
         model=own.model if own else None,
         saved_at=own.saved_at if own else None,
         refused=own_model.refused_words(chosen) if own and chosen and own.refused_at else None,
+        address=own.server.address if own and own.server else None,
+        notes=model_server.notes(own.model, own.server) if own and own.server else [],
         providers=[
             ModelProviderView(
-                name=each.name, shown=each.shown, models=list(each.models), keys_page=each.keys_page
+                name=each.name,
+                shown=each.shown,
+                models=list(each.models),
+                keys_page=each.keys_page,
+                free_tier=each.free_tier,
             )
             for each in PROVIDERS.values()
         ],

@@ -4,6 +4,7 @@ answers on the user's key once saved, and removing it goes back to Atlas's key."
 
 import base64
 import json
+import time
 from collections.abc import Iterator
 from contextlib import closing
 from datetime import timedelta
@@ -12,9 +13,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import config
+from atlas import config, paths
 from atlas.api import routine_descriptions
-from atlas.harness import own_model
+from atlas.harness import own_model, titles
+from atlas.harness.compression_text import SUMMARIZER_INSTRUCTIONS as SUMMARIZER
 from atlas.store import model_holds, model_keys, model_spend, routines
 from atlas.store.db import connect
 from atlas.store.routine_descriptions import MOST_TRIES
@@ -22,12 +24,14 @@ from tests.api.keyless_engine import keyless_engine
 from tests.api.loop_passes import Passes
 from tests.api.rpc import Rpc, RpcError
 from tests.api.test_model_holds import held, held_now
+from tests.api.test_ws_compression import long_session
 from tests.fakes.clock import MovableClock
-from tests.fakes.fake_model_providers import FakeProviders
+from tests.fakes.fake_model_providers import HIGH_DEMAND, FakeProviders, Quota, ToolUse
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.waits import until
 
 CLAUDE_KEY = "sk-ant-api03-the-users-own-key"
+GEMINI_KEY = "AIzaSy-the-users-own-gemini-key"
 
 
 @pytest.fixture(autouse=True)
@@ -62,7 +66,144 @@ def test_settings_offers_each_provider_and_runs_on_atlass_key_until_one_is_saved
     shown = rpc.call("model_key.get", {})
 
     assert shown["use"] == "atlas-key" and shown["provider"] is None
-    assert [each["shown"] for each in shown["providers"]] == ["OpenAI", "Anthropic", "OpenRouter"]
+    assert [each["shown"] for each in shown["providers"]] == [
+        "OpenAI",
+        "Anthropic",
+        "OpenRouter",
+        "DeepSeek",
+        "Kimi",
+        "Gemini",
+        "Your model server",
+    ]
+    offered = {each["name"]: each for each in shown["providers"]}
+    assert offered["deepseek"]["models"] == ["deepseek-flash", "deepseek-v4-pro"]
+    assert offered["deepseek"]["keys_page"] == "https://platform.deepseek.com/api_keys"
+    assert offered["kimi"]["models"] == ["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"]
+    assert offered["kimi"]["keys_page"] == "https://platform.kimi.ai/console/api-keys"
+    assert offered["gemini"]["models"] == [
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-4-hydrogen",
+    ]
+    assert offered["gemini"]["keys_page"] == "https://aistudio.google.com/apikey"
+    assert offered["gemini"]["free_tier"] and not offered["kimi"]["free_tier"]
+
+
+def test_a_deepseek_key_deepseek_refuses_is_said_plainly_and_kept_nowhere(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    with pytest.raises(RpcError, match="DeepSeek refused that key. Check you copied all of it"):
+        rpc.call(
+            "model_key.save",
+            {"provider": "deepseek", "model": "deepseek-flash", "key": "sk-a-revoked-deepseek-key"},
+        )
+
+    assert providers.checks == ["api.deepseek.com/models"]
+    assert rpc.call("model_key.get", {})["provider"] is None
+
+
+def test_a_gemini_key_google_refuses_is_said_plainly_and_kept_nowhere(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    with pytest.raises(RpcError, match="Gemini refused that key. Check you copied all of it"):
+        rpc.call(
+            "model_key.save",
+            {"provider": "gemini", "model": "gemini-3.8-flash", "key": "AIza-a-deleted-key"},
+        )
+
+    assert providers.checks == ["generativelanguage.googleapis.com/v1beta/models"]
+    assert rpc.call("model_key.get", {})["provider"] is None
+
+
+def test_a_gemini_key_is_checked_in_its_header_never_in_the_address(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    providers.keys.add(GEMINI_KEY)
+
+    saved = rpc.call(
+        "model_key.save", {"provider": "gemini", "model": "gemini-3.8-flash", "key": GEMINI_KEY}
+    )
+
+    assert saved["use"] == "own-key" and saved["provider"] == "gemini"
+    assert providers.checks == ["generativelanguage.googleapis.com/v1beta/models"]
+    assert GEMINI_KEY not in json.dumps(providers.addresses)
+
+
+@pytest.mark.parametrize(
+    ("provider", "key", "first", "then"),
+    [
+        ("openai", "sk-proj-the-users-own-key", "gpt-6-luna", "gpt-5.6-luna"),
+        ("anthropic", CLAUDE_KEY, "claude-sonnet-5-5", "claude-haiku-5-5"),
+        ("openrouter", "sk-or-v1-the-users-key", "anthropic/claude-sonnet-5.5", "openai/gpt-6"),
+        ("deepseek", "sk-the-users-deepseek-key", "deepseek-flash", "deepseek-v4-pro"),
+        ("kimi", "sk-the-users-kimi-key", "kimi-k3.1-pro", "kimi-k3"),
+        ("gemini", GEMINI_KEY, "gemini-3.8-flash", "gemini-3.5-flash-lite"),
+    ],
+)
+def test_changing_only_the_model_keeps_the_saved_key_and_checks_it_again(
+    rpc: Rpc, providers: FakeProviders, provider: str, key: str, first: str, then: str
+) -> None:
+    providers.keys.add(key)
+    rpc.call("model_key.save", {"provider": provider, "model": first, "key": key})
+
+    saved = rpc.call("model_key.save", {"provider": provider, "model": then, "key": None})
+
+    assert (saved["use"], saved["provider"], saved["model"]) == ("own-key", provider, then)
+    assert len(providers.checks) == 2, "the saved key is checked again with the new model"
+    with closing(connect()) as database:
+        opened = model_keys.opened(database)
+    assert opened is not None and opened.key.get_secret_value() == key
+
+
+def test_a_saved_key_the_provider_now_refuses_isnt_kept_for_another_model(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    _save_gemini(rpc, providers)
+    providers.keys.clear()
+
+    with pytest.raises(RpcError, match="Gemini refused that key"):
+        rpc.call(
+            "model_key.save",
+            {"provider": "gemini", "model": "gemini-3.5-flash-lite", "key": None},
+        )
+
+    assert rpc.call("model_key.get", {})["model"] == "gemini-3.8-flash"
+
+
+def test_changing_the_provider_asks_for_that_providers_key(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    _save_gemini(rpc, providers)
+
+    with pytest.raises(RpcError, match="Paste your Anthropic key"):
+        rpc.call(
+            "model_key.save",
+            {"provider": "anthropic", "model": "claude-sonnet-5-5", "key": None},
+        )
+
+    shown = rpc.call("model_key.get", {})
+    assert (shown["provider"], shown["model"]) == ("gemini", "gemini-3.8-flash")
+    assert all("anthropic" not in check for check in providers.checks)
+
+
+def test_with_no_key_saved_one_must_be_pasted(rpc: Rpc, providers: FakeProviders) -> None:
+    with pytest.raises(RpcError, match="Paste your Gemini key"):
+        rpc.call("model_key.save", {"provider": "gemini", "model": "gemini-3.8-flash", "key": None})
+
+    assert providers.checks == []
+
+
+def test_a_gemini_key_google_cant_be_asked_about_is_kept_nowhere(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    providers.unreachable.add("generativelanguage.googleapis.com")
+
+    with pytest.raises(RpcError, match="Atlas couldn't reach Gemini to check the key"):
+        rpc.call(
+            "model_key.save", {"provider": "gemini", "model": "gemini-3.8-flash", "key": GEMINI_KEY}
+        )
+
+    assert rpc.call("model_key.get", {})["provider"] is None
 
 
 def test_a_key_the_provider_takes_is_kept_and_never_answered_back(
@@ -244,6 +385,157 @@ def test_a_routine_left_undescribed_for_want_of_a_key_is_described_once_one_is_s
             ).fetchone()
         )
     assert described == ("Sums up your unread mail.",)
+
+
+def _settled(rpc: Rpc, task_id: str) -> dict[str, Any] | None:
+    [task] = rpc.call("task.list", {"task_id": task_id})["tasks"]
+    return task if task["status"] in {"waiting", "failed", "completed"} else None
+
+
+def _save_gemini(rpc: Rpc, providers: FakeProviders) -> None:
+    providers.keys.add(GEMINI_KEY)
+    rpc.call(
+        "model_key.save", {"provider": "gemini", "model": "gemini-3.8-flash", "key": GEMINI_KEY}
+    )
+
+
+def test_the_chat_answers_on_the_users_gemini_key(
+    rpc: Rpc, fake_openai: FakeOpenAI, providers: FakeProviders
+) -> None:
+    _save_gemini(rpc, providers)
+    providers.reply("Acme renews first, on your Gemini key.")
+
+    events = rpc.submit(rpc.call("session.create")["session_id"], "Who renews first?")
+
+    assert "Acme renews first, on your Gemini key." in json.dumps(events)
+    assert any(headers["x-goog-api-key"] == GEMINI_KEY for headers, _ in providers.requests)
+    assert fake_openai.requests == []
+
+
+def test_a_chat_whose_free_gemini_allowance_is_used_up_today_says_so_plainly(
+    rpc: Rpc, fake_openai: FakeOpenAI, providers: FakeProviders
+) -> None:
+    _save_gemini(rpc, providers)
+    providers.fail(Quota("day"))
+
+    session = rpc.call("session.create")["session_id"]
+
+    done = rpc.submit(session, "Who renews first?")[-1]["payload"]
+
+    assert (done["status"], done["reason"]) == ("error", "model_busy")
+    assert done["error"].startswith(
+        "Your free Gemini allowance for gemini-3.8-flash is used up for today. It renews at"
+        " midnight Pacific time"
+    )
+    assert fake_openai.requests == []
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert task["status"] != "waiting", "trying again before the allowance renews can't work"
+
+
+def _title_tries(session: str) -> int:
+    with closing(connect()) as database:
+        return database.execute(
+            "SELECT title_tries FROM sessions WHERE id = ?", (session,)
+        ).fetchone()[0]
+
+
+def test_a_chat_on_a_busy_gemini_model_tries_it_once_more_and_its_title_only_once(
+    rpc: Rpc,
+    providers: FakeProviders,
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(titles, "RETRY_WAITS", (0.0, 0.0, 0.0))
+    _save_gemini(rpc, providers)
+    providers.busy.add(GEMINI_KEY)
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Who renews first?")
+    clock.now += timedelta(seconds=6)
+    rpc.events_until_complete()
+
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert (task["status"], task["wait_reason"]) == ("waiting", "provider-exhausted")
+    until(lambda: _title_tries(session) >= 1)
+    time.sleep(0.3)
+    turns = [body for _, body in providers.requests if "tools" in body]
+    side = [body for _, body in providers.requests if "tools" not in body]
+    assert (len(turns), len(side)) == (2, 1), "Google counts every 503 against the day"
+
+
+def test_a_summary_for_compression_on_a_busy_gemini_model_is_asked_once_a_try(
+    rpc: Rpc, fake_openai: FakeOpenAI, providers: FakeProviders
+) -> None:
+    session = long_session(fake_openai, rpc)
+    _save_gemini(rpc, providers)
+    providers.busy.add(GEMINI_KEY)
+
+    rpc.submit(session, "And Globex?")
+
+    summaries = [body for _, body in providers.requests if _instructions(body) == SUMMARIZER]
+    assert len(summaries) == 1
+
+
+def test_a_closing_call_on_a_busy_gemini_model_is_asked_once(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    paths.config_file().write_text("execution:\n  iterations: 1\n")
+    _save_gemini(rpc, providers)
+    providers.reply(ToolUse("SearchPastChats", {"query": "Acme"}))
+    for _ in range(3):
+        providers.fail(HIGH_DEMAND)
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Research Acme")
+
+    closing_calls = [
+        body
+        for _, body in providers.requests
+        if body.get("toolConfig") == {"functionCallingConfig": {"mode": "NONE"}}
+    ]
+    assert len(closing_calls) == 1
+
+
+def _instructions(body: dict[str, Any]) -> str:
+    return "".join(part["text"] for part in body.get("systemInstruction", {}).get("parts", []))
+
+
+def test_a_chat_on_a_busy_anthropic_model_on_the_users_key_still_gets_its_six_tries(
+    rpc: Rpc, providers: FakeProviders, clock: MovableClock
+) -> None:
+    _save(rpc, CLAUDE_KEY)
+    for _ in range(6):
+        providers.fail(529)
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Who renews first?")
+    for wait in (5, 10, 20, 40, 80):
+        clock.now += timedelta(seconds=wait + 1)
+        rpc.events_until_complete()
+
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert (task["status"], task["wait_reason"]) == ("waiting", "provider-exhausted")
+    assert len([body for _, body in providers.requests if "tools" in body]) == 6
+
+
+def test_a_routines_run_when_the_free_gemini_allowance_is_used_up_waits_for_it_to_renew(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    _save_gemini(rpc, providers)
+    routine = rpc.call(
+        "routine.save",
+        {
+            "name": "Shipping",
+            "instruction": "Check shipping changes",
+            "trigger": {"kind": "schedule", "cron": "0 9 * * 1"},
+        },
+    )["routine"]["id"]
+    providers.fail(Quota("day"))
+
+    task_id = rpc.call("routine.run", {"routine_id": routine})["task_id"]
+
+    waiting = until(lambda: _settled(rpc, task_id))
+    assert (waiting["status"], waiting["wait_reason"]) == ("waiting", "plan-limit")
 
 
 def test_the_chat_answers_on_the_users_key_once_saved_and_on_atlass_once_removed(

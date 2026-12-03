@@ -69,9 +69,11 @@ Onboarding, its permissions, Let Atlas back in, Welcome to Atlas and a Mac's fir
   says each exit code in plain words with Try again, and shows Next, which opens Atlas again.
   On Linux these screens and updating Atlas say "this computer" where a Mac says "this Mac"
   (`computerWord`, `lib/platform.ts`). Onboarding then shows Which AI should Atlas use?
-  (`ChooseAi.tsx`) while the engine says `needs-key`; a plan whose program is missing or signed
-  out goes through `PlanSetUp.tsx`, which installs the pinned Claude Code or Codex
-  (`plan-installs.ts`) and starts its own sign-in (`plan-programs.ts`). Tests: `tests/renderer/first-launch.test.tsx`,
+  (`ChooseAi.tsx`) while the engine says `needs-key`, its rows the two plans, An AI key (the
+  providers but the user's own model server) and My own model, whose Set it up opens the same key
+  form on My own model; a plan whose program is missing or signed out goes through
+  `PlanSetUp.tsx`, which installs the pinned Claude Code or Codex (`plan-installs.ts`) and starts
+  its own sign-in (`plan-programs.ts`). Tests: `tests/renderer/first-launch.test.tsx`,
   `tests/main/self-hosting-*.test.ts`, `tests/main/esoteria-sign-in.test.ts`.
 - Updating Atlas on this Mac after the app updated itself (`engine-update.ts`,
   `docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md`): as main

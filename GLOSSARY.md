@@ -61,11 +61,14 @@ What lets an Account's Atlas work: paid by card every month until cancelled, or 
 _Avoid_: subscription, license, membership, campaign plan (a different thing)
 
 **Own-key plan**:
-The cheaper paid Plan, whose Atlas runs on the user's own model key (OpenAI, Anthropic or OpenRouter), added in Atlas under Settings › Model.
+The cheaper paid Plan, whose Atlas runs on the user's own model key (OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini), added in Atlas under Settings › Model.
 _Avoid_: BYOK plan, developer plan
 
 **Own model key**:
-The user's own key to a model provider (OpenAI, Anthropic or OpenRouter) and the model they chose, saved in Settings › Model after one check with the provider. While it works, every model call of their Atlas goes out on it in place of Esoteria's key; on the Own-key plan Atlas waits without one. Kept sealed beside the Vault; the model never sees it. Not a Secret, which the cloud computer's commands use.
+The user's own key to a model provider (OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini) and the model they chose, saved in Settings › Model after one check with the provider. While it works, every model call of their Atlas goes out on it in place of Esoteria's key; on the Own-key plan Atlas waits without one. Kept sealed beside the Vault; the model never sees it. Not a Secret, which the cloud computer's commands use. A Model server is saved the same way.
+
+**Model server**:
+A model the user runs themselves (Ollama, LM Studio, llama.cpp's llama-server or vLLM), on their own computer or another on their network, that Atlas runs on in place of a provider's. The user gives its address and the model's name, and a key only if the server asks for one; Atlas checks the server before saving it (the model listed, one tool call, a window big enough for Atlas's instructions). Shown as "My own model" in Settings › Model and Which AI.
 _Avoid_: BYOK, API key (alone), user key
 
 **Claude subscription**:

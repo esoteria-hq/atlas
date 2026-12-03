@@ -1,7 +1,8 @@
 """The user's own model key on the way out: whose key a profile's model call goes out on
 (`model_keys.use`), the transport that carries it on the user's (the Responses API's for OpenAI,
-the Messages API's for Anthropic and OpenRouter, `model_providers`), what the user is told when
-the key is missing or refused, and the one cheap call that checks a key as it is saved
+DeepSeek and Kimi, with each API's own differences; the Messages API's for Anthropic and
+OpenRouter; generateContent's for Gemini, `model_providers`), what the user is told when the key
+is missing or refused, and the one cheap call that checks a key as it is saved
 (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md).
 
 A call on the user's key costs Esoteria nothing, so it is priced at nothing: its tokens are kept,
@@ -21,17 +22,21 @@ import openai
 from pydantic import SecretStr
 
 from atlas import config
-from atlas.harness.model_apis import OPENAI, ModelApi
+from atlas.harness.model_apis import OWN_KEY_APIS, ModelApi
 from atlas.harness.model_call_limits import Heard
-from atlas.harness.model_errors import ModelNotSetUp, YourKeyNeeded
+from atlas.harness.model_errors import ModelError, ModelNotSetUp, ModelTooSlow, YourKeyNeeded
 from atlas.harness.pricing import Price
-from atlas.model_providers import Provider, provider
+from atlas.model_providers import Provider, ServerModel, provider
 from atlas.store import model_keys
 from atlas.store.model_keys import OpenedKey
 
 if TYPE_CHECKING:
+    from atlas.harness.generate_content_transport import GenerateContentTransport
     from atlas.harness.messages_transport import MessagesTransport
     from atlas.harness.openai_transport import ModelRequest, OpenAITransport, StreamPart
+
+    # The transport a call on the user's key goes out on, by the provider's API.
+    type OwnTransport = OpenAITransport | MessagesTransport | GenerateContentTransport
 
 logger = logging.getLogger(__name__)
 
@@ -58,13 +63,37 @@ def use_http(transport: httpx2.AsyncBaseTransport | None) -> None:
     _http[0] = transport
 
 
+def http() -> httpx2.AsyncBaseTransport | None:
+    """The HTTP `use_http` set; None: the network."""
+    return _http[0]
+
+
+# What goes as the key to a model server the user gave none for: the OpenAI client sends one, and
+# a server that asks for none ignores it.
+NO_KEY = "no-key"
+# Said in place of a picture to a model that can't take one, and when Atlas would look at one.
+CANT_SEE = (
+    "The model Atlas runs on can't take pictures, so Atlas can't see this. To let Atlas look at"
+    " pictures and web pages, choose a model that takes them in Settings › Model."
+)
+
+
+class CantSee(ModelError):
+    """The call would show a picture to a model on the user's own server that takes none."""
+
+    def __init__(self) -> None:
+        super().__init__(CANT_SEE, retryable=False)
+
+
 @dataclass(frozen=True)
 class OwnKeyRoute:
-    """What a Responses API transport of the user's own model takes in place of models.yaml's."""
+    """What a Responses API transport of the user's own model takes in place of models.yaml's;
+    on the user's own model server, what its check found (`server`)."""
 
     api: ModelApi
     price: Price
     budget: int
+    server: ServerModel | None = None
 
 
 type Checked = Literal["works", "refused", "unreached"]
@@ -72,7 +101,11 @@ type Checked = Literal["works", "refused", "unreached"]
 
 async def check_key(chosen: Provider, key: SecretStr) -> Checked:
     """One free read with `key` (the provider's `check_path`): it works, the provider refused it
-    (401 or 403), or the provider couldn't be asked (anything else)."""
+    (401 or 403, or Google's 400 for a key it doesn't take), or the provider couldn't be asked
+    (anything else)."""
+    from atlas.harness.generate_content_transport import refuses_key
+
+    assert chosen.base_url is not None, "a model server is checked by `model_server.check`"
     headers = _key_headers(chosen, key.get_secret_value())
     try:
         async with httpx2.AsyncClient(transport=_http[0], timeout=15.0) as client:
@@ -80,7 +113,7 @@ async def check_key(chosen: Provider, key: SecretStr) -> Checked:
     except httpx2.HTTPError as error:
         logger.warning("%s couldn't be asked about a key: %s", chosen.shown, type(error).__name__)
         return "unreached"
-    if answer.status_code in (401, 403):
+    if answer.status_code in (401, 403) or refuses_key(answer.status_code, answer.content):
         return "refused"
     return "works" if answer.status_code < 400 else "unreached"
 
@@ -116,10 +149,10 @@ class OwnModel:
         self._profile = profile
         self._clock = clock
         self._atlas_key = atlas_key
-        self._made: tuple[tuple[str, str, float], OpenAITransport | MessagesTransport] | None
+        self._made: tuple[tuple[str, str, float], OwnTransport] | None
         self._made = None
 
-    def transport(self) -> "OpenAITransport | MessagesTransport | None":
+    def transport(self) -> "OwnTransport | None":
         """The transport a call goes out on with the user's key; None for Atlas's own. Raises
         YourKeyNeeded on the own-key Plan when the user's key is missing or refused. With no
         gateway naming a Plan it never raises: sizing a call (`usable_tokens`) goes on with no key
@@ -147,11 +180,11 @@ class OwnModel:
                     # Atlas's own key stands in, as for a refused key on this Plan.
                     return None
                 raise YourKeyNeeded(WONT_OPEN, cause="the profile's own model key won't open")
-            self._made = (made, _transport(opened, self._profile, self._database))
+            self._made = (made, _transport(opened, self._profile, self._database, self._clock))
         return self._made[1]
 
     async def stream(
-        self, own: "OpenAITransport | MessagesTransport", request: "ModelRequest", heard: Heard
+        self, own: "OwnTransport", request: "ModelRequest", heard: Heard
     ) -> AsyncGenerator["StreamPart"]:
         """`own`'s stream of `request`. A key the provider refuses is kept as refused, so later
         calls wait for a new one, and the user is told in plain words whose key it was."""
@@ -175,6 +208,9 @@ class OwnModel:
                     f"Your {chosen.shown} account is out of credit. Top it up, or save another"
                     f" key in {SETTINGS}."
                 )
+            elif error.status == 429:
+                # A model the provider's free tier doesn't include: its words name it.
+                said = str(error)
             else:
                 said = (
                     f"{chosen.shown} wouldn't take a call on your key. Try again later, or save"
@@ -187,37 +223,65 @@ class OwnModel:
             )
             held = ModelNotSetUp if stands_in else YourKeyNeeded
             raise held(said, cause=error.cause, status=error.status) from error
+        except ModelError as error:
+            server = saved.server if saved else None
+            if server is None or (said := _server_says(error, server)) is None:
+                raise
+            raise said from error
 
 
 def _transport(
-    opened: OpenedKey, profile: str, database: sqlite3.Connection
-) -> "OpenAITransport | MessagesTransport":
+    opened: OpenedKey, profile: str, database: sqlite3.Connection, clock: Callable[[], datetime]
+) -> "OwnTransport":
+    from atlas.harness.generate_content_transport import GenerateContentTransport
     from atlas.harness.messages_transport import MessagesTransport
     from atlas.harness.openai_transport import OpenAITransport
 
     chosen = provider(opened.own.provider)
     assert chosen is not None
-    key, model = opened.key.get_secret_value(), opened.own.model
+    key, model, server = opened.key.get_secret_value(), opened.own.model, opened.own.server
+    base_url = server.address if server else chosen.base_url
+    assert base_url is not None, "a model server is saved with its address (`model_keys.saved`)"
+    budget = server.window if server and server.window else chosen.request_budget
     policy = config.execution_policy()
-    timeout = httpx2.Timeout(policy.model_idle_seconds, connect=policy.model_connect_seconds)
+    idle = policy.model_server_idle_seconds if server else policy.model_idle_seconds
+    timeout = httpx2.Timeout(idle, connect=policy.model_connect_seconds)
     http = httpx2.AsyncClient(transport=_http[0], timeout=timeout) if _http[0] else None
-    api = replace(OPENAI, name=chosen.shown, base_url=chosen.base_url, key_name="")
+    api = replace(OWN_KEY_APIS[chosen.api], name=chosen.shown, base_url=base_url, key_name="")
     shape = OpenAITransport(
         openai.AsyncOpenAI(
-            api_key=key, base_url=chosen.base_url, max_retries=0, timeout=timeout, http_client=http
+            api_key=key or NO_KEY,
+            base_url=base_url,
+            max_retries=0,
+            timeout=timeout,
+            http_client=http,
         ),
         model=model,
         profile=profile,
         database=database,
-        own=OwnKeyRoute(api, NOTHING, chosen.request_budget),
+        own=OwnKeyRoute(api, NOTHING, budget, server),
     )
     if chosen.wire == "responses":
         return shape
+    if chosen.wire == "generate-content":
+        return GenerateContentTransport(
+            httpx2.AsyncClient(transport=_http[0], timeout=timeout),
+            key=key,
+            base_url=base_url,
+            shape=shape,
+            model=model,
+            price=NOTHING,
+            budget=chosen.request_budget,
+            database=database,
+            name=chosen.shown,
+            clock=clock,
+            busy_tries=chosen.busy_tries,
+        )
     keyed: dict[str, Any] = (
         {"api_key": key} if chosen.key_header == "x-api-key" else {"auth_token": key}
     )
     client = anthropic.AsyncAnthropic(
-        **keyed, base_url=chosen.base_url, max_retries=0, timeout=timeout, http_client=http
+        **keyed, base_url=base_url, max_retries=0, timeout=timeout, http_client=http
     )
     return MessagesTransport(
         client,
@@ -230,7 +294,53 @@ def _transport(
     )
 
 
+def _server_says(error: ModelError, server: ServerModel) -> ModelError | None:
+    """What a call the user's own model server failed raises in its place, said of their server;
+    None to raise it as it is: an overflow (compression's), an output cut off, a busy server."""
+    if isinstance(error, ModelTooSlow):
+        status: int | None = 408
+    elif type(error) is ModelError:
+        status = 500 if error.status is not None and error.status >= 500 else error.status
+    else:
+        return None
+    if status not in _SERVER_SAYS:
+        return None
+    said, retryable = _SERVER_SAYS[status]
+    address = server.address.removesuffix("/v1")
+    return ModelError(said.format(address=address), status=status, retryable=retryable)
+
+
+# What the user reads when their own model server fails a call, by its status, and whether Atlas
+# tries again; `{address}` is the server's.
+_SERVER_SAYS: dict[int | None, tuple[str, bool]] = {
+    None: (
+        "Atlas couldn't reach your model server at {address}. Check it's still running; Atlas"
+        " tries again in a moment.",
+        True,
+    ),
+    408: (
+        "Your model server took too long to begin answering. On a computer without a graphics"
+        " card a model can read Atlas's instructions for many minutes; a smaller model, or one"
+        " on a computer with a graphics card, answers sooner.",
+        False,
+    ),
+    400: (
+        "Your model server refused Atlas's request. Its own window or log says why.",
+        False,
+    ),
+    500: (
+        "Your model server had a problem answering. Its own window or log says why; Atlas tries"
+        " again in a moment.",
+        True,
+    ),
+}
+
+
 def _key_headers(chosen: Provider, key: str) -> dict[str, str]:
-    if chosen.key_header == "x-api-key":
-        return {"x-api-key": key, "anthropic-version": _ANTHROPIC_VERSION}
-    return {"authorization": f"Bearer {key}"}
+    match chosen.key_header:
+        case "x-api-key":
+            return {"x-api-key": key, "anthropic-version": _ANTHROPIC_VERSION}
+        case "x-goog-api-key":
+            return {"x-goog-api-key": key}
+        case "bearer":
+            return {"authorization": f"Bearer {key}"}

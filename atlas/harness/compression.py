@@ -348,7 +348,7 @@ class Compressor:
                     )
                 if not error.retryable:
                     raise
-                if attempts >= policy.compression_attempts:
+                if attempts >= error.most_tries(policy.compression_attempts, side=True):
                     raise
                 await asyncio.sleep(policy.compression_retry_seconds * 2 ** (attempts - 1))  # noqa: TID251 - a retry's backoff after a failure
                 continue
