@@ -12,7 +12,9 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from atlas.api.contracts.request_keys import Keyed
 
-type ModelProviderName = Literal["openai", "anthropic", "openrouter", "deepseek", "kimi", "gemini"]
+type ModelProviderName = Literal[
+    "openai", "anthropic", "openrouter", "deepseek", "kimi", "gemini", "model-server"
+]
 # Whose key the profile's model calls go out on, or why none can: no key saved on the own-key
 # Plan, or the saved one refused there; or the user's chats run on a subscription of theirs.
 type ModelUse = Literal[
@@ -30,15 +32,16 @@ type ModelPlan = Literal["atlas-key", "own-key"]
 
 class ModelProviderView(BaseModel):
     """A provider the user can bring a key to: the models offered, the first the default, where
-    its keys are made, and what its free tier gives and asks when the models offered are free on
-    it (None: they aren't)."""
+    its keys are made (None: the user's own model server, which takes a key only if it asks for
+    one), and what its free tier gives and asks when the models offered are free on it (None:
+    they aren't)."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: ModelProviderName
     shown: str
     models: list[str]
-    keys_page: str
+    keys_page: str | None
     free_tier: str | None
 
 
@@ -60,7 +63,9 @@ class SubscriptionView(BaseModel):
 class ModelKeyView(BaseModel):
     """Settings › Model: whose key calls go out on, the Plan the gateway named (None with no
     gateway), the saved key's provider and model, when it was saved, and when the provider
-    refused it, in the user's words. Never the key."""
+    refused it, in the user's words; for the user's own model server, the address its check
+    kept and what Atlas can't do on the model or should warn of, in the user's words. Never the
+    key."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -70,6 +75,8 @@ class ModelKeyView(BaseModel):
     model: str | None
     saved_at: float | None
     refused: str | None
+    address: str | None
+    notes: list[str]
     providers: list[ModelProviderView]
     subscription: SubscriptionView | None
 
@@ -79,16 +86,20 @@ class ModelKeyGetParams(BaseModel):
 
 
 class ModelKeySaveParams(Keyed):
-    """The key the user typed, checked with its provider before it is kept.
+    """The key the user typed, checked with its provider before it is kept; for their own model
+    server, its address and the key only when the server asks for one, the server checked
+    before it is kept (`harness.model_server`).
 
-    The engine trims the model and the key and says plainly when either is the wrong size
-    (`store.model_keys.checked`); these bounds only keep a request small."""
+    The engine trims the model, the key and the address and says plainly when one is the wrong
+    size or shape (`store.model_keys.checked`, `model_providers.server_address`); these bounds
+    only keep a request small."""
 
     model_config = ConfigDict(extra="forbid")
 
     provider: ModelProviderName
     model: Annotated[str, Field(min_length=1, max_length=4096)]
-    key: Annotated[SecretStr, Field(min_length=1, max_length=8192)]
+    key: Annotated[SecretStr, Field(max_length=8192)] = SecretStr("")
+    address: Annotated[str, Field(max_length=2048)] | None = None
 
 
 class ModelKeyRemoveParams(Keyed):

@@ -5535,7 +5535,7 @@ export interface ModelHealthResult {
 // atlas.api.contracts.model_key: The user's own model key on the wire: Settings › Model's methods (model_key.get, .save,
 
 export type ModelProviderName =
-  "openai" | "anthropic" | "openrouter" | "deepseek" | "kimi" | "gemini";
+  "openai" | "anthropic" | "openrouter" | "deepseek" | "kimi" | "gemini" | "model-server";
 
 export type ModelUse =
   | "atlas-key"
@@ -5554,7 +5554,7 @@ export interface ModelProviderView {
   name: ModelProviderName;
   shown: string;
   models: string[];
-  keys_page: string;
+  keys_page: string | null;
   free_tier: string | null;
 }
 
@@ -5575,18 +5575,21 @@ export interface ModelKeyView {
   model: string | null;
   saved_at: number | null;
   refused: string | null;
+  address: string | null;
+  notes: string[];
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
 }
 
 export type ModelKeyGetParams = Record<string, never>;
 
-/** The key the user typed, checked with its provider before it is kept. */
+/** The key the user typed, checked with its provider before it is kept; for their own model */
 export interface ModelKeySaveParams {
   request_key?: string | null;
   provider: ModelProviderName;
   model: string;
-  key: string;
+  key?: string;
+  address?: string | null;
 }
 
 export interface ModelKeyRemoveParams {

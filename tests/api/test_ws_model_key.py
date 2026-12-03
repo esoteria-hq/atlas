@@ -70,6 +70,7 @@ def test_settings_offers_each_provider_and_runs_on_atlass_key_until_one_is_saved
         "DeepSeek",
         "Kimi",
         "Gemini",
+        "Your model server",
     ]
     offered = {each["name"]: each for each in shown["providers"]}
     assert offered["deepseek"]["models"] == ["deepseek-flash", "deepseek-v4-pro"]
