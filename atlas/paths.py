@@ -14,8 +14,8 @@ from pathlib import Path
 # The PATH every program the engine starts runs with (git, LibreOffice, Poppler): the engine reads
 # no environment variable but ATLAS_HOME and its secrets. The server's apt packages are in
 # /usr/bin; a developer's Mac has them from Homebrew (/opt/homebrew/bin, /usr/local/bin on Intel).
-# On Windows each installer keeps a folder of its own, and LibreOffice's leaves its off the user's
-# PATH; winget links the programs it installs, ffmpeg among them, into one folder.
+# On Windows each program has a folder of its own, which LibreOffice's installer leaves off the
+# user's PATH; winget links the programs it installs, ffmpeg among them, into one folder.
 if sys.platform == "win32":
     _WINDOWS = os.environ.get("SYSTEMROOT", r"C:\Windows")
     _INSTALLED = os.environ.get("PROGRAMFILES", r"C:\Program Files")
