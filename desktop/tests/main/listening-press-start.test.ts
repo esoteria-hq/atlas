@@ -19,13 +19,13 @@ function press(front: Front, refusal: string | null = null) {
     helper: {
       secureInputOn: async () => false,
       frontmost: async () => front,
-      announce: (words) => void said.push(words),
     },
     refusal: () => (refusal ? { text: refusal } : null),
     capsule: {
       ...capsule,
       frontWindow: (window) => void windows.push(window),
       pressed: (at) => void pressedAt.push(at),
+      announce: (words) => void said.push(words),
     },
     openVoice: voice.open,
     escape: { arm: () => undefined, disarm: () => undefined },
@@ -68,7 +68,7 @@ describe("a press's first moments", () => {
     expect(unkeyed.pressedAt).toEqual([undefined]);
   });
 
-  it("says Listening once, for VoiceOver, as the press starts listening with its tone", async () => {
+  it("says Listening once, for a screen reader, as the press starts listening with its tone", async () => {
     const take = press({ app: "Mail" });
     take.listening.handle({ kind: "prepare" });
     await settle();

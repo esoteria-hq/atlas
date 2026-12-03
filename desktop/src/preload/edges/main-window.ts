@@ -27,6 +27,10 @@ declare module "../bridge" {
       /** The chat open in the window now, null when none is: an error the desktop logs joins that
        * chat's Trace (main/beats.ts `beatErrors`). Absent in the website, which logs nothing. */
       openChat?(sessionId: string | null): void;
+      /** Each announcement main makes for a screen reader where the helper can't (Windows), for
+       * the window's live region (main/announcer.ts); returns the unsubscribe. Absent in the
+       * website. */
+      onAnnounce?(listener: (words: string) => void): () => void;
     };
     /** A connected app's view in the main window (S31, main/view-keys.ts). Absent in the website,
      * which seals no frame. */
@@ -47,6 +51,7 @@ export const mainWindowEdge = edge("mainWindow", {
   onShown: event("main-window:shown"),
   started: send("main-window:started"),
   openChat: send("main-window:open-chat", 1),
+  onAnnounce: event("main-window:announce"),
 });
 
 export const viewsEdge = edge("views", {

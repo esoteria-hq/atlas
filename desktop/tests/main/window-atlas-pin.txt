@@ -152,6 +152,7 @@ mainWindow.isFullScreen(0 arguments): invoke main-window:is-full-screen [] -> "a
 mainWindow.isFullScreen(3 arguments): invoke main-window:is-full-screen [] -> "answer on main-window:is-full-screen"
 mainWindow.isShown(0 arguments): invoke main-window:is-shown [] -> "answer on main-window:is-shown"
 mainWindow.isShown(3 arguments): invoke main-window:is-shown [] -> "answer on main-window:is-shown"
+mainWindow.onAnnounce(listener): on main-window:announce; main telling it: nothing, heard [["told on main-window:announce"]]; unsubscribing: off main-window:announce
 mainWindow.onFullScreen(listener): on main-window:full-screen; main telling it: nothing, heard [["told on main-window:full-screen"]]; unsubscribing: off main-window:full-screen
 mainWindow.onNavigate(listener): on main-window:navigate; main telling it: nothing, heard [["told on main-window:navigate"]]; unsubscribing: off main-window:navigate
 mainWindow.onShown(listener): on main-window:shown; main telling it: nothing, heard [["told on main-window:shown"]]; unsubscribing: off main-window:shown
@@ -421,6 +422,7 @@ mainWindow.isFullScreen(0 arguments): invoke main-window:is-full-screen [] -> "a
 mainWindow.isFullScreen(3 arguments): invoke main-window:is-full-screen [] -> "answer on main-window:is-full-screen"
 mainWindow.isShown(0 arguments): invoke main-window:is-shown [] -> "answer on main-window:is-shown"
 mainWindow.isShown(3 arguments): invoke main-window:is-shown [] -> "answer on main-window:is-shown"
+mainWindow.onAnnounce(listener): on main-window:announce; main telling it: nothing, heard [["told on main-window:announce"]]; unsubscribing: off main-window:announce
 mainWindow.onFullScreen(listener): on main-window:full-screen; main telling it: nothing, heard [["told on main-window:full-screen"]]; unsubscribing: off main-window:full-screen
 mainWindow.onNavigate(listener): on main-window:navigate; main telling it: nothing, heard [["told on main-window:navigate"]]; unsubscribing: off main-window:navigate
 mainWindow.onShown(listener): on main-window:shown; main telling it: nothing, heard [["told on main-window:shown"]]; unsubscribing: off main-window:shown

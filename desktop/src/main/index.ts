@@ -28,6 +28,7 @@ import { atlasHome } from "./atlas-home";
 import { answerClipboard } from "./clipboard-text";
 import { clearLogFile, logWindow, startLogFile } from "./log-file";
 import { keepMainAlive } from "./main-faults";
+import { announcer } from "./announcer";
 import { CapsuleWindow } from "./capsule";
 import { answerCapsuleRecordings, capsuleRecordings } from "./capsule-recordings";
 import { type Compose, startCompose } from "./compose";
@@ -47,6 +48,7 @@ import {
 import { isVerifyRun, ONLY_ON_A_VERIFY_RUN, serveVerifyMenu } from "./verify-run";
 import { answeredAll, tell } from "./answer";
 import { alertsEdge } from "../preload/edges/alerts";
+import { mainWindowEdge } from "../preload/edges/main-window";
 import { keysEdge } from "../preload/edges/keys";
 import { answerAccount } from "./account";
 import { answerConnection, readConnection } from "./connection";
@@ -430,7 +432,10 @@ function startKeys({
   void helper.syncClock();
   const capsule = new CapsuleWindow({
     marks: isVerifyRun(),
-    announce: (words) => helper.announce(words),
+    announce: announcer(process.platform, {
+      helper: (words) => helper.announce(words),
+      mainWindow: (words) => sendToMainWindow(mainWindowEdge.part.onAnnounce, words),
+    }),
   });
   capsule.setSounds(readSounds());
   startAudioSettings(helper, (on) => capsule.setSounds(on));

@@ -217,8 +217,10 @@ its own clock's offset from a `clock` round trip and starts a press's timing at 
 
 `announce` posts an accessibility announcement: VoiceOver says the words while focus stays in the
 user's app, as the capsule never takes it. The desktop sends `Listening` once a press listens.
-Windows answers `unknown_command`: a UI Automation notification needs a provider element, which
-the helper has no window to give.
+Windows answers `unknown_command`, and the desktop never sends it there: Narrator speaks only what
+the focused window raises, so a UI Automation notification from the helper, or a live region in the
+capsule, goes unheard. The main window's live region says the words instead, heard while Atlas's
+window has focus (`main/announcer.ts`).
 
 ### Captured destinations (Mac)
 

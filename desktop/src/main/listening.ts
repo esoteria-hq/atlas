@@ -28,6 +28,9 @@ export interface CapsulePort {
   frontWindow?(window: Area): void;
   /** Play one of the press's sounds. */
   cue(kind: CueKind): void;
+  /** Words a screen reader says while focus stays in the user's app, as the capsule never takes
+   * it (`CapsuleWindow.announce`). */
+  announce?(words: string): void;
   openMic(takeId: string): void;
   /** Stop the mic after flushing its tail; the renderer answers with a `closed` mic event. */
   closeMic(takeId: string): void;
@@ -63,12 +66,10 @@ export interface Front {
   window?: Area;
 }
 
-/** What a press checks first: a password field owning the keyboard, and where the user is; and
- * the words VoiceOver says as it listens, from the helper as the capsule never takes focus. */
+/** What a press checks first: a password field owning the keyboard, and where the user is. */
 export interface PressChecks {
   secureInputOn(): Promise<boolean>;
   frontmost(): Promise<Front>;
-  announce?(words: string): void;
 }
 
 export interface ListeningPorts<Take extends VoiceTake> {
@@ -412,7 +413,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     if (press.started || !press.micLive || !press.voice) return;
     press.started = true;
     this.ports.capsule.cue("start");
-    this.ports.helper.announce?.("Listening");
+    this.ports.capsule.announce?.("Listening");
   }
 
   private async finish(): Promise<void> {
