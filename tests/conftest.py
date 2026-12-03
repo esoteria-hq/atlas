@@ -26,6 +26,11 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help="write each test file's time in this run into tests/durations.json, which --shard "
         "deals files by",
     )
+    parser.addoption(
+        "--verify-test-files",
+        action="store_true",
+        help="fail if any test file assigned to this process produced no test results",
+    )
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -95,3 +100,15 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
     config = session.config
     if config.getoption("record_durations") and not hasattr(config, "workerinput"):
         record(_seconds)
+    if not config.getoption("verify_test_files") or session.exitstatus not in (
+        pytest.ExitCode.OK,
+        pytest.ExitCode.NO_TESTS_COLLECTED,
+    ):
+        return
+    assigned = {Path(arg).resolve().relative_to(config.rootpath).as_posix() for arg in config.args}
+    if missing := sorted(assigned.difference(_seconds)):
+        for path in missing:
+            print(f"No test results for assigned file: {path}")
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+    else:
+        print(f"Recorded test results for all {len(assigned)} assigned files")

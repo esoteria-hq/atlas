@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 import shard_parts
 
+pytest_plugins = ["pytester"]
+
 
 def test_every_test_file_runs_in_exactly_one_part_of_one_shard() -> None:
     every = shard_parts.test_files(shard_parts.ROOT / "tests")
@@ -137,6 +139,23 @@ def test_the_run_fails_when_any_part_fails(capsys: pytest.CaptureFixture[str]) -
 
     assert not passed
     assert "== part 2: 1 files, failed (1)" in capsys.readouterr().out
+
+
+def test_a_merge_group_worker_fails_when_an_assigned_file_has_no_results(
+    pytester: pytest.Pytester,
+) -> None:
+    pytester.makepyfile(
+        test_covered="def test_covered(): pass",
+        test_missing='"This file produced no test results."',
+    )
+
+    run = pytester.runpytest_inprocess(
+        "-p", "tests.conftest", "--verify-test-files", "test_covered.py", "test_missing.py", "-q"
+    )
+
+    run.assert_outcomes(passed=1)
+    assert run.ret == pytest.ExitCode.TESTS_FAILED
+    run.stdout.fnmatch_lines(["*No test results for assigned file: test_missing.py*"])
 
 
 def test_parts_copy_the_same_migrated_database(
