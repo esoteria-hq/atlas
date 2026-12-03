@@ -347,14 +347,21 @@ describe("the apps on this Mac", () => {
     expect(ports.switched).toHaveBeenCalledTimes(2);
   });
 
-  it("Windows has Commands alone, with no permission to grant, and Linux has nothing", async () => {
-    const { ports } = mac();
+  it("Windows has Commands and Apps, with no permission to grant, and Linux has nothing", async () => {
+    const { ports, opened } = mac();
     const windows = createMacConnectors({ ...ports, platform: "win32" });
 
-    expect((await windows.read()).map((state) => state.connector)).toEqual(["mac_commands"]);
+    expect((await windows.read()).map((state) => state.connector)).toEqual([
+      "mac_commands",
+      "mac_apps",
+    ]);
     expect(
       (await windows.switchOn("mac_commands")).find((s) => s.connector === "mac_commands"),
     ).toMatchObject({ on: true, needsPermission: false });
+    expect(
+      (await windows.switchOn("mac_apps")).find((s) => s.connector === "mac_apps"),
+    ).toMatchObject({ on: true, needsPermission: false });
+    expect(opened).toEqual([]);
     expect(await createMacConnectors({ ...ports, platform: "linux" }).read()).toEqual([]);
   });
 });
