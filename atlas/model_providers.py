@@ -29,6 +29,18 @@ type KeyHeader = Literal["bearer", "x-api-key", "x-goog-api-key"]
 
 
 @dataclass(frozen=True)
+class BusyTries:
+    """The calls Atlas makes, the first included, while the model answers that it is too busy
+    (Google's 503 "high demand"), where each costs the user: Google's free tier counts them
+    against its day's requests."""
+
+    # A run's call, before a chat pauses as stuck (`task_progress.defer`).
+    run: int
+    # A call beside a run: a chat's title, compression's summary, a quantum's closing call.
+    side: int
+
+
+@dataclass(frozen=True)
 class Provider:
     name: ProviderName
     # How the user and the logs name it: "Your Anthropic key was refused".
@@ -51,6 +63,8 @@ class Provider:
     # What the provider's free tier gives and asks, said beside the key box, when every model
     # offered is free on it; None: it has none.
     free_tier: str | None = None
+    # Fewer tries than Atlas's own model gets while the model is too busy; None: as many.
+    busy_tries: BusyTries | None = None
 
     @property
     def default_model(self) -> str:
@@ -148,6 +162,7 @@ PROVIDERS: dict[ProviderName, Provider] = {
         "https://aistudio.google.com/apikey",
         "Free up to Google's limits on calls a minute and a day. On the free tier, Google may use"
         " what Atlas sends to improve its products.",
+        BusyTries(run=2, side=1),
     ),
     # The user's own server: Ollama (0.13.3 and later), LM Studio (0.3.29 and later), llama.cpp's
     # llama-server and vLLM serve the Responses API at /v1, stateless with `store: false`; most

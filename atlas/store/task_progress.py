@@ -98,6 +98,7 @@ def defer(
     *,
     now: float,
     asked: float | None = None,
+    most: int | None = None,
     jitter: Callable[[], float] = random.random,
 ) -> bool:
     """Set the task's failed model call to be tried again later; True when it is, False when the
@@ -106,12 +107,13 @@ def defer(
     The wait doubles from FIRST_WAIT_SECONDS, `jitter` (0 to 1) placing it between half of that
     and all of it, and is never shorter than the `asked` seconds the API asked for (Retry-After),
     which the jitter lengthens by at most ASKED_WAIT_SPREAD. The fast tries end at
-    `model_api_attempts`, or when the next would start past `model_retry_seconds` after the first
-    failure since the last success. A chat or Compose then pauses; Atlas's own work waits on,
-    from OUTAGE_FIRST_WAIT_SECONDS doubling to OUTAGE_MOST_WAIT_SECONDS, and pauses only
-    OUTAGE_SECONDS after that first failure."""
+    `model_api_attempts`, or `most` when the call's route gives fewer, or when the next would
+    start past `model_retry_seconds` after the first failure since the last success. A chat or
+    Compose then pauses; Atlas's own work waits on, from OUTAGE_FIRST_WAIT_SECONDS doubling to
+    OUTAGE_MOST_WAIT_SECONDS, and pauses only OUTAGE_SECONDS after that first failure."""
     # Read before the transaction, which holds the database's write lock.
     policy = execution_policy()
+    tries = policy.model_api_attempts if most is None else min(most, policy.model_api_attempts)
     with transaction(database):
         if not tasks.owned(database, task, now=now):
             return False
@@ -127,15 +129,12 @@ def defer(
         if asked is not None:
             wait = max(wait, asked * (1 + ASKED_WAIT_SPREAD * spread))
         state = "provider-backoff"
-        if (
-            attempts >= policy.model_api_attempts
-            or now + wait > first_failed + policy.model_retry_seconds
-        ):
+        if attempts >= tries or now + wait > first_failed + policy.model_retry_seconds:
             if task.trigger in SOMEONE_WAITING or now >= first_failed + OUTAGE_SECONDS:
                 tasks.pause(database, task, "provider-exhausted")
                 return False
             state = "provider-outage"
-            longer = max(0, attempts - policy.model_api_attempts)
+            longer = max(0, attempts - tries)
             outage = min(OUTAGE_FIRST_WAIT_SECONDS * 2**longer, OUTAGE_MOST_WAIT_SECONDS)
             wait = max(outage * (1 + spread) / 2, asked or 0.0)
         logger.info(

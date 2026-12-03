@@ -275,6 +275,7 @@ def _transport(
             database=database,
             name=chosen.shown,
             clock=clock,
+            busy_tries=chosen.busy_tries,
         )
     keyed: dict[str, Any] = (
         {"api_key": key} if chosen.key_header == "x-api-key" else {"auth_token": key}

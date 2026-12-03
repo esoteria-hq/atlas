@@ -51,6 +51,7 @@ from atlas.harness.openai_transport import (
 )
 from atlas.harness.pricing import Price
 from atlas.harness.request_size import input_tokens
+from atlas.model_providers import BusyTries
 from atlas.store import allowances, traces
 from atlas.store.sessions import JsonObject, ToolCall
 from atlas.store.usage import Usage
@@ -229,10 +230,11 @@ class GenerateContentTransport:
         database: sqlite3.Connection | None,
         name: str,
         clock: Callable[[], datetime],
+        busy_tries: BusyTries | None = None,
     ) -> None:
         """`shape` is a Responses API transport of the same model, which writes the body this
         one says again; `name` is the provider as the user knows it; `clock` dates a day's
-        quota."""
+        quota; `busy_tries` goes on the error of a model too busy to answer."""
         self.model = model
         self._http = http
         self._key = key
@@ -243,6 +245,7 @@ class GenerateContentTransport:
         self._database = database
         self._name = name
         self._clock = clock
+        self._busy_tries = busy_tries
 
     def usable_tokens(self, answer_tokens: int, reasoning_tokens: int) -> int:
         return self._budget - answer_tokens - reasoning_tokens
@@ -375,6 +378,7 @@ class GenerateContentTransport:
                 f"{self._name}'s {self.model} is too busy to answer right now. Try again in a"
                 f" moment, or choose another {self._name} model in Settings › Model.",
                 status=status,
+                busy_tries=self._busy_tries,
             )
         return ModelError(plainly(status), status=status)
 

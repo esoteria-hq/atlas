@@ -455,7 +455,13 @@ async def _reply_events(
             and not grace
             and not pressed
             and error.retryable
-            and task_progress.defer(run.connection, task, now=run.now(), asked=error.retry_after)
+            and task_progress.defer(
+                run.connection,
+                task,
+                now=run.now(),
+                asked=error.retry_after,
+                most=error.most_tries(execution_policy().model_api_attempts, side=False),
+            )
         ):
             if said:
                 yield MessageRetract(said)

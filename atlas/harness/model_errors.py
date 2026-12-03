@@ -2,6 +2,7 @@
 act on it (`failure`), and the plain words the user is told for an HTTP status."""
 
 from atlas.harness.events import RunFailure
+from atlas.model_providers import BusyTries
 from atlas.store import model_holds
 
 ON_OUR_SIDE = "That's on our side, not something you did."
@@ -19,9 +20,12 @@ class ModelError(Exception):
         status: int | None = None,
         retryable: bool | None = None,
         retry_after: float | None = None,
+        busy_tries: BusyTries | None = None,
     ) -> None:
         super().__init__(message)
         self.status = status
+        # The fewer tries the call's route gives a model too busy to answer; None: the usual.
+        self.busy_tries = busy_tries
         # The seconds the API asked to be left before the next try (Retry-After); None: unsaid.
         self.retry_after = retry_after
         self.retryable = (
@@ -29,6 +33,14 @@ class ModelError(Exception):
             if retryable is not None
             else status in (408, 409, 429) or (status is not None and status >= 500)
         )
+
+    def most_tries(self, usual: int, *, side: bool) -> int:
+        """The tries, the first included, a call that failed this way gets: `usual`, or fewer
+        where its route says so of a busy model (`model_providers.BusyTries`), for a run's call
+        or a `side` call beside it."""
+        if self.busy_tries is None:
+            return usual
+        return min(usual, self.busy_tries.side if side else self.busy_tries.run)
 
     @property
     def failure(self) -> RunFailure:
