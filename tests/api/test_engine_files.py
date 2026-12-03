@@ -175,6 +175,22 @@ async def test_a_link_out_of_the_folders_to_where_keys_are_kept_is_never_listed(
     assert listed(await changed(files)) == []
 
 
+@pytest.mark.parametrize("place", [".ssh", ".password-store"])
+async def test_a_place_off_limits_that_is_a_link_into_the_folders_is_never_listed_or_read(
+    files: EngineFiles, home: Path, place: str
+) -> None:
+    put(home, "Documents/keys/bank.md", "the bank's sign-in")
+    put(home, "Documents/Acme notes.md")
+    (home / place).symlink_to(home / "Documents/keys")
+
+    assert listed(await changed(files)) == ["~/Documents/Acme notes.md"]
+    with pytest.raises(Refused) as refused:
+        await files.ask(
+            "files.read", {"path": "~/Documents/keys/bank.md", "fingerprint": None, "offset": 0}
+        )
+    assert refused.value.code == "off_limits"
+
+
 async def test_files_changed_says_a_folder_was_left_unread_past_its_bound(
     files: EngineFiles, home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

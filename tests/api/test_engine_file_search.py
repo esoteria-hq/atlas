@@ -131,6 +131,23 @@ async def test_a_search_never_finds_where_keys_are_kept(files: EngineFiles, home
     assert refused.value.code == "off_limits"
 
 
+@pytest.mark.parametrize("place", [".ssh", ".password-store"])
+async def test_a_place_off_limits_that_is_a_link_into_the_folders_is_never_found_or_listed(
+    files: EngineFiles, home: Path, place: str
+) -> None:
+    put(home, "Documents/keys/acme bank.md", "acme sign-in")
+    put(home, "Documents/acme.md", "acme")
+    (home / place).symlink_to(home / "Documents/keys")
+
+    assert found(await search(files, words="acme")) == ["~/Documents/acme.md"]
+    assert found(await search(files, name="bank")) == []
+    listing = await files.ask("files.list", {"path": "~/Documents", "hidden": True, "limit": 50})
+    assert [entry["name"] for entry in listing["entries"]] == ["acme.md"]
+    with pytest.raises(Refused) as refused:
+        await files.ask("files.list", {"path": "~/Documents/keys", "hidden": True, "limit": 50})
+    assert refused.value.code == "off_limits"
+
+
 async def test_a_search_keeps_to_the_folders_switched_on(files: EngineFiles, home: Path) -> None:
     put(home, "acme.md")
     put(home, "Downloads/acme.pdf")
