@@ -147,8 +147,8 @@ def create_app(
         # A chat card's settled outcome, or a card group press's, carries its chat on.
         chat_wakes.wake(agent, connection, cards, now=clock().timestamp())
 
-    desk = _desk(using, sessions, devices, followers, routine_control, wake, one_offs)
     clients, language_model, transport = _model(openai, language_model, profile, connection)
+    desk = _desk(using, sessions, devices, followers, routine_control, wake, one_offs, transport)
     agent = _agent(
         using,
         clients,
@@ -401,15 +401,18 @@ def _desk(
     routine_control: Delegator,
     wake: Callable[[list[Card]], None],
     one_offs: OneOffTasks,
+    transport: openai_transport.OpenAITransport,
 ) -> ApprovalDesk:
     """The desk taking the rep's decisions, carrying out reviewed actions with the tools'
-    context a run would have, each as a one-off task (`one_offs`)."""
+    context a run would have, each as a one-off task (`one_offs`), whose coding job's model
+    `transport` says (`relay_refusal`)."""
     review_context = ToolContext(
         session_id="",
         memory=MemoryStore(),
         database=using.database,
         providers=using.providers,
         devices=devices,
+        relay_refusal=transport.relay_refusal,
         cloud_computer=using.cloud_computer,
         clock=using.clock,
         routine_control=routine_control,

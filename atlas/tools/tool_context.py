@@ -170,6 +170,10 @@ class ToolContext:
     # The user's Devices on the device line (`atlas.devices.devices.Devices`), passed through like
     # `providers`, so a tool can ask the user's Mac to read Notes or Messages.
     devices: object | None = None
+    # Why the model relay can't call a model for a coding job now, in the user's words, or None
+    # when it can (`OpenAITransport.relay_refusal`); None where nothing asks before a launch (a
+    # Rerun), whose relay still refuses each call.
+    relay_refusal: Callable[[], str | None] | None = None
     task: Task | None = None
     instruction_revision: str | None = None
     delegate: Delegator | None = None

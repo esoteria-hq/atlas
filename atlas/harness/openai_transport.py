@@ -281,6 +281,12 @@ class OpenAITransport:
             return subscription_choice.coding_needs_a_key(database) or not_set_up(database)
         return RelayModel(self._client, self.model, self._api, self._price, atlas_key=True)
 
+    def relay_refusal(self) -> str | None:
+        """Why a coding job's calls through the model relay can't go out now (`relayed`), in the
+        user's words; None when they can."""
+        relayed = self.relayed()
+        return relayed if isinstance(relayed, str) else None
+
     async def stream(
         self, request: ModelRequest, *, heard: Heard = None
     ) -> AsyncGenerator[StreamPart]:

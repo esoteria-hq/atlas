@@ -25,7 +25,9 @@ gets a 400, since those would act on Atlas's key. The call goes where a run's ca
 (`OpenAITransport.relayed`): the user's own model key from Settings › Model while it works, else
 the default model as the engine started with it on the key file's key; on the user's Claude or
 ChatGPT subscription with no key it gets a 503 saying a coding job still needs an AI key
-(`subscription_choice.CODING_NEEDS_A_KEY`). It goes with the run's effort, `store: false`
+(`subscription_choice.CODING_NEEDS_A_KEY`); a launch or follow-up of Atlas's coding agent asks
+the same first (`ToolContext.relay_refusal`, `coding_job_asks.without_a_model`), so there nothing
+starts: no relay token, no ask to the Mac or the cloud computer. It goes with the run's effort, `store: false`
 and the API's own needs (DeepSeek's
 placeholder thought leading each assistant turn OpenCode resends without its reasoning, a turn
 that only said something included, its anonymous user id);

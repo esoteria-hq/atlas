@@ -29,7 +29,7 @@ from atlas.tools.cloud_computer_asks import (
     saved_secrets,
 )
 from atlas.tools.coding_agent_choice import Chosen, chosen
-from atlas.tools.coding_job_asks import NO_RELAY, heard, job_driver
+from atlas.tools.coding_job_asks import NO_RELAY, heard, job_driver, without_a_model
 from atlas.tools.coding_job_views import SHOW_ITS_CARD, follow, launch_message, shown, title_of
 from atlas.tools.coding_repositories import NoRepository, repository
 from atlas.tools.no_cloud_computer import NO_CLOUD_COMPUTER
@@ -83,6 +83,8 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
     if not isinstance(picked, Chosen):
         return picked
     agent, where = picked.agent, picked.where
+    if (refused := without_a_model(agent, context, "Nothing started.")) is not None:
+        return refused
     model = text(args, "model")
     if model is not None and (refused := model_refused(agent, model)) is not None:
         return tool_error(refused)
