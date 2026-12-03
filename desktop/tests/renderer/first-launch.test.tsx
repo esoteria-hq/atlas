@@ -226,8 +226,7 @@ describe("Setting up Atlas on this Mac", () => {
 
   it("Atlas set up but unable to browse says why and the command that fixes it, with Try again beside Next", async () => {
     const { user, fake, reopen } = await welcome({ platform: "linux" });
-    await user.click(screen.getByRole("button", { name: "Skip, and run Atlas on this Mac" }));
-    await user.click(await screen.findByRole("button", { name: "On this Mac" }));
+    await user.click(screen.getByRole("button", { name: "Run on this Mac" }));
     const command =
       "cd /tmp && curl -fLO https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && sudo apt update && sudo apt install -y ./google-chrome-stable_current_amd64.deb";
 
@@ -254,8 +253,7 @@ describe("Setting up Atlas on this Mac", () => {
 
   it("Atlas set up but its Chrome didn't start, with nothing to run, offers Try again and Next", async () => {
     const { user, fake } = await welcome();
-    await user.click(screen.getByRole("button", { name: "Skip, and run Atlas on this Mac" }));
-    await user.click(await screen.findByRole("button", { name: "On this Mac" }));
+    await user.click(screen.getByRole("button", { name: "Run on this Mac" }));
 
     await tell(fake, {
       phase: "done",
