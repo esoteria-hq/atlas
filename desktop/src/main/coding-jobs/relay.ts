@@ -39,6 +39,14 @@ const NOT_RETURNED = new Set([
   "content-encoding",
 ]);
 
+/** Where the forwarder sends a job's calls: the relay's address as the engine gave it, or, given
+ * its path alone (an engine with no public address of its own: a Self-hosted Atlas), that path on
+ * `engine`, the address this app reaches the engine at; null for a path while there is none. */
+export function relayAddress(given: string, engine: string | null): string | null {
+  if (/^https?:\/\//.test(given)) return given;
+  return engine ? engine.replace(/\/+$/, "") + given : null;
+}
+
 /** A forwarder to the relay `current()` names with its token, read at each call; a call when it
  * names none is refused. */
 export async function forwardRelay(current: () => CodingRelay | null): Promise<RelayForwarder> {

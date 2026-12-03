@@ -243,6 +243,7 @@ export function mac(
     box,
     openCode = OPENCODE,
     env = {},
+    engine = null,
   }: {
     claude?: boolean;
     signedOut?: boolean;
@@ -251,6 +252,8 @@ export function mac(
     openCode?: string;
     /** More of the user's environment, as their shell holds it. */
     env?: Record<string, string>;
+    /** The engine's address the app reaches, as client.json names it. */
+    engine?: string | null;
   } = {},
 ) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-coding-home-")));
@@ -321,6 +324,7 @@ export function mac(
     cloneUrl: (repo) => join(github, `${repo.split("/")[1]}.git`),
     temps,
     skills: SKILLS,
+    engine: () => engine,
     ended: (job) => ended.push(job),
   });
   runners.push(runner);

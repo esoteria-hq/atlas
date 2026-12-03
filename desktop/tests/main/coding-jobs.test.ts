@@ -7,6 +7,7 @@
 // ones (coding-jobs-mac.ts), and a local bare repository for GitHub
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CodingStartParams } from "../../src/contract/generated";
@@ -376,6 +377,60 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
       ["Edit", "/work/repo/src/app.py"],
     ]);
   });
+
+  it.each([
+    ["a path, read against the engine's address the app reaches", "/model-relay/dana/v1"],
+    ["an address, used as it is", "ENGINE/model-relay/dana/v1"],
+  ])(
+    "sends its coding agent's model calls to the relay the engine named as %s",
+    async (_, given) => {
+      const calls: { path?: string; key?: string; body: string }[] = [];
+      const engine = createServer((request, response) => {
+        let body = "";
+        request.on("data", (chunk: Buffer) => (body += chunk.toString()));
+        request.on("end", () => {
+          calls.push({ path: request.url, key: request.headers.authorization, body });
+          response.writeHead(200, { "content-type": "text/event-stream" }).end("data: [DONE]\n\n");
+        });
+      });
+      await new Promise<void>((resolve) => engine.listen(0, "127.0.0.1", resolve));
+      const address = engine.address();
+      const engineUrl = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
+      try {
+        const { scratch, runner } = mac("commit", { engine: engineUrl });
+        await runner.handlers["coding.start"]({
+          ...ATLAS,
+          prompt: "Work SLOW",
+          relay: { base_url: given.replace("ENGINE", engineUrl), token: "the-jobs-token" },
+        });
+        await until(() => existsSync(join(scratch, "opencode.json")));
+        const config = JSON.parse(readFileSync(join(scratch, "opencode.json"), "utf8")) as {
+          providers: Record<string, { settings: { baseURL: string } }>;
+        };
+        const [provider] = Object.values(config.providers);
+        const key = readFileSync(join(scratch, "token.log"), "utf8").trim();
+
+        const answer = await fetch(`${provider?.settings.baseURL}/responses`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+          body: '{"input":"Fix it","stream":true}',
+        });
+
+        expect(answer.status).toBe(200);
+        expect(calls).toEqual([
+          {
+            path: "/model-relay/dana/v1/responses",
+            key: "Bearer the-jobs-token",
+            body: '{"input":"Fix it","stream":true}',
+          },
+        ]);
+        await runner.handlers["coding.stop"]({ job_id: JOB });
+      } finally {
+        engine.close();
+        engine.closeAllConnections();
+      }
+    },
+  );
 
   it("is interrupted by a follow-up that takes the stopped turn's place", async () => {
     const { home, scratch, runner, ended } = mac();

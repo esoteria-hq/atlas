@@ -132,6 +132,7 @@ export async function startDeviceLine({
           }),
           pushes: join(app.getPath("userData"), "coding-job-pushes"),
           stop: stopTree(process.platform),
+          engine: () => readConnection()?.serverUrl ?? null,
           ended: (job) => line.codingJobEnded(job),
         })
       : undefined;

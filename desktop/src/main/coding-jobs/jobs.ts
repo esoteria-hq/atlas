@@ -63,6 +63,7 @@ import {
   TempRefused,
 } from "./box";
 import { OpenCodeDown } from "./opencode";
+import { relayAddress } from "./relay";
 import { ownSession, saidSince, tellOwn } from "./own-agent-turns";
 import { jsonLines, PROGRAMS, quoted } from "./programs";
 import { commitsIn, type GitRead, progressIn } from "./progress";
@@ -111,6 +112,9 @@ export interface CodingJobPorts {
   temps?: string;
   /** Stops a turn's process group and everything it started. */
   stop?: (pid: number) => Promise<void>;
+  /** The engine's address this app reaches (client.json's `server_url`), which a model relay
+   * named by its path alone is read against (`relayAddress`). */
+  engine?: () => string | null;
   /** Tells the engine how a job's turn ended. */
   ended(job: CodingJobOnTheMac): void;
 }
@@ -184,7 +188,8 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
   const tokens = new Map<string, string>();
   const relayOf = (kept: Kept): CodingRelay | null => {
     const token = tokens.get(kept.job_id);
-    return kept.relay_url && token ? { base_url: kept.relay_url, token } : null;
+    const base = kept.relay_url && relayAddress(kept.relay_url, ports.engine?.() ?? null);
+    return base && token ? { base_url: base, token } : null;
   };
   const relayed = (jobId: string, relay: CodingRelay | null | undefined) => {
     if (relay) tokens.set(jobId, relay.token);
