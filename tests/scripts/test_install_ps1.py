@@ -335,3 +335,40 @@ def test_a_flag_it_cant_take_ends_before_anything_is_installed(
     assert refused.returncode == code, refused.stdout + refused.stderr
     assert refused.stderr
     assert pc.log() == []
+
+
+def with_administrator_rights_under_uac() -> bool:
+    """Whether this process has its user's administrator rights while UAC is on: a PowerShell run
+    as administrator, or an administrator's SSH session, whose tasks run with less."""
+    assert sys.platform == "win32"
+    import winreg
+
+    with winreg.OpenKey(
+        winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"
+    ) as policies:
+        uac = winreg.QueryValueEx(policies, "EnableLUA")[0]
+    return bool(ctypes.windll.shell32.IsUserAnAdmin()) and uac != 0
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32" or not with_administrator_rights_under_uac(),
+    reason="only a PowerShell with administrator rights under UAC is refused",
+)
+def test_an_install_from_powershell_run_as_administrator_is_refused_before_anything(
+    pc: Computer,
+) -> None:
+    refused = pc.install("-From", str(pc.source), "-Machine")
+
+    assert refused.returncode == 4, refused.stdout + refused.stderr
+    assert lines(refused.stdout) == [
+        [
+            "failed",
+            "4",
+            "this PowerShell runs with administrator rights, and Atlas installs for you alone. Open"
+            " PowerShell without Run as administrator and run the command again: Atlas runs with"
+            " your own rights, which can't read what an administrator's PowerShell makes.",
+        ]
+    ]
+    assert not (pc.install_dir / ".atlas-install").exists()
+    assert pc.log() == []
+    assert pc.install("-Uninstall", "-Machine").returncode == 0

@@ -15,7 +15,8 @@
 #
 # Exit codes: 0 done; 1 a step failed (its lines are in install.log); 2 a flag it doesn't know;
 # 3 a program it needs is missing; 4 this computer isn't one it supports (as for --cloud-computer
-# docker, which runs on a Mac or Linux only); 5 another install is running; 6 the code couldn't be
+# docker, which runs on a Mac or Linux only, or a PowerShell with administrator rights where UAC
+# is on); 5 another install is running; 6 the code couldn't be
 # fetched; 7 its packages couldn't be installed; 8 the engine didn't start or answer;
 # 10 installed and running, but Atlas's Chrome didn't start.
 #
@@ -264,6 +265,20 @@ function Release-Lock {
     Remove-Folder $script:LockDir
     $script:LockDir = $null
   }
+}
+
+# What a PowerShell with administrator rights makes belongs to the Administrators group, and Python
+# gives a private folder (the profile's credentials) only SYSTEM, Administrators and its owner.
+# Where UAC is on, the tasks run with the user's normal rights, in which Administrators counts for
+# nothing, so the engine could read none of it. With UAC off, or as the built-in Administrator
+# (whose rights UAC leaves whole by default), the tasks run with the same rights as the install.
+function Test-NotElevated {
+  $me = [Security.Principal.WindowsIdentity]::GetCurrent()
+  if (-not ([Security.Principal.WindowsPrincipal]$me).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { return }
+  $uac = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" -ErrorAction SilentlyContinue
+  if (-not $uac -or $uac.EnableLUA -eq 0) { return }
+  if ($me.User.Value.EndsWith("-500") -and $uac.FilterAdministratorToken -ne 1) { return }
+  Fail 4 "this PowerShell runs with administrator rights, and Atlas installs for you alone. Open PowerShell without Run as administrator and run the command again: Atlas runs with your own rights, which can't read what an administrator's PowerShell makes."
 }
 
 function Test-System {
@@ -855,6 +870,7 @@ function Show-NextSteps {
 
 function Install-Atlas {
   Test-System
+  Test-NotElevated
   New-Folder $script:InstallDir
   Write-Text "$($script:InstallDir)\.atlas-install" ""
   Take-Lock
