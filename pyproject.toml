@@ -247,9 +247,10 @@ layers = [
     coding_agent_kinds : coding_job_results : computer_lifecycle : config_file : \
     config_profile : config_proactivity : config_text : connection_problems : connector_tiles : credential_shapes : \
     credential_values : crm_account : desktop_version : document_models : file_kinds : \
-    file_limits : forgotten_topics : home_paths : http_pools : item_links : \
+    file_limits : file_locks : forgotten_topics : home_paths : http_pools : item_links : \
     linear_event_route : \
-    local_secrets : model_providers : model_relay_route : model_settings : one_off_tasks : \
+    local_secrets : model_providers : model_relay_route : model_settings : no_follow : \
+    one_off_tasks : \
     page_ground : paths : \
     pictures : \
     reading_settings : \
