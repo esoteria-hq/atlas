@@ -17,14 +17,16 @@ read, and it has no Linear issue to name.
 - **A fork never reaches our machine.** The routing step reads which repository a pull request
   came from (`HEAD_REPOSITORY`) and routes nothing for a fork, so its checks run on GitHub's
   machines. A fork gets no secrets, which already failed the routing; the rule is now explicit and
-  tested, so a later workflow change can't send one to the machine. The repository also requires
-  approval before an outside contributor's checks run at all.
+  tested, so a later workflow change can't send one to the machine. Once public, the repository
+  also requires approval before an outside contributor's checks run at all (GitHub offers that
+  setting only on a public repository).
 - **No Linear issue in the title.** The `linear-issue` check goes; the merge queue requires
   `check` and `evidence`.
 
 ## Consequences
 
-- GitHub's machines have fewer cores than the Blacksmith runners each job was sized for, so a run
-  on them takes longer, and each job's budget (`.github/ci-budgets.json`) is set from runs there.
+- GitHub's machines have fewer cores than the Blacksmith runners each job was sized for: a run
+  on them took two to four times each job's budget (`.github/ci-budgets.json`). The budgets keep
+  our own machine fast, so `check` holds a run to them only when it ran there.
 - A queued change from a fork does run on our machine: the merge queue builds it only after one
   of us chose to merge it.

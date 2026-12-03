@@ -361,9 +361,11 @@ jobs:
             desktop/scripts/test.mjs
             desktop/tests
           sparse-checkout-cone-mode: false
-      # Keep it fast: a job over its budget for setup, running or in all fails the run, naming
-      # the job, its time and its budget (.github/ci-budgets.json, scripts/ci_budgets.py).
+      # Keep our machine fast: a job over its budget for setup, running or in all fails the run,
+      # naming the job, its time and its budget (.github/ci-budgets.json, scripts/ci_budgets.py).
+      # GitHub's machines, when ours is down or for a fork, are smaller: no budget there.
       - name: every job within its budget
+        if: ${{ needs.changes.outputs.machine != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/ci_budgets.py jobs

@@ -712,8 +712,10 @@ def test_picture_uploads_move_from_mains_workflow_and_only_the_mover_may_write()
 
 
 def test_the_gate_holds_every_job_to_its_budget_once_they_all_passed() -> None:
-    # Keep it fast: a job over its budget fails the run (scripts/ci_budgets.py), read from the
-    # one data file a budget change is a reviewed diff of.
+    # Keep our machine fast: a job over its budget fails the run (scripts/ci_budgets.py), read
+    # from the one data file a budget change is a reviewed diff of. A run on GitHub's machines,
+    # when ours is down or for a fork, has no budget: they are smaller than the ones the budgets
+    # were set on.
     job = ci_jobs()["check"]
     steps = job["steps"]
     budgets = next(step for step in steps if step.get("name") == "every job within its budget")
@@ -721,7 +723,7 @@ def test_the_gate_holds_every_job_to_its_budget_once_they_all_passed() -> None:
 
     assert job["permissions"] == {"actions": "read", "contents": "read"}
     assert budgets["run"] == "python3 scripts/ci_budgets.py jobs"
-    assert "if" not in budgets  # after `every job passed`, which a failed job already fails
+    assert budgets["if"] == f"${{{{ {ON_MACHINE} != '' }}}}"
     assert steps.index(fetched) < steps.index(budgets)
     for path in (".github/ci-budgets.json", "scripts/ci_budgets.py", "scripts/ci_times.py"):
         assert path in fetched["with"]["sparse-checkout"]
