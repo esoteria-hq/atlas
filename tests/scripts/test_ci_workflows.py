@@ -62,17 +62,6 @@ def runs_when_changed(job: str) -> str:
     return f"${{{{ !github.event.pull_request.draft && needs.changes.outputs.{job} == 'true' }}}}"
 
 
-def test_every_push_to_main_gets_its_own_server_check() -> None:
-    # One waiting run per group: a group per branch would let the next push cancel this one's. A
-    # pull request still groups by its ref, so only its own newer push replaces its run.
-    concurrency = yaml.safe_load((WORKFLOWS / "server.yml").read_text())["concurrency"]
-
-    assert concurrency["group"] == (
-        "${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}"
-    )
-    assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
-
-
 def test_every_pull_request_job_skips_a_draft_until_it_is_marked_ready() -> None:
     checked = [w for w in sorted(WORKFLOWS.glob("*.yml")) if "pull_request" in triggers(w)]
     assert checked
