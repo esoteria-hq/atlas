@@ -41,6 +41,7 @@ INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md")
 # desktop's lint formats every markdown file under desktop/.
 NOT_DOCS = (".claude/skills/verify-atlas/", "THIRD_PARTY_NOTICES.md", "skills/", "desktop/")
 ENGINE_SIDE = (
+    ".claude/skills/verify-atlas/",
     "atlas/",
     "formal/",
     "skills/",
@@ -110,7 +111,7 @@ def is_desktop_only(path: str) -> bool:
 
 
 def _unknown(path: str) -> bool:
-    return not path.startswith("desktop/") and not is_engine_side(path)
+    return path != "scripts/install.sh" and not path.startswith(("desktop/", *ENGINE_SIDE))
 
 
 def jobs_for(changed: list[str]) -> dict[str, bool]:

@@ -144,7 +144,7 @@ def test_an_example_file_the_desktops_tests_read_runs_them(example: str) -> None
     ],
 )
 def test_a_coding_agent_file_the_desktop_reads_runs_its_tests(path: str) -> None:
-    assert jobs_for([path]) == EVERY_JOB
+    assert jobs_for([path]) == EVERY_TEST_JOB
 
 
 @pytest.mark.parametrize(
@@ -162,7 +162,16 @@ def test_the_users_own_coding_agents_lockfiles_are_the_engines_side_alone(lockfi
 
 
 def test_the_verify_atlas_skill_is_code_its_tests_cover() -> None:
-    assert jobs_for([".claude/skills/verify-atlas/card_tour.py"]) == EVERY_JOB
+    assert jobs_for([".claude/skills/verify-atlas/card_tour.py"]) == {
+        "python-tests": True,
+        "desktop": False,
+        "real-app": True,
+        "formal": False,
+    }
+
+
+def test_the_installer_runs_app_and_engine_checks_without_model_checking() -> None:
+    assert jobs_for(["scripts/install.sh"]) == EVERY_TEST_JOB
 
 
 def test_a_bundled_skills_instructions_are_what_atlas_ships() -> None:
