@@ -54,6 +54,8 @@ export class FakeComputer {
   readonly appOrigins: { connect: string[]; resource: string[] }[] = [];
   readonly sealedCanvases: ShownCanvas[] = [];
   readonly canvasPdfs: (ShownCanvas & { title: string })[] = [];
+  /** The pages handed to main to open in the user's browser. */
+  readonly linksOpened: string[] = [];
   /** The Drive files' links handed to main to open in the rep's browser (Open in {app}). */
   readonly driveFilesOpened: string[] = [];
   /** The apps Atlas reaches on this Mac (none on Windows): none until a test adds them, so a test
@@ -151,7 +153,9 @@ export class FakeComputer {
   > {
     return {
       links: {
-        open: () => undefined,
+        open: (link) => {
+          this.linksOpened.push(link);
+        },
         openDriveFile: (link) => {
           this.driveFilesOpened.push(link);
         },

@@ -8,12 +8,16 @@ PKCE on loses its refresh tokens after 30 days), the code exchange and refresh s
 ID and secret by HTTP Basic, and the rep's token comes back under `authed_user`. Token rotation
 is on: an access token lasts 12 hours, and each refresh token works once. Every Web API answer
 is HTTP 200 with `ok` true or false, so a refused token is an error code (`invalid_auth`), not a
-401; `_PROBLEMS` turns each code into a kind of problem with words for the rep. Requests go only
+401; `_PROBLEMS` turns each code into a kind of problem with words for the user. A Self-hosted
+Atlas, whose http address Slack's sign-in can't return to, takes instead the User OAuth Token of
+the user's own app made from Atlas's `manifest` (`own_token`): with token rotation off it never
+expires, and having no refresh token it is never refreshed. Requests go only
 to Slack's Web API, a file's bytes only from Slack's files host (`slack_files`), and a shared
 file's bytes only to an upload address on that host (`slack_uploads`;
 docs/adr/2026-10-09-slack-through-its-own-api-as-the-rep.md).
 """
 
+import json
 import logging
 import re
 from typing import Any
@@ -23,6 +27,7 @@ import httpx
 
 from atlas.integrations.errors import BUSY, ProblemKind, ProviderError, retry_after
 from atlas.integrations.json_shapes import json_object
+from atlas.integrations.keys import KeyRefused
 from atlas.integrations.oauth import Account, OAuthApp, OAuthError, SignedOut, lasting
 from atlas.integrations.tokens import Tokens
 from atlas.workspace import Workspace
@@ -243,6 +248,10 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
     and a new refresh token, which replaces the old one, since each works once. Slack answers
     them flat; under `authed_user` is read too. Raises SignedOut when Slack refuses the refresh
     token or has signed the rep out, OAuthError for any other refusal."""
+    if not tokens.refresh_token or not app.client_id:
+        # The user's own app's token (`own_token`), or one Esoteria's app gave on an Atlas set up
+        # for the user's own app: only a new token replaces it.
+        raise SignedOut("no_refresh_token")
     response = await http.post(
         app.token_url,
         data={"grant_type": "refresh_token", "refresh_token": tokens.refresh_token},
@@ -289,6 +298,54 @@ async def account(http: httpx.AsyncClient, tokens: Tokens) -> Account:
         address=urlsplit(str(signed_in.get("url", ""))).hostname or "",
     )
     return Account(email.lower(), str(name), workspace=workspace, member=member)
+
+
+def manifest() -> str:
+    """The manifest the user makes their own Slack app from on a Self-hosted Atlas, whose
+    sign-in Slack can't return to (http, not https): Atlas's user scopes and no bot, so it acts
+    as the user alone, as Esoteria's app does; token rotation off, so the User OAuth Token it
+    shows once installed never expires (docs.slack.dev, App manifest reference)."""
+    return json.dumps(
+        {
+            "display_information": {
+                "name": "Atlas",
+                "description": "Atlas reads and sends Slack messages as you.",
+            },
+            "oauth_config": {"scopes": {"user": list(SLACK_SCOPES)}},
+            "settings": {"token_rotation_enabled": False},
+        },
+        indent=2,
+    )
+
+
+# Why Slack refused a pasted token, in the user's words; any other code is named.
+_TOKEN_REFUSED = {
+    "invalid_auth": "Slack doesn't accept that token. Copy the User OAuth Token again from your"
+    " app's OAuth & Permissions page.",
+    "not_authed": "Paste the User OAuth Token from your app's OAuth & Permissions page.",
+    "token_revoked": "That token was revoked. Install your app again and copy its new User OAuth"
+    " Token.",
+    "token_expired": "That token has expired: your app has token rotation on. Make the app from"
+    " Atlas's manifest, which turns it off.",
+    "account_inactive": "Your account in that Slack workspace was deactivated.",
+    "missing_scope": "That token doesn't allow {needed}. Make the app from Atlas's manifest, then"
+    " install it again and copy the new token.",
+    "no_email": "That token doesn't allow users:read.email. Make the app from Atlas's manifest,"
+    " then install it again and copy the new token.",
+}
+
+
+async def own_token(http: httpx.AsyncClient, token: str) -> tuple[Account, Tokens]:
+    """Whose the User OAuth Token the user's own app showed is (`account`), and the tokens to
+    keep: no refresh token and no expiry, with Atlas's scopes, which its manifest asks for.
+    Raises KeyRefused in the user's words, httpx errors when Slack can't be reached."""
+    tokens = Tokens(access_token=token, refresh_token="", expires_at=None, scopes=SLACK_SCOPES)
+    try:
+        return await account(http, tokens), tokens
+    except OAuthError as refused:
+        needed = refused.answer.get("needed") if isinstance(refused, _Refused) else None
+        words = _TOKEN_REFUSED.get(refused.error, f"Slack refused that token ({refused.error}).")
+        raise KeyRefused(words.format(needed=needed or "what Atlas needs")) from refused
 
 
 async def revoke(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens) -> None:

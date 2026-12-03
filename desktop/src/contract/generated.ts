@@ -2657,6 +2657,27 @@ export interface ConnectorSetting {
   secret?: boolean;
 }
 
+/** How the user registers their own app with a vendor, on an Atlas with no client of */
+export interface OwnAppView {
+  console: string;
+  steps: string[];
+  return_address: string;
+  scopes: string[];
+  optional_scopes: string[];
+  client_id: string | null;
+  kind: "client";
+}
+
+/** The user's own app, made from a manifest, whose token the user pastes to connect. */
+export interface OwnAppTokenView {
+  console: string;
+  steps: string[];
+  manifest: string;
+  token_name: string;
+  token_prefix: string;
+  kind: "token";
+}
+
 /** A connector the user signs in to, a tile on the Connectors page. */
 export interface SignInConnectorView {
   name: string;
@@ -2672,6 +2693,7 @@ export interface SignInConnectorView {
   why?: string | null;
   id: Provider;
   connects_by: "sign_in";
+  own_app?: OwnAppView | OwnAppTokenView | null;
 }
 
 /** A connector the user pastes a key for, a tile on the Connectors page. */
@@ -2714,6 +2736,32 @@ export type ConnectorListParams = Record<string, never>;
 
 export interface ConnectorListResult {
   connectors: ConnectorView[];
+}
+
+export interface OwnAppSaveParams {
+  request_key?: string | null;
+  provider: Provider;
+  client_id: string;
+  client_secret: string;
+}
+
+export type OwnAppSaveResult = Record<string, never>;
+
+export interface OwnAppRemoveParams {
+  request_key?: string | null;
+  provider: Provider;
+}
+
+export type OwnAppRemoveResult = Record<string, never>;
+
+export interface OwnAppConnectParams {
+  request_key?: string | null;
+  provider: Provider;
+  token: string;
+}
+
+export interface OwnAppConnectResult {
+  connection: ConnectionView;
 }
 
 // atlas.api.contracts.costs: Recorded usage and separately labelled infrastructure and paid-tool estimates.
@@ -8636,6 +8684,12 @@ export interface RpcMethods {
   "connection.update": { params: ConnectionUpdateParams; result: ConnectionUpdateResult };
   /** Every connector this Atlas knows, in the order the Connectors page lists them: its shelf, how it connects, whether this server offers it (one whose client ID or secret isn't in the key file is listed, never connectable), and the user's connections to it. */
   "connector.list": { params: ConnectorListParams; result: ConnectorListResult };
+  /** Connect the account whose token the user's own app showed, for a vendor whose sign-in can't return to this Atlas (Slack's User OAuth Token, `own_app.kind` token): checked with the vendor and kept with no expiry, never refreshed; the same account again updates its connection. Refused (invalid params) where no such app is offered, or with the vendor's reason in the user's words when the token isn't one or the vendor refuses it; an internal error when the vendor didn't answer. */
+  "connector.own_app.connect": { params: OwnAppConnectParams; result: OwnAppConnectResult };
+  /** Forget the user's own app with a vendor; the connector is offered no more until another is saved. Refused (invalid params) while an account is connected through it. */
+  "connector.own_app.remove": { params: OwnAppRemoveParams; result: OwnAppRemoveResult };
+  /** Keep the client ID and secret of the app the user registered with a vendor themselves, on an Atlas that offers their own app for it (`own_app`), replacing any they saved; the connector is offered at once, its sign-in through that app. Refused (invalid params) where no own app is offered, with an empty ID or secret, or while an account is connected through it. */
+  "connector.own_app.save": { params: OwnAppSaveParams; result: OwnAppSaveResult };
   /** Read billed model usage, estimates, and pending reservations separately. */
   "cost.read": { params: CostReadParams; result: CostReadResult };
   /** Keep the desktop's timings (a Compose press's key, capsule, send, answer, typing; an error), to join the Trace of the run each belongs to. */

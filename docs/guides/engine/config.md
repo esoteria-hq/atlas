@@ -40,8 +40,8 @@
   (`docs/adr/2026-11-13-the-users-own-coding-agents-are-off-until-a-legal-ok.md`), part of the
   prompt version, so a switch re-pins every session at its next run; `proactivity_settings()`: the `proactivity:` keys, `enabled` (true;
   false pauses source collection, proactive investigation and rounds, keeping receipts for
-  resume; no app is checked on a timer of its own but a quiet Gmail or Google Calendar,
-  `api/quiet_sources.py`), `catchup_days` (7, 1 to 30,
+  resume; no app is checked on a timer of its own but a quiet Gmail or Google Calendar and
+  mail nothing tells Atlas about, `api/quiet_sources.py`), `catchup_days` (7, 1 to 30,
   how far back a lost or new source position reads) and `rounds` (`every_minutes` 60, 5 to 1440;
   `day_start_hour` 8 and `day_end_hour` 20, 24 for midnight: a round every interval through the
   user's own day, `api/rounds.py`); `end_of_day_hour` is deprecated, accepted and ignored: a

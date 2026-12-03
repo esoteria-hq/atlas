@@ -3,6 +3,8 @@
 Status: accepted (2026-11-25). Amends "Atlas never checks an app on a timer"
 (`docs/specs/2026-10-14-google-source-observation.md`, Chat and Meet;
 `docs/specs/2026-10-15-proactive-coverage-and-acceptance.md`) for Gmail and Google Calendar.
+Amended by [Mail nothing tells Atlas about is read every few minutes](2026-11-30-mail-nothing-tells-atlas-about-is-read-every-few-minutes.md):
+mail with no push set up is read every three minutes.
 
 ## Context
 
