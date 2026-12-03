@@ -21,6 +21,7 @@ def job(name: str, setup: int, running: int, after: int = 3) -> dict[str, Any]:
 
     return {
         "name": name,
+        "labels": ["atlas-ci"],
         "started_at": at(0),
         "completed_at": at(setup + running + after),
         "steps": [
@@ -39,6 +40,13 @@ def test_jobs_within_their_budgets_pass() -> None:
 
     assert problems == []
     assert lines == ["desktop (2/4): setup 8/25 s, running 24/45 s, total 35/70 s"]
+
+
+def test_mixed_runners_only_hold_jobs_on_our_machine_to_their_budgets() -> None:
+    selector = job("changes", 1, 20) | {"labels": ["ubuntu-24.04"]}
+    _, problems = over([selector, job("python-static", 30, 30)], BUDGETS)
+
+    assert problems == ["python-static: setup took 30 s, over its budget of 25 s"]
 
 
 def test_a_slow_job_is_named_with_its_time_and_its_budget() -> None:
@@ -77,7 +85,12 @@ def test_a_job_with_no_budget_fails_so_a_new_job_gets_one() -> None:
 
 
 def test_the_check_job_and_a_job_that_checked_nothing_are_not_held() -> None:
-    skipped: dict[str, Any] = {"name": "formal", "started_at": None, "completed_at": None}
+    skipped: dict[str, Any] = {
+        "name": "formal",
+        "labels": [],
+        "started_at": None,
+        "completed_at": None,
+    }
 
     assert over([job("check", 50, 50), skipped], BUDGETS) == ([], [])
 
