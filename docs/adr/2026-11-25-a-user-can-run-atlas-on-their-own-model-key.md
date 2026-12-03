@@ -109,7 +109,11 @@ profile (`config.secret`, `harness/model_apis.py`). A profile had no key of its 
     at midnight Pacific time, so trying sooner can't work: it is `UsedUpUntil`, held as a plan at
     its usage limit is (`plan_limit.waits`): work nobody waits on waits `plan-limit` until then,
     and the user's own chat turn ends at once saying the allowance is used up for that model,
-    when it renews, and that another Gemini model may still have some.
+    when it renews, and that another Gemini model may still have some. A model the free tier
+    doesn't include answers a 429 naming every free-tier quota with no `quotaValue` ("limit:
+    0"); no wait renews it, so it waits on the user as a refused key does, saying the free tier
+    doesn't include that model. Google's 503 "high demand" is retried as any busy model's is,
+    and names the busy model and another Gemini model as the way out when the tries run out.
 - **A call on the user's key is priced at nothing** (`own_model.NOTHING`). Its tokens are kept in
   `usage`; the user's provider bills them. So it never counts toward a free week's Model allowance
   (docs/adr/2026-11-25-the-builder-enforces-a-free-weeks-model-allowance.md), whose sum of `usage`
@@ -133,15 +137,15 @@ profile (`config.secret`, `harness/model_apis.py`). A profile had no key of its 
 - No live call has been made yet: no key was at hand. The wiring is proven on scripted
   providers. Anthropic's and OpenRouter's Messages streams, and OpenRouter with a model that
   isn't Claude, wait on a real key.
-- Gemini has made no live model call either: no Google key was at hand on 2026-12-03. Google's
-  live answers proved the request's shape, the key check and a refused key's 400; the stream, the
-  thought signatures resent, how its models take a strict JSON schema with `["string", "null"]`
-  types, and the exact 429 bodies (written from Google's documented `QuotaFailure` and
-  `RetryInfo`) wait on a real key. Google no longer publishes the free tier's requests a minute
-  or a day for these models (AI Studio shows each project's). Measured on the scripted fixture, a
-  chat's first turn makes two calls (its run and its title), a later turn one, and a turn with
-  one tool call two (the call, then the answer after its result); background work (memory
-  upkeep, routines) takes more from the same allowance.
+- Gemini ran live on a real free-tier key on 2026-12-03 (verify run
+  `2026-12-03-17-07-24-479479`): chats answered, a tool call and its signature went back,
+  and all 17 of Atlas's JSON formats were taken as written, on `gemini-3.5-flash-lite`. The free
+  tier allows 250,000 input tokens a minute per model, cached tokens counted in full, so about
+  three of Atlas's 60,000 to 90,000-token calls a minute; a fourth waits about 50 s.
+  `gemini-3.8-flash` allows 20 requests a day, and Google's 503s count toward them: it answered
+  only "high demand" for over half an hour, and its 20 were spent on those with no answer.
+  `gemini-4-hydrogen` answered only 503s. A chat's ordinary turn made one call, a turn with a
+  tool call two, and one Rolodex update nine.
 - A run's spending caps (a Rolodex reading's daily limit) don't count calls on the user's key,
   since they cost nothing here. Atlas can spend more of the user's provider credit than a cap
   would allow on Atlas's key.

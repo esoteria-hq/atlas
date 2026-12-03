@@ -66,7 +66,8 @@ One history format and three transports (the Responses API's, the Messages API's
   Google refuses a key with a 400 `API_KEY_INVALID`, read as refused like a 401. Its free tier's
   429 names the quota: a minute's is retryable after the `RetryInfo` delay, and a day's is
   `UsedUpUntil` midnight Pacific time, which work nobody waits on waits out as `plan-limit` and
-  the user's own turn ends on, saying so.
+  the user's own turn ends on, saying so. Every quota with no `quotaValue` is a model the free
+  tier doesn't include: `ModelNotSetUp`, waiting on the user to choose another.
 
 - **A profile on the user's Claude subscription** (chosen in Settings › Model, kept in the
   profile by `store.model_keys.choose_subscription`, or `model: claude-subscription` in its
