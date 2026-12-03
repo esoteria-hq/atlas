@@ -96,6 +96,11 @@ def client_file() -> Path:
     return atlas_home() / "client.json"
 
 
+def meeting_models_dir() -> Path:
+    """The local recording transcriber's executable and model weights."""
+    return atlas_home() / "models" / "meetings"
+
+
 def credentials_dir() -> Path:
     """credentials/: each connection's OAuth tokens, one 0600 file each, in a 0700 folder."""
     return atlas_home() / "credentials"

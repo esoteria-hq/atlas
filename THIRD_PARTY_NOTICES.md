@@ -139,6 +139,18 @@ It is downloaded separately, not included in this repository or application. The
 revision and each artifact's checksum are in `desktop/src/main/meetings/diarizer.ts`.
 Model source: https://huggingface.co/FluidInference/nemotron-3-diarization-coreml.
 
+## NVIDIA meeting transcription
+
+Atlas downloads NVIDIA NeMo-Speech.cpp v0.3.1 under the Apache License 2.0. Its release archives
+carry the license and notices for the bundled components.
+Runtime source: https://github.com/NVIDIA/NeMo-Speech.cpp/releases/tag/v0.3.1.
+
+Atlas downloads NVIDIA's Parakeet TDT 0.6B v3 Q8 weights under CC BY 4.0 and NVIDIA's Nemotron 3
+Diarization Q8 weights under the NVIDIA Open Model, Data and Weights License 1.1. NVIDIA
+published both GGUF conversions. The pins are in `atlas/voice/meeting_model.py`.
+Model sources: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 and
+https://huggingface.co/nvidia/Nemotron-3-Diarization.
+
 ## NAudio
 
 The Windows recorder depends on NAudio 2.2.1, MIT License, Copyright (c) Mark Heath.
