@@ -98,7 +98,15 @@ def test_a_called_cloud_service_shard_has_a_budget() -> None:
 
 
 @pytest.mark.parametrize("bad", [None, "missing", "stale", "skipped", "failed"])
-@pytest.mark.parametrize("target", ["cloud-computer / conformance", "mac-commands / box"])
+@pytest.mark.parametrize(
+    "target",
+    [
+        "cloud-computer / conformance",
+        "mac-commands / box",
+        "native-helpers / mac",
+        "native-helpers / windows",
+    ],
+)
 def test_the_merge_gate_checks_conformance_at_the_candidate_sha(
     bad: str | None, target: str
 ) -> None:
@@ -117,24 +125,30 @@ def test_the_merge_gate_checks_conformance_at_the_candidate_sha(
         for shard in range(1, 4)
     ]
     conformance = {
-        "cloud-computer / conformance": "Run infra/cloud-computer/conformance/in-docker.sh",
-        "mac-commands / box": (
+        "cloud-computer / conformance": ["Run infra/cloud-computer/conformance/in-docker.sh"],
+        "mac-commands / box": [
             "Run bun run test tests/main/mac-commands-box.test.ts "
             "tests/main/coding-jobs-box.test.ts"
-        ),
+        ],
     }
-    for name, step in conformance.items():
+    native = yaml.safe_load((REPO / ".github/workflows/helpers.yml").read_text())["jobs"]
+    for platform, spec in native.items():
+        conformance[f"native-helpers / {platform}"] = [
+            f"Run {step['run']}" for step in spec["steps"] if "/conformance/" in step.get("run", "")
+        ]
+    for name, tests in conformance.items():
         outcome = bad if name == target else None
         if outcome == "missing":
             continue
+        steps = [{"name": step, "conclusion": "success"} for step in tests]
+        if outcome == "skipped":
+            steps[-1]["conclusion"] = "skipped"
         jobs.append(
             {
                 "name": name,
                 "head_sha": "different" if outcome == "stale" else "queued",
                 "conclusion": "failure" if outcome == "failed" else "success",
-                "steps": [
-                    {"name": step, "conclusion": "skipped" if outcome == "skipped" else "success"}
-                ],
+                "steps": steps,
             }
         )
 

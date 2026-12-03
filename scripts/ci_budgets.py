@@ -100,23 +100,42 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
 def missing_merge_checks(jobs: Sequence[Job], sha: str) -> list[str]:
     """Conformance checks without a successful test step on the current merge candidate."""
     expected = {
-        f"cloud-computer / service ({part})": f"Run scripts/check cloud-computer --shard={part}"
+        f"cloud-computer / service ({part})": (f"Run scripts/check cloud-computer --shard={part}",)
         for part in ("1/3", "2/3", "3/3")
     }
-    expected["cloud-computer / conformance"] = "Run infra/cloud-computer/conformance/in-docker.sh"
-    expected["mac-commands / box"] = (
-        "Run bun run test tests/main/mac-commands-box.test.ts tests/main/coding-jobs-box.test.ts"
+    expected.update(
+        {
+            "cloud-computer / conformance": ("Run infra/cloud-computer/conformance/in-docker.sh",),
+            "mac-commands / box": (
+                "Run bun run test tests/main/mac-commands-box.test.ts "
+                "tests/main/coding-jobs-box.test.ts",
+            ),
+            "native-helpers / mac": (
+                "Run python3 desktop/native/conformance/run.py "
+                "desktop/native/mac/.build/universal/atlas-helper",
+                "Run python3 desktop/native/conformance/mac_shortcut_events.py",
+                "Run python3 desktop/native/conformance/mac_capture_context.py",
+                "Run python3 desktop/native/conformance/mac_browser_controls.py",
+                "Run python3 desktop/native/conformance/mac_selection_copy.py",
+            ),
+            "native-helpers / windows": (
+                "Run python desktop/native/conformance/run.py "
+                "desktop/native/windows/bin/publish/atlas-helper.exe",
+                "Run dotnet run --project "
+                "desktop/native/conformance/windows-shortcuts/AtlasShortcutChecks.csproj",
+            ),
+        }
     )
-    passed = {
-        job["name"]
-        for job in jobs
-        if job.get("head_sha") == sha
-        and job.get("conclusion") == "success"
-        and any(
-            step.get("name") == expected.get(job["name"]) and step.get("conclusion") == "success"
-            for step in job.get("steps", [])
-        )
-    }
+    passed: set[str] = set()
+    for job in jobs:
+        name = job["name"]
+        if name not in expected or job.get("head_sha") != sha or job.get("conclusion") != "success":
+            continue
+        steps = {
+            step["name"] for step in job.get("steps", []) if step.get("conclusion") == "success"
+        }
+        if steps.issuperset(expected[name]):
+            passed.add(name)
     return sorted(expected.keys() - passed)
 
 
@@ -172,7 +191,7 @@ def main(argv: Sequence[str]) -> int:
             for name in missing:
                 print(f"ci: {name} has no passing test result for {sha}")
             if not missing:
-                print(f"ci: verified cloud-computer and macOS conformance at {sha}")
+                print(f"ci: verified cloud-computer and native conformance at {sha}")
         return int(bool(problems or missing))
     if argv[:1] == ["time"] and len(argv) > 3 and argv[2] == "--":
         return timed(argv[1], argv[3:], budgets)
