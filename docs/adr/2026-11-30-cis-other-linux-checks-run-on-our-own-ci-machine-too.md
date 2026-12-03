@@ -49,6 +49,11 @@ move, and the machine should take as much of the bill as it can (Linear ESO-615)
   as passed. `evidence` then fails, so a change lands only when every job of the evidence
   workflow passed, `where` too (ESO-850). Merging the three into one job was the other way to stop paying three minutes for
   seconds of work, and would have changed the names the merge waits on.
+
+  **3 Dec 2026.** The required `evidence` check now uses the workflow's existing GitHub-hosted
+  job. Recent runs spent more time waiting for a slot on our machine than checking the
+  description. The job reports the same `evidence` status and still routes the upload mover.
+  The mover keeps its own write permissions and runs only on open, ready pull requests.
 - **The machine keeps Chrome stable current.** `setup.sh` installs it from Google's repository,
   as a cloud computer does, and a timer upgrades it every six hours; the service's tests take a
   worker per core of the slot, where `-n logical` would count all 96.
