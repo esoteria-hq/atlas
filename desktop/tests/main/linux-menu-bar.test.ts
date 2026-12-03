@@ -17,7 +17,7 @@ const { startMenuBar } = await import("../../src/main/app-menu");
 const ports = {
   open: () => {},
   command: () => {},
-  sendLogs: () => {},
+  debugReport: () => {},
   developer: () => false,
   voice: () => [],
   onChange: () => () => {},
