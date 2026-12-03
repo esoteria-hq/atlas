@@ -25,6 +25,13 @@ SETUID_SANDBOX_FAILED = (
     " Zygote process exited prematurely with exit code 82 (setuid sandbox: failed to move to new"
     " namespaces)"
 )
+# Debian's Chromium 156 there: an ERROR line, not a FATAL one, and exit 1 (measured 2026-12-03).
+DEBIAN_CHROMIUM_NO_SANDBOX = (
+    "[183:183:1203/192014.747144:ERROR:content/browser/zygote_host/zygote_host_impl_linux.cc:130]"
+    " No usable sandbox! If this is a Debian system, please install the chromium-sandbox package to"
+    " solve this problem. If you want to live dangerously and need an immediate workaround, you can"
+    " try using --no-sandbox."
+)
 
 
 @pytest.fixture
@@ -114,3 +121,16 @@ def test_in_a_terminal_the_container_gets_its_words_once(docker: Computer) -> No
     shown = [line.strip() for line in installed.stdout.splitlines()]
     assert shown.count(CONTAINER_WORDS) == 1
     assert "Then run this again, and Atlas uses it." not in shown
+
+
+def test_debians_chromium_its_container_stops_gets_the_containers_words_and_no_download(
+    docker: Computer,
+) -> None:
+    (Path(docker.env["FAKES"]) / "google-chrome").unlink()
+    a_program(docker, "chromium", f"echo '{DEBIAN_CHROMIUM_NO_SANDBOX}' >&2\nexit 1\n")
+
+    installed = docker.install("--from", str(docker.source), "--no-app", "--machine")
+
+    assert installed.returncode == 10, installed.stdout + installed.stderr
+    assert installed.stdout.splitlines()[-1] == f"failed\t10\t{CONTAINER_WORDS}"
+    assert not downloaded_chrome(docker)
