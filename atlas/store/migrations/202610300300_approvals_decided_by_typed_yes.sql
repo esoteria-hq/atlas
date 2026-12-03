@@ -1,5 +1,5 @@
 -- A card can be decided by the user's typed yes: "send it" in the chat while its draft card shows
--- counts as pressing Send (Grok's), and the card keeps that it was typed (`decided_by` 'typed').
+-- counts as pressing Send, and the card keeps that it was typed (`decided_by` 'typed').
 -- SQLite can't change a CHECK constraint in place, so the table is rebuilt as the migration before
 -- rebuilt it, every column, CHECK value, row, index and trigger kept.
 CREATE TABLE approvals_rebuilt (

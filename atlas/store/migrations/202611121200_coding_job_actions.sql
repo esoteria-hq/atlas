@@ -1,5 +1,4 @@
--- What CodingAgent keeps of a coding job beyond its launch, Grok Bot's CloudAgent's way
--- (.scratch/coding-agents/issues/20-the-coding-agent-tool-does-what-grok-bot-s-does.md): when it
+-- What CodingAgent keeps of a coding job beyond its launch: when it
 -- was archived (`archived_at`, kept from lists until unarchived) or deleted (`deleted_at`, kept
 -- for the Trail, gone from every list), its change counts as last read while it works
 -- (`changes`, JSON added/removed/files), the model the user asked for (`model`), the names of the

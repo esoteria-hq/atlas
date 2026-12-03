@@ -1,4 +1,4 @@
--- Info cards shown by id, Grok Bot's way (docs/adr/2026-11-07-info-cards-show-by-id.md): a tool
+-- Info cards shown by id (docs/adr/2026-11-07-info-cards-show-by-id.md): a tool
 -- that found something (a Hacker News story, a Reddit post, a feed's entry) registers its card in
 -- a chat and gives the model a short id; SendToUser lists the id and the card shows under that
 -- message. A table of its own, which the release before never reads.
