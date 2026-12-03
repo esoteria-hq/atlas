@@ -63,6 +63,12 @@ def config_file(home: Path | None = None) -> Path:
     return (home or atlas_home()) / "config.yaml"
 
 
+def key_file(home: Path | None = None) -> Path:
+    """The profile's key file, keys.env: one `NAME=value` per line, which the installer's service
+    reads into the engine's environment as it starts."""
+    return (home or atlas_home()) / "keys.env"
+
+
 def hosted_mcp_catalog_file() -> Path:
     """Inspected hosted MCP preset metadata shipped with the engine."""
     return Path(__file__).with_name("hosted_mcp_catalog.json")
@@ -290,9 +296,6 @@ SERVER_EMAIL = Path("/etc/atlas/email.json")
 # What the gateway and the builder are set to that isn't secret: Stripe's Price, the most reps
 # this server holds, the downloads address (`atlas.gateway.settings`).
 GATEWAY_SETTINGS = Path("/etc/atlas/gateway.json")
-# Where every profile on the server copies its Traces: Esoteria's Langfuse's address, kept by
-# profilectl and written into each profile's config.yaml (`profilectl langfuse-address`).
-LANGFUSE_RECORD = Path("/etc/atlas/langfuse.json")
 # The release the server runs now (`scripts/release.py`, stamped RELEASE).
 LIVE_RELEASE = Path("/opt/atlas/current")
 # The machine broker (`atlas machines`, root): its socket, where any local user may connect and

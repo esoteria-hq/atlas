@@ -37,12 +37,14 @@ The engine's services and its own work: concerns and what each needs, one-off ta
   again once it runs well. A new job is a kind in `atlas/proactive/builtin_jobs.py` (`JobKind(run, longest_run,
   lease=, every=)`; `run` takes a `Using` and returns its counts (while it runs, `store.runs.job` names
   its job run, so a model call it makes outside any agent run is traced under it:
-  `traces.job_calls`, `atlas trace show job:<id>`); after each look, `atlas worker` copies the
-  Traces waiting in `trace_outbox` to Langfuse (`Worker(after_look=)`, `proactive/trace_copy.py`,
-  their spans in `proactive/trace_spans.py`, the client `integrations/langfuse.py`): no job, so
-  no job run every few seconds; a run's Trace is queued as it ends, a job run's once it called
-  the model, and each copy first queues the side calls settled and never copied
-  (`trace_outbox.queue_side_calls`: a coding job's per coding job, every other one alone); and sends the server's run alarms their counts (`proactive/run_metrics.py`, StatsD
+  `traces.job_calls`, `atlas trace show job:<id>`); the engine, not `atlas worker`, copies the
+  Traces waiting in `trace_outbox` to the user's Langfuse every `trace_copy.EVERY` seconds
+  (`own_work`'s `trace_copy`, `proactive/trace_copy.py`, their spans in
+  `proactive/trace_spans.py`, the client `integrations/langfuse.py`): no job, so no job run
+  every few seconds; a run's Trace is queued as it ends, a job run's once it called the model,
+  and each copy first queues the side calls settled and never copied
+  (`trace_outbox.queue_side_calls`: a coding job's per coding job, every other one alone);
+  after each look `atlas worker` sends the server's run alarms their counts (`proactive/run_metrics.py`, StatsD
   to the CloudWatch agent: runs ended, failing, spend, failing in a row, the oldest waiting copy's
   age and how many Langfuse refused); `every`, when given, says how often it
   runs, asked at every look and kept by `atlas.store.jobs.set_every`, which moves its next run by

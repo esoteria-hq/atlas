@@ -1,4 +1,4 @@
-"""A fake of Esoteria's Langfuse, served to httpx in-process: it keeps every OTLP export it is
+"""A fake of the user's Langfuse, served to httpx in-process: it keeps every OTLP export it is
 sent, the traces it is asked to delete, the scores written and the dataset items saved, and it can
 be down (every request a 503) until a test brings it back, or take a request and lose its answer
 (a read timeout after it was taken, so the sender can't tell whether it went).

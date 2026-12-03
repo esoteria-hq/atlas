@@ -30,8 +30,8 @@ _CLAIMED_AS_FORGET_EVERYTHING_BEGAN = (
 # How often the worker looks for due jobs: a job set due now (a new connection) waits at most this.
 LOOK_EVERY = timedelta(seconds=5)
 
-# What the worker does after each look, on the profile's database and clock: copying Traces to
-# Langfuse (`trace_copy`), publishing run counts (`run_metrics`).
+# What the worker does after each look, on the profile's database and clock: publishing run counts
+# (`run_metrics`).
 type AfterLook = Callable[[Using], Awaitable[object]]
 
 
@@ -96,7 +96,7 @@ class Worker:
 
     async def look(self) -> None:
         """Run every job due now, one at a time, until none is, then each of `after_look`
-        (copying Traces to Langfuse, publishing run counts), a failure of one logged. A run keeps
+        (publishing run counts), a failure of one logged. A run keeps
         its job while it goes on, its lease renewed meanwhile, up to the longest a run of its
         kind may take, when it is stopped and recorded cut off; it is stopped too as soon as its
         job is no longer its own (another worker took it), and then records nothing. One that

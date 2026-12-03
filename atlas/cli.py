@@ -36,15 +36,27 @@ COMMAND_MODULES: dict[str, tuple[str, str]] = {
 
 
 def _langfuse(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    import getpass
+
+    from atlas import langfuse_config
     from atlas.langfuse_check import langfuse_check_command
-    from atlas.langfuse_config import save_address
 
     if args.action == "check":
         sys.exit(langfuse_check_command())
+    if args.action == "off":
+        langfuse_config.switch_off()
+        print("This profile's Traces are no longer copied to Langfuse.")
+        return
+    if sys.stdin.isatty():
+        public_key = input("Langfuse public key (pk-lf-...): ").strip()
+        secret_key = getpass.getpass("Langfuse secret key (sk-lf-...): ").strip()
+    else:
+        public_key, secret_key = sys.stdin.readline().strip(), sys.stdin.readline().strip()
     try:
-        save_address(args.address)
+        langfuse_config.switch_on(args.address, public_key, secret_key)
     except ValueError as refused:
-        parser.exit(2, f"atlas langfuse set-address: {refused}\n")
+        parser.exit(2, f"atlas langfuse set: {refused}\n")
+    print(f"This profile's Traces are copied to {args.address.rstrip('/')} from now on.")
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -113,7 +125,7 @@ def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
         from atlas.harness.openai_transport import client_from_config
         from atlas.integrations.providers import providers_from_config
         from atlas.integrations.tokens import prime_credentials
-        from atlas.proactive import run_metrics, trace_copy
+        from atlas.proactive import run_metrics
         from atlas.proactive.worker import SystemClock, Worker
         from atlas.store import db
 
@@ -126,7 +138,7 @@ def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
             providers,
             clock,
             openai=client_from_config(),
-            after_look=(trace_copy.copier(), run_metrics.publisher()),
+            after_look=(run_metrics.publisher(),),
         )
         asyncio.run(_worker_watched(worker, providers, clock))
     else:
@@ -468,14 +480,14 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
         "line in place of choosing one); nothing when none does",
     )
     _add_guest_commands(commands)
-    langfuse = commands.add_parser("langfuse", help="where this profile's Traces are copied")
+    langfuse = commands.add_parser("langfuse", help="copy this profile's Traces to your Langfuse")
     langfuse_actions = langfuse.add_subparsers(dest="action", required=True)
     langfuse_actions.add_parser(
-        "set-address", help="Esoteria's Langfuse's address (profilectl, as the profile's user)"
-    ).add_argument("address", help="such as http://10.0.1.23:3000")
+        "set", help="copy them to the Langfuse at this address, its project's keys on stdin"
+    ).add_argument("address", help="such as https://cloud.langfuse.com or http://127.0.0.1:3000")
+    langfuse_actions.add_parser("off", help="stop copying them; what Langfuse holds stays there")
     langfuse_actions.add_parser(
-        "check",
-        help="prove what Atlas relies on in Esoteria's Langfuse with a canary run (Admins, root)",
+        "check", help="prove what Atlas relies on in that Langfuse with a canary run"
     )
     _add_cloud_computer_command(commands)
     return parser
