@@ -23,10 +23,10 @@ import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Final, cast
+from typing import Final
 
 from atlas.coding_agent_kinds import MAC, CodingAgentName, Place
-from atlas.coding_job_results import Changes, Result, artifact_of, changes_of
+from atlas.coding_job_results import Changes, Result, changes_of, from_kept
 from atlas.store import background_commands, coding_job_repositories, coding_job_tokens, tasks
 from atlas.store.coding_job_allowance import said_at_the_end
 from atlas.store.db import transaction
@@ -755,7 +755,7 @@ def _jobs(
                 title,
                 branch,
                 at,
-                _result(outcome),
+                from_kept(outcome),
                 call,
                 state,
                 device,
@@ -775,26 +775,3 @@ def _jobs(
 
 def _counts(changes: Changes) -> dict[str, int]:
     return {"added": changes.added, "removed": changes.removed, "files": changes.files}
-
-
-def _result(outcome: str | None) -> Result | None:
-    if outcome is None:
-        return None
-    kept = cast(dict[str, Any], json.loads(outcome))
-    commits = cast(list[list[str]], kept.get("commits") or [])
-    return Result(
-        state=str(kept["state"]),
-        branch=kept.get("branch"),
-        commits=tuple((sha, subject) for sha, subject in commits),
-        summary=str(kept.get("summary") or ""),
-        error=kept.get("error"),
-        pr_url=kept.get("pr_url"),
-        not_pushed=kept.get("not_pushed"),
-        transcript=kept.get("transcript"),
-        artifacts=tuple(
-            each
-            for each in map(artifact_of, cast(list[object], kept.get("artifacts") or []))
-            if each is not None
-        ),
-        changes=changes_of(kept.get("changes")),
-    )

@@ -1,8 +1,9 @@
 """How a coding job stands, in the one shape its driver reports it (`integrations.coding_agents`),
-the store keeps it (`store.coding_jobs`) and its run is told it (`harness.coding_job_news`), and
-how a job on the user's Mac said it stands (`from_the_mac`). A leaf: it imports nothing of Atlas
-but the coding agents' own leaf (`coding_agent_kinds`)."""
+the store keeps it (`store.coding_jobs`, read back by `from_kept`) and its run is told it
+(`harness.coding_job_news`), and how a job on the user's Mac said it stands (`from_the_mac`). A
+leaf: it imports nothing of Atlas but the coding agents' own leaf (`coding_agent_kinds`)."""
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, cast
@@ -157,4 +158,28 @@ def from_the_mac(agent: str, said: Mapping[str, Any]) -> Result:
             if each is not None
         )[:MOST_ARTIFACTS],
         changes=changes_of(said.get("changes")),
+    )
+
+
+def from_kept(outcome: str | None) -> Result | None:
+    """How a job ended as the store keeps it (its `outcome`, JSON), or None while it works."""
+    if outcome is None:
+        return None
+    kept = cast(dict[str, Any], json.loads(outcome))
+    commits = cast(list[list[str]], kept.get("commits") or [])
+    return Result(
+        state=str(kept["state"]),
+        branch=kept.get("branch"),
+        commits=tuple((sha, subject) for sha, subject in commits),
+        summary=str(kept.get("summary") or ""),
+        error=kept.get("error"),
+        pr_url=kept.get("pr_url"),
+        not_pushed=kept.get("not_pushed"),
+        transcript=kept.get("transcript"),
+        artifacts=tuple(
+            each
+            for each in map(artifact_of, cast(list[object], kept.get("artifacts") or []))
+            if each is not None
+        ),
+        changes=changes_of(kept.get("changes")),
     )
