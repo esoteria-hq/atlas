@@ -36,6 +36,11 @@ $ChromeSha256 = "fda73ca9ffc7f02c5c85165cb472152540a76a7cecd8ec11314ea781e445410
 $GitVersion = "2.56.1"
 $GitUrl = "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.1/MinGit-2.56.1-64-bit.zip"
 $GitSha256 = "4a92850b6e917da4fd010669b614b55dccf5b0ec333a534cc4be4700dfefdafd"
+# Microsoft's Visual C++ runtime DLLs, as the msvc-runtime wheel carries them: onnxruntime (which
+# markitdown's file-type check loads) needs msvcp140.dll, which Python doesn't bring and a PC
+# without the runtime installed lacks. Putting them beside Python needs no admin rights.
+$RuntimeUrl = "https://files.pythonhosted.org/packages/98/33/be9ef68901200813fc174a06758b4ae48ca4eb58fa783280dd879d5fd048/msvc_runtime-14.51.36231-cp312-cp312-win_amd64.whl"
+$RuntimeSha256 = "89f70d1a37bb64164cdb09d02dd82d6b1400e1310be2995b4ed5a9f23efe2222"
 $CodexVersion = "0.172.0"
 $Arrow = [char]0x203A
 $GoogleChromeCommand = "winget install --exact --id Google.Chrome"
@@ -373,7 +378,34 @@ function Get-Packages {
   }
   $script:Atlas = "$($script:Code)\.venv\Scripts\atlas.exe"
   if (-not (Test-Path $script:Atlas)) { Fail 7 "the packages installed, but $($script:Atlas) isn't there." }
+  Add-VcRuntime
   Get-Git
+}
+
+# The runtime DLLs Python's home lacks, put there: Windows looks in the running program's own
+# folder before System32, so every package's library finds them, whether the PC has the runtime
+# installed or not. Python's own vcruntime140 files are kept.
+function Add-VcRuntime {
+  $homes = @(Get-ChildItem -Directory "$($script:InstallDir)\python" -ErrorAction SilentlyContinue |
+    Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and (Test-Path "$($_.FullName)\python.exe") })
+  $lacking = @($homes | Where-Object { -not (Test-Path "$($_.FullName)\msvcp140.dll") })
+  if ($lacking.Count -eq 0) { return }
+  $scratch = "$($script:InstallDir)\python\.fetching-runtime"
+  Remove-Folder $scratch
+  New-Folder $scratch
+  if (-not (Save-Download $RuntimeUrl "$scratch\runtime.zip")) { Fail 7 "couldn't download the Visual C++ runtime from $RuntimeUrl." }
+  if ((Get-Sha256 "$scratch\runtime.zip") -ne $RuntimeSha256) {
+    Remove-Folder $scratch
+    Fail 7 "the Visual C++ runtime downloaded from $RuntimeUrl isn't the one Atlas pins; nothing of it was kept."
+  }
+  if (-not (Expand-Zip "$scratch\runtime.zip" "$scratch\unpacked")) { Fail 7 "couldn't unpack the Visual C++ runtime." }
+  $dlls = @(Get-ChildItem "$scratch\unpacked\*.data\data\*.dll")
+  foreach ($pythonHome in $lacking) {
+    foreach ($dll in $dlls) {
+      if (-not (Test-Path "$($pythonHome.FullName)\$($dll.Name)")) { Copy-Item $dll.FullName $pythonHome.FullName }
+    }
+  }
+  Remove-Folder $scratch
 }
 
 # MinGit in Atlas's own folder, fetched once and checked by SHA-256. Windows finds a program the
