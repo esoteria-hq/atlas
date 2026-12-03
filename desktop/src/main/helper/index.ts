@@ -26,7 +26,10 @@ export function startHelper(
   ports: Pick<HelperClientOptions, "onKeyEvent" | "onFocusEvent" | "onInterrupted">,
 ): HelperClient {
   const client = new HelperClient({
-    spawn: () => spawn(runningHelperPath(), [], { stdio: ["pipe", "pipe", "inherit"] }),
+    // The Windows helper is a console program: unhidden, it opens a console window, which
+    // Narrator then moves focus into.
+    spawn: () =>
+      spawn(runningHelperPath(), [], { stdio: ["pipe", "pipe", "inherit"], windowsHide: true }),
     ...ports,
   });
   client.start();
@@ -41,7 +44,7 @@ export function grantsNow(automationOf: readonly string[] = []): Promise<Grants 
     execFile(
       helperPath(),
       ["permissions-now", ...automationOf],
-      { timeout: 5_000, maxBuffer: 64 * 1024 },
+      { timeout: 5_000, maxBuffer: 64 * 1024, windowsHide: true },
       (error, stdout) => {
         if (error) return resolve(null);
         try {

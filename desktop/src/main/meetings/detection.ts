@@ -10,8 +10,11 @@ export interface CallReading {
 }
 const run: ProbeCommand = (binary, args) =>
   new Promise((resolve) =>
-    execFile(binary, args, { timeout: 4000, maxBuffer: 64 * 1024 }, (error, stdout) =>
-      resolve(error ? null : stdout.trim()),
+    execFile(
+      binary,
+      args,
+      { timeout: 4000, maxBuffer: 64 * 1024, windowsHide: true },
+      (error, stdout) => resolve(error ? null : stdout.trim()),
     ),
   );
 export class CallDetector {
