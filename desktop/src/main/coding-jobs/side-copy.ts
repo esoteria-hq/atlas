@@ -1,0 +1,207 @@
+// A coding job on one of the user's Project folders works in a side copy of it: a git worktree at
+// the job folder's `repo`, on its Work branch, which so is the project's own branch from the start,
+// while the user's checkout, their uncommitted work and the project's git settings stay as they
+// were. Everything the job needs of the project is here: the checks on the folder and where the
+// copy starts, made before anything is (`chooseSideCopy`); the worktree (`makeSideCopy`); what
+// the job's box may write of the project's git folder (`projectGit`, `box.ts`); and the push from
+// that git folder to the project's origin (`publishSideCopy`). git runs on the project only out of
+// the box, with no hook and no file system monitor, and the worktree's `.git` file, which the job
+// may rewrite, is read once, before the job ever ran
+// (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
+import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import type { CodingStartParams } from "../../contract/generated";
+import { DeviceRefused } from "../device/asks";
+import { remoteOf } from "../project-folders/find";
+import type { ProjectGit } from "./box";
+import { quoted } from "./programs";
+import { pushWorkBranch, type Pushed, type Run, type WorkBranch } from "./push";
+
+/** git on the user's project, outside the box: no hook it holds runs, and no file system monitor
+ * starts. */
+const GIT = "git -c core.hooksPath=/dev/null -c core.fsmonitor=false";
+
+/** The Project folder a job works a side copy of, as its record keeps it; each path where it
+ * really is. */
+export interface SideCopy {
+  folder: string;
+  /** The project's name, its folder's, as the user calls it. */
+  name: string;
+  /** git's folder the project shares with every worktree of it: where the Work branch is, and
+   * where the push takes it from. */
+  common: string;
+  /** The commit the side copy starts at: the starting ref's, else the project's current one. */
+  base: string;
+  /** The branch its pull request goes into: the starting ref, when that names a branch. */
+  into: string | null;
+  /** The side copy's own folder in `common` (`worktrees/<name>`), as git named it once it made the
+   * copy, before the job ran; none until then. */
+  admin: string | null;
+}
+
+export interface SideCopyPorts {
+  /** The home folder; a Project folder is in it. */
+  home: string;
+  /** The user's own shell, outside the box. */
+  run: Run;
+  /** Whether a real path is off-limits, Atlas's own folders and its coding jobs' among them. */
+  offLimits(real: string): boolean;
+  /** The folder every coding job's folder is in, which no project may hold. */
+  jobs: string;
+}
+
+/** The Project folder a start names (`folder`), checked, and where its side copy starts; null for
+ * a start with none. Makes nothing. Refuses (`DeviceRefused`, saying why) a folder that isn't in
+ * the home folder or isn't there, an off-limits one (Atlas's own and its coding jobs' among them)
+ * or one holding Atlas's coding jobs, one with no git project, or whose git folder is any of
+ * those, a starting ref it has no commit for, and a project with no commit yet. */
+export async function chooseSideCopy(
+  ports: SideCopyPorts,
+  params: Pick<CodingStartParams, "folder" | "starting_ref">,
+): Promise<SideCopy | null> {
+  const asked = params.folder;
+  if (!asked) return null;
+  const refuse = (why: string) =>
+    new DeviceRefused("failed", `${asked} ${why}, so nothing started.`);
+  const home = realpathSync(ports.home);
+  const folder = realOrNull(resolve(home, asked.replace(/^~\/?/, "")));
+  if (folder === null || !statSync(folder).isDirectory()) throw refuse("isn't on this Mac");
+  const shut = shutTo(ports, home);
+  if (shut(folder)) throw refuse("is a folder Atlas never works in");
+  if (lstatOrNull(join(folder, ".git")) === null) throw refuse("isn't a git project (no .git)");
+  const found = await ports.run(`${GIT} rev-parse --path-format=absolute --git-common-dir`, folder);
+  const common = found.code === 0 ? realOrNull(found.output.trim()) : null;
+  if (common === null) throw refuse(`isn't a project git can read: ${found.output.trim()}`);
+  if (shut(common)) throw refuse("keeps its git data in a folder Atlas never works in");
+  const ref = params.starting_ref ?? "HEAD";
+  const based = await ports.run(
+    `${GIT} rev-parse --verify --quiet --end-of-options ${quoted(`${ref}^{commit}`)}`,
+    folder,
+  );
+  if (based.code !== 0) {
+    throw refuse(params.starting_ref ? `has no branch or commit ${ref}` : "has no commit yet");
+  }
+  return {
+    folder,
+    name: basename(folder),
+    common,
+    base: based.output.trim(),
+    into: params.starting_ref ? await branchNamed(ports.run, folder, params.starting_ref) : null,
+    admin: null,
+  };
+}
+
+/** Makes the side copy at `repository` on `branch` from its base, or takes the one an earlier run
+ * made, and names its own folder in the project's git folder (`admin`); why not, else null.
+ * Running again ends the same: the branch an earlier run made is taken as it is. */
+export async function makeSideCopy(
+  run: Run,
+  copy: SideCopy,
+  branch: string,
+  repository: string,
+): Promise<string | null> {
+  if (copy.admin !== null && existsSync(join(repository, ".git"))) return null;
+  if (!existsSync(join(repository, ".git"))) {
+    const there = await run(`${GIT} rev-parse --verify --quiet refs/heads/${branch}`, copy.folder);
+    const made = await run(
+      there.code === 0
+        ? `${GIT} worktree add --quiet --force ${quoted(repository)} ${quoted(branch)}`
+        : `${GIT} worktree add --quiet -b ${quoted(branch)} ${quoted(repository)} ${copy.base}`,
+      copy.folder,
+    );
+    if (made.code !== 0) {
+      return `Atlas couldn't make a side copy of the project ${copy.name}: ${made.output.trim().slice(-500)}`;
+    }
+  }
+  const named = await run(`${GIT} rev-parse --path-format=absolute --git-dir`, repository);
+  const admin = named.code === 0 ? realOrNull(named.output.trim()) : null;
+  if (admin === null || !admin.startsWith(join(copy.common, "worktrees") + "/")) {
+    return `Atlas couldn't find the side copy of the project ${copy.name} in its git folder.`;
+  }
+  copy.admin = admin;
+  return null;
+}
+
+/** What the job's box knows of its Project folder (`box.ts`); none for a job with no side copy. */
+export function projectGit(copy: SideCopy | undefined, branch: string): ProjectGit | null {
+  return copy ? { checkout: copy.folder, common: copy.common, admin: copy.admin, branch } : null;
+}
+
+/** Pushes the Work branch as every job's is pushed (`pushWorkBranch`), taken from the project's
+ * own git folder, never through the side copy, to `origin` as the user's git names it: on GitHub
+ * its pull request opens (into the starting ref's branch); elsewhere it is pushed with none; with
+ * no origin nothing is pushed. Each end says the branch is in the project too. */
+export async function publishSideCopy(
+  run: Run,
+  copies: string,
+  copy: SideCopy,
+  work: Omit<WorkBranch, "repository" | "to">,
+  summary: string,
+): Promise<Pushed> {
+  const inProject = `${work.branch} is in the project on this Mac.`;
+  const origin = await run(`${GIT} config --get remote.origin.url`, copy.folder);
+  if (origin.code !== 0 || !origin.output.trim()) {
+    return {
+      pr_url: null,
+      not_pushed: `The project ${copy.name} has no remote, so nothing was pushed: ${inProject}`,
+    };
+  }
+  const address = await run(`${GIT} remote get-url --push origin`, copy.folder);
+  const where = remoteOf(origin.output.trim());
+  const pr = where.kind === "github" ? { repo: where.repo, into: copy.into } : null;
+  const pushed = await pushWorkBranch(
+    run,
+    copies,
+    { ...work, repository: copy.common, to: { url: address.output.trim(), pr } },
+    summary,
+  );
+  if (pushed.not_pushed !== null)
+    return { ...pushed, not_pushed: `${pushed.not_pushed} ${inProject}` };
+  if (pr !== null) return pushed;
+  const host = hostOf(origin.output.trim());
+  return {
+    pr_url: null,
+    not_pushed: `Pushed ${work.branch} to the project's origin${host ? ` (${host})` : ""}, but opened no pull request: Atlas opens pull requests only on GitHub. The branch is in the project ${copy.name} on this Mac too.`,
+  };
+}
+
+/** Whether a real path is one no Project folder's job may work in: off-limits, outside the home
+ * folder, the home folder itself, or holding Atlas's coding jobs. */
+function shutTo(ports: SideCopyPorts, home: string): (real: string) => boolean {
+  const jobs = realOrNull(ports.jobs) ?? ports.jobs;
+  return (real) =>
+    ports.offLimits(real) || !real.startsWith(`${home}/`) || `${jobs}/`.startsWith(`${real}/`);
+}
+
+/** The branch `ref` names in the project, as a pull request goes into it; none for a tag or a
+ * commit. `ref` never starts with a dash (the contract's `StartingRef`): rev-parse prints the
+ * `--end-of-options` other commands take. */
+async function branchNamed(run: Run, folder: string, ref: string): Promise<string | null> {
+  const named = await run(`${GIT} rev-parse --symbolic-full-name ${quoted(ref)}`, folder);
+  const full = named.code === 0 ? named.output.trim() : "";
+  return /^refs\/(?:heads|remotes\/origin)\/(.+)$/.exec(full)?.[1] ?? null;
+}
+
+/** The host an address names, never the sign-in it may carry; none for a folder. */
+function hostOf(url: string): string | null {
+  const found =
+    /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]*@)?([^/:]+)/i.exec(url) ?? /^(?:[^@/]+@)?([^/:]+):/.exec(url);
+  const host = found?.[1];
+  return host && host !== "file" ? host : null;
+}
+
+function realOrNull(path: string): string | null {
+  try {
+    return realpathSync(path);
+  } catch {
+    return null;
+  }
+}
+
+function lstatOrNull(path: string) {
+  try {
+    return lstatSync(path);
+  } catch {
+    return null;
+  }
+}

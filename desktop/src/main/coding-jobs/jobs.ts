@@ -1,7 +1,8 @@
 // Coding jobs on this Mac (`coding.start`, `.reply`, `.stop`, `.status`, `.dump`, `.transcript`):
 // one long-running job each, in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`, never in
-// the user's own copy of the repository. The repository is cloned into the folder's `repo` with the
-// user's own GitHub sign-in (git and their credential helper) onto the job's Work branch; the coding
+// the user's own checkout. The repository is cloned into the folder's `repo` with the user's own
+// GitHub sign-in (git and their credential helper) onto the job's Work branch, or, for one of the
+// user's Project folders, `repo` is a side copy of it on that branch (`side-copy.ts`); the coding
 // agent (the user's Claude Code or Codex under their own sign-in, or Atlas's coding agent through
 // the model relay, OpenCode's server of the job's own, `opencode.ts`; each takes its turns in
 // `own-agent-turns.ts` or `atlas-agent-turns.ts`) works there, as one process group in the job's
@@ -26,11 +27,9 @@ import { spawn } from "node:child_process";
 import { loginEnvironment } from "../login-environment";
 import {
   closeSync,
-  constants,
   copyFileSync,
   existsSync,
   mkdirSync,
-  openSync,
   readdirSync,
   realpathSync,
   renameSync,
@@ -55,8 +54,10 @@ import { stopStrays, stopStraysNow } from "./strays";
 import { served, tell } from "./atlas-agent-turns";
 import {
   boxEnvironment,
+  EXCLUDES,
   jobTemp,
   makeTemp,
+  type ProjectGit,
   removeTemp,
   REPOSITORY,
   STATE,
@@ -68,6 +69,7 @@ import { ownSession, saidSince, tellOwn } from "./own-agent-turns";
 import { jsonLines, PROGRAMS, quoted } from "./programs";
 import { commitsIn, type GitRead, progressIn } from "./progress";
 import { pushWorkBranch, workRange } from "./push";
+import { chooseSideCopy, makeSideCopy, projectGit, publishSideCopy } from "./side-copy";
 import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
   type Ask,
@@ -78,8 +80,9 @@ import {
   type Spawned,
   type Halt,
   type TurnPorts,
+  appendingTo,
 } from "./turn";
-import { deliver, NotHanded, told } from "./uploads";
+import { deliver, IMAGE_TYPES, NotHanded, told } from "./uploads";
 
 /** Where every job's folder is, from the home folder. */
 export const CODING_JOBS_FOLDER = "Atlas/coding-jobs";
@@ -99,12 +102,17 @@ export interface CodingJobPorts {
   /** Where a repository is cloned from: GitHub, by its owner/name. */
   cloneUrl?: (repo: string) => string;
   /** The box a job's coding agent runs in (`box.ts`), around the shell's program, for the job's
-   * folder and its own temporary folder (`jobTemp`); none where there is no sandbox-exec. */
+   * folder, its own temporary folder (`jobTemp`) and the Project folder it works a side copy of;
+   * none where there is no sandbox-exec. */
   box?: (
     folder: string,
     agent: MacCodingAgent,
     temp: string,
+    project: ProjectGit | null,
   ) => { program: string; args: string[] } | null;
+  /** Whether a real path is off-limits to a job (`offLimitsOn`), Atlas's own folders and its coding
+   * jobs' among them: no Project folder's job works there. */
+  offLimits(real: string): boolean;
   /** Atlas's coding skills as the app carries them (`skills.ts`); none gives the job none. */
   skills?: string;
   /** Where the app keeps a job's Work branch while it pushes it, out of the job's box: Atlas's
@@ -261,7 +269,8 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
   const boxedCommand = (kept: Kept, command: string) => {
     const folder = folderOf(kept.job_id);
     const shell = (ports.boxShell ?? ports.shell)(command);
-    const boxed = ports.box?.(folder, kept.agent, tempOf(kept.job_id));
+    const project = projectGit(kept.project, kept.work_branch);
+    const boxed = ports.box?.(folder, kept.agent, tempOf(kept.job_id), project);
     return {
       program: boxed?.program ?? shell.program,
       args: [...(boxed ? [...boxed.args, shell.program] : []), ...shell.args],
@@ -274,8 +283,12 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
   /** What every command in the job's box starts with, `added` on top (`boxEnvironment`). */
   const boxEnvOf = async (kept: Kept, added: Record<string, string> = {}) => {
     login ??= loginEnvironment(ports.shell, env, ports.home);
-    const state = join(folderOf(kept.job_id), STATE);
-    return { ...boxEnvironment(await login, kept.agent, state, tempOf(kept.job_id)), ...added };
+    const places = {
+      state: join(folderOf(kept.job_id), STATE),
+      temp: tempOf(kept.job_id),
+      excludes: join(folderOf(kept.job_id), EXCLUDES),
+    };
+    return { ...boxEnvironment(await login, kept.agent, places, kept.identity ?? null), ...added };
   };
 
   /** git on the job's repository in the job's box (`progress.ts`). */
@@ -336,11 +349,31 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     writeFileSync(join(folderOf(jobId), "events.jsonl"), `${lines}\n`, { mode: 0o600 });
   };
 
-  /** Clone the repository (or make a new one) and take the Work branch. */
+  /** Make the job's repository on its Work branch, and read who its commits are by while the job
+   * hasn't run: the user's git names them, which the box's git can't read (`boxEnvironment`). */
   const prepare = async (kept: Kept): Promise<string | null> => {
     const repository = join(folderOf(kept.job_id), REPOSITORY);
     mkdirSync(join(folderOf(kept.job_id), STATE), { recursive: true, mode: 0o700 });
-    if (existsSync(join(repository, ".git"))) return null;
+    const problem = kept.project
+      ? await makeSideCopy(run, kept.project, kept.work_branch, repository)
+      : existsSync(join(repository, ".git"))
+        ? null
+        : await made(kept, repository);
+    if (problem) return problem;
+    if (kept.identity === undefined) {
+      const [name, email] = await Promise.all(
+        ["user.name", "user.email"].map(async (setting) =>
+          (await run(`git config --get ${setting}`, repository)).output.trim(),
+        ),
+      );
+      kept.identity = name && email ? { name, email } : null;
+    }
+    keep(kept);
+    return null;
+  };
+
+  /** Clone the repository (or make a new one) and take the Work branch. */
+  const made = async (kept: Kept, repository: string): Promise<string | null> => {
     const branch = quoted(kept.work_branch);
     const made = kept.repo
       ? await run(
@@ -355,16 +388,9 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     const start = await run("git rev-parse --verify --quiet HEAD", repository);
     kept.start = start.code === 0 ? start.output.trim() : null;
     const branched = await run(`git checkout --quiet -b ${branch}`, repository);
-    if (branched.code !== 0)
-      return `Atlas couldn't take the Work branch: ${branched.output.trim()}`;
-    // The job's git reads none of the user's settings (`signedOut`): their name and email go in
-    // its repository's own, so its commits are still theirs.
-    for (const setting of ["user.name", "user.email"]) {
-      const value = (await run(`git config --get ${setting}`, repository)).output.trim();
-      if (value) await run(`git config ${setting} ${quoted(value)}`, repository);
-    }
-    keep(kept);
-    return null;
+    return branched.code === 0
+      ? null
+      : `Atlas couldn't take the Work branch: ${branched.output.trim()}`;
   };
 
   const binaryOf = async (agent: MacCodingAgent): Promise<string | null> => {
@@ -392,8 +418,13 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     }
   };
 
-  const commitsOf = (kept: Kept) =>
-    commitsIn(readerOf(kept), workRange(kept.start, kept.work_branch));
+  // A side copy's commits are read from its project's own git folder, as its push takes them,
+  // whatever the job made of the side copy's `.git` file.
+  const commitsOf = (kept: Kept) => {
+    const from = kept.project ? `--git-dir=${quoted(kept.project.common)} ` : "";
+    const read: GitRead = (gitArgs) => readerOf(kept)(from + gitArgs);
+    return commitsIn(read, workRange(kept.start, kept.work_branch));
+  };
 
   /** Push the Work branch and open (or keep) its pull request with the user's sign-ins, as the
    * server would (`push.ts`). */
@@ -402,7 +433,8 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     commits: CodingCommit[],
     summary: string,
   ): Promise<Pick<CodingJobOnTheMac, "pr_url" | "not_pushed">> => {
-    if (!kept.repo) return { pr_url: null, not_pushed: null };
+    const { project, repo } = kept;
+    if (!repo && !project) return { pr_url: null, not_pushed: null };
     if (commits.length === 0) {
       return {
         pr_url: null,
@@ -410,22 +442,19 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           "It made no commits on its Work branch, so nothing was pushed and no pull request opened.",
       };
     }
-    const pushed = await pushWorkBranch(
-      run,
-      pushes,
-      {
-        jobId: kept.job_id,
-        repository: join(folderOf(kept.job_id), REPOSITORY),
-        repo: kept.repo,
-        url: cloneUrl(kept.repo),
-        branch: kept.work_branch,
-        start: kept.start,
-        title: kept.title,
-        draft: kept.draft,
-        prUrl: kept.pr_url,
-      },
-      summary,
-    );
+    const work = {
+      jobId: kept.job_id,
+      branch: kept.work_branch,
+      start: kept.start,
+      title: kept.title,
+      draft: kept.draft,
+      prUrl: kept.pr_url,
+    };
+    const repository = join(folderOf(kept.job_id), REPOSITORY);
+    const to = { url: cloneUrl(repo ?? ""), pr: repo ? { repo, into: null } : null };
+    const pushed = project
+      ? await publishSideCopy(run, pushes, project, work, summary)
+      : await pushWorkBranch(run, pushes, { ...work, repository, to }, summary);
     kept.pr_url = pushed.pr_url ?? kept.pr_url;
     return pushed;
   };
@@ -435,7 +464,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
   const take = (kept: Kept, ask: Ask): Said => {
     const repository = join(folderOf(kept.job_id), REPOSITORY);
     const attached = ask.attachments ?? [];
-    const handed = deliver(repository, attached);
+    const handed = deliver(repository, join(folderOf(kept.job_id), EXCLUDES), attached);
     const text = told(ask.prompt, handed);
     writeFileSync(join(folderOf(kept.job_id), `turn-${kept.turns}.txt`), text, { mode: 0o600 });
     keep(kept);
@@ -603,6 +632,10 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
             `${name} isn't installed on this Mac: Atlas runs the user's own ${name} there and never installs it.`,
           );
         }
+        const side = await chooseSideCopy(
+          { home: ports.home, run, offLimits: ports.offLimits, jobs: root },
+          params,
+        );
         mkdirSync(folderOf(params.job_id), { recursive: true, mode: 0o700 });
         const kept: Kept = {
           job_id: params.job_id,
@@ -616,7 +649,8 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           ...(params.relay?.wire && { relay_wire: params.relay.wire }),
           session: null,
           model: params.model ?? null,
-          start: null,
+          start: side?.base ?? null,
+          ...(side && { project: side }),
           turns: 1,
           pr_url: null,
           end: null,
@@ -756,19 +790,3 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     },
   };
 }
-
-/** A file in the job's folder opened for a boxed process to add to: made if missing, never through
- * a link. */
-function appendingTo(path: string): number {
-  const flags = constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW;
-  return openSync(path, flags, 0o600);
-}
-
-/** The pictures a coding agent is shown as images, by their file's extension. */
-const IMAGE_TYPES: Record<string, string> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".webp": "image/webp",
-};

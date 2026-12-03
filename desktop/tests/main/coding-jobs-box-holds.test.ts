@@ -397,8 +397,7 @@ describe("the desktop's push of a coding job's work", { timeout: 30_000 }, () =>
       {
         jobId: JOB,
         repository: join(home, "Atlas", "coding-jobs", JOB, "repo"),
-        repo: "acme/site",
-        url: github,
+        to: { url: github, pr: { repo: "acme/site", into: null } },
         branch: "main",
         start: null,
         title: "Fix the login loop",

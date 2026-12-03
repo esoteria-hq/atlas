@@ -208,7 +208,9 @@ function originOf(config: string | null): ProjectOrigin {
   return { kind: "none" };
 }
 
-function remoteOf(url: string): ProjectOrigin {
+/** Where a remote's address is: GitHub's owner/name when it is a GitHub address (https or ssh),
+ * else elsewhere. */
+export function remoteOf(url: string): ProjectOrigin {
   const [, owner, name] = GITHUB.exec(url.trim()) ?? [];
   if (!owner || !name || [owner, name].some((part) => part === "." || part === "..")) {
     return { kind: "other" };

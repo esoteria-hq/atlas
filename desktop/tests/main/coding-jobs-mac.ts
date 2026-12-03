@@ -1,6 +1,7 @@
 // A Mac of a coding job test's own: its home folder, a local bare repository standing in for GitHub,
 // and pretend Claude Code, Codex, OpenCode 2 server and gh, each working the job's repository as the
-// test's mode says (coding-jobs.test.ts, coding-jobs-push.test.ts, coding-jobs-handed.test.ts).
+// test's mode says (coding-jobs.test.ts, coding-jobs-push.test.ts, coding-jobs-handed.test.ts), and,
+// when a test asks, a Project folder of the user's (coding-jobs-project.test.ts).
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
@@ -16,8 +17,13 @@ import { join, relative, resolve } from "node:path";
 import type { CodingJobOnTheMac, CodingStartParams } from "../../src/contract/generated";
 import { jobBoxProfile } from "../../src/main/coding-jobs/box";
 import type { CodingJobPorts } from "../../src/main/coding-jobs/jobs";
-import { macCodingJobs, type MacCodingJobs } from "../../src/main/coding-jobs/jobs";
+import {
+  CODING_JOBS_FOLDER,
+  macCodingJobs,
+  type MacCodingJobs,
+} from "../../src/main/coding-jobs/jobs";
 import { quoted } from "../../src/main/coding-jobs/programs";
+import { offLimitsOn } from "../../src/main/mac-files/off-limits";
 
 export const JOB = "job-0123456789abcdef01234567";
 
@@ -60,6 +66,10 @@ case "$FAKE_AGENT" in
     printf '{"job_id":"x","work_branch":"main"}' > ../job.json
     echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   environment) env > "$FAKE_AGENT_ENV"; echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
+  gitfile) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
+    git init -q ../state/decoy && git -C ../state/decoy commit -q --allow-empty -m "Decoy"
+    git -C ../state/decoy branch -q "$(git rev-parse --abbrev-ref HEAD)"
+    echo "gitdir: $(cd ../state/decoy/.git && pwd)" > .git;;
   push-main) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
     git push -q origin HEAD:refs/heads/main 2> ../state/push.txt; echo "pushed=$?" >> ../state/push.txt;;
   *) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
@@ -244,6 +254,7 @@ export function mac(
     openCode = OPENCODE,
     env = {},
     engine = null,
+    project,
   }: {
     claude?: boolean;
     signedOut?: boolean;
@@ -254,6 +265,10 @@ export function mac(
     env?: Record<string, string>;
     /** The engine's address the app reaches, as client.json names it. */
     engine?: string | null;
+    /** A Project folder of the user's, `~/code/billing`, cloned from the test's GitHub and left
+     * with an edit and a file not yet committed, its origin GitHub's acme/site (reached, through
+     * the project's own settings, at the test's GitHub), another place, or none. */
+    project?: "github" | "other" | "none";
   } = {},
 ) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-coding-home-")));
@@ -278,6 +293,7 @@ export function mac(
   git(seed, "add", "login.py");
   git(seed, "commit", "--quiet", "-m", "Start");
   git(seed, "push", "--quiet", join(github, "site.git"), "HEAD:refs/heads/main");
+  if (project) madeProject(home, join(github, "site.git"), project);
   const ended: CodingJobOnTheMac[] = [];
   const commands: string[] = [];
   // How the pretend programs are told what to do: set by every command line the test's shell runs,
@@ -322,6 +338,7 @@ export function mac(
     ...(box ? { box: box({ home, scratch }) } : {}),
     openCode: () => Promise.resolve(openCode),
     cloneUrl: (repo) => join(github, `${repo.split("/")[1]}.git`),
+    offLimits: offLimitsOn(home, [join(home, ".atlas"), join(home, CODING_JOBS_FOLDER)], home),
     temps,
     skills: SKILLS,
     engine: () => engine,
@@ -329,6 +346,32 @@ export function mac(
   });
   runners.push(runner);
   return { home, scratch, temps, github: join(github, "site.git"), runner, ended, commands };
+}
+
+/** The user's Project folder in the test's home, and the files git keeps of it that a job never
+ * changes. */
+export const PROJECT = "code/billing";
+export const PROJECT_FILES = [".git/config", ".git/info/exclude", ".git/HEAD", ".git/index"];
+
+/** Makes the Project folder `~/code/billing` from the test's GitHub (its `main`, and a `release`
+ * branch a commit ahead), its origin as `origin` says, with an edit to login.py and a new
+ * notes.txt the user hasn't committed. */
+function madeProject(home: string, github: string, origin: "github" | "other" | "none"): void {
+  const project = join(home, PROJECT);
+  mkdirSync(join(home, "code"));
+  git(home, "clone", "--quiet", github, PROJECT);
+  git(project, "checkout", "--quiet", "-b", "release");
+  writeFileSync(join(project, "release.txt"), "1.0\n");
+  git(project, "add", "release.txt");
+  git(project, "commit", "--quiet", "-m", "Release 1.0");
+  git(project, "checkout", "--quiet", "main");
+  if (origin === "github") {
+    git(project, "remote", "set-url", "origin", "https://github.com/acme/site.git");
+    git(project, "config", `url.${github}.insteadOf`, "https://github.com/acme/site.git");
+  }
+  if (origin === "none") git(project, "remote", "remove", "origin");
+  writeFileSync(join(project, "login.py"), "redirect()  # the user's own edit\n");
+  writeFileSync(join(project, "notes.txt"), "the user's notes\n");
 }
 
 /** The job's box as the app makes it, around the test Mac's shell. */
@@ -362,6 +405,9 @@ export const START: CodingStartParams = {
   draft: false,
   relay: null,
 };
+
+/** A start of the job in a side copy of the user's Project folder. */
+export const IN_PROJECT: CodingStartParams = { ...START, repo: null, folder: `~/${PROJECT}` };
 
 export async function until(
   ready: () => boolean | Promise<boolean>,

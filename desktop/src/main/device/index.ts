@@ -91,8 +91,16 @@ export async function startDeviceLine({
     shell: shellOf(process.platform),
     stop: stopTree(process.platform),
   });
+  // Atlas's own folders, its coding jobs' among them, are no project of the user's: a coding job
+  // never works in them, and the walk for Project folders never lists them.
+  const offLimitsToJobs = offLimitsOn(
+    home,
+    [app.getPath("userData"), atlasHome(), join(home, CODING_JOBS_FOLDER)],
+    accountHome,
+  );
   // Coding jobs, on a Mac only: each one long-running job in an Atlas folder of its own
-  // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+  // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md), a Project folder's in a
+  // side copy of it.
   const openCodeFolder = join(app.getPath("userData"), "coding-agent");
   const codingJobs =
     process.platform === "darwin"
@@ -108,7 +116,7 @@ export async function startDeviceLine({
               fetch: async (url) => new Uint8Array(await (await net.fetch(url)).arrayBuffer()),
               untar,
             }),
-          box: (folder, agent, temp) =>
+          box: (folder, agent, temp, project) =>
             hasSandboxExec()
               ? {
                   program: "/usr/bin/sandbox-exec",
@@ -123,6 +131,7 @@ export async function startDeviceLine({
                       temp: realpathSync(tmpdir()),
                       ownTemp: temp,
                       agent,
+                      project,
                     }),
                   ],
                 }
@@ -135,20 +144,16 @@ export async function startDeviceLine({
           pushes: join(app.getPath("userData"), "coding-job-pushes"),
           stop: stopTree(process.platform),
           engine: () => readConnection()?.serverUrl ?? null,
+          offLimits: offLimitsToJobs,
           ended: (job) => line.codingJobEnded(job),
         })
       : undefined;
-  // The user's Project folders, which a coding job here starts from; Atlas's own folders, its
-  // coding jobs' among them, are no project of the user's.
+  // The user's Project folders, which a coding job here starts from.
   const projects =
     process.platform === "darwin"
       ? projectFolders({
           home,
-          offLimits: offLimitsOn(
-            home,
-            [app.getPath("userData"), atlasHome(), join(home, CODING_JOBS_FOLDER)],
-            accountHome,
-          ),
+          offLimits: offLimitsToJobs,
           access: (folder) => folderAccess({ home, folder, mayOpen: foldersOpen }),
           now: () => Date.now(),
         })

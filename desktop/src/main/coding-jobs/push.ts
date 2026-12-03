@@ -1,8 +1,9 @@
 // How the app pushes a coding job's Work branch on this Mac and opens its pull request, with the
-// user's own GitHub sign-in, which the job's coding agent never holds (`box.ts`): from a bare copy
-// of the app's own, out of the job's box, into which only the branch is fetched (git's fetch takes
-// nothing but objects from the repository it reads), so no hook or setting the job put in its
-// repository runs with the sign-in. It keeps the rules the server keeps for a cloud job
+// user's own sign-in, which the job's coding agent never holds (`box.ts`): from a bare copy of the
+// app's own, out of the job's box, into which only the branch is fetched (git's fetch takes
+// nothing but objects from the repository it reads: the job's, or a Project folder's own git
+// folder, `side-copy.ts`), so no hook or setting the job put in its repository runs with the
+// sign-in; its pull request opens on GitHub alone. It keeps the rules the server keeps for a cloud job
 // (atlas/connections/coding_job_github.py): the job's own Work branch only (`atlas/<job id>`),
 // never forced (GitHub refuses a push that isn't a fast-forward), nothing when the job rewrote the
 // commit it started from or changed anything under .github/ (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
@@ -17,14 +18,20 @@ export type Run = (
   cwd: string,
 ) => Promise<{ code: number | null; output: string }>;
 
+/** Where the Work branch is pushed: git's address, and, on GitHub, the repository (owner/name)
+ * its pull request opens in and the branch it goes into (its default branch when none). */
+export interface PushTo {
+  url: string;
+  pr: { repo: string; into: string | null } | null;
+}
+
 /** The job's Work branch as it is pushed. */
 export interface WorkBranch {
   jobId: string;
-  /** The job's repository on this Mac, where the coding agent worked. */
+  /** Where the branch is fetched from: the job's repository on this Mac, or the git folder of the
+   * Project folder it worked a side copy of. */
   repository: string;
-  /** Its repository on GitHub (owner/name), and where git reaches it. */
-  repo: string;
-  url: string;
+  to: PushTo;
   branch: string;
   /** The commit it started from; none in a repository with no commit yet. */
   start: string | null;
@@ -47,7 +54,8 @@ export function workRange(start: string | null, branch: string): string {
   return start ? `${start}..refs/heads/${branch}` : `refs/heads/${branch}`;
 }
 
-/** Pushes the Work branch from a copy in `copies` and opens (or keeps) its pull request. */
+/** Pushes the Work branch from a copy in `copies` and opens (or keeps) its pull request; with
+ * no pull request to open (`to.pr`), ends once pushed, saying nothing. */
 export async function pushWorkBranch(
   run: Run,
   copies: string,
@@ -113,14 +121,20 @@ async function pushFrom(
       `${changing || "some"} of the job's commits change .github/, which sets what the repository's CI runs with its secrets and who reviews, and a coding job never changes it.`,
     );
   }
-  const pushed = await run(`git push --quiet ${quoted(work.url)} ${quoted(`${ref}:${ref}`)}`, copy);
-  if (pushed.code !== 0) return notPushed(`git said ${pushed.output.trim().slice(-500)}`);
-  if (work.prUrl) return { pr_url: work.prUrl, not_pushed: null };
+  const pushed = await run(
+    `git push --quiet ${quoted(work.to.url)} ${quoted(`${ref}:${ref}`)}`,
+    copy,
+  );
+  if (pushed.code !== 0) {
+    return notPushed(`git said ${withoutSignIns(pushed.output.trim().slice(-500))}`);
+  }
+  const pr = work.to.pr;
+  if (work.prUrl || pr === null) return { pr_url: work.prUrl, not_pushed: null };
   const signedIn = await run("gh auth status --hostname github.com", copy);
   if (signedIn.code !== 0) {
     return {
       pr_url: null,
-      not_pushed: `Pushed ${work.branch} to ${work.repo} with the user's GitHub sign-in on their Mac, but opened no pull request: GitHub's command-line tool (gh) isn't installed or signed in there. The user can open it from the branch on GitHub.`,
+      not_pushed: `Pushed ${work.branch} to ${pr.repo} with the user's GitHub sign-in on their Mac, but opened no pull request: GitHub's command-line tool (gh) isn't installed or signed in there. The user can open it from the branch on GitHub.`,
     };
   }
   const body = join(copy, "pull-request.md");
@@ -128,8 +142,9 @@ async function pushFrom(
     body,
     `${summary}${RUNS_IN_CI}\n\n---\nMade by a coding job Atlas ran on the user's Mac.\n`,
   );
+  const into = pr.into ? ` --base ${quoted(pr.into)}` : "";
   const opened = await run(
-    `gh pr create --repo ${quoted(work.repo)} --head ${quoted(work.branch)} --title ${quoted(work.title)} --body-file ${quoted(body)}${work.draft ? " --draft" : ""}`,
+    `gh pr create --repo ${quoted(pr.repo)} --head ${quoted(work.branch)}${into} --title ${quoted(work.title)} --body-file ${quoted(body)}${work.draft ? " --draft" : ""}`,
     copy,
   );
   const url = opened.output.match(/https:\/\/github\.com\/\S+\/pull\/\d+/)?.[0] ?? null;
@@ -140,4 +155,9 @@ async function pushFrom(
     };
   }
   return { pr_url: url, not_pushed: null };
+}
+
+/** What git said, without a sign-in an address in it carries (`https://name:token@host`). */
+export function withoutSignIns(said: string): string {
+  return said.replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/@\s]+@/gi, "$1");
 }
