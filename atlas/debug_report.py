@@ -39,7 +39,8 @@ _SHORTEST_SECRET = 8
 
 @dataclass(frozen=True)
 class Included:
-    """A file in the report. Text goes in masked; bytes (a crash report) go as they are."""
+    """A file in the report. Text goes in masked; bytes go as they are: a crash report, or a
+    chat's Trace, masked a run at a time as it was read (`chat_trace`)."""
 
     name: str
     about: str
@@ -88,9 +89,11 @@ class Chat:
     trace: tuple[Part, ...]
 
 
-def chat_trace(database: sqlite3.Connection, session: Session) -> Chat:
-    """Every run of `session`, oldest first, as `trace.txt` and `trace.json`. Reads the database,
-    so call it on the thread that owns `database`."""
+def chat_trace(database: sqlite3.Connection, session: Session, key_file: Path) -> Chat:
+    """Every run of `session`, oldest first, as `trace.txt` and `trace.json`, each run masked with
+    `key_file`'s values as it is read: a long chat's Trace runs to hundreds of megabytes, and
+    masking it in one piece holds the GIL, and so the engine's event loop, for seconds at a time.
+    Reads the database, so call it on the thread that owns `database`."""
     found = run_search.found(
         database, run_search.Search(session_id=session.id), limit=MOST_RUNS, from_start=True
     )
@@ -101,18 +104,27 @@ def chat_trace(database: sqlite3.Connection, session: Session) -> Chat:
             Missing("trace.json", _TRACE_JSON, why),
         )
     else:
-        exported = {
-            "session": session.id,
-            "title": session.title,
-            "runs": [trace_view.exported(database, run) for run in found],
-        }
+        secrets = _key_file_values(key_file)
+        shown = [_masked(trace_view.shown(database, run), secrets) for run in found]
+        exported = [
+            _masked(
+                json.dumps(trace_view.exported(database, run), indent=2, ensure_ascii=False),
+                secrets,
+            )
+            for run in found
+        ]
+        named = [
+            _masked(json.dumps(said, ensure_ascii=False), secrets)
+            for said in (session.id, session.title)
+        ]
         trace = (
+            Included("trace.txt", _TRACE_TEXT, b"\n".join(shown)),
             Included(
-                "trace.txt",
-                _TRACE_TEXT,
-                "\n".join(trace_view.shown(database, run) for run in found),
+                "trace.json",
+                _TRACE_JSON,
+                b'{"session": %s, "title": %s, "runs": [\n%s\n]}\n'
+                % (*named, b",\n".join(exported)),
             ),
-            Included("trace.json", _TRACE_JSON, json.dumps(exported, indent=2, ensure_ascii=False)),
         )
     return Chat(session.id, session.title, trace)
 

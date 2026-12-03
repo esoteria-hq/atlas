@@ -4,14 +4,22 @@ reaches it."""
 
 import gzip
 import io
+import json
+import sqlite3
+import threading
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
-from atlas import paths
+from atlas import debug_report, paths
 from atlas.api.debug_reports import MAX_LOGS_BYTES
+from atlas.store.sessions import Session
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.waits import HANG_GUARD
 
 DESKTOP = {"X-Atlas-Client-Version": "0.1.10", "Content-Type": "application/gzip"}
 PLANTED = "acme-planted-9f8e7d6c5b4a"
@@ -30,8 +38,10 @@ def test_a_report_with_the_chat_holds_its_trace_and_the_desktops_log_masked(
     fake_openai.reply(
         ToolCall("SendToUser", {"content": "The Acme pilot ends Friday.", "end_turn": True})
     )
+    fake_openai.reply(ToolCall("SendToUser", {"content": "It starts Monday.", "end_turn": True}))
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, f"When does the Acme pilot end? Their key is {PLANTED}")
+    rpc.submit(session, "And when does it start?")
 
     assert browser.post(f"/client/debug-report?session={session}", content=LOG).status_code == 401
     response = client.post(f"/client/debug-report?session={session}", content=LOG, headers=DESKTOP)
@@ -42,12 +52,48 @@ def test_a_report_with_the_chat_holds_its_trace_and_the_desktops_log_masked(
     assert {"README.txt", "trace.txt", "trace.json", "desktop.log"} <= files.keys()
     assert "When does the Acme pilot end?" in files["trace.txt"]
     assert "The Acme pilot ends Friday." in files["trace.txt"]
+    assert "It starts Monday." in files["trace.txt"]
+    exported = json.loads(files["trace.json"])
+    assert exported["session"] == session
+    assert [len(run["calls"]) > 0 for run in exported["runs"]] == [True, True]
+    assert "And when does it start?" in json.dumps(exported["runs"][1])
     assert "Atlas started" in files["desktop.log"]
     assert f"session {session}" in files["README.txt"]
     assert "what Atlas read for it" in files["README.txt"]
     for name, text in files.items():
         assert PLANTED not in text, name
     assert not paths.desktop_logs_dir().exists(), "the report keeps nothing on the engine"
+
+
+def test_the_app_is_answered_while_a_report_reads_a_long_chats_trace(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_openai.reply(ToolCall("SendToUser", {"content": "Noted.", "end_turn": True}))
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Note the Acme pilot")
+    reading, answered = threading.Event(), threading.Event()
+    answered_while_reading: list[bool] = []
+    read = debug_report.chat_trace
+
+    def held(database: sqlite3.Connection, found: Session, key_file: Path) -> debug_report.Chat:
+        reading.set()
+        answered_while_reading.append(answered.wait(HANG_GUARD))
+        return read(database, found, key_file)
+
+    monkeypatch.setattr(debug_report, "chat_trace", held)
+    with ThreadPoolExecutor(1) as making:
+        made = making.submit(
+            client.post, f"/client/debug-report?session={session}", content=LOG, headers=DESKTOP
+        )
+        assert reading.wait(HANG_GUARD), "the report never read the chat's Trace"
+        listed = rpc.call("session.list")["sessions"]
+        answered.set()
+        response = made.result()
+
+    assert answered_while_reading == [True], "the chat list waited for the chat's Trace"
+    assert session in [chat["id"] for chat in listed]
+    assert response.status_code == 200
+    assert "Note the Acme pilot" in opened(response.content)["trace.txt"]
 
 
 def test_a_report_without_a_chat_or_a_log_says_why_each_is_missing(client: TestClient) -> None:

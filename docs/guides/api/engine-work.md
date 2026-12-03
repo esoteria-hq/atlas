@@ -55,8 +55,11 @@ background work. Recovery and routine rewrites then reuse the admitted package s
   `journalctl` command instead), `install.log` when the installer set this Atlas up
   (`paths.install_log()`), and the newest five crash reports of the last 14 days. Each text part is masked of `paths.key_file()`'s values and by
   `text_security.redact`; a part that would take the zip past 25 MB (GitHub's attachment limit)
-  is left out and named in README.txt with why. The Trace is read on the event loop, which owns
-  the database; reading files and zipping run in a thread. It changes nothing, so it takes no
+  is left out and named in README.txt with why. The Trace is read in a thread, on a read-only
+  connection of its own, and masked a run at a time as it is read: a long chat's Trace runs to
+  hundreds of megabytes, and read on the event loop, or masked in one piece, it held up the app's
+  other requests for seconds (`.scratch/trace-work-speed/`). Reading files and zipping run in a
+  thread too. It changes nothing, so it takes no
   request key (`docs/adr/2026-12-03-a-debug-report-is-a-file-the-user-attaches-to-an-issue.md`).
 
 - Engine work (`engine_work.py`, `own_work.py`; Glossary: Engine work;
