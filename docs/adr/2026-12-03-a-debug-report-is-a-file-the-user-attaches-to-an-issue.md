@@ -11,8 +11,9 @@ whose bug report form asks for it (`.github/ISSUE_TEMPLATE/bug_report.yml`).
 
 The engine builds the report (`atlas/debug_report.py`, `POST /client/debug-report`), since it can
 read the chat's Trace, its own log and the crash reports, and the desktop posts it its log. The
-report holds README.txt (what it is, the version, what's in it and what isn't and why), the open
-chat's Trace as text and JSON when the user includes the chat, the desktop's log, the tails of
+report holds README.txt (what it is, the version, what's in it and what isn't and why), the Trace
+of the open chat's newest runs, up to about 10 MB, as text and JSON when the user includes the
+chat, the desktop's log, the tails of
 the engine's, Atlas's Chrome's and the installer's logs, and the newest five crash reports of
 the last two weeks. Every text part has the key file's values and credential shapes masked
 again, and the zip stays under GitHub's 25 MB attachment limit. The engine keeps nothing.

@@ -564,7 +564,7 @@ The small window the desktop shows instead of its main window when a launch fail
 _Avoid_: crash card (the in-page card when a page throws), error dialog, recovery screen
 
 **Debug report**:
-One file the user saves from Help to attach to a bug report on GitHub: Atlas's logs and newest crash reports, and, only when the user includes it, the open chat's Trace, with known secrets masked.
+One file the user saves from Help to attach to a bug report on GitHub: Atlas's logs and newest crash reports, and, only when the user includes it, the Trace of the open chat's newest runs, with known secrets masked.
 _Avoid_: logs (one part of it), diagnostics bundle, crash report (a minidump inside it)
 
 **Page copy**:

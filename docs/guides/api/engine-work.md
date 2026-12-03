@@ -49,16 +49,20 @@ background work. Recovery and routine rewrites then reuse the admitted package s
   Save a debug report…) takes the desktop's log files, gzipped, at most 10 MiB (413 past it, 400
   when not gzip), or an empty body, and `?session=<id>` when the user included the open chat (404
   for a session the engine no longer holds). It answers with one zip and keeps nothing:
-  README.txt, the chat's runs (at most 500) as `trace.txt` (`trace_view.shown`) and `trace.json`
-  (`trace_view.exported`), `desktop.log` (its last 20 MiB), the last 5 MiB of `engine.log` and
+  README.txt, the chat's newest runs that fit in about 10 MB of Trace (at most 500, each sized
+  by `traces.run_size` before it is read) as `trace.txt` (`trace_view.shown`) and `trace.json`
+  (`trace_view.exported`), oldest first, with README.txt naming how many of the chat's runs they
+  hold; when the newest run alone is past that, `trace.txt` holds it with its middle cut out and
+  `trace.json` is left out. Then `desktop.log` (its last 20 MiB), the last 5 MiB of `engine.log` and
   1 MiB of `chrome.log` from `paths.service_logs_dir()` on a Mac (on Linux README.txt names the
   `journalctl` command instead), `install.log` when the installer set this Atlas up
   (`paths.install_log()`), and the newest five crash reports of the last 14 days. Each text part is masked of `paths.key_file()`'s values and by
   `text_security.redact`; a part that would take the zip past 25 MB (GitHub's attachment limit)
-  is left out and named in README.txt with why. The Trace is read in a thread, on a read-only
-  connection of its own, and masked a run at a time as it is read: a long chat's Trace runs to
-  hundreds of megabytes, and read on the event loop, or masked in one piece, it held up the app's
-  other requests for seconds (`.scratch/trace-work-speed/`). Reading files and zipping run in a
+  is left out and named in README.txt with why. A long chat's whole Trace runs to hundreds of
+  megabytes: read in full, a 300-run chat's report took 90 s and was then too big to keep. The
+  Trace is read in a thread, on a read-only connection of its own, and masked a run at a time as
+  it is read: read on the event loop, or masked in one piece, it held up the app's other requests
+  for seconds (`.scratch/trace-work-speed/`). Reading files and zipping run in a
   thread too. It changes nothing, so it takes no
   request key (`docs/adr/2026-12-03-a-debug-report-is-a-file-the-user-attaches-to-an-issue.md`).
 

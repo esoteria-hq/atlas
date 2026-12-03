@@ -17,7 +17,8 @@ from pathlib import Path
 
 from atlas import __version__, paths, trace_view
 from atlas.release import release_build
-from atlas.store import run_search
+from atlas.store import run_search, traces
+from atlas.store.runs import Run
 from atlas.store.sessions import Session
 from atlas.text_security import redact
 
@@ -30,6 +31,10 @@ OTHER_LOG_TAIL = 1024 * 1024
 DESKTOP_LOG_TAIL = 20 * 1024 * 1024
 CRASHES = 5
 CRASHES_WITHIN = timedelta(days=14)
+# The most of a chat's Trace a report carries, as `traces.run_size` sums it; written out it runs a
+# fifth larger and zipped about a quarter of that. Masking it takes most of the report's time,
+# about 3 MB a second (.scratch/trace-work-speed/), so this keeps a long chat's report to seconds.
+TRACE_BYTES = 10 * 1000 * 1000
 MOST_RUNS = 500
 # Room kept for README.txt, written last since it names what the cap left out.
 _README_ROOM = 64 * 1024
@@ -82,36 +87,55 @@ class Places:
 
 @dataclass(frozen=True)
 class Chat:
-    """The chat a report carries: its session, title and Trace parts."""
+    """The chat a report carries: its session and title, how many of its runs the Trace parts
+    hold (its newest) of all it has, and the parts."""
 
     session_id: str
     title: str | None
+    carried: int
+    runs: int
     trace: tuple[Part, ...]
 
 
-def chat_trace(database: sqlite3.Connection, session: Session, key_file: Path) -> Chat:
-    """Every run of `session`, oldest first, as `trace.txt` and `trace.json`, each run masked with
-    `key_file`'s values as it is read: a long chat's Trace runs to hundreds of megabytes, and
-    masking it in one piece holds the GIL, and so the engine's event loop, for seconds at a time.
-    Reads the database, so call it on the thread that owns `database`."""
-    found = run_search.found(
-        database, run_search.Search(session_id=session.id), limit=MOST_RUNS, from_start=True
-    )
-    if not found:
+def chat_trace(
+    database: sqlite3.Connection, session: Session, key_file: Path, most_bytes: int = TRACE_BYTES
+) -> Chat:
+    """The newest runs of `session` whose Trace fits in `most_bytes`, at most `MOST_RUNS`, as
+    `trace.txt` and `trace.json`, oldest first: a bug is nearly always in what just happened, and a
+    long chat's whole Trace runs to hundreds of megabytes. Each run is sized before it is read, so
+    no run is read only to be left out. When the newest run alone is past `most_bytes`, it goes in
+    as `trace.txt` alone, its middle cut out past `most_bytes`. Each run is masked with
+    `key_file`'s values as it is read, so masking never holds the GIL, and so the engine's event
+    loop, for more than a run. Reads the database, so call it on the thread that owns `database`."""
+    search = run_search.Search(session_id=session.id)
+    newest = run_search.found(database, search, limit=MOST_RUNS, from_start=False)
+    fitting = _newest_that_fit(database, newest, most_bytes)
+    secrets = _key_file_values(key_file)
+    trace: tuple[Part, ...]
+    if not newest:
         why = "this chat has no runs yet"
-        trace: tuple[Part, ...] = (
-            Missing("trace.txt", _TRACE_TEXT, why),
-            Missing("trace.json", _TRACE_JSON, why),
+        trace = (Missing("trace.txt", _TRACE_TEXT, why), Missing("trace.json", _TRACE_JSON, why))
+    elif not fitting:
+        fitting = newest[:1]
+        text = _cut_in_the_middle(trace_view.shown(database, newest[0]), most_bytes)
+        alone = traces.run_size(database, newest[0].id)
+        trace = (
+            Included("trace.txt", _TRACE_TEXT, _masked(text, secrets)),
+            Missing(
+                "trace.json",
+                _TRACE_JSON,
+                f"the chat's newest run is {_mb(alone)} of Trace, and that run alone would pass"
+                f" the {_mb(most_bytes)} a report carries",
+            ),
         )
     else:
-        secrets = _key_file_values(key_file)
-        shown = [_masked(trace_view.shown(database, run), secrets) for run in found]
+        shown = [_masked(trace_view.shown(database, run), secrets) for run in fitting]
         exported = [
             _masked(
                 json.dumps(trace_view.exported(database, run), indent=2, ensure_ascii=False),
                 secrets,
             )
-            for run in found
+            for run in fitting
         ]
         named = [
             _masked(json.dumps(said, ensure_ascii=False), secrets)
@@ -126,7 +150,8 @@ def chat_trace(database: sqlite3.Connection, session: Session, key_file: Path) -
                 % (*named, b",\n".join(exported)),
             ),
         )
-    return Chat(session.id, session.title, trace)
+    held = run_search.counted(database, search)
+    return Chat(session.id, session.title, len(fitting), held, trace)
 
 
 def built(
@@ -192,6 +217,33 @@ def tail_of_gzip(body: bytes, most: int = DESKTOP_LOG_TAIL) -> str:
     if not unzipping.eof:
         raise zlib.error("the gzip stream ends early")
     return _from_a_whole_line(bytes(kept), cut=cut)
+
+
+def _newest_that_fit(database: sqlite3.Connection, newest: list[Run], most_bytes: int) -> list[Run]:
+    """The runs of `newest` before the first that would take their Trace past `most_bytes`,
+    oldest first."""
+    fitting: list[Run] = []
+    room = most_bytes
+    for run in newest:
+        size = traces.run_size(database, run.id)
+        if size > room:
+            break
+        room -= size
+        fitting.append(run)
+    return fitting[::-1]
+
+
+def _cut_in_the_middle(text: str, most: int) -> str:
+    """`text`, or its first and last whole lines up to `most` characters in all, with a line
+    between saying how much was cut. No line is split, so a secret on one is still masked."""
+    if len(text) <= most:
+        return text
+    head = text[: most // 2]
+    head = head[: head.rfind("\n") + 1]
+    tail = text[len(text) - most // 2 :]
+    tail = tail[tail.find("\n") + 1 :]
+    cut = len(text) - len(head) - len(tail)
+    return f"{head}[… {cut:,} characters of this run left out here …]\n{tail}"
 
 
 _TRACE_TEXT = "the chat's Trace as text: what each model call was sent and answered"
@@ -296,7 +348,14 @@ def _masked(text: str, secrets: tuple[str, ...]) -> bytes:
 
 
 def _mb(size: int) -> str:
-    return f"{size / 1_000_000:g} MB"
+    return f"{size / 1_000_000:.3g} MB"
+
+
+def _runs_held(chat: Chat) -> str:
+    if chat.carried == chat.runs:
+        return "the chat's one run" if chat.runs == 1 else f"all {chat.runs} of the chat's runs"
+    newest = "the newest" if chat.carried == 1 else f"the newest {chat.carried}"
+    return f"{newest} of the chat's {chat.runs} runs"
 
 
 def _readme(made: datetime, chat: Chat | None, parts: list[Part]) -> str:
@@ -314,13 +373,20 @@ def _readme(made: datetime, chat: Chat | None, parts: list[Part]) -> str:
         "private. Known secrets were masked in every text file. A crash report holds a piece of",
         "the crashed process's memory and is not masked.",
     ]
-    if chat is not None and any(isinstance(part, Included) for part in chat.trace):
+    if chat is not None and (held := [p.name for p in chat.trace if isinstance(p, Included)]):
         lines += [
             "",
-            f'trace.txt and trace.json hold the chat "{chat.title or "Untitled"}" (session'
+            f"{' and '.join(held)} {'hold' if len(held) > 1 else 'holds'} {_runs_held(chat)},"
+            f' oldest first, from the chat "{chat.title or "Untitled"}" (session'
             f" {chat.session_id}): its messages, Atlas's answers, and what Atlas read for it,"
             " such as emails, pages and records.",
         ]
+        if chat.carried < chat.runs:
+            lines.append(
+                "Older runs are left out to keep the report small and quick to make: it carries"
+                f" a chat's newest runs, at most {MOST_RUNS} and about {_mb(TRACE_BYTES)} of"
+                " their Trace."
+            )
     lines += ["", "In this report:"]
     lines += [f"- {p.name}: {p.about}" for p in parts if isinstance(p, Included)]
     missing = [p for p in parts if isinstance(p, Missing)]
