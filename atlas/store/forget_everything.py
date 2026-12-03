@@ -121,9 +121,16 @@ async def forget_everything(
 
 def _off_the_disk(database: sqlite3.Connection) -> None:
     """The deleted rows' bytes taken off the disk: a delete leaves them in the database's free
-    pages and in the write-ahead log's frames until something overwrites them. VACUUM rebuilds
-    the database from its rows alone, and the checkpoint writes that into the file and empties
-    the log. Raises when another connection's read keeps the log from emptying."""
+    pages and in the write-ahead log's frames until something overwrites them, and a search
+    index keeps a deleted row's words in its segments until they merge. Each index is rebuilt
+    from what is left, VACUUM rebuilds the database from its rows alone, and the checkpoint
+    writes that into the file and empties the log. Raises when another connection's read keeps
+    the log from emptying."""
+    indexes = database.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE '%USING fts5%'"
+    ).fetchall()
+    for (index,) in indexes:
+        database.execute(f'INSERT INTO "{index}"("{index}") VALUES (\'rebuild\')')
     database.execute("VACUUM")
     busy, _, _ = database.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
     if busy:
