@@ -23,30 +23,36 @@ permissions:
   contents: read
 
 jobs:
-  # Whether our own CI machine takes this run's jobs (scripts/own_runners.py), as ci.yml's
-  # `changes` chooses for its own: the machine's runner label while it is up and OWN_RUNNERS is
-  # `on`, else empty, and each job runs on GitHub's machines.
-  where:
+  evidence:
     # A draft PR isn't checked until it's ready. A merged or closed PR isn't checked at all: an edit
     # to its description still runs here, but checks out the base branch's tip and would judge
     # whatever merged last, on this PR's head. In the queue there is no PR, so every job runs.
     if: ${{ !github.event.pull_request.draft && github.event.pull_request.state != 'closed' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # Reads ci.yml's runs, to see whether the machine is down though its runners show online.
     permissions:
+      # Routes the upload mover and reads the queued PR's description.
       actions: read
       contents: read
+      pull-requests: read
     outputs:
       machine: ${{ steps.route.outputs.machine }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
-          sparse-checkout: scripts/own_runners.py
+          # The merge commit and its first parent, the base branch the change is measured from.
+          fetch-depth: 2
+          filter: blob:none
+          sparse-checkout: |
+            .python-version
+            pyproject.toml
+            uv.lock
+            scripts/check_pr_evidence.py
+            scripts/own_runners.py
           sparse-checkout-cone-mode: false
       - name: route the jobs to our machine
         id: route
-        if: ${{ vars.OWN_RUNNERS == 'on' }}
+        if: ${{ github.event_name == 'pull_request' && vars.OWN_RUNNERS == 'on' }}
         continue-on-error: true
         env:
           SHARDS: "[]"
@@ -55,22 +61,6 @@ jobs:
           # A fork's pull request never runs on our machine.
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
         run: python3 scripts/own_runners.py
-
-  evidence:
-    needs: where
-    # Even when `where` failed, so a required check is never skipped into passing.
-    if: ${{ !cancelled() && !github.event.pull_request.draft && github.event.pull_request.state != 'closed' }}
-    runs-on: ${{ needs.where.outputs.machine || 'ubuntu-24.04' }}
-    timeout-minutes: 5
-    permissions:
-      # A queued change's check reads its PR from GitHub.
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
-        with:
-          # The merge commit and its first parent, the base branch the change is measured from.
-          fetch-depth: 2
       # Only the markdown parser the check reads the description with (the `pr-checks` group).
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
       # The description reaches the script as data in the environment, never as shell text.
@@ -89,14 +79,6 @@ jobs:
         env:
           QUEUED: ${{ github.event.merge_group.head_ref }}
           GH_TOKEN: ${{ github.token }}
-      # A change lands only when every check on the queue's commit passed, and `where` isn't
-      # required itself, so the required `evidence` fails when `where` didn't pass.
-      - if: ${{ !cancelled() && needs.where.result != 'success' }}
-        run: |
-          echo "::error::where ended $WHERE, and every check must pass"
-          exit 1
-        env:
-          WHERE: ${{ needs.where.result }}
 
   # The pictures a cloud session uploaded through an `evidence-upload/` branch that this PR's
   # description links move under refs/evidence/ now, not at evidence-uploads.yml's next run. Only
@@ -105,9 +87,9 @@ jobs:
   # other movers: GitHub keeps one waiting job per group and cancels the rest, and a mover that
   # finds an upload already moved counts it as moved (scripts/move_evidence_uploads.py).
   move-uploads:
-    needs: where
+    needs: evidence
     if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.state != 'closed' }}
-    runs-on: ${{ needs.where.outputs.machine || 'ubuntu-24.04' }}
+    runs-on: ${{ needs.evidence.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
       contents: write
