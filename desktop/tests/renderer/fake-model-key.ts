@@ -50,30 +50,35 @@ const PROVIDERS: ModelProviderView[] = [
     shown: "OpenAI",
     models: ["gpt-6-luna", "gpt-5.6-luna"],
     keys_page: "https://platform.openai.com/api-keys",
+    free_tier: null,
   },
   {
     name: "anthropic",
     shown: "Anthropic",
     models: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
     keys_page: "https://platform.claude.com/settings/keys",
+    free_tier: null,
   },
   {
     name: "openrouter",
     shown: "OpenRouter",
     models: ["anthropic/claude-sonnet-5.5", "anthropic/claude-opus-5.5"],
     keys_page: "https://openrouter.ai/settings/keys",
+    free_tier: null,
   },
   {
     name: "deepseek",
     shown: "DeepSeek",
     models: ["deepseek-flash", "deepseek-v4-pro"],
     keys_page: "https://platform.deepseek.com/api_keys",
+    free_tier: null,
   },
   {
     name: "kimi",
     shown: "Kimi",
     models: ["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"],
     keys_page: "https://platform.kimi.ai/console/api-keys",
+    free_tier: null,
   },
 ];
 

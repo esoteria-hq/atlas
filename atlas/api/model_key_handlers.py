@@ -189,7 +189,11 @@ def view(connection: RpcConnection) -> ModelKeyView:
         refused=own_model.refused_words(chosen) if own and chosen and own.refused_at else None,
         providers=[
             ModelProviderView(
-                name=each.name, shown=each.shown, models=list(each.models), keys_page=each.keys_page
+                name=each.name,
+                shown=each.shown,
+                models=list(each.models),
+                keys_page=each.keys_page,
+                free_tier=each.free_tier,
             )
             for each in PROVIDERS.values()
         ],

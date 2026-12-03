@@ -5534,7 +5534,8 @@ export interface ModelHealthResult {
 
 // atlas.api.contracts.model_key: The user's own model key on the wire: Settings › Model's methods (model_key.get, .save,
 
-export type ModelProviderName = "openai" | "anthropic" | "openrouter" | "deepseek" | "kimi";
+export type ModelProviderName =
+  "openai" | "anthropic" | "openrouter" | "deepseek" | "kimi" | "gemini";
 
 export type ModelUse =
   | "atlas-key"
@@ -5548,12 +5549,13 @@ export type SubscriptionName = "claude" | "chatgpt";
 
 export type ModelPlan = "atlas-key" | "own-key";
 
-/** A provider the user can bring a key to: the models offered, the first the default, and */
+/** A provider the user can bring a key to: the models offered, the first the default, where */
 export interface ModelProviderView {
   name: ModelProviderName;
   shown: string;
   models: string[];
   keys_page: string;
+  free_tier: string | null;
 }
 
 /** The user's chats run on their `name` subscription: since when it was chosen in Settings */

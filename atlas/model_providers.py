@@ -3,20 +3,22 @@ provider's API with that key, the call that checks a key, and the models Setting
 (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md). OpenAI, DeepSeek and Kimi
 are reached through their Responses APIs, as Atlas's own models are, each with its API's own
 differences; Anthropic and OpenRouter through the Messages API, which OpenRouter also serves for
-every model it routes to."""
+every model it routes to; Gemini through its own generateContent."""
 
 from dataclasses import dataclass
 from typing import Literal
 
-type ProviderName = Literal["openai", "anthropic", "openrouter", "deepseek", "kimi"]
-# The API a provider's calls go through: the Responses API's transport, or the Messages API's.
-type ModelWire = Literal["responses", "messages"]
+type ProviderName = Literal["openai", "anthropic", "openrouter", "deepseek", "kimi", "gemini"]
+# The API a provider's calls go through: the Responses API's transport, the Messages API's, or
+# Gemini's generateContent.
+type ModelWire = Literal["responses", "messages", "generate-content"]
 # The Model API whose differences from OpenAI's a provider's Responses calls take
 # (`harness.model_apis.MODEL_APIS`). A Messages API provider's calls are written as OpenAI's
 # first, then said again as a Messages request.
 type ResponsesApi = Literal["openai", "kimi", "deepseek"]
-# How the key rides a request: `Authorization: Bearer`, or Anthropic's `x-api-key`.
-type KeyHeader = Literal["bearer", "x-api-key"]
+# How the key rides a request: `Authorization: Bearer`, Anthropic's `x-api-key`, or Google's
+# `x-goog-api-key` (never the `key=` query, which a log of the address would keep).
+type KeyHeader = Literal["bearer", "x-api-key", "x-goog-api-key"]
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,9 @@ class Provider:
     request_budget: int
     # Where the user makes a key, shown beside the key box.
     keys_page: str
+    # What the provider's free tier gives and asks, said beside the key box, when every model
+    # offered is free on it; None: it has none.
+    free_tier: str | None = None
 
     @property
     def default_model(self) -> str:
@@ -110,6 +115,28 @@ PROVIDERS: dict[ProviderName, Provider] = {
         ("kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"),
         900_000,
         "https://platform.kimi.ai/console/api-keys",
+    ),
+    # aistudio.google.com/docs, read 2026-12-03: Google gives anyone a key with a free daily
+    # allowance, and its pricing page lists these models "Free of charge" on the free tier (and
+    # the free tier's prompts used to improve Google's products); generateContent takes Atlas's
+    # whole agent turn (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md).
+    # GET /models with the key in `x-goog-api-key` answers a key it doesn't take with a 400
+    # `API_KEY_INVALID` (probed 2026-12-03). The budget is below the models' 1,048,576 windows
+    # by far: the free tier counts tokens a minute per project, and a smaller budget compresses
+    # a long chat sooner, so one call stays well under that.
+    "gemini": Provider(
+        "gemini",
+        "Gemini",
+        "generate-content",
+        "openai",
+        "https://generativelanguage.googleapis.com/v1beta",
+        "x-goog-api-key",
+        "/models",
+        ("gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"),
+        200_000,
+        "https://aistudio.google.com/apikey",
+        "Free up to Google's limits on calls a minute and a day. On the free tier, Google may use"
+        " what Atlas sends to improve its products.",
     ),
 }
 

@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from atlas.api.contracts.request_keys import Keyed
 
-type ModelProviderName = Literal["openai", "anthropic", "openrouter", "deepseek", "kimi"]
+type ModelProviderName = Literal["openai", "anthropic", "openrouter", "deepseek", "kimi", "gemini"]
 # Whose key the profile's model calls go out on, or why none can: no key saved on the own-key
 # Plan, or the saved one refused there; or the user's chats run on a subscription of theirs.
 type ModelUse = Literal[
@@ -29,8 +29,9 @@ type ModelPlan = Literal["atlas-key", "own-key"]
 
 
 class ModelProviderView(BaseModel):
-    """A provider the user can bring a key to: the models offered, the first the default, and
-    where its keys are made."""
+    """A provider the user can bring a key to: the models offered, the first the default, where
+    its keys are made, and what its free tier gives and asks when the models offered are free on
+    it (None: they aren't)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -38,6 +39,7 @@ class ModelProviderView(BaseModel):
     shown: str
     models: list[str]
     keys_page: str
+    free_tier: str | None
 
 
 class SubscriptionView(BaseModel):

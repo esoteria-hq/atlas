@@ -1,9 +1,11 @@
 """Scripted fake of the providers a user brings their own model key to (`atlas.model_providers`),
 served to the real SDKs in-process as one httpx2 transport (`own_model.use_http`): each provider's
 key check, which takes only the keys in `keys`, and the Messages API, streaming each scripted
-reply as Anthropic's server-sent events. OpenAI's Responses API, for the user's own OpenAI key,
-goes to `openai` (a `FakeOpenAI`) when one is given. A request with no tools is a side call (a
-chat's title, a summary) and takes `side_reply`, never a scripted reply meant for a run.
+reply as Anthropic's server-sent events, and Gemini's `streamGenerateContent`, streaming it as
+Gemini's chunks (its key check and a refused key answer 400 `API_KEY_INVALID`, as Google's do).
+OpenAI's Responses API, for the user's own OpenAI key, goes to `openai` (a `FakeOpenAI`) when one
+is given. A request with no tools is a side call (a chat's title, a summary) and takes
+`side_reply`, never a scripted reply meant for a run.
 
     fake = FakeProviders(keys={"sk-ant-good-key"})
     fake.reply("Hel", "lo")                               # one text block, two deltas
@@ -11,13 +13,14 @@ chat's title, a summary) and takes `side_reply`, never a scripted reply meant fo
     fake.fail(401)                                        # the next call refused
     fake.reply("Hel", StreamError("overloaded_error"))    # an error event after a 200 began
     fake.reply("Acme", Stopped("model_context_window_exceeded"))  # the reply's stop reason
+    fake.fail(Quota("day"))                               # Gemini's free tier used up today
     fake.requests                                        # each Messages request: (headers, body)
 """
 
 import json
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 import httpx2
 
@@ -54,6 +57,52 @@ class Stopped:
 type Part = str | Thinking | ToolUse | StreamError | Stopped
 
 
+@dataclass(frozen=True)
+class GoogleError:
+    """An error as Google answers one: its HTTP status, its status code and its words."""
+
+    status: int
+    code: str
+    message: str
+
+    def answer(self) -> httpx2.Response:
+        return _google_error(self.status, self.code, self.message)
+
+
+@dataclass(frozen=True)
+class Quota:
+    """Gemini's 429 for a free tier's quota used up: its requests a day, or a minute. Google
+    names the quota in a QuotaFailure and the wait in a RetryInfo, a daily one's included."""
+
+    per: Literal["day", "minute"]
+    retry_delay: str = "31s"
+
+    def answer(self) -> httpx2.Response:
+        quota = "PerDay" if self.per == "day" else "PerMinute"
+        violation = {
+            "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+            "quotaId": f"GenerateRequests{quota}PerProjectPerModel-FreeTier",
+            "quotaValue": "20",
+        }
+        return _google_error(
+            429,
+            "RESOURCE_EXHAUSTED",
+            "You exceeded your current quota, please check your plan and billing details.",
+            None,
+            {"@type": f"{_RPC}.QuotaFailure", "violations": [violation]},
+            {"@type": f"{_RPC}.RetryInfo", "retryDelay": self.retry_delay},
+        )
+
+
+# A scripted failure answered as Google's own.
+type Refusal = GoogleError | Quota
+
+GOOGLE = "generativelanguage.googleapis.com"
+# What Google answers, with a 400, for a key it doesn't take (probed 2026-12-03).
+KEY_NOT_VALID = "API key not valid. Please pass a valid API key."
+_RPC = "type.googleapis.com/google.rpc"
+
+
 @dataclass
 class FakeProviders(httpx2.AsyncBaseTransport):
     keys: set[str] = field(default_factory=set[str])
@@ -62,6 +111,8 @@ class FakeProviders(httpx2.AsyncBaseTransport):
         default_factory=list[tuple[httpx2.Headers, dict[str, Any]]]
     )
     checks: list[str] = field(default_factory=list[str])
+    # Every address asked, its query included, as the provider's logs would keep it.
+    addresses: list[str] = field(default_factory=list[str])
     # Each Responses API call's address and headers, its body in `openai.requests`.
     responses: list[tuple[str, httpx2.Headers]] = field(
         default_factory=list[tuple[str, httpx2.Headers]]
@@ -71,38 +122,57 @@ class FakeProviders(httpx2.AsyncBaseTransport):
     side_reply: str = "Pilot outcome"
     # What a run's call takes when nothing is scripted (a fixture's model); None: a 400.
     fallback: tuple[Part, ...] | None = None
-    _script: list[tuple[Any, ...] | int] = field(default_factory=list[tuple[Any, ...] | int])
+    _script: list[tuple[Any, ...] | int | Refusal] = field(
+        default_factory=list[tuple[Any, ...] | int | Refusal]
+    )
 
     def reply(self, *parts: Part) -> None:
         self._script.append(parts)
 
-    def fail(self, status: int) -> None:
+    def fail(self, status: "int | Refusal") -> None:
         self._script.append(status)
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         path = request.url.path
+        self.addresses.append(str(request.url))
         if request.method == "GET":
             self.checks.append(f"{request.url.host}{path}")
             if request.url.host in self.unreachable:
                 raise httpx2.ConnectError("scripted: unreachable", request=request)
-            return httpx2.Response(200 if _key(request.headers) in self.keys else 401, json={})
+            if _key(request.headers) in self.keys:
+                return httpx2.Response(200, json={})
+            if request.url.host == GOOGLE:
+                return _google_error(400, "INVALID_ARGUMENT", KEY_NOT_VALID, "API_KEY_INVALID")
+            return httpx2.Response(401, json={})
         if path.endswith("/responses") and self.openai is not None:
             self.responses.append((f"{request.url.host}{path}", request.headers))
             return await self.openai.handle_async_request(request)
         body = json.loads(request.content)
         self.requests.append((request.headers, body))
+        google = request.url.host == GOOGLE
         if _key(request.headers) not in self.keys:
+            if google:
+                return _google_error(400, "INVALID_ARGUMENT", KEY_NOT_VALID, "API_KEY_INVALID")
             return _error(401, "invalid x-api-key")
         if "tools" not in body:
-            scripted: tuple[Any, ...] | int = (self.side_reply,)
+            scripted: tuple[Any, ...] | int | Refusal = (self.side_reply,)
         elif not self._script:
             if self.fallback is None:
                 return _error(400, "unscripted request")
             scripted = self.fallback
         else:
             scripted = self._script.pop(0)
+        if isinstance(scripted, GoogleError | Quota):
+            return scripted.answer()
         if isinstance(scripted, int):
+            if google:
+                return _google_error(scripted, "UNAVAILABLE", "scripted failure")
             return _error(scripted, "scripted failure")
+        if google:
+            chunks = "".join(f"data: {json.dumps(chunk)}\r\n\r\n" for chunk in _chunks(scripted))
+            return httpx2.Response(
+                200, headers={"content-type": "text/event-stream"}, content=chunks.encode()
+            )
         events = "".join(_sse(event) for event in _events(body["model"], scripted))
         return httpx2.Response(
             200, headers={"content-type": "text/event-stream"}, content=events.encode()
@@ -110,7 +180,20 @@ class FakeProviders(httpx2.AsyncBaseTransport):
 
 
 def _key(headers: httpx2.Headers) -> str:
-    return headers.get("x-api-key") or headers.get("authorization", "").removeprefix("Bearer ")
+    return (
+        headers.get("x-api-key")
+        or headers.get("x-goog-api-key")
+        or headers.get("authorization", "").removeprefix("Bearer ")
+    )
+
+
+def _google_error(
+    status: int, code: str, message: str, reason: str | None = None, *details: dict[str, Any]
+) -> httpx2.Response:
+    """An error as Google's APIs answer one (google.rpc.Status), with its ErrorInfo's reason."""
+    info = [{"@type": f"{_RPC}.ErrorInfo", "reason": reason}] if reason else []
+    error = {"code": status, "message": message, "status": code, "details": [*info, *details]}
+    return httpx2.Response(status, json={"error": error})
 
 
 def _error(status: int, message: str) -> httpx2.Response:
@@ -185,3 +268,41 @@ def _start(index: int, block: dict[str, Any]) -> dict[str, Any]:
 
 def _delta(index: int, delta: dict[str, Any]) -> dict[str, Any]:
     return {"type": "content_block_delta", "index": index, "delta": delta}
+
+
+def _chunks(parts: tuple[Any, ...]) -> Iterator[dict[str, Any]]:
+    """`parts` as Gemini streams them, one part a chunk: a thought as a `thought` part, a call
+    whole, the signature on the first call of the reply or, with none, on an empty last part."""
+    signed, finish = False, "STOP"
+    for part in parts:
+        match part:
+            case Thinking(text=text):
+                yield _candidate({"text": text, "thought": True})
+            case ToolUse():
+                call: dict[str, Any] = {"name": part.name, "args": part.arguments}
+                said: dict[str, Any] = {
+                    "functionCall": {"id": part.id, **call} if part.id else call
+                }
+                if not signed:
+                    said["thoughtSignature"], signed = f"sig-{part.id or part.name}", True
+                yield _candidate(said)
+            case Stopped(reason=reason):
+                finish = reason
+            case str():
+                yield _candidate({"text": part})
+            case _:
+                pass
+    last = _candidate({"text": ""} if signed else {"text": "", "thoughtSignature": "sig-text"})
+    last["candidates"][0]["finishReason"] = finish
+    last["usageMetadata"] = {
+        "promptTokenCount": 120,
+        "cachedContentTokenCount": 80,
+        "candidatesTokenCount": 30,
+        "thoughtsTokenCount": 12,
+        "totalTokenCount": 162,
+    }
+    yield last
+
+
+def _candidate(part: dict[str, Any]) -> dict[str, Any]:
+    return {"candidates": [{"content": {"role": "model", "parts": [part]}, "index": 0}]}
