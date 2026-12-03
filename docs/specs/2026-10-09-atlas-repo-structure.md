@@ -70,7 +70,7 @@ Processes:
 |---|---|---|---|
 | `atlas gateway` | EC2 | 1 per server | The only public door. Checks the bearer token, proxies HTTP + WS to that profile's Unix socket (docs/adr/2026-10-09-profiles-listen-on-unix-sockets.md) |
 | `atlas serve` | EC2 | 1 per profile | FastAPI: REST + WebSocket (JSON-RPC + events) + voice stream. Runs interactive agent runs (chat, Compose) and Atlas's own runs, the Rolodex's readings among them |
-| `atlas worker` | EC2 | 1 per profile | Runs the profile's due jobs (`jobs` rows) one at a time, each on a lease (no built-in kind is left), and copies runs' Traces to Langfuse. Later monitors, inbound events → proactive agent runs → approval cards |
+| `atlas worker` | EC2 | 1 per profile | Runs the profile's due jobs (`jobs` rows) one at a time, each on a lease (no built-in kind is left); the engine copies runs' Traces to Langfuse. Later monitors, inbound events → proactive agent runs → approval cards |
 | Atlas desktop | User's machine | 1 | UI + supervises the native helper |
 | `atlas-helper` | User's machine | 1 | Hotkeys, window capture, typing into other apps |
 

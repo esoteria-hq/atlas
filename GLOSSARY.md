@@ -1479,7 +1479,7 @@ The company API that serves the model Atlas runs on: OpenAI's, Kimi's or DeepSee
 _Avoid_: provider (that is a connection's company), model provider, LLM vendor
 
 **Trace**:
-Everything one run did, in order: each model call exactly as sent and received, and each tool call with what went in and came out, with their timings, tokens, cost and errors. Only Admins read it, never the user; it goes when its session does, and a session Atlas started itself goes 30 days after its work ended unless a card, a document or a routine still uses it.
+Everything one run did, in order: each model call exactly as sent and received, and each tool call with what went in and came out, with their timings, tokens, cost and errors. The app never shows it; it stays in the profile, and a copy goes to the user's own Langfuse only once they set one up. It goes when its session does, and a session Atlas started itself goes 30 days after its work ended unless a card, a document or a routine still uses it.
 _Avoid_: log, audit log, trajectory, run record
 
 **Rerun**:
@@ -1501,7 +1501,7 @@ rebuilds a session's prompt at its next run, as a new prompt version does.
 _Avoid_: experiment, feature flag, A/B test (the comparison, not the switch)
 
 **Test set**:
-Real runs an Admin saved by name to Rerun before a release, each named by its user and run; kept in Esoteria's Langfuse, never in the code, and an item from a session the user deleted goes with it.
+Real runs an Admin saved by name to Rerun before a release, each named by its user and run; kept in the Langfuse Traces are copied to, never in the code, and an item from a session the user deleted goes with it.
 _Avoid_: golden set, eval set, dataset (Langfuse's word for it)
 
 **Desktop beat**:
