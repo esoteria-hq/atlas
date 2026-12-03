@@ -398,7 +398,7 @@ class GenerateContentTransport:
         ]
         return ModelError(
             f"{self._name}'s free tier takes only so many calls a minute, and Atlas reached it."
-            " Atlas tries again shortly.",
+            " Try again in a minute.",
             status=429,
             retryable=True,
             retry_after=next((_seconds(delay) for delay in delays if _seconds(delay)), None),

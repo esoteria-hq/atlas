@@ -314,7 +314,7 @@ async def test_the_free_tiers_limit_a_minute_is_waited_out_as_google_asks(
     assert error.retryable and error.status == 429 and error.retry_after == 31
     assert str(error) == (
         "Gemini's free tier takes only so many calls a minute, and Atlas reached it."
-        " Atlas tries again shortly."
+        " Try again in a minute."
     )
     assert error.failure == "model_busy"
 
