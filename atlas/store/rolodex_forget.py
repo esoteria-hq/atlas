@@ -543,7 +543,18 @@ def _rewrite_history(folder: Path, dropped: set[str], what: _Forgotten) -> None:
 def _swap(one: Path, other: Path) -> None:
     """`one` and `other` exchanged in one step, so a reader that takes no lock finds the old repo
     or the new one and never no `.git` (issue 05: two renames left a moment with none): Linux's
-    renameat2 on the engine's server, macOS's renamex_np where the developer runs it."""
+    renameat2 on the engine's server, macOS's renamex_np where the developer runs it. Windows has
+    no such exchange, so there the old repo is moved aside first and that moment comes back."""
+    if sys.platform == "win32":
+        aside = one.with_name(one.name + "-old")
+        os.replace(other, aside)
+        try:
+            os.replace(one, other)
+        except OSError:
+            os.replace(aside, other)
+            raise
+        os.replace(aside, one)
+        return
     libc = ctypes.CDLL(None, use_errno=True)
     a, b = os.fsencode(one), os.fsencode(other)
     if sys.platform == "linux":
