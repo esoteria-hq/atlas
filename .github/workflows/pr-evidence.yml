@@ -26,13 +26,13 @@ permissions:
 jobs:
   # Whether our own CI machine takes this run's jobs (scripts/own_runners.py), as ci.yml's
   # `changes` chooses for its own: the machine's runner label while it is up and OWN_RUNNERS is
-  # `on`, else empty, and each job runs on Blacksmith. Two vCPUs for a second's work.
+  # `on`, else empty, and each job runs on GitHub's machines.
   where:
     # A draft PR isn't checked until it's ready. A merged or closed PR isn't checked at all: an edit
     # to its description still runs here, but checks out the base branch's tip and would judge
     # whatever merged last, on this PR's head. In the queue there is no PR, so every job runs.
     if: ${{ !github.event.pull_request.draft && github.event.pull_request.state != 'closed' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     # Reads ci.yml's runs, to see whether the machine is down though its runners show online.
     permissions:
@@ -61,7 +61,7 @@ jobs:
     needs: where
     # Even when `where` failed, so a required check is never skipped into passing.
     if: ${{ !cancelled() && !github.event.pull_request.draft && github.event.pull_request.state != 'closed' }}
-    runs-on: ${{ needs.where.outputs.machine || 'blacksmith-2vcpu-ubuntu-2404' }}
+    runs-on: ${{ needs.where.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
       # A queued change's check reads its PR from GitHub.
@@ -108,7 +108,7 @@ jobs:
   move-uploads:
     needs: where
     if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.state != 'closed' }}
-    runs-on: ${{ needs.where.outputs.machine || 'blacksmith-2vcpu-ubuntu-2404' }}
+    runs-on: ${{ needs.where.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
       contents: write
@@ -124,7 +124,7 @@ jobs:
   linear-issue:
     needs: where
     if: ${{ !cancelled() && !github.event.pull_request.draft && github.event.pull_request.state != 'closed' }}
-    runs-on: ${{ needs.where.outputs.machine || 'blacksmith-2vcpu-ubuntu-2404' }}
+    runs-on: ${{ needs.where.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
       # A queued change's check reads its PR from GitHub.

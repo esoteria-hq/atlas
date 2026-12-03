@@ -1,5 +1,5 @@
-"""CI's jobs on our own CI machine: each runs there while the machine is up, on its Blacksmith
-runner when it is down or the routing fails, and skips there what needs root or Blacksmith's
+"""CI's jobs on our own CI machine: each runs there while the machine is up, on GitHub's
+machines when it is down or the routing fails, and skips there what needs root or GitHub's
 caches (scripts/own_runners.py,
 docs/adr/2026-11-30-cis-other-linux-checks-run-on-our-own-ci-machine-too.md)."""
 
@@ -21,7 +21,7 @@ from tests.scripts.test_ci_workflows import (
 )
 
 
-def test_switched_off_or_failing_the_routing_leaves_every_engine_shard_on_blacksmith() -> None:
+def test_switched_off_or_failing_the_routing_leaves_every_engine_shard_on_github() -> None:
     # The variable unset, or the step failing, writes no route: `pick`'s plan stands, and a shard
     # with no `runs-on` of its own runs where every shard ran before (scripts/own_runners.py).
     jobs = ci_jobs()
@@ -36,18 +36,16 @@ def test_switched_off_or_failing_the_routing_leaves_every_engine_shard_on_blacks
         "${{ steps.route.outputs.shards || steps.pick.outputs.python-tests-shards }}"
     )
     assert jobs["changes"]["permissions"] == {"actions": "read", "contents": "read"}
-    assert jobs["python-tests"]["runs-on"] == (
-        "${{ matrix.runs-on || 'blacksmith-8vcpu-ubuntu-2404' }}"
-    )
+    assert jobs["python-tests"]["runs-on"] == ("${{ matrix.runs-on || 'ubuntu-24.04' }}")
     assert jobs["changes"]["outputs"]["machine"] == "${{ steps.route.outputs.machine }}"
 
 
-def test_the_other_linux_checks_run_where_changes_named_the_machine_else_on_blacksmith() -> None:
+def test_the_other_linux_checks_run_where_changes_named_the_machine_else_on_githubs() -> None:
     jobs = ci_jobs()
-    for name, blacksmith in ON_OWN.items():
+    for name, fallback in ON_OWN.items():
         job = jobs[name]
         assert job["needs"] == "changes" or "changes" in job["needs"], name
-        assert job["runs-on"] == f"${{{{ {ON_MACHINE} || '{blacksmith}' }}}}", name
+        assert job["runs-on"] == f"${{{{ {ON_MACHINE} || '{fallback}' }}}}", name
 
 
 def test_a_workflows_where_job_chooses_as_cis_routing_does() -> None:
@@ -56,7 +54,7 @@ def test_a_workflows_where_job_chooses_as_cis_routing_does() -> None:
         where = jobs_of(WORKFLOWS / workflow)["where"]
         step = where["steps"][-1]
 
-        assert where["runs-on"] == "blacksmith-2vcpu-ubuntu-2404", workflow
+        assert where["runs-on"] == "ubuntu-24.04", workflow
         assert where["outputs"]["machine"] == "${{ steps.route.outputs.machine }}", workflow
         assert where["permissions"] == {"actions": "read", "contents": "read"}, workflow
         assert {k: step[k] for k in ("id", "if", "continue-on-error", "run")} == {
@@ -65,7 +63,7 @@ def test_a_workflows_where_job_chooses_as_cis_routing_does() -> None:
         assert step["env"] == {**route["env"], "SHARDS": "[]"}, workflow
 
 
-def test_a_failed_where_still_runs_each_job_on_blacksmith_never_skips_it() -> None:
+def test_a_failed_where_still_runs_each_job_on_githubs_machines_never_skips_it() -> None:
     # A required check that is skipped counts as passed, so a broken `where` must not skip one.
     for workflow, name in ROUTED_BY_WHERE:
         job = jobs_of(WORKFLOWS / workflow)[name]
@@ -76,9 +74,9 @@ def test_a_failed_where_still_runs_each_job_on_blacksmith_never_skips_it() -> No
         )
 
 
-def test_a_check_on_our_own_machine_skips_what_needs_root_or_blacksmiths_caches() -> None:
+def test_a_check_on_our_own_machine_skips_what_needs_root_or_githubs_caches() -> None:
     # As an engine shard does: no sudo there, and actions/cache reaches GitHub's store, not the
-    # one main keeps on Blacksmith. The machine has the packages and keeps its caches on its disk.
+    # one main keeps on GitHub. The machine has the packages and keeps its caches on its disk.
     for name in ON_OWN:
         for step in ci_jobs()[name]["steps"]:
             uses = str(step.get("uses", ""))
@@ -88,7 +86,7 @@ def test_a_check_on_our_own_machine_skips_what_needs_root_or_blacksmiths_caches(
                 assert step["with"]["kept"] == f"${{{{ !{ON_MACHINE} }}}}", name
 
 
-def test_a_shard_on_our_own_machine_skips_what_needs_root_or_blacksmiths_caches() -> None:
+def test_a_shard_on_our_own_machine_skips_what_needs_root_or_githubs_caches() -> None:
     # Its runners have no sudo, and actions/cache there reaches GitHub's store, where main keeps
     # nothing: the machine has the packages installed and keeps its caches on its own disk.
     steps = ci_jobs()["python-tests"]["steps"]

@@ -19,12 +19,10 @@ concurrency:
 # Each part of scripts/check is its own job, and the engine's and desktop's tests are split
 # between jobs, so the whole check takes as long as its slowest part. The cloud-computer part
 # runs only when the cloud computer changes, beside its conformance (cloud-computer.yml).
-# The jobs run on Blacksmith's runners, sized to the work: the tests keep every CPU busy (a test
-# waits on an engine that is computing, not sleeping), so they get eight; a CPU-minute there
-# costs about two-thirds of GitHub's. The engine test shards, the Python static checks, the
+# The jobs run on GitHub's own Linux machines, free for a public repository and the only ones a
+# fork's pull request ever runs on. The engine test shards, the Python static checks, the
 # desktop's jobs, real-app, formal and `check` run on our own machine instead, and wait there for a slot,
-# when the machine is up and the variable OWN_RUNNERS is `on` (scripts/own_runners.py,
-# infra/ci-runner/).
+# when the machine is up and the variable OWN_RUNNERS is `on` (scripts/own_runners.py).
 jobs:
   # Which test jobs a pull request's change can affect (scripts/ci_changes.py): docs alone run
   # none, the engine's side alone skips the desktop's tests, the desktop alone skips the engine's
@@ -34,9 +32,8 @@ jobs:
   # (scripts/selected_tests.py); the merge queue runs every file.
   changes:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
-    # Two cores: the selection reads every Python file, one process a core, in seconds, and
-    # Blacksmith bills the whole minute either way.
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    # The selection reads every Python file, one process a core, in seconds.
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     # Reads ci.yml's runs, to route the shards.
     permissions:
@@ -46,7 +43,7 @@ jobs:
       python-tests: ${{ steps.pick.outputs.python-tests }}
       python-tests-shards: ${{ steps.route.outputs.shards || steps.pick.outputs.python-tests-shards }}
       # Our machine's runner label while it takes this run, else empty: the jobs below run on
-      # Blacksmith then.
+      # GitHub's machines then.
       machine: ${{ steps.route.outputs.machine }}
       desktop: ${{ steps.pick.outputs.desktop }}
       real-app: ${{ steps.pick.outputs.real-app }}
@@ -84,7 +81,7 @@ jobs:
       - id: pick
         run: python3 scripts/ci_changes.py
       # Gives our machine every shard, and names it for the other Linux checks, while it is up.
-      # Off, down, or on any failure, `pick`'s plan stands and every job runs on Blacksmith.
+      # Off, down, or on any failure, `pick`'s plan stands and every job runs on GitHub's machines.
       - name: route the jobs to our machine
         id: route
         if: ${{ vars.OWN_RUNNERS == 'on' }}
@@ -101,7 +98,7 @@ jobs:
     # Waits on `changes` only to learn where it runs.
     needs: changes
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
-    runs-on: ${{ needs.changes.outputs.machine || 'blacksmith-16vcpu-ubuntu-2404' }}
+    runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
     # A minute's work; a stuck check stops here rather than holding a slot for six hours.
     timeout-minutes: 10
     steps:
@@ -110,7 +107,7 @@ jobs:
           # Two deep, so scripts/check_changes.py can measure the change from the merge's parent.
           fetch-depth: 2
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
-      # Pyright runs on Node; Blacksmith's image has one, our machine none.
+      # Pyright runs on Node; GitHub's image has one, our machine none.
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
@@ -121,7 +118,7 @@ jobs:
     needs: changes
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.python-tests == 'true' }}
     name: python-tests (${{ matrix.name }})
-    runs-on: ${{ matrix.runs-on || 'blacksmith-8vcpu-ubuntu-2404' }}
+    runs-on: ${{ matrix.runs-on || 'ubuntu-24.04' }}
     # The room past a shard's few minutes is for a slow runner, so a stalled test (its stack
     # dumped at five minutes) doesn't hold the runner for long.
     timeout-minutes: 25
@@ -141,7 +138,7 @@ jobs:
       # main refreshes the lists daily (main-caches.yml). A shard installs from them without the
       # network, and only when they fall short does apt fetch the lists and what a newer release
       # changed. Our machine has the packages installed, and keeps uv's, Bun's and the skill scans'
-      # caches on its own disk: the caches main keeps are Blacksmith's, which it can't reach.
+      # caches on its own disk: the caches main keeps are GitHub's, which it can't reach.
       - if: ${{ !matrix.runs-on }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -204,7 +201,7 @@ jobs:
     needs: changes
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.desktop == 'true' }}
     name: desktop (${{ matrix.name }})
-    runs-on: ${{ needs.changes.outputs.machine || 'blacksmith-8vcpu-ubuntu-2404' }}
+    runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
     # The small checks (types, lint, format, tokens, brand, Markdown) are one quick job that lists
     # every failure, and the two builds another, beside the test shards rather than in the first.
     # The tests are four shards, dealt by each file's time (desktop/tests/bun-durations.json), so
@@ -254,7 +251,7 @@ jobs:
   real-app:
     needs: changes
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.real-app == 'true' }}
-    runs-on: ${{ needs.changes.outputs.machine || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
@@ -316,7 +313,7 @@ jobs:
   formal:
     needs: changes
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.formal == 'true' }}
-    runs-on: ${{ needs.changes.outputs.machine || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
@@ -338,8 +335,8 @@ jobs:
   check:
     if: ${{ always() && !github.event.pull_request.draft }}
     needs: [changes, python-static, python-tests, desktop, real-app, formal]
-    # With `changes` failed or skipped there is no machine named, and it runs on Blacksmith.
-    runs-on: ${{ needs.changes.outputs.machine || 'blacksmith-2vcpu-ubuntu-2404' }}
+    # With `changes` failed or skipped there is no machine named, and it runs on GitHub's machines.
+    runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 5
     # Reads this run's jobs, to hold each to its budget.
     permissions:

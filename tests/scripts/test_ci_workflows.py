@@ -1,6 +1,6 @@
 """CI's workflows: the mac-commands check runs whenever a file
-its test runs does; no PR job checks a draft; a pull request's Linux checks run on Blacksmith, or on
-our own machine while it is up, and
+its test runs does; no PR job checks a draft; a pull request's Linux checks run on GitHub's
+machines, or on our own machine while it is up, and
 the cloud computer's suite drives the stable Chrome a cloud computer installs; ci's test jobs run
 when the change can affect them, and its `check` job waits on every other job and passes a skipped
 one only when `changes` skipped it; the desktop's static checks run beside its test shards, each
@@ -30,7 +30,7 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 SKIPS_A_DRAFT = "${{ !github.event.pull_request.draft }}"
 # ci's gate runs after a failed job too, so it can fail for it; a draft still skips it.
 GATE_SKIPS_A_DRAFT = "${{ always() && !github.event.pull_request.draft }}"
-# A job routed by its workflow's `where` runs even when `where` failed, on Blacksmith.
+# A job routed by its workflow's `where` runs even when `where` failed, on GitHub's machines.
 AFTER_WHERE_SKIPS_A_DRAFT = "${{ !cancelled() && !github.event.pull_request.draft }}"
 # The PR checks skip a draft and a merged or closed PR, whose edit checks out the base branch's tip;
 # the mover has nothing to read in the queue, so it runs on an open, ready PR alone.
@@ -123,7 +123,7 @@ def test_every_cache_ci_reads_is_written_on_main_with_its_key_and_path() -> None
     assert any(step.get("uses") == DESKTOP_PACKAGES for job in jobs for step in job["steps"])
     for job in jobs:
         # On the machines ci.yml's jobs run on, whose cache those jobs read.
-        assert job["runs-on"].startswith("blacksmith-") and job["runs-on"].endswith("ubuntu-2404")
+        assert job["runs-on"] == "ubuntu-24.04"
 
 
 def test_main_keeps_its_caches_whenever_what_a_key_hashes_changes_and_daily() -> None:
@@ -374,7 +374,7 @@ def test_main_keeps_the_times_of_every_merge_for_the_runs_after_it() -> None:
     assert triggers(TIMES)["push"] == {"branches": ["main"]}
     assert "durations_from_ci.py" in runs and "shard_times.py keep" in runs
     assert cache_steps(job["steps"]) == {("test-times", "test-times-${{ github.run_id }}")}
-    assert job["runs-on"].startswith("blacksmith-")
+    assert job["runs-on"] == "ubuntu-24.04"
 
 
 def test_changes_hands_every_shard_the_newest_times_kept_or_says_it_has_none() -> None:
@@ -424,25 +424,25 @@ def test_each_engine_test_shard_keeps_the_times_durations_from_ci_reads() -> Non
     assert fnmatch.fnmatch(kept["name"].replace("${{ matrix.shard }}", "3"), ARTIFACTS)
 
 
-# ci.yml's other Linux checks that run on our own machine while it is up, and the Blacksmith
-# runner each takes when it is down or the routing is switched off.
+# ci.yml's other Linux checks that run on our own machine while it is up, and the GitHub
+# machine each takes when it is down or the routing is switched off.
 ON_OWN = {
-    "python-static": "blacksmith-16vcpu-ubuntu-2404",
-    "desktop": "blacksmith-8vcpu-ubuntu-2404",
-    "real-app": "blacksmith-4vcpu-ubuntu-2404",
-    "formal": "blacksmith-4vcpu-ubuntu-2404",
-    "check": "blacksmith-2vcpu-ubuntu-2404",
+    "python-static": "ubuntu-24.04",
+    "desktop": "ubuntu-24.04",
+    "real-app": "ubuntu-24.04",
+    "formal": "ubuntu-24.04",
+    "check": "ubuntu-24.04",
 }
 ON_MACHINE = "needs.changes.outputs.machine"
 
 
 # The other workflows' jobs on our own machine while it is up, each routed by its workflow's
-# `where` job, and the Blacksmith runner each takes when it is down.
+# `where` job, and the GitHub machine each takes when it is down.
 ROUTED_BY_WHERE = {
-    ("pr-evidence.yml", "evidence"): "blacksmith-2vcpu-ubuntu-2404",
-    ("pr-evidence.yml", "move-uploads"): "blacksmith-2vcpu-ubuntu-2404",
-    ("pr-evidence.yml", "linear-issue"): "blacksmith-2vcpu-ubuntu-2404",
-    ("cloud-computer.yml", "service"): "blacksmith-4vcpu-ubuntu-2404",
+    ("pr-evidence.yml", "evidence"): "ubuntu-24.04",
+    ("pr-evidence.yml", "move-uploads"): "ubuntu-24.04",
+    ("pr-evidence.yml", "linear-issue"): "ubuntu-24.04",
+    ("cloud-computer.yml", "service"): "ubuntu-24.04",
 }
 WHERE_MACHINE = "needs.where.outputs.machine"
 
@@ -546,7 +546,7 @@ def test_the_desktop_names_the_one_bun_the_repo_pins() -> None:
 ON_GITHUB = {("cloud-computer.yml", "conformance"): "ubuntu-22.04"}
 
 
-def test_a_pull_requests_linux_checks_run_on_blacksmith() -> None:
+def test_a_pull_requests_linux_checks_run_on_githubs_machines() -> None:
     # ci.yml's header says why; the Mac and Windows checks keep GitHub's machines.
     checked = [w for w in sorted(WORKFLOWS.glob("*.yml")) if "pull_request" in triggers(w)]
 
@@ -555,24 +555,24 @@ def test_a_pull_requests_linux_checks_run_on_blacksmith() -> None:
             runs_on = job["runs-on"]
             if (workflow.name, name) == ("ci.yml", "python-tests"):
                 # Unless own_runners routed the shard to our own machine.
-                assert runs_on == "${{ matrix.runs-on || 'blacksmith-8vcpu-ubuntu-2404' }}"
+                assert runs_on == "${{ matrix.runs-on || 'ubuntu-24.04' }}"
             elif workflow.name == "ci.yml" and name in ON_OWN:
                 assert runs_on == f"${{{{ {ON_MACHINE} || '{ON_OWN[name]}' }}}}", name
             elif (workflow.name, name) in ROUTED_BY_WHERE:
-                blacksmith = ROUTED_BY_WHERE[workflow.name, name]
-                assert runs_on == f"${{{{ {WHERE_MACHINE} || '{blacksmith}' }}}}", name
+                fallback = ROUTED_BY_WHERE[workflow.name, name]
+                assert runs_on == f"${{{{ {WHERE_MACHINE} || '{fallback}' }}}}", name
             elif (workflow.name, name) in ON_GITHUB:
                 assert runs_on == ON_GITHUB[workflow.name, name], (workflow.name, name)
             else:
-                assert runs_on.startswith(("blacksmith-", "macos-", "windows-")), (
+                assert runs_on.startswith(("ubuntu-24.04", "macos-", "windows-")), (
                     workflow.name,
                     name,
                 )
 
 
 def test_the_cloud_computer_suite_drives_the_chrome_a_cloud_computer_installs() -> None:
-    # A runner's own Chrome lags the stable one a cloud computer installs (Blacksmith's was five
-    # versions behind), so the suite installs the current stable before it runs.
+    # A runner's own Chrome lags the stable one a cloud computer installs (a hosted runner's was
+    # five versions behind), so the suite installs the current stable before it runs.
     steps = [
         step.get("run", "")
         for step in jobs_of(WORKFLOWS / "cloud-computer.yml")["service"]["steps"]
