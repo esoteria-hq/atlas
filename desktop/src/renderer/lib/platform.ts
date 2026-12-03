@@ -1,5 +1,5 @@
 // What this computer is, as the copy needs it: Windows asks for less, and names the keys
-// differently, as Linux does; a Mac's keys are the rep's choice (`src/shared/keys.ts`); Linux asks
+// differently, as Linux does; a Mac's keys are the user's choice (`src/shared/keys.ts`); Linux asks
 // for nothing; the website (a browser, `web/bridge.ts`) has no keys and asks only for the
 // microphone.
 import { keyNameFor } from "../../shared/keys";
