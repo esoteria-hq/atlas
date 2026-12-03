@@ -350,7 +350,8 @@ this was seen in a real private window yet (Conformance); a browser that marks i
 windows some other way is read as a normal window (any other browser is never read).
 
 On Windows a page is a UI Automation document (Chromium's `RootWebArea`; in a browser, every
-document), its address the document's value. The supported browsers are those whose private
+document), its address the document's value; one marked off screen (Firefox keeps a preloaded new
+tab's page in the window) is neither placed nor read. The supported browsers are those whose private
 windows were seen saying so (Windows 11, 2026-12-03): Edge (avatar button "InPrivate
 browsing", title "… - [InPrivate] - Microsoft Edge"), Chrome (avatar button "Incognito", its
 frame's name "… - Google Chrome (Incognito)"; Chrome's window title does not say, and an
@@ -584,7 +585,9 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   and after the read. Chromium builds a page's tree only once a client asks, about 310 ms after the
   first ask (measured on Chrome, Wikipedia; asking Chromium's render window through MSAA changed
   nothing), so a browser's first read waits up to 0.5 s for a page to appear. Its working set
-  grew about 38 MB once it had (measured on that page). An Electron app's first read may come
+  grew about 38 MB once it had (measured on that page). Measured on the VM's desktop: a first read
+  of Edge, Chrome or Firefox took 0.3 to 0.9 s (1.8 s for Edge just after Windows started), a
+  later one 0.2 to 0.35 s; a refusal of a private window after the first, under 0.1 s. An Electron app's first read may come
   back without its page's text for the same reason.
 - `watch-focus`: WinEvent hooks out of context on a thread with its own message loop:
   `EVENT_SYSTEM_FOREGROUND` for `focus.app` and `focus.window` (a Store app unwrapped from
