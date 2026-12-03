@@ -363,20 +363,27 @@ async def dump(job: Job, context: ToolContext) -> str:
     )
 
 
-def _computer(args: JsonObject, context: ToolContext) -> OnTheLine | str:
-    """The Mac the job goes to: the one its card was decided for or the call names, else the one
-    with Commands on the user used last; else why there is none, offering the cloud computer."""
+def the_mac(args: JsonObject, context: ToolContext, *, on_windows: str) -> OnTheLine | str:
+    """The Mac with Commands on that coding work goes to: the one its card was decided for or the
+    call names, else the one the user used last; else why there is none, in plain words, and
+    `on_windows` for a Windows computer."""
     devices = context.devices
     if not isinstance(devices, Devices):
-        return tool_error("This Atlas can't reach the user's computers." + _OFFER)
+        return "This Atlas can't reach the user's computers."
     named = context.reviewed_device_id or text(args, "device_id")
     on = devices.switched_on(COMMANDS)
     chosen = next((d for d in on if d.device_id == named), None) if named else next(iter(on), None)
     if chosen is None:
-        return tool_error(devices.unreachable(COMMANDS, named) + _OFFER)
+        return devices.unreachable(COMMANDS, named)
     if chosen.platform == "windows":
-        return tool_error(_WINDOWS + _OFFER)
+        return on_windows
     return chosen
+
+
+def _computer(args: JsonObject, context: ToolContext) -> OnTheLine | str:
+    """The Mac the job goes to (`the_mac`), or why there is none, offering the cloud computer."""
+    chosen = the_mac(args, context, on_windows=_WINDOWS)
+    return tool_error(chosen + _OFFER) if isinstance(chosen, str) else chosen
 
 
 async def _attachments(args: JsonObject, context: ToolContext) -> list[JsonObject] | str:
