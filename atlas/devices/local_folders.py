@@ -8,6 +8,7 @@ until config.yaml's `files:` switches it off (`files: false` switches them all o
 
 import os
 import re
+import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -173,15 +174,16 @@ def _same_folder(one: Path, other: Path) -> bool:
 
 
 def shown(key: str) -> str:
-    """Where the folder `key` is as the engine's own Device names it: from `~` under the home
-    folder (`home`), else where it is."""
-    if key != MOUNTED:
+    """Where the folder `key` is as the engine's own Device names it, on the computer it runs on:
+    from `~` under the home folder (`home`), else where it is."""
+    folders = of(sys.platform, home()) or ()
+    path = next((folder.path for folder in folders if folder.key == key), None)
+    if path is None:
         return f"~/{NAMES.get(key, key)}"
-    mount = paths.mounted_documents()
     try:
-        return f"~/{mount.relative_to(home()).as_posix()}"
+        return f"~/{path.relative_to(home()).as_posix()}"
     except ValueError:
-        return str(mount)
+        return str(path)
 
 
 def nothing_to_read(computer: str, said: str) -> str:
