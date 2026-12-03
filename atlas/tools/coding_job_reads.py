@@ -135,11 +135,7 @@ async def repositories(args: JsonObject, context: ToolContext) -> str:
     if start + _REPOSITORIES_PAGE < len(found):
         said["cursor"] = str(page + 1)
     if not found:
-        said["message"] = (
-            "No picked Repository matches. A job launches only on a Repository the user picked"
-            " for Atlas; a GitHub not connected or a Repository not picked is asked for with"
-            " AskToConnect (connector github)."
-        )
+        said["message"] = "No picked Repository matches."
     return json.dumps(said, ensure_ascii=False)
 
 

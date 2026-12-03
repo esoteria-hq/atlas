@@ -302,9 +302,8 @@ NEVER_OPEN_ITS_PULL_REQUEST = (
     "- The job's pull request is opened for it when the coding agent reports done. If the job "
     "reports that its pull request was refused, relay that and the reason. A job's work reaches "
     "GitHub only that way and through publish_repository: never open its pull request, push its "
-    "work, make its repository, or sign a GitHub command-line tool in yourself (`gh`, git, the "
-    "GitHub tools, or an API), even to get round GitHub not being connected, and never tell the "
-    "coding agent to. Without GitHub, the connect card is the way, and the work waits for it."
+    "work, or make its repository yourself (`gh`, git, the GitHub tools, or an API), and never "
+    "tell the coding agent to."
 )
 
 

@@ -109,9 +109,7 @@ _LAUNCH = (
     " Repository with its history, from its default branch or the branch starting_ref names; when"
     " it's done, Atlas pushes its Work branch and opens its pull request to that branch from the"
     " job's title and summary (a draft when draft is true), with no card: never open one yourself."
-    " If the launch is refused because GitHub isn't connected or the Repository isn't picked,"
-    " nothing is shown to the user; the result names the AskToConnect call that asks them, once"
-    ' per problem. Prefer new_repo: true for greenfield requests such as "build an app" or "start'
+    ' Prefer new_repo: true for greenfield requests such as "build an app" or "start'
     ' from scratch" when the user has not named an existing repo; do not ask for or invent a repo'
     " in that case. A new_repo job starts in a new project of its own, not on GitHub, until the"
     " user picks its name in a question card and you publish_repository; it is made private."
@@ -183,7 +181,7 @@ _ACTIONS: dict[str, Action] = {
         coding_job_asks.get,
         "status of one job (job_id): its state, branch, pull request (pr_url) and change counts"
         " (lines added and removed, files), once read. To read the code changes themselves, read"
-        " its pull request or branch on GitHub with the GitHub tools, never a local clone. A"
+        " its pull request or its branch. A"
         " one-off check, read-only; you're woken when it ends.",
     ),
     "dump": Action(
