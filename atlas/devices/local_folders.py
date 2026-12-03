@@ -188,8 +188,8 @@ def _setting() -> dict[str, object] | None:
 @dataclass(frozen=True)
 class OffLimits:
     """Whether a real path (links followed) is off-limits: in one of the places off-limits under
-    the home folder or the account's own home, in Atlas's own folder but for the documents mounted
-    in it, or named as a key is."""
+    the home folder or the account's own home or where such a place links to, in Atlas's own
+    folder but for the documents mounted in it, or named as a key is."""
 
     roots: tuple[str, ...]
     mounted: str | None
@@ -203,10 +203,18 @@ class OffLimits:
         known = PLATFORMS[platform]
         fold: Callable[[str], str] = str.lower if known.ignores_case else str
         places = EVERYWHERE + known.off_limits
+        # Each place where it really is too: a ~/.ssh that links into ~/Documents keeps its
+        # target off-limits.
         roots = tuple(
-            fold(str(Path(os.path.realpath(base)) / place))
-            for base in dict.fromkeys((home, account_home))
-            for place in places
+            dict.fromkeys(
+                fold(where)
+                for base in dict.fromkeys((home, account_home))
+                for place in places
+                for where in (
+                    str(Path(os.path.realpath(base)) / place),
+                    os.path.realpath(Path(base) / place),
+                )
+            )
         )
         atlas_home = os.path.realpath(paths.atlas_home())
         mount = paths.mounted_documents()
