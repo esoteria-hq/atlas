@@ -70,6 +70,20 @@ it("takes it from the chat's Screen read when the window follows a chat", async 
   screen.stop();
 });
 
+it("uses the full computer after an engine switches from Atlas's Chrome", async () => {
+  const read: Partial<ScreenStateResult> = { browser: "atlas_chrome" };
+  const { screen, browser } = await following(read);
+  expect(browser()).toBe("atlas_chrome");
+
+  delete read.browser;
+  screen.follow("another-chat", "chat");
+  await Promise.resolve();
+  await Promise.resolve();
+
+  expect(browser()).toBe("cloud_computer");
+  screen.stop();
+});
+
 it("keeps it when the Screen turns to a helper's computer for its sign-in: it is the profile's", async () => {
   const { screen, update, browser } = await following();
   update({ browser: "atlas_chrome" });

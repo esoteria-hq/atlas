@@ -406,20 +406,16 @@ function readPlace(core: ScreenCore, sessionId: string | null) {
 function readBack(
   core: ScreenCore,
   sessionId: string,
-  { computer, holder, task_id, card_waiting, ask, browser }: ScreenStateResult,
+  { computer, holder, task_id, card_waiting, ask, browser = "cloud_computer" }: ScreenStateResult,
 ) {
   // What the engine last told the chat, without its page or task, as a push would say it.
-  if (computer)
-    computerUpdated(core, sessionId, {
-      ...computer,
-      browser: browser ?? computer.browser,
-    });
+  if (computer) computerUpdated(core, sessionId, { ...computer, browser });
   const now = core.$screen.get();
   const held = holder === "rep";
   core.$screen.set({
     ...now,
     available: now.available || held,
-    browser: browser ?? now.browser,
+    browser,
     taskId: task_id ?? now.taskId,
     // Only the hand-over's yes is taken: a read never takes the Screen from a window holding it.
     holder: held ? "user" : now.holder,
