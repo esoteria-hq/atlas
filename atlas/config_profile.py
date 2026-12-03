@@ -2,8 +2,9 @@
 sign-ins by, which a profile no gateway serves (a self-hosted Atlas) has none of (`atlas.config`
 describes the file)."""
 
+import getpass
 import os
-import pwd
+import sys
 
 from atlas import paths
 from atlas.config_file import load as _load
@@ -23,7 +24,15 @@ def serve_as(name: str) -> None:
 def profile_name() -> str:
     """This profile's name: the one the gateway routes it by (`routed_name`), otherwise the OS
     user name."""
-    return routed_name() or pwd.getpwuid(os.getuid()).pw_name
+    return routed_name() or _user_name()
+
+
+def _user_name() -> str:
+    if sys.platform == "win32":
+        return getpass.getuser()
+    import pwd
+
+    return pwd.getpwuid(os.getuid()).pw_name
 
 
 def link_name() -> str:
