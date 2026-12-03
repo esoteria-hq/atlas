@@ -209,8 +209,11 @@ describe("a custom connector's Manage panel", () => {
   });
 });
 
-/** This Mac with one app on it. */
-function aMac(connector: "apple_notes" | "imessage" | "mac_commands", refused = false) {
+/** This computer with one app on it. */
+function aMac(
+  connector: "apple_notes" | "imessage" | "mac_commands" | "mac_apps",
+  refused = false,
+) {
   const computer = new FakeComputer();
   computer.macApps = [{ connector, on: true, needsPermission: refused }];
   if (refused) computer.macRefuses.add(connector);
@@ -282,5 +285,14 @@ describe("a Mac app's Manage panel", () => {
     expect(group(panel(), "What Atlas reads")).toHaveTextContent("StatusWorking");
     expect(within(panel()).queryByRole("region", { name: "macOS access" })).toBeNull();
     expect(within(panel()).queryByText("macOS access")).toBeNull();
+  });
+
+  it("on Windows, Apps' panel names this PC and its apps, and no Mac", async () => {
+    const computer = aMac("mac_apps");
+    const { panel } = await openMac(computer, "Apps", "win32");
+    expect(group(panel(), "What Atlas reads")).toHaveTextContent("StatusWorking");
+    expect(panel()).toHaveTextContent("works in an app on this PC for you, such as Notepad");
+    expect(panel()).toHaveTextContent("running as administrator");
+    expect(panel()).not.toHaveTextContent(/Mac|Finder|Keynote/);
   });
 });
