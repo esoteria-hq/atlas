@@ -137,3 +137,36 @@ def test_the_run_fails_when_any_part_fails(capsys: pytest.CaptureFixture[str]) -
 
     assert not passed
     assert "== part 2: 1 files, failed (1)" in capsys.readouterr().out
+
+
+def test_parts_copy_the_same_migrated_database(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    parts: list[list[str]] = []
+    for name in ("first", "second"):
+        test = tmp_path / f"test_{name}.py"
+        test.write_text(
+            "from atlas import paths\n"
+            "def test_profile(migrated_database):\n"
+            "    assert paths.database().read_bytes() == migrated_database.read_bytes()\n"
+            "    print(f'snapshot: {migrated_database}')\n"
+            "    print(f'profile: {paths.database()}')\n"
+        )
+        parts.append([str(test), f"--basetemp={tmp_path / name}"])
+
+    pytest_command = (
+        sys.executable,
+        "-m",
+        "pytest",
+        "-c",
+        "pyproject.toml",
+        "-p",
+        "tests.suite_fixtures",
+    )
+    assert shard_parts.run(parts, ["-qs"], pytest_command)
+
+    lines = capsys.readouterr().out.splitlines()
+    snapshots = [line.partition("snapshot: ")[2] for line in lines if "snapshot: " in line]
+    profiles = [line.partition("profile: ")[2] for line in lines if "profile: " in line]
+    assert len(snapshots) == 2 and snapshots[0] == snapshots[1]
+    assert len(profiles) == 2 and profiles[0] != profiles[1]

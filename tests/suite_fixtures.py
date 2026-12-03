@@ -48,12 +48,11 @@ from tests.fakes.side_calls import (
 
 @pytest.fixture(scope="session")
 def migrated_database(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A database with every migration applied, built once per run: the first test process to need
-    it builds it in the run's own temporary folder, every xdist worker's beside it, named by what
-    the migrations are, and the rest take that one (each worker migrated its own, a second and a
-    half of CPU apiece, while every worker was starting at once)."""
+    """The migrated database every test in this shard copies into its own profile."""
     run = tmp_path_factory.getbasetemp()
-    if "PYTEST_XDIST_WORKER" in os.environ:
+    if shared := os.environ.get("ATLAS_TEST_SHARD_DIR"):
+        run = Path(shared)
+    elif "PYTEST_XDIST_WORKER" in os.environ:
         run = run.parent
     built = run / f"migrated-{_migrations_key()}.db"
     with (run / "migrated.lock").open("w") as lock:
