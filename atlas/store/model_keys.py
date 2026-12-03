@@ -21,7 +21,14 @@ from pydantic import SecretStr
 
 from atlas.bearer import RunsOn
 from atlas.credential_values import remember
-from atlas.model_providers import Provider, ProviderName, ServerModel, provider
+from atlas.model_providers import (
+    AddressRefused,
+    Provider,
+    ProviderName,
+    ServerModel,
+    provider,
+    server_address,
+)
 from atlas.store.db import transaction
 from atlas.store.vault import sealing_key
 
@@ -203,6 +210,33 @@ def opened(database: sqlite3.Connection) -> OpenedKey | None:
         return None
     remember(plain)
     return OpenedKey(own, SecretStr(plain))
+
+
+def kept(database: sqlite3.Connection, provider_name: str, address: str | None) -> SecretStr:
+    """The key saved before, for a save that changes only the model: the same provider's, and for
+    the user's own model server only at the address it was saved for, so it never goes to
+    another unasked. Raises KeyRefused, in the user's words, when there is none to keep (none
+    saved, another provider's, or one that won't open), and VaultUnavailable."""
+    chosen = provider(provider_name)
+    shown = chosen.shown if chosen else provider_name
+    saved_key = opened(database)
+    if saved_key is None or saved_key.own.provider != provider_name:
+        raise KeyRefused(f"Paste your {shown} key.")
+    server = saved_key.own.server
+    if server is not None and not _same_server(server.address, address or ""):
+        raise KeyRefused(
+            "Type your server's key again: Atlas sends the saved one only to the address it was"
+            " saved for."
+        )
+    return saved_key.key
+
+
+def _same_server(kept_at: str, typed: str) -> bool:
+    try:
+        url = server_address(typed).url
+    except AddressRefused:
+        return False
+    return url.removesuffix("/v1") == kept_at.removesuffix("/v1")
 
 
 def refused(database: sqlite3.Connection, said: str, *, now: float, saved_at: float) -> None:

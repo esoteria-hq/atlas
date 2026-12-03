@@ -88,7 +88,9 @@ class ModelKeyGetParams(BaseModel):
 class ModelKeySaveParams(Keyed):
     """The key the user typed, checked with its provider before it is kept; for their own model
     server, its address and the key only when the server asks for one, the server checked
-    before it is kept (`harness.model_server`).
+    before it is kept (`harness.model_server`). A null key keeps the one saved before, for a
+    change of model alone: the same provider's, and a model server's only at the same address;
+    it is checked again before the new model is kept (`store.model_keys.kept`).
 
     The engine trims the model, the key and the address and says plainly when one is the wrong
     size or shape (`store.model_keys.checked`, `model_providers.server_address`); these bounds
@@ -98,7 +100,7 @@ class ModelKeySaveParams(Keyed):
 
     provider: ModelProviderName
     model: Annotated[str, Field(min_length=1, max_length=4096)]
-    key: Annotated[SecretStr, Field(max_length=8192)] = SecretStr("")
+    key: Annotated[SecretStr, Field(max_length=8192)] | None = SecretStr("")
     address: Annotated[str, Field(max_length=2048)] | None = None
 
 

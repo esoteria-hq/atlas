@@ -59,15 +59,21 @@ async def get(connection: RpcConnection, _: ModelKeyGetParams) -> ModelKeyView:
 
 
 async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKeyView:
-    """Check the key with its provider and keep it. The check was a call that worked, so work
+    """Check the key with its provider and keep it; with no key, the one saved before
+    (`model_keys.kept`), checked again. The check was a call that worked, so work
     held for want of a key goes on at once (`_works`): a chat whose title call was refused
     meanwhile is named as its run carries on (`Titler.chat_goes_on`), and a routine's description
     comes on its loop's next pass (`routine_descriptions`), as after a used-up Model allowance is
     lifted."""
     try:
-        chosen, model, key = model_keys.checked(params.provider, params.model, params.key)
+        typed = params.key
+        if typed is None:
+            typed = model_keys.kept(connection.database, params.provider, params.address)
+        chosen, model, key = model_keys.checked(params.provider, params.model, typed)
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     server: ServerModel | None = None
     if chosen.base_url is None:
         server = await _checked_server(params.address or "", model, key)
