@@ -114,3 +114,27 @@ def test_the_engine_with_its_own_files_serves_them_to_the_website(rpc: Rpc) -> N
 
     assert answer["device_id"] == ENGINE_DEVICE_ID
     assert base64.b64decode(answer["data"]) == b"Dana runs ops at Acme."
+
+
+async def test_files_home_in_config_yaml_moves_what_the_engine_reads(
+    devices: Devices, home: Path, tmp_path: Path
+) -> None:
+    engine = EngineDevice(devices, platform="linux", name="Framework")
+    engine.tick(0)
+    elsewhere = tmp_path / "elsewhere"
+    (elsewhere / "Desktop").mkdir(parents=True)
+    (elsewhere / "Desktop" / "brief.md").write_text("Elsewhere's brief.")
+    paths.config_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.config_file().write_text(f"files:\n  home: {elsewhere}\n")
+
+    engine.tick(1)
+    answered = await devices.ask(
+        "mac_files",
+        "files.read",
+        {"path": "~/Desktop/brief.md", "fingerprint": None, "offset": 0},
+        within_s=5,
+        changes=False,
+    )
+
+    assert base64.b64decode(answered.result["data"]) == b"Elsewhere's brief."
+    assert own(devices).files_open == frozenset({"desktop"})

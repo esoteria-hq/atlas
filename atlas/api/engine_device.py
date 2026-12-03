@@ -16,7 +16,7 @@ from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, OnTheLine
 
 class EngineDevice:
     """Keeps the engine's own Device on `devices`' line, on `platform` (`sys.platform`) with
-    `home` the user's home folder (HOME, a verify run's stand-in among them) and `name` the
+    `home` the user's home folder (else `local_folders.home`, read at each pass) and `name` the
     computer's (its host name)."""
 
     def __init__(
@@ -38,13 +38,15 @@ class EngineDevice:
         """Attach the Device, or tell what changed of its folders since the last pass."""
         if not local_folders.owns_files_here(self._platform):
             return
-        if self._files is None:
+        home = self._home or local_folders.home()
+        if self._files is None or self._files.home != home:
             self._files = EngineFiles(
                 self._platform,
-                self._home or Path.home(),
+                home,
                 name=self._name or socket.gethostname(),
                 account_home=local_folders.account_home(),
             )
+            self._device = None
         files = self._files
         opened = files.files_open()
         connectors = ["mac_files"] if opened else []

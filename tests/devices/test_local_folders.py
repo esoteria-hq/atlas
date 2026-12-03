@@ -155,3 +155,18 @@ def test_the_mounted_documents_are_named_from_the_home_folder_where_they_are_und
     monkeypatch.setenv("ATLAS_HOME", "/data/atlas")
     assert local_folders.shown("mounted") == "/data/atlas/documents"
     assert local_folders.shown("documents") == "~/Documents"
+
+
+def test_files_home_in_config_yaml_names_the_home_folder_files_reads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "service"))
+    assert local_folders.home() == tmp_path / "service"
+
+    _config(f"files:\n  home: {tmp_path / 'dana'}\n  downloads: off\n")
+
+    assert local_folders.home() == tmp_path / "dana"
+    folders = local_folders.of("linux", local_folders.home())
+    assert folders is not None
+    on = [f.key for f in local_folders.switched_on(folders)]
+    assert on == ["desktop", "documents", "mounted"]

@@ -122,6 +122,14 @@ def account_home() -> Path:
     return Path(pwd.getpwuid(os.getuid()).pw_dir)
 
 
+def home() -> Path:
+    """The home folder whose Desktop, Documents and Downloads Files reads: config.yaml's
+    `files: home:` when it names one (the user's own where the engine runs as a service user, a
+    verify run's stand-in), else HOME."""
+    named = (_setting() or {}).get("home")
+    return Path(str(named)).expanduser() if named else Path.home()
+
+
 def of(platform: str, home: Path) -> tuple[Folder, ...] | None:
     """The folders the engine reads on `platform` with `home` the user's home folder, the mounted
     documents last; None where it reads none itself (a Mac)."""
@@ -136,12 +144,12 @@ def of(platform: str, home: Path) -> tuple[Folder, ...] | None:
 
 def shown(key: str) -> str:
     """Where the folder `key` is as the engine's own Device names it: from `~` under the home
-    folder (HOME), else where it is."""
+    folder (`home`), else where it is."""
     if key != MOUNTED:
         return f"~/{NAMES.get(key, key)}"
     mount = paths.mounted_documents()
     try:
-        return f"~/{mount.relative_to(Path.home())}"
+        return f"~/{mount.relative_to(home())}"
     except ValueError:
         return str(mount)
 
@@ -163,11 +171,18 @@ def nothing_to_read(computer: str, said: str) -> str:
 def switched_on(folders: tuple[Folder, ...]) -> tuple[Folder, ...]:
     """Those of `folders` config.yaml's `files:` leaves on: each is on unless it says `off`, and
     `files: false` turns them all off."""
+    said = _setting()
+    if said is None:
+        return ()
+    return tuple(folder for folder in folders if said.get(folder.key) is not False)
+
+
+def _setting() -> dict[str, object] | None:
+    """config.yaml's `files:`; None for `files: false`, which switches every folder off."""
     switches = load(paths.config_file()).get("files")
     if switches is False:
-        return ()
-    said = cast(dict[str, object], switches) if isinstance(switches, dict) else {}
-    return tuple(folder for folder in folders if said.get(folder.key) is not False)
+        return None
+    return cast(dict[str, object], switches) if isinstance(switches, dict) else {}
 
 
 @dataclass(frozen=True)
