@@ -122,8 +122,8 @@ describe("an app permission card", () => {
   });
 });
 
-async function openSettings(engine: FakeEngine) {
-  const page = await openMainWindow({ engine, sources: new FakeSettings().sources });
+async function openSettings(engine: FakeEngine, platform = "darwin") {
+  const page = await openMainWindow({ engine, platform, sources: new FakeSettings().sources });
   await settingsTo(page.user, "Auto-review");
   return page;
 }
@@ -155,5 +155,14 @@ describe("Settings › Auto-review, apps on your Mac", () => {
 
     const apps = await screen.findByRole("region", { name: cardOf("Apps on your Mac") });
     expect(await within(apps).findByRole("listitem")).toHaveTextContent("Always allowedNone yet");
+  });
+
+  it("names the PC on Windows", async () => {
+    const engine = new FakeEngine();
+    engine.macAppGrants.allow("Notepad", "Notepad.exe");
+    await openSettings(engine, "win32");
+
+    const apps = await screen.findByRole("region", { name: cardOf("Apps on your PC") });
+    expect(await within(apps).findByText("Notepad")).toBeInTheDocument();
   });
 });
