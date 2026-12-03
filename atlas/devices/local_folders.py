@@ -30,27 +30,37 @@ class Folder:
 class Platform:
     """What the engine's own Device needs to know of one platform: its name on the device line
     (`DevicePlatform`), its folders as (key, from the home folder), the places off-limits there
-    beyond `EVERYWHERE`, from the home folder, and whether its file names ignore case."""
+    beyond `SECRETS` and `EVERYWHERE` (`secrets` at any depth, `off_limits` at a root, as theirs
+    are), and whether its file names ignore case."""
 
     said: str
     folders: tuple[tuple[str, str], ...]
+    secrets: tuple[str, ...]
     off_limits: tuple[str, ...]
     ignores_case: bool = False
 
 
-# Off-limits on every platform, from a home folder: keys, sign-ins and Atlas's own folder, and
-# what a shell runs as it starts (a file put there would run as the user).
-EVERYWHERE = (
+# Off-limits on every platform wherever they are, at any depth of the home folder or a folder
+# Files reads (a copy of a home among the user's documents): where keys and sign-ins are kept, by
+# names nothing else uses.
+SECRETS = (
     ".ssh",
     ".gnupg",
     ".aws",
     ".azure",
     ".config/gcloud",
     ".kube",
-    ".docker",
+    ".docker/config.json",
     ".netrc",
     ".git-credentials",
     ".password-store",
+)
+
+# Off-limits on every platform at the root of the home folder and of each folder Files reads, by
+# names a project uses too: Docker's and Atlas's own folders, and what a shell runs as it starts
+# (a file put there would run as the user).
+EVERYWHERE = (
+    ".docker",
     ".atlas",
     ".zshenv",
     ".zprofile",
@@ -65,7 +75,7 @@ PLATFORMS: Mapping[str, Platform] = {
     "linux": Platform(
         said="linux",
         folders=(("desktop", "Desktop"), ("documents", "Documents"), ("downloads", "Downloads")),
-        off_limits=(
+        secrets=(
             # Browsers' profiles: saved passwords, cookies and sign-ins.
             ".mozilla",
             ".config/google-chrome",
@@ -80,6 +90,8 @@ PLATFORMS: Mapping[str, Platform] = {
             ".config/keepassxc",
             ".local/share/keyrings",
             ".local/share/kwalletd",
+        ),
+        off_limits=(
             # What the desktop starts on its own at login.
             ".config/autostart",
             ".config/systemd",
@@ -187,11 +199,14 @@ def _setting() -> dict[str, object] | None:
 
 @dataclass(frozen=True)
 class OffLimits:
-    """Whether a real path (links followed) is off-limits: in one of the places off-limits under
-    the home folder or the account's own home or where such a place links to, in Atlas's own
-    folder but for the documents mounted in it, or named as a key is."""
+    """Whether a real path (links followed) is off-limits: below a secret place at any depth, in
+    one of the places off-limits at the root of the home folder, the account's own home or a
+    folder Files reads or where such a place links to, in Atlas's own folder but for the
+    documents mounted in it, or named as a key is."""
 
     roots: tuple[str, ...]
+    # Each secret place by its first name, then the names after it (`.config/gcloud`).
+    secrets: Mapping[str, tuple[tuple[str, ...], ...]]
     mounted: str | None
     atlas_home: str
     fold: Callable[[str], str]
@@ -202,13 +217,16 @@ class OffLimits:
         the account's own (a stand-in HOME still guards the real one)."""
         known = PLATFORMS[platform]
         fold: Callable[[str], str] = str.lower if known.ignores_case else str
-        places = EVERYWHERE + known.off_limits
+        secrets = SECRETS + known.secrets
+        places = secrets + EVERYWHERE + known.off_limits
+        folders = of(platform, home) or ()
+        bases = dict.fromkeys((home, account_home, *(folder.path for folder in folders)))
         # Each place where it really is too: a ~/.ssh that links into ~/Documents keeps its
         # target off-limits.
         roots = tuple(
             dict.fromkeys(
                 fold(where)
-                for base in dict.fromkeys((home, account_home))
+                for base in bases
                 for place in places
                 for where in (
                     str(Path(os.path.realpath(base)) / place),
@@ -225,16 +243,39 @@ class OffLimits:
             if mount.is_dir() and not mount.is_symlink() and _within(real_mount, atlas_home)
             else None
         )
-        return cls(roots, mounted, fold(atlas_home), fold)
+        if mounted is not None:
+            # ~/.atlas holds the documents mounted in it; Atlas's own folder guards the rest.
+            roots = tuple(root for root in roots if not _within(mounted, root))
+        by_first: dict[str, list[tuple[str, ...]]] = {}
+        for secret in secrets:
+            first, *rest = fold(secret).split("/")
+            by_first.setdefault(first, []).append(tuple(rest))
+        return cls(
+            roots,
+            {first: tuple(rests) for first, rests in by_first.items()},
+            mounted,
+            fold(atlas_home),
+            fold,
+        )
 
     def __call__(self, real: str) -> bool:
         name = os.path.basename(real)
         if any(secret.match(name) for secret in SECRET_NAMES):
             return True
         path = self.fold(real)
+        if self._below_a_secret(path) or any(_within(path, root) for root in self.roots):
+            return True
         if self.mounted is not None and _within(path, self.mounted):
             return False
-        return _within(path, self.atlas_home) or any(_within(path, root) for root in self.roots)
+        return _within(path, self.atlas_home)
+
+    def _below_a_secret(self, path: str) -> bool:
+        names = path.split(os.sep)
+        return any(
+            tuple(names[at + 1 : at + 1 + len(rest)]) == rest
+            for at, name in enumerate(names)
+            for rest in self.secrets.get(name, ())
+        )
 
 
 def _within(path: str, root: str) -> bool:

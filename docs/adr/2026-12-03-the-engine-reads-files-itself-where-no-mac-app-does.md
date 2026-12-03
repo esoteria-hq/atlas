@@ -33,7 +33,11 @@ source and chat's Files tools refused with "switch it on in Atlas on their Mac".
   run on a shared server under its own account, so chat reaches only the folders switched on.
   Where keys and sign-ins are kept is refused however a path gets there, links followed first:
   the Mac's list (SSH and cloud keys, browsers' profiles, password managers, `~/.atlas`, shell
-  start-up files, key-named files) with each platform's own places.
+  start-up files, key-named files) with each platform's own places. A folder the user opens may
+  hold a copy of a home, so the places only keys and sign-ins use (`.ssh`, `.aws`, `.netrc`,
+  `.git-credentials`, `.docker/config.json`, browsers' profiles, keyrings) are refused at any
+  depth, and the rest (`.atlas`, `.docker`, shell start-up files) at the root of the home folder
+  and of each folder Files reads. The Mac's `off-limits.ts` still counts only from the home folder.
 - **Search without Spotlight.** A search walks names breadth first, at most 20,000 entries looked
   at and 5,000 kept, as the Mac's own fallback walk does. It also looks inside files the common
   reader reads, newest first: at most 2,000 files a search, 20 of them converted documents (about
