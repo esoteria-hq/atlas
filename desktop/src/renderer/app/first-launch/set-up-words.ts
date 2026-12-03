@@ -3,14 +3,18 @@
 // them), and plain words for each way it can fail, by its exit code; the installer's own words go
 // to the log.
 import type { SetUp } from "../../../shared/self-hosting";
+import type { ComputerWord } from "../../lib/platform";
 
-/** The checklist, in order. */
-export const SET_UP_ROWS = [
-  "Getting what Atlas runs on",
-  "Getting Atlas",
-  "Starting Atlas",
-  "Keeping it running when your Mac starts",
-] as const;
+/** The checklist, in order, with this computer as the copy calls it. */
+export const setUpRows = (computer: ComputerWord) =>
+  [
+    "Getting what Atlas runs on",
+    "Getting Atlas",
+    "Starting Atlas",
+    `Keeping it running when your ${computer} starts`,
+  ] as const;
+
+const ROW_COUNT = setUpRows("Mac").length;
 
 /** Which row each of the installer's steps is part of: Python and Atlas's packages are part of
  * getting Atlas, its code's own; Atlas's Chrome starts with Atlas; the service both starts the
@@ -32,13 +36,15 @@ export type RowState = "done" | "now" | "later";
 export function rowStates(setUp: SetUp): RowState[] {
   const at =
     setUp.phase === "done"
-      ? SET_UP_ROWS.length
+      ? ROW_COUNT
       : setUp.phase === "running"
         ? (STEP_ROW[setUp.step ?? ""] ?? 0)
         : setUp.phase === "idle"
           ? 0
           : -1;
-  return SET_UP_ROWS.map((_, row) => (row < at ? "done" : row === at ? "now" : "later"));
+  return Array.from({ length: ROW_COUNT }, (_, row) =>
+    row < at ? "done" : row === at ? "now" : "later",
+  );
 }
 
 /** What a failure says: what went wrong, and what the user does next. `appleTools` when the fix
@@ -48,18 +54,21 @@ export interface Failure {
   readonly appleTools?: true;
 }
 
-/** The installer's exit codes (scripts/install.sh, its head) in the user's words. */
-export function failureOf(code: number | null, onMac: boolean): Failure {
+/** The installer's exit codes (scripts/install.sh, its head) in the user's words, on a Mac or on
+ * Linux, the computers that set Atlas up on themselves. */
+export function failureOf(code: number | null, computer: ComputerWord): Failure {
   switch (code) {
     case 3:
-      return onMac
+      return computer === "Mac"
         ? {
             says: "Atlas needs Apple's command line tools, which this Mac doesn't have yet. Get them, and once macOS has installed them, Try again.",
             appleTools: true,
           }
         : { says: "This computer is missing a program Atlas needs, so nothing was installed." };
     case 5:
-      return { says: "Atlas is already being set up on this Mac. Try again in a minute." };
+      return {
+        says: `Atlas is already being set up on this ${computer}. Try again in a minute.`,
+      };
     case 6:
       return { says: "Atlas couldn't download its code. Check you're online, then Try again." };
     case 7:
@@ -76,17 +85,17 @@ export function failureOf(code: number | null, onMac: boolean): Failure {
 
 /** What a failed update of Atlas on this computer says, by the installer's exit code. Until the
  * engine's restart (exit 8) the version from before still runs. */
-export function updateFailureOf(code: number | null): string {
+export function updateFailureOf(code: number | null, computer: ComputerWord): string {
   switch (code) {
     case 5:
-      return "Atlas on this Mac is already being updated. Try again in a minute.";
+      return `Atlas on this ${computer} is already being updated. Try again in a minute.`;
     case 6:
     case 7:
-      return "Atlas on this Mac couldn't download its update, so it stays on the version from before. Check you're online, then Try again.";
+      return `Atlas on this ${computer} couldn't download its update, so it stays on the version from before. Check you're online, then Try again.`;
     case 8:
-      return "Atlas on this Mac didn't start again during its update, so it isn't running. Try again.";
+      return `Atlas on this ${computer} didn't start again during its update, so it isn't running. Try again.`;
     case null:
     default:
-      return "Atlas on this Mac couldn't update, so it stays on the version from before. Try again.";
+      return `Atlas on this ${computer} couldn't update, so it stays on the version from before. Try again.`;
   }
 }

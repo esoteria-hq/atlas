@@ -17,6 +17,7 @@ import { Icon } from "../../components/icon";
 import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
+import { computerWord } from "../../lib/platform";
 import { bringIntoView } from "../../lib/scroll-into-view";
 import { Commands, KeyForm } from "../settings";
 import { PLAN_WORDS, PlanSetUp, type Stage } from "./PlanSetUp";
@@ -157,15 +158,16 @@ const PROVIDERS = new Intl.ListFormat("en-GB", { type: "disjunction" });
 /** What each state of a plan's program says on its row. */
 function programSays(name: PlanName, program: PlanProgram | undefined): string {
   const { program: app } = PLAN_WORDS[name];
+  const computer = computerWord();
   switch (program) {
     case undefined:
-      return `Looking for ${app} on this Mac…`;
+      return `Looking for ${app} on this ${computer}…`;
     case "signed-in":
-      return `${app} is signed in on this Mac.`;
+      return `${app} is signed in on this ${computer}.`;
     case "signed-out":
-      return `${app} is on this Mac but not signed in to your plan.`;
+      return `${app} is on this ${computer} but not signed in to your plan.`;
     case "missing":
-      return `${app} isn't on this Mac yet. Atlas installs it for you.`;
+      return `${app} isn't on this ${computer} yet. Atlas installs it for you.`;
     default: {
       const _exhaustive: never = program;
       return _exhaustive;

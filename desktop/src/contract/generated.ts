@@ -2914,7 +2914,7 @@ export type DeviceConnector =
   | "obsidian"
   | "mac_glances";
 
-export type DevicePlatform = "macos" | "windows";
+export type DevicePlatform = "macos" | "windows" | "linux";
 
 export type FilesFolder = "desktop" | "documents" | "downloads" | "icloud_drive";
 

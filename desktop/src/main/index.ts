@@ -55,6 +55,7 @@ import type { AccountsLine } from "./glances/app-accounts";
 import type { GlanceLine } from "./glances/outbox";
 import { answerThisDevice, readThisDevice } from "./device/this-device";
 import { type Dictate, startDictate } from "./dictate";
+import { pasteKeyFor } from "./dictate/deliver";
 import type { MeetingController } from "./meetings/controller";
 import { startMeetings } from "./meetings";
 import { answerFiles } from "./downloads";
@@ -464,7 +465,7 @@ function startKeys({
   const door = new GlobalKey("CommandOrControl+J", globalShortcut);
   borrowKeys(escape, tab, door);
   const meetings = startMeetings(capsule, escape.port());
-  const pasteKey = process.platform === "win32" ? "Ctrl+V" : "⌘V";
+  const pasteKey = pasteKeyFor(process.platform);
   // One count for both keys: the gesture taught is the same.
   const presses = pressesTaught();
   // Each key knows the other only at a press, by when both have started.

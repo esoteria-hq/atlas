@@ -2,7 +2,7 @@
 // Edit with the app's own Undo and Redo, View with the rail's pages, Back and Forward, the tray's
 // voice and meeting items under Atlas, Window and Help (Save a debug report…). Reload and the
 // developer tools show only in developer mode. The Dock's menu has what needs the user, then the voice and meeting items; its
-// badge the rail's count of what needs the user now.
+// badge the rail's count of what needs the user now. A Linux window has no menu bar at all.
 import { app, Menu, type MenuItemConstructorOptions, type WebContents } from "electron";
 import { answer } from "./answer";
 import type { Channel } from "../preload/edge";
@@ -226,9 +226,12 @@ export const ONLY_ON_A_MAC: readonly Channel[] = [
 ];
 
 /** Installs the menu bar and the Dock's menu on a Mac, rebuilt when the window names a new Undo,
- * the tray's state changes or a window comes forward; serves the Dock's badge. */
-export function startMenuBar(ports: MenuBarPorts): void {
-  if (process.platform !== "darwin") return;
+ * the tray's state changes or a window comes forward; serves the Dock's badge. On Linux, takes
+ * away the File, Edit, View and Window menus Electron gives every window: a text field's keys
+ * (copy, paste, undo) work without them. Windows keeps them. */
+export function startMenuBar(ports: MenuBarPorts, platform: string = process.platform): void {
+  if (platform === "linux") Menu.setApplicationMenu(null);
+  if (platform !== "darwin") return;
   let undo: string | null = null;
   let redo: string | null = null;
   // Back and Forward dim until the window says it has somewhere to go (R68).

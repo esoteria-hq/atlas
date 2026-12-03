@@ -22,6 +22,7 @@ import type { SignInProvider } from "../preload/bridge";
 import { openSignInEdge, signInEdge } from "../preload/edges/sign-in";
 import { signOutHere } from "./account";
 import { answer } from "./answer";
+import { reopenAppImage } from "./appimage";
 import { signInThroughBrowser } from "./browser-sign-in";
 import { forgetToken, readConnection, signInServer } from "./connection";
 import { saveSignIn } from "./self-hosting/esoteria-sign-in";
@@ -335,7 +336,8 @@ export function answerSignOut({
     // reopens Atlas itself; if it can't, Atlas reopens as it is.
     reopen: async () => {
       if (updates.state().phase === "ready" && (await updates.installOnItsOwn()) === null) return;
-      app.relaunch();
+      if (!reopenAppImage(process.env, process.execPath, process.argv.slice(1), process.pid))
+        app.relaunch();
       app.quit();
     },
   });

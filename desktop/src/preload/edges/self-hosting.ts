@@ -1,7 +1,6 @@
 // window.atlas.selfHosting: setting Atlas up on this computer at its first launch (a Self-hosted
-// Atlas): the Esoteria sign-in kept apart, choosing Esoteria's cloud, running the installer and
-// following it, the user's own Claude Code and Codex, and updating Atlas on this computer after the
-// app updated itself. Main answers in main/self-hosting/.
+// Atlas): running the installer and following it, the user's own Claude Code and Codex, and
+// updating Atlas on this computer after the app updated itself. Main answers in main/self-hosting/.
 import type {
   EngineUpdate,
   PlanName,
@@ -15,11 +14,6 @@ declare module "../bridge" {
   interface AtlasBridge {
     /** Absent in the website, which runs on Esoteria's server alone. */
     selfHosting?: {
-      /** Whether the user signed in with Esoteria on this computer and hasn't chosen where Atlas
-       * works yet (a sign-in kept apart from the connection). */
-      signedInWithEsoteria(): Promise<boolean>;
-      /** Connects this computer to Esoteria's cloud with the kept sign-in; reopen Atlas after. */
-      chooseCloud(): Promise<void>;
       /** How far setting Atlas up here got. */
       setUpNow(): Promise<SetUp>;
       /** Starts setting Atlas up here, or joins the run going; resolves with how it ended. */
@@ -52,8 +46,6 @@ declare module "../bridge" {
 }
 
 export const selfHostingEdge = edge("selfHosting", {
-  signedInWithEsoteria: invoke("atlas:self-hosting-signed-in"),
-  chooseCloud: invoke("atlas:self-hosting-choose-cloud"),
   setUpNow: invoke("atlas:self-hosting-set-up-now"),
   setUp: invoke("atlas:self-hosting-set-up"),
   onSetUp: event("self-hosting:set-up"),

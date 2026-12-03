@@ -1,11 +1,13 @@
 """Launch a packaged Atlas in isolation and verify the actual version, commit, helper and coding
-skills."""
+skills. Linux has no native helper yet (desktop/native/contract.md), so its package carries none."""
 
 import argparse
 import json
 import subprocess
 import tempfile
 from pathlib import Path
+
+HELPERLESS = {"linux"}
 
 
 def verify(executable: Path, version: str, commit: str) -> None:
@@ -21,11 +23,16 @@ def verify(executable: Path, version: str, commit: str) -> None:
             actual["version"] != version
             or actual["identityVersion"] != version
             or actual["build"] != commit
-            or actual["helper"] is not True
+            or actual["helper"] is not (actual.get("platform") not in HELPERLESS)
             or actual["codingSkills"] is not True
         ):
             raise ValueError(f"packaged app does not match requested release: {actual}")
-        print(f"packaged Atlas {version} runs commit {commit} with its helper and coding skills")
+        carries = (
+            "its coding skills"
+            if actual.get("platform") in HELPERLESS
+            else "its helper and coding skills"
+        )
+        print(f"packaged Atlas {version} runs commit {commit} with {carries}")
 
 
 if __name__ == "__main__":

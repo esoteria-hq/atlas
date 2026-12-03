@@ -8,7 +8,9 @@ Onboarding, its permissions, Let Atlas back in, Welcome to Atlas and a Mac's fir
   Google or Microsoft connection signs in as the email the user signed in with (`lib/login-hint.ts`,
   `login_hint`) and Google's sheet says how to pass its unverified-app warning. Until this computer
   finished it, a Mac or Windows window opens on Let Atlas in (each permission asked by the user's
-  own press, read again on focus and every few seconds). On a Mac `grant-rows.ts`'s
+  own press, read again on focus and every few seconds). Linux has no helper and so nothing to
+  ask: as at the website, onboarding finishes by itself (`window.atlas.onboarding.finish`, as Open
+  Atlas does) and the window lands on Home, after Which AI when the engine has none. On a Mac `grant-rows.ts`'s
   `onboardingRows` gives two lists: the four that talking to Atlas needs, which hold Open Atlas
   until allowed (one this Mac can't read never does): Microphone, Accessibility, Input Monitoring
   and Screen Recording (Compose's picture of the window); then, under "Add now or later", Your
@@ -57,19 +59,19 @@ Onboarding, its permissions, Let Atlas back in, Welcome to Atlas and a Mac's fir
   Atlas back in (`LetAtlasBackIn.tsx`), checked at launch and when the user comes back to the
   window. The window draws nothing until it knows where it opens, so Home never flashes first.
 - A Mac's first launch (`app/first-launch/`, `main/self-hosting/`,
-  `docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md`): where Atlas can
-  run on this computer (`runsHere`, a Mac or Linux), Welcome adds Skip, and run Atlas on this Mac,
-  and it and a sign-in go on to Where should Atlas work? (`WhereAtlasWorks.tsx`). There a sign-in
-  kept apart (`esoteria-sign-in.ts`, `window.atlas.selfHosting.signedInWithEsoteria`) opens In
-  Esoteria's cloud, whose press writes `client.json` from it and opens Atlas again. On this Mac runs
-  the app's copy of `scripts/install.sh` (`installer.ts`; the app's resources once packaged, the
-  repository's in development, `ATLAS_INSTALL_FROM` naming the code's folder in an unpackaged run)
-  and Setting up Atlas on this Mac (`SettingUpHere.tsx`) follows its step lines as a checklist
-  (`set-up-words.ts`), says each exit code in plain words with Try again, and shows Next, which
-  opens Atlas again. Onboarding then shows Which AI should Atlas use? (`ChooseAi.tsx`) while the
-  engine says `needs-key`; a plan whose program is missing or signed out goes through
-  `PlanSetUp.tsx`, which installs the pinned Claude Code or Codex (`plan-installs.ts`) and starts
-  its own sign-in (`plan-programs.ts`). Tests: `tests/renderer/first-launch.test.tsx`,
+  `docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md`,
+  `docs/adr/2026-12-03-a-macs-first-launch-sets-atlas-up-on-that-mac.md`): where Atlas can run on
+  this computer (`runsHere`, a Mac or Linux), Welcome adds Run on this Mac, and it and a sign-in
+  (kept apart from `client.json`, `esoteria-sign-in.ts`) both run the app's copy of
+  `scripts/install.sh` (`installer.ts`; the app's resources once packaged, the repository's in
+  development, `ATLAS_INSTALL_FROM` naming the code's folder in an unpackaged run) and Setting up
+  Atlas on this Mac (`SettingUpHere.tsx`) follows its step lines as a checklist (`set-up-words.ts`),
+  says each exit code in plain words with Try again, and shows Next, which opens Atlas again.
+  On Linux these screens and updating Atlas say "this computer" where a Mac says "this Mac"
+  (`computerWord`, `lib/platform.ts`). Onboarding then shows Which AI should Atlas use?
+  (`ChooseAi.tsx`) while the engine says `needs-key`; a plan whose program is missing or signed
+  out goes through `PlanSetUp.tsx`, which installs the pinned Claude Code or Codex
+  (`plan-installs.ts`) and starts its own sign-in (`plan-programs.ts`). Tests: `tests/renderer/first-launch.test.tsx`,
   `tests/main/self-hosting-*.test.ts`, `tests/main/esoteria-sign-in.test.ts`.
 - Updating Atlas on this Mac after the app updated itself (`engine-update.ts`,
   `docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md`): as main

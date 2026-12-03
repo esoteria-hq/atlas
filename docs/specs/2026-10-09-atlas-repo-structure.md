@@ -466,7 +466,7 @@ atlas/
 │   │   │   ├── index.ts         # app lifecycle, single instance
 │   │   │   ├── main-faults.ts · renderer-recovery.ts  # uncaught faults logged; a dead page reloaded
 │   │   │   ├── windows.ts       # main window
-│   │   │   ├── capsule.ts       # capsule window: never focused, parked transparent between takes
+│   │   │   ├── capsule.ts       # capsule window: never focused, parked transparent between takes (hidden on Linux)
 │   │   │   ├── hotkeys.ts       # helper key events → each key's gesture (hold / tap-latch / taint)
 │   │   │   ├── listening.ts     # one listening press: mic from key-down, voice socket, caps, Esc
 │   │   │   ├── keys.ts · one-mic.ts · global-key.ts  # arming and routing the keys; one mic; Esc and Tab

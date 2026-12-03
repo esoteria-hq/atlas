@@ -129,10 +129,17 @@ export interface KeyWords {
   platform: string;
 }
 
+/** The tap's trouble as the user is told it. Linux has no helper
+ * (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), so there it is nothing the user can fix,
+ * and nothing is said. */
+const troubleSaid = (health: KeysHealth, platform: string): KeyTrouble | null =>
+  platform === "linux" ? null : health.trouble;
+
 /** Each thing wrong with the keys, in the order the rep should fix them; empty when all is well. */
 export function keyNotices(health: KeysHealth, words: KeyWords): KeyNotice[] {
   const notices: KeyNotice[] = [];
-  if (health.trouble) notices.push(troubleNotice(health, health.trouble, words));
+  const trouble = troubleSaid(health, words.platform);
+  if (trouble) notices.push(troubleNotice(health, trouble, words));
   for (const key of health.taken) {
     const name = key === "dictate" ? words.dictate : words.compose;
     notices.push({
@@ -218,11 +225,12 @@ export function backupLine(health: KeysHealth, words: KeyWords): string | null {
 /** The capsule's one line when the keys first can't start this launch: what's wrong, the key that
  * works meanwhile, and where the fix is. */
 export function keysCapsuleLine(health: KeysHealth, words: KeyWords): string | null {
-  if (!health.trouble) return null;
+  const trouble = troubleSaid(health, words.platform);
+  if (!trouble) return null;
   const backup = health.backup
     ? `, so Dictate is on ${chordWord(health.backup, words.platform)} for now`
     : "";
-  const permission = PERMISSION[health.trouble];
+  const permission = PERMISSION[trouble];
   const why = permission ? `${health.app} needs ${permission.pane}` : "its helper didn't start";
   return `${words.dictate} can't start Dictate yet: ${why}${backup}. See Settings, Voice and keys`;
 }

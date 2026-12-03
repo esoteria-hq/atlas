@@ -14,13 +14,10 @@ import type {
 type Bridge = NonNullable<AtlasBridge["selfHosting"]>;
 
 export class FakeSelfHosting {
-  /** Whether the user signed in with Esoteria here before choosing where Atlas works. */
-  signedIn = false;
   /** Each plan's program on this computer, as its own status says. */
   readonly plans: Record<PlanName, PlanProgram> = { claude: "signed-in", chatgpt: "missing" };
-  /** How many times the window started the installer, chose the cloud, asked for Apple's tools. */
+  /** How many times the window started the installer and asked for Apple's tools. */
   runs = 0;
-  cloudChosen = 0;
   appleTools = 0;
   /** The plans whose sign-in page the window opened again, and whose sign-in it stopped. */
   readonly openedAgain: PlanName[] = [];
@@ -75,10 +72,6 @@ export class FakeSelfHosting {
   }
 
   readonly bridge: Bridge = {
-    signedInWithEsoteria: async () => this.signedIn,
-    chooseCloud: async () => {
-      this.cloudChosen += 1;
-    },
     setUpNow: async () => this.state,
     setUp: () => {
       this.runs += 1;

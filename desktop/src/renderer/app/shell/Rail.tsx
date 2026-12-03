@@ -17,6 +17,7 @@ import { useSelfHosted } from "../../api/self-hosted";
 import { APP_LOCKUP, Knot, Lockup } from "../../components/brand";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
+import { onLinux } from "../../lib/platform";
 import { cn } from "../../lib/utils";
 import { blockedConnections, needCounts, useNeeds } from "../../api/needs";
 import { useNavigator } from "../../store/nav";
@@ -190,7 +191,7 @@ export function Rail({
         here={false}
         folded={fold.folded}
         onClick={onSearch}
-        end={<Keycap>⌘K</Keycap>}
+        end={<Keycap>{onLinux() ? "Ctrl K" : "⌘K"}</Keycap>}
       >
         <RailIcon name="search" />
       </RailButton>
