@@ -166,6 +166,7 @@ jobs:
       - uses: ./.github/actions/desktop-packages
         with:
           kept: ${{ !matrix.runs-on }}
+          runner-bun-cache: ${{ matrix.runs-on == 'atlas-ci' }}
       - run: uv sync --locked
       # The pinned hk the git hooks run (hk.pkl), which the push tests commit and push through
       # (tests/scripts/test_check_changed.py): an 8 MB download, checked against its SHA-256.
@@ -224,6 +225,7 @@ jobs:
       - uses: ./.github/actions/desktop-packages
         with:
           kept: ${{ !needs.changes.outputs.machine }}
+          runner-bun-cache: ${{ needs.changes.outputs.machine == 'atlas-ci' }}
       # The times `changes` chose, so the four test shards deal the desktop's files by the same.
       - if: ${{ matrix.shard }}
         run: python3 scripts/shard_times.py use
@@ -291,6 +293,7 @@ jobs:
       - uses: ./.github/actions/desktop-packages
         with:
           kept: ${{ !needs.changes.outputs.machine }}
+          runner-bun-cache: ${{ needs.changes.outputs.machine == 'atlas-ci' }}
       - run: node desktop/node_modules/electron/install.js
       - run: uv sync --locked
       - id: smoke
