@@ -8,6 +8,13 @@
       "GLOSSARY.md (Profile, Admin, Cloud computer)",
       "desktop/src/renderer/app/settings/PrivacyTab.tsx (kept apart from every other customer's)"
     ],
+    "A self-hosted Atlas": [
+      "atlas/harness/computer_sections.py (SELF_HOSTED, said in the chat's instructions while config.self_hosted)",
+      "GLOSSARY.md (Self-hosted Atlas, Atlas's Chrome, Website: the gateway serves it)",
+      "docs/adr/2026-11-28-a-self-hosted-atlas-runs-its-cloud-computer-in-docker.md",
+      "atlas/connections/instant_sources.py (off the server no app's notices are set up)",
+      "docs/adr/2026-12-03-a-debug-report-is-a-file-the-user-attaches-to-an-issue.md"
+    ],
     "Where the user works with Atlas": [
       "desktop/src/renderer/app/shell/nav.ts (rail pages, pages opened by voice, the command menu or Settings)",
       "desktop/src/main/key-shortcut.ts and desktop/native/contract.md (Compose's default key on each OS)",
