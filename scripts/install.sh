@@ -1417,5 +1417,6 @@ main() {
   if [ "$mode" = uninstall ]; then uninstall; else install; fi
 }
 
-# Everything above is only definitions, so a download cut short runs nothing.
-main "$@"
+# Everything above is only definitions, so a download cut short runs nothing. Read with `.`, as
+# the Docker image's start reads it for its steps (scripts/docker/start.sh), it runs nothing either.
+return 0 2>/dev/null || main "$@"
