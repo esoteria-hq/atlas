@@ -42,3 +42,17 @@ def test_a_new_migration_and_one_edited_before_it_merged_pass(tmp_path: Path) ->
     assert problems(tmp_path) == []
     write(tmp_path, "atlas/store/migrations/202611020000_add_tags.sql", "CREATE TABLE t (j);\n")
     assert problems(tmp_path) == []
+
+
+def test_rewording_a_merged_migrations_comment_passes_and_its_code_still_fails(
+    tmp_path: Path,
+) -> None:
+    repo_on_main(
+        tmp_path, {MIGRATION: "-- Notes, as one app keeps them.\nCREATE TABLE notes (i);\n"}
+    )
+    write(tmp_path, MIGRATION, "-- Notes.\n    -- One per row.\nCREATE TABLE notes (i);\n")
+    assert problems(tmp_path) == []
+    write(tmp_path, MIGRATION, "-- Notes.\nCREATE TABLE notes (j);\n")
+    assert problems(tmp_path) == [EDITED]
+    write(tmp_path, MIGRATION, "-- Notes.\nCREATE TABLE notes (i); -- reworded\n")
+    assert problems(tmp_path) == [EDITED]

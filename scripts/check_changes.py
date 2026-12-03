@@ -233,14 +233,25 @@ def _word_problems(added: dict[str, list[tuple[int, str]]], adrs: frozenset[str]
 
 
 def _migration_problems(repo: Repo, base: str, changed: set[str]) -> list[str]:
-    """Each migration the base holds that the change edits, deletes or renames."""
+    """Each migration the base holds that the change edits, deletes or renames. Rewording only
+    its whole-line comments is no change: a profile records a migration by name and never reads
+    it again."""
     return [
         f"{path}:1: {EDITED_MIGRATION if (repo.root / path).is_file() else GONE_MIGRATION}"
         for path in sorted(changed)
         if path.startswith(MIGRATIONS)
         and path.endswith(".sql")
         and repo.git("ls-tree", "--name-only", base, path).strip() == path
+        and not (
+            (repo.root / path).is_file()
+            and _sql((repo.root / path).read_text()) == _sql(repo.old_text(base, path) or "")
+        )
     ]
+
+
+def _sql(text: str) -> list[str]:
+    """A migration's lines but its whole-line comments."""
+    return [line for line in text.splitlines() if not line.lstrip().startswith("--")]
 
 
 def _page_effect_problems(repo: Repo, base: str) -> list[str]:
