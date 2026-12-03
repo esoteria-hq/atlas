@@ -563,6 +563,10 @@ _Avoid_: inline chat, page chat
 The small window the desktop shows instead of its main window when a launch fails, offering an update, the last version that started on this computer, Copy details and Quit Atlas.
 _Avoid_: crash card (the in-page card when a page throws), error dialog, recovery screen
 
+**Debug report**:
+One file the user saves from Help to attach to a bug report on GitHub: Atlas's logs and newest crash reports, and, only when the user includes it, the open chat's Trace, with known secrets masked.
+_Avoid_: logs (one part of it), diagnostics bundle, crash report (a minidump inside it)
+
 **Page copy**:
 What each page of the desktop's main window last showed, and each chat's newest messages, kept on the user's computer so the next window opens every page and chat with it at once and reads it again quietly behind it. It belongs to one sign-in, each read in it to the shape of what it holds (an app update drops only the reads it reshaped), lasts a week, and sign-out deletes it, files and all; a Forget or Forget everything empties it the same way once Atlas has forgotten, so none of the forgotten words stay on the computer. The server's data is never touched by it. The website keeps none.
 _Avoid_: cache, offline mode, local database
@@ -1479,7 +1483,7 @@ The company API that serves the model Atlas runs on: OpenAI's, Kimi's or DeepSee
 _Avoid_: provider (that is a connection's company), model provider, LLM vendor
 
 **Trace**:
-Everything one run did, in order: each model call exactly as sent and received, and each tool call with what went in and came out, with their timings, tokens, cost and errors. The app never shows it; it stays in the profile, and a copy goes to the user's own Langfuse only once they set one up. It goes when its session does, and a session Atlas started itself goes 30 days after its work ended unless a card, a document or a routine still uses it.
+Everything one run did, in order: each model call exactly as sent and received, and each tool call with what went in and came out, with their timings, tokens, cost and errors. The app never shows it; it stays in the profile, a copy goes to the user's own Langfuse only once they set one up, and a Debug report the user saves can carry their open chat's. It goes when its session does, and a session Atlas started itself goes 30 days after its work ended unless a card, a document or a routine still uses it.
 _Avoid_: log, audit log, trajectory, run record
 
 **Rerun**:

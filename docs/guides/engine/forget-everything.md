@@ -34,7 +34,8 @@ What Forget everything clears and keeps, each table's fate, and the hold that ke
   a keyed request that comes meanwhile waits to be accepted until Forget everything ends,
   `RequestsGoing.forgetting`), and the crash reports and logs the user's desktops sent the server
   (`store.desktop_sends`: every file in `paths.desktop_crashes_dir()` and
-  `paths.desktop_logs_dir()`, since a sent log's window errors can quote what the user typed); then
+  `paths.desktop_logs_dir()`, where an older Atlas kept the logs the user sent, since a log's window
+  errors can quote what the user typed; a debug report keeps nothing on the engine); then
   every session left has its frozen prompt built again, so none holds a copy of the memory or the
   Rolodex's index (`frozen_prompt.rebuild_every`, one look over the skill folders for them all:
   `skills.catalog.one_look`). It keeps routines and their runs' cards, other cards but a Wake-up's

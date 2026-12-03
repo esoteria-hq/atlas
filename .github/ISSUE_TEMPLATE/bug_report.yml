@@ -1,0 +1,58 @@
+name: Bug report
+description: Something in Atlas went wrong.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us. A debug report helps us see what Atlas did: in Atlas choose
+        **Help → Save a debug report…** (on Linux, in the tray's menu), then drop the file it
+        saves into the Debug report box below.
+
+        **GitHub issues are public.** The report holds Atlas's logs and, if you included it, the
+        chat's messages and what Atlas read for it, such as emails and pages. Known secrets are
+        masked, but read it before you attach it and remove anything private.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, in your own words. Quote any message Atlas showed.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: |
+        1. Open a chat
+        2. Ask Atlas to …
+        3. See …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Atlas version
+      description: In Atlas, the app menu's About Atlas, or the first lines of the debug report's README.txt.
+      placeholder: "0.1.10"
+    validations:
+      required: true
+  - type: textarea
+    id: debug-report
+    attributes:
+      label: Debug report
+      description: Drop the zip from Help → Save a debug report… here. If you can't share it, say why.
+    validations:
+      required: false
+  - type: checkboxes
+    id: read-it
+    attributes:
+      label: Before you send
+      options:
+        - label: I read the debug report and removed anything private, or attached none.
+          required: true
