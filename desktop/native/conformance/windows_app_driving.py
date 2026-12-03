@@ -237,7 +237,15 @@ def drive(session: Session, report: Report, pid: int) -> None:
         and resolved.get("launched") is False,
         resolved,
     )
-    state = session.ask({"cmd": "app-state", "pid": pid})
+    mismatched = session.ask({"cmd": "app-state", "pid": pid, "expected_bundle_id": NOTEPAD})
+    report.check(
+        "app-state refuses a PID belonging to a different app",
+        mismatched == {"ok": False, "error": "app_changed"},
+        mismatched,
+    )
+    state = session.ask(
+        {"cmd": "app-state", "pid": pid, "expected_bundle_id": "atlasappfixture.exe"}
+    )
     window = state.get("window", {})
     report.check(
         "app-state gives the window, its canvas scale and a snapshot",
