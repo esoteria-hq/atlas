@@ -200,6 +200,8 @@ def test_feed_addresses_keep_their_query_strings_but_never_a_sign_in_or_key(
 
     def answer(request: httpx.Request) -> httpx.Response:
         requests.append(request)
+        if request.url.path != "/feeds/read":
+            return httpx.Response(200, json={})
         return httpx.Response(
             200,
             json={
@@ -254,4 +256,5 @@ def test_feed_addresses_keep_their_query_strings_but_never_a_sign_in_or_key(
         feed = next(f["id"] for f in rpc.call("research.feed_list")["feeds"] if f["url"] == youtube)
         result = run_tool(fake_openai, rpc, "ReadFeed", {"feed_id": feed})
         assert result["url"] == youtube
-        assert json.loads(requests[-1].content)["url"] == youtube
+        [fetched] = [request for request in requests if request.url.path == "/feeds/read"]
+        assert json.loads(fetched.content)["url"] == youtube
