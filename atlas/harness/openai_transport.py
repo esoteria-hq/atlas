@@ -38,11 +38,16 @@ from openai.types.responses import (
 from atlas import config
 from atlas.config import Effort, ReasoningSummary
 from atlas.credential_values import remember
-from atlas.harness import claude_subscription, codex_subscription, session_context
+from atlas.harness import (
+    claude_subscription,
+    codex_subscription,
+    session_context,
+    subscription_choice,
+)
 from atlas.harness.function_tools import sendable
 from atlas.harness.model_apis import ModelApi, api_of
 from atlas.harness.model_call_limits import FIRST_TOKEN, Heard, Limits, Stalled, watched
-from atlas.harness.model_errors import AllowanceUsedUp
+from atlas.harness.model_errors import AllowanceUsedUp, YourKeyNeeded
 from atlas.harness.model_errors import ContextOverflow as ContextOverflow
 from atlas.harness.model_errors import InputTooLarge as InputTooLarge
 from atlas.harness.model_errors import ModelError as ModelError
@@ -58,6 +63,7 @@ from atlas.harness.responses_errors import (
     cut_off,
     model_error,
     no_key,
+    not_set_up,
     readable,
 )
 from atlas.harness.responses_errors import missing_key as missing_key
@@ -176,6 +182,19 @@ class ModelReply:
         )
 
 
+@dataclass(frozen=True)
+class RelayModel:
+    """Where a coding job's call through the model relay goes, as a run's call would: the client
+    and model, the API's needs, the price, and whether it goes out on Atlas's key, which a used-up
+    Model allowance holds."""
+
+    client: AsyncOpenAI
+    model: str
+    api: ModelApi
+    price: Price
+    atlas_key: bool
+
+
 def client_from_config(model: str | None = None) -> AsyncOpenAI | None:
     """The production client for `model`'s API (the configured model's by default), keyed from
     the key file; None when its key is not set.
@@ -245,6 +264,22 @@ class OpenAITransport:
     def atlas_key(self) -> bool:
         """Whether the key file holds Atlas's key for this model (`model_keys.atlas_stands_in`)."""
         return self._client is not None
+
+    def relayed(self) -> RelayModel | str:
+        """The model a coding job's calls through the model relay go to: the user's own key while
+        a run's call would go out on it and its provider speaks the Responses API, else Atlas's
+        key from the key file. Else why none can, in the user's words: on a subscription, that
+        a coding job still needs a key."""
+        try:
+            own = self._own.transport() if self._own is not None else None
+        except YourKeyNeeded as needed:
+            return str(needed)
+        if isinstance(own, OpenAITransport) and own._client is not None:
+            return RelayModel(own._client, own.model, own._api, own._price, atlas_key=False)
+        if self._client is None:
+            database = self._database
+            return subscription_choice.coding_needs_a_key(database) or not_set_up(database)
+        return RelayModel(self._client, self.model, self._api, self._price, atlas_key=True)
 
     async def stream(
         self, request: ModelRequest, *, heard: Heard = None

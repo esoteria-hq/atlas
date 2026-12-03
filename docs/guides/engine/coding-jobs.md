@@ -21,14 +21,17 @@ environment, which the job's repository code inherits, holds the token, so a cop
 only minutes once nothing renews it. A call
 may offer the model plain function tools only (the coding agent runs them on its own side); one
 naming any of the API's own tools (web search, code interpreter, MCP, a computer) or forcing one
-gets a 400, since those would act on Atlas's key. The call goes to the model and client every
-run uses, the default model as the engine started with it, with the run's effort, `store: false`
+gets a 400, since those would act on Atlas's key. The call goes where a run's call would
+(`OpenAITransport.relayed`): the user's own model key from Settings › Model while it works, else
+the default model as the engine started with it on the key file's key; on the user's Claude or
+ChatGPT subscription with no key it gets a 503 saying a coding job still needs an AI key
+(`subscription_choice.CODING_NEEDS_A_KEY`). It goes with the run's effort, `store: false`
 and the API's own needs (DeepSeek's
 placeholder thought leading each assistant turn OpenCode resends without its reasoning, a turn
 that only said something included, its anonymous user id);
 it is reserved against the job's task (`allowances`, so a stopped task gets a 403 and a spending
-cap holds), traced, and its usage recorded as `coding_job`. While an invited guest's Model
-allowance is used up it gets a 402 and nothing sent, so the job ends failed, its end saying that
+cap holds), traced, and its usage recorded as `coding_job`, priced at nothing on the user's own
+key. While an invited guest's Model allowance is used up a call on Atlas's key gets a 402 and nothing sent, so the job ends failed, its end saying that
 it stopped for the allowance and how to carry on (`store/coding_job_allowance.py`). Only streamed calls are relayed. The
 engine's client for the cloud computer's coding routes is `integrations/cloud_computer_coding.py`
 (`CloudComputer.coding_jobs`; `status_if_awake` reads a receipt without claiming the task, so a

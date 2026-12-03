@@ -199,7 +199,7 @@ def create_app(
     http_routes(app, speech_to_text, recordings, devices, heard, sign_ins, cloud_computer, loops)
     mac_route(app, mac_tunnel or tunnel_from_config(), cloud_computer, devices, mac_route_timing)
     accounts = _accounts(app, sign_ins, side, engine)
-    add_model_relay_routes(app, connection, clients[0], language_model, profile, clock)
+    add_model_relay_routes(app, connection, transport, language_model.effort.run, profile, clock)
     composer = Composer(agent, connection, clock)
     socket = (agent, composer, voice, sessions, connection, accounts, devices, followers, loops)
     app.include_router(websocket_router(*socket))
