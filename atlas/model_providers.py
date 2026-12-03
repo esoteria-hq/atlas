@@ -3,21 +3,26 @@ provider's API with that key, the call that checks a key, and the models Setting
 (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md). OpenAI, DeepSeek and Kimi
 are reached through their Responses APIs, as Atlas's own models are, each with its API's own
 differences; Anthropic and OpenRouter through the Messages API, which OpenRouter also serves for
-every model it routes to; Gemini through its own generateContent."""
+every model it routes to; Gemini through its own generateContent. The user's own model server
+(Ollama, LM Studio, llama.cpp's llama-server, vLLM) is reached through its Responses API at the
+address the user typed, which `server_address` checks and `ServerModel` keeps with what the
+server's check found (`harness.model_server`)."""
 
 from dataclasses import dataclass
 from ipaddress import ip_address
 from typing import Literal
 from urllib.parse import urlsplit
 
-type ProviderName = Literal["openai", "anthropic", "openrouter", "deepseek", "kimi", "gemini"]
+type ProviderName = Literal[
+    "openai", "anthropic", "openrouter", "deepseek", "kimi", "gemini", "model-server"
+]
 # The API a provider's calls go through: the Responses API's transport, the Messages API's, or
 # Gemini's generateContent.
 type ModelWire = Literal["responses", "messages", "generate-content"]
 # The Model API whose differences from OpenAI's a provider's Responses calls take
 # (`harness.model_apis.MODEL_APIS`). A Messages API provider's calls are written as OpenAI's
 # first, then said again as a Messages request.
-type ResponsesApi = Literal["openai", "kimi", "deepseek"]
+type ResponsesApi = Literal["openai", "kimi", "deepseek", "server"]
 # How the key rides a request: `Authorization: Bearer`, Anthropic's `x-api-key`, or Google's
 # `x-goog-api-key` (never the `key=` query, which a log of the address would keep).
 type KeyHeader = Literal["bearer", "x-api-key", "x-goog-api-key"]
@@ -30,17 +35,19 @@ class Provider:
     shown: str
     wire: ModelWire
     api: ResponsesApi
-    base_url: str
+    # None: the user's own server, at the address they typed (`ServerModel.address`).
+    base_url: str | None
     key_header: KeyHeader
     # A free read that answers 401 for a key the provider doesn't take, under `base_url`.
     check_path: str
     # The models Settings › Model offers, the first its default; the user may type another.
     models: tuple[str, ...]
     # The input tokens a call may carry before its answer, for a model Atlas has no budget of:
-    # conservative, below the smallest window of the models offered.
+    # conservative, below the smallest window of the models offered; for a model server, when
+    # it didn't say its model's window.
     request_budget: int
-    # Where the user makes a key, shown beside the key box.
-    keys_page: str
+    # Where the user makes a key, shown beside the key box; None: no key is needed.
+    keys_page: str | None
     # What the provider's free tier gives and asks, said beside the key box, when every model
     # offered is free on it; None: it has none.
     free_tier: str | None = None
@@ -140,6 +147,22 @@ PROVIDERS: dict[ProviderName, Provider] = {
         "Free up to Google's limits on calls a minute and a day. On the free tier, Google may use"
         " what Atlas sends to improve its products.",
     ),
+    # The user's own server: Ollama (0.13.3 and later), LM Studio (0.3.29 and later), llama.cpp's
+    # llama-server and vLLM serve the Responses API at /v1, stateless with `store: false`; most
+    # take no key. Its address and what its check found are kept with the model. The models
+    # offered are Ollama's names for small ones that call tools (ollama.com/library).
+    "model-server": Provider(
+        "model-server",
+        "Your model server",
+        "responses",
+        "server",
+        None,
+        "bearer",
+        "/models",
+        ("qwen3:8b", "qwen3:4b", "gpt-oss:20b"),
+        131_072,
+        None,
+    ),
 }
 
 
@@ -148,17 +171,36 @@ def provider(name: str) -> Provider | None:
     return next((each for each in PROVIDERS.values() if each.name == name), None)
 
 
+@dataclass(frozen=True)
+class ServerModel:
+    """The user's model on their own server, as its check found it (`harness.model_server`)."""
+
+    # The address that served its model list, `/v1` included when it did: the Responses API is
+    # at `<address>/responses`.
+    address: str
+    # The tokens the server runs the model with; None: it didn't say.
+    window: int | None
+    # Whether it answered a small request with a tool call: without, Atlas can chat but not act.
+    acts: bool
+    # Whether it takes pictures (Ollama names `vision` among a model's capabilities).
+    sees: bool
+
+
 class AddressRefused(ValueError):
     """The server's address can't be used as typed; the message says why, in the user's words."""
 
 
 @dataclass(frozen=True)
 class ServerAddress:
-    """A model server's address as Atlas keeps it, and whether what goes to it crosses the
-    network unencrypted: plain http to a computer other than this one."""
+    """A model server's address as Atlas keeps it, and whether it is this computer's own."""
 
     url: str
-    exposed: bool
+    on_this_computer: bool
+
+    @property
+    def exposed(self) -> bool:
+        """What goes to it crosses the network unencrypted: plain http to another computer."""
+        return self.url.startswith("http://") and not self.on_this_computer
 
 
 def server_address(typed: str) -> ServerAddress:
@@ -197,7 +239,7 @@ def server_address(typed: str) -> ServerAddress:
         )
     host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
     url = f"{parts.scheme}://{host}{f':{port}' if port is not None else ''}{parts.path}"
-    return ServerAddress(url.rstrip("/"), parts.scheme == "http" and not _this_computer(host))
+    return ServerAddress(url.rstrip("/"), on_this_computer=_this_computer(host))
 
 
 def _this_computer(host: str) -> bool:
