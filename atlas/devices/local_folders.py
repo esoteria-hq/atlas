@@ -124,6 +124,20 @@ def of(platform: str, home: Path) -> tuple[Folder, ...] | None:
     )
 
 
+def nothing_to_read(computer: str, said: str) -> str:
+    """Why Files has nothing to read on `computer`, the one the engine runs on (`said` its platform
+    as the device line names it), and where the user switches its folders on, for the model."""
+    known = next((p for p in PLATFORMS.values() if p.said == said), PLATFORMS["linux"])
+    folders = [f"~/{below}" for _, below in known.folders]
+    named = f"{', '.join(folders[:-1])} and {folders[-1]}"
+    return (
+        f"Files has no folder to read on {computer}, the computer Atlas runs on: {named} are"
+        f" switched off in Atlas's settings file ({paths.config_file()}, under files:) or aren't"
+        " there. The user can switch them on there, or, in Docker, mount their documents at"
+        f" {paths.mounted_documents()}."
+    )
+
+
 def switched_on(folders: tuple[Folder, ...]) -> tuple[Folder, ...]:
     """Those of `folders` config.yaml's `files:` leaves on: each is on unless it says `off`, and
     `files: false` turns them all off."""
