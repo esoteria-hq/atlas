@@ -56,7 +56,13 @@ folders, because macOS grants folder access to the app.
 ## Consequences
 
 - The engine's own Device is remembered like any other Device, and shows in the Account's list
-  and in ListMachines under the computer's host name.
+  and in ListMachines under the computer's host name, or "This PC" on Windows, where a host name
+  is one the user never chose (DESKTOP-7H3K2LQ).
+- On Windows (`win32`), the folders are where its known-folder API says (OneDrive's Documents
+  included), the account's own home is its profile folder whatever USERPROFILE says, `AppData`
+  is off-limits whole (browsers' profiles, DPAPI's keys, Credential Manager, password managers,
+  Atlas's install), names ignore case, and a junction, like any link to a folder, is never
+  walked into.
 - A verify run writes `files: false` to its profile, or `files: home: <stand-in>` with
   `--files`, so a Linux run never reads the developer's own home.
 - Not yet: a Settings switch for these folders (config.yaml only), XDG's localized folder names,
