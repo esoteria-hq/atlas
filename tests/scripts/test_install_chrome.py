@@ -431,20 +431,24 @@ MISSING_LIBRARY = (
     "error while loading shared libraries: libnss3.so: cannot open shared object file: "
     "No such file or directory"
 )
+# A reason of Chrome's own, which the installer passes on as Chrome said it (a missing library has
+# words of its own: test_install_chrome_libraries.py).
+CHROME_REASON = "Check failed: base::PathExists(locale_file)."
+STOPS_ON_IT = (
+    f"echo '[7:7:1203/000000.000000:FATAL:resource_bundle.cc(1)] {CHROME_REASON}' >&2\nexit 133\n"
+)
 
 
 def test_a_chrome_that_cant_start_fails_with_10_and_chromes_own_reason(tmp_path: Path) -> None:
     linux = computer(tmp_path)
-    fetched = a_fetched_chrome(linux, f'echo "$0: {MISSING_LIBRARY}" >&2\nexit 127\n')
+    a_fetched_chrome(linux, STOPS_ON_IT)
 
     installed = linux.install(
         "--from", str(linux.source), "--machine", path=path_with_no_chrome(linux, tmp_path)
     )
 
     assert installed.returncode == 10, installed.stdout + installed.stderr
-    assert installed.stdout.splitlines()[-1] == (
-        f"failed\t10\t{CANT_START_WORDS} {fetched}: {MISSING_LIBRARY}"
-    )
+    assert installed.stdout.splitlines()[-1] == (f"failed\t10\t{CANT_START_WORDS} {CHROME_REASON}")
     assert not chrome_unit(linux).exists()
     assert not any(line.startswith("atlas chrome set-up") for line in linux.log())
     assert "systemctl --user restart atlas.service" in linux.log()
@@ -452,7 +456,7 @@ def test_a_chrome_that_cant_start_fails_with_10_and_chromes_own_reason(tmp_path:
 
 def test_a_chrome_that_cant_start_leaves_chromes_reason_for_the_app(tmp_path: Path) -> None:
     linux = computer(tmp_path)
-    fetched = a_fetched_chrome(linux, f'echo "$0: {MISSING_LIBRARY}" >&2\nexit 127\n')
+    a_fetched_chrome(linux, STOPS_ON_IT)
 
     installed = linux.install(
         "--from", str(linux.source), path=path_with_no_chrome(linux, tmp_path)
@@ -460,8 +464,8 @@ def test_a_chrome_that_cant_start_leaves_chromes_reason_for_the_app(tmp_path: Pa
 
     assert installed.returncode == 10, installed.stdout + installed.stderr
     assert (
-        f"atlas chrome cant-start --why its Chrome can't start. Chrome said: {fetched}:"
-        f" {MISSING_LIBRARY} --fix Fix what Chrome said, then run Atlas's install command again."
+        f"atlas chrome cant-start --why its Chrome can't start. Chrome said: {CHROME_REASON}"
+        " --fix Fix what Chrome said, then run Atlas's install command again."
         f" --run  ATLAS_HOME={linux.atlas_home}"
     ) in linux.log()
 
@@ -470,7 +474,7 @@ def test_in_a_terminal_a_chrome_that_cant_start_gets_its_reason_and_to_run_it_ag
     tmp_path: Path,
 ) -> None:
     linux = computer(tmp_path)
-    fetched = a_fetched_chrome(linux, f'echo "$0: {MISSING_LIBRARY}" >&2\nexit 127\n')
+    a_fetched_chrome(linux, STOPS_ON_IT)
 
     installed = linux.install(
         "--from", str(linux.source), path=path_with_no_chrome(linux, tmp_path)
@@ -478,7 +482,7 @@ def test_in_a_terminal_a_chrome_that_cant_start_gets_its_reason_and_to_run_it_ag
 
     assert installed.returncode == 10, installed.stdout + installed.stderr
     shown = [line.strip() for line in installed.stdout.splitlines()]
-    assert shown[shown.index(CANT_START_WORDS) + 1] == f"{fetched}: {MISSING_LIBRARY}"
+    assert shown[shown.index(CANT_START_WORDS) + 1] == CHROME_REASON
     assert "Fix that, then run this again." in shown
     assert "Atlas's Chrome runs hidden on this computer" not in installed.stdout
 
