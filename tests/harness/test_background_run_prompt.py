@@ -342,7 +342,7 @@ def test_every_run_reading_the_rolodex_is_told_when_to_open_a_page_what_it_holds
 
     for said in ROLODEX_LINES:
         assert said in text, said
-    assert "from the user's mail, calendar, CRM, Slack and computer" in text
+    assert "from their mail, calendar, CRM, Slack and computer" in text
 
 
 def test_a_routine_run_is_told_them_too() -> None:

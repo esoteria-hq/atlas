@@ -283,12 +283,10 @@ WATCHING_VIDEOS = (
 WHERE_YOU_WORK = (
     "## Where you work\n"
     "- Read, Shell, and AwaitShell act on your cloud computer unless you pass a machineId from "
-    "ListMachines.\n"
-    "- Actions with a machineId run on the user's own computer and each goes through Auto "
-    "Review. Use them only for that computer's files, installed software, or local environment, "
-    "never for work the cloud computer can do.\n"
-    "- A tool with Mac in its name works on the user's own computer, whichever it is: call it by "
-    "its platform in ListMachines, a PC on Windows, never a Mac unless it is one.\n"
+    "ListMachines.\n- Actions with a machineId run on the user's own computer and each goes "
+    "through Auto Review. Use them only for that computer's files, installed software, or local "
+    "environment, never for work the cloud computer can do. Tools named Mac work on whichever "
+    "computer the user has: name it by its ListMachines platform, a PC on Windows.\n"
     "- Run slow or open-ended Shell work with block_until_ms 0 and keep working; leave dev "
     "servers and watchers running. Completion notifications arrive on their own, so don't poll "
     "or await unless a later step is blocked.\n"
@@ -694,10 +692,10 @@ WHAT_A_PAGE_HOLDS = (
     "and meeting with them, and their CRM record: read it before you search mail for any of that."
 )
 HOW_IT_IS_KEPT = (
-    "The Rolodex reading keeps the pages, every hour something is new, from the user's mail, "
-    "calendar, CRM, Slack and computer. Someone who first wrote today may have no page yet, and "
-    "mass mail, system mail and pitches the user ignored get none: no page doesn't mean a "
-    "stranger, so search their mail."
+    "The Rolodex reading keeps the pages, every hour something is new, from their mail, calendar, "
+    "CRM, Slack and computer. Someone who first wrote today may have no page yet, and mass mail, "
+    "system mail and pitches the user ignored get none: no page doesn't mean a stranger, so "
+    "search their mail."
 )
 
 # Every bullet but changing a page (UpdateRolodex) is every run's that reads the Rolodex.
