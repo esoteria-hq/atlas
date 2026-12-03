@@ -40,6 +40,7 @@ jobs:
       actions: read
       contents: read
     outputs:
+      shard-times: ${{ steps.shard-times.outputs.times }}
       python-tests: ${{ steps.pick.outputs.python-tests }}
       python-tests-shards: ${{ steps.route.outputs.shards || steps.pick.outputs.python-tests-shards }}
       # Our machine's runner label while it takes this run, else empty: the jobs below run on
@@ -69,7 +70,8 @@ jobs:
           path: test-times
           key: test-times-${{ github.run_id }}
           restore-keys: test-times-
-      - run: python3 scripts/shard_times.py chosen test-times "$MATCHED"
+      - id: shard-times
+        run: python3 scripts/shard_times.py chosen test-times "$MATCHED"
         env:
           MATCHED: ${{ steps.times.outputs.cache-matched-key }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -180,11 +182,9 @@ jobs:
       - if: ${{ matrix.runs-on }}
         run: mkdir -p ~/.cache/skill-admissions .pytest_cache/d && ln -sfn ~/.cache/skill-admissions .pytest_cache/d/skill-admissions
       # The times `changes` dealt the shards by, so this shard's parts are dealt by them too.
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: shard-times
-          path: test-times
-      - run: python3 scripts/shard_times.py use test-times
+      - run: python3 scripts/shard_times.py use
+        env:
+          SHARD_TIMES: ${{ needs.changes.outputs.shard-times }}
       # Each shard records its files' times and keeps them; on a merge-queue run, main keeps the
       # shards' times for the next runs to deal by (test-times.yml, scripts/durations_from_ci.py).
       # `--shard=i/8`, or a selected shard's test files.
@@ -226,12 +226,9 @@ jobs:
           kept: ${{ !needs.changes.outputs.machine }}
       # The times `changes` chose, so the four test shards deal the desktop's files by the same.
       - if: ${{ matrix.shard }}
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: shard-times
-          path: test-times
-      - if: ${{ matrix.shard }}
-        run: python3 scripts/shard_times.py use test-times
+        run: python3 scripts/shard_times.py use
+        env:
+          SHARD_TIMES: ${{ needs.changes.outputs.shard-times }}
       # A test shard writes its files' results as JUnit and keeps them, so `check` can prove the
       # shards together ran every test file once, and main keeps their times for the next runs.
       - run: scripts/check ${{ matrix.check }}

@@ -232,7 +232,12 @@ def test_merged_prs_never_share_a_pr_check_run_group() -> None:
 def test_each_ci_test_job_runs_by_what_changes_says() -> None:
     jobs = ci_jobs()
 
-    assert set(jobs["changes"]["outputs"]) == {*JOBS, "python-tests-shards", "machine"}
+    assert set(jobs["changes"]["outputs"]) == {
+        *JOBS,
+        "python-tests-shards",
+        "machine",
+        "shard-times",
+    }
     for job in JOBS:
         assert jobs[job]["needs"] == "changes", job
 
@@ -375,7 +380,8 @@ def test_main_keeps_the_times_of_every_merge_for_the_runs_after_it() -> None:
 
 
 def test_changes_hands_every_shard_the_newest_times_kept_or_says_it_has_none() -> None:
-    steps = ci_jobs()["changes"]["steps"]
+    job = ci_jobs()["changes"]
+    steps = job["steps"]
     restore = next(s for s in steps if str(s.get("uses", "")).startswith("actions/cache/restore@"))
     chosen = next(s for s in steps if "shard_times.py chosen" in str(s.get("run", "")))
     handed = next(s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact"))
@@ -385,6 +391,7 @@ def test_changes_hands_every_shard_the_newest_times_kept_or_says_it_has_none() -
     assert restore["with"]["restore-keys"] == "test-times-"
     assert "cache-matched-key" in chosen["env"]["MATCHED"]
     assert handed["with"]["name"] == SHARD_TIMES and handed["with"]["path"] == "test-times"
+    assert job["outputs"]["shard-times"] == f"${{{{ steps.{chosen['id']}.outputs.times }}}}"
     # The selection plans the shards by the same times the shards deal by.
     assert steps.index(chosen) < steps.index(pick)
 
@@ -396,15 +403,10 @@ def test_every_test_shard_deals_by_the_times_changes_handed_it() -> None:
     shards = {"python-tests": jobs["python-tests"], "desktop": jobs["desktop"]}
     for name, job in shards.items():
         steps = job["steps"]
-        taken = next(
-            i
-            for i, s in enumerate(steps)
-            if str(s.get("uses", "")).startswith("actions/download-artifact")
-            and s["with"]["name"] == SHARD_TIMES
-        )
         used = next(i for i, s in enumerate(steps) if "shard_times.py use" in str(s.get("run", "")))
         tests = next(i for i, s in enumerate(steps) if "scripts/check" in str(s.get("run", "")))
-        assert taken < used < tests, name
+        assert steps[used]["env"]["SHARD_TIMES"] == "${{ needs.changes.outputs.shard-times }}"
+        assert used < tests, name
 
 
 def test_each_engine_test_shard_keeps_the_times_durations_from_ci_reads() -> None:
