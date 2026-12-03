@@ -164,6 +164,8 @@ jobs:
     # a pull request the files its change reaches, in as few as fit half a full shard's time each.
     strategy:
       fail-fast: false
+      # Leave slots for PR checks while the merge candidate's cloud conformance runs.
+      max-parallel: ${{ github.event_name == 'merge_group' && needs.changes.outputs.machine == 'atlas-ci' && 3 || 256 }}
       matrix:
         include: ${{ fromJSON(needs.changes.outputs.python-tests-shards) }}
     outputs:
