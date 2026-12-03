@@ -116,11 +116,20 @@ def test_a_desktop_login_starts_them_once_with_the_command_the_next_steps_name(
     )
     linux.stop_what_it_started()
 
-    for _ in range(2):
+    said = [
         subprocess.run(
-            start_command(linux), env=linux.env, check=True, timeout=HANG_GUARD, cwd=linux.home
+            start_command(linux),
+            env=linux.env,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=HANG_GUARD,
+            cwd=linux.home,
         )
+        for _ in range(2)
+    ]
 
+    assert [(run.stdout, run.stderr) for run in said] == [("", "")] * 2
     started(linux, "engine")
     started(linux, "chrome")
     assert len(linux.served("engine")) == 2 and len(linux.served("chrome")) == 2
