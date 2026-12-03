@@ -108,7 +108,9 @@ describe("reopening Atlas from its own AppImage", () => {
     });
     try {
       const pid = Number(
-        await new Promise<string>((resolve) => reaper.stdout.once("data", (line) => resolve(`${line}`))),
+        await new Promise<string>((resolve) =>
+          reaper.stdout.once("data", (line) => resolve(`${line}`)),
+        ),
       );
       await vi.waitFor(
         () => expect(readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.[0]).toBe("Z"),
@@ -155,7 +157,13 @@ describe("installing an update to Atlas's own AppImage", () => {
     const ended = new Promise((resolve) => atlas.on("exit", resolve));
 
     expect(
-      installAppImage(update, { APPIMAGE: image, APPDIR: "/" }, process.execPath, atlas.pid ?? 0, false),
+      installAppImage(
+        update,
+        { APPIMAGE: image, APPDIR: "/" },
+        process.execPath,
+        atlas.pid ?? 0,
+        false,
+      ),
     ).toBe(true);
     await ended;
     await new Promise((resolve) => setTimeout(resolve, 1000));

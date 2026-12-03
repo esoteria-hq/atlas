@@ -106,7 +106,6 @@ def test_uninstall_stops_them_and_removes_what_starts_them_at_login(linux: Compu
     assert linux.keys.exists()
 
 
-
 def test_where_nothing_reaps_a_stopped_process_uninstall_ends_once_only_zombies_are_left(
     linux: Computer,
 ) -> None:
@@ -120,6 +119,7 @@ def test_where_nothing_reaps_a_stopped_process_uninstall_ends_once_only_zombies_
     assert len(linux.served("engine")) == 1 and len(linux.served("chrome")) == 1
     assert not linux.running("engine") and not linux.running("chrome")
     assert not linux.install_dir.exists()
+
 
 def test_a_desktop_login_starts_them_once_with_the_command_the_next_steps_name(
     linux: Computer,
