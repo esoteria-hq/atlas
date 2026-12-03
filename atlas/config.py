@@ -92,6 +92,7 @@ from atlas.config_proactivity import WritingFirst as WritingFirst
 from atlas.config_profile import link_name as link_name
 from atlas.config_profile import profile_name as profile_name
 from atlas.config_profile import routed_name as routed_name
+from atlas.config_profile import self_hosted as self_hosted
 from atlas.config_profile import serve_as as serve_as
 from atlas.config_supplies import MODEL_ALLOWANCE_USED_UP
 from atlas.config_supplies import BlitzShare as BlitzShare
