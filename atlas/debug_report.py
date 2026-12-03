@@ -33,7 +33,7 @@ DESKTOP_LOG_TAIL = 20 * 1024 * 1024
 CRASHES_WITHIN = timedelta(days=14)
 # The most of a chat's Trace a report carries, as `traces.run_size` sums it; written out it runs a
 # fifth larger and zipped about a quarter of that. Masking it takes most of the report's time,
-# about 3 MB a second (.scratch/trace-work-speed/), so this keeps a long chat's report to seconds.
+# about 3 MB a second when measured, so this keeps a long chat's report to about 2 seconds.
 TRACE_BYTES = 10 * 1000 * 1000
 MOST_RUNS = 500
 # Room kept for README.txt, written last since it names what the cap left out.

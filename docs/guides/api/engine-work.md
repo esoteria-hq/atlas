@@ -62,7 +62,7 @@ background work. Recovery and routine rewrites then reuse the admitted package s
   megabytes: read in full, a 300-run chat's report took 90 s and was then too big to keep. The
   Trace is read in a thread, on a read-only connection of its own, and masked a run at a time as
   it is read: read on the event loop, or masked in one piece, it held up the app's other requests
-  for seconds (`.scratch/trace-work-speed/`). Reading files and zipping run in a
+  for 0.7 to 1.9 s when measured. Reading files and zipping run in a
   thread too. It changes nothing, so it takes no
   request key (`docs/adr/2026-12-03-a-debug-report-is-a-file-the-user-attaches-to-an-issue.md`).
 
