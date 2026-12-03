@@ -61,10 +61,8 @@ jobs:
             Stop-Process -Id $engine.Id -Force
             Get-Content "$logs.out", "$logs.err"
           }
-      # Known to fail on Windows: Hermes-shaped memory files with Windows line endings don't
-      # convert, and a same-size rewrite that keeps config.yaml's time isn't seen, since st_ctime
-      # is the file's creation time there. The page renderer's tests need Poppler, which the
-      # runner lacks; the Rolodex forgets left out write their pages with Windows line endings.
+      # Known to fail on Windows: the page renderer's tests need Poppler, which the runner lacks;
+      # the Rolodex forgets left out write their pages with Windows line endings.
       - name: engine tests that hold on Windows
         run: >
           uv run pytest -p no:cacheprovider
@@ -90,9 +88,6 @@ jobs:
           tests/store/test_rolodex_forget.py::test_forgetting_matches_whole_words_only
           --deselect tests/integrations/test_file_text.py::test_a_page_renders_as_a_jpeg_whose_long_side_is_what_the_model_takes
           --deselect tests/integrations/test_file_text.py::test_a_page_the_pdf_doesnt_have_is_refused_with_a_reason
-          --deselect tests/test_config.py::test_a_same_size_rewrite_in_place_that_keeps_the_old_time_is_still_read
-          --deselect tests/memory/test_memory_writer.py::test_hermes_files_move_into_the_sections_once_with_every_line_kept_and_logged
-          --deselect tests/memory/test_review_regressions.py::test_restarting_conversion_keeps_already_moved_preferences_once
 
   # scripts/install.ps1 runs in Windows PowerShell 5.1, which reads a file without a BOM in the
   # PC's own code page and knows none of PowerShell 7's newer syntax; pwsh 7 parses it here.
