@@ -3,15 +3,16 @@
 import asyncio
 import base64
 import json
-import os
-import signal
 import sys
 from collections.abc import Mapping
-from contextlib import suppress
 
-from atlas import config, paths
+from atlas import config, paths, process_families
 from atlas.document_models import DocumentSpec, Generated
 from atlas.file_locks import LockFile
+
+# The least time a worker is given, whatever the reading limit: an office conversion inside it may
+# take 40 seconds.
+LEAST_SECONDS = 60
 
 
 async def generate(
@@ -30,7 +31,7 @@ async def generate(
 
 
 async def _generate(spec: DocumentSpec, source: bytes, pictures: Mapping[int, bytes]) -> Generated:
-    """Kill the entire worker group on timeout or cancellation; accept only validated output."""
+    """Kill the worker's whole family on timeout or cancellation; accept only validated output."""
     policy = config.file_reading_settings()
     payload = json.dumps(
         {
@@ -44,19 +45,12 @@ async def _generate(spec: DocumentSpec, source: bytes, pictures: Mapping[int, by
     ).encode()
     if len(payload) > policy.input_mb * 1024 * 1024 * 2:
         raise ValueError("The document request exceeds its input limit.")
-    process = await asyncio.create_subprocess_exec(
-        sys.executable,
-        "-m",
-        "atlas.integrations.document_worker",
-        stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL,
-        start_new_session=True,
-        env=paths.program_environment(),
+    process, family = await process_families.started(
+        [sys.executable, "-m", "atlas.integrations.document_worker"], memory_mb=policy.memory_mb
     )
     try:
         stdout, _ = await asyncio.wait_for(
-            process.communicate(payload), timeout=max(60, policy.timeout_seconds)
+            process.communicate(payload), timeout=max(LEAST_SECONDS, policy.timeout_seconds)
         )
         if process.returncode:
             raise ValueError("The document worker stopped before finishing.")
@@ -67,6 +61,5 @@ async def _generate(spec: DocumentSpec, source: bytes, pictures: Mapping[int, by
     except TimeoutError as error:
         raise ValueError("Document generation exceeded its time limit.") from error
     finally:
-        with suppress(ProcessLookupError):
-            os.killpg(process.pid, signal.SIGKILL)
+        family.stop()
         await process.wait()
