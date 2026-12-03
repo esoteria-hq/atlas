@@ -1,6 +1,7 @@
 // The capsule window (main/capsule.ts) over a fake Electron: one width, as tall as its renderer
 // says, its foot on the work area's edge, never past the top; parked transparent and click-through,
-// never hidden; out of screenshots; a notice up long enough to read.
+// never hidden on a Mac or Windows and off the screen on Linux; out of screenshots; a notice up long
+// enough to read.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -214,23 +215,62 @@ describe("the capsule window", () => {
     expect(window.bounds.height).toBe(114);
   });
 
-  it("parks transparent and click-through, never hidden, and stays out of screenshots", async () => {
-    const { capsule, window } = await openWindow();
-    capsule.show({ kind: "answer", text: "Thursday works.", insertable: true, line: null });
-    capsule.fitHeight(114);
-    const answering = { opacity: window.opacity, forwards: window.forwards };
+  it.each(["darwin", "win32"])(
+    "on %s parks transparent and click-through, never hidden, and stays out of screenshots",
+    async (platform) => {
+      const { CapsuleWindow } = await import("../../src/main/capsule");
+      const capsule = new CapsuleWindow({ platform });
+      capsule.open();
+      const window = made.at(-1);
+      if (!window) throw new Error("no window");
+      window.readyToShow();
+      capsule.rendererReady();
+      capsule.pressOpen();
+      capsule.show({ kind: "answer", text: "Thursday works.", insertable: true, line: null });
+      capsule.fitHeight(114);
+      const answering = { opacity: window.opacity, forwards: window.forwards };
 
+      capsule.show({ kind: "hidden" });
+      vi.advanceTimersByTime(1_000);
+
+      expect(answering).toEqual({ opacity: 1, forwards: true });
+      expect(window).toMatchObject({
+        opacity: 0,
+        ignoresMouse: true,
+        forwards: false,
+        shown: true,
+      });
+      expect(window.protectedFromCapture).toBe(true);
+    },
+  );
+
+  // A Linux desktop with no compositor draws a transparent window black: parked there, the capsule
+  // stood mid-screen as a 600x114 black box from launch, and at the screen's foot after each press
+  // (live 2026-12-03).
+  it("on Linux is on the screen only while a view shows: never parked, never before it is drawn", async () => {
+    const { CapsuleWindow } = await import("../../src/main/capsule");
+    const capsule = new CapsuleWindow({ platform: "linux" });
+    capsule.open();
+    const window = made.at(-1);
+    if (!window) throw new Error("no window");
+    window.readyToShow();
+    capsule.rendererReady();
+    const parked = window.shown;
+    capsule.pressOpen();
+    capsule.show({ kind: "notice", text: "Your microphone stopped. Reconnect it." });
+    const beforeItsSize = window.shown;
+    capsule.fitHeight(114);
+    const showing = { shown: window.shown, opacity: window.opacity };
     capsule.show({ kind: "hidden" });
     vi.advanceTimersByTime(1_000);
+    const parkedAgain = window.shown;
+    capsule.show({ kind: "listening" });
+    capsule.fitHeight(114);
 
-    expect(answering).toEqual({ opacity: 1, forwards: true });
-    expect(window).toMatchObject({
-      opacity: 0,
-      ignoresMouse: true,
-      forwards: false,
-      hidden: false,
-    });
-    expect(window.protectedFromCapture).toBe(true);
+    expect([parked, beforeItsSize]).toEqual([false, false]);
+    expect(showing).toEqual({ shown: true, opacity: 1 });
+    expect(parkedAgain).toBe(false);
+    expect(window.shown).toBe(true);
   });
 
   it("plays the exit before it parks: 180 ms and a frame, sheet or not; Esc's fast fade 120 ms", async () => {
