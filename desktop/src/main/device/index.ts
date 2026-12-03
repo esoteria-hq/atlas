@@ -21,7 +21,9 @@ import { readConnection } from "../connection";
 import type { AppsHelper } from "../mac-apps/apps";
 import { startMacRoute } from "../mac-route";
 import { foldersOpen } from "../full-disk-access";
-import { folderOpensNow } from "../mac-files/folders";
+import { folderAccess, folderOpensNow } from "../mac-files/folders";
+import { offLimitsOn } from "../mac-files/off-limits";
+import { projectFolders } from "../project-folders/find";
 import { answerer, CONNECTOR_OF, DeviceRefused } from "./asks";
 import { anywherePorts, localApps } from "./local-apps";
 import { localConnectors } from "./local-connectors";
@@ -30,7 +32,7 @@ import { watchOnline } from "./online";
 import { macShell, shellOf, stopTree } from "../mac-commands/shell";
 import { hasSandboxExec } from "../mac-commands/run";
 import { jobBoxProfile } from "../coding-jobs/box";
-import { macCodingJobs } from "../coding-jobs/jobs";
+import { CODING_JOBS_FOLDER, macCodingJobs } from "../coding-jobs/jobs";
 import { codingSkillsFolder } from "../coding-jobs/skills";
 import { installedOpenCode } from "../coding-jobs/opencode-install";
 import { computerName, helloOf, readThisDevice, writeThisDevice } from "./this-device";
@@ -135,9 +137,25 @@ export async function startDeviceLine({
           ended: (job) => line.codingJobEnded(job),
         })
       : undefined;
+  // The user's Project folders, which a coding job here starts from; Atlas's own folders, its
+  // coding jobs' among them, are no project of the user's.
+  const projects =
+    process.platform === "darwin"
+      ? projectFolders({
+          home,
+          offLimits: offLimitsOn(
+            home,
+            [app.getPath("userData"), atlasHome(), join(home, CODING_JOBS_FOLDER)],
+            accountHome,
+          ),
+          access: (folder) => folderAccess({ home, folder, mayOpen: foldersOpen }),
+          now: () => Date.now(),
+        })
+      : undefined;
   const handlers = localApps(() => device, home, anywhere, commands, helper, {
     ...commandsShell.handlers,
     ...codingJobs?.handlers,
+    ...projects,
   });
   const answerAsk = answerer(() => device.connectors, handlers);
   const connectors = localConnectors(

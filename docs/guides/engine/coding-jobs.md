@@ -126,6 +126,12 @@ pull request's head is the job's Work branch in it; GitHub not answering is trie
 GitHub's news of it then reaches the job's run, which follows it up on the Mac. The card's Stop
 asks the Mac at once.
 
+`CodingAgent`'s `projects` (`tools/coding_job_reads.py`) asks the Mac with Commands on that a job
+would go to (`coding_on_the_mac.the_mac`; a Windows computer is asked nothing) for the user's
+Project folders (`coding.projects`, a read), and gives the model each one's name, path, branch and
+the GitHub repository its origin names, labelled as others' words, saying when the walk was cut or
+macOS kept Atlas out of a folder.
+
 GitHub tells Atlas of its changes (`capabilities.TELLS_OF_CHANGES`). The GitHub App's one webhook
 reaches each profile through the gateway's shared GitHub door, by the App's installation: the route
 broker routes each installation the user's sign-in reaches (`op: github`,

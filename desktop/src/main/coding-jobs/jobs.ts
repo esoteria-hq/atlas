@@ -80,6 +80,9 @@ import {
 } from "./turn";
 import { deliver, NotHanded, told } from "./uploads";
 
+/** Where every job's folder is, from the home folder. */
+export const CODING_JOBS_FOLDER = "Atlas/coding-jobs";
+
 export interface CodingJobPorts {
   /** The home folder; jobs are made in `~/Atlas/coding-jobs`. */
   home: string;
@@ -156,7 +159,7 @@ const HALTS: Record<Halt, Pick<CodingJobOnTheMac, "state" | "error">> = {
 };
 
 export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
-  const root = join(ports.home, "Atlas/coding-jobs");
+  const root = join(ports.home, CODING_JOBS_FOLDER);
   const live = new Map<string, Live>();
   // The jobs waiting their turn, oldest first, each let in by `go`.
   const queue: { state: Live; go: () => void }[] = [];
