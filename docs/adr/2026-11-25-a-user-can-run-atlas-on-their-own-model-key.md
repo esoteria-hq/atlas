@@ -28,7 +28,11 @@ profile (`config.secret`, `harness/model_apis.py`). A profile had no key of its 
   OpenAI and Anthropic, `GET /api/v1/key` at OpenRouter, `GET /models` at DeepSeek,
   `GET /v1/models` at Kimi and `GET /v1beta/models` at Gemini, its key in `x-goog-api-key`,
   never in the address (Google refuses a key with a 400 `API_KEY_INVALID`, not a 401, so that
-  reason reads as refused too). A refused key is said in plain words and nothing is kept.
+  reason reads as refused too). A refused key is said in plain words and nothing is kept. A
+  save with no key (added 2026-12-03) changes the model alone: it keeps the key saved for the
+  same provider, a model server's only at the address it was saved for so it never goes to
+  another unasked (`model_keys.kept`), and reads with it again before the new model is kept.
+  Another provider asks for its own key.
 - **Whose key a call goes out on is one table** (`model_keys.use`). A working own key is used on
   either Plan. On the own-key Plan, a missing, refused or unopenable key stops the call with
   `YourKeyNeeded`, a `ModelNotSetUp` in the user's words ("Add one in Settings › Model"), so the
@@ -114,8 +118,12 @@ profile (`config.secret`, `harness/model_apis.py`). A profile had no key of its 
     when it renews, and that another Gemini model may still have some. A model the free tier
     doesn't include answers a 429 naming every free-tier quota with no `quotaValue` ("limit:
     0"); no wait renews it, so it waits on the user as a refused key does, saying the free tier
-    doesn't include that model. Google's 503 "high demand" is retried as any busy model's is,
-    and names the busy model and another Gemini model as the way out when the tries run out.
+    doesn't include that model. Google's 503 "high demand" names the busy model and another
+    Gemini model as the way out when the tries run out. Google counts each 503 against the day's
+    requests, so the Gemini row gives a busy model fewer tries (`model_providers.BusyTries`,
+    added 2026-12-03): a run's call two where Atlas's own model gets six, and a call beside a run
+    (a chat's title, compression's summary, a quantum's closing call) one. Every other row
+    keeps Atlas's usual tries.
 - **A call on the user's key is priced at nothing** (`own_model.NOTHING`). Its tokens are kept in
   `usage`; the user's provider bills them. So it never counts toward a free week's Model allowance
   (docs/adr/2026-11-25-the-builder-enforces-a-free-weeks-model-allowance.md), whose sum of `usage`

@@ -78,7 +78,9 @@ The Settings page and its sections, the Vault's contact details and the Account'
   Your own key (Change your
   key once one is saved), a row each for Provider,
   Model (the provider's suggestions, any other typed) and the key in a masked box emptied as it
-  goes, Save under the box checking it with the provider ("Checking with Anthropic…") through
+  goes; on the saved provider an empty box ("Leave empty to keep your saved key") keeps the saved
+  key, so changing the model alone sends no key and the engine checks the saved one again (a
+  server's only at its saved address), Save under the box checking it with the provider ("Checking with Anthropic…") through
   `model_key.save`, a refusal shown beside it in the engine's words, each command in backticks set
   as code. My own model, last of the providers, is the user's own model server: an Address row,
   the Model and a Key only if the server asks for one, Save once there is an address and a model

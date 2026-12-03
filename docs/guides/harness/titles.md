@@ -15,7 +15,8 @@ How sessions name themselves, and the one-off tasks titles run as. Moved from `a
   unnamed); only a bare greeting, thanks or a test answers "Friendly greeting" (no topic yet),
   which waits for the next message (`evals/chat-titles/` checks both on a real model); a
   failed call or an answer naming nothing (cut off, empty, one of the prompt's examples) is tried
-  again after each of `titles.RETRY_WAITS`; a name over 12 words or 80 characters is shortened
+  again after each of `titles.RETRY_WAITS`, unless its route gives a busy model one try (Gemini:
+  `ModelError.most_tries`); a name over 12 words or 80 characters is shortened
   to whole words. Each try that comes to nothing counts in `sessions.title_tries`, and as the
   engine starts `Agent.name_waiting_chats` names the chats still unnamed with fewer than
   `MOST_TRIES_AT_START`. A call nobody may make now (`ModelNotSetUp`: a guest's used-up Model

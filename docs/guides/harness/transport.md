@@ -67,7 +67,10 @@ One history format and three transports (the Responses API's, the Messages API's
   429 names the quota: a minute's is retryable after the `RetryInfo` delay, and a day's is
   `UsedUpUntil` midnight Pacific time, which work nobody waits on waits out as `plan-limit` and
   the user's own turn ends on, saying so. Every quota with no `quotaValue` is a model the free
-  tier doesn't include: `ModelNotSetUp`, waiting on the user to choose another.
+  tier doesn't include: `ModelNotSetUp`, waiting on the user to choose another. Its 503 for a
+  model too busy carries the row's `busy_tries` (`ModelError.busy_tries`), since Google counts
+  each 503 against the day: `ModelError.most_tries` gives a run's call two tries
+  (`task_progress.defer`'s `most`) and a title, a compression summary or a closing call one.
   On the user's own model server (Ollama, LM Studio, llama.cpp's llama-server or vLLM) it is the
   Responses transport again, at the address its check kept (`model_providers.ServerModel`,
   checked by `harness.model_server`), with `model_apis.SERVER`'s differences: reasoning resent as
