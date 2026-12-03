@@ -105,7 +105,7 @@ const config = {
   // The AppImage is both the download and what the app updates itself from (latest-linux.yml, or
   // latest-linux-arm64.yml), so a smoke build is one too, with no feed. syncDesktopName names the
   // menu entry for extraMetadata's desktopName, the window's WM_CLASS, so a desktop matches them.
-  linux: { target: ["AppImage"], icon: "build/icon.png", category: "Office", synopsis: "Your sales agent", syncDesktopName: true },
+  linux: { target: ["AppImage"], icon: "build/icon.png", category: "Office", synopsis: "Your sales agent", description: "Your sales agent", syncDesktopName: true },
   // The static AppImage runtime: the legacy one needs libfuse2, which Ubuntu 22.04 and later don't
   // install, so the AppImage wouldn't open there ("dlopen(): error loading libfuse.so.2").
   toolsets: { appimage: "1.0.3" },

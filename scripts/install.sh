@@ -26,6 +26,8 @@ MAC_LABEL=ai.esoteria.atlas.engine
 MAC_EXIT_TIMEOUT=120
 LINUX_UNIT=atlas.service
 MAC_APP_URL=https://downloads.esoteria.ai/atlas/stable/darwin/universal/Atlas-latest.dmg
+# Each Linux chip's feed folder, beside its newest AppImage (scripts/publish_desktop.py).
+LINUX_APP_FEEDS=https://downloads.esoteria.ai/atlas/stable/linux
 CHROME_LABEL=ai.esoteria.atlas.chrome
 CHROME_UNIT="atlas-chrome.service"
 CHROME_PORT=8791
@@ -122,6 +124,8 @@ detect_system() {
     *) fail 4 "Atlas runs on Apple silicon, Intel or ARM64 and x86-64 Linux; this is $(uname -m)." ;;
   esac
   if [ "$os" = macos ]; then uv_target="$arch-apple-darwin"; else uv_target="$arch-unknown-linux-gnu"; fi
+  # The Linux app's name for the chip: its feed's folder.
+  if [ "$arch" = aarch64 ]; then chip=arm64; else chip=x64; fi
 }
 
 check_programs() {
@@ -473,6 +477,65 @@ get_mac_app() {
   [ -n "$app_place" ] || say_note "The app didn't download; get it from $MAC_APP_URL."
 }
 
+# A file's SHA-512 in base64, as the app's feed gives it (GNU coreutils: Linux only).
+sha512_base64() {
+  printf '%b' "$(sha512sum "$1" | cut -d' ' -f1 | sed 's/../\\x&/g')" | base64 | tr -d '\n'
+}
+
+# The app on Linux: the AppImage the feed names for this chip, the one the app updates itself from
+# (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), kept only when its SHA-512 is the feed's,
+# then put in ~/Applications with an entry in the apps menu.
+get_linux_app() {
+  linux_app="$HOME/Applications/Atlas.AppImage"
+  if [ -x "$linux_app" ]; then
+    app_place=$linux_app
+    return 0
+  fi
+  [ -n "$no_app" ] && return 0
+  say_step app "Downloading the Atlas app"
+  feed=latest-linux.yml
+  [ "$chip" = arm64 ] && feed=latest-linux-arm64.yml
+  scratch=$(mktemp -d "${TMPDIR:-/tmp}/atlas-app.XXXXXX") || return 0
+  if quietly curl -fL --retry 3 -o "$scratch/feed.yml" "$LINUX_APP_FEEDS/$chip/$feed"; then
+    name=$(sed -n 's/^path: *//p' "$scratch/feed.yml" | head -n 1 | tr -d "\"'")
+    sum=$(sed -n 's/^sha512: *//p' "$scratch/feed.yml" | head -n 1 | tr -d "\"'")
+    # A file beside the feed, never a path elsewhere.
+    case "$name" in */* | .* | "") name="" ;; esac
+    if [ -n "$name" ] && [ -n "$sum" ] &&
+      quietly curl -fL --retry 3 -o "$scratch/Atlas.AppImage" "$LINUX_APP_FEEDS/$chip/$name" &&
+      [ "$(sha512_base64 "$scratch/Atlas.AppImage")" = "$sum" ]; then
+      mkdir -p "$HOME/Applications"
+      chmod 755 "$scratch/Atlas.AppImage"
+      mv -f "$scratch/Atlas.AppImage" "$linux_app"
+      app_place=$linux_app
+      add_to_apps_menu "$linux_app"
+    fi
+  fi
+  rm -rf "$scratch"
+  [ -n "$app_place" ] ||
+    say_note "The app didn't download; get it from $LINUX_APP_FEEDS/$chip/Atlas-latest.AppImage."
+}
+
+# The apps menu's entry for the AppImage, with the icon it carries; its name and window class are
+# the app's own (scripts/package-desktop.mjs), so the desktop matches its windows to it.
+add_to_apps_menu() {
+  shared="${XDG_DATA_HOME:-$HOME/.local/share}"
+  icons="$shared/icons/hicolor/1024x1024/apps"
+  unpacked=$(mktemp -d "${TMPDIR:-/tmp}/atlas-icon.XXXXXX") || return 0
+  (cd "$unpacked" && quietly "$1" --appimage-extract 'usr/share/icons/hicolor/1024x1024/apps/*')
+  for icon in "$unpacked"/squashfs-root/usr/share/icons/hicolor/1024x1024/apps/*.png; do
+    [ -f "$icon" ] || continue
+    mkdir -p "$icons"
+    cp "$icon" "$icons/ai.esoteria.atlas.png"
+    break
+  done
+  rm -rf "$unpacked"
+  mkdir -p "$shared/applications"
+  printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Atlas' 'Comment=Your sales agent' \
+    "Exec=\"$1\" %U" 'Icon=ai.esoteria.atlas' 'StartupWMClass=ai.esoteria.atlas' \
+    'Categories=Office;' 'Terminal=false' >"$shared/applications/ai.esoteria.atlas.desktop"
+}
+
 claude_code_found() {
   command -v claude >/dev/null 2>&1 && return 0
   for place in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" "$HOME/.npm-global/bin/claude" \
@@ -501,8 +564,10 @@ next_steps() {
     else
       say_next "Get the Atlas app for Mac from $MAC_APP_URL, move it to Applications and open it. It connects to this engine with no sign-in."
     fi
+  elif [ -n "$app_place" ]; then
+    say_next "Open Atlas from your apps menu (or run $app_place). It connects to this engine with no sign-in."
   else
-    say_next "Atlas's app runs on a Mac or Windows. To use this engine from another computer, run atlas setup with an --address it can reach (see the README)."
+    say_next "Get the Atlas app for Linux from $LINUX_APP_FEEDS/$chip/Atlas-latest.AppImage, make it executable (chmod +x) and open it. It connects to this engine with no sign-in. To use this engine from another computer instead, run atlas setup with an --address it can reach (see the README)."
   fi
   if [ -n "$app_elsewhere" ]; then
     say_next "Your profile was kept as it was, so the app doesn't connect to this engine yet. To connect it, run: ATLAS_HOME=$atlas_home $atlas setup --address http://127.0.0.1:$port (a token from before stops working)."
@@ -970,7 +1035,7 @@ install() {
   start_service
   wait_for_engine
   say_note "The engine answers on 127.0.0.1:$port."
-  [ "$os" = macos ] && get_mac_app
+  if [ "$os" = macos ]; then get_mac_app; else get_linux_app; fi
   next_steps
   release_lock
   if [ -n "$cloud_failed" ]; then
@@ -1019,6 +1084,8 @@ uninstall() {
   fi
   [ "$os" = macos ] && [ -d /Applications/Atlas.app ] &&
     say_note "The Atlas app is still in Applications; drag it to the Bin to remove it."
+  [ "$os" = linux ] && [ -f "$HOME/Applications/Atlas.AppImage" ] &&
+    say_note "The Atlas app is still in ~/Applications; delete Atlas.AppImage to remove it."
   rm -f "$log"
   [ -n "$machine" ] && printf 'done\tuninstalled\n'
   exit 0

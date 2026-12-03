@@ -1,6 +1,6 @@
 # Atlas
 
-Atlas is a proactive agent that runs on your Mac. Ask it for something in chat,
+Atlas is a proactive agent that runs on your Mac or Linux computer. Ask it for something in chat,
 and it also picks up work nobody asked for: it reads your mail, calendar and apps,
 drafts what needs your yes, and brings you what needs you. It is free and runs on
 your own Claude or ChatGPT plan, or an AI key you choose.
@@ -9,11 +9,24 @@ The desktop app talks to a Python engine on your computer. When Atlas browses, i
 uses a separate Chrome profile. **Take over** opens its window and **Hand back**
 returns control to Atlas.
 
-## Run from this checkout on a Mac
+## Install
+
+On a Mac, or on Linux on x64 or arm64:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash
+```
+
+It installs the engine as a service that starts when you log in, and the Atlas
+app: in Applications on a Mac, and on Linux as `~/Applications/Atlas.AppImage`
+with an entry in your apps menu. Open Atlas and it connects with no sign-in.
+Running it again updates Atlas; `--uninstall` removes it.
+
+## Run from this checkout
 
 Start in the root of your Git checkout. This installs the engine and its local
-browser service from your checked-out commit. The installer uses a launch agent
-to start the engine at login.
+browser service from your checked-out commit. The installer starts the engine at
+login with a launch agent on a Mac and a systemd user service on Linux.
 
 ```sh
 bash scripts/install.sh --from "$PWD" --ref "$(git rev-parse HEAD)" --no-app

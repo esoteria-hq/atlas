@@ -108,8 +108,14 @@ case "${url:-}" in
     [ -n "${authorized:-}" ] && { printf 200; exit 0; }
     printf 000; exit 7 ;;
 esac
+# The Linux app's feed and AppImage are LINUX_FEED and LINUX_APP when a test gives them; else
+# nothing is there (curl -f's 22).
 if [ "${out:-/dev/null}" != /dev/null ]; then
   echo "download $url" >> "$LOG"
+  case "$url" in
+    */latest-linux*.yml) [ -n "${LINUX_FEED:-}" ] && cp "$LINUX_FEED" "$out" && exit 0; exit 22 ;;
+    *.AppImage) [ -n "${LINUX_APP:-}" ] && cp "$LINUX_APP" "$out" && exit 0; exit 22 ;;
+  esac
   echo "not chrome" > "$out"
   exit 0
 fi
