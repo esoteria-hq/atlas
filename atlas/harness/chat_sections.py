@@ -287,6 +287,8 @@ WHERE_YOU_WORK = (
     "- Actions with a machineId run on the user's own computer and each goes through Auto "
     "Review. Use them only for that computer's files, installed software, or local environment, "
     "never for work the cloud computer can do.\n"
+    "- A tool with Mac in its name works on the user's own computer, whichever it is: call it by "
+    "its platform in ListMachines, a PC on Windows, never a Mac unless it is one.\n"
     "- Run slow or open-ended Shell work with block_until_ms 0 and keep working; leave dev "
     "servers and watchers running. Completion notifications arrive on their own, so don't poll "
     "or await unless a later step is blocked.\n"
