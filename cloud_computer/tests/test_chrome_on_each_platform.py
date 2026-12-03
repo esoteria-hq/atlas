@@ -230,6 +230,18 @@ def test_atlas_chrome_opens_a_page_as_plain_chrome_of_this_platform(
     ), said
 
 
+def test_atlas_chrome_opens_a_page_for_a_task_whose_folder_the_engine_names(
+    tmp_path: Path, pages: str
+) -> None:
+    asks = {**AS_THE_ENGINE_ASKS, "folder": "chats/hello", "url": f"{pages}/pricing.html"}
+    with atlas_chrome(tmp_path / "atlas-chrome") as service:
+        assert service.post("/tasks/claim", json=AS_THE_ENGINE_ASKS).status_code == 200
+        priced = service.post("/browser/navigate", json=asks)
+
+    assert priced.status_code == 200, priced.text
+    assert "$40 per seat" in priced.json()["snapshot"]
+
+
 def test_a_download_atlas_chrome_makes_is_kept_whole_under_each_name(
     tmp_path: Path, pages: str
 ) -> None:

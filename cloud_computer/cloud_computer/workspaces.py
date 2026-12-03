@@ -162,6 +162,15 @@ class Workspaces:
         if task_id is None or task_folder is None or self._asked_in.get(task_id) == task_folder:
             return
         self._asked_in[task_id] = task_folder
+        if os.name == "nt":
+            # Windows opens no folder to work below it; only Atlas's Chrome runs there, in the
+            # user's own folder (file_flags).
+            root = self.task_root(task_id)
+            root.mkdir(parents=True, exist_ok=True)
+            staged = root / f"{FOLDER}.{os.getpid()}"
+            staged.write_text(task_folder, encoding="utf-8")
+            os.replace(staged, root / FOLDER)
+            return
         with self._made_below_tasks(task_id) as root:
             # Its own name per process: the service and the terminal both keep it.
             partial = f"{FOLDER}.{os.getpid()}"
