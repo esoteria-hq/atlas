@@ -71,25 +71,39 @@ class GoogleError:
 
 @dataclass(frozen=True)
 class Quota:
-    """Gemini's 429 for a free tier's quota used up: its requests a day, or a minute. Google
-    names the quota in a QuotaFailure and the wait in a RetryInfo, a daily one's included."""
+    """Gemini's 429 for a free tier's quota used up: its requests a day, or a minute; or, for a
+    model the free tier doesn't include ("none"), every free-tier quota at once, each with no
+    `quotaValue` (probed 2026-12-03 on gemini-4-carbon: "limit: 0"). Google names the quota in a
+    QuotaFailure and the wait in a RetryInfo, a daily one's included."""
 
-    per: Literal["day", "minute"]
+    per: Literal["day", "minute", "none"]
     retry_delay: str = "31s"
 
     def answer(self) -> httpx2.Response:
-        quota = "PerDay" if self.per == "day" else "PerMinute"
-        violation = {
-            "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
-            "quotaId": f"GenerateRequests{quota}PerProjectPerModel-FreeTier",
-            "quotaValue": "20",
-        }
+        violations: list[dict[str, Any]]
+        if self.per == "none":
+            violations = [
+                {"quotaId": f"Generate{what}PerModelPer{span}-FreeTier"}
+                for what in ("ContentInputTokens", "Requests")
+                for span in ("Minute", "Day")
+            ]
+        else:
+            quota = "PerDay" if self.per == "day" else "PerMinute"
+            violations = [
+                {
+                    "quotaMetric": (
+                        "generativelanguage.googleapis.com/generate_content_free_tier_requests"
+                    ),
+                    "quotaId": f"GenerateRequests{quota}PerProjectPerModel-FreeTier",
+                    "quotaValue": "20",
+                }
+            ]
         return _google_error(
             429,
             "RESOURCE_EXHAUSTED",
             "You exceeded your current quota, please check your plan and billing details.",
             None,
-            {"@type": f"{_RPC}.QuotaFailure", "violations": [violation]},
+            {"@type": f"{_RPC}.QuotaFailure", "violations": violations},
             {"@type": f"{_RPC}.RetryInfo", "retryDelay": self.retry_delay},
         )
 

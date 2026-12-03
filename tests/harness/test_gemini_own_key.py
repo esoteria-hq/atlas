@@ -342,6 +342,48 @@ async def test_the_free_tiers_allowance_used_up_today_is_said_and_waited_until_i
     assert saved is not None and saved.refused_at is None
 
 
+async def test_a_model_the_free_tier_doesnt_include_is_said_so_not_used_up_for_today(
+    database: sqlite3.Connection, providers: FakeProviders
+) -> None:
+    model_keys.remember_plan(database, "own-key")
+    providers.fail(Quota("none", retry_delay="52409s"))
+
+    with pytest.raises(ModelNotSetUp) as raised:
+        await _parts(_atlas(database), _request())
+
+    error = raised.value
+    assert not error.retryable
+    assert str(error) == (
+        "Gemini's free tier doesn't include gemini-3.8-flash. Choose another Gemini model in"
+        " Settings › Model, or turn on billing for your key in Google AI Studio."
+    )
+    saved = model_keys.saved(database)
+    assert saved is not None and saved.refused_at is None
+
+
+async def test_a_model_google_says_is_too_busy_is_said_so_and_tried_again(
+    database: sqlite3.Connection, providers: FakeProviders
+) -> None:
+    providers.fail(
+        GoogleError(
+            503,
+            "UNAVAILABLE",
+            "This model is currently experiencing high demand. Spikes in demand are usually"
+            " temporary. Please try again later.",
+        )
+    )
+
+    with pytest.raises(ModelError) as raised:
+        await _parts(_atlas(database), _request())
+
+    error = raised.value
+    assert error.retryable and error.status == 503
+    assert str(error) == (
+        "Gemini's gemini-3.8-flash is too busy to answer right now. Try again in a moment, or"
+        " choose another Gemini model in Settings › Model."
+    )
+
+
 async def test_a_reply_cut_off_at_its_limit_or_withheld_is_no_answer(
     database: sqlite3.Connection, providers: FakeProviders
 ) -> None:
