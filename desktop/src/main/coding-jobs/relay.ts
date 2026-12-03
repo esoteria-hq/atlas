@@ -9,17 +9,19 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { CodingRelay } from "../../contract/generated";
 
 export interface RelayForwarder {
-  /** What OpenCode is given as its relay: the forwarder's address and its key. */
+  /** What OpenCode is given as its relay: the forwarder's address, its key, and the API the
+   * engine's relay takes the job's calls on. */
   relay: CodingRelay;
   /** Stops taking calls and ends those under way. */
   close(): Promise<void>;
 }
 
-/** Headers of a call the forwarder doesn't pass on: those of the connection itself, and the key,
- * which it replaces with the job's token. */
+/** Headers of a call the forwarder doesn't pass on: those of the connection itself, and the key
+ * (as the Responses API or the Messages API sends it), which it replaces with the job's token. */
 const NOT_PASSED = new Set([
   "host",
   "authorization",
+  "x-api-key",
   "connection",
   "keep-alive",
   "content-length",
@@ -54,7 +56,10 @@ export async function forwardRelay(current: () => CodingRelay | null): Promise<R
   const expected = Buffer.from(`Bearer ${key}`);
   const calls = new Set<AbortController>();
   const server = createServer((request, response) => {
-    const given = Buffer.from(request.headers.authorization ?? "");
+    const apiKey = request.headers["x-api-key"];
+    const given = Buffer.from(
+      request.headers.authorization ?? (typeof apiKey === "string" ? `Bearer ${apiKey}` : ""),
+    );
     if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
       response.writeHead(401).end();
       return;
@@ -79,7 +84,11 @@ export async function forwardRelay(current: () => CodingRelay | null): Promise<R
   const address = server.address();
   const port = typeof address === "object" && address ? address.port : 0;
   return {
-    relay: { base_url: `http://127.0.0.1:${port}`, token: key },
+    relay: {
+      base_url: `http://127.0.0.1:${port}`,
+      token: key,
+      wire: current()?.wire ?? "responses",
+    },
     close: () =>
       new Promise((resolve) => {
         for (const call of calls) call.abort();

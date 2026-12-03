@@ -189,7 +189,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
   const relayOf = (kept: Kept): CodingRelay | null => {
     const token = tokens.get(kept.job_id);
     const base = kept.relay_url && relayAddress(kept.relay_url, ports.engine?.() ?? null);
-    return base && token ? { base_url: base, token } : null;
+    return base && token ? { base_url: base, token, wire: kept.relay_wire ?? "responses" } : null;
   };
   const relayed = (jobId: string, relay: CodingRelay | null | undefined) => {
     if (relay) tokens.set(jobId, relay.token);
@@ -610,6 +610,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           draft: params.draft ?? false,
           brief: params.brief,
           relay_url: relayed(params.job_id, params.relay) ?? null,
+          ...(params.relay?.wire && { relay_wire: params.relay.wire }),
           session: null,
           model: params.model ?? null,
           start: null,
@@ -633,6 +634,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
       }) => {
         const kept = found(job_id);
         kept.relay_url = relayed(job_id, relay) ?? kept.relay_url;
+        if (relay?.wire) kept.relay_wire = relay.wire;
         named(job_id, given);
         const ask: Ask = { prompt, attachments: attachments ?? [], mode };
         const state = live.get(job_id);

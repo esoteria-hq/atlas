@@ -8,6 +8,7 @@ import type {
   CodingAttachment,
   CodingJobOnTheMac,
   CodingRelay,
+  CodingWire,
   MacCodingAgent,
   MacReplyMode,
 } from "../../contract/generated";
@@ -25,6 +26,9 @@ export interface Kept {
   brief: string;
   /** Atlas's coding agent's model relay; its token is never kept (`Live`'s tokens). */
   relay_url: string | null;
+  /** The API its relay takes its calls on; a job kept before this was recorded took the
+   * Responses API. */
+  relay_wire?: CodingWire;
   session: string | null;
   /** Whether its session was taken, so a later process takes it up again; a job kept before this
    * was recorded has taken it once it took a second turn. */
