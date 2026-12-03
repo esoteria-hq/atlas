@@ -273,6 +273,8 @@ def _climbs_in(text: str) -> list[Climb]:
     """Each path `text` builds from a module's place: the module ("" for its own file, else the
     name it is reached by), how many folders up it lands (one is the file's own folder), and the
     folders it spells below."""
+    if "__file__" not in text:
+        return []
     climbs: list[Climb] = []
     for climb in FROM_HERE.finditer(text):
         up = int(climb["n"]) + 1 if climb["n"] else climb["up"].count("parent")
