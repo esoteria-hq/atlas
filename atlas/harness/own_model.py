@@ -22,11 +22,11 @@ import openai
 from pydantic import SecretStr
 
 from atlas import config
-from atlas.harness.model_apis import MODEL_APIS, ModelApi
+from atlas.harness.model_apis import OWN_KEY_APIS, ModelApi
 from atlas.harness.model_call_limits import Heard
-from atlas.harness.model_errors import ModelNotSetUp, YourKeyNeeded
+from atlas.harness.model_errors import ModelError, ModelNotSetUp, ModelTooSlow, YourKeyNeeded
 from atlas.harness.pricing import Price
-from atlas.model_providers import Provider, provider
+from atlas.model_providers import Provider, ServerModel, provider
 from atlas.store import model_keys
 from atlas.store.model_keys import OpenedKey
 
@@ -63,13 +63,37 @@ def use_http(transport: httpx2.AsyncBaseTransport | None) -> None:
     _http[0] = transport
 
 
+def http() -> httpx2.AsyncBaseTransport | None:
+    """The HTTP `use_http` set; None: the network."""
+    return _http[0]
+
+
+# What goes as the key to a model server the user gave none for: the OpenAI client sends one, and
+# a server that asks for none ignores it.
+NO_KEY = "no-key"
+# Said in place of a picture to a model that can't take one, and when Atlas would look at one.
+CANT_SEE = (
+    "The model Atlas runs on can't take pictures, so Atlas can't see this. To let Atlas look at"
+    " pictures and web pages, choose a model that takes them in Settings › Model."
+)
+
+
+class CantSee(ModelError):
+    """The call would show a picture to a model on the user's own server that takes none."""
+
+    def __init__(self) -> None:
+        super().__init__(CANT_SEE, retryable=False)
+
+
 @dataclass(frozen=True)
 class OwnKeyRoute:
-    """What a Responses API transport of the user's own model takes in place of models.yaml's."""
+    """What a Responses API transport of the user's own model takes in place of models.yaml's;
+    on the user's own model server, what its check found (`server`)."""
 
     api: ModelApi
     price: Price
     budget: int
+    server: ServerModel | None = None
 
 
 type Checked = Literal["works", "refused", "unreached"]
@@ -81,6 +105,7 @@ async def check_key(chosen: Provider, key: SecretStr) -> Checked:
     (anything else)."""
     from atlas.harness.generate_content_transport import refuses_key
 
+    assert chosen.base_url is not None, "a model server is checked by `model_server.check`"
     headers = _key_headers(chosen, key.get_secret_value())
     try:
         async with httpx2.AsyncClient(transport=_http[0], timeout=15.0) as client:
@@ -195,6 +220,11 @@ class OwnModel:
             )
             held = ModelNotSetUp if stands_in else YourKeyNeeded
             raise held(said, cause=error.cause, status=error.status) from error
+        except ModelError as error:
+            server = saved.server if saved else None
+            if server is None or (said := _server_says(error, server)) is None:
+                raise
+            raise said from error
 
 
 def _transport(
@@ -206,19 +236,27 @@ def _transport(
 
     chosen = provider(opened.own.provider)
     assert chosen is not None
-    key, model = opened.key.get_secret_value(), opened.own.model
+    key, model, server = opened.key.get_secret_value(), opened.own.model, opened.own.server
+    base_url = server.address if server else chosen.base_url
+    assert base_url is not None, "a model server is saved with its address (`model_keys.saved`)"
+    budget = server.window if server and server.window else chosen.request_budget
     policy = config.execution_policy()
-    timeout = httpx2.Timeout(policy.model_idle_seconds, connect=policy.model_connect_seconds)
+    idle = policy.model_server_idle_seconds if server else policy.model_idle_seconds
+    timeout = httpx2.Timeout(idle, connect=policy.model_connect_seconds)
     http = httpx2.AsyncClient(transport=_http[0], timeout=timeout) if _http[0] else None
-    api = replace(MODEL_APIS[chosen.api], name=chosen.shown, base_url=chosen.base_url, key_name="")
+    api = replace(OWN_KEY_APIS[chosen.api], name=chosen.shown, base_url=base_url, key_name="")
     shape = OpenAITransport(
         openai.AsyncOpenAI(
-            api_key=key, base_url=chosen.base_url, max_retries=0, timeout=timeout, http_client=http
+            api_key=key or NO_KEY,
+            base_url=base_url,
+            max_retries=0,
+            timeout=timeout,
+            http_client=http,
         ),
         model=model,
         profile=profile,
         database=database,
-        own=OwnKeyRoute(api, NOTHING, chosen.request_budget),
+        own=OwnKeyRoute(api, NOTHING, budget, server),
     )
     if chosen.wire == "responses":
         return shape
@@ -226,7 +264,7 @@ def _transport(
         return GenerateContentTransport(
             httpx2.AsyncClient(transport=_http[0], timeout=timeout),
             key=key,
-            base_url=chosen.base_url,
+            base_url=base_url,
             shape=shape,
             model=model,
             price=NOTHING,
@@ -239,7 +277,7 @@ def _transport(
         {"api_key": key} if chosen.key_header == "x-api-key" else {"auth_token": key}
     )
     client = anthropic.AsyncAnthropic(
-        **keyed, base_url=chosen.base_url, max_retries=0, timeout=timeout, http_client=http
+        **keyed, base_url=base_url, max_retries=0, timeout=timeout, http_client=http
     )
     return MessagesTransport(
         client,
@@ -250,6 +288,48 @@ def _transport(
         database=database,
         name=chosen.shown,
     )
+
+
+def _server_says(error: ModelError, server: ServerModel) -> ModelError | None:
+    """What a call the user's own model server failed raises in its place, said of their server;
+    None to raise it as it is: an overflow (compression's), an output cut off, a busy server."""
+    if isinstance(error, ModelTooSlow):
+        status: int | None = 408
+    elif type(error) is ModelError:
+        status = 500 if error.status is not None and error.status >= 500 else error.status
+    else:
+        return None
+    if status not in _SERVER_SAYS:
+        return None
+    said, retryable = _SERVER_SAYS[status]
+    address = server.address.removesuffix("/v1")
+    return ModelError(said.format(address=address), status=status, retryable=retryable)
+
+
+# What the user reads when their own model server fails a call, by its status, and whether Atlas
+# tries again; `{address}` is the server's.
+_SERVER_SAYS: dict[int | None, tuple[str, bool]] = {
+    None: (
+        "Atlas couldn't reach your model server at {address}. Check it's still running; Atlas"
+        " tries again in a moment.",
+        True,
+    ),
+    408: (
+        "Your model server took too long to begin answering. On a computer without a graphics"
+        " card a model can read Atlas's instructions for many minutes; a smaller model, or one"
+        " on a computer with a graphics card, answers sooner.",
+        False,
+    ),
+    400: (
+        "Your model server refused Atlas's request. Its own window or log says why.",
+        False,
+    ),
+    500: (
+        "Your model server had a problem answering. Its own window or log says why; Atlas tries"
+        " again in a moment.",
+        True,
+    ),
+}
 
 
 def _key_headers(chosen: Provider, key: str) -> dict[str, str]:
