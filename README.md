@@ -36,6 +36,27 @@ profile, under `~/.atlas` by default. Trace export to Langfuse requires a
 configured endpoint and project credentials. Back up the profile securely,
 including its `keys.env` file, which holds the key to your Vault.
 
+## Read your traces
+
+Atlas keeps a trace of each run: what started it, every model call as sent, each tool call and
+its result, and how the run ended. The traces live in your profile, `~/.atlas` by default, and
+never leave your Mac unless you copy them to your own Langfuse. Deleting a chat deletes its
+traces.
+
+The installer puts the `atlas` command on your PATH. Open a new terminal after installing to use
+it. The list prints times in UTC; add an offset such as `-08:00` to give a time in your own zone.
+Each run's line shows its run id and its chat's session id.
+
+```sh
+atlas trace list                    # the newest 50 runs
+atlas trace list --since 2026-12-03T04:00-08:00 --until 2026-12-03T05:00-08:00
+atlas trace list --since 24h --grep "Acme renewal"
+atlas trace list --session <the first 8 characters of a session id>
+atlas trace list --failed           # runs that failed, crashed or got a thumbs-down
+atlas trace show <run id>           # one run, every model call as sent
+atlas trace timeline --since 24h    # runs and cards in time order
+```
+
 ## Develop and test
 
 Work in this repository for changes to the engine, desktop, and bundled skills.

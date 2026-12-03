@@ -94,6 +94,10 @@
   `~/Library/Logs/Atlas/`) or a systemd user unit
   (`~/.config/systemd/user/atlas.service`, whose `EnvironmentFile` is `keys.env`), with
   `ATLAS_HOME` set (docs/adr/2026-11-29-a-self-hosted-atlas-installs-with-one-command.md).
+  A terminal's `atlas` is a link at `~/.local/bin/atlas` to the checkout's, made unless an
+  `atlas` that isn't the link is there and removed by `--uninstall`. When the login shell's
+  startup files don't put `~/.local/bin` on `PATH`, one guarded line does, in zsh's
+  `~/.zprofile` or the first of bash's `~/.bash_profile`, `~/.bash_login` and `~/.profile`.
 
 - The outbound watchdog's `outbound_check:` (`integrations.outbound_watchdog.outbound_check()`,
   read as `atlas serve` and `atlas worker` start, and only under a unit with `WatchdogSec=`):

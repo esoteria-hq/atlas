@@ -144,6 +144,11 @@ class Computer:
         return self.install_dir / "code" / ".venv" / "bin" / "atlas"
 
     @property
+    def command(self) -> Path:
+        """Where a terminal finds the `atlas` command."""
+        return self.home / ".local" / "bin" / "atlas"
+
+    @property
     def keys(self) -> Path:
         return self.atlas_home / "keys.env"
 
@@ -227,6 +232,7 @@ def computer(tmp_path: Path, os_name: str = "Linux") -> Computer:
         "FAKE_OS": os_name,
         "ATLAS_INSTALL_UV": str(fakes / "uv"),
         "LANG": "C.UTF-8",
+        "SHELL": "/bin/zsh" if os_name == "Darwin" else "/bin/bash",
     }
     if os_name == "Darwin":
         mac_chrome = home / "Applications" / "Google Chrome.app" / "Contents" / "MacOS"
