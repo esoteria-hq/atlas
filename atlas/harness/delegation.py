@@ -352,7 +352,7 @@ class Delegations:
         if not switched_on_somewhere(context, USERS_APPS):
             return (
                 "Apps isn't switched on for any of the user's computers Atlas can reach now. "
-                f"They can switch it on in Atlas on their Mac ({mac_app_tile('Apps')}), "
+                f"They can switch it on in Atlas on their Mac or PC ({mac_app_tile('Apps')}), "
                 "with Atlas running there."
             )
         return None

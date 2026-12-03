@@ -228,10 +228,12 @@ AUTO_REVIEW = replace(
     always_kept=_rule_kept,
     risk=_auto_review_risk,
 )
-# Asking to use an app on the user's Mac changes nothing by itself, so it has no risk; its Allow
-# lasts the request.
+# Asking to use an app on the user's computer changes nothing by itself, so it has no risk;
+# its Allow lasts the request.
 MAC_APP = KindPolicy(
-    title=lambda card, _view, _does: mac_app_permission.title(str(card.payload["app"])),
+    title=lambda card, _view, _does: mac_app_permission.title(
+        str(card.payload["app"]), card.payload.get("platform", "macos")
+    ),
     yes=YesWords(beside_always=ALLOW),
     no=DONT_ALLOW,
     offers_always=lambda _card: True,

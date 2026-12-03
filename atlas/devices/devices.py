@@ -367,7 +367,7 @@ class Devices:
                 # A tool names a computer by the id ListMachines gives, whatever is on there.
                 raise NotAnswered(
                     f"{app} isn't switched on for {named[0].name}. They can switch it on in Atlas"
-                    f" on that Mac: {mac_app_tile(app)}.",
+                    f" on that computer: {mac_app_tile(app)}.",
                     asked=False,
                 )
             return named

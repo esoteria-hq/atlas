@@ -76,7 +76,7 @@ def test_a_note_creation_that_loses_its_answer_after_permission_is_not_retried(
 
     result = tool_output(fake_openai)
     assert result["uncertain"] is True
-    assert "look on the Mac before trying again" in result["error"]
+    assert "look on the computer before trying again" in result["error"]
 
 
 def test_a_correction_while_permission_waits_prevents_the_old_mac_request(

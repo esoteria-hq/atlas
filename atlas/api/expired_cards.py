@@ -20,7 +20,7 @@ EXPIRED = "Error: {tool} did not run: its approval card expired before anyone an
 UNANSWERED_ON_THE_MAC = (
     "The request to run this on the user's computer went unanswered, so nothing ran."
 )
-UNANSWERED_APP = "The request to use {app} on the user's Mac went unanswered, so nothing ran."
+UNANSWERED_APP = "The request to use {app} on the user's computer went unanswered, so nothing ran."
 NOT_OFFERED = "Only a chat card that expired with a rule to save can save it for next time."
 
 type NextTime = Literal["offered", "saved"]
