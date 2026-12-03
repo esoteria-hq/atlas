@@ -2,7 +2,7 @@
 // differently, as Linux does; a Mac's keys are the user's choice (`src/shared/keys.ts`); Linux asks
 // for nothing; the website (a browser, `web/bridge.ts`) has no keys and asks only for the
 // microphone.
-import { keyNameFor } from "../../shared/keys";
+import { keyNameFor, pcKeyNames } from "../../shared/keys";
 
 export const onWindows = (): boolean => window.atlas.platform === "win32";
 
@@ -11,6 +11,9 @@ export const onMac = (): boolean => window.atlas.platform === "darwin";
 
 /** Linux, which has no helper, so no permission to ask for. */
 export const onLinux = (): boolean => window.atlas.platform === "linux";
+
+/** Windows and Linux, whose keyboards print Ctrl where a Mac's print ⌘ (`pcKeyNames`). */
+export const onPcKeyboard = (): boolean => pcKeyNames(window.atlas.platform);
 
 /** Atlas in a browser: the website. */
 export const onTheWeb = (): boolean => window.atlas.platform === "web";
