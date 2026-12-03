@@ -293,15 +293,18 @@ jobs:
           kept: ${{ !needs.changes.outputs.machine }}
       - run: node desktop/node_modules/electron/install.js
       - run: uv sync --locked
-      - run: xvfb-run -a --server-args="-screen 0 1920x1200x24" infra/verify-linux/smoke.sh
+      - id: smoke
+        run: xvfb-run -a --server-args="-screen 0 1920x1200x24" infra/verify-linux/smoke.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: real-app-evidence
+          include-hidden-files: true
           path: |
-            .verify/*/evidence
-            .verify/*/logs
-          if-no-files-found: ignore
+            .verify/*/evidence/smoke/*.png
+            .verify/*/evidence/smoke/*.aria.txt
+            .verify/*/logs/*.log
+          if-no-files-found: ${{ steps.smoke.outcome == 'success' && 'error' || 'ignore' }}
 
   # The formal models (formal/), checked when a model or its tool changes: TLC runs each TLA+
   # model and Lean checks each proof, each passes, and each break fails the property or theorem

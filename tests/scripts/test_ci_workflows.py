@@ -268,6 +268,22 @@ def test_the_ci_check_job_waits_on_every_other_job() -> None:
     assert set(jobs["check"]["needs"]) == set(jobs) - {"check"}
 
 
+def test_real_app_uploads_only_the_smoke_evidence_and_logs() -> None:
+    steps = ci_jobs()["real-app"]["steps"]
+    upload = next(step for step in steps if step.get("with", {}).get("name") == "real-app-evidence")
+    options = upload["with"]
+
+    assert any(step.get("id") == "smoke" and "smoke.sh" in step["run"] for step in steps)
+    assert options["include-hidden-files"] is True
+    assert set(options["path"].splitlines()) == {
+        ".verify/*/evidence/smoke/*.png",
+        ".verify/*/evidence/smoke/*.aria.txt",
+        ".verify/*/logs/*.log",
+    }
+    expected_when_missing = "${{ steps.smoke.outcome == 'success' && 'error' || 'ignore' }}"
+    assert options["if-no-files-found"] == expected_when_missing
+
+
 def gate_passes(results: dict[str, Any]) -> bool:
     """Whether ci's `check` step passes on these `needs` results."""
     steps = ci_jobs()["check"]["steps"]
