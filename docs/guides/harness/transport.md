@@ -1,6 +1,6 @@
 # The transport and model calls
 
-One history format and two transports (the Responses API's, and the Messages API's for a user's own Anthropic or OpenRouter key), the model APIs, reasoning, cache scopes, notes, structured output, model errors and their deadlines, a model nobody can call, and usage and pricing. Moved from `atlas/harness/AGENTS.md`.
+One history format and three transports (the Responses API's, the Messages API's for a user's own Anthropic or OpenRouter key, and generateContent's for their Gemini key), the model APIs, reasoning, cache scopes, notes, structured output, model errors and their deadlines, a model nobody can call, and usage and pricing. Moved from `atlas/harness/AGENTS.md`.
 
 - **One history format, two transports.** History is stored as `atlas.store.sessions.Message`;
   `openai_transport.py` converts it to Responses API input at the edge (reasoning items before
@@ -54,6 +54,19 @@ One history format and two transports (the Responses API's, and the Messages API
   refused or unopenable key is `YourKeyNeeded` (a `ModelNotSetUp`, reason `your_key`) and never
   falls back to Atlas's key, while on Atlas's Plan Atlas's key stands in. A call going out on the
   user's key never reads the Model allowance's line: it costs Esoteria nothing.
+  On their Gemini key it is `generate_content_transport.py`, which says the same Responses body
+  again as a `streamGenerateContent` request, its key in `x-goog-api-key`: instructions as the
+  system instruction, developer notes as the user's turn, function results first in theirs,
+  tools as `functionDeclarations` with `parametersJsonSchema`, structured output as
+  `responseJsonSchema`, the effort as `thinkingLevel` (low, medium or high) and thought
+  summaries asked with `includeThoughts`. Gemini signs the first function call of a reply, or
+  with none its words, with a thought signature it must get back on it: each is stored as a
+  `thought_signature` reasoning item naming its call and resent on it, to the same model only;
+  the first call of a turn another model made goes with Google's `skip_thought_signature_validator`.
+  Google refuses a key with a 400 `API_KEY_INVALID`, read as refused like a 401. Its free tier's
+  429 names the quota: a minute's is retryable after the `RetryInfo` delay, and a day's is
+  `UsedUpUntil` midnight Pacific time, which work nobody waits on waits out as `plan-limit` and
+  the user's own turn ends on, saying so.
 
 - **A profile on the user's Claude subscription** (chosen in Settings › Model, kept in the
   profile by `store.model_keys.choose_subscription`, or `model: claude-subscription` in its

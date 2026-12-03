@@ -61,11 +61,11 @@ What lets an Account's Atlas work: paid by card every month until cancelled, or 
 _Avoid_: subscription, license, membership, campaign plan (a different thing)
 
 **Own-key plan**:
-The cheaper paid Plan, whose Atlas runs on the user's own model key (OpenAI, Anthropic, OpenRouter, DeepSeek or Kimi), added in Atlas under Settings › Model.
+The cheaper paid Plan, whose Atlas runs on the user's own model key (OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini), added in Atlas under Settings › Model.
 _Avoid_: BYOK plan, developer plan
 
 **Own model key**:
-The user's own key to a model provider (OpenAI, Anthropic, OpenRouter, DeepSeek or Kimi) and the model they chose, saved in Settings › Model after one check with the provider. While it works, every model call of their Atlas goes out on it in place of Esoteria's key; on the Own-key plan Atlas waits without one. Kept sealed beside the Vault; the model never sees it. Not a Secret, which the cloud computer's commands use.
+The user's own key to a model provider (OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini) and the model they chose, saved in Settings › Model after one check with the provider. While it works, every model call of their Atlas goes out on it in place of Esoteria's key; on the Own-key plan Atlas waits without one. Kept sealed beside the Vault; the model never sees it. Not a Secret, which the cloud computer's commands use.
 _Avoid_: BYOK, API key (alone), user key
 
 **Claude subscription**:
