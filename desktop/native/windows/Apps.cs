@@ -28,8 +28,7 @@ internal static class Apps
     };
 
     /// The running app with this executable or name (either ignoring case), or with `launch` the
-    /// installed one opened with SW_SHOWNOACTIVATE. Windows lets a new app take the foreground only
-    /// when the user's front app started it, which the helper never is; an app may still try.
+    /// installed one opened with SW_SHOWNOACTIVATE while the foreground is locked (`Open`).
     public static JsonObject Resolve(string? name, string? bundleId, bool launch)
     {
         var deadline = DateTime.UtcNow + LaunchTimeout;
@@ -108,6 +107,16 @@ internal static class Apps
     /// Opens it without activating it, then waits for its taskbar window: the process it started,
     /// or a running app that matches the request or the Store app's id.
     private static Process? Open(Installed installed, string? name, string? bundleId, DateTime deadline)
+    {
+        // A process started by the front app may take the foreground, and so may whatever it starts:
+        // the helper is Atlas's, so an app it opened came to the front whatever nShow said. The lock
+        // holds while it opens; it only takes when the helper could have handed the front on.
+        AppWin32.LockSetForegroundWindow(AppWin32.LSFW_LOCK);
+        try { return Started(installed, name, bundleId, deadline); }
+        finally { AppWin32.LockSetForegroundWindow(AppWin32.LSFW_UNLOCK); }
+    }
+
+    private static Process? Started(Installed installed, string? name, string? bundleId, DateTime deadline)
     {
         var started = OnSta(() =>
         {
