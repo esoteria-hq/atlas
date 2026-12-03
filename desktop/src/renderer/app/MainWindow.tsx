@@ -33,7 +33,6 @@ import { createUpdateStore, UpdateContext } from "../store/update";
 import { ringsFollowTab } from "../lib/keyboard-focus";
 import { thisDeviceQuery } from "../lib/this-device";
 import { useTellOpenChat } from "../lib/use-tell-open-chat";
-import { useSayLogsSent } from "../components/logs-sent";
 import { landingPlace } from "./onboarding/landing";
 import { EngineUpdateHold } from "./first-launch";
 import "./main-window.css";
@@ -208,7 +207,6 @@ export function MainWindow({
   const launched = useLaunchTakeovers(navigator);
   useMainNavigation(navigator, reach, launched);
   useTellOpenChat(navigator.$nav);
-  useSayLogsSent();
   useEffect(() => (launched ? prefetchPages([loadScreenView], RAIL_VIEWS) : undefined), [launched]);
   useEffect(
     () => (launched ? readPagesAhead(engine, queries, pageReads(pageSources, engine)) : undefined),

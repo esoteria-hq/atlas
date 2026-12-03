@@ -22,7 +22,6 @@ from atlas.api.compatibility import RequireDesktopVersion, compatibility
 from atlas.api.contracts.health import Health
 from atlas.api.debug_reports import add_debug_report_routes
 from atlas.api.desktop_crashes import add_desktop_crash_routes
-from atlas.api.desktop_logs import add_desktop_log_routes
 from atlas.api.device_ws import Heard, add_device_routes
 from atlas.api.mac_route_ws import MacRouteRelay, MacRouteTiming, add_mac_route
 from atlas.api.recordings import RecordingProcessor, add_recording_routes
@@ -68,7 +67,6 @@ def http_routes(
 ) -> None:
     app.get("/client/compatibility")(compatibility)
     add_desktop_crash_routes(app)
-    add_desktop_log_routes(app)
     add_debug_report_routes(app, using.database, using.clock)
     app.get("/health")(_health(loops))
     add_voice_routes(app, speech_to_text or deepgram_stt.from_config())

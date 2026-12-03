@@ -271,8 +271,8 @@ def desktop_crashes_dir() -> Path:
 
 
 def desktop_logs_dir() -> Path:
-    """The desktop logs an Atlas before 0.1.11 kept when the user sent them; only Forget
-    everything reads it now, to delete what an older Atlas left there."""
+    """The desktop logs an older Atlas kept when the user sent them (Send logs to Esoteria); only
+    Forget everything reads it now, to delete what is left there."""
     return atlas_home() / "desktop-logs"
 
 

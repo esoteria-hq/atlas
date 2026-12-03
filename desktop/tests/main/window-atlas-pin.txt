@@ -113,7 +113,6 @@ links.open(0 arguments): send atlas:open-link [null] -> undefined
 links.open(3 arguments): send atlas:open-link ["a"] -> undefined
 links.openDriveFile(0 arguments): send atlas:open-drive-file [null] -> undefined
 links.openDriveFile(3 arguments): send atlas:open-drive-file ["a"] -> undefined
-logs.onSent(listener): on logs:sent; main telling it: nothing, heard [["told on logs:sent"]]; unsubscribing: off logs:sent
 mac.file(0 arguments): invoke atlas:mac-file [null] -> "answer on atlas:mac-file"
 mac.file(3 arguments): invoke atlas:mac-file ["a"] -> "answer on atlas:mac-file"
 mac.glances(0 arguments): invoke atlas:mac-glances [] -> "answer on atlas:mac-glances"
@@ -386,7 +385,6 @@ links.open(0 arguments): send atlas:open-link [null] -> undefined
 links.open(3 arguments): send atlas:open-link ["a"] -> undefined
 links.openDriveFile(0 arguments): send atlas:open-drive-file [null] -> undefined
 links.openDriveFile(3 arguments): send atlas:open-drive-file ["a"] -> undefined
-logs.onSent(listener): on logs:sent; main telling it: nothing, heard [["told on logs:sent"]]; unsubscribing: off logs:sent
 mac.file(0 arguments): invoke atlas:mac-file [null] -> "answer on atlas:mac-file"
 mac.file(3 arguments): invoke atlas:mac-file ["a"] -> "answer on atlas:mac-file"
 mac.glances(0 arguments): invoke atlas:mac-glances [] -> "answer on atlas:mac-glances"

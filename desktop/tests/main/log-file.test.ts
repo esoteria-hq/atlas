@@ -41,8 +41,8 @@ describe("the desktop's log file", () => {
   });
 });
 
-// The log belongs to whoever is signed in: signing out empties it, so the next user's Send logs to
-// Esoteria never carries the last one's lines to their server.
+// The log belongs to whoever is signed in: signing out empties it, so the next user's debug report
+// never carries the last one's lines.
 describe("the log emptied at sign-out", () => {
   it("keeps none of what was written before, and goes on writing after", () => {
     const dir = folder();
