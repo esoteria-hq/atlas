@@ -407,7 +407,12 @@ def _write_whole(folder: Path, file: Path, text: str) -> None:
     """`text` at `file` whole or not at all, so a reader that takes no lock never finds the page
     cut off; written beside `folder` first, so a stop leaves nothing in it."""
     with tempfile.NamedTemporaryFile(
-        "w", encoding="utf-8", dir=folder.parent, prefix=".rolodex-forget-", delete=False
+        "w",
+        encoding="utf-8",
+        newline="\n",
+        dir=folder.parent,
+        prefix=".rolodex-forget-",
+        delete=False,
     ) as whole:
         whole.write(text)
     Path(whole.name).replace(file)
