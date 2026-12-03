@@ -56,7 +56,9 @@ The Settings page and its sections, the Vault's contact details and the Account'
   then Payment method, Invoices and Cancel. Invite (`InviteTab.tsx` through `api/invite.ts`, `window.atlas.account.invite`, the gateway's `GET /account/invite`, which no profile can answer), three groups: Your invite link, its places left beside the heading (`10 places left`), and in its box the user's own invite link as a QR code drawn in the window from the link (uqr, dark on white in any look), `Scan to get Atlas free for a week`, the link itself and Copy link (`Invite link copied.`); with every place taken, the note `Every place on your invite is taken: everyone it had room for has joined.` in place of the box, and no On your phone, as the phone page drops its code too. On your phone, one row with Put it on my phone, which shows a second, smaller code of the invite's phone page (`QR code to open your invite on your phone`) with `Scan this with your phone's camera, then Add to Home Screen.`, a line that it isn't for guests, and Email it to me (`window.atlas.account.emailInvite`, the gateway's `POST /account/invite/email`, which only records the ask for the builder's next sweep: `Atlas emails it to you within a minute. Open it on your phone.` or the gateway's reason). Who joined, each guest a row by name or email, when they joined, and `Week not started` or `Free week started <day>`, read again every minute while it shows. Where no gateway answers (development) or the server has no invites (a 404): `Invites aren't open on this server.` under Your invite link; a read that fails any other way (out of reach, a server error) is `Atlas couldn't read your invite link.` with Try again, and a minute's read that fails keeps what it showed.
   Model (`ModelTab.tsx`, `api/model-key.ts`), four groups: Runs on,
   one row (Atlas's AI, "Included in your plan.", or where no gateway names a Plan "On the AI key
-  this Atlas was set up with."; Your own key with its provider, model and day saved; No key yet on the
+  this Atlas was set up with."; Your own key with its provider, model and day saved; Your own model
+  with its model, its server's address and day saved, then each of the engine's notes on what Atlas
+  can't do on it, with Remove; No key yet on the
   Own-key plan, and where no gateway names a Plan and the key file has none, saying to add a key or
   choose a subscription; Your key was refused, in the engine's words; Your Claude
   subscription or Your ChatGPT subscription, saying the chats and Atlas's work run on the plan and
@@ -77,7 +79,12 @@ The Settings page and its sections, the Vault's contact details and the Account'
   key once one is saved), a row each for Provider,
   Model (the provider's suggestions, any other typed) and the key in a masked box emptied as it
   goes, Save under the box checking it with the provider ("Checking with Anthropic…") through
-  `model_key.save`, a refusal shown beside it in the engine's words; a note under it says the key
+  `model_key.save`, a refusal shown beside it in the engine's words, each command in backticks set
+  as code. My own model, last of the providers, is the user's own model server: an Address row,
+  the Model and a Key only if the server asks for one, Save once there is an address and a model
+  ("Checking your model server…", with a line that a model without a graphics card can take
+  minutes; the window waits for the answer however long, `ANSWERED_WHEN_DONE`), and only its save
+  sends an address; a note under it says the key
   is checked, billed by the provider, kept sealed and never shown again. Vault: three groups, Logins, Addresses, phones and
   people, and Secrets, each with its Add by its heading and its saved items in its box ("None
   yet" while there are none). Privacy: Your data (What Atlas knows and What
