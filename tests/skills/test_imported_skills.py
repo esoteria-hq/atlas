@@ -255,7 +255,7 @@ def test_every_skill_of_a_built_connectors_plugin_is_imported_as_captured() -> N
 
     assert sorted(set(expected) - set(imported)) == []
     assert sorted(set(imported) - set(expected)) == []
-    # Each records exactly the captured files and hashes, and comes with the plugin's connector.
+    # Each records exactly the source files and hashes, and comes with the plugin's connector.
     assert {key: imported[key][1] for key in imported} == {key: expected[key] for key in imported}
     assert {key: table.get(imported[key][0]) for key in imported} == {
         key: capture["plugins"][key[0]]["connector"] for key in imported
@@ -385,13 +385,11 @@ def test_a_kit_name_joined_to_the_next_word_is_caught_and_a_missing_kit_stays_on
     (folder / "SOURCE.json").write_text(
         json.dumps(
             {
-                "licence": "Proprietary capture, no licence grant.",
                 "sources": [
                     {
                         "origin": "built-in",
                         "pr": 1,
                         "path": "kit/SKILL.md",
-                        "captured": "2026-10-27",
                         "files": ["SKILL.md"],
                     }
                 ],
@@ -433,13 +431,11 @@ def test_a_file_link_resolves_beside_its_file_past_an_anchor_or_in_a_skill_it_na
     (folder / "SOURCE.json").write_text(
         json.dumps(
             {
-                "licence": "Proprietary capture, no licence grant.",
                 "sources": [
                     {
                         "origin": "built-in",
                         "pr": 1,
                         "path": "guide/",
-                        "captured": "2026-10-27",
                         "files": ["SKILL.md", "references/notes.md"],
                     }
                 ],
@@ -456,7 +452,7 @@ def _plugin_package(
     root: Path, name: str, skill: str, body: str, files: dict[str, str], sha256: dict[str, str]
 ) -> Path:
     """A plugin package in `root`: SKILL.md with `body`, the other `files` as given, and a
-    SOURCE.json recording `sha256` as the capture's hashes."""
+    SOURCE.json recording `sha256` as its source's hashes."""
     folder = root / name
     folder.mkdir()
     (folder / "SKILL.md").write_text(f"---\nname: {name}\ndescription: A process\n---\n{body}")
@@ -466,7 +462,6 @@ def _plugin_package(
     (folder / "SOURCE.json").write_text(
         json.dumps(
             {
-                "licence": "Proprietary capture, no licence grant.",
                 "sources": [
                     {
                         "origin": "plugin",
@@ -474,7 +469,6 @@ def _plugin_package(
                         "skill": skill,
                         "pr": 166,
                         "path": f"404-notion-workspace/skills/{skill}/",
-                        "captured": "2026-10-27",
                         "files": sorted({"SKILL.md", *sha256}),
                         "sha256": sha256,
                     }
@@ -510,8 +504,8 @@ def test_a_plugin_package_breaking_the_plugin_rules_is_caught(tmp_path: Path) ->
             "sloppy isn't a connector skill: skill_guides.connector_skills names no connector "
             "for it",
             "SOURCE.json gives no sha256 for SKILL.md",
-            "scripts/sync.mjs isn't byte-identical to the capture",
-            "scripts/extra.sh isn't in the capture SOURCE.json lists",
+            "scripts/sync.mjs isn't byte-identical to its source",
+            "scripts/extra.sh isn't in the source SOURCE.json lists",
             "scripts/sync.mjs: RunSkillHelper doesn't run .mjs helpers and no can't-do line says"
             " so",
             "SKILL.md: names 'AskUserQuestion'; Atlas's name is SendToUser (type widget)",
@@ -603,7 +597,7 @@ def _template_manifest() -> list[dict[str, Any]]:
 
 
 def _template_entries() -> list[tuple[str, dict[str, Any]]]:
-    """Each bundled package's marketplace sources: the skill it is, or a skill merged into it."""
+    """Each bundled package's template sources: the skill it is, or a skill merged into it."""
     return [
         (s.name, entry)
         for s in _imported()
@@ -613,7 +607,7 @@ def _template_entries() -> list[tuple[str, dict[str, Any]]]:
 
 
 def _template_sources() -> dict[str, dict[str, Any]]:
-    """Each bundled Template skill with its marketplace source; a skill merged into another
+    """Each bundled Template skill with its template source; a skill merged into another
     package (`merged`) doesn't make that package a Template skill."""
     return {name: entry for name, entry in _template_entries() if not entry.get("merged")}
 

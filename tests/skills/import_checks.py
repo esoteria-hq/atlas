@@ -34,7 +34,7 @@ _FILE_LINK = re.compile(
 _SOURCE_KEYS = {
     "template": ("template", "skill", "appearances"),
 }
-# The categories a Template skill's source names, as the marketplace files its templates;
+# The categories a Template skill's source names, as its templates are filed;
 # Engineering since the Engineering and Product bots' skills came in for coding jobs
 # (docs/specs/2026-11-07-engineering-skills.md).
 TEMPLATE_CATEGORIES = (
@@ -47,8 +47,8 @@ TEMPLATE_CATEGORIES = (
     "Personal",
     "Engineering",
 )
-# The origins whose captured scripts are kept byte for byte and whose capture may name a licence:
-# a plugin's and a marketplace template's.
+# The origins whose scripts are kept byte for byte and whose source may name a licence:
+# a plugin's and a template's.
 _MARKET_ORIGINS = {"plugin", "template"}
 
 # Atlas's skills that Template skills replaced (template ticket 2), each with its successor.
@@ -107,13 +107,13 @@ def _plugin_sources(folder: Path) -> list[dict[str, Any]]:
 
 def _script_sources(folder: Path) -> list[dict[str, Any]]:
     """The sources whose files other than Markdown are kept byte for byte: a plugin's, and a
-    marketplace template skill's, whose helper scripts moved out of its Markdown unchanged."""
+    template skill's, whose helper scripts moved out of its Markdown unchanged."""
     record = json.loads((folder / "SOURCE.json").read_text())
     return [e for e in record.get("sources", []) if e.get("origin") in _MARKET_ORIGINS]
 
 
 def verbatim(folder: Path) -> set[str]:
-    """The files a plugin skill or a Template skill copies byte for byte: every captured file
+    """The files a plugin skill or a Template skill copies byte for byte: every source file
     but Markdown (`.md`, and `.mdc` rule files, which are Markdown too), so scripts,
     assets and data stay as the plugin shipped them or as the template's code block held them."""
     return {
@@ -250,10 +250,10 @@ def _label(entry: dict[str, Any]) -> str:
 
 
 def plugin_problems(folder: Path, files: list[str]) -> list[str]:
-    """How a plugin skill breaks its own rules: its plugin or captured skill unnamed, no
+    """How a plugin skill breaks its own rules: its plugin or its skill there unnamed, no
     connector listing it (`skill_guides.connector_skills`), a name other than `<app>-<skill>`,
-    a captured file without its sha256 or no longer byte-identical, a file the capture lacks, or
-    a licence recovered from the capture that THIRD_PARTY_NOTICES.md doesn't name."""
+    a source file without its sha256 or no longer byte-identical, a file the source lacks, or
+    an open licence whose repository THIRD_PARTY_NOTICES.md doesn't name."""
     sources = _plugin_sources(folder)
     if not sources:
         return []
@@ -282,7 +282,7 @@ def plugin_problems(folder: Path, files: list[str]) -> list[str]:
             if member not in hashes:
                 found.append(f"SOURCE.json gives no sha256 for {member}")
             elif member in copied and copied[member] != hashes[member]:
-                found.append(f"{member} isn't byte-identical to the capture")
+                found.append(f"{member} isn't byte-identical to its source")
         if connector and (skill := entry.get("skill")):
             app = connector.replace("_", "-")
             expected = skill if skill == app or skill.startswith(app + "-") else f"{app}-{skill}"
@@ -294,7 +294,7 @@ def plugin_problems(folder: Path, files: list[str]) -> list[str]:
         if entry.get("licence") and _repository(entry) not in notices:
             found.append(f"THIRD_PARTY_NOTICES.md doesn't name {_repository(entry)}")
     found += [
-        f"{member} isn't in the capture SOURCE.json lists"
+        f"{member} isn't in the source SOURCE.json lists"
         for member in catalog.members(folder)
         if member not in files and member not in _PROVENANCE
     ]
