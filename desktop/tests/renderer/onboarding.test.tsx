@@ -302,6 +302,15 @@ describe("onboarding", () => {
     expect(screen.getByRole("button", { name: "Open Atlas" })).toBeDisabled();
     expect(screen.queryByRole("switch", { name: "Glances" })).toBeNull();
   });
+
+  it("on Linux, which has no permission to ask for, opens on Home, finished for good", async () => {
+    const { computer } = await firstLaunch({ platform: "linux" });
+
+    expect(await screen.findByRole("navigation", { name: "Atlas" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Let Atlas in/ })).toBeNull();
+    expect(computer.asked).toEqual([]);
+    expect(computer.onboarded).toBe(true);
+  });
 });
 
 // The permissions are this computer's alone, so the minute a just-paid Atlas takes to build is
