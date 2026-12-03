@@ -254,7 +254,7 @@ async def _where_it_works(
         raise NotOnTheMac(
             f"{repo} isn't on {computer.name}: no Project folder there has it as its origin"
             " (projects lists them), and it isn't a Repository the user picked for Atlas, so"
-            " nothing started. Tell the user plainly; Atlas doesn't clone it onto their Mac yet."
+            " nothing started."
         )
     raise NotOnTheMac(
         f"Several Project folders on {computer.name} have {repo} as their origin:"

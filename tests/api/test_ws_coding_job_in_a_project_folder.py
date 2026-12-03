@@ -116,7 +116,11 @@ def test_a_repository_no_project_folder_belongs_to_is_refused_as_not_on_the_mac(
         assert mac.asks_nothing_for(0.3), mac.strays
 
     refused = output(fake_openai, "launch")["error"]
-    assert f"{NOT_PICKED} isn't on Rowan's MacBook Pro" in refused
+    assert refused.endswith(
+        f"{NOT_PICKED} isn't on Rowan's MacBook Pro: no Project folder there has it as its origin"
+        " (projects lists them), and it isn't a Repository the user picked for Atlas, so nothing"
+        " started."
+    ), refused
 
 
 def test_a_repository_several_project_folders_belong_to_asks_which(
