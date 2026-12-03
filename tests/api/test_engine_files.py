@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from atlas import paths
-from atlas.api import engine_files
+from atlas.api import engine_file_reach, engine_files
 from atlas.api.engine_files import EngineFiles
 from atlas.devices.devices import Refused
 
@@ -220,7 +220,7 @@ async def read_whole(files: EngineFiles, path: str) -> tuple[bytes, Json]:
 
 
 async def test_files_read_sends_a_file_a_chunk_at_a_time(files: EngineFiles, home: Path) -> None:
-    content = os.urandom(engine_files.CHUNK_BYTES + 10)
+    content = os.urandom(engine_file_reach.CHUNK_BYTES + 10)
     put(home, "Documents/deck.pdf", content, changed=T)
 
     data, last = await read_whole(files, f"{home}/Documents/deck.pdf")
