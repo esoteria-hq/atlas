@@ -97,13 +97,16 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
     return lines, problems
 
 
-def missing_cloud_checks(jobs: Sequence[Job], sha: str) -> list[str]:
-    """Cloud checks without a successful test step on the current merge candidate."""
+def missing_merge_checks(jobs: Sequence[Job], sha: str) -> list[str]:
+    """Conformance checks without a successful test step on the current merge candidate."""
     expected = {
         f"cloud-computer / service ({part})": f"Run scripts/check cloud-computer --shard={part}"
         for part in ("1/3", "2/3", "3/3")
     }
     expected["cloud-computer / conformance"] = "Run infra/cloud-computer/conformance/in-docker.sh"
+    expected["mac-commands / box"] = (
+        "Run bun run test tests/main/mac-commands-box.test.ts tests/main/coding-jobs-box.test.ts"
+    )
     passed = {
         job["name"]
         for job in jobs
@@ -165,11 +168,11 @@ def main(argv: Sequence[str]) -> int:
         missing = []
         if os.environ.get("GITHUB_EVENT_NAME") == "merge_group":
             sha = os.environ["GITHUB_SHA"]
-            missing = missing_cloud_checks(jobs, sha)
+            missing = missing_merge_checks(jobs, sha)
             for name in missing:
                 print(f"ci: {name} has no passing test result for {sha}")
             if not missing:
-                print(f"ci: verified the cloud-computer service shards and conformance at {sha}")
+                print(f"ci: verified cloud-computer and macOS conformance at {sha}")
         return int(bool(problems or missing))
     if argv[:1] == ["time"] and len(argv) > 3 and argv[2] == "--":
         return timed(argv[1], argv[3:], budgets)

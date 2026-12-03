@@ -37,6 +37,7 @@ AFTER_WHERE_SKIPS_A_DRAFT = "${{ !cancelled() && !github.event.pull_request.draf
 OPEN_PR = "!github.event.pull_request.draft && github.event.pull_request.state != 'closed'"
 PR_CHECKS_RUN_WHEN = {
     ("ci.yml", "cloud-computer"): "${{ github.event_name == 'merge_group' }}",
+    ("ci.yml", "mac-commands"): "${{ github.event_name == 'merge_group' }}",
     ("pr-evidence.yml", "evidence"): f"${{{{ {OPEN_PR} }}}}",
     ("pr-evidence.yml", "move-uploads"): (
         f"${{{{ !cancelled() && github.event_name == 'pull_request' && {OPEN_PR} }}}}"
@@ -292,6 +293,7 @@ def needs(outcome: str, **others: str) -> dict[str, Any]:
         "changes": {"result": "success", "outputs": dict.fromkeys(JOBS, "true")},
         "python-static": {"result": "success", "outputs": {}},
         "cloud-computer": {"result": "skipped", "outputs": {}},
+        "mac-commands": {"result": "skipped", "outputs": {}},
     }
     for job in JOBS:
         results[job] = {"result": others.get(job.replace("-", "_"), outcome), "outputs": {}}
@@ -340,9 +342,13 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
     ("result", "passes"),
     [("success", True), ("skipped", False), ("failure", False), ("cancelled", False)],
 )
-def test_the_merge_gate_requires_the_cloud_workflow_to_pass(result: str, passes: bool) -> None:
+@pytest.mark.parametrize("workflow", ["cloud-computer", "mac-commands"])
+def test_the_merge_gate_requires_each_merge_only_workflow_to_pass(
+    workflow: str, result: str, passes: bool
+) -> None:
     results = needs("success")
-    results["cloud-computer"] = {"result": result, "outputs": {}}
+    for name in ("cloud-computer", "mac-commands"):
+        results[name] = {"result": result if name == workflow else "success", "outputs": {}}
 
     assert gate_passes(results, event="merge_group") is passes
 
@@ -650,6 +656,20 @@ def test_the_mac_commands_check_runs_whenever_a_file_its_test_runs_changes() -> 
         paths = on[event]["paths"]
         missing = [f for f in files if not any(fnmatch.fnmatch(f, path) for path in paths)]
         assert missing == [], event
+
+
+def test_the_queue_calls_the_mac_commands_workflow() -> None:
+    call = ci_jobs()["mac-commands"]
+    workflow = WORKFLOWS / "mac-commands.yml"
+
+    assert call["uses"] == "./.github/workflows/mac-commands.yml"
+    assert "needs" not in call
+    assert "workflow_call" in triggers(workflow)
+    test = jobs_of(workflow)["box"]["steps"][-1]
+    assert set(test["run"].split()[3:]) == {
+        "tests/main/mac-commands-box.test.ts",
+        "tests/main/coding-jobs-box.test.ts",
+    }
 
 
 def test_the_desktop_release_builds_only_a_tag_on_main() -> None:

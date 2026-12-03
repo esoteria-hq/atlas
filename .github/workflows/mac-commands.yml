@@ -6,6 +6,7 @@ name: mac-commands
 # profiles as text on Linux; only a Mac shows what macOS does with them, and only a fresh one what
 # a program that never ran there needs (Chrome's own folder, 2026-11-16's 0.1.7 release build).
 on:
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -34,7 +35,7 @@ on:
 
 # A PR's newer push replaces its older run; main runs every commit to the end.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: mac-commands-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

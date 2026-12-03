@@ -31,6 +31,7 @@ from own_runners import OWN
 # workflow is named here, or its job reads as all setup and no running.
 CHECKING_STEP = re.compile(
     r"scripts/check|smoke\.sh|conformance/in-docker\.sh|ci_changes\.py|formal\.py|every job passed"
+    r"|bun run test tests/main/mac-commands-box\.test\.ts"
 )
 # Blacksmith's x64 price: a 2 vCPU runner is $0.004 a minute, billed by the started minute.
 DOLLARS_PER_VCPU_MINUTE = 0.002
