@@ -2,7 +2,6 @@
 
 import asyncio
 import base64
-import fcntl
 import json
 import os
 import signal
@@ -12,6 +11,7 @@ from contextlib import suppress
 
 from atlas import config, paths
 from atlas.document_models import DocumentSpec, Generated
+from atlas.file_locks import LockFile
 
 
 async def generate(
@@ -21,17 +21,12 @@ async def generate(
     `pictures` holds the bytes of each slide's picture by the slide's place in `spec.slides`."""
     lock = paths.document_worker_lock()
     lock.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    descriptor = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-    try:
+    with LockFile(lock) as held:
         while True:
-            try:
-                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if held.take(wait=False):
                 break
-            except BlockingIOError:
-                await asyncio.sleep(0.05)  # noqa: TID251 - waits on a file lock another process holds
+            await asyncio.sleep(0.05)  # noqa: TID251 - waits on a file lock another process holds
         return await _generate(spec, source, pictures or {})
-    finally:
-        os.close(descriptor)
 
 
 async def _generate(spec: DocumentSpec, source: bytes, pictures: Mapping[int, bytes]) -> Generated:

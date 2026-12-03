@@ -3,7 +3,6 @@ throwaway ATLAS_HOME holding a copy of the run's migrated database, the shipped 
 suite's model, the process's memories each test starts without, the engine's loops quickened, and
 the fake OpenAI; plus the fake providers (`tests/fakes/provider_fixtures.py`)."""
 
-import fcntl
 import hashlib
 import json
 import logging
@@ -19,7 +18,7 @@ from typing import Any
 import pytest
 import yaml
 
-from atlas import credential_values, paths
+from atlas import credential_values, file_locks, paths
 from atlas.api import (
     engine_work,
     first_discovery,
@@ -56,8 +55,7 @@ def migrated_database(tmp_path_factory: pytest.TempPathFactory) -> Path:
     if "PYTEST_XDIST_WORKER" in os.environ:
         run = run.parent
     built = run / f"migrated-{_migrations_key()}.db"
-    with (run / "migrated.lock").open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with file_locks.held(run / "migrated.lock"):
         if not built.exists():
             making = run / f"migrating-{os.getpid()}"
             with pytest.MonkeyPatch.context() as monkeypatch:

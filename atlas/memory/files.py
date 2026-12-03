@@ -1,14 +1,13 @@
 """The memory files on disk: where each is, its lock, a strict read, an atomic write and a
 JSON-lines file's records."""
 
-import fcntl
 import os
 import tempfile
 from collections.abc import Generator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
-from atlas import paths
+from atlas import file_locks, paths
 from atlas.memory.layout import Target
 
 
@@ -42,16 +41,8 @@ def file_lock(path: Path) -> Generator[None]:
     must not take the same one twice."""
     lock = path.with_name(path.name + ".lock")
     lock.parent.mkdir(parents=True, exist_ok=True)
-    descriptor = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-    try:
-        os.fchmod(descriptor, 0o600)  # the umask may have loosened the creation mode
-        fcntl.flock(descriptor, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(descriptor, fcntl.LOCK_UN)
-    finally:
-        os.close(descriptor)
+    with file_locks.held(lock):
+        yield
 
 
 def write_file(path: Path, text: str) -> None:
