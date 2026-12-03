@@ -278,7 +278,7 @@ def test_a_profile_folder_docker_made_for_a_mount_inside_it_stops_with_what_to_d
 
     assert started.returncode != 0
     assert f"can't write {container.atlas_home}" in started.stderr
-    assert "/documents" in started.stderr and "chown -R 1000:1000" in started.stderr
+    assert "/documents" in started.stderr and "-R 1000:1000" in started.stderr
     assert "Traceback" not in started.stderr + started.stdout
     assert not container.served()
 

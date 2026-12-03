@@ -13,7 +13,8 @@ def test_a_reading_of_a_newly_open_folder_names_it_and_where_it_is(
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("ATLAS_HOME", "/data/atlas")
+    monkeypatch.setenv("ATLAS_DOCUMENTS", "/documents")
 
     words = rolodex_folders.words(["documents", "mounted"], "2023-12-03")
 
-    assert "Documents (~/Documents), Mounted documents (/data/atlas/documents) opened" in words
+    assert "Documents (~/Documents), Mounted documents (/documents) opened" in words

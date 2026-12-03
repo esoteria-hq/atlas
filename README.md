@@ -82,9 +82,10 @@ Choose your AI in **Settings → Model**: your own AI key works as it is. Take
 over can't show Atlas's browser from a container, which has no screen.
 
 On Linux, Atlas reads the documents in your Desktop, Documents and Downloads
-folders for its Rolodex and for chat. In Docker, mount your documents into the
-profile at `/data/atlas/documents`, for example with
-`-v "$HOME/Documents:/data/atlas/documents:ro"`. To leave a folder out, add it to
+folders for its Rolodex and for chat. In Docker, mount your documents at
+`/documents` by adding `-v "$HOME/Documents:/documents:ro"` to the `docker run`
+command. Mount nothing inside `/data`: Docker would make a folder there that
+Atlas can't write, and Atlas stops. To leave a folder out, add it to
 `~/.atlas/config.yaml` (in Docker, `/data/atlas/config.yaml`) under `files:`, as
 in `downloads: off`. Use `files: false` to leave out all of them. Atlas never opens where keys and sign-ins are kept,
 such as `~/.ssh`, browser profiles, password managers, `~/.atlas` itself and

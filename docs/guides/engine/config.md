@@ -34,8 +34,9 @@
   seconds, and `give_up_after`, 12 hours, each a number of seconds or `30s`, `5m`, `12h`;
   `local_folders.switched_on`, `local_folders.home`: `files:`, the folders a Self-hosted Atlas
   off a Mac reads itself (`desktop`, `documents`, `downloads`, and `mounted`, documents mounted
-  at `<ATLAS_HOME>/documents` in Docker), each on unless `off`, `files: false` all off, and
-  `home:` the home folder they are under (HOME by default), read on every pass
+  where `ATLAS_DOCUMENTS` names, `/documents` in Docker, else at `<ATLAS_HOME>/documents`), each
+  on unless `off`, `files: false` all off, and `home:` the home folder they are under (HOME by
+  default), read on every pass
   (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md);
   `finance_switched_on(provider)`: `finance.providers`, each finance provider `on` or `off` over
   `FINANCE_SWITCHES` (each native connector's `finance_switch` and Zoho Books' `App.finance_switch`,

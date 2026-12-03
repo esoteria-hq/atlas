@@ -25,6 +25,12 @@ docker exec atlas atlas-connect
   volume, so the profile, its Vault key (`keys.env`), its token and a Claude Code or Codex the user
   installs in the container (`~/.local/bin`, where the engine looks) stay when the container goes.
   Upgrading is a new container from a new image on the same volume.
+- **The user's documents are a mount of their own at `/documents`**, outside the volume, named to
+  the engine by `ATLAS_DOCUMENTS` (`paths.mounted_documents`) and made in the image for Atlas's
+  user, so it can be read-only (`-v "$HOME/Documents:/documents:ro"`). A mount inside the volume
+  makes Docker create the folders above it as root, and Atlas's user can't make its profile there:
+  a first start with documents at `/data/atlas/documents` failed on every restart (measured
+  2026-12-03). The start stops at once with the fix when the profile's folder isn't its own.
 - **The first start uses the installer's own steps.** `scripts/docker/start.sh` reads
   `scripts/install.sh` for its functions (its last line runs nothing when read with `.`), so the
   profile, its token and its Vault key are made exactly as the installer makes them, and a later

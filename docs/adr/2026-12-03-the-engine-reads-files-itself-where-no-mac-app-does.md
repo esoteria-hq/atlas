@@ -21,9 +21,10 @@ source and chat's Files tools refused with "switch it on in Atlas on their Mac".
   `sys.platform`, holds each platform's folders under the home folder, its off-limits places and
   whether its names ignore case. Linux has Desktop, Documents and Downloads. A Mac has no entry.
   Windows is a new entry there, with no new branch elsewhere.
-- **Docker reads a mount.** Documents mounted at `<ATLAS_HOME>/documents` are read as a folder of
-  their own ("Mounted documents"). That folder is exempt from the rule that keeps Atlas's own
-  folder off-limits, only while it is a real folder inside it, never a link.
+- **Docker reads a mount.** Documents mounted where `ATLAS_DOCUMENTS` names (the image's
+  `/documents`, outside its volume), else at `<ATLAS_HOME>/documents`, are read as a folder of
+  their own ("Mounted documents"). Inside Atlas's own folder it is exempt from the rule that keeps
+  that folder off-limits, only while it is a real folder there, never a link.
 - **The user's switches live in config.yaml.** `files:` turns each folder off (`downloads: off`)
   or all of them (`files: false`), and `files: home:` names the home folder to read (the user's
   own when the engine runs as a service user, a verify run's stand-in). Each pass re-reads it.

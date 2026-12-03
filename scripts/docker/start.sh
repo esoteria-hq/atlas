@@ -41,6 +41,11 @@ if ! [ -w "$data" ]; then
   echo "Atlas start: can't write $data, where Atlas keeps your data. Give the container a volume of its own (-v atlas-data:/data), or give the folder you mounted to the container's user, uid 1000 (sudo chown -R 1000:1000 <folder>)." >&2
   exit 1
 fi
+# A folder mounted inside the volume makes Docker create the folders above it as root.
+if [ -e "$atlas_home" ] && ! { [ -O "$atlas_home" ] && [ -w "$atlas_home" ]; }; then
+  echo "Atlas start: can't write $atlas_home, where Atlas keeps your profile. Docker makes it as root when a folder is mounted inside it: mount your documents at /documents instead, never inside $data. Then give the folder to the container's user, uid 1000: docker run --rm --user 0 -v atlas-data:$data --entrypoint chown ghcr.io/esoteria-hq/atlas -R 1000:1000 $atlas_home" >&2
+  exit 1
+fi
 
 # Atlas's Chrome: started once to check its sandbox, then kept running as the installer's service
 # is, its command run again two seconds after it stops.

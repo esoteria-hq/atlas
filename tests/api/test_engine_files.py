@@ -163,12 +163,13 @@ async def test_documents_mounted_in_atlas_own_folder_are_listed(
 
 
 async def test_documents_mounted_where_the_image_names_them_are_listed_and_read(
-    files: EngineFiles, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Docker's image mounts them outside its volume and names the folder in ATLAS_DOCUMENTS.
     mounted = tmp_path / "documents"
     monkeypatch.setenv("ATLAS_DOCUMENTS", str(mounted))
     put(mounted, "Acme/brief.md", "Acme renews in March")
+    files = EngineFiles("linux", home, name="Framework")
 
     answer = await changed(files)
     data, _ = await read_whole(files, f"{mounted}/Acme/brief.md")

@@ -46,17 +46,19 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && find / -xdev -perm /6000 -type f -exec chmod a-s {} + \
     && useradd --uid 1000 --home-dir /data --no-create-home --shell /bin/bash atlas \
-    && mkdir /data \
-    && chown atlas:atlas /data \
-    && chmod 700 /data
+    && mkdir /data /documents \
+    && chown atlas:atlas /data /documents \
+    && chmod 700 /data /documents
 COPY --from=build /opt/atlas /opt/atlas
 RUN ln -s /opt/atlas/cloud_computer/.venv/bin/cloud-computer /usr/local/bin/cloud-computer \
     && ln -s /opt/atlas/scripts/docker/start.sh /usr/local/bin/atlas-start \
     && ln -s /opt/atlas/scripts/docker/connect.sh /usr/local/bin/atlas-connect
 # HOME is the volume too, so a Claude Code or Codex the user installs (~/.local/bin) and its sign-in
-# stay with their data.
+# stay with their data. The user's documents are a mount of their own at /documents: a mount inside
+# the volume makes Docker create the folders above it as root, which Atlas's user can't write.
 ENV HOME=/data \
     ATLAS_HOME=/data/atlas \
+    ATLAS_DOCUMENTS=/documents \
     PATH=/opt/atlas/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/data/.local/bin \
     LANG=C.UTF-8 \
     PYTHONUNBUFFERED=1
