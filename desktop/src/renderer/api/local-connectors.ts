@@ -135,6 +135,10 @@ export const MAC_APP_WORDS: Record<
 
 /** What a tile says on a Windows PC where the Mac's words name a Mac or its apps. */
 const ON_WINDOWS: Partial<Record<MacConnector, { what: string; does: string }>> = {
+  mac_commands: {
+    what: "Commands on this PC, run as you",
+    does: "When you ask, Atlas runs commands on this PC as you: to install a tool, run a script or change files you asked about, under Execution on this computer below. Atlas never runs one that deletes files for good or changes permissions.",
+  },
   mac_apps: {
     what: "Any app on this PC, in the background",
     does: "When you ask in a chat, Atlas works in an app on this PC for you, such as Notepad, File Explorer or Excel, in the background: it doesn't take your screen or move your cursor. It stops and asks you before it deletes anything, messages anyone, pays, installs software or changes a setting, and it never types a password. It can't work in an app running as administrator.",

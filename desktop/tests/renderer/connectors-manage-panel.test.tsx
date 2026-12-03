@@ -279,12 +279,15 @@ describe("a Mac app's Manage panel", () => {
     expect(computer.reopened).toBe(1);
   });
 
-  it("on Windows, Commands' panel names no macOS", async () => {
+  it("on Windows, Commands' panel names this PC and no macOS", async () => {
     const computer = aMac("mac_commands");
     const { panel } = await openMac(computer, "Commands", "win32");
     expect(group(panel(), "What Atlas reads")).toHaveTextContent("StatusWorking");
     expect(within(panel()).queryByRole("region", { name: "macOS access" })).toBeNull();
     expect(within(panel()).queryByText("macOS access")).toBeNull();
+    expect(panel()).toHaveTextContent("Atlas runs commands on this PC as you");
+    expect(panel()).toHaveTextContent("under Execution on this computer below");
+    expect(panel()).not.toHaveTextContent(/macOS|Mac\b|sealed|WhatsApp/);
   });
 
   it("on Windows, Apps' panel names this PC and its apps, and no Mac", async () => {
