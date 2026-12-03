@@ -2,6 +2,8 @@
 is left out of a snapshot however short (a three-digit security code), and a number the page
 groups by spaces is hidden as well as one written whole."""
 
+import json
+
 from fastapi.testclient import TestClient
 
 from cloud_computer.answer_hiding import HIDDEN, redact
@@ -14,7 +16,10 @@ CODE = "737"
 def test_a_card_typed_in_is_in_no_snapshot_however_short_or_grouped(
     service: TestClient, pages: str
 ) -> None:
-    opened(service, f"{pages}/private-card.html")
+    url = f"{pages}/private-card.html"
+    opened(service, url)
+    # The page's port can contain one of the card's four-digit groups.
+    card_group = pages.rsplit(":", 1)[1][-4:]
 
     receipt = fill(
         service,
@@ -23,7 +28,7 @@ def test_a_card_typed_in_is_in_no_snapshot_however_short_or_grouped(
             "id": "number",
             "kind": "card_number",
             "target": {"label": "Card number"},
-            "value": NUMBER,
+            "value": card_group * 4,
         },
         {
             "id": "code",
@@ -36,9 +41,11 @@ def test_a_card_typed_in_is_in_no_snapshot_however_short_or_grouped(
 
     assert [each["status"] for each in receipt["fields"]] == ["filled", "filled"]
     assert snapshot.status_code == 200, snapshot.json()
-    text = snapshot.json()["snapshot"]
+    answer = snapshot.json()
+    assert answer.pop("url") == url
+    text = answer["snapshot"]
     assert "Paying with [hidden]" in text
-    assert "4242" not in snapshot.text
+    assert card_group not in json.dumps(answer)
     assert CODE not in text
 
 
