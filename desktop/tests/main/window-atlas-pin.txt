@@ -266,8 +266,8 @@ verify.capsuleShow(0 arguments): invoke atlas:verify-capsule-show [null] -> "ans
 verify.capsuleShow(3 arguments): invoke atlas:verify-capsule-show ["a"] -> "answer on atlas:verify-capsule-show"
 verify.capsuleState(0 arguments): invoke atlas:verify-capsule-state [] -> "answer on atlas:verify-capsule-state"
 verify.capsuleState(3 arguments): invoke atlas:verify-capsule-state [] -> "answer on atlas:verify-capsule-state"
-verify.menuItem(0 arguments): invoke atlas:verify-menu-item [null] -> "answer on atlas:verify-menu-item"
-verify.menuItem(3 arguments): invoke atlas:verify-menu-item ["a"] -> "answer on atlas:verify-menu-item"
+verify.menuItem(0 arguments): invoke atlas:verify-menu-item [null,null] -> "answer on atlas:verify-menu-item"
+verify.menuItem(3 arguments): invoke atlas:verify-menu-item ["a","b"] -> "answer on atlas:verify-menu-item"
 verify.say(0 arguments): invoke atlas:verify-say [null,null] -> "answer on atlas:verify-say"
 verify.say(3 arguments): invoke atlas:verify-say ["a","b"] -> "answer on atlas:verify-say"
 views.onOut(listener): on views:out; main telling it: nothing, heard [["told on views:out"]]; unsubscribing: off views:out

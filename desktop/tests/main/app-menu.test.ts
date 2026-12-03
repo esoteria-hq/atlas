@@ -43,7 +43,7 @@ function bar(state: Partial<AppMenuState> = {}) {
   const ports = {
     open: vi.fn<AppMenuPorts["open"]>(),
     command: vi.fn<AppMenuPorts["command"]>(),
-    sendLogs: vi.fn<AppMenuPorts["sendLogs"]>(),
+    debugReport: vi.fn<AppMenuPorts["debugReport"]>(),
   };
   const menus = appMenuTemplate({ ...AT_REST, ...state }, ports);
   const menu = (name: string) => {
@@ -74,13 +74,14 @@ describe("the menu bar", () => {
     expect(shown(bar().menus)).toEqual(["appMenu", "Edit", "View", "Voice", "windowMenu", "help"]);
   });
 
-  it("sends the desktop's logs to Esoteria from Help", () => {
-    const { menu, click, ports } = bar();
-    expect(shown(menu("help"))).toEqual(["Send logs to Esoteria"]);
+  it("saves a debug report from Help", () => {
+    const { menu, item, click, ports } = bar();
+    expect(shown(menu("help"))).toEqual(["Save a debug report…"]);
+    expect(item("help", "Save a debug report…").id).toBe("help-debug-report");
 
-    click("help", "Send logs to Esoteria");
+    click("help", "Save a debug report…");
 
-    expect(ports.sendLogs).toHaveBeenCalledTimes(1);
+    expect(ports.debugReport).toHaveBeenCalledTimes(1);
   });
 
   it("opens Settings from the app menu with ⌘,", () => {

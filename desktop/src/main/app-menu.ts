@@ -1,7 +1,7 @@
 // The Mac's menu bar and Dock (HIG the-menu-bar, dock-menus): Atlas's app menu with Settings…,
 // Edit with the app's own Undo and Redo, View with the rail's pages, Back and Forward, the tray's
-// voice and meeting items under Atlas, Window and Help (Send logs to Esoteria). Reload and the developer tools show only
-// in developer mode. The Dock's menu has what needs the user, then the voice and meeting items; its
+// voice and meeting items under Atlas, Window and Help (Save a debug report…). Reload and the
+// developer tools show only in developer mode. The Dock's menu has what needs the user, then the voice and meeting items; its
 // badge the rail's count of what needs the user now.
 import { app, Menu, type MenuItemConstructorOptions, type WebContents } from "electron";
 import { answer } from "./answer";
@@ -59,8 +59,8 @@ export interface AppMenuState {
 export interface AppMenuPorts {
   open(page: MainWindowPage): void;
   command(command: MenuCommand): void;
-  /** Help, Send logs to Esoteria: sends the desktop's log and tells the user how it went. */
-  sendLogs(): void;
+  /** Help, Save a debug report…: the user saves one file to attach to a GitHub issue. */
+  debugReport(): void;
 }
 
 /** The menu bar as a template: what it says depends only on `state`. */
@@ -176,8 +176,12 @@ export function appMenuTemplate(
     {
       role: "help",
       submenu: [
-        // The desktop's log, to the user's own server for Esoteria (main/desktop-logs.ts).
-        { id: "help-send-logs", label: "Send logs to Esoteria", click: () => ports.sendLogs() },
+        // main/debug-report.ts
+        {
+          id: "help-debug-report",
+          label: "Save a debug report…",
+          click: () => ports.debugReport(),
+        },
       ],
     },
   ];
