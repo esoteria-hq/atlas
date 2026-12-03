@@ -42,6 +42,7 @@ PR_CHECKS_RUN_WHEN = {
     ("ci.yml", "mac-commands"): (
         "${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-commands == 'true' }}"
     ),
+    ("ci.yml", "native-helpers"): "${{ github.event_name == 'merge_group' }}",
     ("pr-evidence.yml", "evidence"): f"${{{{ {OPEN_PR} }}}}",
     ("pr-evidence.yml", "move-uploads"): (
         f"${{{{ !cancelled() && github.event_name == 'pull_request' && {OPEN_PR} }}}}"
@@ -315,6 +316,7 @@ def needs(outcome: str, **others: str) -> dict[str, Any]:
         "python-static": {"result": "success", "outputs": {}},
         "cloud-computer": {"result": "skipped", "outputs": {}},
         "mac-commands": {"result": "skipped", "outputs": {}},
+        "native-helpers": {"result": "skipped", "outputs": {}},
     }
     for job in JOBS:
         results[job] = {"result": others.get(job.replace("-", "_"), outcome), "outputs": {}}
@@ -363,12 +365,12 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
     ("result", "passes"),
     [("success", True), ("skipped", False), ("failure", False), ("cancelled", False)],
 )
-@pytest.mark.parametrize("workflow", ["cloud-computer", "mac-commands"])
+@pytest.mark.parametrize("workflow", ["cloud-computer", "mac-commands", "native-helpers"])
 def test_the_merge_gate_requires_each_merge_only_workflow_to_pass(
     workflow: str, result: str, passes: bool
 ) -> None:
     results = needs("success")
-    for name in ("cloud-computer", "mac-commands"):
+    for name in ("cloud-computer", "mac-commands", "native-helpers"):
         results[name] = {"result": result if name == workflow else "success", "outputs": {}}
 
     assert gate_passes(results, event="merge_group") is passes
@@ -377,7 +379,7 @@ def test_the_merge_gate_requires_each_merge_only_workflow_to_pass(
 @pytest.mark.parametrize("suite", ["cloud-computer", "mac-commands"])
 def test_the_merge_gate_passes_a_suite_the_candidates_change_doesnt_reach(suite: str) -> None:
     results = needs("success")
-    for name in SUITES:
+    for name in (*SUITES, "native-helpers"):
         results[name] = {"result": "success", "outputs": {}}
     results["changes"]["outputs"][suite] = "false"
     results[suite] = {"result": "skipped", "outputs": {}}
@@ -724,6 +726,16 @@ def test_the_queue_calls_the_mac_commands_workflow() -> None:
         "tests/main/mac-commands-box.test.ts",
         "tests/main/coding-jobs-box.test.ts",
     }
+
+
+def test_the_queue_calls_the_native_helper_workflow() -> None:
+    call = ci_jobs()["native-helpers"]
+    workflow = WORKFLOWS / "helpers.yml"
+
+    assert call["uses"] == "./.github/workflows/helpers.yml"
+    assert "needs" not in call
+    assert "workflow_call" in triggers(workflow)
+    assert set(jobs_of(workflow)) == {"mac", "windows"}
 
 
 def test_the_nightly_try_of_opencodes_next_build_blocks_nothing_and_stays_cheap() -> None:

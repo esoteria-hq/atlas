@@ -19,6 +19,7 @@ PROOFS = {
         "conformance": "cloud-computer / conformance",
     },
     "mac-commands": {"box": "mac-commands / box"},
+    "native-helpers": {"mac": "native-helpers / mac", "windows": "native-helpers / windows"},
 }
 
 
@@ -91,6 +92,7 @@ def test_a_workflow_that_did_not_pass_cannot_prove_conformance(
 def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
     cloud = workflow("cloud-computer")
     mac = workflow("mac-commands")
+    helpers = workflow("helpers")
     cases = (
         (cloud, "service", "scripts/check cloud-computer --shard=${{ matrix.shard }}/3"),
         (cloud, "conformance", "infra/cloud-computer/conformance/in-docker.sh"),
@@ -98,6 +100,13 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
             mac,
             "box",
             "bun run test tests/main/mac-commands-box.test.ts tests/main/coding-jobs-box.test.ts",
+        ),
+        (helpers, "mac", "python3 desktop/native/conformance/mac_selection_copy.py"),
+        (
+            helpers,
+            "windows",
+            "dotnet run --project "
+            "desktop/native/conformance/windows-shortcuts/AtlasShortcutChecks.csproj",
         ),
     )
     for spec, job, command in cases:
@@ -108,6 +117,9 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
         assert steps.index(checkout) < steps.index(test)
         assert test["run"] == command
         assert not test.get("continue-on-error")
+        if spec is helpers:  # the last of several conformance steps, each passed before it ran
+            assert steps[-1] is test
+            assert not any(step.get("continue-on-error") for step in steps)
         call = spec["on"]["workflow_call"]["outputs"]
         outputs = cast(dict[str, str], spec["jobs"][job]["outputs"])
         names = [f"service-{i}" for i in range(1, 4)] if job == "service" else [job]
