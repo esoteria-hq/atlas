@@ -83,10 +83,10 @@ over can't show Atlas's browser from a container, which has no screen.
 
 On Linux, Atlas reads the documents in your Desktop, Documents and Downloads
 folders for its Rolodex and for chat. In Docker, mount your documents into the
-profile at `~/.atlas/documents`, for example with
-`-v "$HOME/Documents:/root/.atlas/documents:ro"`. To leave a folder out, add it to
-`~/.atlas/config.yaml` under `files:`, as in `downloads: off`. Use `files: false`
-to leave out all of them. Atlas never opens where keys and sign-ins are kept,
+profile at `/data/atlas/documents`, for example with
+`-v "$HOME/Documents:/data/atlas/documents:ro"`. To leave a folder out, add it to
+`~/.atlas/config.yaml` (in Docker, `/data/atlas/config.yaml`) under `files:`, as
+in `downloads: off`. Use `files: false` to leave out all of them. Atlas never opens where keys and sign-ins are kept,
 such as `~/.ssh`, browser profiles, password managers, `~/.atlas` itself and
 files named like keys.
 
