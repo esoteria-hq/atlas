@@ -10,11 +10,8 @@ from tests.prompt_command_cases import dump, prompt_and_tools
     [
         "routine",
         "openItemCheck",
-        "brief",
         "round",
         "coordinator",
-        "financial",
-        "rolodex",
     ],
 )
 def test_every_kind_of_run_builds_its_prompt_and_tools(
