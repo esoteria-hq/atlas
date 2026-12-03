@@ -28,7 +28,11 @@ def logs_of(folder: Path, name: str) -> list[Path]:
 
 
 def said_it_all(log: Path) -> bool:
-    return log.exists() and log.read_bytes().endswith(b"its last line\n")
+    # The writer can move the log aside between a look and a read: not yet, then.
+    try:
+        return log.read_bytes().endswith(b"its last line\n")
+    except FileNotFoundError:
+        return False
 
 
 def assert_capped(folder: Path, name: str) -> None:
