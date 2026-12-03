@@ -110,11 +110,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
             }}
           />
         ))}
-        <Row
-          mark={<Icon name="key" size="s" />}
-          title="An AI key"
-          says={`${PROVIDERS.format(model.providers.map((each) => each.shown))}. You pay that provider for what Atlas uses.`}
-        >
+        <Row mark={<Icon name="key" size="s" />} title="An AI key" says={keyWords(model)}>
           <Button
             variant="quiet"
             onClick={() => {
@@ -153,6 +149,17 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
 
 /** The providers an AI key may be for, as the engine names them: "A, B or C". */
 const PROVIDERS = new Intl.ListFormat("en-GB", { type: "disjunction" });
+
+/** What An AI key's row says: the providers, who pays, and the ones whose models offered are
+ * free within their free tier. */
+function keyWords(model: ModelKeyView): string {
+  const names = PROVIDERS.format(model.providers.map((each) => each.shown));
+  const free = model.providers.filter((each) => each.free_tier).map((each) => each.shown);
+  const nothing = free.length
+    ? `, or nothing within ${PROVIDERS.format(free.map((each) => `${each}'s`))} free allowance`
+    : "";
+  return `${names}. You pay that provider for what Atlas uses${nothing}.`;
+}
 
 /** What each state of a plan's program says on its row. */
 function programSays(name: PlanName, program: PlanProgram | undefined): string {

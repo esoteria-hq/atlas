@@ -13,6 +13,9 @@ import { openMainWindow, railTo } from "./open-main-window";
 
 const CLAUDE_KEY = "sk-ant-api03-the-users-own-key";
 const DEEPSEEK_KEY = "sk-deepseek-the-users-own-key";
+const GEMINI_KEY = "AIzaSy-the-users-own-gemini-key";
+const GEMINI_FREE =
+  "Free up to Google's limits on calls a minute and a day. On the free tier, Google may use what Atlas sends to improve its products.";
 const SETUP_TOKEN = "sk-ant-oat01-the-users-own-setup-token";
 
 async function openModel(engine = new FakeEngine()) {
@@ -108,7 +111,7 @@ describe("Settings › Model", () => {
       within(provider)
         .getAllByRole("option")
         .map((each) => each.textContent),
-    ).toEqual(["OpenAI", "Anthropic", "OpenRouter", "DeepSeek", "Kimi"]);
+    ).toEqual(["OpenAI", "Anthropic", "OpenRouter", "DeepSeek", "Kimi", "Gemini"]);
     const suggested = () =>
       [
         ...document.querySelectorAll(
@@ -123,6 +126,49 @@ describe("Settings › Model", () => {
     expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("kimi-k3.1-pro");
     expect(suggested()).toEqual(["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"]);
     expect(form.getByText("Make one at https://platform.kimi.ai/console/api-keys")).toBeVisible();
+  });
+
+  it("offers Gemini's free models first, where to make a key, and what its free tier asks", async () => {
+    const { user, section } = await openModel();
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+    const provider = form.getByRole("combobox", { name: "Provider" });
+
+    expect(
+      within(provider)
+        .getAllByRole("option")
+        .map((each) => each.textContent),
+    ).toEqual(["OpenAI", "Anthropic", "OpenRouter", "DeepSeek", "Kimi", "Gemini"]);
+    await user.selectOptions(provider, "Gemini");
+    const model = form.getByRole("combobox", { name: "Model" });
+    expect(model).toHaveValue("gemini-3.8-flash");
+    expect(
+      [...document.querySelectorAll(`#${model.getAttribute("list")} option`)].map((each) =>
+        each.getAttribute("value"),
+      ),
+    ).toEqual(["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"]);
+    expect(form.getByText("Make one at https://aistudio.google.com/apikey")).toBeVisible();
+    expect(form.getByText(GEMINI_FREE)).toBeVisible();
+    await user.selectOptions(provider, "Kimi");
+    expect(form.queryByText(GEMINI_FREE)).toBeNull();
+  });
+
+  it("saves the user's own Gemini key, and says plainly when Google refuses one", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.takes.add(GEMINI_KEY);
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+    await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Gemini");
+
+    await user.type(form.getByLabelText("Gemini key"), "AIza-a-deleted-gemini-key");
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect(await form.findByRole("alert")).toHaveTextContent("Gemini refused that key.");
+    expect(engine.modelKey.saved).toBeNull();
+
+    await user.type(form.getByLabelText("Gemini key"), GEMINI_KEY);
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect(await section.findByText(/Gemini · gemini-3.8-flash/)).toBeInTheDocument();
+    expect(engine.modelKey.saved).toBe(GEMINI_KEY);
+    expect(document.body.textContent).not.toContain(GEMINI_KEY);
   });
 
   it("saves the user's own DeepSeek key, and says plainly when DeepSeek refuses one", async () => {

@@ -80,6 +80,14 @@ const PROVIDERS: ModelProviderView[] = [
     keys_page: "https://platform.kimi.ai/console/api-keys",
     free_tier: null,
   },
+  {
+    name: "gemini",
+    shown: "Gemini",
+    models: ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"],
+    keys_page: "https://aistudio.google.com/apikey",
+    free_tier:
+      "Free up to Google's limits on calls a minute and a day. On the free tier, Google may use what Atlas sends to improve its products.",
+  },
 ];
 
 export class FakeModelKey {
