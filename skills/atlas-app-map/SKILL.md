@@ -48,12 +48,13 @@ This Mac.
 - `settings/keys`: Settings › Voice and keys: the two keys, microphone, Sounds, the capsule in
   recordings, open at login.
 - `settings/billing`: Settings › Billing: plan, Atlas balance and its history, card, invoices,
-  cancelling.
+  cancelling. Not on a self-hosted Atlas, which has no plan or balance.
 - `settings/invite`: Settings › Invite: the user's invite link as a QR code and a link to copy,
   its places left, On your phone (Put it on my phone shows a code that opens the invite's phone
   page, its QR filling the phone's screen with no sign-in; Email it to me emails that page), who
-  joined and whether their free week started.
-- `settings/model`: Settings › Model: whose AI Atlas runs on, Atlas's or the user's own key.
+  joined and whether their free week started. Not on a self-hosted Atlas.
+- `settings/model`: Settings › Model: whose AI Atlas runs on: Atlas's or the user's own key, and
+  on a self-hosted Atlas the user's Claude or ChatGPT plan.
 - `settings/vault`: Settings › Vault: saved logins, addresses, phones and people, secrets.
 - `settings/privacy`: Settings › Privacy: what Atlas knows and did, export, forget everything,
   Glances on a Mac.

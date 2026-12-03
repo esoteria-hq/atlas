@@ -341,9 +341,11 @@ class RolodexReadings:
         owed = owed_fills(database, self._devices)
         # The first fill spends its own limit, the rest the day's, each while it pays for a call.
         least = least_reserved(config.language_model().model, RUN_ANSWER_TOKENS)
-        left = settings.first_fill_usd - rolodex_readings.spent(database, "first_fill")
+        spent = rolodex_readings.spent(database, "first_fill")
+        left = rolodex_readings.left_of(settings.first_fill_usd, spent)
         filling = bool(owed) and rolodex_readings.pays(database, left, least, "first_fill")
-        day_left = settings.daily_usd - rolodex_readings.spent(database, *DAILY, day=day)
+        day_spent = rolodex_readings.spent(database, *DAILY, day=day)
+        day_left = rolodex_readings.left_of(settings.daily_usd, day_spent)
         # The first fill's next reading, when it may start now, is handed what is new itself.
         # Not while the user is still allowing the Mac's folders one after another.
         settling = self._devices is not None and self._devices.files_changing(_FOLDERS_SETTLE)

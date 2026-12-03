@@ -9,6 +9,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from typing import Any
 
+from atlas import config
 from atlas.store import rolodex_held
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
@@ -24,6 +25,12 @@ ROLE = "# Keeping the Rolodex"
 CHECK_ROLE = "# Checking a Rolodex reading"
 HELD = "held"
 _FINISHED = TASKS.group("finished")
+
+
+def hosted() -> None:
+    """A profile the gateway serves, whose readings have the default limits: $100 for the first
+    fill, $5 a day. A self-hosted Atlas's have none."""
+    config.save_line("profile", "dana")
 
 
 def connect_crm(address: str, at: float = 1.0) -> None:

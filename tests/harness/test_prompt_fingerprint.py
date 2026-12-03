@@ -30,6 +30,7 @@ STATE_ONLY: dict[str, str] = {
     "atlas.config_coding_agents": "config.yaml's switches for the user's own coding agents",
     "atlas.paths": "where the profile's files are",
     "atlas.browsing_place": "where config.yaml says Atlas browses",
+    "atlas.config_profile": "whether a gateway serves the profile, or it is self-hosted",
     "atlas.home_paths": "the cloud computer's folders' names",
     "atlas.store": "the profile's stored rows",
     "atlas.memory": "the user's memory as it is when the prompt is frozen",

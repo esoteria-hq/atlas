@@ -287,3 +287,12 @@ def test_a_review_codex_cant_answer_becomes_a_card(rpc: Rpc, fake_codex: FakeCod
     [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
     assert card["status"] == "pending"
     assert rpc.call("routine.list")["routines"] == []
+
+
+def test_a_codex_atlas_wasnt_checked_with_says_to_report_trouble_with_a_debug_report() -> None:
+    note = codex_program.version_note("0.0.1")
+
+    assert note is not None
+    assert "Help › Save a debug report…" in note
+    assert "tell us" not in note
+    assert codex_program.version_note(codex_program.KNOWN_GOOD) is None
