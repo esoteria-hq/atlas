@@ -89,6 +89,7 @@ export class ComposeController extends ComposeBase {
         pressOpen: () => ports.capsule.pressOpen?.(),
         frontWindow: (window) => ports.capsule.frontWindow?.(window),
         cue: (kind) => ports.capsule.cue(kind),
+        announce: (words) => ports.capsule.announce?.(words),
         openMic: (takeId) => ports.capsule.openMic(takeId),
         closeMic: (takeId) => ports.capsule.closeMic(takeId),
         dropMic: (takeId) => ports.capsule.dropMic(takeId),

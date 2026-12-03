@@ -150,11 +150,16 @@ export class CapsuleWindow implements ComposeCapsule {
   } | null = null;
 
   /** `marks`: keep each bead's key-to-paint timings for `inspect` (a verify run's only).
-   * `announce`: says words for VoiceOver while focus stays in the user's app (the helper's
-   * `announce`), as this window never takes focus and its live region alone may go unheard. */
+   * `announce`: says words for a screen reader while focus stays in the user's app, as this window
+   * never takes focus and its live region goes unheard (`announcer`). */
   constructor(
     private readonly options: { marks?: boolean; announce?: (words: string) => void } = {},
   ) {}
+
+  /** Words a screen reader says while focus stays in the user's app. */
+  announce(words: string): void {
+    this.options.announce?.(words);
+  }
 
   /** A press the user started (the key, the menu bar's item, a verify call): the capsule may open
    * until it is over (P13). */
@@ -352,7 +357,7 @@ export class CapsuleWindow implements ComposeCapsule {
       return;
     }
     this.send(capsuleEdge.part.onView, this.withRoom(view, wasShown));
-    if (view.kind === "notice") this.options.announce?.(noticeWords(view));
+    if (view.kind === "notice") this.announce(noticeWords(view));
     if (view.kind === "listening" && view.bead && this.marks && this.marks.sent === null)
       this.marks.sent = performance.now();
     if (view.kind === "answer" && this.options.marks && (!wasShown || was.kind !== "answer"))
