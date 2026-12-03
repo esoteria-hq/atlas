@@ -10,7 +10,6 @@ its part's number; the run fails when any part failed.
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import subprocess
@@ -34,6 +33,9 @@ def record(seconds: dict[str, float]) -> None:
     """Add each test file's seconds in this run to the recorded times. The file is written whole
     beside itself and renamed over the old one, so a process reading it meanwhile, as a shard's
     processes do while others end, finds the old times or the new, never an empty file."""
+    # Only CI's Linux shards record times, so the test run on Windows never needs fcntl.
+    import fcntl
+
     # Locked on the folder, as the file is replaced: a shard's processes each add their own files'
     # times as they end, one at a time.
     folder = os.open(DURATIONS.parent, os.O_RDONLY)
