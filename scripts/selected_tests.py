@@ -357,11 +357,13 @@ def facts_of(text: str, package: str, path: str = "") -> Facts:
     tree = ast.parse(text)
     facts = Facts(lists_files=bool(WALKS.search(text)), climbs=_climbs(path, text, tree))
     # A string standing alone as a statement (a docstring) is never read as a path or a name.
-    docstrings = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr)}
+    docstrings: set[int] = set()
     bound: dict[str, str] = {}
     calls: list[ast.Call] = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
+        if isinstance(node, ast.Expr):
+            docstrings.add(id(node.value))
+        elif isinstance(node, ast.Import):
             for alias in node.names:
                 facts.names.add(alias.name)
                 local = alias.asname or alias.name.split(".")[0]
