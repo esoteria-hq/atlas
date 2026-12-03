@@ -2,7 +2,14 @@
 History holds no copy; Forget everything deletes the folder; Export gives it whole. Someone Left
 out stays Left out by their addresses alone, whatever is forgotten."""
 
+import os
 import subprocess
+import sys
+from collections.abc import Generator
+from contextlib import contextmanager
+from pathlib import Path
+
+import pytest
 
 from atlas import paths
 from atlas.store.rolodex_forget import exported_files, forget, forget_everything
@@ -86,6 +93,28 @@ def test_export_is_the_folders_files_and_forget_everything_deletes_it() -> None:
 
     assert not paths.rolodex_dir().exists()
     assert not paths.rolodex_index().exists()
+
+
+@contextmanager
+def _undeletable(file: Path) -> Generator[None]:
+    if sys.platform == "win32":
+        with file.open("rb"):  # Windows won't delete a file a program holds open
+            yield
+        return
+    file.parent.chmod(0o500)
+    try:
+        yield
+    finally:
+        file.parent.chmod(0o700)
+
+
+@pytest.mark.skipif(sys.platform != "win32" and os.geteuid() == 0, reason="root deletes anyway")
+def test_forget_everything_says_so_when_a_file_holding_forgotten_text_cant_be_deleted() -> None:
+    write([Change("people/tom-reed.md", TOM)], by="atlas", why="reading")
+    page = paths.rolodex_dir() / "people" / "tom-reed.md"
+
+    with _undeletable(page), pytest.raises(PermissionError):
+        forget_everything()
 
 
 def test_forgetting_a_page_alone_takes_its_name_handles_and_notes_from_everywhere() -> None:
