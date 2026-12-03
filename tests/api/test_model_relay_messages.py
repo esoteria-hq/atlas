@@ -1,0 +1,140 @@
+"""The model relay's Messages API door, for a coding job on the user's own Anthropic or OpenRouter
+key: Atlas's coding agent on the Mac speaks that provider's own API, and the relay passes each
+call through to it with the user's key and model, its stream sent back as the provider sent it,
+the call costing Esoteria nothing, reserved against the job's task, traced and its usage kept.
+Only plain tools pass; a wrong token gets nothing. A job on the Responses API (the cloud
+computer's) still goes on the key file's key beside such a key."""
+
+import base64
+import sqlite3
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from atlas import config
+from atlas.harness import own_model
+from atlas.store import coding_job_tokens, model_keys, tasks, usage
+from tests.api.test_model_relay import NOW, _asked, _events, _relay
+from tests.api.test_model_relay import database as database
+from tests.api.test_model_relay import job_task as job_task
+from tests.fakes.fake_model_providers import FakeProviders
+from tests.fakes.fake_openai import FakeOpenAI
+
+CLAUDE_KEY = "sk-ant-api03-the-users-own-key"
+CLAUDE_MODEL = "claude-sonnet-5-5"
+BASH = {
+    "name": "bash",
+    "description": "Run a command",
+    "input_schema": {"type": "object", "properties": {"command": {"type": "string"}}},
+}
+
+
+@pytest.fixture(autouse=True)
+def vault_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
+
+
+@pytest.fixture
+def claude_key(database: sqlite3.Connection) -> Iterator[FakeProviders]:
+    """The user's own Anthropic key saved in Settings › Model."""
+    fake = FakeProviders(keys={CLAUDE_KEY})
+    own_model.use_http(fake)
+    model_keys.save(database, "anthropic", CLAUDE_MODEL, SecretStr(CLAUDE_KEY), now=NOW)
+    yield fake
+    own_model.use_http(None)
+
+
+def _messages(browser: TestClient, token: str, **more: Any) -> Any:
+    """What OpenCode sends on the Messages API: its own model name, the conversation and its
+    tools, streamed."""
+    body = {
+        "model": "coding",
+        "max_tokens": 32_000,
+        "messages": [{"role": "user", "content": "Fix the login bug in app.py"}],
+        "tools": [BASH],
+        "stream": True,
+        **more,
+    }
+    return browser.post(
+        f"/model-relay/{config.profile_name()}/v1/messages",
+        json=body,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+
+def test_the_relay_passes_the_messages_api_through_on_the_users_key_at_no_cost(
+    browser: TestClient,
+    claude_key: FakeProviders,
+    database: sqlite3.Connection,
+    job_task: tasks.Task,
+) -> None:
+    token = coding_job_tokens.mint(database, job_id="job-claude", task_id=job_task.id, now=NOW)
+    claude_key.reply("Fixed ", "on your key.")
+
+    answer = _messages(browser, token)
+
+    assert answer.status_code == 200, answer.text
+    assert answer.headers["content-type"].startswith("text/event-stream")
+    events = _events(answer)
+    said = [e["delta"]["text"] for e in events if e["type"] == "content_block_delta"]
+    assert "".join(said) == "Fixed on your key."
+    assert [events[0]["type"], events[-1]["type"]] == ["message_start", "message_stop"]
+    headers, sent = claude_key.requests[-1]
+    assert headers["x-api-key"] == CLAUDE_KEY
+    assert sent["model"] == CLAUDE_MODEL and sent["tools"] == [BASH]
+    assert sent["messages"] == [{"role": "user", "content": "Fix the login bug in app.py"}]
+    (call,) = usage.calls_of(database, "coding_job")
+    assert call.model == CLAUDE_MODEL and call.usage.cost_usd == 0
+    assert (call.usage.input_tokens, call.usage.cached_tokens) == (120, 80)
+    assert call.usage.output_tokens == 42
+    traced = database.execute("SELECT kind, status FROM trace_calls").fetchall()
+    assert [tuple(row) for row in traced] == [("coding_job", "answered")]
+
+
+@pytest.mark.parametrize(
+    "tool",
+    [
+        {"type": "web_search_20250305", "name": "web_search"},
+        {**BASH, "type": "custom", "mcp_server": "https://example.com/mcp"},
+    ],
+)
+def test_any_tool_but_a_plain_one_is_refused_with_nothing_sent(
+    browser: TestClient,
+    claude_key: FakeProviders,
+    database: sqlite3.Connection,
+    job_task: tasks.Task,
+    tool: dict[str, Any],
+) -> None:
+    token = coding_job_tokens.mint(database, job_id="job-claude-2", task_id=job_task.id, now=NOW)
+
+    answer = _messages(browser, token, tools=[BASH, tool])
+
+    assert answer.status_code == 400
+    assert claude_key.requests == []
+
+
+def test_a_wrong_token_gets_nothing(browser: TestClient, claude_key: FakeProviders) -> None:
+    answer = _messages(browser, "not-a-jobs-token")
+
+    assert answer.status_code == 401
+    assert claude_key.requests == []
+
+
+def test_a_job_on_the_responses_api_goes_on_the_key_files_key_beside_an_anthropic_key(
+    browser: TestClient,
+    fake_openai: FakeOpenAI,
+    claude_key: FakeProviders,
+    database: sqlite3.Connection,
+    job_task: tasks.Task,
+) -> None:
+    token = coding_job_tokens.mint(database, job_id="job-cloud", task_id=job_task.id, now=NOW)
+    fake_openai.reply("Done.")
+
+    answer = _relay(browser, token, _asked())
+
+    assert answer.status_code == 200, answer.text
+    assert fake_openai.requests[-1]["model"] == "gpt-6-luna"
+    assert claude_key.requests == []

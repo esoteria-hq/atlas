@@ -11,7 +11,7 @@ from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from typing import Any, assert_never, cast
+from typing import TYPE_CHECKING, Any, assert_never, cast
 
 import openai
 from openai import AsyncOpenAI, Omit, omit
@@ -75,6 +75,9 @@ from atlas.store.sessions import JsonObject, Message, StoredNote, ToolCall
 from atlas.store.usage import Usage
 from atlas.text_security import redact
 from atlas.tool_names import current_call
+
+if TYPE_CHECKING:
+    from atlas.harness.messages_transport import MessagesRelay
 
 logger = logging.getLogger(__name__)
 
@@ -182,6 +185,14 @@ class ModelReply:
         )
 
 
+# What a coding job on the Messages API is told when the user's Anthropic or OpenRouter key it
+# started on is no longer the one their runs take.
+_NO_MESSAGES_KEY = (
+    "This coding job started on your own Anthropic or OpenRouter key, which Atlas no longer uses."
+    " Start the job again to work with the AI chosen in Settings › Model now."
+)
+
+
 @dataclass(frozen=True)
 class RelayModel:
     """Where a coding job's call through the model relay goes, as a run's call would: the client
@@ -280,6 +291,18 @@ class OpenAITransport:
             database = self._database
             return subscription_choice.coding_needs_a_key(database) or not_set_up(database)
         return RelayModel(self._client, self.model, self._api, self._price, atlas_key=True)
+
+    def relayed_messages(self) -> "MessagesRelay | str":
+        """The user's own key a coding job's calls through the model relay's Messages API door go
+        out on: while a run's call would go out on it and its provider speaks that API (Anthropic,
+        OpenRouter). Else why not, in the user's words."""
+        from atlas.harness.messages_transport import MessagesTransport
+
+        try:
+            own = self._own.transport() if self._own is not None else None
+        except YourKeyNeeded as needed:
+            return str(needed)
+        return own.relayed() if isinstance(own, MessagesTransport) else _NO_MESSAGES_KEY
 
     def relay_refusal(self) -> str | None:
         """Why a coding job's calls through the model relay can't go out now (`relayed`), in the

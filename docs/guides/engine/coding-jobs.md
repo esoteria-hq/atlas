@@ -27,7 +27,12 @@ the default model as the engine started with it on the key file's key; on the us
 ChatGPT subscription with no key it gets a 503 saying a coding job still needs an AI key
 (`subscription_choice.CODING_NEEDS_A_KEY`); a launch or follow-up of Atlas's coding agent asks
 the same first (`ToolContext.relay_refusal`, `coding_job_asks.without_a_model`), so there nothing
-starts: no relay token, no ask to the Mac or the cloud computer. It goes with the run's effort, `store: false`
+starts: no relay token, no ask to the Mac or the cloud computer. A job on the user's own
+Anthropic or OpenRouter key calls the relay's Messages door instead (`/v1/messages`, a Mac job
+only: the cloud computer's coding agent speaks the Responses API, and goes on the key file's key
+beside such a key): each call is passed through on that key and model
+(`OpenAITransport.relayed_messages`), with only the coding agent's own tools, reserved, traced and
+recorded the same way. A Responses call goes with the run's effort, `store: false`
 and the API's own needs (DeepSeek's
 placeholder thought leading each assistant turn OpenCode resends without its reasoning, a turn
 that only said something included, its anonymous user id);
