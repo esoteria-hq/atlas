@@ -123,7 +123,7 @@ describe("the package updater boundary", () => {
 it.each([
   ["darwin", "MacUpdater"],
   ["win32", "NsisUpdater"],
-  ["linux", "AppImageUpdater"],
+  ["linux", "AppImageInstaller"],
 ])("%s updates its own package through electron-updater's %s", (platform, updater) => {
   nativeUpdateDriver(platform, () => undefined);
   expect(boundary.made).toEqual([updater]);

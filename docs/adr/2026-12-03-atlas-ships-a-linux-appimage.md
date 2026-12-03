@@ -65,9 +65,13 @@ Windows apps.
   AppImages do (measured on Ubuntu 24.04, 2026-12-03). The window loads Atlas's own pages; the web
   is browsed in Atlas's Chrome, apart from it. An AppArmor profile installed with root would let
   the sandbox run.
-- **Updating replaces the file in place**, which needs its folder writable; electron-updater
-  deletes the old AppImage before it moves the new one in (Hermes renames first, a later
-  improvement).
+- **Updating replaces the file in place**, which needs its folder writable; Atlas deletes the old
+  AppImage before it moves the new one in, as electron-updater does (Hermes renames first, a later
+  improvement). The new copy starts only once the old Atlas has ended, from a shell outside the
+  mount that closes every descriptor it inherited (`main/appimage.ts`): started by Atlas itself,
+  as electron-updater starts it, it held the old runtime's keepalive pipe and crash reporter's
+  socket, so the old copy's mount, deleted file and crash reporter ran beside it (measured
+  2026-12-03). A Quit with an update ready installs it and stays closed.
 - **The release builds three apps**, and the Linux ones add two runners to each release.
 - Not yet: a Linux native helper. Linux words where the app said "Mac" came after: the first
   launch and updating Atlas say "this computer", keys are named as on Windows, Let Atlas in and
