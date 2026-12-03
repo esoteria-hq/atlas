@@ -1,0 +1,179 @@
+{
+  "runs": {
+    "freeze-copy-1": {
+      "idle": {
+        "seconds": 10.0,
+        "answers": 589,
+        "errors": 0,
+        "p50": 1.65,
+        "p99": 3.66,
+        "max": 25.6,
+        "over_100ms": 0
+      },
+      "copy_1000": {
+        "seconds": 125.43,
+        "answers": 6422,
+        "errors": 0,
+        "p50": 2.51,
+        "p99": 29.24,
+        "max": 55.82,
+        "over_100ms": 0,
+        "expected_runs": 1000,
+        "outbox_left": 0,
+        "exports": 1000,
+        "bytes": 1407083404,
+        "not_ok": 0,
+        "traces": 1000,
+        "spans": 21066,
+        "spans_sent_twice": 0
+      },
+      "after": {
+        "seconds": 5.0,
+        "answers": 293,
+        "errors": 0,
+        "p50": 1.9,
+        "p99": 5.18,
+        "max": 8.43,
+        "over_100ms": 0
+      }
+    },
+    "freeze-copy-2": {
+      "idle": {
+        "seconds": 10.0,
+        "answers": 581,
+        "errors": 0,
+        "p50": 2.07,
+        "p99": 3.87,
+        "max": 6.61,
+        "over_100ms": 0
+      },
+      "copy_1000": {
+        "seconds": 125.09,
+        "answers": 6500,
+        "errors": 0,
+        "p50": 2.33,
+        "p99": 26.13,
+        "max": 126.11,
+        "over_100ms": 3,
+        "expected_runs": 1000,
+        "outbox_left": 0,
+        "exports": 1000,
+        "bytes": 1407083404,
+        "not_ok": 0,
+        "traces": 1000,
+        "spans": 21066,
+        "spans_sent_twice": 0
+      },
+      "after": {
+        "seconds": 5.0,
+        "answers": 285,
+        "errors": 0,
+        "p50": 2.26,
+        "p99": 4.35,
+        "max": 16.31,
+        "over_100ms": 0
+      }
+    }
+  },
+  "across": {
+    "after": {
+      "runs": 2,
+      "p50": {
+        "median": 2.08,
+        "min": 1.9,
+        "max": 2.26
+      },
+      "p99": {
+        "median": 4.765,
+        "min": 4.35,
+        "max": 5.18
+      },
+      "max": {
+        "median": 12.37,
+        "min": 8.43,
+        "max": 16.31
+      },
+      "seconds": {
+        "median": 5.0,
+        "min": 5.0,
+        "max": 5.0
+      },
+      "over_100ms": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "errors": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    "copy_1000": {
+      "runs": 2,
+      "p50": {
+        "median": 2.42,
+        "min": 2.33,
+        "max": 2.51
+      },
+      "p99": {
+        "median": 27.685,
+        "min": 26.13,
+        "max": 29.24
+      },
+      "max": {
+        "median": 90.965,
+        "min": 55.82,
+        "max": 126.11
+      },
+      "seconds": {
+        "median": 125.26,
+        "min": 125.09,
+        "max": 125.43
+      },
+      "over_100ms": {
+        "median": 1.5,
+        "min": 0.0,
+        "max": 3.0
+      },
+      "errors": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    "idle": {
+      "runs": 2,
+      "p50": {
+        "median": 1.8599999999999999,
+        "min": 1.65,
+        "max": 2.07
+      },
+      "p99": {
+        "median": 3.765,
+        "min": 3.66,
+        "max": 3.87
+      },
+      "max": {
+        "median": 16.105,
+        "min": 6.61,
+        "max": 25.6
+      },
+      "seconds": {
+        "median": 10.0,
+        "min": 10.0,
+        "max": 10.0
+      },
+      "over_100ms": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "errors": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    }
+  }
+}

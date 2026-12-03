@@ -1,0 +1,30 @@
+{
+  "case": "copy",
+  "engine_pid": 2422755,
+  "port": 39229,
+  "windows": [
+    {
+      "phase": "idle",
+      "start": 1796305757.5247536,
+      "end": 1796305767.524819
+    },
+    {
+      "phase": "copy_1000",
+      "start": 1796305767.7954795,
+      "end": 1796305892.8823173,
+      "expected_runs": 1000,
+      "outbox_left": 0,
+      "exports": 1000,
+      "bytes": 1407083404,
+      "not_ok": 0,
+      "traces": 1000,
+      "spans": 21066,
+      "spans_sent_twice": 0
+    },
+    {
+      "phase": "after",
+      "start": 1796305892.89748,
+      "end": 1796305897.897546
+    }
+  ]
+}

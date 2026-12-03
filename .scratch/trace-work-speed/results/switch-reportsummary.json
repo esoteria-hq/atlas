@@ -1,0 +1,183 @@
+{
+  "runs": {
+    "switch-report-1": {
+      "idle": {
+        "seconds": 10.0,
+        "answers": 627,
+        "errors": 0,
+        "p50": 0.67,
+        "p99": 1.34,
+        "max": 5.88,
+        "over_100ms": 0
+      },
+      "report_50": {
+        "seconds": 13.54,
+        "answers": 676,
+        "errors": 0,
+        "p50": 1.12,
+        "p99": 52.99,
+        "max": 172.08,
+        "over_100ms": 4,
+        "status": 200,
+        "zip_bytes": 17441102,
+        "seeded_runs": 50,
+        "runs_in_trace_json": 50,
+        "trace_json_bytes": 78635941,
+        "trace_txt_bytes": 7718917
+      },
+      "report_300": {
+        "seconds": 73.82,
+        "answers": 3448,
+        "errors": 0,
+        "p50": 4.52,
+        "p99": 95.0,
+        "max": 405.32,
+        "over_100ms": 31,
+        "status": 200,
+        "zip_bytes": 10336311,
+        "seeded_runs": 300,
+        "trace_txt_bytes": 48239234
+      }
+    },
+    "switch-report-2": {
+      "idle": {
+        "seconds": 10.0,
+        "answers": 633,
+        "errors": 0,
+        "p50": 0.6,
+        "p99": 1.4,
+        "max": 5.29,
+        "over_100ms": 0
+      },
+      "report_50": {
+        "seconds": 13.99,
+        "answers": 688,
+        "errors": 0,
+        "p50": 1.25,
+        "p99": 64.3,
+        "max": 148.39,
+        "over_100ms": 5,
+        "status": 200,
+        "zip_bytes": 17441102,
+        "seeded_runs": 50,
+        "runs_in_trace_json": 50,
+        "trace_json_bytes": 78635941,
+        "trace_txt_bytes": 7718917
+      },
+      "report_300": {
+        "seconds": 76.28,
+        "answers": 3485,
+        "errors": 0,
+        "p50": 4.24,
+        "p99": 107.93,
+        "max": 381.28,
+        "over_100ms": 38,
+        "status": 200,
+        "zip_bytes": 10336311,
+        "seeded_runs": 300,
+        "trace_txt_bytes": 48239234
+      }
+    }
+  },
+  "across": {
+    "idle": {
+      "runs": 2,
+      "p50": {
+        "median": 0.635,
+        "min": 0.6,
+        "max": 0.67
+      },
+      "p99": {
+        "median": 1.37,
+        "min": 1.34,
+        "max": 1.4
+      },
+      "max": {
+        "median": 5.585,
+        "min": 5.29,
+        "max": 5.88
+      },
+      "seconds": {
+        "median": 10.0,
+        "min": 10.0,
+        "max": 10.0
+      },
+      "over_100ms": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "errors": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    "report_300": {
+      "runs": 2,
+      "p50": {
+        "median": 4.38,
+        "min": 4.24,
+        "max": 4.52
+      },
+      "p99": {
+        "median": 101.465,
+        "min": 95.0,
+        "max": 107.93
+      },
+      "max": {
+        "median": 393.29999999999995,
+        "min": 381.28,
+        "max": 405.32
+      },
+      "seconds": {
+        "median": 75.05,
+        "min": 73.82,
+        "max": 76.28
+      },
+      "over_100ms": {
+        "median": 34.5,
+        "min": 31.0,
+        "max": 38.0
+      },
+      "errors": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    "report_50": {
+      "runs": 2,
+      "p50": {
+        "median": 1.185,
+        "min": 1.12,
+        "max": 1.25
+      },
+      "p99": {
+        "median": 58.644999999999996,
+        "min": 52.99,
+        "max": 64.3
+      },
+      "max": {
+        "median": 160.235,
+        "min": 148.39,
+        "max": 172.08
+      },
+      "seconds": {
+        "median": 13.765,
+        "min": 13.54,
+        "max": 13.99
+      },
+      "over_100ms": {
+        "median": 4.5,
+        "min": 4.0,
+        "max": 5.0
+      },
+      "errors": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    }
+  }
+}

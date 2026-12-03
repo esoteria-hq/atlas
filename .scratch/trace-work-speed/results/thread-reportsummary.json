@@ -1,0 +1,300 @@
+{
+  "runs": {
+    "thread-report-1": {
+      "idle": {
+        "seconds": 10.0,
+        "answers": 634,
+        "errors": 0,
+        "p50": 0.63,
+        "p99": 2.23,
+        "max": 6.52,
+        "over_100ms": 0
+      },
+      "report_50": {
+        "seconds": 13.45,
+        "answers": 383,
+        "errors": 0,
+        "p50": 0.67,
+        "p99": 987.16,
+        "max": 2497.17,
+        "over_100ms": 9,
+        "status": 200,
+        "zip_bytes": 17512821,
+        "seeded_runs": 50,
+        "runs_in_trace_json": 50,
+        "trace_json_bytes": 80296166,
+        "trace_txt_bytes": 7718917
+      },
+      "report_300": {
+        "seconds": 73.94,
+        "answers": 1490,
+        "errors": 0,
+        "p50": 0.67,
+        "p99": 1936.98,
+        "max": 3698.9,
+        "over_100ms": 27,
+        "status": 200,
+        "zip_bytes": 10336311,
+        "seeded_runs": 300,
+        "trace_txt_bytes": 48239234
+      }
+    },
+    "thread-report-2": {
+      "idle": {
+        "seconds": 10.0,
+        "answers": 619,
+        "errors": 0,
+        "p50": 0.98,
+        "p99": 2.99,
+        "max": 6.29,
+        "over_100ms": 0
+      },
+      "report_50": {
+        "seconds": 13.38,
+        "answers": 380,
+        "errors": 0,
+        "p50": 0.65,
+        "p99": 588.03,
+        "max": 2414.87,
+        "over_100ms": 8,
+        "status": 200,
+        "zip_bytes": 17512820,
+        "seeded_runs": 50,
+        "runs_in_trace_json": 50,
+        "trace_json_bytes": 80296166,
+        "trace_txt_bytes": 7718917
+      },
+      "report_300": {
+        "seconds": 73.62,
+        "answers": 1501,
+        "errors": 0,
+        "p50": 0.65,
+        "p99": 1872.57,
+        "max": 3742.21,
+        "over_100ms": 27,
+        "status": 200,
+        "zip_bytes": 10336311,
+        "seeded_runs": 300,
+        "trace_txt_bytes": 48239234
+      }
+    },
+    "thread-report-3": {
+      "idle": {
+        "seconds": 10.0,
+        "answers": 623,
+        "errors": 0,
+        "p50": 0.69,
+        "p99": 2.2,
+        "max": 6.03,
+        "over_100ms": 0
+      },
+      "report_50": {
+        "seconds": 13.48,
+        "answers": 385,
+        "errors": 0,
+        "p50": 0.65,
+        "p99": 578.94,
+        "max": 2477.46,
+        "over_100ms": 7,
+        "status": 200,
+        "zip_bytes": 17512820,
+        "seeded_runs": 50,
+        "runs_in_trace_json": 50,
+        "trace_json_bytes": 80296166,
+        "trace_txt_bytes": 7718917
+      },
+      "report_300": {
+        "seconds": 79.07,
+        "answers": 1646,
+        "errors": 0,
+        "p50": 1.19,
+        "p99": 1863.68,
+        "max": 3628.63,
+        "over_100ms": 28,
+        "status": 200,
+        "zip_bytes": 10336310,
+        "seeded_runs": 300,
+        "trace_txt_bytes": 48239234
+      }
+    },
+    "thread-report-4": {
+      "idle": {
+        "seconds": 10.0,
+        "answers": 627,
+        "errors": 0,
+        "p50": 0.83,
+        "p99": 2.21,
+        "max": 5.09,
+        "over_100ms": 0
+      },
+      "report_50": {
+        "seconds": 13.74,
+        "answers": 391,
+        "errors": 0,
+        "p50": 0.64,
+        "p99": 601.33,
+        "max": 2383.22,
+        "over_100ms": 9,
+        "status": 200,
+        "zip_bytes": 17512821,
+        "seeded_runs": 50,
+        "runs_in_trace_json": 50,
+        "trace_json_bytes": 80296166,
+        "trace_txt_bytes": 7718917
+      },
+      "report_300": {
+        "seconds": 74.3,
+        "answers": 1511,
+        "errors": 0,
+        "p50": 0.64,
+        "p99": 1983.93,
+        "max": 3159.98,
+        "over_100ms": 26,
+        "status": 200,
+        "zip_bytes": 10336311,
+        "seeded_runs": 300,
+        "trace_txt_bytes": 48239234
+      }
+    },
+    "thread-report-5": {
+      "idle": {
+        "seconds": 10.0,
+        "answers": 627,
+        "errors": 0,
+        "p50": 0.81,
+        "p99": 2.61,
+        "max": 5.24,
+        "over_100ms": 0
+      },
+      "report_50": {
+        "seconds": 13.67,
+        "answers": 388,
+        "errors": 0,
+        "p50": 0.67,
+        "p99": 919.81,
+        "max": 2554.42,
+        "over_100ms": 9,
+        "status": 200,
+        "zip_bytes": 17512822,
+        "seeded_runs": 50,
+        "runs_in_trace_json": 50,
+        "trace_json_bytes": 80296166,
+        "trace_txt_bytes": 7718917
+      },
+      "report_300": {
+        "seconds": 74.9,
+        "answers": 1523,
+        "errors": 0,
+        "p50": 0.64,
+        "p99": 1856.25,
+        "max": 4852.09,
+        "over_100ms": 27,
+        "status": 200,
+        "zip_bytes": 10336312,
+        "seeded_runs": 300,
+        "trace_txt_bytes": 48239234
+      }
+    }
+  },
+  "across": {
+    "idle": {
+      "runs": 5,
+      "p50": {
+        "median": 0.81,
+        "min": 0.63,
+        "max": 0.98
+      },
+      "p99": {
+        "median": 2.23,
+        "min": 2.2,
+        "max": 2.99
+      },
+      "max": {
+        "median": 6.03,
+        "min": 5.09,
+        "max": 6.52
+      },
+      "seconds": {
+        "median": 10.0,
+        "min": 10.0,
+        "max": 10.0
+      },
+      "over_100ms": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "errors": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    "report_300": {
+      "runs": 5,
+      "p50": {
+        "median": 0.65,
+        "min": 0.64,
+        "max": 1.19
+      },
+      "p99": {
+        "median": 1872.57,
+        "min": 1856.25,
+        "max": 1983.93
+      },
+      "max": {
+        "median": 3698.9,
+        "min": 3159.98,
+        "max": 4852.09
+      },
+      "seconds": {
+        "median": 74.3,
+        "min": 73.62,
+        "max": 79.07
+      },
+      "over_100ms": {
+        "median": 27.0,
+        "min": 26.0,
+        "max": 28.0
+      },
+      "errors": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    "report_50": {
+      "runs": 5,
+      "p50": {
+        "median": 0.65,
+        "min": 0.64,
+        "max": 0.67
+      },
+      "p99": {
+        "median": 601.33,
+        "min": 578.94,
+        "max": 987.16
+      },
+      "max": {
+        "median": 2477.46,
+        "min": 2383.22,
+        "max": 2554.42
+      },
+      "seconds": {
+        "median": 13.48,
+        "min": 13.38,
+        "max": 13.74
+      },
+      "over_100ms": {
+        "median": 9.0,
+        "min": 7.0,
+        "max": 9.0
+      },
+      "errors": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    }
+  }
+}
