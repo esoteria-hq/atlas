@@ -1,4 +1,4 @@
-// Home's one line of money beneath the greeting, and a card's researched figure in Akash's line.
+// Home's one line of money beneath the greeting, and a card's researched figure as its line.
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";

@@ -6,7 +6,7 @@ description: "Check a change to how one chat card (a draft, or a held action's a
 # The chat cards model
 
 `formal/chat_cards/ChatCards.tla` describes one card in a chat
-(`docs/adr/2026-10-30-chat-cards-follow-grok-bots-card-workflow.md`): an email draft (a checked
+(`docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`): an email draft (a checked
 send) or a held action. The user's Send, Allow once, a typed "send it", Deny, Discard or Try
 again; Atlas setting it aside (an expiry, Stop, the user's next message on a held action);
 `ApprovalDesk._execute` carrying it out, the provider's answer, the look for a send that ended

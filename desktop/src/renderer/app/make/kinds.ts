@@ -1,5 +1,5 @@
 // What Make can make (FIX-SPEC-R6 S11, S24; REDESIGN-R6 5.1): the one table. With engine ask 5
-// (`make.kinds`, needs Vivek: V31, V36) the list is read from the engine and this table is its
+// (`make.kinds`, V31, V36) the list is read from the engine and this table is its
 // fallback; until then nothing feeds it and the table is the list.
 import type { IconName } from "../../components/icon";
 
@@ -38,7 +38,7 @@ export interface MakeKind {
   coming?: boolean;
 }
 
-/** A kind as the engine serves it from `make.kinds` (engine ask 5e; needs Vivek, V31 and V36).
+/** A kind as the engine serves it from `make.kinds` (engine ask 5e; V31 and V36).
  * Built against this typed shape; nothing in the product feeds it yet. */
 export interface ServedKind {
   id: string;

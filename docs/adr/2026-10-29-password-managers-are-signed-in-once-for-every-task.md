@@ -3,12 +3,12 @@
 Amended by `2026-11-15-commands-never-read-the-saved-sign-ins.md`: no command reads the
 managers' state.
 
-Grok Bot reaches for a connected password manager before the Secure Form, and Atlas does the same
-with 1Password and Bitwarden, as extensions in the cloud computer's Chrome. Each task browses in
+Atlas reaches for a connected password manager before the Secure Form, so the user isn't asked
+for a password their manager already holds: 1Password and Bitwarden, as extensions in the cloud computer's Chrome. Each task browses in
 its own Chrome profile, and a manager keeps its sign-in in that profile's extension storage, which
 saved sign-ins (cookies and site storage) don't carry. So `cloud_computer/password_managers.py`
 keeps one copy of each manager's extension storage outside the profiles, written only by the
-service's user (commands read it, as on Grok Bot:
+service's user (commands read it:
 `docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md`), copies it into every starting browser, and takes it back at Hand back and as a
 browser closes: the user signs in once with Take over and every task can use it. Atlas never reads
 a manager's contents. It opens the manager's own inline menu on the field the engine named and

@@ -237,10 +237,10 @@ def test_a_page_at_a_new_address_cant_take_a_forgotten_persons_name_later(
     database: sqlite3.Connection,
 ) -> None:
     _forget_tom(database)
-    gmail = _AS_NAMED.replace(_HANDLES, "handles: [tr.test@gmail.com]\n")
+    gmail = _AS_NAMED.replace(_HANDLES, "handles: [tr1975.example@gmail.com]\n")
     # A reading may keep a page of an address alone, named by it.
     write(
-        [Change("people/tr.md", gmail.replace("Tom Reed", "tr.test@gmail.com"))],
+        [Change("people/tr.md", gmail.replace("Tom Reed", "tr1975.example@gmail.com"))],
         by="atlas",
         why="r",
     )
@@ -250,11 +250,13 @@ def test_a_page_at_a_new_address_cant_take_a_forgotten_persons_name_later(
     with pytest.raises(Refused, match="The user said to forget Tom Reed"):
         write([Change(page.path, gmail, page.version)], by="atlas", why="reading: named")
     # Nor does a record keeping someone Left out at a new address grow into his page.
-    path = leave_out("t.reed@me.com", by="them", why="unsubscribe", source="c-1", name="Tom Reed")
+    path = leave_out(
+        "t.reed.example@me.com", by="them", why="unsubscribe", source="c-1", name="Tom Reed"
+    )
     record = read(path)
     assert record is not None
-    named = record.text.replace("name: t.reed@me.com", "name: Tom Reed")
-    grown = named.replace("# t.reed@me.com", "# Tom Reed") + "\n- CFO at Northwind.\n"
+    named = record.text.replace("name: t.reed.example@me.com", "name: Tom Reed")
+    grown = named.replace("# t.reed.example@me.com", "# Tom Reed") + "\n- CFO at Northwind.\n"
     with pytest.raises(Refused, match="The user said to forget Tom Reed"):
         write([Change(path, grown, record.version)], by="atlas", why="reading")
 
@@ -308,12 +310,12 @@ def test_the_trail_names_no_forgotten_person_and_counts_no_forget_as_atlas_s_upd
     # Atlas's own change, named by the address alone, never by what his mail called him.
     database.execute(
         "INSERT INTO rolodex_item_people (connection_id, kind, item_id, address, name, role)"
-        " VALUES (?, 'email', 'm-1', 't.reed@me.com', 'Tom Reed', 'cc')",
+        " VALUES (?, 'email', 'm-1', 't.reed.example@me.com', 'Tom Reed', 'cc')",
         (connection_id,),
     )
     database.commit()
-    forgotten.mark(database, [forgotten.of_handle("t.reed@me.com")], now=3_000.0)
-    leave_out("t.reed@me.com", by="them", why="unsubscribe", source="c-1", name="Tom Reed")
+    forgotten.mark(database, [forgotten.of_handle("t.reed.example@me.com")], now=3_000.0)
+    leave_out("t.reed.example@me.com", by="them", why="unsubscribe", source="c-1", name="Tom Reed")
 
     texts = [entry.text for entry in trail_rolodex.page_updates(database, datetime.UTC)]
     assert texts and not any("Tom Reed" in text for text in texts)

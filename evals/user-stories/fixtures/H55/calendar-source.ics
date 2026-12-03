@@ -1,0 +1,10 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Harness96//Synthetic Sources//EN
+BEGIN:VEVENT
+UID:harness96-cedar-call
+DTSTART;TZID=America/New_York:20261027T090000
+DTEND;TZID=America/New_York:20261027T093000
+SUMMARY:Harness96 Cedar security review
+END:VEVENT
+END:VCALENDAR

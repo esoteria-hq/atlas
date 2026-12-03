@@ -2,7 +2,7 @@
 /* ============================================================
    THE ATLAS ORB, Appearance identity (brand v5). v2, 2026-10-09.
 
-   ONE ENGINE FOR EVERY RENDER (Akash, 2026-10-09: "no deviation"):
+   ONE ENGINE FOR EVERY RENDER (no deviation):
    the logo mark, the app orb, the website hero and every marketing
    render come from the geometry in this file. The logo kit is
    exported from orbDots() (export-mark.mjs); the app and the site
@@ -15,7 +15,7 @@
    dots take the find colour (the spectrum, or the book colour when
    a book is set). That gathered frame, at yaw 0.6, IS the logo.
 
-   TWO SCALES (Akash 2026-10-09): below 64 px most states are told by
+   TWO SCALES: below 64 px most states are told by
    light passing over still dots (the Round 4 light language); 64 px
    and up, by dot motion. Alerting looks the same at every size: the
    gather, so the favicon and the app orb agree.

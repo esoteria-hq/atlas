@@ -1,9 +1,8 @@
 """RunControl: reaching into a run from outside it: stopping it, yielding it while the engine
 restarts, cutting its model call short for a stop, and handing it the user's corrections, which
-wait for the step going, as Grok Bot's steered messages do
+wait for the step going
 (docs/adr/2026-11-04-a-message-sent-while-atlas-works-waits-for-the-step.md), unless the model call
-going is stuck: then a correction cuts it short, as Grok Bot ends a step stuck on an unresponsive
-model for a new message
+going is stuck: then a correction cuts it short
 (docs/adr/2026-11-07-a-message-sent-to-a-stuck-model-call-cuts-it-short.md). A Subagent's run
 that ends handing the Screen to the user refuses the corrections it hasn't read (`hand_over`)."""
 
@@ -16,14 +15,13 @@ from atlas.harness.model_call_limits import Silence
 from atlas.pictures import Picture
 
 # How a correction reaches the run: "steered", once the step going now (a model call, a
-# compression, a tool) has finished, as Grok Bot's steer inbox delivers at the step boundary;
+# compression, a tool) has finished, at the step boundary;
 # "redirected", the model call going cut short to take it because it was stuck (`STUCK_SECONDS`).
 type CorrectionStatus = Literal["redirected", "steered"]
 
 # A model call this long without an event from the model (a keep-alive line is none: the model
-# hasn't begun) is stuck, and a correction waiting cuts it short: Grok Bot's "Stop or a new message
-# ends a Bot that's stuck on an unresponsive step within about 30 seconds" (Grok Bot study,
-# changelog/trace-D.md D02). A model thinking quietly (an API that keeps its reasoning to itself)
+# hasn't begun) is stuck, and a correction waiting cuts it short within about
+# 30 seconds. A model thinking quietly (an API that keeps its reasoning to itself)
 # is never stuck while it thinks. Tests shorten it.
 STUCK_SECONDS = 30.0
 
@@ -127,10 +125,7 @@ class RunControl:
 
     def hand_over(self) -> None:
         """The run ends here waiting on the user's Hand back: corrections it hasn't taken are
-        refused (`HandedOver`) instead of carrying it on, and so is any later one, as Grok Bot
-        ends the turn once at a hand-over (`endTurnOnce`, sand-host/host-main.cjs:796667-796671)
-        and settles every steer not yet delivered as not delivered
-        (runner/steer/turn-steer.js:68-72)."""
+        refused (`HandedOver`) instead of carrying it on, and so is any later one."""
         self._handed_over = True
         self._refuse_corrections(HANDED_OVER_FIRST, HandedOver)
 
@@ -147,7 +142,7 @@ class RunControl:
         place when given.
 
         The step going now, a model call, a compression or a tool, finishes first ("steered"),
-        as Grok Bot's steer inbox delivers a message at the next step boundary, unless it is a
+        so the message lands at the next step boundary, unless it is a
         model call stuck `STUCK_SECONDS` without a word from the model: that is cut short for it
         ("redirected"), at once or once it has been silent that long. The run takes every
         correction waiting, in the order they came, before its next model call, and a reply that

@@ -19,7 +19,7 @@ from atlas.api.contracts.card_outcome import (
     OutcomeSavingToDrafts,
     YesForms,
 )
-from atlas.api.kind_views import yes_word
+from atlas.api.kind_views import view_of, yes_word
 from atlas.api.yes_forms import not_through, under_way, went_through
 from atlas.card_kinds import facts
 from atlas.store.card_outcomes import (
@@ -45,10 +45,11 @@ _RULE_AFTER_SEND = {
     "not_saved": "Not added: your Allow rules are full",
 }
 # A card the user chose to send themselves, at each stage of its hand-over: its pill's word and
-# the line under its title (Send it myself's own words: "sending", "sent").
+# the line under its title (Send it myself's own words: "sending"). A Hand back says nothing of
+# whether the page went, so the card claims no send: Atlas's check says it in the chat.
 _SENT_YOURSELF = {
     "holding": ("You're sending it", "Press Hand back on the Screen when you're done."),
-    "done": ("Sent by you", None),
+    "done": ("Handed back", "Atlas checks whether it went and tells you here."),
     "skipped": ("Skipped", "You skipped it, so it may not have gone."),
     "closed": ("Screen closed", "You closed the Screen without handing back."),
     "unknown": ("Left to you", None),
@@ -134,7 +135,7 @@ def _went(view: ApprovalCard, yes: YesForms) -> _Line:
     if accepted:
         return _Line("went", "Sent", accepted, accepted)
     if held and view.always_allowed:
-        return _Line("went", "Always allowed", None, "Added to your Allow rules")
+        return _Line("went", "Always allowed", None, view_of(view.kind).held.always_kept(view))
     if held and facts(view.kind).handed_on:
         return _Line("went", yes.went, None, view.summary)
     if held:

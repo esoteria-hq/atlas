@@ -1,5 +1,5 @@
-// The Trail's list, as a statement (Akash, round 6: "show this information to the user in a better
-// manner"): each day is its rows flat on the page (REDESIGN-R5 P2), in three weights. First what Atlas
+// The Trail's list, as a statement (the information shown to the user in a better
+// manner): each day is its rows flat on the page (REDESIGN-R5 P2), in three weights. First what Atlas
 // did in the rep's name or that carries a door: a full row saying what, on whose say-so, and, in the
 // right-hand column like a bank statement, what it put in play and when. Then what it wrote for the
 // rep, a line each. Last its housekeeping (reads, holds on the rep's own calendar, things learned),

@@ -56,10 +56,10 @@ def clock() -> MovableClock:
 @pytest.fixture(autouse=True)
 def the_users_day(isolated_home: Path) -> None:
     config.save_rep_timezone("UTC")
-    write_entries(isolated_home, "USER.md", "Vivek is a founder and engineer, not in sales.")
+    write_entries(isolated_home, "USER.md", "Rowan is a founder and engineer, not in sales.")
     with closing(connect()) as database:
         save_connection(
-            database, provider="google", address="me@esoteria.ai", name="Me", scopes=(), now=1.0
+            database, provider="google", address="me@example.com", name="Me", scopes=(), now=1.0
         )
         a_meeting(database, "Keel renewal", NOW + timedelta(minutes=5), "dana@keelmarine.com")
 
@@ -127,7 +127,7 @@ def test_the_call_reads_the_user_and_their_day_and_assumes_no_job(
     read_once_written(rpc)
 
     sent = str(conversation(starters_asked(fake_openai)[0]))
-    assert "Memory: Vivek is a founder and engineer, not in sales." in sent
+    assert "Memory: Rowan is a founder and engineer, not in sales." in sent
     assert f"Meeting still to come today: {MEETING}" in sent
     assert "now 10:00 am" in sent
     assert "salesperson" not in INSTRUCTIONS
@@ -192,7 +192,7 @@ def test_a_new_memory_line_asks_again_after_a_minute_not_ten(
     written(fake_openai, PREP)
     read_once_written(rpc)
 
-    write_entries(isolated_home, "USER.md", "Vivek runs the platform team.")
+    write_entries(isolated_home, "USER.md", "Rowan runs the platform team.")
     assert rpc.call("starters.today")["written"] is False
     assert len(starters_asked(fake_openai)) == 1
 
@@ -211,7 +211,7 @@ def test_a_read_says_when_starters_it_is_owed_may_be_written(
     written(fake_openai, PREP)
     assert read_once_written(rpc)["again_in"] is None
 
-    write_entries(isolated_home, "USER.md", "Vivek runs the platform team.")
+    write_entries(isolated_home, "USER.md", "Rowan runs the platform team.")
     clock.now = NOW + timedelta(seconds=20)
     read = rpc.call("starters.today")
     assert (read["written"], read["preparing"]) == (False, False)
@@ -278,7 +278,7 @@ def test_a_pick_is_told_to_the_next_call_and_prepares_no_starters_itself(
     assert read["preparing"] is False
     assert len(starters_asked(fake_openai)) == 1
 
-    write_entries(isolated_home, "USER.md", "Vivek runs the platform team.")
+    write_entries(isolated_home, "USER.md", "Rowan runs the platform team.")
     written(fake_openai, to_try=(INVESTOR_UPDATE,))
     assert rpc.call("starters.today")["preparing"] is True
     until(lambda: len(starters_asked(fake_openai)) == 2)
@@ -298,7 +298,7 @@ def test_a_waiting_draft_decided_takes_its_starter(
         session_id=task.session_id,
         tool_call_id="call-1",
         connection_id=None,
-        account="me@esoteria.ai",
+        account="me@example.com",
         kind="email.send",
         payload={"to": ["dana@keelmarine.com"], "subject": "Terms", "body": "Here."},
         summary="Email Dana Kim: Terms",

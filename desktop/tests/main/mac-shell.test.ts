@@ -15,7 +15,7 @@ const shells: MacShell[] = [];
 function shell(): MacShell {
   const made = macShell({
     home,
-    env: { PATH: "/usr/bin:/bin", ATLAS_TEST_USER: "vivek" },
+    env: { PATH: "/usr/bin:/bin", ATLAS_TEST_USER: "rowan" },
     shell: (command) => ({ program: "/bin/sh", args: ["-c", command] }),
   });
   shells.push(made);
@@ -51,7 +51,7 @@ describe("commands that change the computer", { timeout: 20_000 }, () => {
     });
 
     expect(ran).toMatchObject({ exit_code: 0, timed_out: false, job_id: null, running: false });
-    expect(ran.output).toBe(`${home}\nvivek\nmade\n`);
+    expect(ran.output).toBe(`${home}\nrowan\nmade\n`);
   });
 
   it("runs in the folder it names, and is stopped when its seconds pass", async () => {

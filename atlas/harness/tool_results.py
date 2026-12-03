@@ -22,8 +22,8 @@ TURN_CHARS = 200_000
 _POINTER_CHARS = 1_000
 # Tools whose results are saved again only past TURN_CHARS: Read and SearchFiles give bounded
 # pages already, a catalog of tools or actions cut in the middle would hide the ones there
-# (each takes a query to narrow it), and a skill cut in the middle would hide its rules: Grok
-# Bot's shopping and purchases skills are 58 KB and 43 KB (Skill keeps each file under 512 KiB).
+# (each takes a query to narrow it), and a skill cut in the middle would hide its rules: a
+# skill may run to tens of KB (Skill keeps each file under 512 KiB).
 _READ_IN_PAGES = frozenset({"Read", "SearchFiles", "GetDynamicTools", "SearchAppActions", "Skill"})
 
 

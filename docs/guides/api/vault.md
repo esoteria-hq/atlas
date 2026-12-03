@@ -5,7 +5,7 @@ Settings › Vault and Settings › Secrets. Moved from `atlas/api/AGENTS.md`.
 Settings › Vault: `vault.list`, `vault.save`, `vault.update` (the whole entry, so a field may be
 cleared), `vault.save_login`, `vault.update_login` (the whole login; a null `password` keeps the
 saved one) and `vault.delete` (any entry) (`vault_handlers.py`, `contracts/registry_vault.py`).
-No method answers a password: it crosses the wire only into the engine, as Grok Bot's Vault shows a
+No method answers a password: it crosses the wire only into the engine, so the Vault shows a
 saved password to nobody. A listed entry carries `contact` or `login` (`VaultLogin`, no password),
 or neither and `unreadable` for one that won't open with the Vault's key; its edit is
 `INVALID_PARAMS` saying to remove it. A Vault the

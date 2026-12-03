@@ -144,8 +144,7 @@ def test_each_run_gets_the_shared_sections_then_its_own_then_skills(run: str) ->
     if run != "first_discovery":
         shared.insert(shared.index("# Doing the work") + 1, "# Delegating and multitasking")
     assert headings(text) == [*shared, MAIN_RUNS[run], "# Skills"]
-    # Then its session context, the day it started first; no model named, as Grok Bot's prompt
-    # names none.
+    # Then its session context, the day it started first; no model named.
     _, context = session_context.split(text)
     assert context.startswith(session_context.OPEN)
     assert context.split("\n\n")[2].startswith("Conversation started: ")
@@ -417,7 +416,7 @@ def test_what_an_accepted_quote_permits_is_said_in_the_main_instructions() -> No
     assert own.count("stops and exclusions still apply") == 1
 
 
-def test_grok_s_send_rules_are_said_only_to_a_session_that_can_send() -> None:
+def test_the_send_rules_are_said_only_to_a_session_that_can_send() -> None:
     sending = section(prompt(), "# Never send email or messages unasked")
 
     assert "Draft by default, even when they asked you to send" in sending
@@ -506,7 +505,7 @@ def test_an_open_items_check_reads_its_routines_instructions_after_its_surface()
     assert text.index(ROUTINE) < text.index("Every Monday, list my quiet deals.")
 
 
-def test_a_subagent_gets_grok_bots_helper_prompt_and_none_of_the_main_instructions() -> None:
+def test_a_subagent_gets_the_helper_prompt_and_none_of_the_main_instructions() -> None:
     text = prompt("executor", instructions="Delegated task: read the Acme thread.")
 
     assert text.startswith("You are Atlas running as the executor Subagent.\n")

@@ -3,12 +3,10 @@ fixtures (`tests/suite_fixtures.py`, the fake providers among them) loaded in ev
 runs tests. This file imports no engine code: xdist's controller, which only hands tests to its
 workers, loads it alone and starts them at once, instead of importing the whole engine first."""
 
-import fcntl
-import json
 from pathlib import Path
 
 import pytest
-from shard_parts import deal, recorded, test_files
+from shard_parts import deal, record, recorded, test_files
 
 # The fixtures every test sees, from every test directory: every test's throwaway ATLAS_HOME, the
 # fake OpenAI, and the fake providers.
@@ -28,11 +26,6 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help="write each test file's time in this run into tests/durations.json, which --shard "
         "deals files by",
     )
-
-
-# Seconds each test file took in the run that last recorded it (`--record-durations`; CI's shards
-# keep theirs for scripts/durations_from_ci.py): --shard deals files by them.
-DURATIONS = Path(__file__).parent / "durations.json"
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -101,12 +94,4 @@ def pytest_runtest_logreport(report: pytest.TestReport) -> None:
 def pytest_sessionfinish(session: pytest.Session) -> None:
     config = session.config
     if config.getoption("record_durations") and not hasattr(config, "workerinput"):
-        # Locked: a shard's processes each add their own files' times as they end.
-        with DURATIONS.open("a+") as file:
-            fcntl.flock(file, fcntl.LOCK_EX)
-            file.seek(0)
-            kept: dict[str, float] = json.loads(file.read() or "{}")
-            kept.update({name: round(total, 2) for name, total in _seconds.items()})
-            file.seek(0)
-            file.truncate()
-            file.write(json.dumps(dict(sorted(kept.items())), indent=0) + "\n")
+        record(_seconds)

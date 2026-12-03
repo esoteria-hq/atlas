@@ -9,27 +9,27 @@ from atlas.forgotten_topics import topic_of
 @pytest.mark.parametrize(
     ("line", "on_it"),
     [
-        ("Vivek", True),
-        ("Name: Vivek", True),
-        ("It's Vivek", True),
-        ("- Vivek's", True),
-        ("Vivek works at Acme", False),
+        ("Rowan", True),
+        ("Name: Rowan", True),
+        ("It's Rowan", True),
+        ("- Rowan's", True),
+        ("Rowan works at Acme", False),
         ("Name: Priya", False),
-        ("Vivek: likes golf", False),
+        ("Rowan: likes golf", False),
     ],
 )
 def test_memory_and_the_rolodex_agree_on_a_one_word_topic(line: str, on_it: bool) -> None:
-    topic = topic_of("Vivek")
+    topic = topic_of("Rowan")
 
     assert topic.holds(line) is on_it
     assert (topic.line_pattern().search(line) is not None) is on_it
 
 
 def test_a_long_run_of_the_word_is_judged_at_once() -> None:
-    # Each "vivek" could be read as a new word or as the rest of the last one: 2^30 ways before.
-    line = "vivek" * 30 + " Kubernetes"
+    # Each "rowan" could be read as a new word or as the rest of the last one: 2^30 ways before.
+    line = "rowan" * 30 + " Kubernetes"
 
-    assert topic_of("Vivek").line_pattern().search(line) is None
+    assert topic_of("Rowan").line_pattern().search(line) is None
 
 
 def test_the_user_memory_is_written_about_tells_nothing_about_a_line() -> None:
@@ -63,7 +63,7 @@ def test_a_word_holds_a_topics_word_only_in_another_form_of_it(line: str, on_it:
     ("forgotten", "other"),
     [
         ("Dan", "Name: Daniel"),
-        ("Viv", "Name: Vivek"),
+        ("Row", "Name: Rowan"),
         ("Al", "Name: Alan Wu"),
         ("Li", "The user lives in LA."),
     ],

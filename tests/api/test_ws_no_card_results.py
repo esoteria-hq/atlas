@@ -29,7 +29,7 @@ from tests.tools.crm_cards import PILOT
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 RULE = "Send my follow-up emails without asking"
 TO_SAM: Json = {"to": ["sam@acme.com"], "subject": "Follow-up", "body": "Hi Sam, any news?"}
 TO_CONTRACT: Json = {"record": PILOT, "changes": {"stage": "Contract sent"}}
@@ -39,7 +39,7 @@ REASON = "This moves the Acme pilot to Contract sent. Nobody asked for that chan
 @pytest.fixture(autouse=True)
 def gmail(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
     config.save_rep_timezone("America/New_York")
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 @pytest.fixture

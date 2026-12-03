@@ -1,4 +1,4 @@
-// The chat's Cloud computer entry, Grok Bot's way: a chat that used the cloud computer, by Atlas's
+// The chat's Cloud computer entry: a chat that used the cloud computer, by Atlas's
 // own browsing or a helper it handed browsing to, has an entry at its top that opens the Screen in
 // the side pane, after the Screen was closed and after a reload too; it says whether the computer
 // is sleeping, waking up or awake, and is lit while Atlas or a helper is on it. Opening it only
@@ -160,7 +160,7 @@ it("is lit while the helper is on the computer, and not once it has finished", a
 
   vi.useFakeTimers();
   await finished(run);
-  // Grok Bot's stays lit 2.5 s after its computer stops: still lit just before, not just after.
+  // It stays lit 2.5 s after its computer stops: still lit just before, not just after.
   await wait(2_450);
   expect(entry()).toHaveAccessibleDescription(BUSY);
   await wait(100);
@@ -170,8 +170,8 @@ it("is lit while the helper is on the computer, and not once it has finished", a
 it("a helper started in the background keeps it lit while that helper runs, after its hand-off step ended", async () => {
   const engine = new FakeEngine();
   const { run } = await handedOff(engine);
-  // The hand-off returns at once; the helper keeps browsing on its own (Grok Bot lights the
-  // header while the agent has a running computerUse helper, app@2914148).
+  // The hand-off returns at once; the helper keeps browsing on its own (the entry stays
+  // lit while a computerUse helper runs).
   const job = (id: string, status: "waiting" | "running" | "completed", helper: boolean) => ({
     steps: [],
     id,

@@ -37,7 +37,7 @@ The engine is the only door. The cloud computer's service starts a job only when
 The desktop shows no picker of coding agents. So neither has a switch of its own.
 
 Reading the user's Claude Code and Codex setup on their Mac (`FetchConnectedActivity`, after its
-card) stays on. It runs neither program and Grok Bot does it too
+card) stays on. It runs neither program
 (`docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md`).
 
 ## Considered options

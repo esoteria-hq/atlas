@@ -1,7 +1,6 @@
 """Memory keeps the user's name or what to call them only as the user stated it in their own chat:
 a name read off a draft, an address or a computer is never saved (E020 saved "Dana" from one
-draft; Grok Bot's SetUserAttribute saves a stated value, an inferred one only when nothing is
-saved, ~/code/grok-re/system-prompt/tools-all/TOOLS.md:1369)."""
+draft)."""
 
 import asyncio
 import json

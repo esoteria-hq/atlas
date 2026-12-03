@@ -1,4 +1,4 @@
-"""The rep's Slack for the Slack draft card's tests: Vivek in Esoteria's workspace, a team channel,
+"""The user's Slack for the Slack draft card's tests: Rowan in Esoteria's workspace, a team channel,
 a
 channel shared with Acme holding Priya's question, and a chat run in which the model calls
 DraftExternalMessage once for Slack, with the approval card it proposed and what became of
@@ -18,19 +18,19 @@ from tests.fakes.slack_content import SlackChannel, SlackPost
 type Json = dict[str, Any]
 
 ESOTERIA = SlackWorkspace("T0ESO", "Esoteria", "esoteria")
-VIVEK = SlackMember("U0VIVEK", "vivek@esoteria.ai", real_name="Vivek Kashyap", handle="vivek")
+ROWAN = SlackMember("U0ROWAN", "rowan@example.com", real_name="Rowan Holland", handle="rowan")
 PRIYA = SlackMember("U0PRIYA", "priya@acme.com", real_name="Priya Rao", handle="priya")
-SAM = SlackMember("U0SAM", "sam@esoteria.ai", real_name="Sam Lee", handle="sam")
+SAM = SlackMember("U0SAM", "sam@example.com", real_name="Sam Lee", handle="sam")
 # 2026-10-09 14:00 UTC, an hour before the test clock, and a reply to it a minute later.
 ASKED = "1791554400.000100"
 ANSWERED = "1791554460.000100"
 TEAM = (
     PRIYA,
     SAM,
-    SlackChannel("C0DEALS", "deals", members=("U0VIVEK", "U0SAM")),
-    SlackChannel("C0ACME", "acme-deal", shared=True, members=("U0VIVEK", "U0PRIYA"), people=42),
-    SlackPost("C0ACME", "U0PRIYA", ASKED, "Can we meet <@U0VIVEK> on Thursday?"),
-    SlackPost("C0ACME", "U0VIVEK", ANSWERED, "Let me check", thread_ts=ASKED),
+    SlackChannel("C0DEALS", "deals", members=("U0ROWAN", "U0SAM")),
+    SlackChannel("C0ACME", "acme-deal", shared=True, members=("U0ROWAN", "U0PRIYA"), people=42),
+    SlackPost("C0ACME", "U0PRIYA", ASKED, "Can we meet <@U0ROWAN> on Thursday?"),
+    SlackPost("C0ACME", "U0ROWAN", ANSWERED, "Let me check", thread_ts=ASKED),
 )
 ASKED_LINK = "https://esoteria.slack.com/archives/C0ACME/p1791554400000100"
 ANSWERED_LINK = (
@@ -40,8 +40,8 @@ ANSWERED_LINK = (
 
 
 def connect_esoteria(rpc: Rpc, browser: TestClient, fake_slack: FakeSlack) -> None:
-    """Vivek connects Esoteria's workspace, which holds TEAM."""
-    connect_slack(rpc, browser, fake_slack, ESOTERIA, VIVEK)
+    """Rowan connects Esoteria's workspace, which holds TEAM."""
+    connect_slack(rpc, browser, fake_slack, ESOTERIA, ROWAN)
     fake_slack.content(ESOTERIA).add(*TEAM)
 
 

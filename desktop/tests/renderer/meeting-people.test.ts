@@ -27,7 +27,7 @@ const marcus: Person = {
   name: "Marcus Lee",
   relationship: "client",
 };
-const DANA = { name: "Dana Kim", addresses: ["dana@keel.com", "dana.kim@gmail.com"] };
+const DANA = { name: "Dana Kim", addresses: ["dana@keel.com", "dana.kim.example@gmail.com"] };
 const NOBODY = { name: null, addresses: [] };
 
 it("a guest listed by address is named as the Rolodex names them", () => {
@@ -42,9 +42,11 @@ it("a guest the Rolodex has under another of their addresses is them", () => {
 
 it("a guest the Rolodex doesn't have shows the part before the @, the domain under it", () => {
   const shown = (address: string) => whoOf([address], [priya], NOBODY).map(shownAs)[0];
-  expect(whoOf(["your.name@gmail.com"], [priya], NOBODY)[0]?.name).toBe("your.name@gmail.com");
-  expect(shown("your.name@gmail.com")).toEqual({
-    name: "your.name",
+  expect(whoOf(["guestexample10@gmail.com"], [priya], NOBODY)[0]?.name).toBe(
+    "guestexample10@gmail.com",
+  );
+  expect(shown("guestexample10@gmail.com")).toEqual({
+    name: "guestexample10",
     about: "gmail.com",
   });
   expect(shown("priya@acme.com")).toEqual({
@@ -55,7 +57,11 @@ it("a guest the Rolodex doesn't have shows the part before the @, the domain und
 });
 
 it("the user is known by any of their own addresses, or by their name", () => {
-  const who = whoOf(["Dana.Kim@gmail.com", "dana@keel.com", "Dana Kim", "ana@keel.com"], [], DANA);
+  const who = whoOf(
+    ["Dana.Kim.Example@gmail.com", "dana@keel.com", "Dana Kim", "ana@keel.com"],
+    [],
+    DANA,
+  );
   expect(who.map((w) => w.you)).toEqual([true, true, true, false]);
 });
 

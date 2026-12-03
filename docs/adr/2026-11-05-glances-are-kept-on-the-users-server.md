@@ -3,8 +3,7 @@
 A Glance, the text of the Mac's front window, is sent to the user's profile on the server and kept
 there for 90 days, not kept on the Mac for the engine to ask for. The Rolodex reading and the memory
 upkeep run on the server every hour, and the Round already leaves the Mac out because it may be
-asleep; Glances kept on the Mac would reach none of them while the lid is shut. Minimi, the one
-product we found that reads the screen continuously, also sends every capture to its server.
+asleep; Glances kept on the Mac would reach none of them while the lid is shut.
 
 The Mac decides what leaves it: password fields, private windows and the built-in list (password
 managers, banks, payroll, health, sign-in pages) are dropped before a Glance is sent. So is a
@@ -19,7 +18,7 @@ site that is no app Atlas connects by its host, so the next mail app is one more
 title alone, since a message opened in its own window is titled by its subject (ESO-571). Atlas
 reads the user's own accounts through their connections anyway. Any other page of an app Atlas can
 connect (`atlas/app_sites.py`'s `APP_SITES`) goes, as before ESO-240, unless its address clearly
-names another account (decision B, Vivek, 2026-11-27; ESO-580): a workspace the user didn't connect
+names another account (decision B; ESO-580): a workspace the user didn't connect
 on that app (Slack's team id or workspace host, HubSpot's portal id, ESO-566; Linear's workspace
 key, ESO-568), or an address the page carries as its account (Google's `authuser=` or
 `/u/<address>/`, Microsoft's `login_hint=`) that isn't connected there. An address in its title or
@@ -31,8 +30,7 @@ messages, unsealed, so keyword search works; Forget, Forget everything and expor
 
 ## Considered options
 
-- **Keep Glances on the Mac and let the engine ask for them over the device line**, as Minimi's
-  server agent asks its Mac. Rejected: nothing hourly could read them while the Mac sleeps, and the
+- **Keep Glances on the Mac and let the engine ask for them over the device line**. Rejected: nothing hourly could read them while the Mac sleeps, and the
   device line has no push today either way.
 - **Seal Glance text with the Vault key.** Not now: keyword search over sealed text needs its own
   design. It can follow if Glances need more than chat messages get.

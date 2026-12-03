@@ -1,4 +1,4 @@
-"""Pictures from the web, Grok Bot's way: WebSearch's `images` brings Tavily's pictures for a
+"""Pictures from the web: WebSearch's `images` brings Tavily's pictures for a
 query, each with what it shows and the page it is on; with a cloud computer Atlas downloads one
 there and attaches it, and with none WebFetch keeps a picture the search found as the task's file,
 which the chat shows."""
@@ -119,7 +119,7 @@ def test_only_a_picture_the_search_found_is_fetched_by_the_engine(
     assert "error" in read
 
 
-def test_with_a_cloud_computer_the_picture_is_downloaded_there_as_grok_bot_does(
+def test_with_a_cloud_computer_the_picture_is_downloaded_there(
     fake_openai: FakeOpenAI, rpc: Rpc, pictures: list[httpx.Request]
 ) -> None:
     name_cloud_computer()

@@ -1,4 +1,4 @@
-// The Secret request card (GLOSSARY: Secret), Grok Bot's secret-request: Atlas asks the user for an
+// The Secret request card (GLOSSARY: Secret): Atlas asks the user for an
 // API key or token a command on the cloud computer needs, and the user pastes it into a masked box.
 // It is an asked card under the reply whose request_secret step asked (`AskedCards.tsx`). The
 // value lives only in this card's own state while typed: Submit sends it on its own request
@@ -20,7 +20,7 @@ import {
 import { Button } from "../../components/ui/button";
 import { useCardRequest } from "./use-card-request";
 
-/** What the card says of where the value goes, as Grok Bot's says it. */
+/** What the card says of where the value goes. */
 export const STORED_SECURELY = "Stored securely, never shown to Atlas.";
 
 /** What a settled card says in place of its box. */

@@ -1,5 +1,5 @@
 """Auto Review checks steering a running Subagent and setting a saved routine going again, as
-Grok's reviews helper steers and routine writes, over /ws with a scripted reviewer: a
+it reviews helper steers and routine writes, over /ws with a scripted reviewer: a
 `MessageSubagent` is reviewed with its words and a block steers nothing; a routine's resume or
 run now is reviewed and, allowed, goes and leaves a receipt, while pausing one is never reviewed;
 and a blocked run now's retry makes the Auto Review card, whose Allow has the run make it again."""

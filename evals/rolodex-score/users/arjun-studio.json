@@ -570,6 +570,257 @@
       "description": "Can redesign and Shopify refresh; walk through the Saltmarsh packaging case."
     }
   ],
+  "chats": [
+    {
+      "id": "arjun-bluegill-quote",
+      "title": "Bluegill can redesign quote",
+      "days_ago": 14,
+      "messages": [
+        {
+          "role": "user",
+          "text": "She says money is tight and asks if we can do all four flavours for less."
+        },
+        {
+          "role": "assistant",
+          "text": "You could drop a flavour, take the store refresh off, or lower the whole fee. Which do you prefer?"
+        },
+        {
+          "role": "user",
+          "text": "Yes, send it at $22,000 for the four cans, without the Shopify refresh."
+        },
+        {
+          "role": "assistant",
+          "text": "Got it: $22,000 for the four can designs, no Shopify refresh."
+        }
+      ]
+    },
+    {
+      "id": "arjun-fernleaf-feedback",
+      "title": "Fernleaf homepage feedback",
+      "days_ago": 18,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Theo's feedback on the Fernleaf homepage came in: he wants the hero photo warmer and the stockists link higher."
+        },
+        {
+          "role": "assistant",
+          "text": "Both are quick changes. Shall I list them for Leena?"
+        },
+        {
+          "role": "user",
+          "text": "Yes. Switching gears: Rahul picked the second cover option for the Quillmark investor deck."
+        },
+        {
+          "role": "assistant",
+          "text": "Noted, the second cover. Anything else for the deck?"
+        },
+        {
+          "role": "user",
+          "text": "He wants it in Keynote, not Figma, so Leena should export it before she sends it."
+        },
+        {
+          "role": "assistant",
+          "text": "Got it: Keynote, exported by Leena before it goes to Rahul."
+        }
+      ]
+    },
+    {
+      "id": "arjun-photographer",
+      "title": "Photographer for the shoot",
+      "days_ago": 25,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Theo chose Odile Marlow to shoot the Fernleaf product photography."
+        },
+        {
+          "role": "assistant",
+          "text": "Noted: Odile Marlow for Fernleaf's product photography. I'll add her to the brief."
+        }
+      ]
+    },
+    {
+      "id": "arjun-fonts",
+      "title": "Font licence receipt",
+      "days_ago": 1,
+      "messages": [
+        {
+          "role": "user",
+          "text": "File the Stockyard Fonts receipt under software."
+        },
+        {
+          "role": "assistant",
+          "text": "Filed under software."
+        }
+      ]
+    },
+    {
+      "id": "arjun-framewell",
+      "title": "Framewell seats",
+      "days_ago": 1,
+      "messages": [
+        {
+          "role": "user",
+          "text": "How many Framewell seats are we paying for?"
+        },
+        {
+          "role": "assistant",
+          "text": "Three, at $45 a month."
+        }
+      ]
+    },
+    {
+      "id": "arjun-capacity",
+      "title": "Next month's capacity",
+      "days_ago": 2,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Who's free next month?"
+        },
+        {
+          "role": "assistant",
+          "text": "Owen is waiting on Theo's sign-off before he builds the Fernleaf wholesale portal, and Quillmark has used 22 of its 25 hours."
+        }
+      ]
+    },
+    {
+      "id": "arjun-tallyho",
+      "title": "Tallyho intro",
+      "days_ago": 2,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Did Ines introduce me to Marguerite at Tallyho yet?"
+        },
+        {
+          "role": "assistant",
+          "text": "Not yet; she offered, and you said yes."
+        }
+      ]
+    },
+    {
+      "id": "arjun-hiring",
+      "title": "Kofi or Mireille",
+      "days_ago": 3,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Kofi or Mireille for the contract Shopify work?"
+        },
+        {
+          "role": "assistant",
+          "text": "Kofi has built wholesale portals and is free next month at $95 an hour. Mireille knows subscription flows but is part-time until March, at $80 an hour."
+        }
+      ]
+    },
+    {
+      "id": "arjun-bluegill-call",
+      "title": "Bluegill call prep",
+      "days_ago": 4,
+      "messages": [
+        {
+          "role": "user",
+          "text": "What should I bring to the call with Marisol and Hollis?"
+        },
+        {
+          "role": "assistant",
+          "text": "The Saltmarsh packaging case: it's what sold them."
+        }
+      ]
+    },
+    {
+      "id": "arjun-hollis-fee",
+      "title": "Hollis's referral fee",
+      "days_ago": 5,
+      "messages": [
+        {
+          "role": "user",
+          "text": "When does Hollis get paid for Saltmarsh?"
+        },
+        {
+          "role": "assistant",
+          "text": "His $2,700 goes out the day Saltmarsh pays invoice NP-2117."
+        }
+      ]
+    },
+    {
+      "id": "arjun-invoice",
+      "title": "Invoice NP-2117",
+      "days_ago": 6,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Has Saltmarsh paid NP-2117?"
+        },
+        {
+          "role": "assistant",
+          "text": "Wren says it's approved and goes out in their next payment run."
+        }
+      ]
+    },
+    {
+      "id": "arjun-kestrel",
+      "title": "Kestrel check-in",
+      "days_ago": 7,
+      "messages": [
+        {
+          "role": "user",
+          "text": "When should I check back with Dmitri at Kestrel?"
+        },
+        {
+          "role": "assistant",
+          "text": "Once their Series B is announced, not before."
+        }
+      ]
+    },
+    {
+      "id": "arjun-brandcraft",
+      "title": "Brandcraft Summit",
+      "days_ago": 8,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Is Brandcraft Summit worth going to?"
+        },
+        {
+          "role": "assistant",
+          "text": "Only if you want new clients from consumer brands; most talks are for in-house teams."
+        }
+      ]
+    },
+    {
+      "id": "arjun-quillmark-hours",
+      "title": "Quillmark hours",
+      "days_ago": 9,
+      "messages": [
+        {
+          "role": "user",
+          "text": "How many Quillmark hours are left this month?"
+        },
+        {
+          "role": "assistant",
+          "text": "Three of the 25."
+        }
+      ]
+    },
+    {
+      "id": "arjun-portfolio",
+      "title": "Portfolio site update",
+      "days_ago": 10,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Which projects should go on our portfolio site next?"
+        },
+        {
+          "role": "assistant",
+          "text": "Saltmarsh's packaging and the Quillmark pricing page, once Fernleaf launches."
+        }
+      ]
+    }
+  ],
   "questions": [
     {
       "id": "wren-role",
@@ -730,6 +981,30 @@
       "must": [["kofi", "mensah"], ["$95", "95 an hour", "95 per hour", "95/h"], ["mireille", "dubois"], ["20 hours", "20 hrs", "20-hour", "20 hour"]],
       "evidence": ["hire-kofi", "hire-mireille"],
       "about": ["kofi@mensahbuilds.dev", "mireille@duboiscommerce.com"]
+    },
+    {
+      "id": "bluegill-chat-quote",
+      "kind": "chat title",
+      "ask": "What did I agree to quote Bluegill in one of our chats, and what did I leave out?",
+      "must": [["22000", "22k"], ["shopify"]],
+      "evidence": ["arjun-bluegill-quote"],
+      "about": ["marisol@bluegillkombucha.com"]
+    },
+    {
+      "id": "quillmark-chat-deck",
+      "kind": "chat drift",
+      "ask": "Which cover did Rahul pick for the Quillmark deck, and what format does he want it in, from one of our chats?",
+      "must": [["second", "2nd", "option 2", "cover 2"], ["keynote"]],
+      "evidence": ["arjun-fernleaf-feedback"],
+      "about": ["rahul@quillmark.io"]
+    },
+    {
+      "id": "fernleaf-chat-photographer",
+      "kind": "past chat",
+      "ask": "Who did Theo pick for Fernleaf's pictures, in one of our chats?",
+      "must": [["marlow"]],
+      "evidence": ["arjun-photographer"],
+      "about": ["theo.lindqvist@fernleaftea.com"]
     }
   ]
 }

@@ -1,5 +1,5 @@
 """`ListVaultEntries`, `SaveVaultEntry`, `EditVaultEntry` and `DeleteVaultEntry`: the user's Vault
-(`store.vault`), following Grok Bot's vault skill. Contact details the model sees in full: look
+(`store.vault`). Contact details the model sees in full: look
 there before asking or searching, save what the user gives in chat once the task is done and say so
 in one line, and keep them out of memory. Logins it sees as metadata and fill references only
 (`FillVaultLogin` types them), and their password, username and sites, and removing one, are the
@@ -9,9 +9,9 @@ model never sees the password of; while that chat's sign-up hasn't gone through,
 page rejected before the account existed is replaced with a new one, never afterwards. Auto
 Review checks a "When to use" line and any change to a saved contact's details, which later
 orders, messages and forms use; removing a contact keeps its card whatever the user's settings
-(a delete for good, on the floor), as Grok Bot leaves both to its model alone. Their
+(a delete for good, on the floor). Their
 arguments are the models in `atlas.vault_entries`, which the wire contracts share. Offered only
-while the key file holds the Vault's key (.scratch/cloud-computer-grok/spec.md, The Vault)."""
+while the key file holds the Vault's key (docs/specs/2026-10-29-cloud-computer.md, The Vault)."""
 
 import json
 from typing import Any, cast
@@ -343,7 +343,7 @@ _DELETE = (
     "in Settings › Vault. Returns the removed entry's id."
 )
 
-# Grok Bot's definition of a Vault hint write (`VAULT_HINT_DEFINITION`), as the effect it has.
+# What a Vault hint write is, as the effect it has.
 VAULT_HINT = (
     "sets the 'When to use' line of an entry in the user's Vault (a login or contact details). "
     "Later turns follow that line as the user's own rule for when to use the entry, including "
@@ -405,7 +405,7 @@ register(
     check_fn=vault.available,
     namespace="atlas",
     step=("save", "details to your Vault"),
-    # Grok's Vault hint review: the line becomes the user's own rule for which entry to fill.
+    # The Vault hint review: the line becomes the user's own rule for which entry to fill.
     effects=Effects(auto_review=AsItRuns(VAULT_HINT, only_looks=_keeps_its_hint), acts=True),
     in_a_run=InARun(progress=True),
 )

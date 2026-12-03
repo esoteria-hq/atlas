@@ -34,6 +34,10 @@ describe("waitWords", () => {
     }
   });
 
+  it("says work held at the user's plan's usage limit waits for the plan, not that it failed", () => {
+    expect(waitWords("plan-limit")).toBe("Waiting for your plan's usage limit to reset");
+  });
+
   it("says every wait the engine's table names in words, never its code", () => {
     for (const wait of Object.keys(WAIT_MEANINGS))
       expect(waitWords(wait)).not.toMatch(new RegExp(`\\b${wait}\\b`));

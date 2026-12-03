@@ -37,8 +37,8 @@ function protectedField(node) {
 """
 )
 # `secretField(node)`: a protected field someone types in, whose value is never shown, only
-# whether it holds anything (Grok Bot's driver writes value="<redacted>" for a secret field
-# holding anything and no value for an empty one, sand-browser-driver.mjs:1686-1702).
+# whether it holds anything (value="<redacted>" for a secret field
+# holding anything and no value for an empty one).
 SECRET = (
     IDENTITY
     + "function secretField(node) {\n return protectedField(node) && (!node.matches('"

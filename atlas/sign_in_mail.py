@@ -2,7 +2,7 @@
 is the site's, whether the receiving mailbox verified the site sent it, and the one-time code or
 the sign-in link in a message, picked out by fixed patterns. Nothing else in the message is read,
 so no words in it can ask for anything; anything ambiguous answers None, and the user is asked
-instead (.scratch/cloud-computer-grok/spec.md, Sign-in order)."""
+instead (docs/specs/2026-10-29-cloud-computer.md, Sign-in order)."""
 
 import ipaddress
 import re

@@ -21,8 +21,18 @@ node_modules
 # Server releases (scripts/release.py)
 /dist/
 
+# Recorded test times a test process wrote but didn't rename into place (scripts/shard_parts.py)
+/tests/durations.json.new
+
 # verify-atlas runs: throwaway profiles, logs and proof (.claude/skills/verify-atlas)
 .verify/
+
+# Crash dumps: a desktop process that dies at a run's end (a GPU process that isn't usable) writes
+# its core into the checkout root, the folder the container mounts (infra/verify-linux/verify runs
+# its container with core dumps off).
+# At the root only, so a folder called core later is not silently ignored.
+/core
+/core.*
 
 # full-send list runs: each run's queue, decision log and report (.claude/skills/full-send/list.md)
 .full-send/

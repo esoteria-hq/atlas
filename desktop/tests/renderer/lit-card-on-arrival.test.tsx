@@ -20,7 +20,7 @@ const letter = (id: string, to: string, minutesAgo: number): ApprovalCard => ({
   id,
   session_id: "open-case",
   kind: "email.send",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: `Email to ${to}: Following up`,
   status: "pending",
   edited: false,

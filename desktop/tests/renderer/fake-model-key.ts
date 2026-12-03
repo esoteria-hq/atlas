@@ -35,7 +35,7 @@ const TOKEN_REFUSED =
   "Claude didn't take that token. Run `claude setup-token` again and paste the whole token it gives.";
 const CODEX_WORDS: Record<Exclude<Codex, "signed-in">, string> = {
   missing:
-    "Atlas can't find Codex on this computer. Install Codex (`npm install -g @openai/codex`), run `codex login` once to sign in with ChatGPT, then try again.",
+    "Atlas can't find Codex on this computer. Install Codex (`curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release 0.172.0`), run `codex login` once to sign in with ChatGPT, then try again.",
   "signed-out":
     "Codex isn't signed in. Run `codex login` once on this computer and sign in with ChatGPT, then try again.",
   "api-key":

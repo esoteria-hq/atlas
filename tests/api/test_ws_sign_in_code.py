@@ -3,7 +3,7 @@ from the site of the page in front that arrived after this sign-in sent it, in t
 connected Gmail or Outlook, and fills the code straight into the page or opens the link; the code
 reaches no model message, event, log line or file under ATLAS_HOME, nothing else in the email is
 acted on, and when no mailbox has it after looking again the run is told to send a one-field
-Secure Form (.scratch/cloud-computer-grok/spec.md, Sign-in order)."""
+Secure Form (docs/specs/2026-10-29-cloud-computer.md, Sign-in order)."""
 
 import json
 import logging
@@ -30,7 +30,7 @@ from tests.fakes.side_calls import is_side_call
 
 type Json = dict[str, Any]
 
-GMAIL = "dana@esoteria.ai"
+GMAIL = "dana@example.com"
 OUTLOOK = "dana@acme-corp.example"
 ACME = "Acme <noreply@acme-widgets.example>"
 VERIFY = "https://app.acme-widgets.example/login/verify"

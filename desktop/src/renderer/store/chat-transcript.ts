@@ -20,6 +20,7 @@ import type {
 import type { ConnectionState } from "../api";
 import type { MessageFile } from "./chat-files";
 import { updater } from "./updater";
+import { NO_AI } from "../../shared/no-ai";
 
 export interface RepMessage {
   id: string;
@@ -138,6 +139,9 @@ export interface Reply {
   status: "streaming" | RunStatus;
   /** What went wrong, in words for the rep; set only when status is error. */
   error: string | null;
+  /** It failed or waits on the user's own AI (`your_key`): what Settings › Model offers carries
+   * it on, so its ending line names that and opens the page. Live only. */
+  heldOnYourKey?: boolean;
   /** A passing line on what Atlas is doing besides writing (compacting the conversation). */
   note: string | null;
   /** The Status line beside the orb while the run goes: what Atlas is doing in a few words ("is
@@ -200,6 +204,7 @@ export const ERRORS = {
   heldOnAllowance:
     "Your free week's AI allowance is used up. Atlas will answer this once you start a plan.",
   heldOnYourKey: "Atlas needs your AI key to answer this. Add it in Settings › Model.",
+  heldOnNoAi: `${NO_AI.title}. ${NO_AI.choices}`,
   refused: (why: string) => `Atlas couldn't take this message. ${why}`,
   uncertain: (why: string) => `Waiting to confirm whether Atlas received this message. ${why}`,
   notSent: "This message didn't reach Atlas. Send it again.",

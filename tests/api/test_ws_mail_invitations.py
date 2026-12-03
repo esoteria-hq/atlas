@@ -17,7 +17,7 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.google_data import Mail
 
-REP = "vivek@esoteria.ai"
+REP = "rowan@example.com"  # allow-word: rep
 
 
 @pytest.fixture(autouse=True)
@@ -115,7 +115,7 @@ def test_a_cancelled_occurrence_names_the_one_time_it_cancels(
         ]
     )
     raw = (
-        "From: Akash Rao <akash@northwind.io>\r\nTo: vivek@esoteria.ai\r\n"
+        "From: Sasha Rao <sasha@northwind.io>\r\nTo: rowan@example.com\r\n"
         "Subject: Canceled event: Daily catch-up @ Thu 5 Nov 2026\r\n"
         "Date: Tue, 03 Nov 2026 08:00:00 +0000\r\nMIME-Version: 1.0\r\n"
         'Content-Type: multipart/alternative; boundary="b"\r\n\r\n'

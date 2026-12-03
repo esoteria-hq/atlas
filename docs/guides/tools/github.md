@@ -21,8 +21,8 @@ sheet names run (`App.only_listed`). Every call names only selected Repositories
 only on `atlas/…`, never the default branch; pull requests only from `atlas/…`; several-things
 tools only by their named `method`s. GitHub's file writes (`create_or_update_file`, `push_files`,
 `delete_file`) are never run, and their refusal (`App.never_because`) says the change goes to a
-coding job: any change to a Repository's files goes through one, as Grok Bot's source-control
-skill says ("There is no inline tool that commits files", line 13), and `create_branch` is the one
+coding job: any change to a Repository's files goes through one, as the source-control
+skill says ("There is no GitHub tool that commits files"), and `create_branch` is the one
 exception. What others see
 (`App.seen_by_others`: pull requests, comments, reviews) and closing
 or reopening an issue the user didn't open (by GitHub's numeric id) carry `requires_exact_review`,

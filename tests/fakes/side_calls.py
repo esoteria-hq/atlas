@@ -155,7 +155,7 @@ def is_financial_call(body: dict[str, Any]) -> bool:
 def is_coordinator_call(body: dict[str, Any]) -> bool:
     """The Coordinator deciding what background work brings the user: a run of its own whose
     replies are routed to it, so a test's run replies are never taken by it."""
-    # Its opening follows Grok Bot's safety preamble, as every Atlas prompt opens.
+    # Its opening follows the safety preamble, as every Atlas prompt opens.
     instructions = body.get("instructions", "").removeprefix(SAFETY).lstrip()
     return instructions.startswith(COORDINATOR_OPENING)
 

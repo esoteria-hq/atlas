@@ -1,6 +1,6 @@
-"""A card's send the provider rate limits: the card says so while Atlas waits to try again, Grok
-Bot's "{connector} is rate limiting, retrying in {n} s", and ends saying nothing was sent once
-Atlas gives up (`.scratch/chat-cards/issues/15-grok-bot-draft-details.md`)."""
+"""A card's send the provider rate limits: the card says so while Atlas waits to try again,
+"{connector} is rate limiting, retrying in {n} s", and ends saying nothing was sent once
+Atlas gives up (`docs/specs/2026-10-30-details-on-draft-cards.md`)."""
 
 import json
 from typing import Any
@@ -17,7 +17,7 @@ from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 
 type Json = dict[str, Any]
 
-GMAIL = "vivek@esoteria.ai"
+GMAIL = "rowan@example.com"
 TO_PRIYA = {"to": ["priya@acme.com"], "subject": "Pilot", "body": "Hi Priya."}
 
 

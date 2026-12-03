@@ -48,23 +48,23 @@ def test_a_heading_or_italics_the_model_slips_in_never_reach_anyone_as_symbols()
 
 
 def test_the_reps_signature_goes_under_the_body() -> None:
-    signature = '<div>Vivek Kashyap<br>Founder, <a href="https://esoteria.ai">Esoteria</a></div>'
+    signature = '<div>Rowan Holland<br>Founder, <a href="https://esoteria.ai">Esoteria</a></div>'
 
-    shown = to_html("Hi Priya,\n\nBest,\nVivek", signature)
-    plain = to_plain("Hi Priya,\n\nBest,\nVivek", signature)
+    shown = to_html("Hi Priya,\n\nBest,\nRowan", signature)
+    plain = to_plain("Hi Priya,\n\nBest,\nRowan", signature)
 
     assert shown.index("Best,") < shown.index(signature)
-    assert plain.endswith("Best,\nVivek\n\n-- \nVivek Kashyap\nFounder, Esoteria")
+    assert plain.endswith("Best,\nRowan\n\n-- \nRowan Holland\nFounder, Esoteria")
     assert to_plain("Hi", "") == "Hi" and "signature" not in to_html("Hi")
 
 
 def test_a_campaign_footer_goes_last_as_its_plain_lines() -> None:
-    signature = "<div>Vivek Kashyap</div>"
+    signature = "<div>Rowan Holland</div>"
     footer = 'Acme **Inc** · 1 <Main> St\nNot interested? Reply "stop" and I won\'t email again.'
 
-    shown = to_html("Hi Priya,\n\nBest,\nVivek", signature, footer)
-    plain = to_plain("Hi Priya,\n\nBest,\nVivek", signature, footer)
+    shown = to_html("Hi Priya,\n\nBest,\nRowan", signature, footer)
+    plain = to_plain("Hi Priya,\n\nBest,\nRowan", signature, footer)
 
     assert shown.index(signature) < shown.index("Acme **Inc** · 1 &lt;Main&gt; St<br>Not")
-    assert plain == f"Hi Priya,\n\nBest,\nVivek\n\n-- \nVivek Kashyap\n\n{footer}"
+    assert plain == f"Hi Priya,\n\nBest,\nRowan\n\n-- \nRowan Holland\n\n{footer}"
     assert "footer" not in to_html("Hi") and to_plain("Hi", "", "") == "Hi"

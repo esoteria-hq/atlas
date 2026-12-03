@@ -1,6 +1,6 @@
 # Teach Atlas from a cloud-computer demonstration
 
-**Status:** replaced on 2 Nov 2026 by `.scratch/teach-like-grok-bot/spec.md` (Grok Bot's teaching: video capture, learning in the chat, no review window) and `docs/adr/2026-11-02-teaching-records-the-screen-as-grok-bot-does.md`. Kept as history.
+**Status:** replaced on 2 Nov 2026 by `docs/specs/2026-11-03-teach-a-task.md` (video capture, learning in the chat, no review window) and `docs/adr/2026-11-02-teaching-records-the-screen.md`. Kept as history.
 
 ## Problem Statement
 A user knows a recurring workflow but cannot easily explain every screen and decision. Atlas can save/use skills but cannot learn one from a human demonstration.
@@ -59,4 +59,4 @@ Use existing public seams: authenticated engine RPC with scripted model/cloud tr
 Local desktop capture, uploaded videos, voice, automatic scheduling, team sharing, model training, blind pixel replay and automatic generated-helper execution.
 
 ## Further Notes
-Grok's documented product flow is the reference, not an available implementation. Claude has a similar review flow; Hermes provides learning/persistence patterns. Code is original Atlas work. All eight grill choices are agreed.
+Claude has a similar review flow; Hermes provides learning/persistence patterns. Code is original Atlas work. All eight grill choices are agreed.

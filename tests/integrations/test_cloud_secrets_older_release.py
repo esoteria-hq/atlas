@@ -32,7 +32,7 @@ async def test_a_release_without_secrets_runs_the_command_without_them() -> None
     computer = CloudComputer("http://cloud.test", "test-key", transport=httpx.MockTransport(server))
     try:
         result = await computer.run(
-            "ls", 10, Asker("chat", "chat"), secrets={"STRIPE_API_KEY": "sk_live_value_123"}
+            "ls", 10, Asker("chat", "chat"), secrets={"STRIPE_API_KEY": "sk_test_fakee_123"}
         )
     finally:
         await computer.aclose()

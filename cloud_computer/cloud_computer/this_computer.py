@@ -19,6 +19,20 @@ from cloud_computer.public_address import IPAddress, is_public
 
 ONLY_BROWSES = "Atlas's Chrome on this computer only browses: it has no terminal, files or screen."
 NO_SCREEN = "This computer has no screen to show Atlas's browser on."
+CHROME_CANT_START = (
+    "Atlas's Chrome can't start on this computer, so Atlas can't browse the web here."
+)
+# Only Linux's installer starts Chrome once and says why it can't (scripts/install.sh).
+RUN_THE_INSTALLER_AGAIN = (
+    " Running Atlas's install command again starts its Chrome once and says what to fix."
+)
+
+
+def chrome_cant_start(platform: str = sys.platform) -> str:
+    """What the model is told when Atlas's Chrome can't start on `platform`."""
+    return CHROME_CANT_START + ("" if platform == "darwin" else RUN_THE_INSTALLER_AGAIN)
+
+
 # The routes a cloud computer serves that aren't the browser's: commands, files, the Home
 # folder, repositories, coding jobs and the task's display.
 NOT_THE_BROWSERS = ("/terminal/", "/files/", "/home/", "/repositories/", "/coding/", "/computer/")
@@ -46,6 +60,13 @@ _PRIVATE = (
 
 class NoScreen(BrowserRefusal):
     status = 409
+
+
+class ChromeCantStart(BrowserRefusal):
+    """Chrome exited or never listened as it started, so nothing the request asked was done: a
+    final refusal, never a 5xx, which tells the engine an action may have gone through."""
+
+    status = 424
 
 
 @dataclass(frozen=True, slots=True)

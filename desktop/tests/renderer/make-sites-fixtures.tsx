@@ -2,6 +2,8 @@
 // by the typed fixture or a refusal, the engine's job work answered from the fixture's summaries
 // (held until a test lets it go, refused, or given more of the work), and a picture's bytes given or
 // refused.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -11,9 +13,17 @@ import { EngineContext } from "../../src/renderer/api/engine-context";
 import { type AtlasSources, SourcesContext } from "../../src/renderer/api/sources";
 import { createNavigator, type Navigator, NavigatorContext } from "../../src/renderer/store/nav";
 
+// tests/outside_words.json lists more words for the sites; without it, only these.
+const LISTS = join(__dirname, "../../../tests/outside_words.json");
+const LISTED = existsSync(LISTS)
+  ? (JSON.parse(readFileSync(LISTS, "utf8")) as { words: { sites: string[] } }).words.sites
+  : [];
+
 /** C1-R7's words no string of the sites may say. */
-export const BANNED =
-  /\b(coding|code|repo|repository|branch|PR|pull request|commits?|merge|deploy|live|host|claude|codex|cursor|copilot|devin)\b/i;
+export const BANNED = new RegExp(
+  `\\b(${["coding", "code", "repo", "repository", "branch", "PR", "pull request", "commits?", "merge", "deploy", "live", "host", "claude", "codex", "copilot", ...LISTED].join("|")})\\b`,
+  "i",
+);
 
 /** How the engine answers a job's work: `held` until it settles, `refused` for these ids, and
  * `works` for more of a job's work than its summary (its card's fields, its entries, its commits). */

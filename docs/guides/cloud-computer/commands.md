@@ -26,7 +26,7 @@ Managed commands and their receipts (`commands.py`, `terminal.py`), the sandbox 
   (`cli_logins`, from an engine on an older release), and of the native Terminal, which only a person
   types in; `gh`, `glab` and `npm` are sent to their places by the variables they read, and any
   other CLI keeps its sign-in in the home folder's `.config`, `.local` or one of the dot-folders
-  Grok Bot keeps (`HOME_FOLDERS`: `.ssh`, `.aws`, `.docker`, `.kube`, …), which are folders in
+  it keeps (`HOME_FOLDERS`: `.ssh`, `.aws`, `.docker`, `.kube`, …), which are folders in
   `cli-logins/home/` bound by descriptor over the home folder in a home-folder command's sandbox
   (`home_folders`; the home folder keeps only the empty folder bound over). `prepare_home` makes
   them, and first moves into them, once, a sign-in folder or `.gitconfig` the home folder held for
@@ -34,7 +34,7 @@ Managed commands and their receipts (`commands.py`, `terminal.py`), the sandbox 
   nothing; with `XDG_CONFIG_HOME`,
   `XDG_DATA_HOME`, `XDG_STATE_HOME` and `GIT_CONFIG_GLOBAL` pointed there and git's credentials
   file made beside its config so `git credential-store` saves there too. Folders only: a file
-  bound alone breaks a CLI that saves by renaming a new file over it. The one file Grok Bot keeps,
+  bound alone breaks a CLI that saves by renaming a new file over it. The one file it keeps,
   `~/.netrc`, is instead a link from the home folder to `cli-logins/home/.netrc` (0600), remade
   before each home-folder command (`link_netrc`); a `.netrc` of the terminal's own found in its
   place (a CLI renamed its file over the link) is taken back into the logins first. The folder is bound only while it is a real folder of the

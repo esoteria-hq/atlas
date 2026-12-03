@@ -1,12 +1,10 @@
-"""A draft through an app the user hasn't connected puts up that app's Connect card itself, as
-Grok Bot's InstallPlugin emits its own connect card: "its connect card is the ask"
-(~/code/atlas-studies/grokbot/skills/managed/add-connector/SKILL.md:18,24). In a chat, a
+"""A draft through an app the user hasn't connected puts up that app's Connect card itself: its
+Connect card is the ask. In a chat, a
 DraftExternalMessage email with no mailbox, or a Slack message with no workspace, asks with the
 card AskToConnect makes (`ask_to_connect`) and ends the run, rather than refusing for the model
 to offer the connection in words (A34, A37, A59, E102). Where the user named no app and several
 this server offers do the work (Google and Microsoft for mail), no card goes up: the model asks
-which in one question first, as Grok Bot asks "only when the user named no service and several
-plugins fit (Gmail or Outlook, ...)" (SKILL.md:18)."""
+which in one question first."""
 
 import json
 import re

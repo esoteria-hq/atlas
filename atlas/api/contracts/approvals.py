@@ -71,7 +71,7 @@ type ApprovalDecision = Literal[
 type DecisionBy = Literal["pressed", "spoken"]
 type LitBy = Literal["arrival", "opened", "drafted"]
 # How a card was decided: as `DecisionBy`, or by the user's typed "send it" in the chat while its
-# draft card showed (Grok: it counts as pressing Send), which only the engine records.
+# draft card showed (it counts as pressing Send), which only the engine records.
 type CardDecidedBy = Literal["pressed", "spoken", "typed"]
 type CrmField = Literal["stage", "amount", "close_date", "next_step", "title", "phone", "company"]
 type CrmRecordKind = Literal["deal", "person"]
@@ -134,8 +134,8 @@ class CalendarChange(BaseModel):
     # Another zone the change concerns, its times shown beside the user's: the one the time was
     # stated in, the event's own, or the user's calendar's; null when it keeps the user's clock.
     other_zone: str | None = None
-    # The user's other events on the day it starts, soonest first (Grok Bot's invite "with the
-    # user's day around it"); empty once its start moved to another day, or where none were read.
+    # The user's other events on the day it starts, soonest first (an invite shown with the
+    # user's day around it); empty once its start moved to another day, or where none were read.
     day: list[CalendarDayEvent] = Field(default_factory=list[CalendarDayEvent])
 
 
@@ -427,7 +427,7 @@ class MacAppUse(BaseModel):
 
 class CardRateLimited(BaseModel):
     """A send the provider is rate limiting: who ("Gmail", "Slack") and when Atlas tries again, in
-    Unix seconds (Grok Bot's "{connector} is rate limiting, retrying in {n} s")."""
+    Unix seconds ("{connector} is rate limiting, retrying in {n} s")."""
 
     model_config = ConfigDict(extra="forbid")
     provider: str
@@ -457,8 +457,8 @@ class SpokenConfirm(BaseModel):
 class CardEnd(BaseModel):
     """When a waiting card leaves Needs you if the user does nothing, said only when the time is
     real: the moment its work set (`own`, with the work's own words) or its Open item's deadline
-    (`deadline`); never the end of the working day every card has (V62, as Grok Bot shows time
-    left only on an offer with a real limit)."""
+    (`deadline`); never the end of the working day every card has (V62: time left shows
+    only on an offer with a real limit)."""
 
     model_config = ConfigDict(extra="forbid")
     at: float
@@ -564,10 +564,10 @@ class ApprovalCard(BaseModel):
     # user instead (an email or Slack message Atlas meant to send now, an invitation, a comment, a
     # website send); null on every other card.
     auto_review_reason: str | None = None
-    # The user's Ask first rule, as saved, that paused this card's action (Grok's "Paused by your
+    # The user's Ask first rule, as saved, that paused this card's action (its "Paused by your
     # Ask first rule"), on an Auto Review card or a card a block kept waiting; null otherwise.
     paused_by_rule: str | None = None
-    # Grok's mode on an email or Slack draft card: "draft" while that account's sends wait on
+    # The mode on an email or Slack draft card: "draft" while that account's sends wait on
     # their draft card, which offers Send without a draft from now on (`approval.drafts_off`);
     # "send" once the user chose it. Null on every other card, and on one with no account.
     draft_mode: Literal["draft", "send"] | None = None
@@ -615,7 +615,7 @@ class ApprovalCard(BaseModel):
     # outcome is unknown (its `problem` is null meanwhile), or one tried again (`sending`) that
     # waits until its last try could no longer land. Nobody is asked about it while this holds.
     checking: bool = False
-    # The fields this version changed from the one before it, Grok Bot's "Changed in this
+    # The fields this version changed from the one before it, its "Changed in this
     # revision": after a change in words, or Atlas's newer draft in place of one still waiting.
     # Its kind's field names ("subject", "body", "start"); empty for a first version.
     changed_in_revision: list[str] = Field(default_factory=list[str])
@@ -653,7 +653,7 @@ class ApprovalCard(BaseModel):
     # allow next time can save that rule (`always_allow_next_time`), "saved" once the rule is in
     # Allow automatically. Null on every other card.
     allow_next_time: Literal["offered", "saved"] | None = None
-    # What to know before allowing a held action (Grok Bot's risk line, the caption under the
+    # What to know before allowing a held action (its risk line, the caption under the
     # card), by what keeps it on the floor: "This can't be undone." for a delete, "This changes
     # who can see your files" for an access change; null when nothing stands out.
     risk: str | None = None

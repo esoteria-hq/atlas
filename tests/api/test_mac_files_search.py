@@ -48,7 +48,7 @@ def test_mac_files_search_asks_the_mac_and_names_the_mac_each_file_is_on(
         "limit": 20,
     }
     found = tool_output(fake_openai)
-    assert found["mac"] == "Vivek's MacBook Pro"
+    assert found["mac"] == "Rowan's MacBook Pro"
     assert found["machineId"] == "mac-1"
     assert found["files"] == [
         {**PRICING_DECK, "changed": "2026-10-08T12:00:00+00:00"},

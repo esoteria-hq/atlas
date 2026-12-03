@@ -41,12 +41,12 @@ const TEXT: ApprovalCard = {
   ...EMAIL,
   id: "card-text",
   kind: "imessage.send",
-  account: "Vivek's MacBook Pro",
+  account: "Rowan's MacBook Pro",
   summary: "Text to Sam Ortiz",
   email: null,
   always_allow: true,
   text_message: {
-    mac: "Vivek's MacBook Pro",
+    mac: "Rowan's MacBook Pro",
     to: "Sam Ortiz",
     group: false,
     people: ["+15551234567"],
@@ -488,7 +488,7 @@ describe("other settled cards in a chat", () => {
     expect(shown.queryByRole("textbox")).toBeNull();
   });
 
-  it("a Secure Form the user declined in chat shrinks to Dismissed", async () => {
+  it("a Secure Form the user cancelled shrinks to Cancelled", async () => {
     const engine = new FakeEngine();
     const opened = await openSessionPage(engine);
     await opened.user.type(opened.messageBox(), "Sign in to Acme for me{Enter}");
@@ -507,7 +507,7 @@ describe("other settled cards in a chat", () => {
     const outcome = await waitFor(() =>
       outcomeNow(within(screen.getByRole("region", { name: cardOf("Sign in to Acme") }))),
     );
-    expect(outcome.pill).toBe("Dismissed");
+    expect(outcome.pill).toBe("Cancelled");
     expect(outcome.tone).toBe("quiet");
     expect(outcome.said).toContain("Sign in to Acme");
   });

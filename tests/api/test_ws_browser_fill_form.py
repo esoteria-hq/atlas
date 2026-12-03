@@ -1,4 +1,4 @@
-"""browser_fill_form, Grok Bot's way: many fields of the page in front in one call, each field the
+"""browser_fill_form: many fields of the page in front in one call, each field the
 step it would be on its own (typing, picking an option, setting a checkbox or radio), through the
 same gate, evidence and review, stopping at the first that doesn't go
 (.scratch/browser-run-code/issues/01-fill-form.md)."""

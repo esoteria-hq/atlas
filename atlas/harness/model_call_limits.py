@@ -85,8 +85,7 @@ class _Watch:
     """The silence the call is in and the timer on it. Until the model begins answering, the
     timer is a deadline from sending that nothing heard moves: DeepSeek keeps a request queued
     for the model alive with keep-alive lines for up to 10 minutes, and a chat sat on one for 5
-    (live 2026-11-07), so only the model beginning ends that wait, as Grok Bot's
-    `firstTokenDeadlineMs` does (atlas-studies grokbot changelog/trace-D.md:57). After, anything
+    (live 2026-11-07), so only the model beginning ends that wait. After, anything
     heard puts the timer back."""
 
     def __init__(self, limits: Limits, begin_by: float | None) -> None:

@@ -1,7 +1,6 @@
 """A coding job's folder is the job's, never Atlas's to look in or work in: any call naming a path
-into one is refused before it runs and points to the job. Grok Bot never works in a repository on
-its own computer, "That covers looking as well as writing" (`code-changes` SKILL.md:4-7), and more
-work goes to the agent by reply (.scratch/coding-agents/research/grok-bot-coding.md §3). The round
+into one is refused before it runs and points to the job. Atlas never works in a job's repository
+itself, looking as well as writing, and more work goes to the agent by reply. The round
 2 verify saw Atlas read a job's changes, run its tests and zip it with Shell in its folder after it
 ended; the round 3 verify saw it list, search, read and copy a Mac job's files with the Mac's file
 tools. So the rule reads every path a call takes, whatever its tool: the arguments a file tool

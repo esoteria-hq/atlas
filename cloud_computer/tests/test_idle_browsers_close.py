@@ -1,7 +1,7 @@
 """A task browser nothing has used for 30 minutes, or for 5 while the machine runs low on memory,
 is closed to its page note, so new tasks don't queue behind idle ones; its task's next browser
-request reopens it on its last page. A busy browser is never closed (Grok's idle screens,
-`.scratch/cloud-computer-grok/issues/21-park-idle-browsers.md`)."""
+request reopens it on its last page. A busy browser is never closed
+(`docs/specs/2026-10-29-park-idle-browsers.md`)."""
 
 import asyncio
 import logging

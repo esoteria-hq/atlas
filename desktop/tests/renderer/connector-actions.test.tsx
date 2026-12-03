@@ -1,4 +1,4 @@
-// A connected account's Manage page lists its actions Grok Bot's way: every row with its toggle
+// A connected account's Manage page lists its actions: every row with its toggle
 // and its level, all on Auto-review at first, Drafts off on Gmail's Send email, a row that only
 // reads with its toggle alone; each change saved as the engine keeps it. A custom MCP server's
 // tools are these rows too, in place of its old checkboxes.
@@ -76,6 +76,24 @@ describe("A connector's actions", () => {
     expect(within(row(list, "Save drafts")).queryByRole("combobox")).toBeNull();
     expect(within(row(list, "Save drafts")).getByText("Only private drafts")).toBeInTheDocument();
     expect(within(row(list, "Save drafts")).queryByText("Only reads")).toBeNull();
+  });
+
+  it("offers a purchase and a money app's changes only On and Off, saying they always ask", async () => {
+    const engine = gmailEngine();
+    engine.permissionLevels.accounts.set("conn-gmail", [
+      action("ProposeFinanceChange", "Make changes", { always_asks: true }),
+      action("RequestCardPurchase", "Buy and pay", { effect: "spends", always_asks: true }),
+    ]);
+    const { user, list } = await openManage(engine);
+
+    for (const name of ["Make changes", "Buy and pay"]) {
+      expect(within(row(list, name)).queryByRole("combobox")).toBeNull();
+      expect(within(row(list, name)).getByText("Always asks you")).toBeInTheDocument();
+      expect(within(row(list, name)).getByRole("switch", { name })).toBeChecked();
+    }
+    await user.click(within(row(list, "Buy and pay")).getByRole("switch", { name: "Buy and pay" }));
+
+    expect(within(row(list, "Buy and pay")).getByRole("switch")).not.toBeChecked();
   });
 
   it("saves a level, a switch off and Drafts off as the engine keeps them", async () => {

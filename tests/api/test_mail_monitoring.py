@@ -11,7 +11,7 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.google_data import Mail
 
-USER = "vivek@esoteria.ai"
+USER = "rowan@example.com"
 
 
 def _run(rpc: Rpc, routine_id: str) -> dict[str, object]:
@@ -98,7 +98,7 @@ def test_the_users_own_reply_in_a_watched_thread_wakes_nothing_but_the_senders_n
     mailbox.add(
         Mail(
             "t-1",
-            f"Vivek <{USER}>",
+            f"Rowan <{USER}>",
             "Re: Pilot scope",
             to="Ana <ana@brightwater.com>",
             date="Thu, 05 Nov 2026 10:00:00 +0000",
@@ -138,7 +138,7 @@ def test_mail_the_user_sends_is_no_change_to_a_watch_of_anyone(
     mailbox.add(
         Mail(
             "t-2",
-            f"Vivek <{USER}>",
+            f"Rowan <{USER}>",
             "Quarterly review",
             to="Sam <sam@elsewhere.com>",
             date="Thu, 05 Nov 2026 10:00:00 +0000",

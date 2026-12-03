@@ -260,7 +260,7 @@ SLACK_FIELDS: JsonObject = {
     },
 }
 
-# Grok Bot's direct send through the connector, in its SendEmail's words (THIRD_PARTY_NOTICES.md).
+# The direct send through the connector, in SendEmail's words (THIRD_PARTY_NOTICES.md).
 _SEND_SCHEMA: JsonObject = {
     "description": (
         "Post a Slack message as the user, with no draft card: in a channel, as a reply in a"

@@ -32,10 +32,10 @@ What a Stop cuts and keeps, a restart yield, and corrections. Moved from `atlas/
   waiting on the user's Hand back and every task between that helper and it:
   their rows stay as they were, a running turn among them is cut short by its control and ends
   waiting on the helper again (`task_endings.finished`), and Hand back carries the helper on to
-  report. Only the user's press ends a hand-over, as Grok Bot's Stop reaches only a turn in
-  flight. A stop of the helper itself still ends it, and every stop of Atlas's own (a withdrawn
+  report. Only the user's press ends a hand-over.
+  A stop of the helper itself still ends it, and every stop of Atlas's own (a withdrawn
   card, a retired profile, the Coordinator dropping a report, an expired brief, a fence, deleted
-  work) ends everything under it, as Grok Bot's deletion forgets the hand-over: work that is over
+  work) ends everything under it: work that is over
   must not carry on, or wait for ever, after the user's press. StopSubagent names a helper it left in `not_stopped`, in the words it
   uses for one it was asked to stop.
 
@@ -56,7 +56,7 @@ What a Stop cuts and keeps, a restart yield, and corrections. Moved from `atlas/
   back and a later pass takes it up again, as after a restart. Only a run that lost its task
   otherwise (the user's Stop, another engine's claim) stops.
 
-- **Corrections** (Grok Bot's steer inbox, docs/adr/2026-11-04-a-message-sent-while-atlas-works-waits-for-the-step.md):
+- **Corrections** (docs/adr/2026-11-04-a-message-sent-while-atlas-works-waits-for-the-step.md):
   the user's message while a run works goes to
   `RunControl.correct(text, told) -> Correction(text, status, taken, told)` (`told`: what the
   model reads in its place, when the words were said over Atlas's window with what it showed;
@@ -64,8 +64,8 @@ What a Stop cuts and keeps, a restart yield, and corrections. Moved from `atlas/
   call, a compression or a tool finishes and is kept, and a reply that would end the run goes on
   to read it. The one exception (`redirected`,
   docs/adr/2026-11-07-a-message-sent-to-a-stuck-model-call-cuts-it-short.md): a model call stuck
-  `control.STUCK_SECONDS` (30) without an event from the model is cut short for it, as Grok Bot
-  ends a step stuck on an unresponsive model for a new message. The stream tells
+  `control.STUCK_SECONDS` (30) without an event from the model is cut short for it, so a new message never waits on an unresponsive
+  model. The stream tells
   `RunControl.heard` of each event (`OpenAITransport.stream(heard=)`, `model_call_limits.watched`'s
   `on_event`); a keep-alive line is none, and a model thinking quietly is never stuck. Only the
   loop's own calls may be cut so (`model_call(cut_when_stuck=True)`), never a checkpoint call.
@@ -83,8 +83,8 @@ What a Stop cuts and keeps, a restart yield, and corrections. Moved from `atlas/
   user message (`DisplayMetadata(out_of_band=True)`, its sent copy with the `[Now: …]`
   line), resolves each `taken` future with the stored id, yields one turn of the event loop so
   each waiting submit answers first, then reports `CorrectionTaken`; the call reads them. A
-  correction is a plain user message wherever it lands, right after tool results too, as Grok
-  Bot delivers a message sent while it works: tool results are their own wrapped items
+  correction is a plain user message wherever it lands, right after tool results too:
+  tool results are their own wrapped items
   (`source_evidence.tool_result`), so nothing in them can pass for the user, and the prompt
   needs no note for it. A correction still waiting when the reply would end keeps the run going
   (during a checkpoint call, regenerate the private checkpoint under the new direction); one waiting when the run ends

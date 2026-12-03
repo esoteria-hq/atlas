@@ -1,6 +1,6 @@
 """The prompt of the user's chat, which talks through SendToUser: v2's sections in order
 (`chat_sections`), then its per-turn blocks, filled for the user when the prompt is frozen, then
-Grok Bot's closing lines. What changes after it is frozen reaches each call in its Task note and
+the closing lines. What changes after it is frozen reaches each call in its Task note and
 in the [Now: …] and [Connected when sent: …] lines on the user's messages."""
 
 import sqlite3
@@ -71,8 +71,8 @@ class ChatFacts:
     connectors: tuple[tuple[str, str, int, str], ...] = ()
     # One `- name: note` line per connected connector the user saved custom instructions for.
     connector_notes: tuple[str, ...] = ()
-    # The tools the user's connections and Macs serve, which alone the catalog lists, as Grok
-    # Bot's lists only installed connectors; None, when the profile wasn't read, lists every tool.
+    # The tools the user's connections and Macs serve, which alone the catalog lists; None, when
+    # the profile wasn't read, lists every tool.
     connected_tools: frozenset[str] | None = None
     # The user's name as Account shows it (`store.users_name`), which a draft is signed with.
     user_name: str | None = field(default_factory=rep_name)
@@ -122,14 +122,14 @@ def build(
     Connector custom instructions, <memory_context> (the `memory` blocks, with the Rolodex's index
     after them) and the chat's own `instructions` (a page's or meeting's question, a skill's
     test, a routine's block) when it has them. A profile with no `cloud_computer` is told it has
-    none, never Grok Bot's desktop and browser, or that its browser is Atlas's Chrome on the
+    none, never a desktop and browser, or that its browser is Atlas's Chrome on the
     user's own computer when that is where it browses.
-    The user's routines come as Grok Bot's <automation_status> reminder in the Task note
+    The user's routines come as the <automation_status> reminder in the Task note
     (`routines_now`), never in this prompt.
 
     The run's `kind` says whose prompt it is. The user's chat (`talks_through_send_to_user`) reads
     every section. Any other kind is a run nobody watches (a routine's, a brief's, an Open item's
-    check, a Wake-up), which reads it as Grok Bot's routine run reads its main one: its `run`
+    check, a Wake-up), which reads it this way: its `run`
     sections first after who Atlas is, none of the sections only a live chat needs, its
     assignment as the `instructions` and no SendToUser closing line. The catalog lists what the
     kind's toolset doesn't send."""
@@ -160,7 +160,7 @@ def build(
         text.UNTRUSTED_CONTENT,
         _delegating(names, kind),
         text.INTERNAL_DETAILS,
-        # What is connected is in the catalog and GetConnectorStatus, as in Grok Bot, and on each
+        # What is connected is in the catalog and GetConnectorStatus, and on each
         # message; the day the session started is in its session context.
         time_section(
             zone.key if zone else None,
@@ -214,7 +214,7 @@ def _delegating(names: frozenset[str], kind: RunKind) -> str:
 
 
 def _code_changes(names: frozenset[str], *, live: bool) -> str:
-    """Grok Bot's Code changes for a run that has CodingAgent: the user's chat acknowledges a job
+    """Code changes for a run that has CodingAgent: the user's chat acknowledges a job
     in a message beside its card; a run nobody watches starts one only on work someone asked for.
     Of the user's own coding agents it names those config.yaml switches on."""
     if "CodingAgent" not in names:
@@ -252,7 +252,7 @@ def _with_rules(
     section: str, load_first: dict[str, str], skills: Sequence[str], *, bullet: bool = False
 ) -> str:
     """`section` with the load-first rules of `skills` the chat says, each on a line of its own
-    (a bullet in a section of bullets), where Grok Bot says its own: purchases in Security."""
+    (a bullet in a section of bullets), such as purchases in Security."""
     rules = [load_first[skill] for skill in skills if skill in load_first]
     return "\n".join([section, *(f"- {rule}" if bullet else rule for rule in rules)])
 
@@ -260,7 +260,7 @@ def _with_rules(
 _NOTES_CHANGED_SINCE = "[Connector custom instructions changed since this chat began"
 _NOTES_CHANGED = f"{_NOTES_CHANGED_SINCE}; this replaces the section in your instructions.]"
 # The prompts with the Connector custom instructions section while the user has notes: the chat's
-# and Compose's, which end on Grok Bot's tool-use lines, and a routine run's.
+# and Compose's, which end on the tool-use lines, and a routine run's.
 _CARRY_NOTES = (text.TOOL_USE_CLOSING, ROUTINE_RUN)
 _NO_NOTES_NOW = (
     f"{_NOTES_CHANGED_SINCE}: none are set now. Disregard the section in your instructions.]"
@@ -292,8 +292,8 @@ def _heard(marker: str, history: Sequence[Message]) -> bool:
     return any(marker in note.evidence for message in history for note in message.notes)
 
 
-# Grok Bot's <automation_status> reminder (`renderAutomationRuntimeStatusReminder`), sent in the
-# Task note: its header, and its line when the user has no routine left.
+# The <automation_status> reminder, sent in the Task note: its header, and its line when the
+# user has no routine left.
 _AUTOMATION_STATUS = "<automation_status>"
 _STATUS_END = "</automation_status>"
 _STATUS_HEADER = (
@@ -306,7 +306,7 @@ _READS_THE_REMINDER = "<automation_status> reminder"
 
 
 def automation_status(lines: Sequence[str]) -> str:
-    """Grok Bot's <automation_status>: its header, then one line per routine (`_routine_line`),
+    """The <automation_status> reminder: its header, then one line per routine (`_routine_line`),
     or that there are none."""
     return "\n".join([_AUTOMATION_STATUS, _STATUS_HEADER, *(lines or [_NO_ROUTINES]), _STATUS_END])
 
@@ -319,7 +319,7 @@ def routines_now(
     zone: tzinfo = UTC,
     running: str | None = None,
 ) -> str:
-    """The user's routines as they are now, for the Task note, as Grok Bot's reminder: sent when
+    """The user's routines as they are now, for the Task note, as a reminder: sent when
     it differs from the last one the conversation holds (none yet, or a compaction took it),
     and "No current routines." only once a list was sent. Times are on the user's clock
     (`zone`); the run `running` (a routine's own run) isn't its routine's last run. "" for a
@@ -375,10 +375,10 @@ def _background_delegating(names: frozenset[str], kind: RunKind) -> str:
 
 
 def tool_catalog(names: frozenset[str], facts: ChatFacts, toolset: str = "chat") -> str:
-    """v2's <dynamic_tool_catalog>: Grok Bot's line that it is as the chat began, each of Atlas's
+    """v2's <dynamic_tool_catalog>: the line that it is as the chat began, each of Atlas's
     namespaces with the tools it holds that the run (of `toolset`) doesn't send and the user's
     connections serve (`facts.connected_tools`; a newly connected app's are found with
-    GetDynamicTools, as in Grok Bot), then each MCP connector it may call. As Grok Bot's does, the
+    GetDynamicTools), then each MCP connector it may call. The
     atlas namespace opens with a line saying its tools come first, and a namespace says a hint
     under each of its tools that has one (`registry.CATALOG_HINTS`); one with neither stays a
     line."""
@@ -416,7 +416,7 @@ def _namespace(namespace: str, tools: list[str]) -> str:
 def _routine_line(
     database: sqlite3.Connection, routine: routines.Routine, zone: tzinfo, running: str | None
 ) -> str:
-    """One routine as Grok Bot's reminder lists it: its name and id, whether it's on, when it
+    """One routine as the reminder lists it: its name and id, whether it's on, when it
     fires, its next run while on, and its last run."""
     trigger = routines.trigger(routine)
     if trigger is None:
@@ -441,7 +441,7 @@ def _routine_line(
 
 
 def _last_run(run: tasks.Task | None, zone: tzinfo) -> str:
-    """Grok Bot's `summarizeLastRun`, with Atlas's run that waits on the user."""
+    """How the routine's last run went, a run that waits on the user among them."""
     if run is None:
         return "never run"
     started = _at(run.created_at, zone)

@@ -41,7 +41,7 @@ export function shownCategory(work: WorkWorth): ProductivityCategory {
 }
 
 export interface CategoryOf {
-  /** A row's tag (N2, Akash 2026-11-10): only a figure is shown; where the tag would say Answer,
+  /** A row's tag (N2): only a figure is shown; where the tag would say Answer,
    * nothing. The open card keeps its Answer. */
   figureOnly?: boolean;
   /** The financial engine's researched figure for the work. */

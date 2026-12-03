@@ -21,7 +21,7 @@ from atlas.tools.registry import JsonObject, ToolContext
 
 # Where an instruction starts in a routine's instruction: the start of the text, of a sentence or
 # of a clause, after "and", "then" or "please". Words after "never", "don't", "until", "when it's"
-# or "ready to" aren't an instruction to do it (Grok Bot's Auto Review: only an explicit ask of
+# or "ready to" aren't an instruction to do it (Auto Review's rule: only an explicit ask of
 # that action authorizes it, and a later stop withdraws it).
 _INSTRUCTION_STARTS = r"(?:^|[.;:,!?\n]|\b(?:and|then|please)\b)\s*(?:(?:and|then|please)\s+)*"
 

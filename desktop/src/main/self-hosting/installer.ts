@@ -7,13 +7,15 @@
 // that was stopped.
 import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import type { SetUp } from "../../shared/self-hosting";
+import type { NoBrowser, SetUp } from "../../shared/self-hosting";
 import type { Environment } from "../login-environment";
 
 /** The installer's exit code for an Atlas installed and running whose own Chrome didn't start
- * (scripts/install.sh, its head): setting up is done, and the chat says Atlas can't browse yet;
- * holding the user here over the browser alone would keep them from the rest of Atlas. */
+ * (scripts/install.sh, its head): setting up is done, with the installer's words for why (its
+ * `failed` line) for the screen to show beside Next; holding the user here over the browser alone
+ * would keep them from the rest of Atlas. */
 const CHROME_DIDNT_START = 10;
+const NO_BROWSER_WORDS = "Atlas's Chrome didn't start, so Atlas can't browse the web yet.";
 
 export interface InstallerPorts {
   /** The installer: the app's own copy of scripts/install.sh. */
@@ -67,11 +69,14 @@ export function installer(ports: InstallerPorts): Installer {
         stdio: ["ignore", "pipe", "pipe"],
       });
       child = running;
+      let browser: NoBrowser = { says: NO_BROWSER_WORDS, command: null };
       const lines = createInterface({ input: running.stdout });
       lines.on("line", (line) => {
-        const [kind, first] = line.split("\t");
+        const [kind, first, words, command] = line.split("\t");
         if (kind === "step" && first) move({ phase: "running", step: first });
         else ports.log(`[self-hosting] installer: ${line}`);
+        if (kind === "failed" && first === String(CHROME_DIDNT_START) && words)
+          browser = { says: words, command: command || null };
       });
       running.stderr.on("data", (chunk: Buffer) =>
         ports.log(`[self-hosting] installer: ${chunk.toString().trimEnd()}`),
@@ -88,7 +93,11 @@ export function installer(ports: InstallerPorts): Installer {
       running.on("close", (code) => {
         if (state.phase !== "running") return;
         end(
-          code === 0 || code === CHROME_DIDNT_START ? { phase: "done" } : { phase: "failed", code },
+          code === 0
+            ? { phase: "done" }
+            : code === CHROME_DIDNT_START
+              ? { phase: "done", browser }
+              : { phase: "failed", code },
         );
       });
     });

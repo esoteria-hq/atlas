@@ -30,7 +30,7 @@ connections from the browser/service UID.
   page view didn't show;
   `browser_images.py` draws full-page and numbered pictures; `browser_interactions.py` owns
   drag input, checking each endpoint is hit-testable through its document and shadow hosts
-  before any pointer press; `browser_wait.py` owns finite condition polling on one document; `browser_session_state.py` reattaches before the private page check and freezes/thaws tabs; `browser_capture_checks.py` refuses a capture while a filled protected field shows; `browser_run_code.py` runs browser_run_code's script in `run_code/worker.mjs`, a Node process under the permission model, through an allow-list: the script's page, locators, keyboard and mouse are proxies made in its own vm context (a locator is its chain of factory calls, replayed on the real page), each click, Enter or Space is checked with `PRESSES`/`pressed_send` and refused when it would send, typing into a credential field is refused, in-page JavaScript and Grok Bot's other blocked calls answer policy_denied, and downloads are pointed back at the task's folder after it (`docs/adr/2026-11-02-browser-scripts-run-through-an-allow-list.md`);
+  before any pointer press; `browser_wait.py` owns finite condition polling on one document; `browser_session_state.py` reattaches before the private page check and freezes/thaws tabs; `browser_capture_checks.py` refuses a capture while a filled protected field shows; `browser_run_code.py` runs browser_run_code's script in `run_code/worker.mjs`, a Node process under the permission model, through an allow-list: the script's page, locators, keyboard and mouse are proxies made in its own vm context (a locator is its chain of factory calls, replayed on the real page), each click, Enter or Space is checked with `PRESSES`/`pressed_send` and refused when it would send, typing into a credential field is refused, in-page JavaScript and the other blocked calls answer policy_denied, and downloads are pointed back at the task's folder after it (`docs/adr/2026-11-02-browser-scripts-run-through-an-allow-list.md`);
   `browser_parking.py` owns held pages, including DOM/pixel/focused-key proposals;
   `browser_parked_send.py` checks and sends them. Direct and SDK-wrapped click timeouts
   return an uncertain outcome, consume the hold and retain the attempted page for inspection.
@@ -72,7 +72,9 @@ connections from the browser/service UID.
   means no parked page and no command, app, recording or teaching of the task running
   (`Terminal.task_active`). The close is an ordinary one, logged with its reason, and the task's
   next browser request reopens it on its last page
-  (`docs/adr/2026-10-29-idle-task-browsers-close-to-their-page-note.md`).
+  (`docs/adr/2026-10-29-idle-task-browsers-close-to-their-page-note.md`). On the user's own
+  computer the rule is `ON_THIS_COMPUTER`: closed once its run lets go, else after 10 idle
+  minutes, its caches deleted with it, and a page a Secure Form waits on kept (`this-computer.md`).
 
 - `chrome.py` passes only allowlisted runtime variables into Chrome, including task display and
   clock settings. Arbitrary service variables and service credentials are not inherited.

@@ -19,7 +19,7 @@ const ITEMS = [
   { id: "b", what: "Send the deck", whose: "user" as const, look_again: "tomorrow", mine: true },
 ];
 
-describe("Operations' Open (needs Vivek, V33)", () => {
+describe("Operations' Open (V33)", () => {
   it("draws nothing until the engine sends open items", () => {
     const reads = emptyReads("operations");
     expect(boardShelves(reads).open).toEqual([]);
@@ -42,7 +42,7 @@ describe("Operations' Open (needs Vivek, V33)", () => {
   });
 });
 
-describe("Marketing's Going out (needs Vivek, V29)", () => {
+describe("Marketing's Going out (V29)", () => {
   it("draws nothing with nothing filed under marketing", () => {
     const need = cardNeed(card("c1"));
     expect(goingOutOf([need], "marketing")).toEqual([]);

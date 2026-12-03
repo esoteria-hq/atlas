@@ -81,7 +81,7 @@ def pull_request(*, draft: bool) -> dict[str, Any]:
         "headRefOid": "9a62c5ed07ad5b143b79512657fca48f8349d5c7",
         "baseRefName": "main",
         "mergeStateStatus": "UNKNOWN",
-        "author": {"login": "developer"},
+        "author": {"login": "rowanvholland"},
         "baseRef": {"target": {"oid": "40bd41c71c4bfcbde1da691cfad7fb0a020a75d2"}},
         "comments": {"nodes": []},
         "reviews": {"nodes": []},
@@ -117,7 +117,9 @@ def recorded_gh(pr: dict[str, Any], rows: list[dict[str, Any]]) -> Any:
 
     def gh(args: list[str], allow: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess[str]:
         if args[:2] == ["api", "graphql"]:
-            answer = {"data": {"viewer": {"login": "developer"}, "repository": {"pullRequest": pr}}}
+            answer = {
+                "data": {"viewer": {"login": "rowanvholland"}, "repository": {"pullRequest": pr}}
+            }
             out = json.dumps(answer)
         elif args[:2] == ["pr", "checks"]:
             out = json.dumps(rows)

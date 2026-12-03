@@ -1,4 +1,4 @@
-"""Chat runs commands that change the user's computer (`mac_shell`), Grok Bot's way: each computer's
+"""Chat runs commands that change the user's computer (`mac_shell`): each computer's
 Execution setting decides whether the user is asked (Ask every time, the default: the command's
 card, whose Always allow and Never change the setting), not asked (Always allow: Auto Review checks
 it as it runs) or refused (Never allow); the code floor refuses a deleting command in every mode;
@@ -78,7 +78,7 @@ def test_asking_every_time_shows_the_commands_card_and_allow_once_runs_it(
         "cwd": "~/site",
     }
     assert (result["exit_code"], result["output"]) == (0, "added 1 package\n")
-    assert result["mac"] == "Vivek's MacBook Pro"
+    assert result["mac"] == "Rowan's MacBook Pro"
     assert mode(rpc) == "ask"
 
 

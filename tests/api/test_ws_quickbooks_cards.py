@@ -18,7 +18,7 @@ from tests.fakes.fake_quickbooks import Company, FakeQuickBooks, IntuitUser
 type Json = dict[str, Any]
 
 ESOTERIA = Company("9130350000000003", "Esoteria Inc")
-MAYA = IntuitUser("intuit-maya", "maya@esoteria.ai", "Maya", "Patel")
+MAYA = IntuitUser("intuit-maya", "maya@example.com", "Maya", "Patel")
 ACME: Json = {
     "Id": "58",
     "DisplayName": "Acme",
@@ -107,7 +107,7 @@ def test_a_new_customer_waits_on_a_card_then_is_made_once_with_the_cards_request
     assert (card["kind"], card["status"], card["account"]) == (
         "finance.write",
         "pending",
-        "maya@esoteria.ai (Esoteria Inc)",
+        "maya@example.com (Esoteria Inc)",
     )
     assert written_before == 0
     assert card["summary"] == "Make the QuickBooks customer Northwind <ap@northwind.com>"

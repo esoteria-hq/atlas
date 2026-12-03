@@ -7,7 +7,7 @@ site's domain in its own Authentication-Results). It fills the code straight int
 the private fill (`CloudComputer.private.fill`), so the model never sees it, or opens the link
 when it is on that site. Nothing else in the email is read back or followed (`atlas.sign_in_mail`);
 when no mailbox has it, the run is told to send a one-field Secure Form
-(.scratch/cloud-computer-grok/spec.md, Sign-in order). Only the user's own current chat may use
+(docs/specs/2026-10-29-cloud-computer.md, Sign-in order). Only the user's own current chat may use
 one: an unattended continuation leaves a login card before any mailbox is read."""
 
 import asyncio

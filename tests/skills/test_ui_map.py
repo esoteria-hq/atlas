@@ -101,8 +101,8 @@ def _marked(row: dict[str, str]) -> bool:
 
 
 def test_a_row_inside_a_page_links_to_itself_and_is_marked_where_it_is_drawn() -> None:
-    """A row on a page or in a Settings section opens at that row (Grok Bot's settings link
-    anchor). Only the sidebar's own rows, a row leading to another page, a row that is the whole
+    """A row on a page or in a Settings section opens at that row, by its anchor.
+    Only the sidebar's own rows, a row leading to another page, a row that is the whole
     page, and one drawn inside a single item (a connector's sheet, one routine) link to a page."""
     wrong: list[tuple[str, str, str | None]] = []
     for surface in MAP["surfaces"]:

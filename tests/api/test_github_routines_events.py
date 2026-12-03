@@ -1,4 +1,4 @@
-"""Routines GitHub starts: a `github` trigger names one picked Repository and Grok Bot's events, and
+"""Routines GitHub starts: a `github` trigger names one picked Repository and its events, and
 each kept delivery that matches starts the routine's run once. Here the pull request's own events
 (opened, pushed, merged, closed, a review requested) and an issue assigned; its reviews, comments
 and CI are in tests/api/test_github_routines_reviews.py."""

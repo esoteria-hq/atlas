@@ -24,7 +24,7 @@ OPTION_STYLES: tuple[OptionStyle, ...] = ("default", "primary", "danger")
 
 MOST_QUESTIONS = 3
 FEWEST_OPTIONS, MOST_OPTIONS = 2, 4
-# Grok Bot's widget: one question with 1 to 6 options.
+# A widget: one question with 1 to 6 options.
 FEWEST_WIDGET_OPTIONS, MOST_WIDGET_OPTIONS = 1, 6
 
 # A stored task step that asked the user a question, for a `WHERE` on `task_steps`.

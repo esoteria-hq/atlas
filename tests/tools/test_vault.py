@@ -1,7 +1,7 @@
 """The Vault's tools in a chat run, driven through the chat WebSocket with the scripted model: a
 contact saved, listed, updated and deleted; blank fields keep what is saved; logins and unknown
 ids refused; no Vault without its key; and memory sending a detail the Vault holds to the Vault
-instead, while a prospect's email or phone stays (.scratch/cloud-computer-grok/spec.md, The
+instead, while a prospect's email or phone stays (docs/specs/2026-10-29-cloud-computer.md, The
 Vault)."""
 
 import asyncio

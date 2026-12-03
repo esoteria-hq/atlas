@@ -24,7 +24,7 @@ from tests.left_out_pages import left_out
 
 type Json = dict[str, Any]
 
-REP = "vivek@esoteria.ai"
+REP = "rowan@example.com"  # allow-word: rep
 
 
 def utc(day: int, hour: int, minute: int = 0) -> datetime:
@@ -123,8 +123,8 @@ def test_calendar_events_lists_the_days_events_in_the_reps_timezone(
 def test_a_long_listing_reaches_the_model_as_its_start_and_where_the_whole_is_saved(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    # Grok Bot writes a connector result over 40,000 bytes to a file and sends its path, size and
-    # lines (sand-eval-runner.cjs:414909-414938); live 2026-11-05..10 listings up to 79K went
+    # A connector result over 40,000 bytes goes to a file, and its path, size and lines are
+    # sent; live 2026-11-05..10 listings up to 79K went
     # whole and were sent again every step.
     fake_google.calendar(REP).add(  # allow-word: rep - the file's account constant
         *(
@@ -186,7 +186,7 @@ def test_a_calendar_with_more_events_than_atlas_lists_says_some_are_missing(
 
     assert len(result["events"]) == 250
     assert result["note"] == (
-        "vivek@esoteria.ai had more events in this window than Atlas lists at once (250 a"
+        "rowan@example.com had more events in this window than Atlas lists at once (250 a"
         " calendar), so some are missing: ask for a shorter window to see them all."
     )
 
@@ -207,9 +207,9 @@ TEAM = "team@group.calendar.google.com"
 def lists_others_calendars(fake_google: FakeGoogle) -> None:
     """The rep's list holds a coworker's calendar they may only read, then their team's, which
     they write to and Google gives on the list's second page."""
-    fake_google.calendar(REP).lists("dana@esoteria.ai", "Dana", "reader")
+    fake_google.calendar(REP).lists("dana@example.com", "Dana", "reader")  # allow-word: rep
     fake_google.calendar(REP).lists(TEAM, "Team", "writer")
-    fake_google.calendar("dana@esoteria.ai").add(Event("d1", "Dana's 1:1", utc(9, 17), utc(9, 18)))
+    fake_google.calendar("dana@example.com").add(Event("d1", "Dana's 1:1", utc(9, 17), utc(9, 18)))
     fake_google.calendar(TEAM).add(Event("t1", "Team planning", utc(9, 19), utc(9, 20)))
 
 
@@ -588,8 +588,8 @@ def test_answering_an_invite_answers_as_the_guest_google_marks_as_the_rep(
     fake_google.calendar(REP).add(
         acme_call(
             organizer="priya@acme.com",
-            attendees=[("priya@acme.com", "accepted"), ("vivek.k@esoteria.ai", "needsAction")],
-            own="vivek.k@esoteria.ai",
+            attendees=[("priya@acme.com", "accepted"), ("rowan.k@example.com", "needsAction")],
+            own="rowan.k@example.com",
         )
     )
 
@@ -602,7 +602,7 @@ def test_answering_an_invite_answers_as_the_guest_google_marks_as_the_rep(
 
     [change] = fake_google.calendar(REP).changes
     answers = [(a["email"], a["responseStatus"]) for a in change.body["attendees"]]
-    assert answers == [("priya@acme.com", "accepted"), ("vivek.k@esoteria.ai", "accepted")]
+    assert answers == [("priya@acme.com", "accepted"), ("rowan.k@example.com", "accepted")]
 
 
 def test_an_account_that_didnt_allow_calendar_is_told_so(
@@ -616,7 +616,7 @@ def test_an_account_that_didnt_allow_calendar_is_told_so(
     result, _ = run_tool(fake_openai, rpc, "ListCalendarEvents", {})
 
     assert result == {
-        "error": "vivek@esoteria.ai didn't allow Atlas to use Calendar. Ask the user to press"
+        "error": "rowan@example.com didn't allow Atlas to use Calendar. Ask the user to press"
         " Connect Google in Settings again and tick Calendar."
     }
 
@@ -624,9 +624,9 @@ def test_an_account_that_didnt_allow_calendar_is_told_so(
 def test_free_time_counts_the_reps_busy_times_in_every_connected_calendar(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek.k@gmail.com")
+    connect_google(rpc, browser, fake_google, "rowan.k@example.com")
     fake_google.calendar(REP).add(Event("e1", "Work", utc(9, 17), utc(9, 18)))
-    fake_google.calendar("vivek.k@gmail.com").add(Event("e2", "Dentist", utc(9, 19), utc(9, 20)))
+    fake_google.calendar("rowan.k@example.com").add(Event("e2", "Dentist", utc(9, 19), utc(9, 20)))
 
     result, _ = run_tool(
         fake_openai,
@@ -663,8 +663,8 @@ def test_taking_every_guest_off_a_meeting_executes_when_requested(
 def test_an_invite_card_shows_the_users_day_around_the_meeting(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    """Grok Bot's calendar invite, "drafted with the user's day around it"
-    (`.scratch/chat-cards/issues/15-grok-bot-draft-details.md`): the day's other meetings, in the
+    """The calendar invite, "drafted with the user's day around it"
+    (`docs/specs/2026-10-30-details-on-draft-cards.md`): the day's other meetings, in the
     user's zone; none of another day."""
     fake_google.calendar(REP).add(
         Event("e1", "Pipeline review", utc(13, 14), utc(13, 14, 30)),

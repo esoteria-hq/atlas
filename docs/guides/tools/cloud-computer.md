@@ -17,8 +17,8 @@ The cloud computer's browser, Shell and screen tools, and the browser's inputs, 
   schemas and advertised limits, each schema named for its tool (`OPEN_URL`). A cloud-computer
   tool's card is declared with it; `computer_cards.py` holds the parts those cards share and a
   native app input's card.
-  `shell.py` owns Grok Bot's `Shell` and `AwaitShell`, Grok Bot's words with box made cloud
-  computer. `Shell` (always listed; with no cloud computer and no `machineId` it says what to do
+  `shell.py` owns `Shell` and `AwaitShell`.
+  `Shell` (always listed; with no cloud computer and no `machineId` it says what to do
   instead, before any scope check: `action_context.with_live_evidence` refuses a cloud computer
   action that has no cloud computer to inspect, in the same words) runs a command in the task's folder, or `cd` first into its `working_directory`, for
   files and data, and blocks the call for `block_until_ms` (30 s by default, 780,000 ms at most;
@@ -47,7 +47,7 @@ The cloud computer's browser, Shell and screen tools, and the browser's inputs, 
   work the user asked for directly, never around an action Atlas's own tools refused (the
   `using-github` skill says the same for GitHub writes). Every command also gets the user's
   saved Secrets (`saved_secrets`), including `RunSkillHelper`.
-  `coding_agent.py` owns `CodingAgent`, Grok Bot's `CloudAgent` with Cursor made a coding job
+  `coding_agent.py` owns `CodingAgent`, the tool that runs coding jobs
   (namespace `cloud-computer`, looked up when needed; offered with no cloud computer too, its
   jobs then on the user's Mac). Its actions are one table (`_ACTIONS`: what runs each, what the
   model is told, whether Auto Review checks it), round-2 decision 2: `launch` (a `prompt`, a
@@ -75,20 +75,20 @@ The cloud computer's browser, Shell and screen tools, and the browser's inputs, 
   (none on the Mac until its end); `dump` writes its full transcript to
   `~/coding-jobs/<job id>.transcript.jsonl` on the cloud computer (a job that ended has it
   written already, its path in the wake and in `get`); `reply` sends it more work by `mode`:
-  queued after its current turn, steered into the running turn, or interrupting it (Grok Bot's
+  queued after its current turn, steered into the running turn, or interrupting it (the
   legacy `interrupt` too). A job's end tells its change counts, its artifacts, a question the
   coding agent ended its turn on (`Question for the user:`, which every brief asks for; the run
-  asks it in a question card), who started a watched job's run, and Grok Bot's runaway notice once
+  asks it in a question card), who started a watched job's run, and a runaway notice once
   20 runs in a row were started by no chat (`harness/coding_job_news.py`). A reply to a job whose turn ended
   mints a fresh relay token (for Atlas's coding agent's jobs only) and makes the job the replying
   task's (`from_task_id` on the cloud
   computer, `coding_jobs.followed_up` here): that run waits on it and is woken with the
   follow-up's result, which replaces the end kept before, and the server pushes again and updates
   the same pull request. `images` and `files` on a launch or reply are files on the cloud computer
-  (paths or Grok Bot's `{"url": "file://…"}`), or a file the user sent in the chat or Atlas made
+  (paths or `{"url": "file://…"}`), or a file the user sent in the chat or Atlas made
   (`{message_file_id}`, `{published_id}`), which the launch copies into `~/uploads/` first
-  (`coding_attachments.py`), as Grok Bot's chat files are on its box already; the cloud computer
-  checks each against Grok Bot's limits and copies it into the job's repository under `uploads/`; a refusal comes back as the tool's
+  (`coding_attachments.py`); the cloud computer
+  checks each against the attachment limits and copies it into the job's repository under `uploads/`; a refusal comes back as the tool's
   error with nothing started. `launch` and `reply` are Auto Reviewed (`AsItRuns`), more strictly
   in work nobody asked for. Chat, a routine's run (not a brief's), a
   Wake-up and the Coordinator have it; no Subagent type does (`subagent_types._HANDS_OFF_CODE`).
@@ -96,7 +96,7 @@ The cloud computer's browser, Shell and screen tools, and the browser's inputs, 
   its arguments, in the home folder's `coding-jobs/` on either machine (a command or its working
   folder, a file tool's path, a copy's source), before anything runs, saying to go by the job with
   `get`, `list_artifacts` and `reply`, or, for a Subagent, which has no CodingAgent, to say in its
-  report what it needed (`coding_job_folders.py`; Grok Bot's "looking as well as writing").
+  report what it needed (`coding_job_folders.py`).
   A job's file handed on as it is stays open: attached in SendToUser, or in any argument its tool
   declares `hands_on` where it registers (an email, Slack, text or external message's
   `attachments`, UploadFile's `from`, AttachFileToElement's `path`/`paths`, Task's
@@ -114,8 +114,7 @@ The cloud computer's browser, Shell and screen tools, and the browser's inputs, 
   the result's `artifacts` (cloud computer paths, in the run's wake to attach), and the server
   links them in the pull request's description: each read from the cloud computer, kept as a file
   of the job's chat shown on no reply, and shared by a link that ends in 90 days at the server's
-  public address (`connections/coding_job_artifacts.py`), as Cursor's artifacts are cursor.com
-  links in its pull requests.
+  public address (`connections/coding_job_artifacts.py`).
   `coding_agent_choice.py` picks the coding agent: the launch's `agent`, else the user's default
   (`store/coding_agent_choices.py`: Atlas's coding agent until `choose` with `default: true`
   makes their own the default, "always use my Claude Code" or "always use my Codex"; a launch
@@ -145,7 +144,7 @@ The cloud computer's browser, Shell and screen tools, and the browser's inputs, 
   user's coding agent not installed there fail the launch saying so and offering the cloud
   computer. `get` answers from the store (working until the Mac tells the end, `api/
   mac_coding_jobs.py`); its images and files, named the same ways, are read and checked against
-  Grok Bot's limits by the engine (`coding_attachments.for_the_mac`), at most 12 MB together on
+  the attachment limits by the engine (`coding_attachments.for_the_mac`), at most 12 MB together on
   one call since one ask over the device line carries 16 MiB, and go base64 with the start or
   follow-up into the job's repository's `uploads/` there; its brief names the coding skills the
   desktop gives it in the job's folder and says to save what it shows in `atlas-artifacts/`
@@ -185,8 +184,8 @@ The cloud computer's browser, Shell and screen tools, and the browser's inputs, 
   tried and could not pass), after independent work is finished. Only the user's own
   conversation (the chat, a discussion) and a login card's sign-in hold it; Compose and work
   nobody watches don't, and a computerUse Subagent never does: it reports the step
-  `Status: blocked` for the run that started it to hand over, as Grok Bot's main agent alone
-  holds `request_box_help` (`docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md`).
+  `Status: blocked` for the run that started it to hand over
+  (`docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md`).
   Atlas attempts a CAPTCHA
   first: a checkbox click, a press-and-hold (`ClickElement`/`ClickPoint` with mode
   `hold` and `hold_ms`, 100–10,000 ms), a puzzle, slider or picture through the pixel tools;
@@ -222,7 +221,7 @@ The cloud computer's browser, Shell and screen tools, and the browser's inputs, 
   Failed/lost gesture replies enter ordinary reconciliation without replay. `browser_results.py`
   shares protected page outcomes, saved originals, challenge guidance and uncertainty handling
   with the numbered tools.
-  Native `OpenCloudComputerApp` and `Computer` (Grok Bot's one tool: action `screenshot` looks,
+  Native `OpenCloudComputerApp` and `Computer` (one tool: action `screenshot` looks,
   as computer_observe did, and every other action is one input, as computer_action was) use a
   task-owned display and recent one-use observations, with focus, geometry and
   execution/control epoch checks. A `Computer` screenshot is a read: no scope check, no Auto

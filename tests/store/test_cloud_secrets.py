@@ -19,7 +19,7 @@ from atlas.text_security import redact
 
 KEY = base64.urlsafe_b64encode(bytes(range(32))).decode()
 NOW = 1_800_000_000.0
-STRIPE = SecretStr("sk_live_51Hq0reallylongvalue")
+STRIPE = SecretStr("sk_test_fake0reallylongvalue")
 
 
 @pytest.fixture(autouse=True)

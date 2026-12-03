@@ -36,7 +36,7 @@ PERSON = Mail(
 )
 CI_RUN = Mail(
     "ci-run",
-    sender="Vivek <notifications@github.com>",
+    sender="Rowan <notifications@github.com>",
     subject="[esoteria-hq/atlas-agent] PR run failed: ci (feadfc4)",
     text="ci workflow run\r\nStatus: Failure",
     to='"esoteria-hq/atlas-agent" <atlas-agent@noreply.github.com>',

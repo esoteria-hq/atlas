@@ -7,8 +7,7 @@ the call was about in the user's CRM: a next-steps note in the team's format, th
 close date only when the customer stated one, and the people from the call who aren't in the CRM
 yet, added as contacts. Until now a write-up run "sends nothing and changes no record"
 (`skills/meeting-write-up`), so after every call the user drafted nothing by hand but still
-updated the deal by hand. The developer decided, in a gap check against Grok Bot's sales use,
-that Atlas does it by default, and gave the user a switch to turn it off.
+updated the deal by hand. The developer decided that Atlas does it by default, and gave the user a switch to turn it off.
 
 How it runs:
 
@@ -44,18 +43,17 @@ How it runs:
   permission level, Auto Review and the floor hold what they would hold; what went without a card
   is a Result in Today's output, and what they hold waits on its usual card.
 
-## Why not Grok Bot's way
+## Why not wait for a yes
 
-Grok Bot's call-follow-ups template (`marketplace/bots/call-follow-ups/routines/new-call-watch.md`
-in the study, lines 13 to 18) stages the same changes as a diff and applies nothing until the
-owner answers yes. Atlas already decided keeping the CRM current is its job, not a decision for
+Staging the same changes as a diff and applying nothing until the user answers yes would bring a
+card after every call. Atlas already decided keeping the CRM current is its job, not a decision for
 the user (`docs/adr/2026-10-15-atlas-edits-crm-records-without-a-card.md`), so by default the deal
 is updated without them; a user who wants a look first sets the CRM's Update records to Needs
 approval, and every change waits on its card.
 
 ## Considered options
 
-- **Stage a diff and wait for a yes, as Grok Bot does.** Rejected: keeping the deal current is
+- **Stage a diff and wait for a yes.** Rejected: keeping the deal current is
   Atlas's job, and it would bring a card after every call.
 - **Tell the run only, in its instructions, to leave the CRM alone when switched off.** Rejected:
   a model slip would change the deal anyway when the CRM's updates are on Always allow, or bring
@@ -73,8 +71,7 @@ record", `docs/adr/2026-10-10-atlas-keeps-its-own-rolodex.md`'s "Atlas does not 
 CRM up to date in the background", whose worry was a second writer fighting the CRM's own AI
 updates, and `docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md`'s "change the
 user's CRM only on request stands". Contradicts both ADRs, but worth reopening because without it
-the user still updates the deal by hand after every call, which the gap check found Grok Bot's
-sales use does for its owner. Atlas writes only the next step, a note, a close date the customer stated and new
+the user still updates the deal by hand after every call. Atlas writes only the next step, a note, a close date the customer stated and new
 contacts, never the stage or amount, and only when one deal fits. A user's own version of the
 write-up skill made before this keeps their text and so lacks the steps until they ask for the
 change again. The switch shows nowhere in the app yet: the user turns it off or on in chat.

@@ -23,8 +23,11 @@ Task costs, the execution quantum, the private checkpoint and the Check-in, prov
   failure since the last successful call. Then a chat or Compose, whose user is waiting, pauses
   `provider-exhausted` with a `stuck` notification; Atlas's own work waits the outage out
   (`provider`, no card), a minute and doubling to ten, and pauses only a day after its first
-  failure (Grok Bot's bots "wait for the retry delay"; live 2026-11-07 eleven cards stayed paused
-  on the user after DeepSeek came back). Automatic wake never clears Stop or progress evidence.
+  failure (live 2026-11-07 eleven cards stayed paused
+  on the user after DeepSeek came back). Work on the user's own plan that met its usage limit
+  waits `plan-limit` instead (`task_progress.wait_for_plan`): until the reset the plan named, up
+  to a minute past it, else a minute doubling to ten, never paused (`transport.md`, the user's
+  plan at its usage limit). Automatic wake never clears Stop or progress evidence.
 
 - **Loop guardrails** (`loop_guards.py`) port Hermes's `agent/tool_guardrails.py` and run in every
   run: notes appended to repeated results, refusals past `execution:` limits (recorded as the

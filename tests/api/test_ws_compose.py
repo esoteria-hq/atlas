@@ -273,7 +273,7 @@ def test_a_press_is_told_to_write_only_the_text_and_to_read_the_open_thread_firs
 def test_a_press_that_sends_ends_saying_it_acted_and_a_written_answer_does_not(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_microsoft: FakeMicrosoft
 ) -> None:
-    connect_microsoft(rpc, browser, fake_microsoft, "vivek@contoso.com")
+    connect_microsoft(rpc, browser, fake_microsoft, "rowan@contoso.com")
     fake_openai.reply("Thursday works for me.")
     _, written = _press(rpc, "reply saying Thursday works")
     send = {"to": ["priya@acme.com"], "subject": "Thursday", "body": "Thursday works."}
@@ -289,10 +289,10 @@ def test_a_press_that_sends_ends_saying_it_acted_and_a_written_answer_does_not(
     }
     from tests.api.test_ws_approvals import card_of, decide, updates_until_settled
 
-    assert len(fake_microsoft.mailbox("vivek@contoso.com").sent) == 0
+    assert len(fake_microsoft.mailbox("rowan@contoso.com").sent) == 0
     decide(rpc, card_of(sent), "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
-    assert len(fake_microsoft.mailbox("vivek@contoso.com").sent) == 1
+    assert len(fake_microsoft.mailbox("rowan@contoso.com").sent) == 1
 
 
 def test_compose_can_resume_and_replay_without_becoming_a_chat(
@@ -350,7 +350,7 @@ def test_an_answer_to_read_says_so_and_one_with_no_tag_says_nothing(
 def test_a_press_that_acted_is_never_text_to_type(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_microsoft: FakeMicrosoft
 ) -> None:
-    connect_microsoft(rpc, browser, fake_microsoft, "vivek@contoso.com")
+    connect_microsoft(rpc, browser, fake_microsoft, "rowan@contoso.com")
     send = {"to": ["priya@acme.com"], "subject": "Thursday", "body": "Thursday works."}
     fake_openai.reply(ToolCall("email_send", send, call_id="send-1"))
     fake_openai.reply("[to type]\nReady for your Send.")

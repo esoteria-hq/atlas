@@ -2,7 +2,7 @@
 discussion and every run of Atlas's own, saved with no yes once the writing-routines skill was read
 in the same run, and each one saved or changed confirmed in Atlas's own words in that conversation,
 with no card (docs/adr/2026-10-29-routines-save-without-a-yes.md; the user, 2026-11-06). It takes
-Grok Bot's shape (a prompt, a schedule in the user's local time or a trigger, and a timing) and
+a plain shape (a prompt, a schedule in the user's local time or a trigger, and a timing) and
 reads it as the four fields a routine is underneath, plus its timing. A routine Atlas sets up for
 its own work (`goal`, which every create outside the user's own conversations needs) must end, and
 reuses one with the same goal and trigger (`routine_scheduling`). A run that changes or ends its
@@ -63,8 +63,8 @@ class RoutineAction(StrEnum):
     RUN = "run"
 
 
-# No card shows it in the chat (the user, 2026-11-06): Atlas's own words confirm it, as Grok Bot's
-# do, without telling the user how to change it.
+# No card shows it in the chat (the user, 2026-11-06): Atlas's own words confirm it,
+# without telling the user how to change it.
 _SAVED = (
     "Saved; no yes needed. Confirm it in a sentence or two of your own: what it does, the saved "
     "time from this result (its schedule or one-off time, its timing and next run) and where its "
@@ -117,7 +117,7 @@ _TRIGGER_FIELDS = (
     "watches",
     "research_poll_seconds",
 )
-# Grok Bot's names for a github trigger's filters, as the trigger keeps them.
+# The tool's names for a github trigger's filters, as the trigger keeps them.
 _GITHUB_FIELDS = {"userAllowlist": "user_allowlist", "ciBranch": "ci_branch"}
 _TIMING_FIELDS = ("timing", "earlyMinutes", "lateMinutes")
 _ARGUMENTS = frozenset(

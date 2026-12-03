@@ -1,5 +1,5 @@
 """The card a newer reply card replaced, as it stood: what the newer one changed in this revision
-(Grok Bot's "Changed in this revision"), when Atlas redrafted a reply still waiting
+(the card's "Changed in this revision"), when Atlas redrafted a reply still waiting
 (`api/one_reply.py`)."""
 
 import json

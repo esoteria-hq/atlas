@@ -3,7 +3,7 @@ else the model writes stays private (docs/adr/2026-11-02-atlas-talks-only-throug
 A cloud computer file it attaches is published as it is sent, so the message's card opens it; a
 file on the user's Mac is looked for there as it is sent, and goes as the Mac spells its path
 (`sent_mac_files`). A file Atlas made attaches by its id: one a helper of this chat's work made
-is handed to the chat as it is sent, as Grok Bot's parent sends what its helpers made (issue
+is handed to the chat as it is sent (issue
 57). A widget is a question with options, sent last: it ends the turn, and the user's pick or
 own words come as their next message
 (docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md). Words that point at a
@@ -72,7 +72,7 @@ _FILE = {
     ),
 }
 
-# Grok Bot's refusal (send-message-tool.ts AUDIO_ATTACHMENT_AFTER_VOICE_MEMO_ERROR): the memo is
+# The refusal: the memo is
 # the turn's answer, never also an audio file.
 AUDIO_AFTER_VOICE_MEMO = (
     "A voice memo already carries this answer; don't also send an audio file. Nothing was sent."
@@ -302,7 +302,7 @@ async def send_to_user(args: JsonObject, context: ToolContext) -> str:
             " was sent. List this chat's jobs with CodingAgent list; to show another chat's or a"
             " routine's job, watch it first."
         )
-    # A voice memo is words alone, Grok Bot's way: it shows no card, listed or not.
+    # A voice memo is words alone: it shows no card, listed or not.
     jobs = message.coding_jobs if message.voice_memo else _jobs_shown(context, message.coding_jobs)
     if refused := coding_job_mentions.job_words_refused(
         context.database, context.session_id, message.content, jobs
@@ -548,9 +548,7 @@ def _handed_over(file: published_files.PublishedFile, context: ToolContext) -> s
 async def _published(path: str, context: ToolContext) -> published_files.PublishedFile | str:
     """Publish the cloud computer file `path` for this task as it is now: the version sent, or
     why it couldn't be. A version this task published that is still the file goes again; a file
-    changed since is published anew, as Grok Bot reads the file at each send
-    (~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/src/runner/tools/
-    send-message-tool.ts:138-158): a file rewritten and sent again in one turn went out as its
+    changed since is published anew: a file rewritten and sent again in one turn went out as its
     first version."""
     task = context.task
     if task is None:

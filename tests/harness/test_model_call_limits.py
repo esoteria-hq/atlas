@@ -146,7 +146,7 @@ async def test_keep_alive_lines_never_hold_a_call_past_its_deadline_to_begin(
 ) -> None:
     # DeepSeek keeps a request waiting in its queue alive with `: keep-alive` comments for up to
     # 10 minutes; live 2026-11-07 a chat sat on one for 5 minutes. The wait to begin is a deadline
-    # from sending, as Grok Bot's `firstTokenDeadlineMs` is.
+    # from sending.
     _limits(model_first_token_seconds=0.3, model_idle_seconds=5)
     fake_openai.reply(Quiet(2, keep_alive=0.05), "Acme renews.")
     transport = OpenAITransport(fake_openai.client(), model=model, profile="dana")

@@ -1,4 +1,4 @@
-"""The three brief skills in Grok Bot's skill style (.scratch/atlas-harness-v2/issues/26): each
+"""The three brief skills in the skills' common style (.scratch/atlas-harness-v2/issues/26): each
 reads the Rolodex first and checks newer sources before trusting a page, the write-up's follow-up
 is drafted to a card, and every tool a skill names is either one its brief run has (a routine
 run's tools, docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md) or one only the user's
@@ -72,7 +72,7 @@ def test_a_meeting_brief_gives_the_ask_word_for_word_and_the_likely_pushback() -
 def test_the_brief_skills_end_on_what_they_couldnt_check_and_leave_out_what_isnt_connected() -> (
     None
 ):
-    # As Grok Bot's research report ends (V41): each failed read and why, or none.
+    # As a research report ends (V41): each failed read and why, or none.
     for name in ("morning-brief", "meeting-brief"):
         text = load(name)["content"]
         assert "**Couldn't check:**" in text, name

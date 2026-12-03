@@ -221,7 +221,7 @@ def test_an_edit_on_always_allow_goes_now_with_no_review(database: sqlite3.Conne
 def test_always_allow_wins_over_an_ask_first_rule_covering_the_action(
     database: sqlite3.Connection,
 ) -> None:
-    """Grok Bot's way: only the reviewer applies the user's rules, and Always allow skips it."""
+    """Only the reviewer applies the user's rules, and Always allow skips it."""
     add_rule(database, "Always ask before filing Linear issues", "ask_first", "settings", now=NOW)
     reviewer = ScriptedReviewer(otherwise=block("Your Ask first rule covers Linear issues."))
     call = DispatchedCall("CreateLinearIssue", ISSUE["arguments"], asks_approval=False)

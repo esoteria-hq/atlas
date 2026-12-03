@@ -114,7 +114,7 @@ def test_a_short_report_reaches_the_parent_unchanged(fake_openai: FakeOpenAI, rp
     rpc.events_until_complete(session_id=session)
 
     assert '"result": "Acme renews in March."' in task_note(fake_openai.requests[-1])
-    # Grok Bot's word on passing a result on: name what finished, or stay silent.
+    # Passing a result on: name what finished, or stay silent.
     assert "Lead with the concrete thing that finished, not a bare pronoun" in task_note(
         fake_openai.requests[-1]
     )

@@ -9,6 +9,7 @@ import {
   type RoutineToSave,
   endsSaid,
   filtersSaid,
+  useRoutineSuggestions,
   watchingSaid,
 } from "../../api/routines";
 import { AskFrame } from "../../components/ask-frame";
@@ -309,9 +310,10 @@ function Reading({
   );
 }
 
-/** The templates, each by its short description; picking one fills its whole sentence for
- * Atlas to read. */
+/** The templates, each by its short description, or by what Atlas saw while it suggests the
+ * routine of that name; picking one fills its whole sentence for Atlas to read. */
 function Templates({ onPick }: { onPick: (template: RoutineTemplate) => void }) {
+  const seen = new Map(useRoutineSuggestions().data?.map((s) => [s.name, s.evidence]));
   return (
     <ul aria-label="Templates" className={LIST}>
       {TEMPLATES.map((template) => (
@@ -323,7 +325,7 @@ function Templates({ onPick }: { onPick: (template: RoutineTemplate) => void }) 
             className={`${ROW} w-full text-left [@media(hover:hover)]:hover:bg-paper-3`}
           >
             <Mark icon="repeat" />
-            <Named name={template.name}>{template.description}</Named>
+            <Named name={template.name}>{seen.get(template.name) ?? template.description}</Named>
             <Icon name="right" size="s" />
           </button>
         </li>

@@ -521,7 +521,7 @@ def test_a_video_page_is_left_to_the_cloud_computer_with_its_ways_out(
     assert gemini == [] and links == []
 
 
-_ACCOUNT = "vivek@esoteria.ai"
+_ACCOUNT = "rowan@example.com"
 
 
 def _watch_shape(shape: Json, call_id: str, **more: object) -> ToolCall:

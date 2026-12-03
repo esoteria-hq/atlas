@@ -121,12 +121,12 @@ def test_without_memory_files_the_prompt_has_neither_block(
     assert RULE not in prompt
 
 
-def test_the_memory_section_takes_muses_wording_and_names_no_skill_writing(
+def test_the_memory_section_keeps_its_wording_and_names_no_skill_writing(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
     prompt = discussion_prompt(fake_openai, rpc).split(TASK_CONTEXT_MARKER)[0]
     memory = prompt.split("# Where things go\n", 1)[1].split("\n\n#", 1)[0]
-    # Muse's wording, written once in chat_sections and read here word for word.
+    # The wording, written once in chat_sections and read here word for word.
     from atlas.harness import chat_sections as v2
 
     for rule in (

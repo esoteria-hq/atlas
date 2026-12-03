@@ -106,7 +106,7 @@ describe("pictures", () => {
       const viewer = await screen.findByRole("dialog", { name: "acme-sales.png" });
       expect(within(viewer).getByRole("button", { name: "Download" })).toBeInTheDocument();
       expect(within(viewer).getByRole("button", { name: "Close picture" })).toBeInTheDocument();
-      // Its caption under it, as Grok Bot's viewer has.
+      // Its caption under it.
       expect(within(viewer).getByRole("figure", { name: "acme-sales.png" })).toBeInTheDocument();
       // Escape closes it, and the side pane never opened.
       await user.keyboard("{Escape}");

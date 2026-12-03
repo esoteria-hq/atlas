@@ -36,7 +36,7 @@ the deck's layouts and their placeholders by role and side), fills the layout's 
 order (a heading one short line, a picture's none), takes a table or a native chart where a body
 placeholder is left empty, drops the placeholders it leaves empty, and carries speaker notes; a
 new deck from a deck (mode create) keeps that deck's layouts, masters and theme but not its
-slides. Inspecting a file (mode inspect) reads it and publishes nothing. The `slides` and `slides-executor` skills (Grok Bot's) are the deck workflow on top. Explicit UTF-8 cloud/Project text overwrites use the existing
+slides. Inspecting a file (mode inspect) reads it and publishes nothing. The `slides` and `slides-executor` skills are the deck workflow on top. Explicit UTF-8 cloud/Project text overwrites use the existing
 serialized source writer with an expected digest; changed or missing versions are refused.
 Other unsupported edits/overwrites require an authorized writer or appropriate helper. Any file in the file shape (a
 file the user sent in the chat, a Published file, an authorized cloud/shared/Project file, a Drive,

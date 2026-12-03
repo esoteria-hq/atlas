@@ -23,7 +23,7 @@
         "instruction": "reply saying yes to HubSpot, and SSO is included at no extra cost",
         "screen": {
           "app": "Google Chrome",
-          "title": "Demo follow-up - vivek@esoteria.ai - Gmail"
+          "title": "Demo follow-up - rowan@example.com - Gmail"
         }
       }
     ],
@@ -39,14 +39,14 @@
         "instruction": "reply saying Thursday at 2 works for the pricing call",
         "screen": {
           "app": "Google Chrome",
-          "title": "Demo follow-up - vivek@esoteria.ai - Gmail"
+          "title": "Demo follow-up - rowan@example.com - Gmail"
         }
       },
       {
         "instruction": "make it shorter",
         "screen": {
           "app": "Google Chrome",
-          "title": "Demo follow-up - vivek@esoteria.ai - Gmail"
+          "title": "Demo follow-up - rowan@example.com - Gmail"
         }
       }
     ],
@@ -61,7 +61,7 @@
         "instruction": "can you write a reply saying we're not ready to buy this quarter",
         "screen": {
           "app": "Google Chrome",
-          "title": "Demo follow-up - vivek@esoteria.ai - Gmail"
+          "title": "Demo follow-up - rowan@example.com - Gmail"
         }
       }
     ],
@@ -76,14 +76,14 @@
         "instruction": "reply saying thanks for the intro, happy to meet Jordan next week",
         "screen": {
           "app": "Google Chrome",
-          "title": "Intro: Atlas x Umbrella - vivek@esoteria.ai - Gmail"
+          "title": "Intro: Atlas x Umbrella - rowan@example.com - Gmail"
         }
       },
       {
         "instruction": "more formal",
         "screen": {
           "app": "Google Chrome",
-          "title": "Intro: Atlas x Umbrella - vivek@esoteria.ai - Gmail"
+          "title": "Intro: Atlas x Umbrella - rowan@example.com - Gmail"
         }
       }
     ],
@@ -98,7 +98,7 @@
         "instruction": "what is Sam asking me?",
         "screen": {
           "app": "Google Chrome",
-          "title": "Demo follow-up - vivek@esoteria.ai - Gmail"
+          "title": "Demo follow-up - rowan@example.com - Gmail"
         }
       }
     ],
@@ -115,7 +115,7 @@
         "instruction": "reply saying yes to HubSpot, and SSO is included at no extra cost",
         "screen": {
           "app": "Google Chrome",
-          "title": "Demo follow-up - vivek@esoteria.ai - Gmail"
+          "title": "Demo follow-up - rowan@example.com - Gmail"
         }
       }
     ],

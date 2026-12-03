@@ -177,10 +177,10 @@ def test_an_invitations_event_is_read_from_its_calendar_part_when_it_wakes_atlas
 ) -> None:
     config.save_rep_timezone("Asia/Kolkata")
     fake_openai.reply("Connected account reviewed privately; no useful result.")
-    account = connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    account = connect_google(rpc, browser, fake_google, "rowan@example.com")
     wait_calls(rpc, fake_openai, 1)
     fake_openai.reply("Nothing to do.")
-    fake_google.mailbox("vivek@esoteria.ai").add(
+    fake_google.mailbox("rowan@example.com").add(
         Mail.from_raw(
             "catch-up",
             email_corpus.raw("calendar-invite-updated"),
@@ -207,10 +207,10 @@ def test_an_email_with_a_logo_inside_its_html_wakes_atlas_with_its_words(
     # The live case of 2026-11-10: one email whose signature logo is shown by `cid:` failed every
     # mail check after it, so no new email woke Atlas.
     fake_openai.reply("Connected account reviewed privately; no useful result.")
-    account = connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    account = connect_google(rpc, browser, fake_google, "rowan@example.com")
     wait_calls(rpc, fake_openai, 1)
     fake_openai.reply("Nothing to do.")
-    fake_google.mailbox("vivek@esoteria.ai").add(
+    fake_google.mailbox("rowan@example.com").add(
         Mail.from_raw(
             "onboarding-form",
             email_corpus.raw("outlook-reply-logo-disclaimer"),

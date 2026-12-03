@@ -49,6 +49,7 @@ from atlas.api.contracts.rolodex_pages import (
     PageStanding,
     ReachEntry,
     RolodexChange,
+    RolodexFillStopped,
     RolodexFirstFill,
     RolodexHistoryParams,
     RolodexHistoryResult,
@@ -73,6 +74,7 @@ from atlas.api.rpc_errors import RpcError
 from atlas.memory.addressing import as_you
 from atlas.store import rolodex_history, rolodex_people, rolodex_uploads
 from atlas.store import rolodex_pages as pages
+from atlas.store.connections import list_connections
 from atlas.store.rolodex_deal_pages import entry_named
 from atlas.store.rolodex_overview import Overview
 from atlas.store.rolodex_page_index import IndexedPage
@@ -380,11 +382,27 @@ def _address_name(address: str) -> str:
 def first_fill_shown(database: sqlite3.Connection, devices: Devices | None) -> RolodexFirstFill:
     """How far the first fill has read, as the page list shows it."""
     fill = first_fill(database, devices)
+    stopped = fill.stopped_by
+    # Its address says which, when the user has another of its app.
+    named = stopped is not None and any(
+        each.provider == stopped.provider and each.id != stopped.id
+        for each in list_connections(database)
+    )
     return RolodexFirstFill(
         begun=fill.begun,
         done=fill.done,
+        going_on=fill.going_on,
         reached_back_to=fill.reached_back_to.isoformat() if fill.reached_back_to else None,
         people_left=fill.people_left,
+        stopped_by=(
+            RolodexFillStopped(
+                connection_id=stopped.id,
+                app=stopped.app_name,
+                account=stopped.address if named and stopped.address else None,
+            )
+            if stopped
+            else None
+        ),
     )
 
 

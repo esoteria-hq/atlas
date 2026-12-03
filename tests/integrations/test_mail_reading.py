@@ -14,7 +14,7 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_microsoft import FakeMicrosoft, OutlookMail
 from tests.fakes.google_data import Mail
 
-REP = "vivek@esoteria.ai"
+REP = "rowan@example.com"  # allow-word: rep
 PROVIDERS = ["gmail", "outlook"]
 
 

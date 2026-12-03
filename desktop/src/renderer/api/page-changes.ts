@@ -1,7 +1,6 @@
 // The pages read again when the engine says what they rest on changed, whoever changed it
 // (routines.changed, connections.changed, a card's approval.update, financial.changed), so an open
-// page follows the engine live rather than until a reload, as Grok Bot's devices all follow the
-// same rows (~/code/grok-re/system-prompt/cards/CARD-STATES-AND-RELIABILITY.md:58).
+// page follows the engine live rather than until a reload.
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import type { EngineClient } from "../../shared/engine-client";
 import { CONNECTORS_KEY, WAYS_IN_KEY } from "./connectors";

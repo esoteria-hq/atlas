@@ -27,7 +27,7 @@ from tests.conftest import KEY
 STAND_IN = Path(__file__).parent / "fake_opencode.py"
 OWNER = {"session_id": "chat-1", "trigger": "chat", "task_id": "task-1", "folder": "chats/Site"}
 RELAY = {"base_url": "https://atlas.example.com/model-relay/dana/v1", "token": "job-token-" * 3}
-SECRET = "sk_live_" + "4eC39HqLyjWDarjtT1zdp7dc"
+SECRET = "sk_test_" + "fake9HqLyjWDarjtT1zdp7dc"
 
 type Step = Callable[..., Coroutine[Any, Any, Any]]
 

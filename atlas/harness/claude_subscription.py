@@ -19,7 +19,7 @@ from pydantic import SecretStr
 
 from atlas.harness import subscription_choice
 from atlas.harness.events import MessageComplete, RunEvent
-from atlas.harness.model_errors import ModelNotSetUp
+from atlas.harness.model_errors import YourKeyNeeded
 from atlas.store import model_keys
 from atlas.store.vault import VaultUnavailable
 
@@ -30,13 +30,14 @@ if TYPE_CHECKING:
 # What the user reads when work that isn't a chat turn has no key while chats run on Claude.
 NEEDS_A_KEY = subscription_choice.NEEDS_A_KEY["claude"]
 NOT_INSTALLED = (
-    "Atlas can't find Claude Code on this computer. Install Claude Code, run `claude` once to sign"
-    " in with your Claude plan, then send this again."
+    "Atlas can't use your Claude subscription: Claude Code isn't on this computer. Install it and"
+    " run `claude` once to sign in, or choose another in Settings › Model."
 )
 # The engine was installed without its `claude` extra, the Agent SDK a turn runs through.
 NO_AGENT_SDK = (
-    "This Atlas was installed without what it needs to run on your Claude plan. In Atlas's folder"
-    " run `uv sync --extra claude`, restart Atlas, then send this again."
+    "Atlas can't use your Claude subscription: this Atlas was installed without what it needs for"
+    " it. In Atlas's folder run `uv sync --extra claude` and restart Atlas, or choose another in"
+    " Settings › Model."
 )
 
 # What the sign-in check found of the user's own Claude Code (`check`).
@@ -186,14 +187,14 @@ async def once(
     request: "ModelRequest", body: dict[str, object], database: sqlite3.Connection | None
 ) -> "ModelReply":
     """The call's reply from Claude (`claude_once`), `body` its Responses API call, signed in with
-    the token the user pasted in `database`'s Settings when there is one. Raises ModelNotSetUp,
+    the token the user pasted in `database`'s Settings when there is one. Raises YourKeyNeeded,
     saying what to install, when the Agent SDK or Claude Code isn't installed, and ModelError when
     Claude doesn't answer."""
     if importlib.util.find_spec("claude_agent_sdk") is None:
-        raise ModelNotSetUp(NO_AGENT_SDK, cause="the engine's claude extra is not installed")
+        raise YourKeyNeeded(NO_AGENT_SDK, cause="the engine's claude extra is not installed")
     claude = users_claude()
     if claude is None:
-        raise ModelNotSetUp(NOT_INSTALLED, cause="Claude Code is not installed")
+        raise YourKeyNeeded(NOT_INSTALLED, cause="Claude Code is not installed")
     from atlas.harness import claude_once
 
     token = None if database is None else sign_in_token(database)

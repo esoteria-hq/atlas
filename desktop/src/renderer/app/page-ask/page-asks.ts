@@ -2,7 +2,7 @@
 // Atlas ADR-2009): per page, the words of its box and the page as the answer's ground, which is
 // also what Atlas suggests asking from (`page.suggest`, use-suggested-asks.ts): no page carries a
 // fixed list, except one example sentence on the Calendar, What Atlas did and Documents until Atlas
-// writes it (Akash 2026-11-10, N1) (.scratch/atlas-suggestions/spec.md). A page that is one thing
+// writes it (N1, .scratch/atlas-suggestions/spec.md). A page that is one thing
 // names it as its subject (a meeting, a Rolodex page, a document, by id), which the engine looks up
 // for what it knows about it (.scratch/personal-suggestions/spec.md). Nothing here renders, so
 // every page's ground is testable on its own. Each page adds its own.

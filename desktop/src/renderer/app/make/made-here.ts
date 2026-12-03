@@ -1,7 +1,7 @@
 // What was made from Make's box (FIX-SPEC-R6 S11, S12): each make's chat, kind, ratio, words and
 // reference files, kept with the page copy, which belongs to one sign-in (api/page-copy.ts), so a
 // piece's versions and what was asked for come back with the window. It is lost on a second
-// device; the engine's lineage (engine ask 5c, needs Vivek: V31) replaces it.
+// device; the engine's lineage (engine ask 5c, V31) replaces it.
 import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { kept } from "../../api/page-copy";
 import type { Ratio } from "./kinds";

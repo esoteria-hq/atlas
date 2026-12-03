@@ -157,7 +157,7 @@ describe("what needs the user, outside the window", () => {
   });
 });
 
-describe("what rings (Akash 2026-10-26)", () => {
+describe("what rings", () => {
   it("keeps waiting through unrelated list updates until its own card is placed", async () => {
     const { needs: list } = needsHere();
     const placed = list.rings("c-new");

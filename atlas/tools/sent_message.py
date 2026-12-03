@@ -3,9 +3,9 @@ the tool, the harness (through the registry) and a session's history share, so e
 the same way (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md,
 docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md). A text message may list the ids of
 info cards a tool gave this turn (`cards`); written with its cards (`with_cards`), its words are
-its lead, then each card's fallback line, as Grok Bot writes them
+its lead, then each card's fallback line
 (docs/adr/2026-11-07-info-cards-show-by-id.md). A text message or a file sent alone may list
-coding jobs by id (`coding_jobs`), Grok Bot's `cursor-agent` cards: each job's card shows under
+coding jobs by id (`coding_jobs`): each job's card shows under
 its words, never in their place."""
 
 from collections.abc import Mapping, Sequence
@@ -48,10 +48,10 @@ def ends_turn(arguments: Mapping[str, Any], result: Mapping[str, Any]) -> bool:
 type SentType = Literal["text", "attachment"]
 SENT_TYPES: tuple[SentType, ...] = ("text", "attachment")
 
-# Grok Bot's rule on its voice_memo field: a memo is words alone.
+# The rule on the voice_memo field: a memo is words alone.
 VOICE_MEMO_IS_WORDS = "voice_memo is only for type:text without images: the memo is words alone."
 
-# Grok Bot's limit (`SEND_MESSAGE_MAX_CARDS`, send-message-tool.ts).
+# The most cards one message lists.
 MOST_CARDS = 5
 CARDS_ARE_IDS = (
     f"cards is a list of at most {MOST_CARDS} card ids from this turn's tool results, such as "
@@ -131,7 +131,7 @@ def as_sent(message: SentMessage, result: Mapping[str, Any]) -> SentMessage:
 
 def with_cards(message: SentMessage, cards: Sequence[dict[str, Any]]) -> SentMessage:
     """`message` written with the info cards it showed: its lead, a blank line, then each card's
-    fallback line (`fallback_line`), as Grok Bot's `buildRenderCardContent` writes a message, so
+    fallback line (`fallback_line`), so
     whatever reads its words alone reads the cards too. Unchanged with no cards."""
     if not cards:
         return message
@@ -142,8 +142,8 @@ def with_cards(message: SentMessage, cards: Sequence[dict[str, Any]]) -> SentMes
 
 
 def fallback_line(card: dict[str, Any]) -> str:
-    """A card as one Markdown list line, Grok Bot's shopping line's shape
-    (`- [Title](url) · $24.00 · Seller`, ~/code/grok-re/system-prompt/cards/CARD-TYPES.md:187):
+    """A card as one Markdown list line, a shopping line's shape
+    (`- [Title](url) · $24.00 · Seller`):
     its name linked to its page, then what the card shows beside it."""
     kind = card.get("kind")
     if kind == "product":
@@ -219,8 +219,8 @@ def _job_ids(value: object) -> tuple[str, ...] | str:
 
 
 def _card_ids(value: object) -> tuple[str, ...] | str:
-    """The card ids a text message lists, upper case and each once, in order (Grok Bot's
-    `distinctRenderCardEntries`); why they aren't ids."""
+    """The card ids a text message lists, upper case and each once, in order; why
+    they aren't ids."""
     if value is None:
         return ()
     if not isinstance(value, list):

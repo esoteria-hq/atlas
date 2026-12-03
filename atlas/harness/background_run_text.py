@@ -1,7 +1,5 @@
-"""The first section of each background Subagent's prompt, placed where Grok Bot's routine run
-places its "Automation run" (`helpers/routine-run.md`, builder `ce1748b`, PR #166): routineRun's
-is Grok Bot's word for word with product words and names swapped; openItemCheck's, brief's and
-financial's are Atlas's own in the same layout
+"""The first section of each background Subagent's prompt (routineRun's, openItemCheck's, brief's
+and financial's), all in one layout
 (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md). A line that names a tool comes
 only with the tool; subagent_prompt_sources.md lists each swap."""
 
@@ -12,7 +10,7 @@ from atlas.harness.prompt_sentences import (
 )
 
 ROUTINE_RUN = "## Routine run"
-# Grok Bot's line for email and messages to anyone but the user in a run nobody watches, said for
+# The line for email and messages to anyone but the user in a run nobody watches, said for
 # what the run was asked: a routine's saved instruction, a brief's skill and notes.
 _DRAFTS = (
     "Email or messages to anyone but the user go out only when {asked} that message and those "
@@ -51,8 +49,8 @@ def _lines(
 
 
 def routine_run(names: Collection[str]) -> str:
-    """Grok Bot's Automation run, with PublishResultCard and UpdateRoutineProgress in place of
-    WakeParent and the saved result, and the draft card the run may make."""
+    """The routine run's section, with PublishResultCard, UpdateRoutineProgress and the draft card
+    the run may make."""
     cards = ", a draft's card" if "DraftExternalMessage" in names else ""
     return _lines(
         ROUTINE_RUN,
@@ -146,8 +144,8 @@ def open_item_check(names: Collection[str]) -> str:
 def brief_run(names: Collection[str]) -> str:
     """The morning brief or a meeting brief, on its schedule or asked for by the user: its skill
     (the user's own version when they have one) is its assignment, and the brief it writes is its
-    result. It has a routine run's tools, as a brief the user saved as a routine would in Grok
-    Bot, and Grok Bot's lines for them."""
+    result. It has a routine run's tools, as a brief the user saved as a routine would, and the
+    routine run's lines for them."""
     cards = ", a draft's card" if "DraftExternalMessage" in names else ""
     return _lines(
         "## Brief run",
@@ -224,7 +222,7 @@ def wake_up(names: Collection[str]) -> str:
 
 def financial_run(names: Collection[str]) -> str:
     """The financial evaluator's run, ahead of the rules and its role
-    (`financial_prompt.ROLE`), as the main prompt's sections follow Grok Bot's Automation run."""
+    (`financial_prompt.ROLE`), as the main prompt's sections follow the routine run's."""
     return _lines(
         "# Financial run",
         "You are assessing one card already prepared for the user, as a fresh run with research "

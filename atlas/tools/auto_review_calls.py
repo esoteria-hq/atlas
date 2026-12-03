@@ -1,10 +1,10 @@
 """What dispatch and the harness share of Auto Review (GLOSSARY: Auto Review), a leaf the registry
 imports: which tools' calls it checks, as each tool declares where it registers
-(`Effects.auto_review`; `store.reviewed_calls` says which act on the cloud computer), Grok's two
+(`Effects.auto_review`; `store.reviewed_calls` says which act on the cloud computer), the two
 retry fields those tools take (`request_approval`, `block_reason`), the call the run's reviewer is
 asked about, a skill the user invoked as the reviewer reads it, and the answer it gives back
 (a failed review's, `review_failed`, whatever failed: the model, or no reviewer in the run).
-Which calls it checks, as Grok's does
+Which calls it checks
 (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md): the tools whose own run
 changes something (clicks, typing and uploads on the cloud computer, a page its browser opens,
 its commands, skill helpers and deletes, Subagent launches and steers, routine and trigger saves,
@@ -37,7 +37,7 @@ type JsonObject = dict[str, Any]
 # The kind of the card a blocked call's retry makes (Allow once, Always allow, Deny).
 AUTO_REVIEW_CARD = "auto_review.action"
 
-# Grok's words when a review fails, spelling mended: the user's, when nothing more is known.
+# The words when a review fails: the user's, when nothing more is known.
 REVIEW_FAILED = "An error occurred while reviewing this action. Please review it manually."
 
 # Where an app call's card evidence names the vendor's own tool (`apps_api`): its server, name,
@@ -48,8 +48,7 @@ APP_TOOL = "app_tool"
 REQUEST_APPROVAL = "request_approval"
 BLOCK_REASON = "block_reason"
 
-# Grok's words for its retry fields (`request_smart_mode_approval`, `smart_mode_block_reason`),
-# with Atlas's names.
+# What the model is told of the retry fields.
 RETRY_FIELDS: dict[str, JsonObject] = {
     REQUEST_APPROVAL: {
         "type": "boolean",
@@ -160,7 +159,7 @@ class ReviewedCall:
     """The call the run's reviewer checks: its tool and arguments, the effect Atlas gives it,
     the connected account it acts in (None for none), the tool's description, for a call through
     one of the user's apps or MCP servers that app's own tool (`APP_TOOL`'s shape), and for a
-    command on the cloud computer the command as Grok's reviewer reads a Shell call."""
+    command on the cloud computer the command as the reviewer reads a Shell call."""
 
     tool: str
     arguments: JsonObject
@@ -168,7 +167,7 @@ class ReviewedCall:
     account: str | None
     description: str
     app_tool: JsonObject | None = None
-    # For a command on the cloud computer (`reviewed_calls.COMMAND_TOOLS`): Grok's Shell call as
+    # For a command on the cloud computer (`reviewed_calls.COMMAND_TOOLS`): the Shell call as
     # the reviewer reads it (the command, its folder, `isolated_box` and, for a skill's helper,
     # its script).
     command: JsonObject | None = None

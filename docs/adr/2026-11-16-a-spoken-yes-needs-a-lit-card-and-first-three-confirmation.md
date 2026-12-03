@@ -1,6 +1,6 @@
 # A spoken yes needs a lit card and, the first three times per kind, a confirm
 
-Akash settled V7 with "Yes, that's it" on the rule read back to him (PR #304, V7). It refines his
+V7 settled on the rule below (PR #304, V7). It refines the earlier
 ruling N6, that a spoken yes asks to confirm first: the confirm now applies only the first three
 times per kind of action.
 
@@ -50,9 +50,8 @@ authenticated direction now keeps whether it was typed or spoken (`task_authorit
 set at the API, never read from the model's text); only a later typed direction makes a typed
 yes, and a direction kept before this (an old row or snapshot) counts as spoken. A typed yes must
 also send exactly the shown draft: a changed send, or a draft and its send in one turn, is shown
-for review instead, unless the user's Allow rule, Always allow or Drafts off lets it go. This
-follows Grok Bot
-(`~/code/atlas-studies/grokbot/updates-2026-11-13/areas/08-email-slack/prompts/05-draft-external-message.md:13`):
+for review instead, unless the user's Allow rule, Always allow or Drafts off lets it go. This is
+the prompt's own rule (`atlas/harness/prompt_sentences.py`):
 
 > If they ask for any change, even in the same message as "send", draft a new card with it and
 > wait for them to send that one.

@@ -3,7 +3,7 @@
 // user something. In the order they happened: each message
 // Atlas sent (SendToUser) in a grey box of its own, back-to-back ones close together, its words with
 // the images below them or the file it sent alone, and the answer's keys beside the box the user
-// points at (Grok Bot's); words of a reply from before Atlas talked through SendToUser (markdown, repaired
+// points at; words of a reply from before Atlas talked through SendToUser (markdown, repaired
 // while streaming); the user's corrections in their ink bubble; and the approval cards Atlas made
 // (what would go out, with its yes, Edit and Dismiss). Its tool steps and thoughts never show
 // (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md): while it works, the orb moves under
@@ -55,6 +55,7 @@ import { StatusLine } from "./StatusLine";
 import { useToolbar } from "../../components/use-toolbar";
 import { ReplyWords } from "./ReplyWords";
 import { MacPermissionCard } from "./MacPermissionCard";
+import { HeldOnYourKey } from "./HeldOnYourKey";
 
 export function ReplyView({
   reply,
@@ -108,11 +109,11 @@ export function ReplyView({
   const comeback = shown.length > 0 || callIds.length > 0 ? reply.comeback : null;
   // Atlas asked the user for a step on the cloud computer: its hand-over card goes under what it
   // said, and the newest reply's under its job's standing line. Nothing else of the computer is a
-  // card in the reply (Grok Bot's way, CARDS.md:27); the chat's Cloud computer entry opens it.
+  // card in the reply; the chat's Cloud computer entry opens it.
   const handsOver = askIn(reply) !== null;
   const note = streaming ? reply.note : null;
 
-  // The keys sit beside the last message Atlas sent, as Grok Bot's do, when the reply ends on one.
+  // The keys sit beside the last message Atlas sent when the reply ends on one.
   const lastMessage = shown.map((part) => part.kind).lastIndexOf("message");
   const endsOnMessage =
     lastMessage >= 0 && !shown.slice(lastMessage + 1).some((part) => part.kind === "text");
@@ -183,11 +184,14 @@ function ReplyEnding({ reply, words }: { reply: Reply; words: string }) {
           {words.trim() ? "Stopped." : "Stopped before it answered."}
         </p>
       )}
-      {reply.error && (
-        <p role="alert" className="m-0 text-faint text-ink-3">
-          {reply.error}
-        </p>
-      )}
+      {reply.error &&
+        (reply.heldOnYourKey ? (
+          <HeldOnYourKey error={reply.error} />
+        ) : (
+          <p role="alert" className="m-0 text-faint text-ink-3">
+            {reply.error}
+          </p>
+        ))}
     </>
   );
 }
@@ -245,7 +249,7 @@ function ReplyParts({
       case "correction":
         return <CorrectionView key={part.id} correction={part} />;
       case "approval": {
-        // A card Atlas made in this chat lives in the chat (as in Grokbot), priced like on
+        // A card Atlas made in this chat lives in the chat, priced like on
         // Approvals; showing it makes it what a spoken "approve" acts on, so it is lit until
         // the user lights another.
         const group = groupOf(groups, part);
@@ -313,7 +317,7 @@ function SentMessageView({ message, keys }: { message: SentMessage; keys: ReactN
     ) : null;
   return (
     // Back-to-back messages sit close, as one sender's do; a message's keys show beside it while
-    // the user points at or tabs into it (Grok Bot's).
+    // the user points at or tabs into it.
     <div
       className="group/msg flex max-w-[90%] min-w-0 items-center gap-1.5 self-start [[data-msgrow]+&]:-mt-1.5"
       data-msgrow=""

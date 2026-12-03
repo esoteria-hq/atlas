@@ -1,4 +1,4 @@
-// Show the capsule in recordings (main/capsule-recordings.ts, Akash's D4): off on a computer that
+// Show the capsule in recordings (main/capsule-recordings.ts): off on a computer that
 // never chose, kept across a relaunch with this computer's own settings, and told to the capsule
 // window at start and on each change.
 import { mkdtempSync } from "node:fs";

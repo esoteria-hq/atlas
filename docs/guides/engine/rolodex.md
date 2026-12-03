@@ -124,7 +124,11 @@ The Rolodex's folder and its guardrails: who writes pages, Rolodex notes, `rolod
   `rolodex_forgotten.left_by` passed as `write(undoing=)`, which lifts those marks and no other,
   whatever `users_word` names; each of its refusals carries `to_user`, the words History shows) are
   the repo's commits; `ask_of` names a change's ask, whose added Open items an undo closes
-  (`store.open_items_undone`); `rolodex_pages.head` is the newest.
+  (`store.open_items_undone`); `rolodex_pages.head` is the newest. A deal page's History also
+  holds the changes to its own figures, written to its deal's entry on its company page and
+  never to its file (`rolodex_deal_pages.entry_named` before and after each commit that
+  changed the company page, which the deal page's History walks with its own); a change to
+  another deal of the same company, or to the company's words, stays out.
   After each commit `rolodex_page_index.refresh` reads the changed pages into the throwaway
   SQLite index (`paths.rolodex_index()`: each page's top block, its handles as `normal_handle`
   compares them, its links and its words for FTS, read in one Unicode form with each Chinese or Japanese character a word and each phone also by its digits from any point, as a search is), which nothing else writes and which is rebuilt
@@ -304,7 +308,7 @@ The Rolodex's folder and its guardrails: who writes pages, Rolodex notes, `rolod
   people they reached by the name on their Rolodex page, on whose say-so: the user's click or
   spoken yes, a routine, or for a card nobody decided what `store.requested_actions` kept let it
   go, a rule's sentence, the account's Always allow, Auto Review or the user's request (what Auto
-  Review let go in the user's own chat or Compose press reads as their request, as Grok Bot's
+  Review let go in the user's own chat or Compose press reads as their request, since the
   reviewer lets through what the user asked for; Auto Review is named for Atlas's own work and a
   routine's; `store.trail_reviewed` likewise); such a
   card that went is `went_without_card`, one of Home's Results; one that Atlas's own work later

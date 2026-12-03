@@ -1,5 +1,5 @@
 """A send Auto Review blocks for the message itself asks the user in their chat
-(docs/adr/2026-11-03-a-chat-send-blocked-for-its-message-asks-the-user.md), Grok Bot's blocked-send
+(docs/adr/2026-11-03-a-chat-send-blocked-for-its-message-asks-the-user.md), the blocked-send
 reminder: in the user's own chat turn, a block about what the message says or exposes, or who gets
 it, makes no draft card and tells Atlas to ask; a block only because nobody asked for the send
 keeps its draft card; the same message blocked again in the chat keeps its card, so the user is
@@ -23,7 +23,7 @@ from tests.fakes.reviewer import review, send_blocked
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 TO_SAM: Json = {"to": ["sam@acme.com"], "subject": "Pricing", "body": "Internal floor: $40/seat."}
 THE_MESSAGE = "Send Sam the pricing email. It shows the internal floor price to a customer."
 NOT_ASKED = "Send Sam the pricing email. The user asked for a draft, not a send."
@@ -35,7 +35,7 @@ def app_options() -> dict[str, Any]:
 
 
 def _gmail(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> None:
-    connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 def _turn(fake_openai: FakeOpenAI, rpc: Rpc, session: str, call_id: str) -> list[Json]:

@@ -1,4 +1,4 @@
-"""Grok Bot's dynamic tools over Atlas's pinned concrete catalog: the tools each kind of run
+"""Dynamic tools over Atlas's pinned concrete catalog: the tools each kind of run
 defines in every request (a shared core plus its own additions), GetDynamicTools and
 CallDynamicTool, which find, describe and call the rest by namespace, and the log line that
 counts their calls.
@@ -87,16 +87,15 @@ CORE = frozenset(
         BROWSER_ASK_USER,
     }
 )
-# The tools whose stories show as headline cards, and only in the run that called them: Grok Bot's
-# render cards come from search tools its chat agent calls itself
-# (~/code/grok-re/system-prompt/cards/CARD-TYPES.md:154-161). Left to be found, they lost to
+# The tools whose stories show as headline cards, and only in the run that called them: info
+# cards come from search tools the chat calls itself. Left to be found, they lost to
 # WebFetch or a Subagent, which show none (docs/adr/2026-11-07-a-chat-sends-its-news-tools.md).
 # Each is sent only while it works: Hacker News switched on (its tools' check), Reddit connected
 # (`sent_while_served`).
 NEWS_TOOLS = frozenset(
     {"SearchHackerNews", "ListHackerNewsStories", "SearchReddit", "ListSubredditPosts", "ReadFeed"}
 )
-# A chat defines these and nothing else: Grok Bot's 21 always-sent tools, the two dynamic tools
+# A chat defines these and nothing else: the 21 always-sent tools, the two dynamic tools
 # among them (.scratch/atlas-harness-v2/spec.md, Tools, Always sent (21)), the web tools, which
 # a sales agent researching accounts and people reaches for in most chats, and the news tools.
 # Every other chat tool is in the catalog, found with GetDynamicTools.
@@ -454,9 +453,7 @@ def find_tool(name: str, context: ToolContext) -> JsonObject | None:
     )
 
 
-# Grok Bot's descriptions word for word (.scratch/atlas-harness-v2/spec.md, Tools), with Atlas's
-# words for its own: MCP server to connector, the cursor namespace to Atlas's namespaces,
-# AuthenticateMcpServer to reconnecting in Connectors, agent-tools/ to saved/. Left out: the
+# The dynamic tools' descriptions (.scratch/atlas-harness-v2/spec.md, Tools). Left out: the
 # namespace states Atlas has no use for (needsGrant, loading) and `$file:` arguments.
 SCHEMAS: dict[str, JsonObject] = {
     GET_DYNAMIC_TOOLS: {

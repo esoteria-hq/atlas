@@ -122,7 +122,7 @@ describe("sessions in the rail", () => {
       expect(said()).toEqual(["youHow is Acme doing?", "atlasAcme renews in March."]),
     );
 
-    await user.click(screen.getByRole("button", { name: "New chat" }));
+    await user.click(screen.getByRole("button", { name: "Start a new chat" }));
 
     await waitFor(() => expect(said()).toEqual([]));
     expect(screen.getByRole("heading", { level: 1, name: "New chat" })).toBeInTheDocument();
@@ -209,6 +209,19 @@ describe("sessions in the rail", () => {
     expect(named).toHaveClass("animate-name-in", "motion-reduce:animate-none");
   });
 
+  it("names its key Start a new chat, apart from a chat not yet named, though both read New chat", async () => {
+    const engine = new FakeEngine();
+    engine.seed("acme", [["rep", "How is Acme doing?"]], "");
+    await openSessionPage(engine);
+    await within(sessionsGroup()).findByRole("button", { name: "New chat" });
+
+    const rail = screen.getByRole("navigation", { name: "Atlas" });
+    expect(within(rail).getAllByRole("button", { name: "New chat" })).toHaveLength(1);
+    const key = within(rail).getByRole("button", { name: "Start a new chat" });
+    expect(sessionsGroup().contains(key)).toBe(false);
+    expect(key).toHaveAttribute("title", "New chat");
+  });
+
   it("shows a chat named before it was listed without a fade", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme account health");
@@ -247,7 +260,7 @@ describe("the rail's foot never moves, and a folded rail reaches the chats (R81)
     const chats = sessionsGroup().closest("[data-rail-chats]");
     expect(chats).toHaveClass("min-h-0", "flex-1", "overflow-y-auto");
     // The label and New chat stay above the part that scrolls; the foot is outside it.
-    expect(chats?.contains(screen.getByRole("button", { name: "New chat" }))).toBe(false);
+    expect(chats?.contains(screen.getByRole("button", { name: "Start a new chat" }))).toBe(false);
     const foot = nav.querySelector("[data-rail-foot]");
     expect(foot).toHaveClass("flex-none");
     expect(chats?.contains(foot ?? null)).toBe(false);

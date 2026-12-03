@@ -4,6 +4,7 @@ checks: a row that only reads is for a tool that changes nothing."""
 
 import pytest
 
+from atlas.connector_action_words import Row
 from atlas.tools.registry import (
     Account,
     Drafts,
@@ -12,7 +13,7 @@ from atlas.tools.registry import (
     row_of,
     tools_where,
 )
-from atlas.tools.tool_effects import changes_something
+from atlas.tools.tool_effects import Effects, changes_something
 
 
 def _nothing(_args: dict[str, object], _context: object) -> str:
@@ -52,6 +53,27 @@ def test_a_row_that_only_reads_is_for_a_tool_that_changes_nothing() -> None:
         words = row_of(name)
         if words is not None and changes_something(name):
             assert words[1] != "reads", name
+
+
+def test_a_tool_always_asks_only_when_it_makes_a_card_on_a_row_that_acts() -> None:
+    cases: list[tuple[Row, Effects]] = [
+        (("Read deals", "reads"), Effects(makes_card=True, always_asks=True)),
+        (("Buy deals", "spends"), Effects(always_asks=True)),
+    ]
+    for row, effects in cases:
+        with pytest.raises(ValueError, match="always asks but makes no card on a row that acts"):
+            register(
+                "BuyTestDeals",
+                {"description": "Buy deals.", "parameters": {"type": "object"}},
+                _nothing,
+                needs=Account("crm"),
+                namespace="apps",
+                step=("update", "open deals"),
+                row=row,
+                effects=effects,
+            )
+
+    assert "BuyTestDeals" not in registered_names()
 
 
 def test_only_the_send_rows_of_email_and_slack_make_drafts() -> None:

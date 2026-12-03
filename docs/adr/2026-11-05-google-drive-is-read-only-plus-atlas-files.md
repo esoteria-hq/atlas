@@ -2,7 +2,7 @@
 
 Status: accepted.
 
-Atlas asks Google for the same Drive and document scopes as Grok Bot: `drive.readonly` to search
+Atlas asks Google for these Drive and document scopes: `drive.readonly` to search
 and read every file, `drive.file` to make files and change the ones it made, and `documents`,
 `spreadsheets` and `presentations` to edit what any Doc, Sheet or Slides deck holds. It no
 longer asks for full `drive`, which also let it rename, move, share and delete any file in the

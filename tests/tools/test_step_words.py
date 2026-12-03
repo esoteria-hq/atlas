@@ -117,7 +117,7 @@ def test_a_result_shows_the_rep_only_its_sentences_written_for_them() -> None:
     assert shown_summary("Wrote to priya_shah@acme.com.") == "Wrote to priya_shah@acme.com."
     assert shown_summary("Saved q3_plan.pdf for you.") == "Saved q3_plan.pdf for you."
     assert shown_summary("The LLM wiki has no pages yet: it fills as Atlas reads.") == ""
-    # A tool in Grok Bot's format is the model's word too; a product's name and a noun aren't.
+    # A tool's PascalCase name is the model's word too; a product's name and a noun aren't.
     assert shown_summary("Read it whole with ReadTranscript. Task done.") == "Task done."
     assert shown_summary("Opened it in PowerPoint.") == "Opened it in PowerPoint."
     assert (

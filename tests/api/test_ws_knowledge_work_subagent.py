@@ -1,15 +1,15 @@
 """A knowledgeWork Subagent builds decks, sheets and documents: it alone of the Subagent types
-loads skills of its own, on Grok Bot's shared helper prompt."""
+loads skills of its own, on the shared helper prompt."""
 
 import time
 from contextlib import closing
 
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_tool_catalog
-from tests.api.grok_words import grok_words
 from tests.api.rpc import Json, Rpc
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
 from tests.fakes.side_calls import is_side_call
+from tests.outside_words import outside_words
 from tests.waits import HANG_GUARD
 
 
@@ -63,7 +63,7 @@ def test_knowledgework_loads_skills_and_builds_documents_as_an_executor_does_not
         for body in fake_openai.requests
         if prompt_sent(body).startswith("You are Atlas running as the knowledgeWork Subagent.")
     )
-    # Grok Bot's knowledgeWork base: no irreversible-actions section, its own no-user line.
+    # The knowledgeWork base: no irreversible-actions section, its own no-user line.
     assert "just do the work and report what you found or did" in knowledge
     assert "## Irreversible and externally visible actions" not in knowledge
-    assert "## Your report" in knowledge and grok_words(knowledge) == []
+    assert "## Your report" in knowledge and outside_words(knowledge) == []

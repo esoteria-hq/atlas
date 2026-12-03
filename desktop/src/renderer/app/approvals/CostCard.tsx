@@ -70,7 +70,7 @@ function LeftOut({ count }: { count: number }) {
  * says so in the card's problem instead. */
 export function CostShown({ spend, done }: { spend: CreditSpend; done: boolean }) {
   const outcome = spend.outcome;
-  // One line, as Grok Bot's spend card: the heading says what and how many (the user, 2026-11-06).
+  // One line: the heading says what and how many (the user, 2026-11-06).
   const estimate = `about ${creditsWord(spend.count * spend.credits_each)}`;
   const of = spend.balance === null ? "" : ` of your ${credits(spend.balance)}`;
   return (

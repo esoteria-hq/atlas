@@ -5,9 +5,9 @@ Narrows `docs/adr/2026-10-10-each-rep-has-a-cloud-computer-that-holds-no-tokens.
 A step like "run the report with your Stripe key", `vercel deploy` or an Apify actor reading
 `APIFY_TOKEN` needs a key on the cloud computer, and Atlas had no way to give one to a command:
 each command started with a clean environment, and the Vault held only website logins and contact
-details. Grok Bot's box secrets do it (its host's `box-secrets`): the user types a key into a
-masked box, the bot knows only its name, and every command on the box has it as an environment
-variable. The developer chose the same on 2 Nov 2026.
+details. Now the user types a key into a masked box, Atlas knows only its name, and every
+command on the cloud computer has it as an environment variable. The developer chose this on
+2 Nov 2026.
 
 - **Where they live.** In the engine's database beside the Vault (`store.cloud_secrets`), each
   sealed with the Vault's key and bound to its name, so the database and its copies hold only
@@ -25,23 +25,21 @@ variable. The developer chose the same on 2 Nov 2026.
   saved or opened it is remembered by `credential_values`, which masks it, and its encoded
   forms, in every tool result, message, Trace and memory line. The model learns names only.
 - **What can't hold one.** A name no variable can have, or one the runtime sets itself (`PATH`,
-  `HOME`, `LD_*`, `XDG_*`, the CLI logins' variables, proxies), and Grok Bot's limits: at most 100
-  secrets, 32 KiB each, 96 KiB together. Atlas adds two: a value of at least 8 characters, the
+  `HOME`, `LD_*`, `XDG_*`, the CLI logins' variables, proxies), and more than the limits allow: at
+  most 100 secrets, 32 KiB each, 96 KiB together. A value also needs at least 8 characters, the
   shortest masking catches, so a shorter one a command printed would reach the model as it is;
   and no NUL, which no variable can carry. Engine and cloud computer both check.
 
 - **Who asks for one.** Only the user's own chat shows the Secret request card
-  (`request_secret`). A routine's run, Atlas's own work, Compose and every Subagent can't, as
-  Grok Bot's helpers and routine runs can't send a secret request ("Automation subagents cannot
-  send widgets or secret requests"). A run that finds a key missing carries on without it and
+  (`request_secret`). A routine's run, Atlas's own work, Compose and every Subagent can't: a
+  key comes in only where the user can see what it's for. A run that finds a key missing carries on without it and
   names the missing `$NAME`, and what it's for, in its result; the chat that reads that result (a
   Subagent's main agent, or the user's next message in the routine's conversation) asks with the
   card, and the routine's next run has it.
 
 ## Considered options
 
-- **Store them on the cloud computer, as Grok Bot's host does:** the box keeps them through
-  restarts. Rejected: the engine already holds the Vault's key and every command passes through
+- **Store them on the cloud computer:** the machine keeps them through restarts. Rejected: the engine already holds the Vault's key and every command passes through
   it, so sending them per request keeps nothing at rest on the most exposed machine, and a
   deleted secret is gone from the next command at once.
 - **Mask them in the service's answers (`answer_hiding`):** the service would have to hold every
@@ -49,8 +47,7 @@ variable. The developer chose the same on 2 Nov 2026.
   with nothing new held.
 
 - **Leave a Secret request card on Approvals from a background run, as a login card is left:**
-  the key would arrive with nobody having said what it's for in a conversation, and Grok Bot
-  doesn't. A routine that needs a key is usually one the user set up in a chat, where asking
+  the key would arrive with nobody having said what it's for in a conversation. A routine that needs a key is usually one the user set up in a chat, where asking
   is natural.
 
 ## Consequences

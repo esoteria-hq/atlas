@@ -32,6 +32,17 @@ SKIPS_A_DRAFT = "${{ !github.event.pull_request.draft }}"
 GATE_SKIPS_A_DRAFT = "${{ always() && !github.event.pull_request.draft }}"
 # A job routed by its workflow's `where` runs even when `where` failed, on Blacksmith.
 AFTER_WHERE_SKIPS_A_DRAFT = "${{ !cancelled() && !github.event.pull_request.draft }}"
+# The PR checks skip a draft and a merged or closed PR, whose edit checks out the base branch's tip;
+# the mover has nothing to read in the queue, so it runs on an open, ready PR alone.
+OPEN_PR = "!github.event.pull_request.draft && github.event.pull_request.state != 'closed'"
+PR_CHECKS_RUN_WHEN = {
+    ("pr-evidence.yml", "where"): f"${{{{ {OPEN_PR} }}}}",
+    ("pr-evidence.yml", "evidence"): f"${{{{ !cancelled() && {OPEN_PR} }}}}",
+    ("pr-evidence.yml", "linear-issue"): f"${{{{ !cancelled() && {OPEN_PR} }}}}",
+    ("pr-evidence.yml", "move-uploads"): (
+        f"${{{{ !cancelled() && github.event_name == 'pull_request' && {OPEN_PR} }}}}"
+    ),
+}
 
 
 def triggers(workflow: Path) -> dict[str, Any]:
@@ -51,6 +62,17 @@ def runs_when_changed(job: str) -> str:
     return f"${{{{ !github.event.pull_request.draft && needs.changes.outputs.{job} == 'true' }}}}"
 
 
+def test_every_push_to_main_gets_its_own_server_check() -> None:
+    # One waiting run per group: a group per branch would let the next push cancel this one's. A
+    # pull request still groups by its ref, so only its own newer push replaces its run.
+    concurrency = yaml.safe_load((WORKFLOWS / "server.yml").read_text())["concurrency"]
+
+    assert concurrency["group"] == (
+        "${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}"
+    )
+    assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+
+
 def test_every_pull_request_job_skips_a_draft_until_it_is_marked_ready() -> None:
     checked = [w for w in sorted(WORKFLOWS.glob("*.yml")) if "pull_request" in triggers(w)]
     assert checked
@@ -63,6 +85,8 @@ def test_every_pull_request_job_skips_a_draft_until_it_is_marked_ready() -> None
                 expected = runs_when_changed(name)
             elif (workflow.name, name) == ("ci.yml", "check"):
                 expected = GATE_SKIPS_A_DRAFT
+            elif (workflow.name, name) in PR_CHECKS_RUN_WHEN:
+                expected = PR_CHECKS_RUN_WHEN[workflow.name, name]
             elif (workflow.name, name) in ROUTED_BY_WHERE:
                 expected = AFTER_WHERE_SKIPS_A_DRAFT
             else:
@@ -197,6 +221,26 @@ def test_the_pr_checks_read_a_queued_prs_description_and_title_from_github() -> 
         ]
         assert queued, name
         assert "merge_group.head_ref" in json.dumps(queued), name
+
+
+def test_a_queued_change_lands_only_when_every_pr_check_job_passed() -> None:
+    # The queue requires `evidence`, so it fails when `where`, which isn't required, didn't pass;
+    # the mover, the only other job, doesn't run in the queue.
+    jobs = jobs_of(WORKFLOWS / "pr-evidence.yml")
+    gate = [step for step in jobs["evidence"]["steps"] if "where" in str(step.get("if"))]
+
+    assert [step["if"] for step in gate] == [
+        "${{ !cancelled() && needs.where.result != 'success' }}"
+    ]
+    assert set(jobs) == {"where", "evidence", "linear-issue", "move-uploads"}
+
+
+def test_merged_prs_never_share_a_pr_check_run_group() -> None:
+    # A merged PR's description edit runs with the base branch as its ref; grouping by ref would
+    # let one merged PR's run cancel another's.
+    group = yaml.safe_load((WORKFLOWS / "pr-evidence.yml").read_text())["concurrency"]["group"]
+
+    assert "github.event.pull_request.number" in group
 
 
 def test_each_ci_test_job_runs_by_what_changes_says() -> None:
@@ -672,7 +716,9 @@ def test_picture_uploads_move_from_mains_workflow_and_only_the_mover_may_write()
     assert set(triggers(sweep)) == {"schedule", "workflow_dispatch"}
     assert mover["steps"][-1]["run"].endswith("scripts/move_evidence_uploads.py")
     assert on_a_pr["move-uploads"]["steps"][-1]["run"].endswith("uploads.py --linked")
-    assert mover["concurrency"]["group"] == on_a_pr["move-uploads"]["concurrency"]["group"]
+    # GitHub keeps one waiting job per concurrency group and cancels the rest, so movers share
+    # none; a mover that finds an upload already moved counts it as moved.
+    assert "concurrency" not in mover and "concurrency" not in on_a_pr["move-uploads"]
     assert on_a_pr["move-uploads"]["permissions"] == writes
     others = [job for name, job in on_a_pr.items() if name != "move-uploads"]
     assert all(job.get("permissions") != writes for job in others)

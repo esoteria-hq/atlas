@@ -20,7 +20,7 @@ from tests.fakes.google_data import Mail
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 
 
 def search_email(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:
@@ -130,7 +130,7 @@ def test_a_sign_in_the_rep_took_back_turns_into_reconnect(
     result = search_email(fake_openai, rpc)
 
     assert result == {
-        "error": "vivek@esoteria.ai needs reconnecting: Google no longer accepts Atlas's sign-in."
+        "error": "rowan@example.com needs reconnecting: Google no longer accepts Atlas's sign-in."
         " Ask the user to press Reconnect on the Connectors page."
     }
     [connection] = rpc.call("connection.list")["connections"]
@@ -149,7 +149,7 @@ def test_the_model_is_told_which_accounts_need_reconnecting(
     rpc.submit(session_id, "Hi")
 
     text: str = conversation(fake_openai.requests[-1])[-1]["content"]
-    assert text.endswith("\n[Connected when sent: vivek@esoteria.ai (Google, needs reconnecting)]")
+    assert text.endswith("\n[Connected when sent: rowan@example.com (Google, needs reconnecting)]")
 
 
 def test_reconnecting_brings_the_connection_back(
@@ -184,7 +184,7 @@ def test_a_product_the_rep_unticked_is_named_with_how_to_allow_it(
     )
 
     assert result == {
-        "error": "vivek@esoteria.ai didn't allow Atlas to use Gmail. Ask the user to press"
+        "error": "rowan@example.com didn't allow Atlas to use Gmail. Ask the user to press"
         " Connect Google in Settings again and tick Gmail."
     }
     assert fake_google.searches(ACCOUNT) == []

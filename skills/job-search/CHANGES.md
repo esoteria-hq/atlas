@@ -33,7 +33,7 @@ Nothing was deleted.
 
 ## The chat dispatches again
 
-- When this skill was first imported, Atlas's main agent drove the cloud computer's browser itself, so Grok's dispatch wording (dispatch a `computerUse` subagent, tell it what to read back, re-dispatch, have the subagent read, brief the browser subagent, paste the Dispatch snippet into the Task text) was renamed to "your own browser tools". Since 1 Nov Atlas's chat sends every browser step to a computerUse Subagent with Task and puts a site guide's steps in its prompt (atlas/harness/delegating_prompt.py, the Screen rule; .scratch/grokbot-subagents/spec.md), so that wording is true about Atlas and is copied as captured.
+- When this skill was first imported, Atlas's main agent drove the cloud computer's browser itself, so Grok's dispatch wording (dispatch a `computerUse` subagent, tell it what to read back, re-dispatch, have the subagent read, brief the browser subagent, paste the Dispatch snippet into the Task text) was renamed to "your own browser tools". Since 1 Nov Atlas's chat sends every browser step to a computerUse Subagent with Task and puts a site guide's steps in its prompt (atlas/harness/delegating_prompt.py, the Screen rule; docs/specs/2026-11-01-subagents.md), so that wording is true about Atlas and is copied as captured.
 
 ## RecallMemory shipped
 
@@ -46,7 +46,7 @@ Use the single `UpdateRoutine` tool from main, with create, get or delete as the
 
 ## The Vault shipped
 
-- When this skill was first imported, Atlas had no Vault or Secure Form: its steps carried "Atlas can't do this step yet: the password vault", and added lines sent sign-ins, private values and the user's own card to Take over for the wait. The Vault, the Secure Form and password managers have shipped (.scratch/cloud-computer-grok/issues/15-turn-on-imported-sign-in-skills.md), so those can't-do lines and added lines are gone, and the Secure Form is named RequestUserForm (mapping table).
+- When this skill was first imported, Atlas had no Vault or Secure Form: its steps carried "Atlas can't do this step yet: the password vault", and added lines sent sign-ins, private values and the user's own card to Take over for the wait. The Vault, the Secure Form and password managers have shipped (docs/specs/2026-10-29-sign-in-skills.md), so those can't-do lines and added lines are gone, and the Secure Form is named RequestUserForm (mapping table).
 
 ## Tool names in v2
 

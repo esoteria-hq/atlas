@@ -116,7 +116,7 @@ describe("chat pieces that wait for the engine", () => {
       "Globex",
     );
     const { user } = await openAcme(undefined, { engine });
-    await user.click(screen.getByRole("button", { name: "New chat" }));
+    await user.click(screen.getByRole("button", { name: "Start a new chat" }));
     let release: () => void = () => undefined;
     const finish = engine.handlers["message_file.finish"];
     engine.handlers["message_file.finish"] = (params, exchange) => {
@@ -137,7 +137,7 @@ describe("chat pieces that wait for the engine", () => {
 
   it("a new chat's first message with files goes with them into the chat opened for them", async () => {
     const { user, engine } = await openAcme();
-    await user.click(screen.getByRole("button", { name: "New chat" }));
+    await user.click(screen.getByRole("button", { name: "Start a new chat" }));
 
     await user.upload(screen.getByLabelText("Files to attach"), file("Big deck.pdf"));
     await user.type(screen.getByRole("textbox", { name: "Message Atlas" }), "Summarise it{Enter}");
@@ -626,7 +626,7 @@ describe("chat pieces that wait for the engine", () => {
     expect(engine.calls).not.toContain("cost.read");
   });
 
-  // The user, 2026-11-06: Send fills like Grok Bot's once there is something to send.
+  // The user, 2026-11-06: Send fills once there is something to send.
   it("Send is a bare arrow while the box is empty and solid ink once words are in it", async () => {
     const { user } = await openAcme();
     const send = () => screen.getByRole("button", { name: "Send" });
@@ -639,7 +639,7 @@ describe("chat pieces that wait for the engine", () => {
     expect(send()).toHaveClass("btn-ghost");
   });
 
-  // Grok Bot's queue (PR #166): a message sent while it works carries its text and attachments.
+  // A message sent while it works carries its text and attachments.
   it("a message with files sent while Atlas works joins the turn at once, files and all", async () => {
     const { user, engine } = await openAcme();
     const box = screen.getByRole("textbox", { name: "Message Atlas" });
@@ -675,19 +675,19 @@ describe("chat pieces that wait for the engine", () => {
     // Send is off while a message's files upload; words typed meanwhile wait in the box (the
     // test below), so the next message goes once this one has.
     await waitFor(() => expect(run.corrections).toEqual(["Use this pricing"]));
-    await user.type(box, "Cc Akash{Enter}");
+    await user.type(box, "Cc Sasha{Enter}");
     await user.type(box, "Keep it short{Enter}");
 
     await waitFor(() =>
-      expect(run.corrections).toEqual(["Use this pricing", "Cc Akash", "Keep it short"]),
+      expect(run.corrections).toEqual(["Use this pricing", "Cc Sasha", "Keep it short"]),
     );
     for (const words of run.corrections)
       expect(within(sessionLog()).getByText(words)).toBeInTheDocument();
   });
 
   it("words typed while a message's files upload are the next message, without the sent words", async () => {
-    // Merge-queue run 44949884365: typed during the upload, "Cc Akash" went out as
-    // "Use this pricingCc Akash", the sent message's words again in front.
+    // Merge-queue run 44949884365: typed during the upload, "Cc Sasha" went out as
+    // "Use this pricingCc Sasha", the sent message's words again in front.
     const { user, engine } = await openAcme();
     const box = screen.getByRole("textbox", { name: "Message Atlas" });
     await user.type(box, "Draft the renewal{Enter}");
@@ -696,13 +696,13 @@ describe("chat pieces that wait for the engine", () => {
     const upload = engine.messageFiles.holdFinish();
 
     await user.type(box, "Use this pricing{Enter}");
-    await user.type(box, "Cc Akash");
+    await user.type(box, "Cc Sasha");
     upload();
 
     await waitFor(() => expect(run.corrections).toEqual(["Use this pricing"]));
-    expect(box).toHaveValue("Cc Akash");
+    expect(box).toHaveValue("Cc Sasha");
     await user.type(box, "{Enter}");
-    await waitFor(() => expect(run.corrections).toEqual(["Use this pricing", "Cc Akash"]));
+    await waitFor(() => expect(run.corrections).toEqual(["Use this pricing", "Cc Sasha"]));
   });
 
   it("Escape with files on the box doesn't stop Atlas", async () => {

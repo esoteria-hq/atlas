@@ -158,7 +158,7 @@ def carries_on_waiting(database: sqlite3.Connection, task_id: str) -> bool:
 # it reviews; a stale
 # `review_first`, retired (.scratch/approvals-auto-review/issues/08), from a chat that offered it.
 CARD_WORDING = frozenset({"heading", "quiet", "review_first"})
-# What a call Auto Review checks takes only to ask, after a block, for the user's approval (Grok's
+# What a call Auto Review checks takes only to ask, after a block, for the user's approval (the
 # retry: `request_approval` and the reviewer's `block_reason`), not as part of its effect.
 RETRY_WORDING = frozenset({"request_approval", "block_reason"})
 

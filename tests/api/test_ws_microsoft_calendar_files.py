@@ -24,7 +24,7 @@ from tests.fakes.outlook_calendar import OutlookEvent
 
 type Json = dict[str, Any]
 
-OUTLOOK = "vivek@contoso.com"
+OUTLOOK = "rowan@contoso.com"
 
 
 def utc(day: int, hour: int, minute: int = 0) -> datetime:
@@ -87,9 +87,9 @@ def test_outlook_events_and_google_events_list_together_in_the_reps_timezone(
     fake_google: FakeGoogle,
     fake_microsoft: FakeMicrosoft,
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     fake_microsoft.calendar(OUTLOOK).add(acme_call())
-    fake_google.calendar("vivek@esoteria.ai").add(
+    fake_google.calendar("rowan@example.com").add(
         Event("g1", "Standup", utc(9, 14), utc(9, 14, 15))
     )
 
@@ -98,7 +98,7 @@ def test_outlook_events_and_google_events_list_together_in_the_reps_timezone(
     )
 
     assert [(e["account"], e["title"]) for e in result["events"]] == [
-        ("vivek@esoteria.ai", "Standup"),
+        ("rowan@example.com", "Standup"),
         (OUTLOOK, "Acme call"),
     ]
     outlook = result["events"][1]

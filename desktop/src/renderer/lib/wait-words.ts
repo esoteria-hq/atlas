@@ -35,6 +35,7 @@ const WORDS: Record<string, string> = {
   context: "Atlas needs a smaller input to continue",
   iterations: "Atlas reached its step limit",
   "provider-exhausted": "Waiting for the app to recover",
+  "plan-limit": "Waiting for your plan's usage limit to reset",
   "routine-pause": "Paused with its routine",
   resolved: "Ready to continue",
   connect: "Atlas needs an app connected again",

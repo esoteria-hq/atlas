@@ -271,8 +271,8 @@ def password_evidence(service: TestClient, button: int) -> list[str]:
 def test_a_secret_field_atlas_filled_is_in_evidence_as_filled_with_its_value_hidden(
     service: TestClient, pages: str
 ) -> None:
-    # Grok Bot's driver: value="<redacted>" for a secret field holding anything, none for an
-    # empty one (sand-browser-driver.mjs:1686-1702).
+    # value="<redacted>" for a secret field holding anything, none for an
+    # empty one.
     page = opened(service, f"{pages}/private-login.html")
     button = page_view.ref(str(page["snapshot"]), "button", "Sign in")
     empty = password_evidence(service, button)

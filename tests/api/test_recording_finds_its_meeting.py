@@ -130,16 +130,16 @@ def test_the_same_meeting_on_two_accounts_counts_once(
 ) -> None:
     rpc.call("brief.configure", {"morning": False, "pre": False})
     work = connect_google(rpc, browser, fake_google, USER)
-    other = connect_google(rpc, browser, fake_google, "vivek.k@example.com")
+    other = connect_google(rpc, browser, fake_google, "rowan.k@example.com")
     start = catch_up(fake_google, 0)
-    fake_google.calendar("vivek.k@example.com").add(
+    fake_google.calendar("rowan.k@example.com").add(
         Event(
             "catch-up-0-copy",
             "Daily Catch-Up",
             start,
             start + timedelta(hours=1),
-            attendees=[("vivek.k@example.com", "accepted"), ("akash@example.com", "accepted")],
-            organizer="akash@example.com",
+            attendees=[("rowan.k@example.com", "accepted"), ("sasha@example.com", "accepted")],
+            organizer="sasha@example.com",
             ical_uid="catch-up-0@google.com",
         )
     )

@@ -2,7 +2,7 @@ Received: from BY5PR04MB6884.namprd04.prod.outlook.com (2603:10b6:a03:22d::18)
  by SJ0PR04MB7311.namprd04.prod.outlook.com with HTTPS; Tue, 14 Oct 2026
  16:22:41 +0000
 From: Raj Mehta <raj.mehta@acme.com>
-To: Vivek Kashyap <vivek@esoteria.ai>
+To: Rowan Holland <rowan@example.com>
 CC: Priya Shah <priya@acme.com>
 Subject: RE: Acme pilot: revised proposal
 Thread-Topic: Acme pilot: revised proposal
@@ -34,18 +34,18 @@ Content-Type: multipart/alternative;
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: base64
 
-SGkgVml2ZWssCgpUaGFua3MgZm9yIHRoZSByZXZpc2VkIHByb3Bvc2FsLiBQcm9jdXJlbWVudCBo
+SGkgUm93YW4sCgpUaGFua3MgZm9yIHRoZSByZXZpc2VkIHByb3Bvc2FsLiBQcm9jdXJlbWVudCBo
 YXMgc2lnbmVkIG9mZiBvbiB0aGUgcHJpY2luZzsgSeKAmXZlIGF0dGFjaGVkIG91ciB2ZW5kb3Ig
 b25ib2FyZGluZyBmb3JtIOKAkyBjb3VsZCB5b3UgZmlsbCBpdCBpbiBhbmQgc2VuZCBpdCBiYWNr
 IGJ5IEZyaWRheT8KCkJlc3QgcmVnYXJkcywKCltBY21lIENvcnBvcmF0aW9uXQoKUmFqIE1laHRh
 CkhlYWQgb2YgUHJvY3VyZW1lbnQgfCBBY21lIENvcnBvcmF0aW9uClQ6ICsxICg0MTUpIDU1NS0w
 MTQyIHwgcmFqLm1laHRhQGFjbWUuY29tPG1haWx0bzpyYWoubWVodGFAYWNtZS5jb20+Cnd3dy5h
-Y21lLmNvbTxodHRwczovL3d3dy5hY21lLmNvbS8+CgpGcm9tOiBWaXZlayBLYXNoeWFwIDx2aXZl
-a0Blc290ZXJpYS5haT4KRGF0ZTogTW9uZGF5LCAxMyBPY3RvYmVyIDIwMjYgYXQgNDo0MOKAr1BN
+Y21lLmNvbTxodHRwczovL3d3dy5hY21lLmNvbS8+CgpGcm9tOiBSb3dhbiBIb2xsYW5kIDxyb3dh
+bkBleGFtcGxlLmNvbT4KRGF0ZTogTW9uZGF5LCAxMyBPY3RvYmVyIDIwMjYgYXQgNDo0MOKAr1BN
 ClRvOiBSYWogTWVodGEgPHJhai5tZWh0YUBhY21lLmNvbT4KQ2M6IFByaXlhIFNoYWggPHByaXlh
 QGFjbWUuY29tPgpTdWJqZWN0OiBBY21lIHBpbG90OiByZXZpc2VkIHByb3Bvc2FsCkhpIFJhaiwK
 CkF0dGFjaGVkIGlzIHRoZSByZXZpc2VkIHByb3Bvc2FsIHdpdGggdGhlIG11bHRpLXllYXIgZGlz
-Y291bnQgd2UgZGlzY3Vzc2VkLgoKQmVzdCwKVml2ZWsKCgpDT05GSURFTlRJQUxJVFkgTk9USUNF
+Y291bnQgd2UgZGlzY3Vzc2VkLgoKQmVzdCwKUm93YW4KCgpDT05GSURFTlRJQUxJVFkgTk9USUNF
 OiBUaGlzIGVtYWlsIGFuZCBhbnkgYXR0YWNobWVudHMgYXJlIGZvciB0aGUgZXhjbHVzaXZlIGFu
 ZCBjb25maWRlbnRpYWwgdXNlIG9mIHRoZSBpbnRlbmRlZCByZWNpcGllbnQocykuIElmIHlvdSBh
 cmUgbm90IGFuIGludGVuZGVkIHJlY2lwaWVudCwgcGxlYXNlIGRvIG5vdCByZWFkLCBkaXN0cmli
@@ -113,7 +113,7 @@ div.WordSection1
 <body lang=3D"EN-US" link=3D"#467886" vlink=3D"#96607D" style=3D"word-wrap:=
 break-word">
 <div class=3D"WordSection1">
-<p class=3D"MsoNormal"><span style=3D"font-size:11.0pt">Hi Vivek,<o:p></o:p=
+<p class=3D"MsoNormal"><span style=3D"font-size:11.0pt">Hi Rowan,<o:p></o:p=
 ></span></p>
 <p class=3D"MsoNormal"><span style=3D"font-size:11.0pt"><o:p>&nbsp;</o:p></=
 span></p>
@@ -159,8 +159,8 @@ span></p>
 <div style=3D"border:none;border-top:solid #B5C4DF 1.0pt;padding:3.0pt 0in =
 0in 0in">
 <p class=3D"MsoNormal" style=3D"margin-bottom:12.0pt"><b><span style=3D"col=
-or:black">From: </span></b><span style=3D"color:black">Vivek Kashyap &lt;vi=
-vek@esoteria.ai&gt;<br>
+or:black">From: </span></b><span style=3D"color:black">Rowan Holland &lt;vi=
+vek@example.com&gt;<br>
 <b>Date: </b>Monday, 13 October 2026 at 4:40&#8239;PM<br>
 <b>To: </b>Raj Mehta &lt;raj.mehta@acme.com&gt;<br>
 <b>Cc: </b>Priya Shah &lt;priya@acme.com&gt;<br>
@@ -171,7 +171,7 @@ vek@esoteria.ai&gt;<br>
 <p class=3D"MsoNormal">Attached is the revised proposal with the multi-year=
  discount we discussed.<o:p></o:p></p>
 <p class=3D"MsoNormal"><o:p>&nbsp;</o:p></p>
-<p class=3D"MsoNormal">Best,<br>Vivek<o:p></o:p></p>
+<p class=3D"MsoNormal">Best,<br>Rowan<o:p></o:p></p>
 </div>
 </div>
 <p class=3D"MsoNormal"><span style=3D"font-size:8.0pt;color:#7F7F7F"><o:p>&=

@@ -34,7 +34,7 @@ class Kind:
     # Whether it signs in on the cloud computer (Codex's device sign-in); the user's own that
     # doesn't works there only once its key (`secrets[0]`) is saved.
     signs_in: bool = False
-    # The models a job may name for it, only when the user asks for one (Grok Bot's `models`):
+    # The models a job may name for it, only when the user asks for one:
     # what it calls them, and what the user is told of them. None for Atlas's coding agent, whose
     # model is Atlas's own (the model relay's), never picked per job.
     models: tuple[str, ...] | None = None

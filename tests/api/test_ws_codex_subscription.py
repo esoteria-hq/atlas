@@ -142,9 +142,14 @@ def test_with_no_codex_installed_the_words_say_install_it(
         tuple(place for place in codex_subscription.INSTALL_PLACES if place.startswith("~")),
     )
 
-    with pytest.raises(RpcError, match="can't find Codex on this computer. Install Codex"):
+    with pytest.raises(RpcError, match="can't find Codex on this computer. Install Codex") as said:
         _use(rpc)
 
+    assert (
+        "`curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release"
+        f" {codex_program.KNOWN_GOOD}`"
+    ) in said.value.message, "Codex's own installer, into ~/.local/bin as the app installs it"
+    assert "npm" not in said.value.message
     assert fake_codex.started == []
     assert rpc.call("model_key.get", {})["use"] == "atlas-key"
 

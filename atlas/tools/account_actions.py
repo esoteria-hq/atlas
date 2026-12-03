@@ -22,16 +22,25 @@ class ConnectorAction:
     id: str
     label: str
     effect: Effect
-    # Grok's Drafts off applies: Gmail's and Outlook's Send email, Slack's Send messages.
+    # Drafts off applies: Gmail's and Outlook's Send email, Slack's Send messages.
     makes_drafts: bool = False
     # The app's or server's own words for it; empty for Atlas's tools.
     about: str = ""
+    # Every call proposes a card the floor keeps, whatever the level (`Effects.always_asks`).
+    always_asks: bool = False
 
     @property
     def leveled(self) -> bool:
         """Whether its level applies: an action that only reads, or keeps a draft nobody else
         sees, never waits for review, so its row has only its toggle."""
         return self.effect not in ("reads", "drafts")
+
+    @property
+    def offers_level(self) -> bool:
+        """Whether its row offers a level: not one whose level never applies (`leveled`), nor
+        one that always asks, whose card the floor keeps at every level. The permission gate reads
+        `leveled`; the Connectors page and `permission_levels.set` read this."""
+        return self.leveled and not self.always_asks
 
 
 @dataclass(frozen=True)

@@ -42,8 +42,8 @@ export function onCloudComputer(part: ReplyPart): "ask" | "atlas" | "helper" | n
 /** How a chat's `messages` and its job's `helpers` have Atlas on the cloud computer, as two
  * answers, so the chat's Cloud computer entry draws again only when one changes, not with each
  * streamed word. `now`: the engine's word that Atlas's own step on the screen, or a hand-off to a
- * helper there, runs; a computerUse helper still running counts too, as Grok Bot's live helper
- * tasks do (one started in the background ends its hand-off step at once but keeps the computer).
+ * helper there, runs; a computerUse helper still running counts too
+ * (one started in the background ends its hand-off step at once but keeps the computer).
  * `used`: a reply or a helper of the chat used it. */
 export function cloudComputerUse(
   messages: readonly TranscriptMessage[],
@@ -62,7 +62,7 @@ export function cloudComputerUse(
   return { now, used };
 }
 
-/** Take over's reason (Grok Bot's) as the purpose the Screen is worded by; a step from before the
+/** Take over's reason as the purpose the Screen is worded by; a step from before the
  * rename names its purpose itself. */
 const PURPOSES: Record<string, HumanControlPurpose> = {
   auth: "sign-in",
@@ -126,10 +126,8 @@ export function controlWords(purpose: HumanControlPurpose = "sign-in"): {
   return words[purpose];
 }
 
-/** The cloud computer's stage in a word or two, as Grok Bot's computer card says it (Asleep,
- * Waking up…, Awake: `~/code/grok-re/static/v0793/extracted/dist/renderer/assets/
- * index.eager-app-Bpx4jnxc.js` app@1717932, `4VqiZG` `pwcnuW` `Oi4K+2`); null until the engine
- * said one. */
+/** The cloud computer's stage in a word or two (Asleep, Waking up…, Awake); null until the
+ * engine said one. */
 export function stageWords(lifecycle: ComputerLifecycle | null): string | null {
   switch (lifecycle) {
     case null:

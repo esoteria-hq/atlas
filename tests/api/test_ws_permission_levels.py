@@ -1,7 +1,8 @@
 """Each connected account's actions and their permission levels over /ws, and what each level does
 to a call: every action starts on, on Auto-review, drafts on; Off refuses saying the user switched
 it off; Needs approval keeps the change on its card; Always allow runs it with no card, but the
-floor keeps a meeting telling many people, and a purchase, on theirs."""
+floor keeps a meeting telling many people, and a purchase, on theirs. A money app's purchase and
+changes always ask, so their rows offer only On and Off."""
 
 import json
 from typing import Any
@@ -31,7 +32,7 @@ from tests.tools.crm_cards import PILOT, run_change, tool_output
 
 type Json = dict[str, Any]
 
-GMAIL = "vivek@esoteria.ai"
+GMAIL = "rowan@example.com"
 SWITCHED_OFF = (
     "The user switched 'Update records' off for maya@northwind.io in HubSpot (northwind.io) on"
     " the Connectors page, so Atlas can't do it. Nothing was done. Tell them, and that they can"
@@ -237,10 +238,11 @@ def test_a_purchase_on_always_allow_still_shows_its_purchase_card(
     fake_cloud_computer.page(
         CHECKOUT, title="Checkout · SaaStr", snapshot="Total $399.00\n[7] Pay now"
     )
-    rpc.call(
-        "permission_levels.set",
-        {"connection_id": ramp, "action": "RequestCardPurchase", "level": "always_allow"},
+    permission_levels.set_permission(
+        connect(), ramp, "RequestCardPurchase", level="always_allow", now=0.0
     )
+    kept = rpc.call("permission_levels.read", {"connection_id": ramp})
+    assert _row(kept, "RequestCardPurchase")["level"] == "always_allow"
     buy = {
         "item": "SaaStr Annual 2027 ticket",
         "amount": "399.00",
@@ -263,6 +265,32 @@ def test_a_purchase_on_always_allow_still_shows_its_purchase_card(
     assert not [r for r in fake_cloud_computer.requests if r.path == "/browser/fill-and-pay"]
 
 
+def test_a_money_apps_purchase_and_changes_always_ask_so_their_rows_offer_no_level(
+    rpc: Rpc, browser: TestClient, fake_ramp: FakeRamp
+) -> None:
+    switch_finance(ramp=True)
+    connect_ramp(rpc, browser, fake_ramp, PRIYA)
+    connections = rpc.call("connection.list")["connections"]
+    ramp = next(c["id"] for c in connections if c["provider"] == "ramp")
+
+    view = rpc.call("permission_levels.read", {"connection_id": ramp})
+
+    for action in ("RequestCardPurchase", "ProposeFinanceChange"):
+        row = _row(view, action)
+        assert (row["enabled"], row["leveled"], row["always_asks"]) == (True, False, True)
+        with pytest.raises(RpcError, match="always asks you first, so it has no level"):
+            rpc.call(
+                "permission_levels.set",
+                {"connection_id": ramp, "action": action, "level": "always_allow"},
+            )
+    assert not any(row["always_asks"] for row in view["actions"] if row["effect"] == "reads")
+    off = rpc.call(
+        "permission_levels.set",
+        {"connection_id": ramp, "action": "RequestCardPurchase", "enabled": False},
+    )
+    assert _row(off, "RequestCardPurchase")["enabled"] is False
+
+
 def test_a_crms_page_lists_atlass_own_change_and_the_apps_own_actions_by_effect(
     rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
@@ -275,6 +303,7 @@ def test_a_crms_page_lists_atlass_own_change_and_the_apps_own_actions_by_effect(
     from_the_app = [row for row in rows[1:] if row["about"]]
     assert {row["effect"] for row in from_the_app} >= {"reads", "changes"}
     assert all(row["leveled"] == (row["effect"] not in ("reads", "drafts")) for row in rows)
+    assert not any(row["always_asks"] for row in rows)
     assert all(": " in row["label"] for row in from_the_app if "__" in row["id"])
 
 

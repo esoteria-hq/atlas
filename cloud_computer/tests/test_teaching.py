@@ -319,7 +319,7 @@ def test_discarding_a_demonstration_still_recording_deletes_it_and_the_user_keep
 
     assert _status(teaching).status == "cancelled"
     assert sorted(p.name for p in folder.iterdir()) == ["state.json"]
-    # As Grok Bot's Discard: the user keeps the Screen until their Hand back.
+    # Discard: the user keeps the Screen until their Hand back.
     after = browsers.control(TASK)
     assert (after.holder, after.epoch) == (USER, epoch)
     assert _with_browsers(tmp_path)[0].control(TASK).holder == USER

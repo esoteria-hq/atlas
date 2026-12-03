@@ -25,7 +25,7 @@ def test_mac_file_open_opens_the_file_in_its_app_on_the_mac(
         {"path": "~/Work/Acme deck.pptx", "how": "app"},
     )
     opened = tool_output(fake_openai)
-    assert opened["message"] == "Opened ~/Work/Acme deck.pptx on Vivek's MacBook Pro."
+    assert opened["message"] == "Opened ~/Work/Acme deck.pptx on Rowan's MacBook Pro."
     assert events[-1]["payload"]["status"] == "complete"
 
 
@@ -74,7 +74,7 @@ def test_the_chat_is_told_to_attach_a_mac_file_by_its_path_for_its_card(
     # v2 says it in SendToUser's description, where the attaching is done.
     [send] = [tool for tool in fake_openai.requests[0]["tools"] if tool["name"] == "SendToUser"]
     assert "a file on the user's Mac by the path a Mac tool returned" in send["description"]
-    # The live run's model wrote a job's `~/…` out as `/Users/vivek/…` or a file:// URL.
+    # The live run's model wrote a job's `~/…` out as `/Users/rowan/…` or a file:// URL.
     assert "goes exactly as given, ~/… included" in send["description"]
     assert "MEDIA" not in prompt_sent(fake_openai.requests[0])
 
@@ -95,4 +95,4 @@ def test_opening_asks_the_mac_used_last_alone_never_the_next_when_it_goes_quiet(
 
     step = next(e for e in events if e["type"] == "tool.complete")["payload"]
     assert step["ok"] is False
-    assert "Vivek's MacBook Pro" in step["summary"]
+    assert "Rowan's MacBook Pro" in step["summary"]

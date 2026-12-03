@@ -28,7 +28,7 @@ from atlas.harness.codex_turns import (
     refused_words,
     usage_of,
 )
-from atlas.harness.model_errors import ModelError, ModelNotSetUp
+from atlas.harness.model_errors import ModelError, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
 from atlas.store.sessions import JsonObject, ToolCall
 from atlas.store.usage import Usage
@@ -43,7 +43,7 @@ async def reply(request: ModelRequest, body: dict[str, Any], codex: Path) -> Mod
     """The request's reply from Codex, `codex` the user's own, and `body` the Responses API call
     the request makes (`responses_body`), whose instructions and input Codex is told.
 
-    Raises ModelNotSetUp when Codex is gone or isn't signed in with ChatGPT, and ModelError for
+    Raises YourKeyNeeded when Codex is gone or isn't signed in with ChatGPT, and ModelError for
     anything else that kept Codex from answering: a retryable one when the plan is at its limit."""
     answer = _answer_tool(request)
     schema = _schema(request, answer)
@@ -51,10 +51,10 @@ async def reply(request: ModelRequest, body: dict[str, Any], codex: Path) -> Mod
     try:
         async with codex_program.opened(codex, Path(folder.name)) as opened:
             if (words := refused_words(opened.account)) is not None:
-                raise ModelNotSetUp(words, cause=f"Codex is signed in as {opened.account}")
+                raise YourKeyNeeded(words, cause=f"Codex is signed in as {opened.account}")
             model, text, usage = await _turn(opened, request, body, schema)
     except OSError as gone:
-        raise ModelNotSetUp(
+        raise YourKeyNeeded(
             codex_subscription.NOT_INSTALLED, cause="Codex is not installed"
         ) from gone
     except CodexBroke as broke:
@@ -132,7 +132,7 @@ def _finished(request: ModelRequest, turn: JsonObject) -> None:
     logger.warning("a call on Codex for %s failed: %s %s", request.cache_scope, turn, kind)
     said, why = FAILURES.get(kind or "", (NOT_FINISHED, "other"))
     if why == "your_key":
-        raise ModelNotSetUp(said, cause=f"Codex refused the call: {kind}")
+        raise YourKeyNeeded(said, cause=f"Codex refused the call: {kind}")
     raise ModelError(said, status=_BUSY if said == AT_ITS_LIMIT else None)
 
 

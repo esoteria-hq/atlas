@@ -1,5 +1,5 @@
 // The receipt card under a chat's reply once a purchase (`finance.buy`, Ramp or Link) or a paid
-// Sales quote settled `sent` (Grok Bot's settled order receipt): "Receipt" with the purchase card's
+// Sales quote settled `sent`: "Receipt" with the purchase card's
 // worth tag and the time, a thumbnail (the confirmation page's picture when there is one), the
 // item, "Paid {amount} · {card or method} · Order {ref}" from what the engine knows, and Open
 // receipt to the order page when the engine has one. Nothing to approve. A purchase that failed or

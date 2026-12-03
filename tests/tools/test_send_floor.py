@@ -256,7 +256,7 @@ def _kept(kind: Any, tool: str) -> Card:
         session_id="session-1",
         tool_call_id="call-1",
         connection_id="gmail-1",
-        account="vivek@esoteria.ai",
+        account="rowan@example.com",
         kind=kind,
         payload={"tool": tool, "arguments": {**EMAIL, "send_now": True}, "reason": "Unasked."},
         proposed_payload=None,

@@ -1,4 +1,4 @@
-// Settings › Auto-review › Texts, Grok Bot's way: two rows. Text anyone without asking, off until
+// Settings › Auto-review › Texts: two rows. Text anyone without asking, off until
 // the user turns it on, and the People Atlas can text without asking, whom Always allow on a text
 // card added, each with Remove (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md,
 // 2026-11-03).

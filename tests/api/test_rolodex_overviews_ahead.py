@@ -25,7 +25,7 @@ from tests.waits import quiet_for, until
 
 type Json = dict[str, Any]
 
-AKASH = "people/akash-swamynathan.md"
+SASHA = "people/sasha-swamynathan.md"
 SAM = "people/sam-cole.md"
 
 
@@ -43,7 +43,7 @@ def _page(name: str, words: str) -> str:
     )
 
 
-AKASH_PAGE = _page("Akash Swamynathan", "Akash asked for a review of PR #94 on 19 Oct.")
+SASHA_PAGE = _page("Sasha Swamynathan", "Sasha asked for a review of PR #94 on 19 Oct.")
 SAM_PAGE = _page("Sam Cole", "Sam runs procurement at Globex and wants a quote by Friday.")
 
 
@@ -101,43 +101,43 @@ def engine(fake_openai: FakeOpenAI, clock: MovableClock) -> Generator[TestClient
 def test_a_page_any_writer_wrote_opens_with_its_overview_already_there(
     client: TestClient, fake_openai: FakeOpenAI
 ) -> None:
-    fake_openai.reply(_answer("Akash co-founded Esoteria with you."), when=_about("Akash"))
+    fake_openai.reply(_answer("Sasha co-founded Esoteria with you."), when=_about("Sasha"))
 
-    write([Change(AKASH, AKASH_PAGE)], by="atlas", why="reading")
-    until(lambda: _overview_written(AKASH))
+    write([Change(SASHA, SASHA_PAGE)], by="atlas", why="reading")
+    until(lambda: _overview_written(SASHA))
 
     with client.websocket_connect("/ws") as socket:
-        page = Rpc(socket).call("rolodex.page", {"path": AKASH})["page"]
-    assert page["overview"]["who"] == "Akash co-founded Esoteria with you."
+        page = Rpc(socket).call("rolodex.page", {"path": SASHA})["page"]
+    assert page["overview"]["who"] == "Sasha co-founded Esoteria with you."
     assert page["sections"][0]["preview"] == "Who they are"
-    assert len(_calls_about(fake_openai, "Akash")) == 1
+    assert len(_calls_about(fake_openai, "Sasha")) == 1
 
 
 def test_a_page_with_no_overview_gets_one_when_the_engine_starts(
     fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    write([Change(AKASH, AKASH_PAGE)], by="atlas", why="reading")
-    fake_openai.reply(_answer("Akash co-founded Esoteria with you."), when=_about("Akash"))
+    write([Change(SASHA, SASHA_PAGE)], by="atlas", why="reading")
+    fake_openai.reply(_answer("Sasha co-founded Esoteria with you."), when=_about("Sasha"))
 
     with engine(fake_openai, clock):
-        until(lambda: _overview_written(AKASH))
+        until(lambda: _overview_written(SASHA))
 
-    assert len(_calls_about(fake_openai, "Akash")) == 1
+    assert len(_calls_about(fake_openai, "Sasha")) == 1
 
 
 def test_a_page_with_nothing_beyond_its_heading_does_not_hold_up_the_next_page(
     fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    newer = AKASH_PAGE.replace("2026-11-17", "2026-11-18")
-    write([Change(AKASH, newer), Change(SAM, SAM_PAGE)], by="atlas", why="reading")
+    newer = SASHA_PAGE.replace("2026-11-17", "2026-11-18")
+    write([Change(SASHA, newer), Change(SAM, SAM_PAGE)], by="atlas", why="reading")
     nothing: Json = {"who": "", "standing": [], "next": None, "sections": []}
-    fake_openai.reply(json.dumps(nothing), when=_about("Akash"))
+    fake_openai.reply(json.dumps(nothing), when=_about("Sasha"))
     fake_openai.reply(_answer("Sam runs procurement at Globex."), when=_about("Sam"))
 
     with engine(fake_openai, clock):
         until(lambda: _overview_written(SAM))
 
-    assert len(_calls_about(fake_openai, "Akash")) == 1
+    assert len(_calls_about(fake_openai, "Sasha")) == 1
 
 
 def test_a_page_with_nothing_beyond_its_heading_is_not_asked_again_after_a_restart(
@@ -145,37 +145,37 @@ def test_a_page_with_nothing_beyond_its_heading_is_not_asked_again_after_a_resta
 ) -> None:
     """ESO-544: each engine start asked again about every page with nothing beyond its heading,
     nine calls a start on the seeded Rolodex."""
-    write([Change(AKASH, AKASH_PAGE)], by="atlas", why="reading")
+    write([Change(SASHA, SASHA_PAGE)], by="atlas", why="reading")
     nothing: Json = {"who": "", "standing": [], "next": None, "sections": []}
-    fake_openai.reply(json.dumps(nothing), when=_about("Akash"))
+    fake_openai.reply(json.dumps(nothing), when=_about("Sasha"))
     with engine(fake_openai, clock):
-        until(lambda: _overview_written(AKASH))
+        until(lambda: _overview_written(SASHA))
 
     # A new process: nothing asked about yet in it.
     monkeypatch.setattr(rolodex_overviews, "_asked", set[tuple[str, str, str]]())
     with engine(fake_openai, clock) as client:
-        assert quiet_for(0.5, lambda: len(_calls_about(fake_openai, "Akash")) > 1)
+        assert quiet_for(0.5, lambda: len(_calls_about(fake_openai, "Sasha")) > 1)
         with client.websocket_connect("/ws") as socket:
-            page = Rpc(socket).call("rolodex.page", {"path": AKASH})["page"]
+            page = Rpc(socket).call("rolodex.page", {"path": SASHA})["page"]
         assert page["overview"] is None
-        assert quiet_for(0.3, lambda: len(_calls_about(fake_openai, "Akash")) > 1)
+        assert quiet_for(0.3, lambda: len(_calls_about(fake_openai, "Sasha")) > 1)
 
-        now = read(AKASH)
+        now = read(SASHA)
         assert now is not None
         changed = now.text.replace("19 Oct", "20 Oct")
-        write([Change(AKASH, changed, base=now.version)], by="atlas", why="reading")
-        until(lambda: len(_calls_about(fake_openai, "Akash")) == 2)
+        write([Change(SASHA, changed, base=now.version)], by="atlas", why="reading")
+        until(lambda: len(_calls_about(fake_openai, "Sasha")) == 2)
 
 
 def test_a_call_that_failed_is_not_made_again_for_the_same_words(
     client: TestClient, fake_openai: FakeOpenAI
 ) -> None:
-    write([Change(AKASH, AKASH_PAGE)], by="atlas", why="reading")
-    until(lambda: _calls_about(fake_openai, "Akash"))
+    write([Change(SASHA, SASHA_PAGE)], by="atlas", why="reading")
+    until(lambda: _calls_about(fake_openai, "Sasha"))
 
     fake_openai.reply(_answer("Sam runs procurement at Globex."), when=_about("Sam"))
     write([Change(SAM, SAM_PAGE)], by="atlas", why="reading")
     until(lambda: _overview_written(SAM))
 
-    assert quiet_for(0.5, lambda: len(_calls_about(fake_openai, "Akash")) > 1)
-    assert history(AKASH)[0].why == "reading"
+    assert quiet_for(0.5, lambda: len(_calls_about(fake_openai, "Sasha")) > 1)
+    assert history(SASHA)[0].why == "reading"

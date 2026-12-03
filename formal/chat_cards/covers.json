@@ -1,5 +1,5 @@
 {
-  "sync": "957fb91394cf42f24123ddd8feec5b4755a16a8e",
+  "sync": "96fd3b2ad3c68cf7b21e17e151323207c85b2e64",
   "covers": {
     "atlas/api/approval_cards.py": {
       "ApprovalDesk.decide": "648843b317df916c",
@@ -14,9 +14,9 @@
     },
     "atlas/api/chat_wakes.py": {
       "wake": "2347a9f2dd05b479",
-      "_wakes": "ee7ebecc3262d3e6",
+      "_wakes": "f5f90425102f2f2e",
       "_admit": "ae06e89df5b3b397",
-      "after_did_it_go": "fb5c3b62cf5bc85b"
+      "after_did_it_go": "dc83e3c181ba0c0f"
     },
     "atlas/api/chat_approvals.py": {
       "cancel_waiting": "76c8591618cb6e5b",
@@ -61,7 +61,7 @@
       "write": "740125897ec0e727"
     },
     "atlas/harness/loop.py": {
-      "_turns": "383b03ed887effa6"
+      "_turns": "9ee94f6aa81f7965"
     },
     "atlas/harness/agent.py": {
       "Agent._task_events": "5c0b582df1f6e304"

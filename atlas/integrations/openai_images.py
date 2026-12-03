@@ -17,7 +17,7 @@ from openai.types.images_response import ImagesResponse, Usage
 
 from atlas import config
 
-# The aspect ratios Grok Bot's GenerateImage takes, each as a size OpenAI's GPT image models make:
+# The aspect ratios GenerateImage takes, each as a size OpenAI's GPT image models make:
 # both sides multiples of 16, within the model's pixel limits.
 SIZES: Mapping[str, str] = {
     "1:1": "1024x1024",

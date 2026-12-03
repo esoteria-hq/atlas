@@ -93,7 +93,7 @@ def test_a_command_of_a_superseded_task_is_no_longer_followed(
 
 
 def test_a_token_a_command_prints_is_never_kept(database: sqlite3.Connection) -> None:
-    token = "ghp_" + "Ab3" * 12
+    token = "gho_FakeGitHubTokenForTests0000000000000"
     _running(database, "chat", "login")
 
     background_commands.observed(

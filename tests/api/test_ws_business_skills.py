@@ -89,7 +89,7 @@ def test_business_workflow_personal_replacement_does_not_merge_the_default(
     (root / "SKILL.md").write_text(custom)
     loaded = run_tool(fake_openai, rpc, "Skill", {"name": "cold-outreach"}).result
     assert loaded["id"] == "personal:cold-outreach"
-    # Its body, without the frontmatter, as Grok Bot's Skill returns it.
+    # Its body, without the frontmatter, as Skill returns it.
     assert loaded["content"] == "Use my short method only."
     (root / "SKILL.md").write_text("Unavailable personal workflow")
     refused = run_tool(fake_openai, rpc, "Skill", {"name": "cold-outreach"}).result

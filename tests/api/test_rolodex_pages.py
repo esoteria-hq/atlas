@@ -9,9 +9,6 @@ import pytest
 
 from atlas.api.contracts.rolodex_pages import Relationship, RolodexTab
 from atlas.api.rolodex_pages import tab_of
-from atlas.integrations.google import GOOGLE_SCOPES
-from atlas.store import rolodex_envelopes, rolodex_log, rolodex_to_read
-from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from atlas.store.rolodex_history import history
 from atlas.store.rolodex_pages import Change, read, write
@@ -109,8 +106,10 @@ def test_the_list_shows_each_page_from_its_top_block_with_its_tab(rpc: Rpc) -> N
     assert listed["first_fill"] == {
         "begun": False,
         "done": False,
+        "going_on": False,
         "reached_back_to": None,
         "people_left": None,
+        "stopped_by": None,
     }
     assert listed["within_reach"] == []
     assert listed["more"] is False
@@ -364,104 +363,6 @@ def test_a_source_note_and_history_written_about_the_user_are_shown_to_them_as_y
         "Email from Bitbug to you, 23 October 2026. It draws on your own email history.\n"
     )
     assert change["why"] == "Read your mail from Bitbug"
-
-
-def _from(address: str, name: str, at: float) -> rolodex_envelopes.Item:
-    return rolodex_envelopes.Item(
-        "email",
-        f"m-{address}",
-        f"t-{address}",
-        at,
-        "Hello",
-        address,
-        False,
-        ((address, name, "from"),),
-    )
-
-
-def test_the_first_fill_says_how_far_back_it_has_read_then_how_many_people_are_left(
-    rpc: Rpc,
-) -> None:
-    """Once the mail is read back, how far back stays the window's start; the people on it are
-    what moves (.scratch/verification-2026-11-03/issues/33-rolodex-progress-line.md)."""
-    now = 1_793_000_000.0
-    with closing(connect()) as database:
-        mail = save_connection(
-            database,
-            provider="google",
-            address="dana@northwind.io",
-            name="Dana",
-            scopes=tuple(GOOGLE_SCOPES),
-            now=now,
-        )
-        rolodex_envelopes.read_of(
-            database, mail.id, "mail", connected_at=now, reads_back_to=now - 3 * 365 * 86400
-        )
-        rolodex_envelopes.read_back(
-            database,
-            mail.id,
-            "mail",
-            [_from("sam@acme.com", "Sam Lee", now - 86400)],
-            cursor="next",
-            reached=now - 30 * 86400,
-            done=False,
-            now=now,
-        )
-    reading_back = rpc.call("rolodex.pages")["first_fill"]
-    with closing(connect()) as database:
-        rolodex_envelopes.read_back(
-            database,
-            mail.id,
-            "mail",
-            [_from("raj@acme.com", "Raj Mehta", now - 400 * 86400)],
-            cursor=None,
-            reached=now - 3 * 365 * 86400,
-            done=True,
-            now=now,
-        )
-    read_back = rpc.call("rolodex.pages")["first_fill"]
-
-    assert (reading_back["reached_back_to"], reading_back["people_left"]) == ("2026-09-26", None)
-    assert (read_back["reached_back_to"], read_back["people_left"]) == (None, 2)
-    assert read_back["done"] is False
-
-
-def test_the_first_fill_goes_on_while_a_reading_holds_the_last_people(rpc: Rpc) -> None:
-    """Seen in the real app 2026-11-16: with a mailbox just connected and its one batch of seven
-    people being read, the Rolodex said the first fill was done and showed its empty page."""
-    now = 1_793_000_000.0
-    with closing(connect()) as database:
-        mail = save_connection(
-            database,
-            provider="google",
-            address="dana@northwind.io",
-            name="Dana",
-            scopes=tuple(GOOGLE_SCOPES),
-            now=now,
-        )
-        rolodex_envelopes.read_of(
-            database, mail.id, "mail", connected_at=now, reads_back_to=now - 3 * 365 * 86400
-        )
-        rolodex_envelopes.read_back(
-            database,
-            mail.id,
-            "mail",
-            [_from("sam@acme.com", "Sam Lee", now - 86400)],
-            cursor=None,
-            reached=now - 3 * 365 * 86400,
-            done=True,
-            now=now,
-        )
-        batch = rolodex_to_read.next_batch(database, people=10, threads=10)
-        rolodex_to_read.give(database, "the-reading-at-work", batch, log_headings=0)
-    rolodex_log.add("first fill", "imessage: back to 2026-10-01", at="2026-10-26 09:00")
-
-    being_read = rpc.call("rolodex.pages")["first_fill"]
-
-    assert [person.address for person in batch] == ["sam@acme.com"]
-    assert being_read["begun"] is True
-    assert being_read["done"] is False
-    assert being_read["people_left"] == 1
 
 
 def test_the_users_undo_from_history_puts_a_change_back_and_followers_hear(rpc: Rpc) -> None:

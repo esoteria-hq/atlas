@@ -1,8 +1,8 @@
 """Early wake: as a run begins, guess without a model call whether its work likely needs the cloud
 computer (the browser, its files or a command) and, if so, start the machine's wake then, before
-the first step asks for it. Grok wakes its machine as the user types; Atlas wakes on a request
+the first step asks for it. Atlas wakes it on a request
 that needs it, so a question only email, calendar or another app answers never wakes it
-(`.scratch/cloud-computer-grok/spec.md`, Early wake).
+(`docs/specs/2026-10-29-cloud-computer.md`, Early wake).
 
 The guess reads the run's offered tools (no tool registered to run on the cloud computer
 offered, no wake), the words of the user's own request or the routine's saved instructions, and

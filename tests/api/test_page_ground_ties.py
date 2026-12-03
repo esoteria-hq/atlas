@@ -44,7 +44,7 @@ SAM_HANDLE = "sam@globex.com"
 def database(isolated_home: Path) -> Iterator[sqlite3.Connection]:
     with closing(connect()) as opened:
         save_connection(
-            opened, provider="google", address="me@esoteria.ai", name="Me", scopes=(), now=1.0
+            opened, provider="google", address="me@example.com", name="Me", scopes=(), now=1.0
         )
         yield opened
 

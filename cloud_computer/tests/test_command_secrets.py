@@ -1,6 +1,6 @@
 """The user's secrets for commands: each command gets the secrets its request carries as
-environment variables, with `ATLAS_SECRET_NAMES` naming them, as Grok Bot's box secrets reach its
-commands; the machine keeps none (a background command's receipt holds no value), and a name the
+environment variables, with `ATLAS_SECRET_NAMES` naming them;
+the machine keeps none (a background command's receipt holds no value), and a name the
 runtime sets itself is refused
 (docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md)."""
 
@@ -14,7 +14,7 @@ from cloud_computer.command_secrets import checked
 from tests.conftest import service_on
 
 TASK = {"session_id": "a", "trigger": "chat", "task_id": "deploy"}
-SECRETS = {"STRIPE_API_KEY": "sk_live_stripe_value_1", "OPENAI_API_KEY": "sk-openai-value-22"}
+SECRETS = {"STRIPE_API_KEY": "sk_test_fakepe_value_1", "OPENAI_API_KEY": "sk-openai-value-22"}
 
 
 def _run(service: TestClient, command: str, secrets: dict[str, str] | None = None) -> str:
@@ -35,7 +35,7 @@ def test_a_command_gets_each_secret_and_their_names(tmp_path: Path) -> None:
     with service_on(tmp_path) as service:
         output = _run(service, 'printf "%s|%s" "$STRIPE_API_KEY" "$ATLAS_SECRET_NAMES"', SECRETS)
 
-    assert output == "sk_live_stripe_value_1|OPENAI_API_KEY,STRIPE_API_KEY"
+    assert output == "sk_test_fakepe_value_1|OPENAI_API_KEY,STRIPE_API_KEY"
 
 
 def test_a_command_carrying_none_sees_none(tmp_path: Path) -> None:

@@ -1,5 +1,5 @@
-// Mail.app on this Mac (`apple_mail`), read at the moment the engine asks, as Grok Bot's MacReadMail
-// and MacDraftMail reach it: the fixed scripts run through osascript, their answers checked for the
+// Mail.app on this Mac (`apple_mail`), read at the moment the engine asks:
+// the fixed scripts run through osascript, their answers checked for the
 // device line, and Mail's errors turned into refusals in the user's words. Every account set up in
 // Mail.app is reached (iCloud, IMAP, Exchange). Nothing is marked read and nothing is sent.
 import type {

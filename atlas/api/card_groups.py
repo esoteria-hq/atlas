@@ -1,6 +1,6 @@
 """Card groups (GLOSSARY: Card group; docs/adr/2026-11-09-one-card-for-many-approvals.md): the
 cards that are the same kind of action, in the same account, from the same chat or piece of work
-(its session), shown as one card whose one press decides them all, Grok Bot's queued approvals
+(its session), shown as one card whose one press decides them all, queued approvals
 stacked on one card per tool with "Allow all {count}". A group is read from each card's own
 fields whenever it is shown or decided, never stored, so a card leaves its group the moment it
 changes into one the floor keeps. A card the floor keeps (`action_decision.floor`), money and

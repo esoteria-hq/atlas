@@ -43,7 +43,19 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   metadata addresses always are.
 - **Chrome is the user's Google Chrome on a Mac**, with Atlas's own `--user-data-dir`, for a real
   fingerprint; else the host's Chrome or Chromium on Linux; else Chrome for Testing 158.0.8127.88,
-  which the installer fetches and checks by SHA-256.
+  which the installer fetches and checks by SHA-256. The installer names the one it chose to the
+  service (`--chrome`), so the service never picks another.
+- **Chrome's sandbox is never turned off (ESO-652).** Ubuntu 23.10 and later let only a program
+  its AppArmor names make an unprivileged user namespace, which the sandbox needs
+  (`kernel.apparmor_restrict_unprivileged_userns=1`), so Chrome for Testing aborts there ("No
+  usable sandbox!"). Ubuntu names Google Chrome's own package, which also brings a setuid sandbox.
+  So where that setting is 1 the installer tries each installed Chrome once, headless with its
+  sandbox on, and uses the first that starts. With none it fetches nothing and exits 10, saying in
+  plain words, in the terminal and on the app's first-launch screen, to install Google Chrome with
+  one command (`sudo apt install` of Google's `.deb`), then run it again (the app's Try again).
+  The rerun picks Google Chrome up. Ubuntu's Chromium is never used: it is a snap
+  (`chromium-browser` a script that runs it), and a snap can't write the profile in the hidden
+  `~/.atlas`.
 - **Headless always; Take over shows it.** Atlas never opens a window while it works, in a chat or
   in work nobody watches. The user's Take over (RequestTakeOver's card, or the Screen's "Show
   Atlas's browser") restarts that task's Chrome visible on the same page, so the user can sign in
@@ -65,6 +77,14 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   clicks and typing with action evidence, private fills, challenges, the saved sign-ins, site
   holds, tabs and downloads. The engine would fork that or import a project its layers keep apart,
   and it had no proxy, so its page reached loopback.
+- **Where AppArmor restricts user namespaces (ESO-652):** an AppArmor profile for Atlas's Chrome
+  for Testing, as Chromium's docs suggest for developer builds, needs root, and since that Chrome
+  lives in a folder the user writes, anything named `chrome` there would get past the restriction.
+  Installing Chrome for Testing's own `chrome_sandbox` setuid root started it sandboxed in our
+  trial, but needs root too, a setuid binary Atlas places and keeps in step with each Chrome.
+  Turning the setting off weakens the whole computer, and `--no-sandbox` (Hermes Agent's fallback)
+  browses untrusted pages unsandboxed. Google Chrome needs root once as well, through the user's
+  own `sudo apt install`, but it is a package Ubuntu already allows and apt keeps up to date.
 - **Copy the user's own Chrome profile**, as Hermes Agent's real-profile mode does. It would bring
   their sign-ins, and with them every cookie of every site they use. Atlas's Chrome starts empty
   and the user signs in only where Atlas should go.
@@ -77,14 +97,38 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   doesn't run, as the engine's own work doesn't.
 - **Sites see the user's own address**, residential and familiar, but also theirs: a site that
   bans Atlas's browsing bans the user's address.
-- **The fetched Chrome for Testing may not start on Linux where unprivileged user namespaces are
-  restricted** (Ubuntu 24.04 and later), which Chrome's sandbox needs; the distribution's own
-  Chrome or Chromium handles it.
+- **On Ubuntu 23.10 and later with no Google Chrome, Atlas can't browse until the user installs
+  it**, which takes their `sudo` once. The command fetches Google's x86-64 package; Chrome for
+  Testing has no ARM64 Linux build, and there the installer asks for a Chromium that isn't a snap.
 - **Take over restarts Chrome on the same address**, visible, and Hand back hidden again, so what
   Atlas typed into a form doesn't carry into the window; a website card the user sends themselves
   starts from an empty form.
 - **If only Atlas's Chrome fails to start, the installer exits 10 and a first launch counts it as
-  done**, so the user isn't held on the setup screen over the browser; Atlas then says in a chat
-  that it can't browse. A Chrome that can't start reads to Atlas as a server error.
+  done**, so the user isn't held on the setup screen over the browser: the screen shows the
+  installer's words for why (and the command, when one fixes it) with Try again beside Next, and
+  Atlas then says in a chat that it can't browse. On Linux the installer starts the Chrome it
+  chose once, headless with its sandbox on, before it sets up the service: one that can't start
+  ends the install with exit 10 and the line Chrome stopped on, or the Google Chrome words when its
+  sandbox stopped it (ESO-686). On a Mac it checks only that the service answers. A Chrome that
+  can't start later, at a page Atlas asks for, is refused by the service (424) in words that name
+  Atlas's Chrome, never as a server error; on Linux they add that running the install command
+  again says what to fix. A rerun that fails to set Atlas's Chrome up, when the Chrome an earlier
+  run's service names can no longer run either (gone, or on Linux it no longer starts; Google
+  Chrome removed since), stops and removes that service and runs `atlas chrome off`, so the
+  engine browses nowhere, as after a first install whose Chrome failed, rather than at a service
+  serving from a Chrome that's gone (ESO-752). A failure that leaves the earlier Chrome able to
+  run (a download or a set-up that failed this once, or a service this run set up that was slow
+  to answer, a fresh install's included) keeps its service for systemd or launchd to retry; the
+  check reads the Chrome the service names once the run has failed. `--no-browser` runs `atlas
+  chrome off` too, with a service to remove or none. The profile and its key stay, and a rerun once Chrome
+  works brings it back.
+- **Each user on a computer has a Chrome of their own on a port of their own.** Atlas's Chrome
+  listens on 127.0.0.1:8791 unless something other than this profile's own Chrome answers there
+  (another user's Atlas, whose Chrome refuses this profile's key); then the installer takes the
+  next port that is free or this profile's, says so, remembers it in its settings, and `atlas
+  chrome set-up --port` writes it into the profile. The installer counts the service as up only
+  when `/activity` answers this profile's key, so another user's Chrome is never taken for it
+  (ESO-749). Refusing a second user's Chrome was the other way; it would leave that user with no
+  browser for no reason of their own.
 - **Not proven yet on a real Mac:** launchd's second service, Google Chrome's window coming to the
   front on Take over, and a Mac's residential address with DuckDuckGo.

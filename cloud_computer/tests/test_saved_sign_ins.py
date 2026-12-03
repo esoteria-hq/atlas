@@ -1,18 +1,25 @@
 """Saved sign-ins: a site signed into in one task is signed in for every task that starts later."""
 
 import asyncio
+import logging
 import stat
+import threading
 import time
+from collections.abc import Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import cast
 from uuid import uuid4
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from cloud_computer import browser_sign_ins
+from cloud_computer.browser_startup import ReadySession
 from cloud_computer.browsers import DisplayBusy
 from cloud_computer.screen import Control
+from cloud_computer.sign_ins import Items, SignIns
 from cloud_computer.site_holds import SiteHolds
 from tests.conftest import service_on
 from tests.test_working_a_page import ref_of
@@ -146,6 +153,83 @@ def test_a_site_first_opened_in_a_later_tab_starts_with_the_saved_local_storage(
     assert new_tab.status_code == 200, new_tab.text
     assert "Token: signed out" in new_tab.json()["snapshot"], new_tab.text
     assert "Token: signed out" in later, later
+
+
+def _read_local_storage_after(
+    monkeypatch: pytest.MonkeyPatch, delay: Callable[[], Awaitable[object]]
+) -> None:
+    """Each read of a page's local storage for writing back waits on `delay` first, as on a
+    machine too loaded to answer within a request's reply."""
+    read = browser_sign_ins._local_storage  # pyright: ignore[reportPrivateUsage] - the read a loaded machine makes slow
+
+    async def late(session: ReadySession) -> dict[str, Items]:
+        await delay()
+        return await read(session)
+
+    monkeypatch.setattr(browser_sign_ins, "_local_storage", late)
+
+
+def test_a_sign_out_written_after_the_reply_reaches_a_task_started_next(
+    data_dir: Path, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with service_on(data_dir, give_up_after=25) as service:
+        _open(service, "first", f"{pages}/saved-sign-in.html?sign-in")
+        _read_local_storage_after(monkeypatch, lambda: asyncio.sleep(2.5))
+        _open(service, "first", f"{pages}/saved-sign-in.html?sign-out")
+        later = _open(service, "later", f"{pages}/saved-sign-in.html")
+
+    assert "Cookie: signed out" in later and "Token: signed out" in later, later
+
+
+def test_a_browser_waiting_for_a_write_to_land_holds_up_no_other_tasks_request(
+    data_dir: Path, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    released = threading.Event()
+    with service_on(data_dir, give_up_after=25) as service:
+        _open(service, "other", f"{pages}/saved-sign-in.html")
+        _read_local_storage_after(monkeypatch, lambda: asyncio.to_thread(released.wait, 30))
+        _open(service, "busy", f"{pages}/saved-sign-in.html?sign-in")
+        with ThreadPoolExecutor(2) as pool:
+            try:
+                starting = pool.submit(_open, service, "later", f"{pages}/saved-sign-in.html")
+                time.sleep(0.5)
+                meanwhile = pool.submit(_open, service, "other", f"{pages}/saved-sign-in.html")
+                other = meanwhile.result(timeout=10)
+                still_waiting = not starting.done()
+            finally:
+                released.set()
+            later = starting.result(timeout=30)
+
+    assert "Cookie: signed out" in other, other
+    assert still_waiting
+    assert "Cookie: signed in as Dana" in later and "Token: signed in as Dana" in later, later
+
+
+def test_a_closing_browser_begins_no_write_after_its_last_and_logs_why_that_one_failed(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = SignIns(tmp_path)
+    sign_ins = browser_sign_ins.BrowserSignIns(store)
+    writes: list[str] = []
+
+    async def write_back(_: ReadySession) -> None:
+        writes.append("write")
+        raise RuntimeError("the page went away")
+
+    monkeypatch.setattr(sign_ins, "_write_back", write_back)
+    session = cast(ReadySession, object())
+
+    async def close_then_save() -> None:
+        await sign_ins.save(session, closing=True, longest=5)
+        await sign_ins.save(session, closing=False, longest=5)
+        await store.landed()
+
+    with caplog.at_level(logging.WARNING, logger="cloud_computer.browser_sign_ins"):
+        asyncio.run(close_then_save())
+
+    assert writes == ["write"]
+    [warned] = caplog.records
+    assert warned.exc_info is not None and "the page went away" in str(warned.exc_info[1])
 
 
 def test_a_sign_out_while_the_page_is_too_busy_to_read_is_kept_when_the_browser_closes(

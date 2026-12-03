@@ -2,9 +2,9 @@
 
 Skill, UpdateSkill and RunSkillHelper. Moved from `atlas/tools/AGENTS.md`.
 
-`Skill`, `UpdateSkill` and `RunSkillHelper` are general run tools. `Skill` is Grok Bot's
-`Skill {name?, query?}`: a `name` loads that skill (its SKILL.md body without the frontmatter, as
-Grok Bot's returns it; `file_path`, one of its files, never the import records CHANGES.md,
+`Skill`, `UpdateSkill` and `RunSkillHelper` are general run tools. `Skill` is
+`Skill {name?, query?}`: a `name` loads that skill (its SKILL.md body without the frontmatter;
+`file_path`, one of its files, never the import records CHANGES.md,
 SOURCE.json or `licenses/`, which it neither lists nor loads), whether the
 prompt's Skills section lists it or not; a `query` returns the best ten loadable skills as
 `- name: description` lines ending "Call Skill with one of these names to load it." and
@@ -26,16 +26,16 @@ saves the skill under its valid form
 "Daily standup" is `daily-standup`), rewriting SKILL.md's `name`, and its result says in words
 what was saved ("Saved the user's daily standup skill.", never an id or the name as code); a name
 with no letter or number is refused. Written from a name, description and body, it keeps the other
-frontmatter of the skill it writes over (a brief's `sources` among them), as Grok Bot's keeps keys it
-doesn't use. `UpdateSkill` removes the user's own
+frontmatter of the skill it writes over (a brief's `sources` among them), so keys it
+doesn't use are kept. `UpdateSkill` removes the user's own
 package: a skill they made is gone, and where a built-in or checkout skill has that name, that one
 applies again. `UpdateSkill` (`toolsets.SAVES_SKILLS`) work only in the user's own
 conversation, their chat or their reply on a card (`RunKind.own_conversation`, by the run's
 kind): no other kind, a helper, Compose or work Atlas started, is offered it
 (`offered_toolsets.OfferedToolsets`), and its handler refuses it there too; scripts execute in
 cloud tasks only, `RunSkillHelper` taking only the file types in `skill_execution.HELPER_RUNTIMES`
-(`.py`, `.js`, `.sh`). A connector skill (`skill_guides.connector_skills`, Grok Bot's plugin
-skills for a connector) is listed only while its connector is connected; `Skill` reaches it
+(`.py`, `.js`, `.sh`). A connector skill (`skill_guides.connector_skills`, a skill
+for one connector) is listed only while its connector is connected; `Skill` reaches it
 by name or query either way. `WriteDocument`
 and `CheckDocument` use authorized source bytes and disposable native workers: `source` is a
 skill template (`skill`, `file_path`) or any file in the file shape (`file_shape.file_bytes`;

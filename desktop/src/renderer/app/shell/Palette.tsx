@@ -145,9 +145,11 @@ function useHits(typed: string): PaletteRow[] {
   const made = useMadeRows(typed);
   const found = useStore(useChatStores().sessions.$sessions).found;
   // What waits for the rep's yes leads the empty box (round 8 sweep: four waited and ⌘K never said).
+  // It stands in for the page's own row rather than beside it: one row per key, so one id, and the
+  // highlight's row is the only one a listbox says is selected.
   const waiting = useNeedingCount();
-  const ranked = [
-    ...(!typed.trim() && waiting > 0
+  const counted: PaletteRow[] =
+    !typed.trim() && waiting > 0
       ? [
           {
             key: "page:approvals",
@@ -155,11 +157,12 @@ function useHits(typed: string): PaletteRow[] {
             label: `Needs you · ${waiting}`,
             icon: "yes",
             to: { section: "approvals" },
-          } satisfies PaletteRow,
+          },
         ]
-      : []),
-    ...rankRows(rows, typed),
-  ];
+      : [];
+  const ranked = rankRows(rows, typed).filter(
+    (row) => !counted.some((lead) => lead.key === row.key),
+  );
   const byWords = (typed.trim() ? (found ?? []) : [])
     .filter((hit) => !ranked.some((row) => row.key === `session:${hit.id}`))
     .map((hit): PaletteRow => ({
@@ -170,7 +173,7 @@ function useHits(typed: string): PaletteRow[] {
       to: { section: "session", opts: { id: hit.id } },
       snippet: hit.snippet,
     }));
-  return [...ranked, ...made, ...byWords].slice(0, MAX_HITS);
+  return [...counted, ...ranked, ...made, ...byWords].slice(0, MAX_HITS);
 }
 
 const optionId = (key: string | null) => `palette-option-${key ?? "none"}`;

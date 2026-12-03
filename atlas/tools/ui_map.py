@@ -1,4 +1,4 @@
-"""`ReadUiMap`, Grok Bot's UiMap in Atlas: a surface of the desktop app's map (`atlas/ui_map.json`,
+"""`ReadUiMap`: a surface of the desktop app's map (`atlas/ui_map.json`,
 held to the renderer by tests/skills/test_ui_map.py) or one row of it, so Atlas answers "where is
 X" with the real path and a link that opens it. The `atlas-app-map` skill lists the surfaces."""
 

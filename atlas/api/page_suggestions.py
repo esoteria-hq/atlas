@@ -112,7 +112,7 @@ For each: icon, the one that fits it (mail for an email to write, people for a p
 clock for time, flag for a risk or decision, check for a promise or task, target for preparing, \
 research for looking something up, search for finding something, doc or file for a document, \
 trend for a deal, list for a list, chat otherwise); label, the words the user would say aloud: \
-a verb, the name, the thing ("Draft Akash's breakage plan", 26 characters), at most 40 \
+a verb, the name, the thing ("Draft Sasha's breakage plan", 27 characters), at most 40 \
 characters, counted one by one, spaces included; when it runs longer, drop words (my, the, for, \
 a company beside its person) rather than cut it, never a bare "yes", "do it" or "send it"; ask, \
 the whole request as the user would make it.

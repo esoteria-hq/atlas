@@ -31,7 +31,7 @@ speaks notifies once, `Atlas wrote`, and the notice opens the chat
 
 ## How to get to it (user POV)
 
-- A chat: the rail's `New chat` (`button "New chat"`, in `navigation:Atlas`), then the composer
+- A chat: the rail's `New chat` (`button "Start a new chat"`, in `navigation:Atlas`), then the composer
   `textbox "Message Atlas"`. Later messages go in the same box (its placeholder reads `Follow up`).
 - The chat's own row in the rail's `group "Chats"`: bold while it holds something new.
 - The in-window toast `Atlas wrote: <words>` with its `Open` key (`button "Open: Atlas wrote: …"`)
@@ -117,7 +117,7 @@ Preconditions:
 
 Cases:
 
-- **Opens** (`comeback-opens`). `$V click button "New chat" --exact --in navigation:Atlas`, `$V
+- **Opens** (`comeback-opens`). `$V click button "Start a new chat" --exact --in navigation:Atlas`, `$V
   fill textbox "Message Atlas" "Find me a hotel in Lisbon for 12-15 May. Check back in 30
   minutes. When you come back, tell me the news."`, `$V press Enter`, `$V see "Which should I go
   with?" --timeout 90000`. Screenshot. `fixture comebacks`: one item, `origin`

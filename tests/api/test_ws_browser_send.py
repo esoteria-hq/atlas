@@ -1,4 +1,4 @@
-"""Website sends from the computerUse Subagent that drives the browser, Grok Bot's way: one the user
+"""Website sends from the computerUse Subagent that drives the browser: one the user
 asked for goes now through Auto Review, one nobody asked for is let go for Atlas to ask the user,
 and one that pays, buys, deletes or changes access waits on its card in the user's chat, pressed in
 the browser of the task that parked it. An unknown outcome is settled by looking at the page, never

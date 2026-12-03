@@ -6,8 +6,8 @@
 // refused before anything goes. The words and each file are confirmed by the outgoing rows Messages
 // writes for them in chat.db, looked for for about 10 seconds, and a send that went part way, or
 // whose rows don't show, answers unconfirmed rather than refused, since something may have gone.
-// Someone new iMessage can't reach (-1728, -1700) is sent to over SMS, as Grok Bot's SendIMessage
-// does; a conversation keeps the service it uses.
+// Someone new iMessage can't reach (-1728, -1700) is sent to over SMS by SendIMessage;
+// a conversation keeps the service it uses.
 import { lstat, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";

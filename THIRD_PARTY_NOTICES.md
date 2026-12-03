@@ -321,6 +321,13 @@ place of zod. The Design rules in `CODING_STANDARDS.md` restate `principle-fix-r
 `principle-separate-before-serializing-shared-state` and
 `principle-test-behavior-not-implementation` from the same commit.
 
+`.claude/skills/no-comments/`, `.claude/skills/principle-fix-root-causes/` and
+`.claude/agents/comment-sicko.md` (copied from `pstack/skills/` and `pstack/agents/` at commit
+`2f87c85`). Comment Sicko's keep list follows the comment rule in `CODING_STANDARDS.md` (any
+one-line why that names its record stays, and so does a suppression in this repo's form), its
+suppressions include Python's, and it runs on Opus; `/no-comments` stops on uncommitted work instead
+of committing it, and its unattended runs are `full-send`'s.
+
 `.claude/skills/full-send/` takes these rules from `pstack/skills/poteto-mode/` (commit
 `6b03002`, pstack 0.15.36): the Bug fix playbook's reproduce-first and failing-repro-before-fix
 steps, Babysit's handling of a failed check (one fresh run for a flake, a stale base rebased

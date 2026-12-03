@@ -9,13 +9,22 @@ export function runsHere(platform: string): boolean {
   return platform === "darwin" || platform === "linux";
 }
 
+/** Why Atlas runs but can't browse yet (the installer's exit 10): its words, and the command that
+ * fixes it when there is one, such as installing Google Chrome where AppArmor stops the Chrome
+ * Atlas downloads. */
+export interface NoBrowser {
+  readonly says: string;
+  readonly command: string | null;
+}
+
 /** How far setting Atlas up here got: not started; running, at the installer's last step (its
- * `--machine` step id, null before the first); done; or failed with the installer's exit code
- * (null when it didn't start or was stopped). */
+ * `--machine` step id, null before the first); done, with why Atlas can't browse when its own
+ * Chrome didn't start; or failed with the installer's exit code (null when it didn't start or was
+ * stopped). */
 export type SetUp =
   | { readonly phase: "idle" }
   | { readonly phase: "running"; readonly step: string | null }
-  | { readonly phase: "done" }
+  | { readonly phase: "done"; readonly browser?: NoBrowser }
   | { readonly phase: "failed"; readonly code: number | null };
 
 /** A plan the user already pays for, which Atlas reaches through their own program on this

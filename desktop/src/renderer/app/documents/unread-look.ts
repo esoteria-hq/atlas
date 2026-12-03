@@ -1,4 +1,4 @@
-// How an unread document stands out (Akash, round 9, from six looks: raised; and no dots anywhere
+// How an unread document stands out (raised, chosen from six looks; and no dots anywhere
 // but Grow and Save): an unread one sits on a lifted card with a soft shadow; a read one lies flat
 // on the page, quieter.
 

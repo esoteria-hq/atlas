@@ -9,7 +9,7 @@ Home greets the user under Atlas's orb with one line on the day (what stops Atla
 - `home-day-line` Needs you's head in its words (`Atlas is stopped on 1 thing.` while something stops Atlas, else what waits on a yes), then the next meeting (`<title> at <time>.`).
 - `home-month-line` this month's realized Grow and Save once anything was realized (`Realized this month · Grow …`), else what is still in play (`In play · Grow … · Save …`), from `financial.summary`, with this month's answers from `worth.tally`; answers and no money read `This month · N answers`; with neither the line isn't drawn. `What makes it up` opens the What Atlas did page.
 - `home-output` region `Today` with its count in its heading, `Documents` (opens Documents) and `All` (opens What Atlas did): the unread documents (the morning brief a row like the rest), Findings and results as row buttons, two or three before `N more today`, which shows the rest in place. A Finding or result row opens its card in place; a document row opens it under Home (title `<title> · Home · Atlas`, crumb `Home › <title>`). Documents and results from a chat are left out. With nothing unread and no results the region isn't drawn.
-- `home-stopping` region `Stopping Atlas` lists only the Needs you items Atlas is stopped on, as rows (a row opens its card in place), with `All N` (every item on Needs you) and the say hint `“Show me”`. Each card's keys work as on Needs you. Nothing stops Atlas: the region isn't drawn.
+- `home-stopping` region `Stopping Atlas` lists only the Needs you items Atlas is stopped on, three at most, the open card among them; the rest under `All N` (every item on Needs you). They are rows (a row opens its card in place), and the label line has the say hint `“Show me”`. Each card's keys work as on Needs you. Nothing stops Atlas: the region isn't drawn.
 - `home-today` a second region `Today` lists the meetings still to come today, four before `N more today`, with `Calendar`.
 - `home-discovery-problem` while first discovery is partial, retrying or paused, a mailbox Atlas couldn't read whole gets a line under the ask box (`<address>: <problem>`).
 
@@ -38,7 +38,7 @@ Preconditions:
 ## Gotchas
 
 - Home no longer has `Needs you`, `Results`, `Atlas wrote`, `Earlier today`, `Everything Atlas did`, `Today's output` or `Holding Atlas's work up`. Waiting cards Atlas isn't stopped on are on Needs you; what Atlas did is on the page `Today`'s `All` opens.
-- The greeting changes with the time of day and the visit (on a real account in the evening: `Hi Vivek, how are you?`, then `What's on your mind tonight?`): assert on the heading's presence, never its words.
+- The greeting changes with the time of day and the visit (on a real account in the evening: `Hi Rowan, how are you?`, then `What's on your mind tonight?`): assert on the heading's presence, never its words.
 - The welcome shows on the first visit only, and only to a user with no chat yet; the window's storage (`atlas.home.greeted`) remembers it, so every later visit draws an ordinary greeting.
 - In a run with no model key (the key file moved aside) a banner sits at the top: status `Needs you` with `Atlas can't reach its AI model. …` and `Dismiss`. It isn't the Needs you page.
 - Home scrolls: screenshot a region with `$V screenshot home/<step> region "<name>"`. With a calendar, two regions are named `Today` (the output and the meetings): scope with `--nth`.

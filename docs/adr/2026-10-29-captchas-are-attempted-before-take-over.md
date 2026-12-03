@@ -3,8 +3,8 @@
 Atlas used to hand every captcha to the user: the tool descriptions said "Never automate a
 CAPTCHA", every challenged page read said "Do not automate the challenge", and a pixel
 observation refused any page showing one
-(`2026-10-21-a-framed-page-can-be-worked-from-a-screenshot.md`). Grok's agent tries every captcha
-itself (an "I'm not a robot" checkbox, a press-and-hold, a puzzle, a picture, a slider) and hands
+(`2026-10-21-a-framed-page-can-be-worked-from-a-screenshot.md`). But an agent can try a captcha
+itself (an "I'm not a robot" checkbox, a press-and-hold, a puzzle, a picture, a slider) and hand
 the screen over only after it tried and could not get past it. Most checkboxes and holds clear
 for a real Chrome on the first try, so asking the user for each one cost them a trip to the
 Screen for nothing.

@@ -1,6 +1,6 @@
 // A finished answer's keys (old Atlas `.akeys`): Copy, the user's thumbs up or down on it, and Ask
 // it again, which asks the user's last question again in place of the answer. Beside each message
-// Atlas sent, they show while the user points at or tabs into it (Grok Bot's): Copy for that
+// Atlas sent, they show while the user points at or tabs into it: Copy for that
 // message, and on the last one the thumbs and Ask it again. Under a reply from before SendToUser,
 // the newest answer's keys always show and an earlier one's while the user points at it.
 import type { ReplyRating } from "../../../contract/generated";

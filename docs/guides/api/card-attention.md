@@ -168,7 +168,7 @@ tool.complete (`LiveSessions(form_asked=...)`); a background run's forms are on 
 work (`store.login_cards`), whose card is where the user fills it. `savable` (a waiting login form
 with one username field and a password field, while the Vault can be opened) makes the card offer
 Save to the Vault (ticked, `vault`; unticked, `once`).
-Secret request cards (`secret_requests.py`, `store.secret_requests`, Grok Bot's secret-request):
+Secret request cards (`secret_requests.py`, `store.secret_requests`):
 a chat's `request_secret` step makes one, published as `secret_request.card` right after its
 tool.complete (`LiveSession`'s `secret_asked`), and its task waits `answer`.
 `secret_request.list {session_id}`; `secret_request.submit {request_id, value}` (a `SecretStr`)
@@ -212,8 +212,8 @@ instead, and an uncertain fill's unknown outcome. No value is stored, logged, pu
 answered back.
 Its answer carries the work on through `sign_in_answers.carry_on` and `waiting_on`, which the
 saved-login row's ask shares.
-The coding job card (`coding_job_cards.py`, `contracts/coding_jobs.py`, GLOSSARY: Coding job),
-Grok Bot's `cursor-agent` card: `CodingJobCard {id (the job's), session_id, title, agent (the coding
+The coding job card (`coding_job_cards.py`, `contracts/coding_jobs.py`, GLOSSARY: Coding job):
+`CodingJobCard {id (the job's), session_id, title, agent (the coding
 agent as the user reads it, never OpenCode), where: cloud_computer|mac, project (owner/name, or
 "New project", never a folder), state: starting|working|done|failed|stopped|unknown, branch (null
 for Atlas's own `atlas/job-<id>`), changes {added, removed, files}, pull_request {url, state:
@@ -241,8 +241,7 @@ cancelled on the cloud computer as the
 launching task, without claiming it (no card: the user's own press on Atlas's own work), and it
 answers the card. An end it brings as stopped, then or later from the Mac, is kept as told and
 wakes no run, the turn waiting on it done once nothing else is awaited
-(`coding_jobs.stopped_on_its_card`): the card shows the user what they did, as Grok Bot's card
-Stop goes straight to the coordinator; an end that came as done before the Stop landed is news as
+(`coding_jobs.stopped_on_its_card`): the card shows the user what they did; an end that came as done before the Stop landed is news as
 any end is. A job that already ended answers its card as it stands.
 The saved-login row (`saved_logins.py`, `store/saved_login_rows.py`, `contracts/saved_logins.py`,
 GLOSSARY: Saved-login row): `SavedLoginRow {id, session_id, tool_call_id, source:

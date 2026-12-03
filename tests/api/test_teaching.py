@@ -1,4 +1,4 @@
-"""Teach a task, as Grok Bot teaches: the user records a task on the cloud computer, Stop recording
+"""Teach a task: the user records a task on the cloud computer, Stop recording
 has Atlas learn it from the video in the chat, and Discard recording deletes it."""
 
 import pytest
@@ -36,7 +36,7 @@ def test_teaching_needs_a_chat_with_a_task(rpc: Rpc) -> None:
     assert refused.value.code == 4004
 
 
-def test_stop_puts_grok_bots_message_in_the_chat_once_and_atlas_learns_from_the_folder(
+def test_stop_puts_its_message_in_the_chat_once_and_atlas_learns_from_the_folder(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     session = _begin(rpc, fake_openai)
@@ -337,7 +337,7 @@ def test_discarding_a_recording_leaves_the_user_in_control_and_tells_atlas_nothi
     assert fake_cloud_computer.demonstrations == {}
     [deleted] = [r for r in fake_cloud_computer.requests if r.path == "/screen/teaching/delete"]
     assert "give_back" not in deleted.body
-    # As Grok Bot's Discard: the user keeps the Screen until their Hand back.
+    # As with any Discard: the user keeps the Screen until their Hand back.
     assert _demonstrated_task(fake_cloud_computer) == "rep"  # allow-word: rep - the service's word
     assert rpc.call("screen.endings", {"session_id": session})["computer"]["held_by"] == "user"
     assert len(fake_openai.requests) == 1
@@ -373,7 +373,7 @@ def test_deleting_the_chat_discards_its_recording(
     assert fake_cloud_computer.demonstrations == {}
 
 
-def test_a_restart_discards_the_recording_it_cut_off_as_grok_bot_does(
+def test_a_restart_discards_the_recording_it_cut_off(
     fake_openai: FakeOpenAI, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     from atlas.api.app import create_app

@@ -163,11 +163,11 @@ export class SpokenHeld extends Error {
   }
 }
 
-/** V7's transport, in fixture form (FIX-SPEC-QUEUE Q4, "The token"; Vivek names the real one):
+/** V7's transport, in fixture form (FIX-SPEC-QUEUE Q4, "The token"; the engine names the real one):
  * sends a spoken decide with its `lit` and `confirm_id`. A second yes the engine answers
  * `NEEDS_A_CONFIRM` (4015) is sent once more with the refusal's confirm id, and never a third
  * time; a 4015 to a first yes opens the question from the refusal's own data; a 4011 says the
- * card's "This one needs a click." When Vivek names the transport, this is the function to change. */
+ * card's "This one needs a click." Once the transport is named, this is the function to change. */
 export async function spokenDecide(
   send: (extra: Record<string, string>) => Promise<ApprovalCard | null>,
   spoken: SpokenDecide | undefined,

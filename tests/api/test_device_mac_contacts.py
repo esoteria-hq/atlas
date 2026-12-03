@@ -1,4 +1,4 @@
-"""The Mac's own Contacts, as Grok Bot's FindContacts reads them: mac_contacts_find asks the Mac
+"""The Mac's own Contacts: mac_contacts_find asks the Mac
 that has Contacts switched on, and contacts_find adds its people to the connected accounts'."""
 
 from typing import Any
@@ -14,7 +14,7 @@ from tests.fakes.fake_openai import FakeOpenAI
 
 type Json = dict[str, Any]
 
-REP = "vivek@esoteria.ai"
+REP = "rowan@example.com"  # allow-word: rep
 PRIYA: Json = {
     "name": "Priya Shah",
     "organization": "Acme",

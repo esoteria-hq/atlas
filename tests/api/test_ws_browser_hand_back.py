@@ -1,5 +1,4 @@
-"""The hand-back after Send it myself on a website send's card, Grok Bot's pending hand-over
-(`~/code/atlas-studies/grokbot/prompts/real-system-prompt/cards/CARD-PRESSES.md:432`): pressing it
+"""The hand-back after Send it myself on a website send's card, a pending hand-over: pressing it
 opens the chat's one hand-over, or adds the card to the one already open, and the Hand back that
 ends it, whatever it names, has Atlas check every page it covers once, in the order a real user
 meets (the Subagent's report reaches the chat first), after a reload and after an engine restart.
@@ -232,7 +231,7 @@ def test_a_hand_back_wakes_nothing_for_a_card_whose_hand_over_this_engine_never_
 def test_handing_back_after_sending_it_yourself_wakes_atlas_to_check_the_page(
     late: float, fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Grok Bot's "do it on the screen" (`.scratch/chat-cards/issues/11-send-it-myself.md`): the
+    """The "do it on the screen" (`.scratch/chat-cards/issues/11-send-it-myself.md`): the
     user's Hand back, naming the card's hand-over, resumes Atlas once, told they sent it
     themselves, never to send it again. Late: the wake reaches the model after the 10 s this test
     once waited (2026-11-08, eight workers). Its reply is scripted before the decision, so nothing
@@ -445,8 +444,7 @@ def test_after_an_engine_restart_the_user_still_holds_the_screen_and_the_hand_ba
     fake_openai: FakeOpenAI, fake_cloud_computer: FakeCloudComputer, clock: MovableClock
 ) -> None:
     """The engine restarts (a deploy, a crash) while the user holds the Screen after Send it
-    myself: Grok Bot keeps the pending hand-over on its server, in the agent's live state
-    (`box_handoff_request_id`, `~/code/atlas-studies/grokbot/changelog/trace-D.md:82`), so a
+    myself: the pending hand-over is kept on the server, in the agent's live state, so a
     window that opens the chat again still shows Hand back, and pressing it still wakes Atlas to
     check the page, once."""
     with engine(fake_openai, clock, fake_cloud_computer) as rpc:
@@ -495,8 +493,8 @@ def test_one_hand_back_after_sending_two_cards_yourself_wakes_atlas_once_to_chec
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     """Send it myself on a second card before handing back adds it to the chat's one pending
-    hand-over (Grok Bot keeps one per agent: `box_handoff_request_id`, `changelog/trace-D.md:82`),
-    so the one Hand back wakes Atlas once, told of both pages, and keeps both cards' endings, as a
+    hand-over (one per agent), so the one Hand back wakes Atlas once, told of both pages, and
+    keeps both cards' endings, as a
     card group's one press wakes it once (docs/adr/2026-11-09-one-card-for-many-approvals.md)."""
     hold_what_reaches_people(fake_openai)
     rosas, danas = rosas_and_danas_cards(fake_openai, rpc, fake_cloud_computer)

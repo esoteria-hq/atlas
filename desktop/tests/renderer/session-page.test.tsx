@@ -125,7 +125,7 @@ describe("the Session page", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName("New chat");
   });
 
-  it("what the rep typed but didn't send waits in that session's box", async () => {
+  it("what the user typed but didn't send waits in that session's box, with the caret after it", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
     engine.seed("globex", [["rep", "And Globex?"]], "Globex");
@@ -138,6 +138,18 @@ describe("the Session page", () => {
     await waitFor(() => expect(messageBox()).toHaveValue(""));
     await user.click(screen.getByRole("button", { name: "Acme" }));
     await waitFor(() => expect(messageBox()).toHaveValue("And the renewal"));
+    const box = messageBox() as HTMLTextAreaElement;
+    expect(box).toHaveFocus();
+
+    // Chromium leaves a returning box's caret at the start of the kept words (ESO-915), where
+    // jsdom leaves it at their end: put it where the user's browser does, then open the chat
+    // again, the press an arrival takes. The caret goes after the words, so the next character
+    // continues them.
+    box.setSelectionRange(0, 0);
+    await user.click(screen.getByRole("button", { name: "Acme" }));
+    expect(box.selectionStart).toBe("And the renewal".length);
+    await user.type(box, "x");
+    expect(box).toHaveValue("And the renewalx");
   });
 
   it("Home's ask box keeps the rep's words when Atlas can't be reached, and says why", async () => {

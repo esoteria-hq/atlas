@@ -2,9 +2,9 @@
 
 Status: accepted (2026-11-29, ESO-608).
 
-Grok Bot answers an Auto Review block with its reminder: find a safer, authorized path, or retry
-the exact call with `request_approval` to show the user's approval card
-(`atlas/tools/auto_review_gate.py`, `REMINDER`; `~/code/atlas-studies/grokbot/PERMISSIONS.md:192`).
+Atlas answered an Auto Review block with a reminder: find a safer, authorized path, or retry the
+exact call with `request_approval` to show the user's approval card
+(`atlas/tools/auto_review_gate.py`, `REMINDER`).
 The card then rests on the model's choice. Claude retries at once. On the user's ChatGPT
 subscription, GPT told the user Auto Review had stopped the save of a routine their rule "Ask me
 first before you create or save any new routine" covered, then asked "Should I proceed with the
@@ -19,7 +19,7 @@ waits on its card. In a chat, the card is the ask and the turn ends there. The r
 so there is no safer path to look for. AGENTS.md already says Auto Review turns such a block into
 an approval card.
 
-Any other block still goes back to the model with Grok's reminder. A block on Atlas's own reading
+Any other block still goes back to the model with the reminder. A block on Atlas's own reading
 of the call may have a safer path, and the model is the one to find it.
 
 ## Consequences

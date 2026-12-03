@@ -1,18 +1,24 @@
 """The Rolodex folder's History and undo: its commits newest first, the ask a change belongs to,
 and a new commit putting back what one change (with every other change of its ask) did, refused
-when a file changed after it outside that ask; what code alone keeps on a page never holds an undo
-up (`rolodex_undo`). An undo of a page the user's word deleted lifts the mark that delete left,
-and no other (docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md). Each refusal says why
-to the model, and to the user, who meets it in History (.scratch/rolodex-wiki/spec.md, The
-folder)."""
+when a file changed after it outside that ask; a deal page's History holding the changes to its
+deal's entry on its company page, where its stage, amount and close date live
+(`rolodex_deal_pages`); what code alone keeps on a page never holds an undo up (`rolodex_undo`).
+An undo of a page the user's word deleted lifts the mark that delete left, and no other
+(docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md). Each refusal says why to the model,
+and to the user, who meets it in History (.scratch/rolodex-wiki/spec.md, The folder)."""
 
 import re
 import subprocess
+from collections.abc import Mapping, Sequence
 from contextlib import closing
 from pathlib import Path
+from typing import Any, cast
+
+import yaml
 
 from atlas import paths
 from atlas.store import db, rolodex_forgotten, rolodex_undo
+from atlas.store import rolodex_deal_pages as deal_pages
 from atlas.store.rolodex_pages import (
     ASK,
     BY,
@@ -27,12 +33,13 @@ from atlas.store.rolodex_pages import (
     allowed,
     ensure_folder,
     git,
+    git_bytes,
     made,
     text_in,
     version_of,
     write,
 )
-from atlas.store.rolodex_top_block import is_page_path
+from atlas.store.rolodex_top_block import is_page_path, split_page, top_fields
 
 # An undo of a change History doesn't hold, said to the user.
 _NO_SUCH_CHANGE = "That change isn't one Atlas can undo."
@@ -46,23 +53,167 @@ _FILES_SAID = {
 
 def history(path: str | None = None, limit: int = 50) -> list[Commit]:
     """The folder's commits, newest first, but those History leaves out (`write(in_history=)`);
-    with `path`, only those that changed it."""
+    with `path`, only those that changed it, and for a deal page the changes to its deal's entry on
+    its company page too, where its stage, amount and close date live: a change written there
+    leaves the deal page's file as it was, and its record says so."""
     if path is not None:
         allowed(path)
     if not made():
         return []
     folder = paths.rolodex_dir()
+    if path is not None and (watched := _deal_on_page(folder, path)) is not None:
+        return _deal_changes(folder, path, *watched, limit)
+    return _commits(folder, path, limit)
+
+
+def _deal_on_page(folder: Path, path: str) -> tuple[str, str] | None:
+    """The company page whose deals entry a deal page reads its figures from, and the deal's name
+    in it; None for a page of any other kind, or one whose top block doesn't say."""
+    text = text_in(folder, path)
+    fields = _fields(text) if text is not None else None
+    if fields is None or fields.get("kind") != "deal":
+        return None
+    company, deal = fields.get("company"), fields.get("deal")
+    if not isinstance(company, str) or not company:
+        return None
+    return f"{company.removesuffix('.md')}.md", str(deal or "").strip()
+
+
+def _deal_changes(folder: Path, path: str, company: str, deal: str, limit: int) -> list[Commit]:
+    """The commits that changed the deal page at `path` or its deal's entry on `company`, newest
+    first: a change that wrote only the company page is kept when the entry it left says other
+    figures for the deal than the one before it, as its page draws them."""
+    commits = _commits(folder, [path, company], None)
+    changed = iter(_changed(folder, commits, company, deal))
+    kept: list[Commit] = []
+    for commit in commits:
+        written = path in commit.paths
+        if written:
+            kept.append(commit)
+        if company in commit.paths and next(changed) and not written:
+            kept.append(commit)
+        if len(kept) >= limit:
+            break
+    return kept
+
+
+def _changed(folder: Path, commits: Sequence[Commit], company: str, deal: str) -> list[bool]:
+    """Whether each commit that changed the company page changed the deal's figures, as its own
+    page draws them. Every version is read in one `git cat-file --batch` stream, so the walk costs
+    one process however many commits it passes, not a `git show` each (a busy company page's
+    History waited the engine's socket on the second); and a version whose deals block is written
+    exactly as the one before it is no change without parsing either, so only the versions whose
+    block differs are read as YAML."""
+    of_company = [commit for commit in commits if company in commit.paths]
+    if not of_company:
+        return []
+    found = git_bytes(
+        folder,
+        "cat-file",
+        "--batch",
+        given="".join(f"{commit.id}^:{company}\n" for commit in of_company).encode(),
+    )
+    # Each commit's page as it was before it, with the page as it stands now after the newest.
+    versions = [text_in(folder, company), *_blobs(found, len(of_company))]
+    blocks = [_deals_block(text) for text in versions]
+    read: dict[int, tuple[object, ...] | None] = {}
+
+    def figures(at: int) -> tuple[object, ...] | None:
+        if at not in read:
+            read[at] = _figures(_fields(versions[at]), deal)
+        return read[at]
+
+    changed: list[bool] = []
+    for at, _ in enumerate(of_company):
+        if blocks[at] is not None and blocks[at] == blocks[at + 1]:
+            changed.append(False)
+        else:
+            changed.append(figures(at + 1) != figures(at))
+    return changed
+
+
+def _deals_block(text: str | None) -> str | None:
+    """A company page's deals block as written, from its `deals:` line to the next line that starts
+    another top-level key: a line that is not empty, not indented and not one of the list's own
+    dashes, which the page writer puts at the margin too; None when the page or a block written
+    that way isn't there, which reading the entry settles the slow way."""
+    if text is None:
+        return None
+    raw, _ = split_page(text)
+    lines = raw.splitlines() if raw is not None else []
+    for at, line in enumerate(lines):
+        if line.startswith("deals:"):
+            after = (
+                i
+                for i, each in enumerate(lines[at + 1 :], start=at + 1)
+                if each.strip() and not each[:1].isspace() and not each.startswith("-")
+            )
+            return "\n".join(lines[at : next(after, len(lines))]).rstrip()
+    return None
+
+
+def _blobs(found: bytes, count: int) -> list[str | None]:
+    """A `git cat-file --batch` stream's `count` blobs, each as its text; None for a name git
+    holds no file for (a company page a commit's parent didn't have)."""
+    texts: list[str | None] = []
+    at = 0
+    for _ in range(count):
+        end = found.index(b"\n", at)
+        head = found[at:end].split(b" ")
+        at = end + 1
+        if len(head) != 3:
+            texts.append(None)
+            continue
+        size = int(head[2])
+        texts.append(found[at : at + size].decode("utf-8"))
+        at += size + 1
+    return texts
+
+
+def _figures(fields: Mapping[str, Any] | None, deal: str) -> tuple[object, ...] | None:
+    """The figures a deal's own page draws from its entry: its stage, the CRM's word beside it,
+    its amount and currency, and its close date, each as the page renders it; None when the entry
+    isn't there. A field the page doesn't draw (`next_step`, `source`, its people) is no figure."""
+    entry = deal_pages.entry_named(fields, deal)
+    if entry is None:
+        return None
+    amount = entry.get("amount")
+    return (
+        str(entry.get("stage") or ""),
+        str(entry.get("crm_stage") or ""),
+        float(amount) if isinstance(amount, int | float) else None,
+        str(entry.get("currency") or ""),
+        str(entry.get("close") or ""),
+    )
+
+
+def _fields(text: str | None) -> dict[str, Any] | None:
+    """A page's top block as written, whatever today's check makes of it; None when it holds no
+    fields."""
+    if text is None:
+        return None
+    try:
+        found = top_fields(split_page(text)[0] or "")
+    except yaml.YAMLError:
+        return None
+    return cast("dict[str, Any]", found) if isinstance(found, dict) else None
+
+
+def _commits(folder: Path, path: str | Sequence[str] | None, limit: int | None) -> list[Commit]:
+    """The folder's commits that changed `path`, or any of `paths`, newest first, but those
+    History leaves out; with no `limit`, every one."""
     args = [
         "log",
-        f"-n{limit}",
         "--invert-grep",
         f"--grep=^{UNSHOWN}$",
         "--name-only",
         f"--format=%x1e%H%x1f%aI%x1f%s%x1f%(trailers:key={BY},valueonly,separator=)"
         f"%x1f%(trailers:key={USERS_WORD},valueonly,separator=)",
     ]
+    if limit is not None:
+        args.insert(1, f"-n{limit}")
     if path is not None:
-        args += ["--", path]
+        args += ["--", *((path,) if isinstance(path, str) else path)]
     try:
         found = git(folder, *args)
     except subprocess.CalledProcessError:

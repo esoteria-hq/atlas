@@ -174,8 +174,7 @@ describe("the rail's chats", () => {
     );
   }, 12_000);
 
-  // Grok Bot marks a Bot unread on each new message, working or not (its renderer's `_$e`:
-  // lastActivityAt past lastViewedAt; changelog/trace-A.md A13). The user, 2026-11-06.
+  // A chat turns unread on each new message, working or not (the user, 2026-11-06).
   it("in the rail a chat turns bold when Atlas sends a message there, though it is still working", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");

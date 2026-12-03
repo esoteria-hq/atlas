@@ -1,6 +1,6 @@
 // What Atlas did (old Atlas apps/desktop/src/renderer/views/atlas/TrailScreen.tsx; old Atlas
-// ADR-1991), redesigned in round 7 as the statement behind Home's month line (Akash: "show this
-// information to the user in a better manner"). It answers a rep's three questions in order: what
+// ADR-1991), redesigned as the statement behind Home's month line, to show this
+// information to the user in a better manner. It answers a user's three questions in order: what
 // did Atlas do in my name (the Atlas line counts the week's and on whose say-so), what is it worth
 // (the month's three doors, each a filter), and where is the thing it made (Find). Newest first by
 // day; Find asks the engine for its words once the rep pauses, so it reaches the whole Trail, and
@@ -224,7 +224,6 @@ function useTrailRead(find: string, offline: boolean) {
     refetchFailed: trail.isRefetchError,
     writing: records.filter((record) => record.live === "writing").length,
     offline,
-    records,
   });
   return { trail, records, said };
 }

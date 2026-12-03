@@ -40,7 +40,7 @@ const BASE: ApprovalCard = {
   id: "card-1",
   session_id: "session-1",
   kind: "tool.action",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: "",
   status: "pending",
   edited: false,
@@ -135,7 +135,7 @@ const KINDS: Record<string, Kind> = {
       summary: "Text to Sam Ortiz",
       heading: "Text Sam the pricing",
       text_message: {
-        mac: "Vivek's MacBook Pro",
+        mac: "Rowan's MacBook Pro",
         to: "Sam Ortiz",
         group: false,
         people: ["+15551234567"],
@@ -208,7 +208,7 @@ const KINDS: Record<string, Kind> = {
       summary: "Add to the Acme call note",
       heading: "Allow Atlas to add to your Acme call note?",
       note: {
-        mac: "Vivek's MacBook Pro",
+        mac: "Rowan's MacBook Pro",
         title: "Acme call",
         folder: "Deals",
         account: "iCloud",
@@ -350,7 +350,7 @@ const KINDS: Record<string, Kind> = {
       yes_key: "Buy $399.00",
       no_word: "Dismiss",
     },
-    // Its title says what and how much, as Grok Bot's "{purchase} · {amount}".
+    // Its title says what and how much: "{purchase} · {amount}".
     { top: "Ramp", title: "SaaStr Annual 2027 ticket · $399.00", yes: "Buy $399.00" },
   ),
   quote: kind(
@@ -379,7 +379,7 @@ const KINDS: Record<string, Kind> = {
       },
       click_only: true,
       yes_word: "Add rule",
-      // An "Add rule?" card's no is Grok Bot's Not now (the engine's `held_policies.RULE`).
+      // An "Add rule?" card's no is Not now (the engine's `held_policies.RULE`).
       no_word: "Not now",
     },
     { top: "Auto Review", yes: "Add rule" },
@@ -485,7 +485,7 @@ describe("a stuck approval card", () => {
   /** The user's mailbox is still connected: Gmail's refusal, not a lost sign-in, stopped it. */
   const connected = () => {
     const engine = new FakeEngine();
-    engine.connect("vivek@esoteria.ai");
+    engine.connect("rowan@example.com");
     return engine;
   };
 
@@ -616,7 +616,7 @@ const asks = (engine: FakeEngine) => {
 };
 
 describe("a question card", () => {
-  // In a chat the question is the card, as Grok Bot's: no top line (the user, 2026-11-06).
+  // In a chat the question is the card: no top line (the user, 2026-11-06).
   it("in a chat: no top line, the question, a quiet Skip and Done", async () => {
     const engine = new FakeEngine();
     asks(engine);

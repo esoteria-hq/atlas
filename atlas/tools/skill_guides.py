@@ -41,10 +41,10 @@ def connector_guides() -> Mapping[str, str]:
     return MappingProxyType(guides)
 
 
-# The connector skills each connector brings: Grok Bot's plugin skills for that connector,
-# imported as `<app>-<skill>` (skills/README.md, "Grok plugin skills"; each SOURCE.json names
-# the plugin and skill it came from). Kept here beside the guides, not in the packages, so the
-# table is one place a later batch adds its plugin.
+# The connector skills each connector brings: the plugin skills for that connector,
+# imported as `<app>-<skill>` (each SOURCE.json names the plugin and skill it came from). Kept
+# here beside the guides, not in the packages, so the table is one place a later batch adds its
+# plugin.
 _CONNECTOR_SKILLS: Mapping[str, tuple[str, ...]] = {
     "notion": (
         "notion-create-database-row",
@@ -367,7 +367,7 @@ def connector_skills() -> Mapping[str, str]:
 
 @cache
 def template_skills() -> frozenset[str]:
-    """The bundled Template skills: each package whose SOURCE.json names a Grok Bot marketplace
+    """The bundled Template skills: each package whose SOURCE.json names a marketplace
     template as a source of its own. A template merged into another package (`merged`) doesn't
     make that package one."""
     found: set[str] = set()
@@ -383,7 +383,7 @@ def template_skills() -> frozenset[str]:
 
 def cut_first() -> frozenset[str]:
     """The skills whose descriptions an over-budget list cuts before any other's: Template skills
-    and connector skills. The rest, Atlas's own, Grok Bot's built-in, Muse's, the imported sales
+    and connector skills. The rest, Atlas's own and the imported built-ins, the imported sales
     and marketing skills, the connector guides and the user's own, are the ones Atlas picks
     from most (`instruction_parts.skill_list`)."""
     return template_skills() | frozenset(connector_skills())

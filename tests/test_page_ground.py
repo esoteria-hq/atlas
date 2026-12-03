@@ -325,19 +325,19 @@ def test_the_key_moves_with_what_a_chip_rests_on_and_not_with_colour() -> None:
         next_meeting="",
     )
     base = PageGround(
-        UserGround(name="Vivek", memory=("Vivek is a founder.",), recent_chats=("Ramp",)),
+        UserGround(name="Rowan", memory=("Rowan is a founder.",), recent_chats=("Ramp",)),
         DayGround(meetings=("14:00 Acme renewal",)),
         dana,
         HistoryGround(),
     )
     colour = PageGround(
-        UserGround(name="Vivek", memory=("Vivek is a founder.",), recent_chats=("Other",)),
+        UserGround(name="Rowan", memory=("Rowan is a founder.",), recent_chats=("Other",)),
         DayGround(meetings=("16:00 Globex",)),
         base.subject,
         base.history,
     )
     memory = PageGround(
-        UserGround(name="Vivek", memory=("Vivek is an engineer.",)),
+        UserGround(name="Rowan", memory=("Rowan is an engineer.",)),
         base.day,
         base.subject,
         base.history,

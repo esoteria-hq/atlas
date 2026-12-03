@@ -194,7 +194,9 @@ export function ApprovalCardView({
           money: shown.money,
           announce: !outcome && card.kind !== "finance.buy",
         })}
-        state={state}
+        // A settled line's detail already says why it failed: the card opened under it doesn't
+        // say it again.
+        state={outcome && state ? { ...state, reason: null } : state}
         letter={letter}
         reminder={reminder}
       />

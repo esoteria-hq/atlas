@@ -35,7 +35,7 @@ pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 type Json = dict[str, Any]
 
-VIVEK = VendorUser("vivek@esoteria.ai", name="Vivek K", team="1001")
+ROWAN = VendorUser("rowan@example.com", name="Rowan K", team="1001")
 FIND_PRIYA = {
     "app": "hunter",
     "action": "Email-Finder",
@@ -45,11 +45,11 @@ FIND_PRIYA = {
 
 @pytest.fixture
 def hunter(rpc: Rpc, browser: TestClient, fake_hunter: FakeMcpVendor) -> FakeMcpVendor:
-    """Vivek's Hunter, connected, its server listing some of Hunter's tools, a found email costing
+    """Rowan's Hunter, connected, its server listing some of Hunter's tools, a found email costing
     a credit; its requests start empty after."""
     serve_hunter_tools(fake_hunter)
     fake_hunter.charge("Email-Finder", 1)
-    connect_app(rpc, browser, fake_hunter, VIVEK)
+    connect_app(rpc, browser, fake_hunter, ROWAN)
     fake_hunter.requests.clear()
     return fake_hunter
 
@@ -92,7 +92,7 @@ def test_finding_an_email_proposes_a_cost_card_and_spends_nothing(
     card = card_of(events)
     assert card["kind"] == "credits.spend"
     assert card["session_id"] == session_id
-    assert card["account"] == "vivek@esoteria.ai"
+    assert card["account"] == "rowan@example.com"
     assert card["summary"] == "Run Email-Finder in Hunter"
     assert card["status"] == "pending"
     assert card["spend"] is None
@@ -460,7 +460,7 @@ def test_compose_neither_offers_nor_runs_what_spends_credits(
 def test_in_a_chat_a_cost_card_holds_the_turn_and_its_outcome_wakes_atlas(
     fake_openai: FakeOpenAI, rpc: Rpc, hunter: FakeMcpVendor
 ) -> None:
-    """Grok Bot's payment card (`.scratch/chat-cards/issues/09-money-cards-end-the-turn.md`):
+    """The payment card (`.scratch/chat-cards/issues/09-money-cards-end-the-turn.md`):
     nothing else with an effect starts while it waits; the user's approval, with what it spent,
     wakes Atlas to reply."""
     fake_openai.reply(ToolCall("RunAppAction", FIND_PRIYA, call_id="call-1"))

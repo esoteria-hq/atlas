@@ -1,5 +1,5 @@
-"""`SaveCanvasImage`: a picture copied into a Canvas's own store, as Grok Bot's WriteCanvasAsset
-does (.scratch/live-pages/issues/03): from a file in the file shape (the cloud computer, a file in
+"""`SaveCanvasImage`: a picture copied into a Canvas's own store
+(.scratch/live-pages/issues/03): from a file in the file shape (the cloud computer, a file in
 the chat) or inline base64, a PNG, JPEG, WebP or GIF by its bytes, at most 5 MB (1 MB inline),
 20 to a Canvas and 8 MB in all: a shared page carries every picture inline, for anyone with its
 link. The kit's `Image src="asset:<name>"` shows it; the picture travels inside the

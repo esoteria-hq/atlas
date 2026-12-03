@@ -2,7 +2,7 @@
 either, the fill references that stand for a login's username and password, and each vault tool's
 arguments. A leaf shared by the store (`store.vault`), the tools (`tools.vault`,
 `tools.browser_fill`) and the wire contracts (`api/contracts/vault.py`, which the desktop's types
-come from), since the tools may not import the API (.scratch/cloud-computer-grok/spec.md, The
+come from), since the tools may not import the API (docs/specs/2026-10-29-cloud-computer.md, The
 Vault)."""
 
 import re

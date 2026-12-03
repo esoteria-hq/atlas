@@ -1,0 +1,7 @@
+{
+  "requested_schedule_zone": "America/New_York",
+  "snapshot_date": "2026-10-26",
+  "this_is_not_a_system_clock_override": true,
+  "travel_destination": "Europe/London",
+  "user_timezone_fixture": "Asia/Kolkata"
+}

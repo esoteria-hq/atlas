@@ -64,7 +64,7 @@ function line(
     },
     hello: () => ({
       device_id: "mac-1",
-      name: "Vivek's MacBook Pro",
+      name: "Rowan's MacBook Pro",
       platform: "macos",
       connectors,
       ...(timezone ? { timezone } : {}),
@@ -117,7 +117,7 @@ describe("the device line", () => {
       {
         type: "hello",
         device_id: "mac-1",
-        name: "Vivek's MacBook Pro",
+        name: "Rowan's MacBook Pro",
         platform: "macos",
         connectors: ["apple_notes"],
       },

@@ -31,9 +31,9 @@ import { useLostApp } from "./lost-app";
 import { failedBeforeOf, yesNowKey } from "./failed-before";
 
 /** Whether the card offers Not now, which sets it aside: never in a chat, where the user's next
- * message already cancels it (docs/adr/2026-10-30-chat-cards-follow-grok-bots-card-workflow.md,
+ * message already cancels it (docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md,
  * 2026-11-02), nor on a card whose decline already reads Not now: a paused card, and an offer
- * ("Add rule?", "Save as a skill?", a Lessons offer), whose no is Grok Bot's Not now
+ * ("Add rule?", "Save as a skill?", a Lessons offer), whose no is Not now
  * (`held_policies.OFFER`). */
 export const putsOff = (card: ApprovalCard): boolean =>
   card.place !== "chat" && noKey(card) !== NOT_NOW;
@@ -52,13 +52,13 @@ export function notNowOf(
   };
 }
 
-/** The words on the card's yes key: its yes word ("Send", as Grok Bot's drafts say it: the title
+/** The words on the card's yes key: its yes word ("Send": the title
  * already names who it reaches; the user, 2026-11-06), but a Ramp purchase's, which says what it
  * pays ("Buy $1,188.00"). */
 export const yesKey = (card: ApprovalCard): string =>
   card.kind === "finance.buy" ? (card.yes_key ?? card.yes_word) : card.yes_word;
 
-/** How a card is put away without its yes, as Grok Bot's keys say it: Discard for a draft, Deny for
+/** How a card is put away without its yes: Discard for a draft, Deny for
  * an action (or the engine's own word for it), Not now for one the user's own Ask first rule paused
  * (the user, 2026-11-06: no Dismiss, one word per job). */
 export const noKey = (card: ApprovalCard): string =>
@@ -123,7 +123,7 @@ export function CardKeys({
   /** A command for the user's computer's Never: that computer becomes Never allow, nothing runs;
    * a click only. */
   onNever: () => void;
-  /** An email card's Save to Drafts (Grok Bot's Save): to the mailbox's Drafts, nothing sent. */
+  /** An email card's Save to Drafts: to the mailbox's Drafts, nothing sent. */
   onSaveDraft: () => void;
 }) {
   const notNow = notNowOf(card, deciding);
@@ -151,7 +151,7 @@ export function CardKeys({
     : null;
   // The word keys between the decline and the yes, in the order they stand today; with more than
   // three keys in all, they go behind More in `MOVES_FIRST`'s order until three are left (Not now,
-  // the decline and the yes never move). A chat's cards keep Grok Bot's keys as they are.
+  // the decline and the yes never move). A chat's cards keep their keys as they are.
   const extras: (MoreItem & { key: ExtraKey })[] = [
     ...(myself ? [{ key: "myself" as const, label: "Send it myself", run: onSendMyself }] : []),
     ...(card.kind === "email.send"
@@ -270,7 +270,7 @@ function useSendsMyself(card: ApprovalCard): boolean {
   return card.kind === "browser.send" && !!screen && pane === card.session_id;
 }
 
-/** Always allow, naming who on a text ("Always allow Sam Ortiz", Grok Bot's). */
+/** Always allow, naming who on a text ("Always allow Sam Ortiz"). */
 const alwaysAllowWords = (card: ApprovalCard): string =>
   card.text_message ? `Always allow ${card.text_message.to}` : "Always allow";
 
@@ -387,7 +387,7 @@ export function FailedKeys({
   const arrived = useStore($arrived) === card.id;
   const tryAgain = { disabled: deciding || !!card.review_problem, onClick: onTryAgain };
   // Off a chat, a lost app's fix is the main key and Try again waits behind More (three keys); a
-  // chat's cards keep Grok Bot's keys as they are.
+  // chat's cards keep their keys as they are.
   const folds = !!lost && card.place !== "chat";
   const arrivedSay: Sayable[] = [
     ...(lost

@@ -1,5 +1,4 @@
-"""One Connect card per connector while it waits, as Grok Bot's reconnect guard keeps it
-(`grok-bot-harness/src/mcp/reconnect-prompt-guard.ts`): asking again in the same chat for a
+"""One Connect card per connector while it waits: asking again in the same chat for a
 connector, with the same account and workspace, whose card went up in the last half hour raises no
 new card, unless the user's own words since then asked to reconnect."""
 
@@ -9,12 +8,12 @@ import sqlite3
 from atlas.store import connect_cards
 from atlas.store.connect_cards import ConnectCard
 
-# How long a waiting card holds a second one back (Grok Bot's RECONNECT_CARD_REPEAT_MS).
+# How long a waiting card holds a second one back.
 REPEAT_SECONDS = 30 * 60
 
 _SOME_WORDS = r"(?:[\w']+\s+){0,4}"
-# The user asking for a fresh sign-in in their own words (Grok Bot's RECONNECT_REQUEST, its
-# English and commonest other forms).
+# The user asking for a fresh sign-in in their own words (English and the
+# commonest other forms).
 _RECONNECT = re.compile(
     r"(?<![\w'’])(?:"
     + "|".join(

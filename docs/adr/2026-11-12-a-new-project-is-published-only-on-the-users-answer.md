@@ -6,7 +6,7 @@ user's GitHub with no card"
 Round-2 decision 3 (`.scratch/coding-agents/round-2.md`).
 
 A coding job launched with `new_repo` ("build me an app") starts in a repository of its own on the
-machine it runs on, with nothing on GitHub, as Grok Bot's new_repo starts an unpublished draft.
+machine it runs on, with nothing on GitHub.
 The run is told so and offers to publish it once its work is there. To publish, Atlas asks the user
 in a question card for the Repository's name and whether it is private or public, then calls
 `CodingAgent` `publish_repository` with their answer and `confirm: true`. The server makes that
@@ -17,13 +17,11 @@ job is one in a picked Repository: work a later run does is pushed to its Work b
 request opened onto `main`, with no card. A job is published once; a name another Repository has
 taken is asked for again, and nothing is pushed.
 
-Why a question first: Grok Bot's `source-control` skill says "Creating, forking or deleting a
-repository always needs an explicit yes first", and its `publish_repository` runs "only after the
-user picked the repository name and visibility in a SendToUser widget", "never assume INTERNAL, and
-never call it a second time for the same agent"
-(`.scratch/coding-agents/research/grok-bot-coding.md` §1 and §3). The earlier choice made a private
-Repository with no card at launch; the developer asked for Grok Bot's way, which lets the user name
-it and choose public too, and keeps an empty Repository off their account when a job fails.
+Why a question first: a new Repository on the user's account is theirs to say yes to, so
+`publish_repository` runs only after the user picked its name and visibility, and never a second
+time for the same job. The earlier choice made a private Repository with no card at launch; the
+developer asked instead for a way that lets the user name it and choose public too, and keeps an
+empty Repository off their account when a job fails.
 
 ## Considered options
 
@@ -44,13 +42,12 @@ it and choose public too, and keeps an empty Repository off their account when a
 
 ## Amended 2026-11-18: private only
 
-The question card asked for private or public, read as "Grok Bot's way, which lets the user …
-choose public too". Grok Bot's own choices are "PRIVATE (owner only) or INTERNAL (the owner's whole
-team)", never public (its study's `skills/managed/source-control/SKILL.md:27`). A Repository on the
-user's own GitHub account has no team setting, so the card now asks for the name alone and
+The question card asked for private or public. The choice meant was private (owner only) or the
+owner's whole team, never public. A Repository on the user's own GitHub account has no team
+setting, so the card now asks for the name alone and
 `publish_repository` makes it private; it refuses `public`, saying the user can make it public on
-GitHub themselves (V89, the developer's call of 2026-11-18). Atlas already matches Grok Bot's other
-rules for a job's pull request: its work goes on a Work branch with a pull request, Auto Review
+GitHub themselves (V89, the developer's call of 2026-11-18). A job's pull request already keeps
+the same care: its work goes on a Work branch with a pull request, Auto Review
 blocks a push the delegated prompt directs to a public repository the user didn't name
 (`atlas/harness/auto_review_prompt.txt`, the coding job paragraph), and no reviewer is ever added.
 

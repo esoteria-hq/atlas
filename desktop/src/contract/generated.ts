@@ -1546,6 +1546,17 @@ export interface BringingUndoParams {
   change_id: string;
 }
 
+// atlas.api.contracts.browser_health: browser.health: why Atlas can't browse on this computer, for the health line: a Self-hosted
+
+export type BrowserHealthParams = Record<string, never>;
+
+/** `why` Atlas's Chrome can't start and `fix`, what the user does about it, in their words, */
+export interface BrowserHealthResult {
+  why: string | null;
+  fix: string | null;
+  command: string | null;
+}
+
 // atlas.api.contracts.calendar_offers: Find a time's "Offer these times" and a meeting's "Send the link": each drafts its email as a
 
 export interface OfferedTime {
@@ -1802,6 +1813,7 @@ export type CardOutcomeState =
   | "waiting"
   | "working"
   | "went"
+  | "handed_back"
   | "saved"
   | "expired"
   | "cancelled"
@@ -1939,7 +1951,7 @@ export interface SecretRequestResult {
   request: SecretRequest;
 }
 
-// atlas.api.contracts.coding_jobs: The coding job card on the wire (GLOSSARY: Coding job), Grok Bot's `cursor-agent` card (0.79.3's
+// atlas.api.contracts.coding_jobs: The coding job card on the wire (GLOSSARY: Coding job): under any message of
 
 export type CodingJobState =
   "waiting" | "starting" | "working" | "done" | "failed" | "stopped" | "unknown";
@@ -4438,7 +4450,7 @@ export interface CodingRelay {
   token: string;
 }
 
-/** A file handed to the job with a launch or follow-up (Grok Bot's CloudAgent `images` and */
+/** A file handed to the job with a launch or follow-up: put in its repository's `uploads/`, */
 export interface CodingAttachment {
   name: string;
   data: string;
@@ -5744,6 +5756,7 @@ export type ChangedPage =
   | "money"
   | "rolodex"
   | "model"
+  | "browser"
   | "calendar"
   | "trail"
   | "approvals"
@@ -5874,6 +5887,7 @@ export interface ConnectorActionView {
   enabled: boolean;
   level: PermissionLevelChoice;
   leveled: boolean;
+  always_asks: boolean;
   makes_drafts: boolean;
   drafts_off: boolean;
 }
@@ -6329,11 +6343,20 @@ export interface RolodexPageEntry {
   shown_on: ListTab[];
 }
 
+/** A source whose lost sign-in stopped the first fill partway: its connection, which Reconnect */
+export interface RolodexFillStopped {
+  connection_id: string;
+  app: string;
+  account: string | null;
+}
+
 export interface RolodexFirstFill {
   begun: boolean;
   done: boolean;
+  going_on: boolean;
   reached_back_to: string | null;
   people_left: number | null;
+  stopped_by: RolodexFillStopped | null;
 }
 
 /** Which rows to answer: the person pages `named` guests are, else the pages holding `words`, */
@@ -6611,7 +6634,7 @@ export type GitHubEvent =
   | "ci-passed"
   | "ci-failed";
 
-/** Runs on GitHub's events in one Repository the user picked, as Grok Bot's github trigger. */
+/** Runs on GitHub's events in one Repository the user picked. */
 export interface GitHubTrigger {
   kind: "github";
   repo: string;
@@ -7163,9 +7186,10 @@ export interface ShareCreateResult {
   share: ShareView;
 }
 
-/** The shares open now, the newest first. */
+/** The shares open now, the newest first, and whether anyone but the user can reach this Atlas. */
 export interface ShareListResult {
   shares: ShareView[];
+  reachable: boolean;
 }
 
 export interface ShareRevokeParams {
@@ -7703,7 +7727,7 @@ export interface TaskAnsweredResult {
   answered: ChatQuestionAnswer[];
 }
 
-/** The user dismissed the question a chat's task waits on (Grok Bot's Dismiss): Atlas carries */
+/** The user dismissed the question a chat's task waits on: Atlas carries */
 export interface TaskDismissQuestionParams {
   request_key?: string | null;
   task_id: string;
@@ -7900,12 +7924,19 @@ export interface TrailToday {
   made: number;
 }
 
+/** How many of this month's records that went `out` went on one say-so (`by`, null for */
+export interface TrailMonthBy {
+  by: TrailBy | null;
+  count: number;
+}
+
 /** `records`: what is being written first, then newest first. `next`: where the next page */
 export interface TrailListResult {
   records: TrailRecord[];
   next: string | null;
   counts: TrailCounts;
   today: TrailToday;
+  month: TrailMonthBy[];
   unreadable: TrailStore[];
 }
 
@@ -8547,6 +8578,8 @@ export interface RpcMethods {
   "bringing.set_writing_first": { params: BringingSetWritingFirstParams; result: BringingPage };
   /** Undo one of this week's changes to what Atlas noticed: a line put back where it stood, an update's earlier words, an add taken out. */
   "bringing.undo": { params: BringingUndoParams; result: BringingPage };
+  /** Why a Self-hosted Atlas can't browse on this computer: its own Chrome couldn't start at install, or refused a page because Chrome couldn't start, with what fixes it; null while nothing says so, once it opens a page again or its install sets it up again, and wherever a cloud computer browses. */
+  "browser.health": { params: BrowserHealthParams; result: BrowserHealthResult };
   /** Create the invite on the connected primary calendar; submitting authorizes invitations. Who decided it is `by`, pressed (the default) or spoken; a spoken invite the floor holds (more than ten guests) creates nothing and returns its pending `card` instead. */
   "calendar.create": { params: CalendarCreateParams; result: CalendarCreateResult };
   /** The user's and each guest's busy times on the chosen calendar account, for Find a time. */
@@ -9386,6 +9419,7 @@ export const WAIT_MEANINGS: Readonly<Record<string, WaitMeaning>> = {
   "routine-pause": "held",
   "lost-access": "held",
   model: "held",
+  "plan-limit": "held",
   approval: "approval",
   answer: "question",
   reconciliation: "question",
@@ -9404,7 +9438,7 @@ export const WAIT_MEANINGS: Readonly<Record<string, WaitMeaning>> = {
   "login-card": "stuck",
 };
 
-/** The approval cards holding one action Atlas wants to take (atlas.card_kinds), read as Grok Bot's approval card. */
+/** The approval cards holding one action Atlas wants to take (atlas.card_kinds). */
 export const HELD_ACTIONS: readonly ApprovalKind[] = [
   "app.launch",
   "auto_review.action",

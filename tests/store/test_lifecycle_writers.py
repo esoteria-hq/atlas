@@ -265,8 +265,8 @@ class TaskWriters(Writers):
         account = connections.save_connection(
             self.database,
             provider="google",
-            address="vivek@example.com",
-            name="Vivek",
+            address="rowan@example.com",
+            name="Rowan",
             scopes=(),
             now=1,
         )
@@ -504,7 +504,7 @@ class CardWriters(Writers):
             session_id=self.session,
             tool_call_id=f"call-{len(self.ids)}",
             connection_id=None,
-            account="vivek@example.com",
+            account="rowan@example.com",
             kind="email.send",
             payload=EMAIL,
             summary="Email to priya@acme.com",

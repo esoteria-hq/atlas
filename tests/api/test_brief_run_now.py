@@ -138,7 +138,7 @@ def test_a_colleague_by_their_page_is_no_outside_guest(
         [
             Change(
                 "people/sam-lee.md",
-                "---\nkind: person\nname: Sam Lee\nhandles: [sam.lee@gmail.com]\n"
+                "---\nkind: person\nname: Sam Lee\nhandles: [sam.lee.example@gmail.com]\n"
                 "colleague: true\nupdated: 2026-10-08\n---\n\nUncertainties: none.\n",
             )
         ],
@@ -149,7 +149,7 @@ def test_a_colleague_by_their_page_is_no_outside_guest(
     connect_google(rpc, browser, fake_google, "rep@example.com")
     soon = clock.now + timedelta(days=2)
     fake_google.calendar("rep@example.com").add(
-        meeting("Pipeline review", soon, "sam.lee@gmail.com"),
+        meeting("Pipeline review", soon, "sam.lee.example@gmail.com"),
         meeting("Acme renewal", soon + timedelta(days=1), "priya@acme.com"),
     )
     fake_openai.reply("Preparation for the Acme renewal.")

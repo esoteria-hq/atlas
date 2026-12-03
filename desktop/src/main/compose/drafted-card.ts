@@ -1,7 +1,7 @@
 // The card a Compose press drafted (or "what needs me?" brought up, which the press didn't draft:
 // `asked` false), as the capsule's answer offers it: the user's click, or their
 // word said with the Compose key held while it shows, decides it at once through main's own
-// connection (`by` pressed or spoken), with no Undo, as Grok's decisions go
+// connection (`by` pressed or spoken), with no Undo
 // (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md); once it goes the card
 // leaves, and the capsule with it, saying nothing of how it went (.scratch/card-system/spec.md
 // decision 5). A change said to it rewrites it at once, and a figure said sets its worth at once,

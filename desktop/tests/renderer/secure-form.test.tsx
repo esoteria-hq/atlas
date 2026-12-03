@@ -1,9 +1,10 @@
 // The Secure Form in a chat (GLOSSARY: Secure Form): a form with a secret field is a row under
 // Atlas's reply ("Opens a secure form", Open), and Open shows its fields in a panel (a password as
 // a hidden input) with Cancel and Submit; a form with no secret field shows its fields and Submit
-// inline. Neither offers Dismiss or Do it on the screen. What the user types goes only on
-// `secure_form.submit`, never into the chat, and the inputs are emptied once it is sent or the
-// panel is cancelled. A form that ended shrinks to its settled line.
+// inline. Neither offers Do it on the screen; the panel's Cancel declines the form, and Escape only
+// closes it. What the user types goes only on `secure_form.submit`, never into the chat, and the
+// inputs are emptied once it is sent or the panel closes. A form that ended shrinks to its settled
+// line.
 import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { expect, it } from "vitest";
@@ -137,7 +138,7 @@ it("sends what the user typed on its own request only, empties the form and clos
   expect(JSON.stringify({ ...sessionStorage })).not.toContain(PASSWORD);
 });
 
-it("Cancel closes the panel and drops what was typed; nothing is sent and the row stays", async () => {
+it("Cancel ends the form: it reads Cancelled, nothing typed is sent, and Atlas carries on", async () => {
   const engine = new FakeEngine();
   const { user, card } = await asked(engine);
 
@@ -146,12 +147,47 @@ it("Cancel closes the panel and drops what was typed; nothing is sent and the ro
   await user.click(panel.getByRole("button", { name: "Cancel" }));
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await settledAs("Cancelled");
+  const settled = within(screen.getByRole("region", { name: "Sign in to Acme" }));
+  expect(settled.queryByRole("button", { name: "Open" })).toBeNull();
+  expect(engine.requests.filter((request) => request.method === "secure_form.dismiss")).toEqual([
+    expect.objectContaining({ params: { form_id: "form-1" } }),
+  ]);
+  expect((await engine.nextRun()).prompt).toBe("Not now.");
+  expect(document.body.innerHTML).not.toContain(PASSWORD);
+  expect(engine.secureForms.received).toEqual([]);
+  expect(JSON.stringify(engine.requests)).not.toContain(PASSWORD);
+});
+
+it("Escape closes the panel and drops what was typed; the form still waits", async () => {
+  const engine = new FakeEngine();
+  const { user, card } = await asked(engine);
+
+  const panel = await panelOf(user, card);
+  await user.type(panel.getByLabelText("Password"), PASSWORD);
+  await user.keyboard("{Escape}");
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(document.body.innerHTML).not.toContain(PASSWORD);
   expect(card.getByText("Opens a secure form")).toBeVisible();
   const again = await panelOf(user, card);
   expect(again.getByLabelText("Password")).toHaveValue("");
-  expect(engine.secureForms.received).toEqual([]);
+  expect(engine.requests.map((request) => request.method)).not.toContain("secure_form.dismiss");
   expect(JSON.stringify(engine.requests)).not.toContain(PASSWORD);
+});
+
+it("while a Submit is on its way, Cancel can't be pressed", async () => {
+  const engine = new FakeEngine();
+  const { user, card } = await asked(engine);
+
+  const panel = await panelOf(user, card);
+  await user.type(panel.getByLabelText("Email"), EMAIL);
+  await user.type(panel.getByLabelText("Password"), PASSWORD);
+  engine.answering = false;
+  await user.click(panel.getByRole("button", { name: "Submit" }));
+
+  await waitFor(() => expect(panel.getByRole("button", { name: "Cancel" })).toBeDisabled());
+  expect(engine.requests.map((request) => request.method)).not.toContain("secure_form.dismiss");
 });
 
 it("a code alone opens in a panel that says it submits once filled", async () => {
@@ -263,7 +299,7 @@ it("a form the Vault can't keep offers no choice and sends none", async () => {
   );
 });
 
-it("an unanswered code fill says so in its panel and row, with Cancel only", async () => {
+it("an unanswered code fill says so in its panel, and its Cancel ends the form", async () => {
   const engine = new FakeEngine();
   engine.secureForms.uncertainSubmission = true;
   const { user, card } = await asked(engine, CODE);
@@ -278,7 +314,12 @@ it("an unanswered code fill says so in its panel and row, with Cancel only", asy
   expect(panel.getAllByRole("button").map((key) => key.textContent)).toEqual(["Cancel"]);
   await user.click(panel.getByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(card.getByText(unknown)).toBeVisible();
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole("region", { name: "Enter your Acme code" })).getByRole("status"),
+    ).toHaveTextContent("Cancelled"),
+  );
+  expect(engine.requests.map((request) => request.method)).toContain("secure_form.dismiss");
   expect(engine.secureForms.received).toHaveLength(1);
 });
 
@@ -348,6 +389,24 @@ it("a background form's work offers Stop beside Not now, and Stop stops the form
   );
   expect(engine.calls).not.toContain("execution.attention");
   expect(engine.tasks.get("invoices")?.status).toBe("stopped");
+});
+
+it("Cancel on Needs you ends the form, and its row leaves as its work carries on", async () => {
+  const engine = new FakeEngine();
+  const { user, card } = await signInWaits(engine, "waiting");
+
+  const panel = await panelOf(user, card);
+  await user.type(panel.getByLabelText("Password"), PASSWORD);
+  await user.click(panel.getByRole("button", { name: "Cancel" }));
+
+  await waitFor(() =>
+    expect(engine.requests.find((r) => r.method === "secure_form.dismiss")?.params).toEqual({
+      form_id: "form-1",
+    }),
+  );
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Sign in to Acme" })).toBeNull());
+  expect(engine.secureForms.received).toEqual([]);
+  expect(JSON.stringify(engine.requests)).not.toContain(PASSWORD);
 });
 
 it("while its fill runs, the form's work can still be stopped", async () => {

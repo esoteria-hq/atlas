@@ -345,7 +345,7 @@ async def resolve(connection: TaskConnection, params: TaskResolveParams) -> Task
         for result in action_reviews.outcomes(connection.database, params.task_id):
             if card := find_card(connection.database, str(result["id"])):
                 connection.accounts.desk.published(card)
-        # In a chat, the answer reaches Atlas as the user's message, Grok Bot's way.
+        # In a chat, the answer reaches Atlas as the user's message.
         chat_wakes.after_did_it_go(
             connection.agent,
             connection.database,
@@ -401,8 +401,8 @@ async def dismiss_question(
     connection: TaskConnection, params: TaskDismissQuestionParams
 ) -> TaskContinueResult:
     """The user's Dismiss on the question a chat's task waits on: the task ends, and a note after
-    the conversation tells Atlas once, from its next turn, to carry on without an answer (Grok
-    Bot's dismissed widget). Nothing wakes it."""
+    the conversation tells Atlas once, from its next turn, to carry on without an answer.
+    Nothing wakes it."""
     database = connection.database
     task = tasks.find(database, params.task_id)
     if task is None or task.trigger != "chat":

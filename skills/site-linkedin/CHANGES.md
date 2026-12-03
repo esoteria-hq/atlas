@@ -23,7 +23,7 @@ Nothing was added.
 - "- In the browser Atlas waits 8–20 s between LinkedIn actions and opens at most 80 LinkedIn pages a day, and only a chat may browse LinkedIn: in a routine the terminal endpoint is the only path, so report the block instead of falling through." — Atlas paces LinkedIn in the browser and keeps routines off it (cloud_computer/cloud_computer/linkedin.py).
 ## Browser steps go to a computerUse Subagent
 
-- Since 1 Nov Atlas's main agent never clicks, types or scrolls in the browser: it sends every browser step to a computerUse Subagent with Task and puts a site guide's snippet in its prompt (atlas/harness/delegating_prompt.py, the Screen rule; .scratch/grokbot-subagents/spec.md). So Grok's dispatch wording (the computerUse subagent, the Task text, the parent, MessageSubagent, StopSubagent, Task with resume, and the subagent not reading skills) is true of Atlas and copied as captured, and so is its 19 Nov ground-rules sentence ("the agent that sent you handles those with the user"). The renames that made that wording "your own browser tools", "this job" or "you", and the deletions of its subagent lines, are gone. The added line "In a snippet, "report" means the facts you keep for your reply. …" went with them: a snippet's report goes back to the agent that sent the subagent, as Grok's text says. Grok's "shell" stays too: Atlas's command tool is Shell.
+- Since 1 Nov Atlas's main agent never clicks, types or scrolls in the browser: it sends every browser step to a computerUse Subagent with Task and puts a site guide's snippet in its prompt (atlas/harness/delegating_prompt.py, the Screen rule; docs/specs/2026-11-01-subagents.md). So Grok's dispatch wording (the computerUse subagent, the Task text, the parent, MessageSubagent, StopSubagent, Task with resume, and the subagent not reading skills) is true of Atlas and copied as captured, and so is its 19 Nov ground-rules sentence ("the agent that sent you handles those with the user"). The renames that made that wording "your own browser tools", "this job" or "you", and the deletions of its subagent lines, are gone. The added line "In a snippet, "report" means the facts you keep for your reply. …" went with them: a snippet's report goes back to the agent that sent the subagent, as Grok's text says. Grok's "shell" stays too: Atlas's command tool is Shell.
 
 ## Page scripts shipped
 
@@ -31,7 +31,7 @@ Nothing was added.
 
 ## The Vault shipped
 
-- When this guide was first imported, Atlas had no Vault or Secure Form, so an added line sent every secret to Take over: "Today that means Take over (RequestTakeOver, purpose sign-in or verification); never type a password, code or card number." The Vault, the Secure Form and password managers have shipped (.scratch/cloud-computer-grok/issues/15-turn-on-imported-sign-in-skills.md), so that line is gone and a secret comes through the `sign-in` skill's order.
+- When this guide was first imported, Atlas had no Vault or Secure Form, so an added line sent every secret to Take over: "Today that means Take over (RequestTakeOver, purpose sign-in or verification); never type a password, code or card number." The Vault, the Secure Form and password managers have shipped (docs/specs/2026-10-29-sign-in-skills.md), so that line is gone and a secret comes through the `sign-in` skill's order.
 
 ## Tool names in v2
 

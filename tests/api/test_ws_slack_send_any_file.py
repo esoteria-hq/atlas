@@ -32,7 +32,7 @@ from tests.fakes.slack_uploads import Completion
 
 type Json = dict[str, Any]
 
-REP = "vivek@esoteria.ai"
+REP = "rowan@example.com"  # allow-word: rep
 PRICES = b"Plan,Price\nTeam,4200\nEnterprise,42000\n"
 CHART = b"\x89PNG\r\n\x1a\n the pipeline by stage"
 DECK = b"%PDF-1.4 the Acme proposal"

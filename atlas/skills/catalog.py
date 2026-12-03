@@ -507,7 +507,7 @@ def cached_roots() -> list[tuple[str, Path]]:
 
 
 def metadata(skills: list[Skill]) -> str:
-    """Every usable skill's entry with its whole description, as Grok Bot lists them; the
+    """Every usable skill's entry with its whole description; the
     prompt's list (`instruction_parts.skill_list`) shortens only what its budget can't fit."""
     return json.dumps(
         [

@@ -85,7 +85,7 @@ describe("which pages Atlas opens in the rep's browser", () => {
     "https://marketplace.stripe.com/oauth/v2/authorize?client_id=ca_x&state=y",
     "https://appcenter.intuit.com/connect/oauth2?client_id=x&state=y",
     "https://login.xero.com/identity/connect/authorize?client_id=x&state=y",
-    "https://login.link.com/auth?key=pk_live_x&client_id=x&state=y",
+    "https://login.link.com/auth?key=pk_test_fake&client_id=x&state=y",
     "https://hunter.io/oauth/authorize?client_id=x&state=y&resource=https%3A%2F%2Fmcp.hunter.io",
     "https://app.attio.com/oidc/authorize?client_id=x&scope=mcp%20offline_access%20openid",
     "https://app.close.com/oauth2/authorize/?client_id=x&scope=mcp.write_destructive",

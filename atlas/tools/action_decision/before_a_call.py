@@ -6,8 +6,9 @@ left to its Open item's check. Its rules, in the order they apply:
 1. financial research's fence, and the engine's read evidence for its scope check;
 2. the campaign boundary (`campaign_boundary.refusal`), a write-up that may not change the CRM
    (`write_up_crm.refusal`), any call naming a path in a coding job's folder
-   (`coding_job_folders`), and a call reaching the user's money apps in the hourly Round's work
-   (`unasked_money.refusal`);
+   (`coding_job_folders`), a call reaching the user's money apps in the hourly Round's work
+   (`unasked_money.refusal`), and a share of a file where no gateway serves the profile, so its
+   link would open for nobody else (`file_shares.refusal`);
 3. the user's permission level (`levels`, `permission_gate.apply_level`): Off refuses, and the
    call is bound to the account it was found in; then a call the user denied on its Auto Review
    card this turn (`auto_review_gate.denied`) and the pending-approval lock (`locked`);
@@ -28,6 +29,7 @@ from atlas.tools import (
     auto_review_gate,
     campaign_boundary,
     coding_job_folders,
+    file_shares,
     mac_app_permission,
     research_authority,
     tool_effects,
@@ -58,6 +60,8 @@ async def decide_call(name: str, parsed: JsonObject, context: ToolContext) -> Ca
     if reason := coding_job_folders.refusal(name, parsed, context.offered):
         return Refused.because(reason)
     if reason := unasked_money.refusal(name, parsed, context):
+        return Refused.because(reason)
+    if reason := file_shares.refusal(name):
         return Refused.because(reason)
     permitted = await _permitted(name, parsed, context)
     if isinstance(permitted, str):

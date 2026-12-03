@@ -57,8 +57,12 @@ tile on the Research shelf, [Connectors](./connectors.md) `connectors-mac-route`
   Needs you, with `Not now`). One with a secret field is a row, `Opens a secure form` with `Open`,
   whose `Open` shows the form in a panel with `Cancel` and `Submit`, and for a login the Vault can
   keep the checkbox `Save to the Vault`, ticked; one with no secret field shows its fields and
-  `Submit` in place. No `Dismiss` or Screen key: the user declines by saying so in the chat (from
-  source, not driven since). Logins the Vault holds are managed in Settings › Vault
+  `Submit` in place. No Screen key. The panel's `Cancel` declines: in a chat the settled line's
+  pill reads `Cancelled`, the chat shows the answer `Not now.` and Atlas carries on (`fixture_vault.py`'s
+  `FORM`: `see "I didn't sign in to Acme widgets"`); on Needs you the row goes and its work carries
+  on; `secure_forms` holds the form `declined`. Escape only closes the panel and the form still
+  waits. Driven 2026-12-01, run `2026-12-01-00-39-26-35` (scripted, both places); before, run
+  `2026-12-01-00-38-18-35` on main, where Cancel left the row `Open` and the form `waiting`. Logins the Vault holds are managed in Settings › Vault
   ([Settings](./settings.md) `settings-vault`).
 - A routine stuck on a sign-in offers `Take over` on its own Routines card, which opens
   `complementary "Screen"` reading `The cloud computer`; each Hand back tries the routine again. A routine's, Atlas's own or an
@@ -157,7 +161,7 @@ Preconditions:
   reply (the learned steps, the inputs, a dry run offered); `~/teach-sessions/` is empty again
   once it is done. `Discard recording` instead deletes the recording with no chat message, and
   the user keeps control: `Hand back` and `You're in control. Atlas waits until you hand back.`
-  stay until they press Hand back, as after Grok Bot's Discard. Driven on the scripted fixture
+  stay until they press Hand back, as after Discard. Driven on the scripted fixture
   2026-11-18, run `2026-11-18-14-36-23-18` (New chat, `Open example.com and tell me its heading`,
   then `Teach a task` and `Discard recording` in the Screen; `screen.endings` `held_by` stays
   `user`, `teaching.list` reads `cancelled`, `session.history` gains no message).
@@ -368,8 +372,8 @@ computer). The user's answer carries the work on only while the work still waits
 
 - In a chat: `New chat`, `Message Atlas` `Sign in to Acme widgets so I can read my statements`,
   `Send`, `wait button Open`. `fixture hold-private-fill`, then `Open` (`--in "region:Sign in to
-  Acme widgets"`), fill `Email` and `Password`, `Submit` (the fields go disabled: the fill is
-  held), `Cancel`. Write `Use my work login instead` and `Send`: `see "with your work login"`, a
+  Acme widgets"`), fill `Email` and `Password`, `Submit` (the fields and `Cancel` go disabled: the
+  fill is held), `press Escape`. Write `Use my work login instead` and `Send`: `see "with your work login"`, a
   second form. `fixture release-private-fill`. Expect the first form `Filled` and the second still
   `Open`; open it, fill and `Submit`: `see "Signed in with what you typed in “Sign in to Acme
   widgets with your work login”."`, and `rpc secure_form.list` has both `filled`. Before the fix
@@ -380,7 +384,7 @@ computer). The user's answer carries the work on only while the work still waits
   statements` (any schedule) and `rpc routine.run` it; Needs you › `Continue` on `Sign in to
   app.acme-widgets.example for Download the Acme widgets statements` leaves the row `Sign in to
   Acme widgets for the statements` with `Not now`, `Stop` and `Open`. `fixture hold-private-fill`,
-  `Open`, fill, `Submit`, `Cancel`: the row reads `The fill outcome is unknown. The page may already
+  `Open`, fill, `Submit`, `press Escape`: the row reads `The fill outcome is unknown. The page may already
   hold what you typed.` and keeps `Not now`, `Stop` and `Open` (the form reads `uncertain` while its
   fill is held). Press `Stop` (`--exact --in "region:Sign in to Acme widgets for the statements"`):
   the row goes and Needs you reads `Nothing is stopping Atlas.`; then `fixture

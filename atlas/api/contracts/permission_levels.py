@@ -1,7 +1,7 @@
 """A connector page's actions and their permission levels: each connected account's actions
 (permission_levels.read), each with its toggle, its level and, on an action that makes drafts,
 Drafts off, changed one at a time by the user's own request (permission_levels.set), which
-answers the account's actions as the engine now keeps them; and Grok's Send without a draft from
+answers the account's actions as the engine now keeps them; and Send without a draft from
 now on on an email or Slack draft card (approval.drafts_off), which turns Drafts off for the
 account's sends the card is one of; and the rule beside it on that card's menu
 (approval.save_send_rule), which saves an Allow automatically rule for exactly the card's
@@ -32,9 +32,11 @@ class ConnectorActionView(BaseModel):
     effect: ActionEffect
     enabled: bool
     level: PermissionLevelChoice
-    # False for an action that only reads or keeps a private draft: it never waits for review, so
-    # it has only its toggle.
+    # False for an action that only reads or keeps a private draft, which never waits for review,
+    # and for one that always asks: either has only its toggle.
     leveled: bool
+    # Every call brings the user a card whatever the level (a purchase, a change in a money app).
+    always_asks: bool
     # Gmail's and Outlook's Send email, Slack's Send messages: the row offers Drafts off.
     makes_drafts: bool
     drafts_off: bool

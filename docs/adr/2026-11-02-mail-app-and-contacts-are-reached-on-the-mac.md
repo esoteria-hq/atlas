@@ -2,8 +2,7 @@
 
 Atlas reached email only through Gmail and Outlook, and contacts only through Google and Microsoft,
 so a user whose mail lives in iCloud, an IMAP host or a company's own Exchange, set up in Mail.app,
-had no email in Atlas, and texts showed numbers, never names. Grok Bot reads both on the Mac. Now
-Atlas has two more Mac-only connectors, switched on by the user like Notes and iMessage:
+had no email in Atlas, and texts showed numbers, never names. Now Atlas has two more Mac-only connectors, switched on by the user like Notes and iMessage:
 
 - **Mail** (`apple_mail`): fixed JXA scripts in Mail.app (`desktop/src/main/apple-mail/`), the
   user's words only as arguments, as Notes is reached: accounts, search (subject or sender, the
@@ -18,7 +17,7 @@ connector on, never in the middle of a task.
 
 ## Considered options
 
-- **A separate helper app holding the permissions, as Grok Bot ships:** a second signed app to
+- **A separate helper app holding the permissions:** a second signed app to
   build, notarize and keep running, for no permission Atlas.app can't hold itself.
 - **Mail's Envelope Index database and `.emlx` files:** faster, but its folder and schema change
   between macOS releases, and it needs Full Disk Access for reading mail.

@@ -338,6 +338,29 @@ describe("Routines", () => {
     expect(routines.readings).toEqual([MEETING_PREP]);
   });
 
+  it("a template Atlas suggests says what Atlas saw, and the rest keep their own words", async () => {
+    const replies: RoutineSuggestion = {
+      id: "replies-i-owe",
+      name: "Replies I owe",
+      what: "lists who is waiting on your reply and what you promised, with a draft for each",
+      cadence: "every weekday at 8 am",
+      evidence: "Dana Whitfield and Omar Reyes are waiting on your reply.",
+      subjects: [{ name: "Dana Whitfield", page: "people/dana-whitfield.md" }],
+      figure: { book: "grow", amount_cents: 4_800_000, currency: "USD" },
+    };
+    const { user } = await openRoutines(new FakeRoutines([MARKET, ...BUILT_INS], [replies]));
+    await user.click(sayRoutine());
+    const sheet = await screen.findByRole("dialog", { name: "New routine" });
+    await user.click(within(sheet).getByRole("tab", { name: "Templates" }));
+    const list = within(sheet).getByRole("list", { name: "Templates" });
+    const owed = within(list).getByRole("button", { name: /^Replies I owe/ });
+    expect(owed).toHaveTextContent("Dana Whitfield and Omar Reyes are waiting on your reply.");
+    expect(owed).not.toHaveTextContent("Weekdays at 5 pm");
+    expect(within(list).getByRole("button", { name: /^Meeting prep/ })).toHaveTextContent(
+      "Weekdays at 8 am, a brief on each meeting with people outside your company: who they are, where things stand, what to ask.",
+    );
+  });
+
   it("each ⋯ runs it now, edits it, or deletes it after asking, with Undo", async () => {
     const routines = new FakeRoutines([MARKET, COLD, ...BUILT_INS]);
     const { user } = await openRoutines(routines);
@@ -562,7 +585,7 @@ describe("Routines", () => {
   });
 
   it("“Add it” said to an open suggestion adds it on the card, never in a new chat", async () => {
-    // Akash's profile, 2026-11-17 10:03 EST: "Add it" said to the lit "Deals gone cold" read as
+    // A live profile, 2026-11-17 10:03 EST: "Add it" said to the lit "Deals gone cold" read as
     // nothing (the card had no yes word) and went into a new chat, which wrote its own routine.
     const engine = new FakeEngine();
     const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE]);

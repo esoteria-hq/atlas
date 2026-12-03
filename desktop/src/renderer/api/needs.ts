@@ -1,4 +1,4 @@
-// Needs you (Akash 2026-10-17, ESO-101, decision D1): one list of everything that needs the user,
+// Needs you (ESO-101, decision D1): one list of everything that needs the user,
 // wherever it was asked, read by the Needs you page, Home, the rail's count and ⌘K so they always
 // say the same thing. Each item is one of three kinds, said from the user's side:
 // - yes: an exact action is ready (an approval card waiting: Send, Book, Post, Pay);
@@ -332,8 +332,13 @@ export function useNeeds(): {
    * succeeding (R147), the earlier of the work list's last good read while its refresh fails and
    * the approval list's first failed refresh; null while both last succeeded. */
   failingSince: number | null;
+  /** Reads both again: what a failed line's Try again runs. */
+  retry: () => void;
+  /** A read is in flight: a failed line's Try again greys while it runs. */
+  busy: boolean;
 } {
-  const state = useStore(useApprovals().$approvals);
+  const approvals = useApprovals();
+  const state = useStore(approvals.$approvals);
   const read = useExecutionCards();
   const connectorsRead = useConnectors();
   const connectors = connectorsRead.data?.connectors;
@@ -376,6 +381,11 @@ export function useNeeds(): {
     loaded,
     failed: reached && !loaded && (read.isError || !!state.failed),
     failingSince: loaded && since.length ? Math.min(...since) : null,
+    retry: () => {
+      approvals.refresh();
+      void read.refetch();
+    },
+    busy: read.isFetching || !!state.reading,
   };
 }
 

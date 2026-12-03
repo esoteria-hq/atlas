@@ -1,9 +1,9 @@
-"""`CodingAgent`'s reads that ask nothing of a job where it runs, Grok Bot's CloudAgent's read-only
+"""`CodingAgent`'s reads that ask nothing of a job where it runs, its read-only
 actions: `list` (this chat's jobs, or every job, archived ones only when asked), `find_by_pr` (the
 job whose work went to a pull request, and who started it), `models` (what a coding agent may be
 told to use, only when the user asked for a model), `repositories` (the Repositories the user
 picked, searchable), `places` (where a job can run now: the cloud computer and each of the user's
-Macs with Commands on, awake or not; Grok Bot's `workers` and `environments` as one read) and
+Macs with Commands on, awake or not) and
 `list_artifacts` (the screenshots and recordings a job saved, as last read)."""
 
 import json
@@ -26,15 +26,15 @@ from atlas.tools.connected import using
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# Grok Bot's list default and most.
+# A list's default and most.
 _LISTED = 20
 _MOST_LISTED = 100
-# Grok Bot's repositories page.
+# The repositories page's size.
 _REPOSITORIES_PAGE = 100
 
 
 def listing(args: JsonObject, context: ToolContext) -> str:
-    """Grok Bot's list: scope launched (this chat's jobs, the ones it adopted among them) or all,
+    """The list: scope launched (this chat's jobs, the ones it adopted among them) or all,
     archived ones only with include_archived, the newest `limit` first."""
     scope = text(args, "scope") or "launched"
     if scope not in ("launched", "all"):

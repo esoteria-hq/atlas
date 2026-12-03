@@ -47,12 +47,12 @@ describe("Connectors → signing in", () => {
   it("a connected tile says the products the rep allowed on that account", async () => {
     const engine = new FakeEngine();
     engine.connect("priya@acme.com", ["Gmail", "Calendar"]);
-    engine.connect("priya@gmail.com", []);
+    engine.connect("priya@example.com", []);
     await openConnectors(engine);
 
     const work = within(connected()).getByRole("article", { name: "Google, priya@acme.com" });
     expect(work.getAttribute("title")).toContain("Gmail · Calendar");
-    const own = within(connected()).getByRole("article", { name: "Google, priya@gmail.com" });
+    const own = within(connected()).getByRole("article", { name: "Google, priya@example.com" });
     expect(own.getAttribute("title")).toContain("No products allowed.");
   });
 
@@ -73,11 +73,11 @@ describe("Connectors → signing in", () => {
         "https://accounts.google.com/o/oauth2/v2/auth?state=1",
       ),
     );
-    engine.connect("priya@gmail.com");
+    engine.connect("priya@example.com");
     await comeBack();
 
-    await waitFor(() => expect(statuses()).toContain("Connected as priya@gmail.com."));
-    expect(tilesIn(connected())).toEqual(["Google, priya@acme.com", "Google, priya@gmail.com"]);
+    await waitFor(() => expect(statuses()).toContain("Connected as priya@example.com."));
+    expect(tilesIn(connected())).toEqual(["Google, priya@acme.com", "Google, priya@example.com"]);
   });
 
   it("while the rep signs in, the drawer says what Google may warn about", async () => {
@@ -170,6 +170,34 @@ describe("Connectors → signing in", () => {
     expect(
       within(drawer).getByRole("button", { name: "Connect Microsoft 365" }),
     ).toBeInTheDocument();
+  });
+
+  it("a sign-in that lands after Atlas stopped waiting turns its drawer into Manage", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openConnectors(engine);
+    await user.click(
+      await within(addMore()).findByRole("button", { name: "Connect Microsoft 365" }),
+    );
+    const drawer = screen.getByRole("dialog", { name: "Connect Microsoft 365" });
+    await user.click(within(drawer).getByRole("button", { name: "Connect Microsoft 365" }));
+    await within(drawer).findByText(/Finish signing in in your browser/);
+    engine.signInProblem = ADMIN_MUST_APPROVE;
+    await comeBack();
+    await within(drawer).findByRole("alert");
+
+    engine.signInProblem = null;
+    engine.connectMicrosoft("priya@acme.com");
+    act(() => {
+      for (const socket of engine.sockets)
+        socket.deliver({
+          jsonrpc: "2.0",
+          method: "event",
+          params: { type: "connections.changed", payload: {} },
+        });
+    });
+
+    expect(await screen.findByRole("dialog", { name: "Microsoft 365" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Connect Microsoft 365" })).toBeNull();
   });
 
   it("the last sign-in that didn't connect is said on its tile and in its drawer until the next one", async () => {

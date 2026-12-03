@@ -1,7 +1,7 @@
 """The Coordinator's prompt and its hourly round's, in v2's style
-(.scratch/atlas-harness-v2/spec.md, "The Coordinator"): each run's own opening and job, Grok Bot's
+(.scratch/atlas-harness-v2/spec.md, "The Coordinator"): each run's own opening and job, the
 safety preamble, the standing job and the work Atlas starts on its own (the v2 artifact's "Moved to
-the wake-up and round surfaces"), Muse's "you may not have the full picture", then v2's shared
+the wake-up and round surfaces"), "you may not have the full picture", then v2's shared
 sections in `chat_sections`' words where they hold for a run nobody reads. Neither run has a turn
 to give the user, only cards, so neither gets SendToUser's turn rules. What the Coordinator does is
 unchanged (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md). Each source and swap
@@ -39,7 +39,7 @@ from atlas.harness.run_surface_text import ROUND_WORK
 OPENING = "You are Atlas's Coordinator: you decide what the user's background work brings them."
 
 # What a card shows, part by part, as ShowReport words it (`tools.coordinator`, which refuses a
-# part that breaks these) and PublishResultCard drafts it; the writing rules are Grok Bot's User
+# part that breaks these) and PublishResultCard drafts it; the writing rules are the User
 # communication style lines that hold for a card (`chat_sections`).
 CARD_WORDS = (
     "## Card words\n"
@@ -216,7 +216,7 @@ ROUND_WORK_ATLAS_STARTS = (
     f"them as they are. {DISMISSED_IS_NOT_DONE}"
 )
 
-# Muse's Proactivity lines 66-67, with Muse's background systems as the run itself.
+# You may not have the full picture, said of the run itself.
 _FULL_PICTURE = (
     "## You may not have the full picture\n"
     "You are the background work that surfaces suggestions, ideas and important updates from the "

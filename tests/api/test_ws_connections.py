@@ -185,7 +185,7 @@ def test_a_link_works_once(rpc: Rpc, browser: TestClient, fake_google: FakeGoogl
 
 
 @pytest.mark.parametrize(
-    "state", ["", "v1.vivek.abc.def", "garbage", "v1.vivek." + "a" * 64 + "." + "0" * 64]
+    "state", ["", "v1.rowan.abc.def", "garbage", "v1.rowan." + "a" * 64 + "." + "0" * 64]
 )
 def test_a_return_atlas_never_started_connects_nothing(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, state: str
@@ -219,7 +219,7 @@ def test_connecting_the_same_account_again_updates_it_and_another_account_adds_o
 ) -> None:
     fake_google.accept_code("code-1", "priya@acme.com", scopes=[f"{GOOGLE}gmail.modify"])
     fake_google.accept_code("code-2", "PRIYA@acme.com")
-    fake_google.accept_code("code-3", "priya.rao@gmail.com")
+    fake_google.accept_code("code-3", "priya.rao@example.com")
     sign_in(rpc, browser, "code-1")
     [first] = rpc.call("connection.list")["connections"]
 
@@ -229,7 +229,7 @@ def test_connecting_the_same_account_again_updates_it_and_another_account_adds_o
     connections = rpc.call("connection.list")["connections"]
     assert [(c["id"] == first["id"], c["address"]) for c in connections] == [
         (True, "priya@acme.com"),
-        (False, "priya.rao@gmail.com"),
+        (False, "priya.rao@example.com"),
     ]
     assert first["products"] == ["Gmail"]
     assert connections[0]["products"] == EVERY_GOOGLE_PRODUCT
@@ -336,11 +336,11 @@ def test_the_state_names_the_profile_the_gateway_knows(fake_openai: FakeOpenAI) 
     app = create_app(
         openai=fake_openai.client(),
         providers=Providers(FakeGoogle().provider()),
-        profile="vivek",
+        profile="rowan",
     )
 
     with rep_client(app) as client, client.websocket_connect("/ws") as socket:
         state = consent_query(Rpc(socket))["state"]
 
-    assert state.startswith("v1.vivek.")
-    assert len(state) == len("v1.vivek.") + 64
+    assert state.startswith("v1.rowan.")
+    assert len(state) == len("v1.rowan.") + 64

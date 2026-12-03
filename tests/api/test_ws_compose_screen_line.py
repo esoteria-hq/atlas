@@ -1,6 +1,6 @@
 """A press over a page of an app the user connected names that connection beside the screen line,
-so the model reads the page's figures through the app's tools rather than off the picture (Grok
-Bot's rule: a connector first, the screen last). Only a working connection is named: one that
+so the model reads the page's figures through the app's tools rather than off the picture (the
+rule: a connector first, the screen last). Only a working connection is named: one that
 needs reconnecting, one switched off, or none at all adds nothing, and neither does a page that is
 no app's. An account is named by its address alone, never by free text the app gave it; and with
 HubSpot portals of its own on screen, by the one whose page it is."""

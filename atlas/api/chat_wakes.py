@@ -1,8 +1,8 @@
-"""A click on a chat card carries the chat on (Grok Bot's hidden wake): once a chat draft's send
+"""A click on a chat card carries the chat on (a hidden wake): once a chat draft's send
 has gone or failed, the user decided a chat approval card (its action's result, or their Deny),
 or pressed an "Add rule?" card (Add rule or Not now), Atlas starts a turn of its own in that
 chat, its words for the model alone, and replies
-(`docs/adr/2026-10-30-chat-cards-follow-grok-bots-card-workflow.md`). A card group's one press
+(`docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`). A card group's one press
 wakes it once, when every card the press decided has its final outcome (`group_presses`): it is
 told the last card that wakes, and hears the others as news. A card on Needs you wakes
 nothing. News for a chat turn that has ended (a coding job's end, GitHub's news of its pull request)
@@ -78,8 +78,7 @@ def wake(agent: Agent, database: sqlite3.Connection, cards: Sequence[Card], *, n
 def _wakes(card: Card) -> bool:
     """Whether `card`'s outcome wakes its chat: a draft's that went or failed, a held action's
     decided (unless its own run carries on), and every decided payment or "Add rule?" card (the
-    card is the whole ask, so Atlas said nothing of it until the user answered: Grok Bot's
-    ProposeRuleChange)."""
+    card is the whole ask, so Atlas said nothing of it until the user answered)."""
     family = facts(card.kind).family
     if family == "draft":
         return card.status in APPROVALS.group("sent_or_failed")
@@ -117,8 +116,8 @@ def after_sending_it_yourself(
     now: float,
 ) -> None:
     """The user handed the screen back, ending the hand-over for website `cards` (one chat's,
-    oldest first, from `sent_yourself`) whose pages they chose to send themselves (Grok Bot's "do
-    it on the screen"): wake Atlas in their chat once to check every page, never to send one.
+    oldest first, from `sent_yourself`) whose pages they chose to send themselves on the
+    screen: wake Atlas in their chat once to check every page, never to send one.
     Called once, for the hand-over that Hand back ended, when it carries no waiting task on
     (`screen_control.hand_back`): a run a Subagent's report woke may already have told the model
     of the choice, but not how it went."""
@@ -142,7 +141,7 @@ def _admit(
 def own_turn(
     agent: Agent, database: sqlite3.Connection, session_id: str, told: str, *, now: float
 ) -> tasks.Task:
-    """A turn of Atlas's own in the chat, `told` its words for the model alone (Grok Bot's hidden
+    """A turn of Atlas's own in the chat, `told` its words for the model alone (a hidden
     wake), ready for task pickup. In the caller's transaction."""
     task = agent.admit(session_id, told, trigger="chat", toolset="chat", hidden=True)
     tasks.requeue(database, task, now=now)
@@ -155,8 +154,8 @@ def turn_to_tell(
     agent: Agent, database: sqlite3.Connection, session_id: str, told: str, *, now: float
 ) -> tasks.Task:
     """The task that hears news meant for a chat turn that has ended: the chat's turn going on,
-    which hears it itself, else a turn of Atlas's own there (`own_turn`), as Grok Bot revives the
-    bot's one conversation with a finished cloud agent, whichever turn launched it. In the
+    which hears it itself, else a turn of Atlas's own there (`own_turn`), so a finished
+    coding job's news reaches the chat whichever turn launched it. In the
     caller's transaction."""
     going = tasks.latest_top_level(database, session_id)
     if going is not None and not tasks.terminal(going):
@@ -206,7 +205,7 @@ def after_did_it_go(
     now: float,
 ) -> None:
     """The user answered "Did this go through?" on a chat's step: their answer reaches Atlas as
-    their next message, naming the question (Grok Bot's question answer), and Atlas replies. The
+    their next message, naming the question, and Atlas replies. The
     turn that asked is over, completed, once nothing else of it is uncertain."""
     task = tasks.find(database, task_id)
     if task is None or sessions.sources(database, [task.session_id]).get(task.session_id) != "chat":

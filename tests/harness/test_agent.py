@@ -235,8 +235,8 @@ async def test_a_large_first_source_is_a_saved_result_whose_middle_can_be_read_l
         for item in conversation(fake_openai.requests[-1])
         if item.get("type") == "function_call_output" and item.get("call_id") == "page"
     )
-    # A page is read whole, never saved again, and within about 40,000 characters, Grok Bot's size
-    # for a result the model reads (sand-eval-runner.cjs:414909-414938); live pages reached 94K.
+    # A page is read whole, never saved again, and within about 40,000 characters, the size
+    # for a result the model reads; live pages reached 94K.
     assert 25_000 < len(page) <= 40_000 and not page.startswith("[Saved result")
     assert all(tool["name"] != "ReadRetainedSource" for tool in fake_openai.requests[-1]["tools"])
 

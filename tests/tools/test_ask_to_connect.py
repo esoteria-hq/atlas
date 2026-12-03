@@ -102,8 +102,7 @@ def test_an_app_this_atlas_cant_connect_points_atlas_at_one_it_can() -> None:
 
 
 def _add_server(database: Connection, url: str) -> ToolOutcome:
-    """The user asked in the chat to connect the MCP server at `url` (Grok Bot's AddMcpServer), at
-    1000 seconds."""
+    """The user asked in the chat to connect the MCP server at `url`, at 1000 seconds."""
     if find_session(database, "chat-1") is None:
         create_session(database, "chat-1", source="chat", model="gpt-6-luna", now=1)
     context = ToolContext(
@@ -152,7 +151,7 @@ def test_a_server_in_atlass_catalog_waits_on_its_catalog_entry_not_a_custom_one(
         assert json.loads(outcome.output)["message"].startswith(
             "Asked the user to connect 21st.dev;"
         )
-        # The model is told the card it made and its id, as Grok Bot's card tools say.
+        # The model is told the card it made and its id.
         assert json.loads(outcome.output)["card"] == (
             f"Connecting 21st.dev is now a card in the chat (id: {card.id})."
         )
@@ -219,16 +218,16 @@ def test_the_connect_card_reaches_any_app_on_the_connectors_page() -> None:
 
 
 def _with_linear(database: Connection) -> ToolContext:
-    """A chat on an Atlas set up to sign in to Linear, with Akash's personal workspace connected."""
+    """A chat on an Atlas set up to sign in to Linear, with Sasha's personal workspace connected."""
     create_session(database, "chat-1", source="chat", model="gpt-6-luna", now=1)
     save_connection(
         database,
         provider="linear",
-        address="akash@gmail.com",
-        name="Akash",
+        address="sasha@example.com",
+        name="Sasha",
         scopes=(),
         now=1,
-        workspace=Workspace("w1", "Akash Atlas app", "akash-atlas-app"),
+        workspace=Workspace("w1", "Sasha Atlas app", "sasha-atlas-app"),
     )
     app = OAuthApp("linear", "Linear", "id", "secret", "https://a", "https://t", ("read",))
     return ToolContext(
@@ -264,10 +263,10 @@ def test_an_app_connected_to_another_workspace_gets_a_card_for_the_one_the_work_
 
 def test_a_target_a_connection_already_reaches_is_refused_and_named() -> None:
     with closing(connect()) as database:
-        outcome = _asked(_with_linear(database), workspace="akash atlas app")
+        outcome = _asked(_with_linear(database), workspace="sasha atlas app")
 
         assert not outcome.ok
-        assert "already connected as akash@gmail.com in Akash Atlas app" in outcome.output
+        assert "already connected as sasha@example.com in Sasha Atlas app" in outcome.output
         assert connect_cards.of_session(database, "chat-1") == []
 
 
@@ -294,7 +293,7 @@ def _asked_at(context: ToolContext, at: float, call: str, **target: str) -> Tool
 
 
 def test_a_waiting_card_is_not_raised_again_in_the_same_chat() -> None:
-    # Grok Bot's reconnect guard: one card per connector while it waits, not one per attempt.
+    # The reconnect guard: one card per connector while it waits, not one per attempt.
     with closing(connect()) as database:
         context = _with_linear(database)
         first = _asked_at(context, 1000, "ask-1", workspace="Esoteria")

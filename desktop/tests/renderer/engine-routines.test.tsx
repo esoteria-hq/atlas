@@ -400,7 +400,7 @@ it("a routine's sheet shows its name, what it does in the user's words, when it 
     skipped: [],
     id: "pricing",
     name: "Acme pricing",
-    instruction: "Tell Vivek when Acme's pricing changes, and by how much.",
+    instruction: "Tell Rowan when Acme's pricing changes, and by how much.",
     description: "Tells you when Acme's pricing changes, and by how much.",
     trigger: {
       kind: "schedule",
@@ -419,7 +419,7 @@ it("a routine's sheet shows its name, what it does in the user's words, when it 
 
   const sheet = await screen.findByRole("dialog", { name: "Acme pricing" });
   expect(sheet).toHaveTextContent("Tells you when Acme's pricing changes, and by how much.");
-  expect(sheet).not.toHaveTextContent("Tell Vivek");
+  expect(sheet).not.toHaveTextContent("Tell Rowan");
   expect(sheet).toHaveTextContent(/Every day at 9 am, watching acme\.com\/pricing/);
   expect(sheet).toHaveTextContent("Mar 17, 2030");
 });
@@ -430,7 +430,7 @@ it("a routine watching the web for a topic names the topic it watches for", asyn
     skipped: [],
     id: "acme-funding",
     name: "Acme funding",
-    instruction: "Tell Vivek when Acme raises money.",
+    instruction: "Tell Rowan when Acme raises money.",
     description: "Tells you when Acme raises money.",
     trigger: {
       kind: "schedule",
@@ -569,7 +569,7 @@ it("a routine's runs are rows in their own words: a cut one opens in place, and 
     steps: [],
     id,
     session_id: `${id}-session`,
-    instruction: "Go through the unread mail in Vivek's Gmail inbox.",
+    instruction: "Go through the unread mail in Rowan's Gmail inbox.",
     parent_id: null,
     status: "completed",
     wait_reason: null,
@@ -606,7 +606,7 @@ it("a routine's runs are rows in their own words: a cut one opens in place, and 
     skipped: [],
     id: "digest",
     name: "Weekday unread mail digest",
-    instruction: "Go through the unread mail in Vivek's Gmail inbox. Results go to Vivek.",
+    instruction: "Go through the unread mail in Rowan's Gmail inbox. Results go to Rowan.",
     description: "Picks out the unread emails from real people in your Gmail.",
     trigger: { kind: "schedule", cron: "0 9 * * 1-5" },
     timezone: "UTC",
@@ -631,11 +631,11 @@ it("a routine's runs are rows in their own words: a cut one opens in place, and 
     /Picks out the unread emails from real people in your Gmail\..*Last run today .* · nothing new/,
   );
   expect(card).not.toHaveTextContent(/Last run|nothing new/);
-  expect(card).not.toHaveAccessibleDescription(/Vivek's Gmail inbox/);
+  expect(card).not.toHaveAccessibleDescription(/Rowan's Gmail inbox/);
   await user.click(card);
 
   const sheet = await screen.findByRole("dialog", { name: "Weekday unread mail digest" });
-  expect(sheet).not.toHaveTextContent("Vivek's Gmail inbox");
+  expect(sheet).not.toHaveTextContent("Rowan's Gmail inbox");
   const runs = within(sheet).getByRole("list", { name: "Recent runs" });
   expect(runs).toHaveTextContent("· Nothing new");
   expect(runs).toHaveTextContent("· 3 emails worth a look");

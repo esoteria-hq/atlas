@@ -62,7 +62,7 @@ export interface ViewState {
   fits: boolean | null;
 }
 
-/** A held change's outcome (views ask 31; needs Vivek: V43). */
+/** A held change's outcome (views ask 31; V43). */
 export type HeldOutcome =
   { decided: "yes"; result: { [key: string]: JsonValue } } | { decided: "no" };
 
@@ -81,7 +81,7 @@ export interface KeeperDeps {
   offer(card: McpAppCard, text: string): boolean;
   /** What a view shares rides the next message (views ask 32, not yet on the list). */
   share?: (card: McpAppCard, text: string) => void;
-  /** The held change's outcome, once the user decides (views ask 31; needs Vivek: V43). */
+  /** The held change's outcome, once the user decides (views ask 31; V43). */
   held?: (approvalId: string) => Promise<HeldOutcome>;
   /** The reason a refused call gives, as words. */
   reason(error: unknown): string;

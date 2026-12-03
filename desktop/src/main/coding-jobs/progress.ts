@@ -24,7 +24,7 @@ export const ARTIFACTS = "atlas-artifacts";
 export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 /** The most artifacts a job's status carries (.scratch/coding-agents/round-2.md, decision 8). */
 const MOST_ARTIFACTS = 12;
-/** Grok Bot's limits on an attachment, and on a video. */
+/** The limits on an attachment, and on a video. */
 const EACH_BYTES = 25_000_000;
 const VIDEO_BYTES = 15_000_000;
 const IMAGES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
@@ -77,7 +77,7 @@ export function counted(numstat: string): CodingChangesOnTheMac {
   };
 }
 
-/** The screenshots and recordings in the repository's `atlas-artifacts/`, each within Grok Bot's
+/** The screenshots and recordings in the repository's `atlas-artifacts/`, each within the
  * limit for an attachment, the first `MOST_ARTIFACTS` by name: those `summary` names, or every one
  * saved so far without one; `shown` gives a path as the user sees it (`~/…`). */
 export function savedArtifacts(

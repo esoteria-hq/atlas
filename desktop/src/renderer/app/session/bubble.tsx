@@ -87,7 +87,7 @@ function useFittedWidth(text: string): RefObject<HTMLDivElement | null> {
   return bubble;
 }
 
-/** Atlas's tapback on the user's message, a pill tucked under the bubble's corner (Grok Bot's). */
+/** Atlas's tapback on the user's message, a pill tucked under the bubble's corner. */
 export function ReactionPill({ emoji }: { emoji: string }) {
   return (
     <span

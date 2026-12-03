@@ -13,7 +13,6 @@ export {
   timeOfDay,
   webLink,
 } from "./calendar-words";
-export { clock } from "./free-blocks";
 export { type DocKey, type DocRow, docsOf } from "./meeting-docs";
 export { endedSaid, meetingLine, type MeetingLine } from "./meeting-line";
 export {

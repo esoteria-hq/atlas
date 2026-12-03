@@ -74,7 +74,7 @@ catalog was named a Connection assessment's, so it was told to look up 15 tools 
   every other kind, which is now the one place the rule is written.
 - The rows recorded by `docs/adr/2026-10-29-routine-runs-get-chats-tools.md`,
   `docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md`,
-  `docs/adr/2026-10-30-subagents-come-in-grok-bots-types.md`,
+  `docs/adr/2026-10-30-subagents-come-in-types.md`,
   `docs/adr/2026-11-03-background-runs-read-the-chats-prompt.md` and
   `docs/adr/2026-11-04-wake-ups-read-the-chats-prompt.md` are unchanged.
 - The main instructions carried a routine and a Round surface section that no real run read, and

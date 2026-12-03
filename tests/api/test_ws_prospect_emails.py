@@ -32,7 +32,7 @@ from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 
 type Json = dict[str, Any]
 
-VIVEK = ApolloUser("u-vivek", "vivek@esoteria.ai", name="Vivek K", team_id="t-esoteria")
+ROWAN = ApolloUser("u-rowan", "rowan@example.com", name="Rowan K", team_id="t-esoteria")
 LIST = "Sustainability heads"
 
 
@@ -53,8 +53,8 @@ def head(n: int, *, email: bool = True) -> ApolloPerson:
 def found_list(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_apollo: FakeApollo, people: int
 ) -> Json:
-    """Vivek connects Apollo and finds `people` heads of sustainability into the list LIST."""
-    connect_apollo(rpc, browser, fake_apollo, VIVEK)
+    """Rowan connects Apollo and finds `people` heads of sustainability into the list LIST."""
+    connect_apollo(rpc, browser, fake_apollo, ROWAN)
     fake_apollo.add_people(*(head(n, email=n % 4 != 0) for n in range(1, people + 1)))
     found, _ = run_tool(
         fake_openai,
@@ -90,7 +90,7 @@ def test_getting_emails_proposes_a_cost_card_with_the_estimate_and_balance_and_s
     card = card_of(events)
     assert card["kind"] == "credits.spend"
     assert card["session_id"] == session_id
-    assert card["account"] == "vivek@esoteria.ai"
+    assert card["account"] == "rowan@example.com"
     assert card["summary"] == f"Get emails from Apollo for “{LIST}”"
     assert card["status"] == "pending"
     assert card["spend"] == {
@@ -479,7 +479,7 @@ def test_people_left_out_after_the_card_was_made_arent_looked_up(
 def test_an_email_goes_only_on_the_row_whose_apollo_person_it_is(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_apollo: FakeApollo
 ) -> None:
-    connect_apollo(rpc, browser, fake_apollo, VIVEK)
+    connect_apollo(rpc, browser, fake_apollo, ROWAN)
     with closing(connect()) as database:
         people = [
             Prospect(name="Anna Weber", company="Werk 1 GmbH", website="werk1.de"),

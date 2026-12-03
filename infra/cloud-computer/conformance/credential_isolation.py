@@ -30,7 +30,7 @@ def _verify_any_cli_logins(
     as_user: Callable[..., subprocess.CompletedProcess[str]],
     key: str,
 ) -> None:
-    """Any CLI keeps its sign-in, as on Grok Bot's computer: what one task's command writes in the
+    """Any CLI keeps its sign-in: what one task's command writes in the
     home folder's `.aws` or `.config` is there for another task, kept in the logins folder alone
     (the home folder holds only the empty folder bound over), never readable by Chrome's user."""
     secret = "conformance-any-cli-login"

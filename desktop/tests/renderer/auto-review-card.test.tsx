@@ -127,7 +127,7 @@ describe("an Auto Review card", () => {
     ).toBeVisible();
   });
 
-  // Grok's "Paused by your Ask first rule": the user's own rule stopped it, not the reviewer.
+  // "Paused by your Ask first rule": the user's own rule stopped it, not the reviewer.
   it("says the user's Ask first rule paused it, naming the rule", async () => {
     const ask = "Always ask before changing a deal stage";
     await proposed(

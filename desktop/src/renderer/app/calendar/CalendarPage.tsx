@@ -2,6 +2,7 @@
 import "./calendar.css";
 import { useFromRest } from "../../components/use-roving-list";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSources } from "../../api/sources";
 import { toast } from "../../components/toast";
@@ -97,6 +98,9 @@ function useOpenMeeting() {
 
 export function CalendarPage() {
   const [creating, setCreating] = useState(false);
+  // The key that opens a new meeting: closing Find a time or the form puts focus back on it
+  // (Rule C.5).
+  const createKey = useRef<HTMLButtonElement | null>(null);
   const navigator = useNavigator();
   const now = useNow(CLOCK_MS);
   const today = new Date(now);
@@ -176,6 +180,7 @@ export function CalendarPage() {
           connected={month.data?.calendar === "connected"}
           noCalendar={noCalendar}
           atToday={isThisMonth && d === today.getDate()}
+          createKey={createKey}
           onCreate={() => setCreating(true)}
         />
       }
@@ -207,6 +212,7 @@ export function CalendarPage() {
         now={now}
         people={people}
         creating={creating}
+        createKey={createKey}
         onClose={() => setCreating(false)}
       />
       <p className="sr-only" role="status" aria-live="polite">
@@ -255,7 +261,7 @@ function CalendarDays({
       mo={mo}
       chosen={d}
       meetings={list}
-      reading={month.isPending}
+      state={month.isPending ? "reading" : month.isError ? "failed" : "ready"}
       now={now}
       onPick={pick}
       onMove={view.moveTo}
@@ -290,7 +296,7 @@ function CalendarDays({
         mo={mo}
         chosen={d}
         meetings={list}
-        reading={month.isPending}
+        state={month.isPending ? "reading" : month.isError ? "failed" : "ready"}
         now={now}
         onPick={pick}
         onMove={view.moveTo}
@@ -327,6 +333,7 @@ function CalendarKeys({
   connected,
   noCalendar,
   atToday,
+  createKey,
   onCreate,
 }: {
   view: ReturnType<typeof useCalendarView>;
@@ -334,6 +341,7 @@ function CalendarKeys({
   /** No calendar: New meeting is not drawn (a key that can't work is noise). */
   noCalendar: boolean;
   atToday: boolean;
+  createKey: RefObject<HTMLButtonElement | null>;
   onCreate: () => void;
 }) {
   const sources = useSources();
@@ -342,7 +350,7 @@ function CalendarKeys({
       {sources.createMeeting && <RecordingKeys meetingId={null} />}
       {/* R97: the same ghost text key as Record a meeting; at rest the page has no black key. */}
       {sources.createMeeting && !noCalendar && (
-        <Button size="sm" variant="ghost" disabled={!connected} onClick={onCreate}>
+        <Button ref={createKey} size="sm" variant="ghost" disabled={!connected} onClick={onCreate}>
           New meeting
         </Button>
       )}
@@ -356,6 +364,7 @@ function CalendarSettings({
   now,
   people,
   creating,
+  createKey,
   onClose,
 }: {
   read: MeetingsRead | null | undefined;
@@ -363,11 +372,20 @@ function CalendarSettings({
   now: number;
   people: readonly Person[];
   creating: boolean;
+  createKey: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
 }) {
   const sources = useSources();
   const [byHand, setByHand] = useState(false);
   const queries = useQueryClient();
+  // Find a time and the form are open things on the page, so one Escape closes the top one
+  // wherever focus is (Rule B, `OpenLayer`); closing leaves focus on the key that opened it
+  // (Rule C.5).
+  const close = () => {
+    setByHand(false);
+    onClose();
+    createKey.current?.focus();
+  };
   return (
     <>
       {read?.calendar_problem && <p role="status">{read.calendar_problem}</p>}
@@ -401,7 +419,7 @@ function CalendarSettings({
           account={read?.accounts?.find((a) => a.id === read?.connection_id)}
           people={people}
           now={now}
-          onClose={onClose}
+          onClose={close}
           onByHand={() => setByHand(true)}
         />
       )}
@@ -409,10 +427,7 @@ function CalendarSettings({
         <NewMeetingForm
           day={day}
           account={read?.accounts?.find((a) => a.id === read?.connection_id)}
-          onClose={() => {
-            setByHand(false);
-            onClose();
-          }}
+          onClose={close}
         />
       )}
     </>
@@ -464,7 +479,7 @@ function MonthKeys({
       >
         <Icon name="left" size="s" />
       </Button>
-      {/* A word, not a symbol (Akash, round 4: no diamond); quiet while today is already chosen. */}
+      {/* A word, not a symbol (no diamond); quiet while today is already chosen. */}
       {/* R65: a ghost text key, no ringed pill. */}
       <Button
         variant="ghost"

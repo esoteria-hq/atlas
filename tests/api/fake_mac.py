@@ -23,7 +23,7 @@ from tests.waits import HANG_GUARD, quiet_for
 
 type Json = dict[str, Any]
 
-NAME = "Vivek's MacBook Pro"
+NAME = "Rowan's MacBook Pro"
 
 
 class FakeMac:

@@ -19,7 +19,7 @@ from tests.fakes.fake_quickbooks import Company, FakeQuickBooks, IntuitUser
 type Json = dict[str, Any]
 
 ESOTERIA = Company("9130350000000002", "Esoteria Inc", currency="CAD")
-MAYA = IntuitUser("intuit-maya", "maya@esoteria.ai", "Maya", "Patel")
+MAYA = IntuitUser("intuit-maya", "maya@example.com", "Maya", "Patel")
 ACME: Json = {
     "Id": "58",
     "DisplayName": "Acme",
@@ -76,7 +76,7 @@ def test_has_acme_paid_is_read_from_its_unpaid_invoices_in_canadian_dollars(
     result = read(fake_openai, rpc, "invoices_list", {"customer_id": "58", "unpaid_only": True})
 
     [account] = result["accounts"]
-    assert account["account"] == "maya@esoteria.ai (QuickBooks, Esoteria Inc)"
+    assert account["account"] == "maya@example.com (QuickBooks, Esoteria Inc)"
     [invoice] = account["response"]["Invoice"]
     assert invoice["DocNumber"] == "1038"
     assert invoice["Balance"] == {
@@ -206,7 +206,7 @@ def test_finance_actions_lists_atlas_own_quickbooks_reads_and_changes(
         {
             "app": "quickbooks",
             "name": "QuickBooks",
-            "accounts": ["maya@esoteria.ai (Esoteria Inc)"],
+            "accounts": ["maya@example.com (Esoteria Inc)"],
         }
     ]
     actions = {a["action"]: a["does"] for a in result["actions"]}

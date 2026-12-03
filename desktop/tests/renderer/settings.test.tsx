@@ -627,7 +627,7 @@ describe("download readiness", () => {
     expect(updates.installs).toBe(1);
   });
 
-  it("an update still downloading shows its progress and waits to restart, in Grok Bot's shape", async () => {
+  it("an update still downloading shows its progress and waits to restart", async () => {
     const updates = new FakeUpdates();
     await openMainWindow({ bridge: updates.bridge });
     updates.push({

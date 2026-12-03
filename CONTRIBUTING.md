@@ -1,0 +1,138 @@
+# Building, testing and running Atlas yourself
+
+This page takes you from a fresh clone to a passing `scripts/check` and an Atlas of your own,
+running on your computer with your own keys. You need no Esoteria account, server or key for any
+of it. How a change is made and proven: `AGENTS.md` and `CODING_STANDARDS.md`.
+
+## What you need
+
+- macOS, or Linux on x86-64 or ARM64. The desktop app also runs on Windows, but the engine and the
+  checks run on a Mac or Linux.
+- git, [uv](https://docs.astral.sh/uv/) (it installs the Python 3.12 the engine pins) and
+  Node 24. The repo pins its own Bun and hk; the steps below install them.
+- For the engine's tests: LibreOffice (Writer, Calc, Impress), poppler, ffmpeg and the DejaVu and
+  Liberation fonts, which the file reading and file making tests run for real. On Ubuntu:
+  `sudo apt-get install libreoffice-writer libreoffice-calc libreoffice-impress poppler-utils fonts-dejavu fonts-liberation ffmpeg`.
+- For the cloud computer's tests: Google Chrome or Chromium on `PATH` (`google-chrome-stable`,
+  `google-chrome`, `chromium` or `chromium-browser`).
+- Docker, only to drive the real app in a Linux container (`infra/verify-linux/`) or to run
+  Atlas's cloud computer on your computer.
+
+## Build
+
+```sh
+git clone <this repository> atlas && cd atlas
+uv sync                                        # the engine and its dev tools
+node scripts/install-bun.mjs                   # the pinned Bun, into ~/.bun/bin
+export PATH="$HOME/.bun/bin:$PATH"
+bun install --cwd desktop                      # the desktop app's packages
+node scripts/install-hk.mjs                    # the pinned hk, which runs the git hooks
+git config core.hooksPath .githooks            # a commit formats and lints; a push runs scripts/check changed
+python3 scripts/formal.py install              # pinned Java, TLC and Lean for the formal models, in ~/.cache/atlas-formal
+```
+
+## Test
+
+```sh
+scripts/check                                  # everything CI runs; it takes a while
+scripts/check python-static                    # one part: python-static, python-tests, cloud-computer,
+                                               # desktop (desktop-static, desktop-builds, desktop-tests), formal
+scripts/check changed                          # what your branch's changes can break, as the push hook runs it
+scripts/test.sh tests/test_config.py           # some of the engine's tests
+bun run --cwd desktop test tests/renderer/needs.test.ts   # one of the desktop's test files
+```
+
+No test reads a real key or reaches a real provider. Each engine test runs against a throwaway
+`ATLAS_HOME`, and every model, search and app it calls is a fake in `tests/fakes/`. Tests known to
+fail on a loaded machine are listed in `docs/flaky-tests.md`.
+
+To drive the real app the way a user would (the engine and the built desktop app, in a Linux
+container, with a scripted model):
+
+```sh
+infra/verify-linux/verify up --fixture productivity
+infra/verify-linux/verify screenshot needs-you/open
+infra/verify-linux/verify down                 # every run ends with down
+```
+
+The driver's commands and each feature's cases are in `.claude/skills/verify-atlas/`.
+
+## Run your own Atlas
+
+A Self-hosted Atlas is the engine on your own Mac or Linux computer, with its profile in
+`~/.atlas`, and the desktop app connected to it with no sign-in.
+
+**With the installer**, from your clone (or any git address) and branch:
+
+```sh
+bash scripts/install.sh --from "$PWD" --ref main
+```
+
+It installs Atlas's code with its own uv and Python into `~/.local/share/atlas`, makes your profile
+in `~/.atlas` with its own Vault key in `~/.atlas/keys.env` (keep a copy: what the Vault holds
+opens only with it), and runs the engine on `127.0.0.1:8700`, started at login and again if it
+stops (a launchd agent on a Mac, a systemd user service on Linux). Running it again updates Atlas
+from the same `--from` and `--ref` and keeps your data; `--uninstall` removes it. Every flag:
+`README.md`, Installing with one line.
+
+**By hand**, from the clone:
+
+```sh
+uv run atlas migrate                           # make or update the profile's database (in ~/.atlas, or $ATLAS_HOME)
+uv run atlas setup                             # a token, and the desktop app on this computer connected to this engine
+set -a; . ~/.atlas/keys.env; set +a            # your keys: the engine reads them from its environment
+uv run atlas serve                             # the engine, on 127.0.0.1:8700
+uv run atlas worker                            # beside it: the profile's due jobs
+```
+
+To use the engine from another computer, run `atlas setup --address <an address that computer
+reaches>` and connect the app there.
+
+### Your keys
+
+The engine reads every key from its environment; the installed service loads them from the
+profile's `keys.env` (one `NAME=value` a line, readable only by you). Put yours there:
+
+- **The model.** Either your own plan, chosen in the app's Settings › Model (Claude: run
+  `uv sync --extra claude`, install Claude Code and sign in once with `claude`; ChatGPT: install
+  Codex with `npm install -g @openai/codex` and run `codex login`), or an API key for the model
+  `config/models.yaml` names: `DEEPSEEK_API_KEY` for the default, `OPENAI_API_KEY` or
+  `MOONSHOT_API_KEY` for the others.
+- **The web.** With no key, Atlas searches and reads the web in its own Chrome, which the
+  installer sets up (`atlas chrome set-up` by hand). `TAVILY_API_KEY` and `PERPLEXITY_API_KEY`
+  add search through those services.
+- **Speech.** `DEEPGRAM_API_KEY` turns call recordings into transcripts.
+- **Apps.** An app that signs in with OAuth (Google, Microsoft, Slack, Notion and the rest) needs an
+  OAuth app registered with that provider for your Atlas; until it has one, the Connectors page
+  doesn't offer it. Each connector's keys and setup: `docs/guides/engine/connectors.md` and the
+  specs it points to.
+
+Which settings and keys the engine reads, in full: `docs/guides/engine/config.md`.
+
+### The cloud computer
+
+Atlas works on a computer of its own (a browser, a terminal, files, the Screen). On your machine it
+runs in Docker: `uv run atlas cloud-computer docker`, then restart `atlas serve`
+(`docs/adr/2026-11-28-a-self-hosted-atlas-runs-its-cloud-computer-in-docker.md`). Without it,
+Atlas browses in its own Chrome on your computer
+(`docs/adr/2026-11-30-a-self-hosted-atlas-browses-in-its-own-chrome-on-the-users-computer.md`).
+
+### The desktop app and its updates
+
+- **Esoteria's signed app.** On a Mac the installer downloads it (`--no-app` leaves it out); the
+  Mac and Windows apps are both on the download page `README.md` names. It connects to your engine
+  with no sign-in and updates itself from Esoteria's release feed. That feed carries only the app:
+  your engine updates when you run the installer again, or pull and restart it.
+- **Your own build.** `bun run --cwd desktop dev` runs the app from your clone, with hot reload.
+  A build of your own has no updater and says so: to update it, pull, run
+  `bun install --cwd desktop` and run or build it again. To ship signed builds that update
+  themselves from a feed of your own, `bun run --cwd desktop package` builds one on a Mac or on
+  Windows with your signing certificate and `ATLAS_DESKTOP_UPDATE_URL` set to the HTTPS address
+  you publish the builds at (`scripts/package-desktop.mjs` names every setting it needs;
+  `docs/specs/2026-10-10-desktop-updates-and-releases.md`).
+
+### What this repository leaves out
+
+Esoteria's hosted service, which runs many users' profiles on its own servers (accounts and
+billing, its public website, the broker that starts cloud computers in its cloud, its deploys and
+monitoring), isn't part of this repository. Everything a Self-hosted Atlas runs is.

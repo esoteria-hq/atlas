@@ -1,4 +1,4 @@
-// Teach a task on the Screen, as Grok Bot's teach recording works: one press starts recording the
+// Teach a task on the Screen: one press starts recording the
 // cloud computer, a timer shows while it records, Stop recording (or the ten minutes running out)
 // has Atlas learn the task in the chat (its message arrives through the chat's own events), as
 // soon as the chat is free; Discard recording deletes it, or clears a recording that failed.

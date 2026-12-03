@@ -2,9 +2,8 @@
 Atlas looks back over what the user asked it for in the week before and saves skills itself
 (docs/adr/2026-11-26-the-skill-review-saves-skills-itself.md).
 
-Muse runs a daily skill review that turns recurring workflows into skills and retires changes that
-don't help; Grok Bot has none, and saves a reusable task as a skill in the moment, on its own, then
-mentions it. Atlas takes Muse's look back and Grok Bot's way of saving: the user is never asked,
+A daily look back turns recurring workflows into skills and retires changes that don't help, and
+a reusable task is saved as a skill on Atlas's own, then mentioned: the user is never asked,
 and What Atlas did's Undo is their control. One side call, given the week's
 requests (each session the user's own words started, as it went: the user's words, Atlas's messages,
 the skills it loaded and its steps, with what went wrong in its runs; those where a skill fell short

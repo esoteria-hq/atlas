@@ -24,7 +24,7 @@ export const GO_IN = "Press Return to go in. Press Escape twice to come out.";
 export const ASK_ATLAS = "Ask Atlas";
 /** What `Ask Atlas` puts in an empty box (S32). */
 export const askIn = (server: string) => `In ${server}: `;
-/** Held on the user's yes (S32, views ask 31; needs Vivek: V43). */
+/** Held on the user's yes (S32, views ask 31; V43). */
 export const WAITING_FOR_YES = "Waiting for your yes.";
 /** A held request answered after ten minutes (S32). */
 export const NOT_DECIDED = "Not decided yet.";

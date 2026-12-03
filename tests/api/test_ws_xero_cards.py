@@ -19,7 +19,7 @@ from tests.fakes.fake_xero import FakeXero, Organisation, XeroUser
 type Json = dict[str, Any]
 
 ESOTERIA = Organisation("e5e5e5e5-0000-4000-8000-0000000ca7d5", "Esoteria Ltd")
-MAYA = XeroUser("xero-maya", "maya@esoteria.ai", "Maya", "Patel")
+MAYA = XeroUser("xero-maya", "maya@example.com", "Maya", "Patel")
 ACME_ID = "a0a0a0a0-0000-4000-8000-00000000acme"
 OPEN_ID = "1a1a1a1a-0000-4000-8000-000000000038"
 ACME: Json = {
@@ -108,7 +108,7 @@ def test_a_new_contact_waits_on_a_card_then_is_made_once_with_the_cards_key(
     assert (card["kind"], card["status"], card["account"]) == (
         "finance.write",
         "pending",
-        "maya@esoteria.ai (Esoteria Ltd)",
+        "maya@example.com (Esoteria Ltd)",
     )
     assert written_before == 0
     assert card["summary"] == "Make the Xero contact Northwind <ap@northwind.com>"

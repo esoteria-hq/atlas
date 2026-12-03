@@ -1,5 +1,5 @@
 // Atlas at work under its reply: the orb moving and, beside it, the Status line saying what Atlas
-// is doing, Grok Bot's way: Atlas's own SetStatus ("is checking your calendar" shows as "Checking
+// is doing: Atlas's own SetStatus ("is checking your calendar" shows as "Checking
 // your calendar") or the engine's phrase for the kind of step it runs ("Digging around"), with dots
 // moving after the words, and the orb with the dots alone while it thinks. Each line stays at least `HOLD_MS` so quick steps don't flicker
 // (`HeldLine`, which the Compose capsule shares); a note on the conversation itself (compacting it)

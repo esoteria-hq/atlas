@@ -1,8 +1,8 @@
 // Each chat's turn state, the one place the composer, the Stop key, the Status line and the replies
-// read whether Atlas is at work (`turn.state`, Grok Bot's live state): as the engine last said it,
+// read whether Atlas is at work (`turn.state`): as the engine last said it,
 // with what this window asked of it since (a message sent, a Stop) until the engine says again. A
-// turn at work the engine says nothing more of within its `fresh_for` goes back to idle, as Grok
-// Bot's staleness timer does, so nothing stays stuck if the engine goes quiet. A chat the engine
+// turn at work the engine says nothing more of within its `fresh_for` goes back to idle,
+// so nothing stays stuck if the engine goes quiet. A chat the engine
 // never told of (an engine from before turn states) has nothing said here: its turn is read as
 // before, from the transcript's streaming reply and the job's reads (`fallbackTurn`).
 import { atom } from "nanostores";
@@ -28,7 +28,7 @@ const HELD: Turn = { state: "held" };
 const WAITING_ON_CHECK: Turn = { state: "waiting", on: "check" };
 
 /** How long a message just sent keeps its chat at work before the engine says, when it never said
- * how long: Grok Bot's 90 seconds. */
+ * how long: 90 seconds. */
 const FRESH_MS = 90_000;
 
 /** Atlas is at work on the turn (the moving orb, the Status line, a reply's keys held back). */

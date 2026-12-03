@@ -147,6 +147,22 @@ def test_claude_failing_a_call_fails_it_as_a_model_error(fake_claude: FakeClaude
     assert not isinstance(failed.value, ModelNotSetUp) and not failed.value.retryable
 
 
+def test_a_call_on_claude_signed_out_is_the_users_to_fix_and_names_the_subscription(
+    fake_claude: FakeClaude,
+) -> None:
+    fake_claude.signed_in = False
+    request = ModelRequest(
+        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title"
+    )
+
+    with pytest.raises(ModelNotSetUp) as failed:
+        _reply(request)
+
+    assert failed.value.failure == "your_key"
+    assert str(failed.value).startswith("Atlas can't use your Claude subscription: ")
+    assert str(failed.value).endswith("or choose another in Settings › Model.")
+
+
 def test_a_look_at_a_picture_still_needs_an_api_key(fake_claude: FakeClaude) -> None:
     request = ModelRequest(
         "Describe the picture.",

@@ -1,4 +1,4 @@
-"""TodoWrite, in Grok Bot's shape: atomically merge into or replace the invoking Task's durable
+"""TodoWrite: atomically merge into or replace the invoking Task's durable
 to-do list; progress grants no authority. A call still in the old todo_list shape (`action`
 read or update, `items` with `text`; `atlas.tool_names` renames `items`) reads or merges as
 it did."""

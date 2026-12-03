@@ -62,7 +62,8 @@ import { OtherWaysIn } from "./OtherWaysIn";
  * (Change how it connects, for an app that takes a key). */
 export const ADD_ACCOUNT = "add-account";
 
-/** The drawer open: a connector's consent (Manage, once it is connected), its Manage, its Manage
+/** The drawer open: a connector's consent (Manage once it is connected, unless the consent's own
+ * key left a step to show), its Manage, its Manage
  * already on Add another account (`ADD_ACCOUNT`), or the Disconnect confirm. */
 type Sheet = { id: string; mode: "connect" | "manage" | "disconnect" | "add" } | null;
 
@@ -256,6 +257,8 @@ function Sheets({
   onSheet: (sheet: Sheet) => void;
   onAgain: (id: string) => void;
 }) {
+  // ESO-780: a key's step left after Connect (callback URL, token, its asks) keeps its consent.
+  const [held, hold] = useState<Sheet>(null);
   // A link names a connector ("google"): once connected, that is its first connection's tile.
   const c =
     sheet &&
@@ -274,7 +277,7 @@ function Sheets({
     );
   }
   // Adding another account needs one there: else it is the app's own consent.
-  if (sheet.mode === "manage" || c.status === "on") {
+  if (sheet.mode === "manage" || (c.status === "on" && held !== sheet)) {
     return (
       <ManageSheet
         c={c}
@@ -284,7 +287,7 @@ function Sheets({
       />
     );
   }
-  return <ConsentSheet c={c} onDone={close} onClose={close} />;
+  return <ConsentSheet c={c} onDone={close} onClose={close} onStepLeft={() => hold(sheet)} />;
 }
 
 /** The line: how many are connected and how many of them need the user, in the number Connected's

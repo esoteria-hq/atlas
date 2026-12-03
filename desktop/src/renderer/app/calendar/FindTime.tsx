@@ -1,4 +1,4 @@
-// Find a time (Akash, 2026-10-11: "I always find it easier to pick a time block"): who, how long,
+// Find a time (picking a time block is easier than typing one): who, how long,
 // then the free blocks to pick from, clear of the rep's calendars and, where Atlas can see them
 // (calendar.free_busy), the guests', naming each guest it can't see. One block sends the invite (with a call link); two or three become the email
 // offering them, drafted by the engine as a card on Approvals (calendar.offer); when a guest's reply
@@ -18,6 +18,7 @@ import type { Person } from "../../api/people";
 import { useSources } from "../../api/sources";
 import { usd } from "../../api/worth";
 import { Icon } from "../../components/icon";
+import { OpenLayer } from "../../components/open-layer";
 import { type Sayable, SayHint } from "../../components/say";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -25,7 +26,8 @@ import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { toast } from "../../components/toast";
 import type { CalendarAccount, DecisionBy } from "../../../contract/generated";
-import { clock, dayName, type FreeBlock, freeDays, holdsTime, unnamedBusy } from "./free-blocks";
+import { clockAt } from "../../../shared/clock-words";
+import { dayName, type FreeBlock, freeDays, holdsTime, unnamedBusy } from "./free-blocks";
 import { type Guest, GuestsField } from "./GuestsField";
 import { bestBlock, type DayBusy, WeekPicker } from "./WeekPicker";
 
@@ -236,238 +238,242 @@ export function FindTime({
   const send = () => void book("pressed");
 
   const one = picked.length === 1 ? picked[0] : undefined;
+  // One Escape closes it wherever focus is (Rule B, `OpenLayer`); a field being edited gives its
+  // focus up first.
   return (
-    <section
-      aria-label="Find a time"
-      className="mb-5 flex flex-col gap-4 rounded-[16px] bg-paper-2 p-4 shadow-(--shadow-line)"
-    >
-      <div className="flex items-center gap-3">
-        <h2 className="m-0 flex-1 text-title font-medium">Find a time</h2>
-        <Button variant="ghost" size="sm" onClick={onByHand}>
-          Set the time by hand
-        </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
-          <Icon name="x" size="s" />
-        </Button>
-      </div>
-
-      {/* Who: picked from the Rolodex, or typed. */}
-      <GuestsField
-        people={people}
-        guests={guests}
-        nameOf={fullName}
-        onAdd={add}
-        onRemove={(g) => {
-          setGuests(guests.filter((x) => x !== g));
-          setPicked([]);
-        }}
-      />
-
-      {/* How long, then the blocks. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div role="group" aria-label="How long" className="flex gap-1">
-          {LENGTHS.map((m) => (
-            <button
-              data-raw="chip"
-              key={m}
-              type="button"
-              aria-pressed={minutes === m}
-              onClick={() => {
-                setMinutes(m);
-                setPicked([]);
-              }}
-              className={cn(
-                "h-7 rounded-full px-3 text-meta tabular-nums",
-                minutes === m
-                  ? "bg-ink text-paper-2"
-                  : "text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:text-ink",
-              )}
-            >
-              {m} min
-            </button>
-          ))}
-        </div>
-        <p className="m-0 text-meta text-ink-3">
-          {ownRead === "failed"
-            ? null
-            : !guests.length
-              ? "Your free times. Pick one, or up to three to offer."
-              : !sources.freeTime
-                ? `Your free times. Atlas can't check ${listed(names)}'s calendar here yet.`
-                : !settled
-                  ? `Your free times. Checking ${listed(names)}'s calendar…`
-                  : !seen.length
-                    ? `Your free times: Atlas can't see ${listed(unseenNames)}'s calendar.`
-                    : `Your free times, clear of ${listed(seenNames)}'s calendar too.${unseen.length ? ` Atlas can't see ${listed(unseenNames)}'s calendar.` : ""}`}
-        </p>
-      </div>
-
-      {/* Atlas's pick first, where the eye starts, then the week to choose from; arrows page it. */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {pick ? (
-          <p className="m-0 text-row leading-[1.55] text-ink">
-            Atlas's pick: {dayName(pick.start)}, {clock(pick.start)}
-            <span className="text-ink-3">
-              {" "}
-              · clear either side
-              {seenNames.length
-                ? `, and ${listed(seenNames)} ${seenNames.length > 1 ? "are" : "is"} free`
-                : ""}
-              {ownRead === "partial" ? ", from what Atlas could read" : ""}
-            </span>
-          </p>
-        ) : ownRead === "failed" ? (
-          <span />
-        ) : (
-          <p className="m-0 text-row leading-[1.55] text-ink-3">No free time this week.</p>
-        )}
-        <div className="flex items-center gap-2">
-          <SayHint
-            say={weekPhrases(
-              pick && picked.length === 0 ? () => toggle(pick) : null,
-              week < WEEKS_AHEAD ? () => setWeek(week + 1) : null,
-            )}
-          />
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Earlier week"
-            disabled={week === 0}
-            onClick={() => setWeek(week - 1)}
-          >
-            <Icon name="left" size="s" />
+    <OpenLayer onClose={onClose}>
+      <section
+        aria-label="Find a time"
+        className="mb-5 flex flex-col gap-4 rounded-[16px] bg-paper-2 p-4 shadow-(--shadow-line)"
+      >
+        <div className="flex items-center gap-3">
+          <h2 className="m-0 flex-1 text-title font-medium">Find a time</h2>
+          <Button variant="ghost" size="sm" onClick={onByHand}>
+            Set the time by hand
           </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Later week"
-            disabled={week >= WEEKS_AHEAD}
-            onClick={() => setWeek(week + 1)}
-          >
-            <Icon name="right" size="s" />
+          <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
+            <Icon name="x" size="s" />
           </Button>
         </div>
-      </div>
 
-      {ownRead === "partial" && (
-        <p role="status" className="m-0 text-meta text-ink-2">
-          Atlas read only part of your calendar, so a time shown free may clash. Check it before you
-          send.
-        </p>
-      )}
-      {own.isPending ? (
-        <p className="m-0 py-3 text-meta text-ink-3">Reading your calendar…</p>
-      ) : ownRead === "failed" ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
-          <p role="status" className="m-0 flex-1 text-meta text-ink-2">
-            Atlas couldn't read your calendar, so it can't say when you're free. Set the time by
-            hand, or try again.
-          </p>
-          <Button size="sm" disabled={own.isFetching} onClick={() => void own.refetch()}>
-            Try again
-          </Button>
-        </div>
-      ) : (
-        <WeekPicker
-          days={days}
-          busy={drawn}
-          minutes={minutes}
-          picked={picked}
-          pick={pick}
-          onToggle={toggle}
-          max={OFFER_MAX}
+        {/* Who: picked from the Rolodex, or typed. */}
+        <GuestsField
+          people={people}
+          guests={guests}
+          nameOf={fullName}
+          onAdd={add}
+          onRemove={(g) => {
+            setGuests(guests.filter((x) => x !== g));
+            setPicked([]);
+          }}
         />
-      )}
 
-      {/* What the pick does: one sends the invite, two or three go out as an offer. */}
-      <div className="flex flex-col gap-2.5 border-t border-hair-2 pt-3">
-        {picked.length === 0 ? null : (
-          <>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <p className="m-0 flex-1 text-row leading-[1.55] text-ink">
-                {one
-                  ? `${dayName(one.start)}, ${clock(one.start)} to ${clock(one.end)}`
-                  : `${picked.length} times to offer`}
-                {names.length > 0 && <span className="text-ink-3"> · with {listed(names)}</span>}
-                {/* What rides on it: the guests' open deals (no book is known for a deal). */}
-                {openDeals > 0 && (
-                  <span className="text-ink-3">
-                    {" "}
-                    · <b className="font-medium text-ink tabular-nums">{usd(openDeals)}</b> open
-                  </span>
+        {/* How long, then the blocks. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div role="group" aria-label="How long" className="flex gap-1">
+            {LENGTHS.map((m) => (
+              <button
+                data-raw="chip"
+                key={m}
+                type="button"
+                aria-pressed={minutes === m}
+                onClick={() => {
+                  setMinutes(m);
+                  setPicked([]);
+                }}
+                className={cn(
+                  "h-7 rounded-full px-3 text-meta tabular-nums",
+                  minutes === m
+                    ? "bg-ink text-paper-2"
+                    : "text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:text-ink",
                 )}
-              </p>
-              {one && (
-                <input
-                  aria-label="Title"
-                  value={title}
-                  placeholder={defaultTitle}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="h-8 w-[220px] rounded-inset bg-paper px-3 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
-                />
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              {!one && guests.length > 1 && (
-                <label className="flex items-center gap-2 text-meta text-ink-2">
-                  Who picks the time
-                  <select
-                    value={guests.includes(decider) ? decider : ""}
-                    onChange={(event) => setDecider(event.target.value)}
-                  >
-                    <option value="">Everyone agrees</option>
-                    {guests.map((g) => (
-                      <option key={g} value={g}>
-                        {fullName(g) ?? g}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <SendHint
-                one={!!one}
-                guests={guests.length}
-                onSend={send}
-                onSendSaid={() => void book("spoken")}
-                onOffer={sources.offerTimes ? () => void offer() : null}
-              />
-              {one ? (
-                <Button
-                  keepWidth
-                  variant="quiet"
-                  size="sm"
-                  disabled={busy || !account || !sources.createMeeting}
-                  aria-busy={busy || undefined}
-                  onClick={send}
-                >
-                  {busy ? "Sending the invite" : "Send the invite"}
-                </Button>
-              ) : (
-                <Button
-                  variant="quiet"
-                  size="sm"
-                  disabled={!guests.length || offering || !sources.offerTimes}
-                  aria-busy={offering || undefined}
-                  onClick={() => void offer()}
-                >
-                  {offering ? "Drafting the offer" : "Offer these times"}
-                </Button>
-              )}
-            </div>
-            <p className="m-0 text-faint text-ink-3">
-              {one
-                ? `With a ${account?.provider === "microsoft" ? "Teams" : "Meet"} link. Pick up to ${OFFER_MAX} to offer instead.`
-                : "Atlas drafts the offer for your yes."}
+              >
+                {m} min
+              </button>
+            ))}
+          </div>
+          <p className="m-0 text-meta text-ink-3">
+            {ownRead === "failed"
+              ? null
+              : !guests.length
+                ? "Your free times. Pick one, or up to three to offer."
+                : !sources.freeTime
+                  ? `Your free times. Atlas can't check ${listed(names)}'s calendar here yet.`
+                  : !settled
+                    ? `Your free times. Checking ${listed(names)}'s calendar…`
+                    : !seen.length
+                      ? `Your free times: Atlas can't see ${listed(unseenNames)}'s calendar.`
+                      : `Your free times, clear of ${listed(seenNames)}'s calendar too.${unseen.length ? ` Atlas can't see ${listed(unseenNames)}'s calendar.` : ""}`}
+          </p>
+        </div>
+
+        {/* Atlas's pick first, where the eye starts, then the week to choose from; arrows page it. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {pick ? (
+            <p className="m-0 text-row leading-[1.55] text-ink">
+              Atlas's pick: {dayName(pick.start)}, {clockAt(pick.start)}
+              <span className="text-ink-3">
+                {" "}
+                · clear either side
+                {seenNames.length
+                  ? `, and ${listed(seenNames)} ${seenNames.length > 1 ? "are" : "is"} free`
+                  : ""}
+                {ownRead === "partial" ? ", from what Atlas could read" : ""}
+              </span>
             </p>
-          </>
-        )}
-        {problem && (
-          <p role="alert" className="m-0 text-meta font-medium text-ink">
-            {problem}
+          ) : ownRead === "failed" ? (
+            <span />
+          ) : (
+            <p className="m-0 text-row leading-[1.55] text-ink-3">No free time this week.</p>
+          )}
+          <div className="flex items-center gap-2">
+            <SayHint
+              say={weekPhrases(
+                pick && picked.length === 0 ? () => toggle(pick) : null,
+                week < WEEKS_AHEAD ? () => setWeek(week + 1) : null,
+              )}
+            />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Earlier week"
+              disabled={week === 0}
+              onClick={() => setWeek(week - 1)}
+            >
+              <Icon name="left" size="s" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Later week"
+              disabled={week >= WEEKS_AHEAD}
+              onClick={() => setWeek(week + 1)}
+            >
+              <Icon name="right" size="s" />
+            </Button>
+          </div>
+        </div>
+
+        {ownRead === "partial" && (
+          <p role="status" className="m-0 text-meta text-ink-2">
+            Atlas read only part of your calendar, so a time shown free may clash. Check it before
+            you send.
           </p>
         )}
-      </div>
-    </section>
+        {own.isPending ? (
+          <p className="m-0 py-3 text-meta text-ink-3">Reading your calendar…</p>
+        ) : ownRead === "failed" ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+            <p role="status" className="m-0 flex-1 text-meta text-ink-2">
+              Atlas couldn't read your calendar, so it can't say when you're free. Set the time by
+              hand, or try again.
+            </p>
+            <Button size="sm" disabled={own.isFetching} onClick={() => void own.refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <WeekPicker
+            days={days}
+            busy={drawn}
+            minutes={minutes}
+            picked={picked}
+            pick={pick}
+            onToggle={toggle}
+            max={OFFER_MAX}
+          />
+        )}
+
+        {/* What the pick does: one sends the invite, two or three go out as an offer. */}
+        <div className="flex flex-col gap-2.5 border-t border-hair-2 pt-3">
+          {picked.length === 0 ? null : (
+            <>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <p className="m-0 flex-1 text-row leading-[1.55] text-ink">
+                  {one
+                    ? `${dayName(one.start)}, ${clockAt(one.start)} to ${clockAt(one.end)}`
+                    : `${picked.length} times to offer`}
+                  {names.length > 0 && <span className="text-ink-3"> · with {listed(names)}</span>}
+                  {/* What rides on it: the guests' open deals (no book is known for a deal). */}
+                  {openDeals > 0 && (
+                    <span className="text-ink-3">
+                      {" "}
+                      · <b className="font-medium text-ink tabular-nums">{usd(openDeals)}</b> open
+                    </span>
+                  )}
+                </p>
+                {one && (
+                  <input
+                    aria-label="Title"
+                    value={title}
+                    placeholder={defaultTitle}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className="h-8 w-[220px] rounded-inset bg-paper px-3 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+                  />
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                {!one && guests.length > 1 && (
+                  <label className="flex items-center gap-2 text-meta text-ink-2">
+                    Who picks the time
+                    <select
+                      value={guests.includes(decider) ? decider : ""}
+                      onChange={(event) => setDecider(event.target.value)}
+                    >
+                      <option value="">Everyone agrees</option>
+                      {guests.map((g) => (
+                        <option key={g} value={g}>
+                          {fullName(g) ?? g}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <SendHint
+                  one={!!one}
+                  guests={guests.length}
+                  onSend={send}
+                  onSendSaid={() => void book("spoken")}
+                  onOffer={sources.offerTimes ? () => void offer() : null}
+                />
+                {one ? (
+                  <Button
+                    keepWidth
+                    variant="quiet"
+                    size="sm"
+                    disabled={busy || !account || !sources.createMeeting}
+                    aria-busy={busy || undefined}
+                    onClick={send}
+                  >
+                    {busy ? "Sending the invite" : "Send the invite"}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    disabled={!guests.length || offering || !sources.offerTimes}
+                    aria-busy={offering || undefined}
+                    onClick={() => void offer()}
+                  >
+                    {offering ? "Drafting the offer" : "Offer these times"}
+                  </Button>
+                )}
+              </div>
+              <p className="m-0 text-faint text-ink-3">
+                {one
+                  ? `With a ${account?.provider === "microsoft" ? "Teams" : "Meet"} link. Pick up to ${OFFER_MAX} to offer instead.`
+                  : "Atlas drafts the offer for your yes."}
+              </p>
+            </>
+          )}
+          {problem && (
+            <p role="alert" className="m-0 text-meta font-medium text-ink">
+              {problem}
+            </p>
+          )}
+        </div>
+      </section>
+    </OpenLayer>
   );
 }
 

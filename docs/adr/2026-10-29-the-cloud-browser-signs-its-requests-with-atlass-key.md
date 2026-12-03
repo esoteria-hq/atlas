@@ -1,7 +1,6 @@
 # The cloud browser signs its requests with Atlas's key
 
-Grok Bot signs its computer's requests (`sand-web-bot-auth`), and Atlas's cloud browser now does
-too, with Web Bot Auth (RFC 9421 message signatures), so a site that trusts Cloudflare's signed
+Atlas's cloud browser now signs its requests with Web Bot Auth (RFC 9421 message signatures), so a site that trusts Cloudflare's signed
 agents can tell it from an anonymous bot and challenge it less. The service signs inside Chrome:
 `cloud_computer/web_bot_auth.py` opens one browser-wide CDP `Fetch` session as Chrome starts and
 adds the headers to `Document`, `XHR` and `Fetch` requests. One session covers every tab, frame and

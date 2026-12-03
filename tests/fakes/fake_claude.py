@@ -28,7 +28,10 @@ answers fails, as a call Claude couldn't finish does. `fake.calls` records them.
 Its sign-in plays the real program's (seen 2026-11-29): signed out, or given a token from
 `claude setup-token` it doesn't take (`accepts`), the init still reports `apiKeySource: none`, and
 a turn's or call's one message carries `authentication_failed` before a ResultMessage that is an
-error."""
+error. At the plan's usage limit (`fake.at_its_limit(resets_at)`, until `fake.plan_resets()`) a
+session or call plays no turn and takes no answer: Claude Code says when the limit resets in a
+`rate_limit_event` (`rejected`), then its one message carries `rate_limit` before a ResultMessage
+that is an error."""
 
 import itertools
 import json
@@ -44,6 +47,8 @@ from claude_agent_sdk import (
     AssistantMessage,
     ClaudeAgentOptions,
     Message,
+    RateLimitEvent,
+    RateLimitInfo,
     ResultMessage,
     SystemMessage,
     TextBlock,
@@ -107,6 +112,22 @@ def signed_out_message() -> AssistantMessage:
     return AssistantMessage([TextBlock(SIGNED_OUT)], MODEL, error="authentication_failed")
 
 
+# What Claude Code says at the plan's usage limit, as its one message, written by itself.
+AT_ITS_LIMIT = "You've hit your limit · resets 6pm (UTC)"
+
+
+def limit_messages(resets_at: float) -> list[Message]:
+    """What a session or call reads at the plan's usage limit, which resets at `resets_at`."""
+    info = {"status": "rejected", "resetsAt": int(resets_at), "rateLimitType": "five_hour"}
+    return [
+        RateLimitEvent(
+            RateLimitInfo("rejected", int(resets_at), "five_hour", raw=info), "limit-1", "session-1"
+        ),
+        AssistantMessage([TextBlock(AT_ITS_LIMIT)], "<synthetic>", error="rate_limit"),
+        ResultMessage("success", 10, 0, True, 1, "session-1", result=AT_ITS_LIMIT),
+    ]
+
+
 def reviewing(call: Session) -> bool:
     """Auto Review checking an action: the only call sent its instructions."""
     return call.instructions == AUTO_REVIEW
@@ -139,6 +160,9 @@ class FakeClaude:
     signed_in: bool = True
     # The tokens from `claude setup-token` it takes; None: any.
     accepts: set[str] | None = None
+    # While the plan is at its usage limit: when it resets (Unix seconds), and the sessions and
+    # calls it holds back (None: every one).
+    limit: tuple[float, Matcher | None] | None = None
 
     def turn(self, *steps: Step, when: Matcher | None = None) -> None:
         """Script a session's turn: the next session's, or the first one `when` matches."""
@@ -152,6 +176,21 @@ class FakeClaude:
     def fallback(self, words: str, *, when: Matcher) -> None:
         """Answer every call beside a run `when` matches that no scripted answer took."""
         self.fallbacks.append((when, words))
+
+    def at_its_limit(self, resets_at: float, *, when: Matcher | None = None) -> None:
+        """Put the plan at its usage limit until `plan_resets`, for the sessions and calls `when`
+        matches (every one when None); Claude Code says it resets at `resets_at`."""
+        self.limit = (resets_at, when)
+
+    def plan_resets(self) -> None:
+        self.limit = None
+
+    def limited(self, session: Session) -> float | None:
+        """When the limit holding `session` back resets; None when it isn't held back."""
+        if self.limit is None:
+            return None
+        resets_at, when = self.limit
+        return resets_at if when is None or when(session) else None
 
     def connect(self, options: ClaudeAgentOptions) -> "_Client | _Call":
         given = options.system_prompt
@@ -220,6 +259,10 @@ class _Call:
             yield signed_out_message()
             yield ResultMessage("success", 10, 10, True, 1, "call", result=SIGNED_OUT)
             return
+        if (resets_at := self._fake.limited(self._session)) is not None:
+            for message in limit_messages(resets_at):
+                yield message
+            return
         words = self._fake.answered(self._session)
         if words is None:
             yield ResultMessage("error_during_execution", 10, 10, True, 1, "call", usage={})
@@ -277,6 +320,10 @@ class _Client:
         if not self._fake.signs_in(self._session.options):
             yield signed_out_message()
             yield ResultMessage("success", 10, 10, True, 1, "session-1", result=SIGNED_OUT)
+            return
+        if (resets_at := self._fake.limited(self._session)) is not None:
+            for message in limit_messages(resets_at):
+                yield message
             return
         message_id = f"msg_{next(_ids)}"
         cap = self._session.options.max_turns

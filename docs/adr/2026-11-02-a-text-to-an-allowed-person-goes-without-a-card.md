@@ -4,9 +4,8 @@ Amends `docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md`. I
 amendment replaces the rule-based grant below with Allowed recipients and Send texts without asking.
 
 Every text Atlas sent from the user's Messages waited on its card, whatever the user had said,
-while an email or Slack message to the same person could go after Auto Review. Grok Bot's text
-card offers "Always allow" for its recipient, and the developer chose the same on 2 Nov 2026: a
-text card to one person offers **Always allow for this person**, which saves an Allow
+while an email or Slack message to the same person could go after Auto Review. So the developer
+decided on 2 Nov 2026 that a text card to one person offers **Always allow for this person**, which saves an Allow
 automatically rule in the user's words ("Send texts to +15551234567 without a card", source
 `draft_card`, listed and removable wherever Auto Review rules are). Once it is saved, a later text
 to that person goes after Auto Review with no card (`sends_now.goes_now`, carried out by

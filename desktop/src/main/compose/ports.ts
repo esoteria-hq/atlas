@@ -7,6 +7,7 @@ import type {
   ComposeAppActResult,
   ComposeScreen,
   DecisionBy,
+  ModelKeyView,
   SessionEvent,
 } from "../../contract/generated";
 import type { NeedsSummary } from "../../shared/needs-summary";
@@ -31,6 +32,9 @@ export interface ComposeEngine {
    * `yesWord`. */
   appAct(words: string, yesWord?: string): Promise<ComposeAppActResult>;
   interrupt(sessionId: string): void;
+  /** What Settings › Model says Atlas runs on (`model_key.get`): a press held on the user's own
+   * AI names what that page offers. */
+  modelKey(): Promise<Pick<ModelKeyView, "use" | "plan">>;
   /** Every session event the engine sends; returns the unsubscribe. */
   onEvent(listener: (event: SessionEvent) => void): () => void;
   /** The user's decision on a card the capsule shows: approval.decide, clicked or said. */

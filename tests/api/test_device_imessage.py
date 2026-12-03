@@ -57,7 +57,7 @@ def test_imessage_search_asks_the_mac_and_puts_times_on_the_reps_clock(
         },
     )
     found = tool_output(fake_openai)
-    assert found["mac"] == "Vivek's MacBook Pro"
+    assert found["mac"] == "Rowan's MacBook Pro"
     assert found["messages"] == [{**CONFIRMED, "sent": "2026-10-09T14:30:00+05:30"}]
     assert found["message"] == "Found 1 text, searching from 2026-10-01 00:00 on."
 

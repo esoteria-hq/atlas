@@ -7,6 +7,7 @@ import datetime
 import re
 from dataclasses import dataclass
 
+from atlas.store.connections import Connection
 from atlas.store.rolodex_pages import LOG, Change, Refused, read, write
 
 _KIND = re.compile(r"[a-z][a-z -]*")
@@ -26,13 +27,17 @@ class LogEntry:
 @dataclass(frozen=True)
 class FirstFill:
     """How far the first fill has got: begun (any first fill heading), done (no source is owed
-    one), how far back the sources still reading back have read, the least far of them, and how
-    many people are left to read once a source is read back (None while none is)."""
+    one and no lost sign-in stopped it), going on (a source not stopped is still owed one), how
+    far back the sources still reading back have read, the least far of them, how many people are
+    left to read once a source is read back (None while none is), and the connection whose lost
+    sign-in stopped it partway (None while none did)."""
 
     begun: bool
     done: bool
+    going_on: bool
     reached_back_to: datetime.date | None
     people_left: int | None = None
+    stopped_by: Connection | None = None
 
 
 @dataclass(frozen=True)

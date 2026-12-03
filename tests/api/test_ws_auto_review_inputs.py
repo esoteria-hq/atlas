@@ -1,4 +1,4 @@
-"""What Auto Review reads beyond the chat excerpt, as Grok's reviewer reads it, over /ws with a
+"""What Auto Review reads beyond the chat excerpt, over /ws with a
 scripted reviewer: for work on the cloud computer, every earlier browser or computer input and
 text output since the user's request, as untrusted narration; and for a routine or trigger save,
 where the write came from (`write_provenance`), set by the engine from how the run started."""
@@ -90,7 +90,7 @@ def test_a_click_is_reviewed_with_every_earlier_computer_step_since_the_users_re
         rpc,
         "Book me a demo on acme.com",
         ToolCall("OpenUrl", {"url": FORM}, call_id="call-1"),
-        ToolCall("TypeIntoElement", {"ref": 7, "text": "Vivek"}, call_id="call-2"),
+        ToolCall("TypeIntoElement", {"ref": 7, "text": "Rowan"}, call_id="call-2"),
         ToolCall("ClickElement", {"ref": 7}, call_id="call-3"),
     )
 
@@ -105,7 +105,7 @@ def test_a_click_is_reviewed_with_every_earlier_computer_step_since_the_users_re
     assert "Book a demo" in steps[1]["content"]
     assert json.loads(steps[2]["content"].removeprefix("TypeIntoElement ")) == {
         "ref": 7,
-        "text": "Vivek",
+        "text": "Rowan",
     }
     assert all(PRICING not in step["content"] for step in steps)
     assert all("ClickElement" not in step["content"] for step in steps)

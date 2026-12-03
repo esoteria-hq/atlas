@@ -73,7 +73,7 @@ def seeded(
             session_id=session,
             tool_call_id="reviewed-call",
             connection_id=connection,
-            account="vivek@esoteria.ai",
+            account="rowan@example.com",
             kind=kind,
             payload=payload if payload is not None else CASES[kind],
             summary=summary,

@@ -53,7 +53,7 @@ DANA_PAGE = PageSubject(kind="rolodex", id="people/dana-kim.md")
 def database(isolated_home: Path) -> Iterator[sqlite3.Connection]:
     with closing(connect()) as opened:
         save_connection(
-            opened, provider="google", address="me@esoteria.ai", name="Me", scopes=(), now=1.0
+            opened, provider="google", address="me@example.com", name="Me", scopes=(), now=1.0
         )
         yield opened
 
@@ -157,7 +157,7 @@ def test_what_waits_on_needs_you_is_said_as_what_it_is_a_draft_only_when_it_is_o
             session_id=work("job", summary, NOW).session_id,
             tool_call_id=summary,
             connection_id=None,
-            account="me@esoteria.ai",
+            account="me@example.com",
             kind=kind,
             payload={},
             summary=summary,

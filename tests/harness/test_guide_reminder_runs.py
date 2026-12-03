@@ -1,5 +1,5 @@
 """A run that uses an app's tools before loading its connector guide hears, on the call's result,
-to load the guide first, as Grok Bot's runs do; once loaded, no more; in work nobody asked for
+to load the guide first; once loaded, no more; in work nobody asked for
 too; never in a run that can't load a skill
 (docs/adr/2026-11-16-an-apps-tool-result-reminds-atlas-to-load-its-guide.md)."""
 

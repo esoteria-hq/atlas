@@ -20,7 +20,7 @@ const read = (name: string, depth = 0): string =>
     depth > 4 ? "" : read(inner, depth + 1),
   );
 
-// The spec's list, copied from SEP-1865 (refs-akash/interactive-connectors-2026-11-10/
+// The spec's list, copied from SEP-1865 (interactive-connectors-2026-11-10/
 // spec-sources/apps-draft.mdx, McpUiStyleVariableKey, as kept on 2026-11-10).
 const SPEC_NAMES =
   `--color-background-primary --color-background-secondary --color-background-tertiary

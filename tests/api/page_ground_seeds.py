@@ -54,7 +54,7 @@ def a_meeting(
         "title": title,
         "start": start.isoformat(),
         "end": (start + timedelta(minutes=minutes)).isoformat(),
-        "attendees": ["me@esoteria.ai", *guests],
+        "attendees": ["me@example.com", *guests],
         "agenda": agenda,
     }
     saved = meetings.save_meeting(
@@ -153,7 +153,7 @@ def a_draft(
         session_id=task.session_id,
         tool_call_id=uuid.uuid4().hex,
         connection_id=None,
-        account="me@esoteria.ai",
+        account="me@example.com",
         kind="email.send",
         payload={"to": [to], "subject": summary, "body": body},
         summary=summary,

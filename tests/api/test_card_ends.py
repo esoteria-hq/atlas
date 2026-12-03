@@ -1,7 +1,6 @@
 """A waiting card says when it leaves Needs you only when its time is real (V62): the moment its
-work set ("before the 16:00 slot") or its Open item's deadline, as Grok Bot shows time left only
-on an offer with a real limit ("Price good for {duration}", its study's
-prompts/real-system-prompt/cards/CARD-TYPES.md:71); the end of the user's working day, which
+work set ("before the 16:00 slot") or its Open item's deadline, as time left shows only on an
+offer with a real limit ("Price good for {duration}"); the end of the user's working day, which
 every card has, is never said."""
 
 from contextlib import closing

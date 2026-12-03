@@ -1,4 +1,4 @@
-// Installing a downloaded update while the user is away, as Grok Bot does: only with the screen
+// Installing a downloaded update while the user is away: only with the screen
 // locked and the computer idle ten minutes, through the same guarded install as Restart to update
 // (docs/adr/2026-11-02-a-ready-update-installs-while-the-user-is-away.md).
 

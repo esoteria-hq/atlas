@@ -20,7 +20,7 @@ Atlas's coding agent (OpenCode) on the cloud computer: its server, skills, recei
   from one process outside their sandboxes. Its
   coding skills (`coding_agent/skills/<name>/SKILL.md`, each with a `PROVENANCE.md`: systematic
   debugging, test-driven development, code review, simplifying code, a spike, fixing CI and merge
-  conflicts, from Hermes and Cursor Team Kit, MIT) reach every job through the config's
+  conflicts, from Hermes and other MIT-licensed sources) reach every job through the config's
   `skills`, pointed at the installed release (`opencode.SKILLS`), outside the repository so
   no checkout carries them into Atlas's own skills; `tests/test_coding_skills.py` checks them. Its
   server, like the user's own coding agents' processes below, keeps its temporary files beside
@@ -49,13 +49,13 @@ Atlas's coding agent (OpenCode) on the cloud computer: its server, skills, recei
   session, and a later task of the job's chat naming the job's task (`from_task_id`) takes the
   ended job over, its next turn that task's command; a routine's next run does the same naming
   the earlier run's session too (`from_session_id`), and the job moves to its session. `coding_files.py` holds what a job is handed
-  and leaves: `images` and `files` on a start or reply, home folder files checked against Grok
-  Bot's limits (25 MB each, a video 15 MB, 46 MB a call, documents or text only, .env-style names
+  and leaves: `images` and `files` on a start or reply, home folder files checked against
+  its limits (25 MB each, a video 15 MB, 46 MB a call, documents or text only, .env-style names
   refused) and copied into the repository's `uploads/` (left out by `.git/info/exclude`), listed
   in the prompt, each image also an OpenCode file part (the relay's model is told it takes
   images); the screenshots and recordings the coding agent saved in the repository's
   `atlas-artifacts/` (left out by `.git/info/exclude` too), every one while it works and those
-  named in its last words once it ended (twelve at most), Grok Bot's cloud agent's artifacts, each
+  named in its last words once it ended (twelve at most), each
   in the receipt's `artifacts` by its home folder path, digest, kind (image or video) and size
   for the engine to read as a saved file, show the user and link in the pull request; and the full
   transcript, JSONL at `~/coding-jobs/<job id>.transcript.jsonl`, written

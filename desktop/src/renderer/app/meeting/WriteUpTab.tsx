@@ -178,7 +178,7 @@ function Commitments({
     }
     setBusy(null);
   };
-  // Round 6 (Akash: meeting notes as cards, the one loop everywhere): each of the rep's promises
+  // Meeting notes as cards, the one loop everywhere: each of the user's promises
   // is an Atlas card. Lit (the first that Atlas can act on lights as the page opens), "do it" by
   // voice, the keys the fallback; once filed, waiting on the rep or done it just says so.
   const actionable = record.yours.filter((c) => {

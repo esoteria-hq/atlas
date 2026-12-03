@@ -69,14 +69,16 @@ export function runEventListener(
       case "message.complete": {
         const { status, error, held, reason } = event.payload;
         // A reply held on the model goes on by itself once it works: it is late, not failed. Held
-        // on the user (a used-up allowance, their own key wanted), it says what carries it on.
-        const failed = !held
-          ? ERRORS.runFailed(error ?? null)
-          : reason === "allowance_used"
-            ? ERRORS.heldOnAllowance
-            : reason === "your_key"
-              ? ERRORS.heldOnYourKey
-              : ERRORS.heldOnModel;
+        // on the user (a used-up allowance), it says what carries it on; on their own AI, held or
+        // not, the engine's words, which the reply's ending line reads beside Settings › Model.
+        const failed =
+          reason === "your_key"
+            ? (error ?? ERRORS.heldOnYourKey)
+            : !held
+              ? ERRORS.runFailed(error ?? null)
+              : reason === "allowance_used"
+                ? ERRORS.heldOnAllowance
+                : ERRORS.heldOnModel;
         if (showsRun()) {
           updateReply((reply) => withRunEvent(reply, event));
           const comeback = $chat.get().messages.find(isStreaming)?.comeback;

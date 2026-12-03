@@ -9,11 +9,8 @@ for a Slack post when no card was made (E102). A Wake-up's result card said a Li
 nothing went out this month while What Atlas did listed three emails (D1, trace 44573907…). Atlas
 had no tool to read that page.
 
-Grok Bot shows a card in a chat only when `SendToUser` lists an id that a tool's result gave it
-that turn. It refuses any other id: "cards lists …, which no tool result gave this turn, so nothing
-was sent" (`unknownRenderCardError`, `send-message-tool.ts:300`;
-`~/code/grok-re/system-prompt/cards/CARD-TYPES.md:161,166`). Atlas's cards are made by the tool
-that proposes them, not listed by the message, so Atlas checks the same thing from the other side
+Atlas's cards are made by the tool that proposes them, not listed by the message, so a message's
+words can claim a card that no tool made. Atlas checks those words
 (`atlas/tools/card_claims.py`):
 
 - **A chat message.** `SendToUser` refuses words that point at a card, such as a card or button
@@ -35,40 +32,32 @@ card you can edit and send" before any card was asked for, and no card followed 
 draft card is could not be sent. The patterns now look for words that place a card (below, above,
 here, up) or say Atlas has put one up, and leave the bare name of a kind of card alone.
 
-This check is Atlas's own. Grok Bot has none for its draft or Connect cards: its `SendToUser`
-checks a message's words only against the cards the same send lists by id (`RENDER_CARDS_RESTATED_ERROR`,
-`~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/src/runner/tools/send-message-tool.ts:299`)
-and against its link, shopping and shipment fields (`:297`, `:325`, `:466`); its draft card is made
-by `DraftExternalMessage`, and nothing checks words that claim one. Atlas keeps the check because its
-model made exactly that claim with no card behind it.
+The check is there because the model made exactly that claim with no card behind it.
 
 ## Two mechanisms
 
 Atlas now has two checks on what a message says about cards, for two kinds of card:
 
-- **Info cards show by id, Grok Bot's way**
+- **Info cards show by id**
   ([Info cards show by id](2026-11-07-info-cards-show-by-id.md)). A tool that found a story gives
   its card an id, `SendToUser` lists it, and a send whose words restate a listed card is refused.
   The card exists because the tool made it, so nothing has to check a claim about it.
-- **Draft, approval and Connect cards are made by the tool that proposes them, and this check is
-  Atlas's own.** Grok Bot has none for them (above), so a message can claim one that no tool
-  made. The check refuses that claim unless a call of the turn made a card or one still waits. A
+- **Draft, approval and Connect cards are made by the tool that proposes them.** Nothing lists
+  them by id, so a message can claim one that no tool made. The check refuses that claim unless a call of the turn made a card or one still waits. A
   send that lists info cards skips it, because it does show cards.
 
-Grok Bot's verified-state line was already in `SendToUser`'s description, word for word: "Say
+The verified-state line was already in `SendToUser`'s description: "Say
 'done' only once the end state is verified; otherwise name the actual state (drafted, sent,
 waiting, blocked)". This change doesn't touch it.
 
 The chat also gets `ReadTrail` (`atlas/tools/trail_read.py`). It reads What Atlas did for a period
 of days: what went out, to whom, on whose say-so and whether it went with no card. So "what did
-you send?" is answered from the record, as Grok Bot's bots read their own past work
-(ReadTranscript and ReadAgentActivity, `~/code/grok-re/system-prompt/tools-all/TOOLS.md:1514,1528`).
-It reads the records the page lists (`store.trail_kept`, which the page now reads too). What Atlas
+you send?" is answered from the record. It reads the records the page lists (`store.trail_kept`, which the page now reads too). What Atlas
 learned stays RecallMemory's.
 
 ## Considered options
 
-- **A `cards` field on SendToUser with tool-given ids, as Grok Bot has.** Rejected for draft,
+- **A `cards` field on SendToUser with tool-given ids.** Rejected for draft,
   approval and Connect cards. Atlas's desktop already shows each of them under the call that made
   it, so listing ids would change nothing the user sees. The words would still need checking,
   because the false claims were in the words. Info cards do show by id now
@@ -83,13 +72,13 @@ While a launch's approval card waited, a chat sent "The job for your sales onboa
 up and waits on your OK to run" and then "The job's still waiting on your approval card", in the
 turn that raised it (ticket 33, Mac run 2026-11-12-19-49-46-84518). The held call's own result had
 told it to: "If you mention this work before they answer, say it waits on the user's card".
-Grok Bot's approval and money cards pause its run until answered
-(`~/code/grok-re/system-prompt/cards/CARD-TYPES.md:139`), so nothing is said beside them. So
+An approval or money card holds the turn until it is answered, so nothing should be said beside
+it. So
 `SendToUser` now refuses words that point at a card while an approval or money card the turn
 raised still waits (`card_claims.holds_the_turn`, the same turn lock that stops new effects), and
 the held call's result, the Auto Review card's and the lock's no longer ask for such a message.
 A draft or Connect card the turn made still lets such words go: a draft lets the turn carry on
-(`2026-10-30-chat-cards-follow-grok-bots-card-workflow.md`).
+(`2026-10-30-chat-cards-follow-one-card-workflow.md`).
 
 The same holds for words the run ends on without `SendToUser`, which the harness sends for it when
 the turn has been quiet. A live run refused "approve it on your Mac and I'll pick it up from

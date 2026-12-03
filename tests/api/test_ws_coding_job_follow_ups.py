@@ -1,9 +1,9 @@
-"""A coding job followed up, read back and handed files, Grok Bot's way with its cloud agent:
+"""A coding job followed up, read back and handed files:
 `reply` sends more work to the same job so it keeps its branch, queued after its current turn
 or, with `interrupt`, ending it; the follow-up's end wakes the run as a launch's does, with the
 second result, and the same pull request is updated. `dump` writes the job's whole transcript to
 a file on the cloud computer, and a finished job's transcript is written already. Screenshots and
-files on the cloud computer reach the coding agent on a launch and on a reply, within Grok Bot's
+files on the cloud computer reach the coding agent on a launch and on a reply, within their
 limits."""
 
 import json

@@ -35,6 +35,7 @@ from claude_agent_sdk import (
     CLINotFoundError,
     HookMatcher,
     Message,
+    RateLimitEvent,
     ResultMessage,
     SdkMcpTool,
     SystemMessage,
@@ -58,6 +59,7 @@ from atlas.harness import (
     claude_subscription,
     conversation_notes,
     early_wake,
+    plan_limit,
     stopped_calls,
     task_endings,
 )
@@ -74,7 +76,7 @@ from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
 from atlas.source_evidence import tool_result
-from atlas.store import runs, tasks, waits
+from atlas.store import runs, task_progress, tasks, waits
 from atlas.store import sessions as stored
 from atlas.store.db import transaction
 from atlas.store.sessions import JsonObject, ToolCall, active_history, add_message
@@ -94,8 +96,8 @@ NOT_ATLAS = "Only Atlas's tools work here: use the mcp__atlas__ tools you were g
 _NOT_ANSWERED = "Not run: the turn ended."
 
 NOT_SIGNED_IN = (
-    "Claude Code isn't signed in on this computer. Run `claude` once to sign in with your Claude"
-    " plan, then send this again."
+    "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to"
+    " sign in, or choose another in Settings › Model."
 )
 AT_ITS_LIMIT = (
     "Your Claude plan has reached its usage limit for now. Send this again once it resets."
@@ -231,6 +233,8 @@ class _Turn:
         self._usage: dict[str, Usage] = {}
         self._recorded: set[str] = set()
         self._error: str | None = None
+        # When the plan's usage limit Claude Code said it met resets (Unix seconds).
+        self._resets_at: float | None = None
         self._ended = False
 
     async def events(self, request: ModelRequest) -> AsyncGenerator[RunEvent]:
@@ -333,6 +337,8 @@ class _Turn:
                     len(offered),
                     others,
                 )
+            case RateLimitEvent(rate_limit_info=limit) if limit.status == "rejected":
+                self._resets_at = limit.resets_at
             case ResultMessage():
                 for event in self._finished(item):
                     yield event
@@ -347,9 +353,11 @@ class _Turn:
                 pass
 
     def _said(self, message: AssistantMessage) -> None:
-        self._model = message.model or self._model
         if message.error is not None:
+            # Claude Code's own words for what went wrong, never the model's reply.
             self._error = message.error
+            return
+        self._model = message.model or self._model
         if message.message_id and message.usage:
             self._usage[message.message_id] = usage_of(message.usage)
         for block in message.content:
@@ -444,6 +452,11 @@ class _Turn:
             self.spent = self._ended = True
             return []
         failed = result is not None and result.is_error
+        if self._error == "rate_limit" and (
+            waiting := plan_limit.waits(self._run, self.total, self._resets_at)
+        ):
+            logger.info("Claude's plan is at its usage limit until %s", self._resets_at)
+            return [self._end(waiting)]
         if failed or self._error is not None:
             said, why = _FAILURES.get(self._error or "", (NOT_FINISHED, "other"))
             logger.warning(
@@ -488,6 +501,7 @@ class _Turn:
                 self._record(self._usage[key], message_id)
                 self._recorded.add(key)
         if task:
+            task_progress.reset_retry(run.connection, task.id)
             tasks.advance_iteration(run.connection, task)
         return True
 

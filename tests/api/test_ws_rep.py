@@ -22,8 +22,8 @@ def test_a_connected_mailbox_never_names_the_user_only_their_rename_does(
     }
     connect_google(rpc, browser, fake_google, "priya@acme.com", name="Priya Raman")
 
-    # Grok Bot names the user only from the account they signed in to it with (user-identity-
-    # prompt.ts); a connected app's account name is no source.
+    # Atlas names the user only from the account they signed in to it with; a connected app's
+    # account name is no source.
     assert rpc.call("rep.get")["name"] is None  # allow-word: rep
     assert rpc.call("rep.get")["mailbox"] == {"provider": "google", "address": "priya@acme.com"}
     assert rpc.call("rep.rename", {"name": "  Priya   R  "}) == {"name": "Priya R"}
@@ -44,16 +44,16 @@ def test_the_users_own_addresses_are_every_connected_accounts(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
     connect_google(rpc, browser, fake_google, "Priya@Acme.com", name="Priya Raman")
-    connect_google(rpc, browser, fake_google, "priya.raman@gmail.com")
+    connect_google(rpc, browser, fake_google, "priya.raman@example.com")
 
-    assert rpc.call("rep.get")["addresses"] == ["priya.raman@gmail.com", "priya@acme.com"]
+    assert rpc.call("rep.get")["addresses"] == ["priya.raman@example.com", "priya@acme.com"]
 
 
 def test_atlas_knows_the_user_by_the_name_they_gave_never_a_mailbox_or_computers_name(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> None:
     devices.seen(
-        connect(), "mac-1", name="Vivek's MacBook Air", platform="macos", connectors=[], now=1.0
+        connect(), "mac-1", name="Rowan's MacBook Air", platform="macos", connectors=[], now=1.0
     )
     connect_google(rpc, browser, fake_google, "dana@acme.com", name="Dana Reyes")
     fake_openai.reply("Hi.")
@@ -64,16 +64,15 @@ def test_atlas_knows_the_user_by_the_name_they_gave_never_a_mailbox_or_computers
     rpc.call("rep.rename", {"name": "Dana Reyes"})  # allow-word: rep
     rpc.submit(rpc.call("session.create")["session_id"], "Draft a note to Sam")
 
-    assert "Your user is" not in unnamed and "Vivek" not in unnamed
+    assert "Your user is" not in unnamed and "Rowan" not in unnamed
     assert "Your user is Dana Reyes" in prompt_sent(fake_openai.requests[-1])
 
 
 def test_atlas_knows_the_user_by_the_account_they_signed_in_with_until_they_type_a_name(
     client: TestClient, fake_openai: FakeOpenAI
 ) -> None:
-    # Grok Bot's "Your user is {name}" comes from the signed-in account's full name, sent with
-    # each request (grok-bot-harness/src/runner/system-prompt-assembly.ts:641-645); the gateway
-    # names the Account so, percent-encoded.
+    # "Your user is {name}" comes from the signed-in account's full name, sent with each
+    # request; the gateway names the Account so, percent-encoded.
     fake_openai.reply("Hi.")
     fake_openai.reply("Hi again.")
 

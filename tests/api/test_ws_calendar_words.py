@@ -20,7 +20,7 @@ from tests.fakes.outlook_calendar import OutlookEvent
 
 type Json = dict[str, Any]
 
-USERS_ADDRESS = "vivek@esoteria.ai"
+USERS_ADDRESS = "rowan@example.com"
 WORDS = "Rahul Mehta (COO, Northwind) signs off the pilot budget."
 GUESTS = [("Priya Shah <priya@northwind.com>", "accepted"), ("rahul@northwind.com", "needsAction")]
 

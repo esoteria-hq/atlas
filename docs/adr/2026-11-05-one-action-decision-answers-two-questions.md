@@ -75,8 +75,8 @@ candidate 04 (run kind) the decision needs; candidate 04's toolsets and prompt a
 ## What the rules say, as decided while building it
 
 - An action set to Always allow goes with no review, so no Auto Review rule is checked for it,
-  Ask first included. Only the reviewer applies the user's rules, and Grok Bot's Always allow is
-  the same; only a team admin's Ask first overrides it there, and Atlas has no admins.
+  Ask first included. Only the reviewer applies the user's rules; Atlas has no team admin whose Ask
+  first could override it.
 - A Round brings no card, and neither does work a Round started: its Subagents' Auto Review cards
   and website sends are left to the item's check too (`run_rules.brings_no_card` reads
   `in_a_round`).

@@ -1,5 +1,5 @@
 // A card whose send its connection turned back, because the connection needed reconnecting,
-// returned to waiting (FIX-SPEC-QUEUE Q3, Q-R8 to Q-R10; V17 the Grok Bot way): it comes up as a
+// returned to waiting (FIX-SPEC-QUEUE Q3, Q-R8 to Q-R10; V17): it comes up as a
 // reminder that it didn't go, asking for the yes again. The engine marks it
 // `failed_before: { at, connection_id }` and never sends on the old yes
 // (atlas/store/returned_cards.py).

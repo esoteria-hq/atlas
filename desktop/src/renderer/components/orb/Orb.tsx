@@ -2,7 +2,7 @@
 // (atlas-orb.js, brand v5). Below 64px the sphere holds still and light passing over its dots tells
 // the state. It pauses whenever it is off screen or the window is hidden, and an idle orb settles
 // (its light eases to rest over about 300 ms, then stops) while Atlas is behind another app: a
-// quiet page costs almost nothing (Akash, 2026-10-14). A state that is doing something, working or
+// quiet page costs almost nothing. A state that is doing something, working or
 // alerting, keeps moving so it still reads from across the room; focus moves the orb again at once.
 // Reduced motion draws one still frame. Decorative: the words beside it say what Atlas is doing.
 import { useEffect, useRef } from "react";

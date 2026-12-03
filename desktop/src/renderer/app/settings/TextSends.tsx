@@ -1,4 +1,4 @@
-// Settings › Auto-review › Texts, Grok Bot's way: every text from the user's Mac asks first.
+// Settings › Auto-review › Texts: every text from the user's Mac asks first.
 // Text anyone without asking, off by default, skips the card for every text; the people Atlas can
 // text without asking, each added by Always allow on a text card and each with Remove, skip it for
 // that person (`api/text-sends.ts`). Auto Review still checks each text that goes without a card,

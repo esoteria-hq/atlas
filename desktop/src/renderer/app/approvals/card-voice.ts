@@ -67,7 +67,7 @@ export function useHeldBy(card: ApprovalCard | null): LostApp | null {
 }
 
 /** A held card off a chat (R76): Reconnect is its main key in place of its yes, which is never
- * drawn. A chat's cards keep Grok Bot's keys as they are, its Connect card under the message
+ * drawn. A chat's cards keep their keys as they are, its Connect card under the message
  * asking for the app (V18). */
 export function useWaitsOn(card: ApprovalCard | null): LostApp | null {
   const held = useHeldBy(card);

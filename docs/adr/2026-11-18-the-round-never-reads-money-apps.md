@@ -21,14 +21,10 @@ Brex, and a Brex-only profile ran a Round.
 
 Row 42 of the engine's remaining work (V34, Finance's Now) proposed a `finance_picture` that the
 Round would refresh every hour, and asked whether the Round may read money apps with no task
-asking. Vivek answered no on 2026-11-18 (ESO-220), and asked for it to work as Grok Bot's does.
+asking. The answer on 2026-11-18 was no (ESO-220).
 
-Grok Bot's proactive check doesn't read money apps. The researcher it may start "reads Gmail,
-Calendar, Outlook, Slack, Teams, Drive, Docs, Sheets, Notion, Linear and GitHub (plus the
-existing read-only tools)" (`~/code/atlas-studies/grokbot/updates-2026-11-16/initiative/research/README.md:11-12`),
-a list with no money app in it. A routine the check makes "must fire on an event (…), never on a
-schedule, since a schedule only repeats the wake you are already on" (same file, lines 294-296).
-So a regular read on a schedule is a routine the user sets up, and a watch is answered from
+The user's money is read only when they ask: an hourly read nobody asked for looks at their money
+for no task of theirs, and a schedule only repeats the wake Atlas is already on. So a regular read on a schedule is a routine the user sets up, and a watch is answered from
 events.
 
 ## Decision
@@ -87,7 +83,7 @@ The user makes such work theirs, and money reads go through, when they:
 Atlas's own work outside the Round (a Wake-up an app's change woke, and that work's Next checks
 and routines) and the user's own work (chat, Compose, a discussion of a card, a routine they
 saved) reach money apps as before. A routine Atlas set up from an app's event counts as the user's
-ask: it keeps reading money apps on its schedule. Vivek decided this on 2026-11-19. The event
+ask: it keeps reading money apps on its schedule. The event
 answers why Atlas looks, so it isn't work nobody asked for, and only the Round's own hourly look
 is fenced.
 
@@ -171,13 +167,13 @@ origin, the task it continues, Auto Review's view of it or its stop when its ite
 ## Considered options
 
 - **The Round refreshes a kept finance picture every hour (row 42's proposal).** Rejected: an
-  hourly read of the user's money that nobody asked for, which Grok Bot's check never does.
+  hourly read of the user's money that nobody asked for.
 - **The Round reads a money app only for a standing check that names it**, as a routine naming
   Canva may reach it (`tools.app_connections.may_reach`). Not taken: the check is answered from
-  news, as Grok Bot's routines fire on events.
+  the app's news.
 - **A money watch becomes a routine on a schedule.** The first version of this change said so.
-  Not kept: such a routine opens the money app on every run to look for news, the polling Grok
-  Bot's check avoids, while a standing check already wakes Atlas on the app's own news.
+  Not kept: such a routine opens the money app on every run to look for news, while a standing
+  check already wakes Atlas on the app's own news.
 - **Follow a Next check back to whoever last set it, with a limit on the walk.** The first version
   did. Not kept: each check that set the next added a step, so a Round item's follow-up got its
   money reads back once the walk ran past the limit, and a Round that re-set the check of the

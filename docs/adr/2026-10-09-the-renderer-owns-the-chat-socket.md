@@ -18,6 +18,5 @@ also reports its socket's state to main (`window.atlas.reach.report`: connecting
 reconnecting, not set up, closed), and main tells it back the one connection state it keeps
 (`shared/reach.ts`). Only those states cross, never a frame. Main counts it
 with Compose's own socket and every sign-in check, so the window's banner and the tray read one
-state and can't disagree, as Grok Bot's windows read one stream from its coordinator process
-(`~/code/grok-re/static/extracted/dist/node-agent-coordinator/main.cjs`). The socket, its
+state and can't disagree. The socket, its
 reconnects and its replay stay the window's.

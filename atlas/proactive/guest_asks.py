@@ -2,7 +2,7 @@
 confusing, on day 6 whether they would pay to keep Atlas and why not
 (docs/adr/2026-11-25-a-guests-feedback-reaches-the-developer-through-the-builder.md).
 
-Each ask is a hidden turn of Atlas's own (Grok Bot's hidden wake, `api.chat_wakes.own_turn`) in a
+Each ask is a hidden turn of Atlas's own (a hidden wake, `api.chat_wakes.own_turn`) in a
 chat Atlas starts for the week, "Your free week", so Atlas speaks through SendToUser as in any
 turn, and the guest's first reply there is their answer (`guest_feedback.said`). Each day is asked
 once, within its own days of the week, while the chat has no turn going; a guest who paid, or a

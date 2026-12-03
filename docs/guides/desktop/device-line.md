@@ -104,7 +104,7 @@ outgoing row in `chat.db` (`attachment.filename`, as `~/…`) within `CONFIRM_MS
 answered `confirmed: false`, as is a file failing once something went (a failure before
 anything went is Messages' refusal); the words are confirmed the same way, by an outgoing row
 holding exactly them, and someone new iMessage can't reach (-1728, -1700) is sent to again over
-SMS, as Grok Bot's SendIMessage does, while a conversation keeps its service. The first send asks macOS to let Atlas control Messages;
+SMS, while a conversation keeps its service. The first send asks macOS to let Atlas control Messages;
 the signed app carries `NSAppleEventsUsageDescription` and the
 `com.apple.security.automation.apple-events` entitlement hardened-runtime sends need
 (`scripts/package-desktop.mjs`, `build/entitlements.mac.plist`). `src/main/osascript.ts` runs
@@ -294,7 +294,7 @@ off until switched on, shows macOS's Contacts prompt only at switch-on (`access(
 checked each read without one.
 The user's Coding tool setup (`src/main/coding-tool-setup/`, under Files' switch): `coding_tools.read`
 reads Claude Code's `~/.claude` and `~/.claude.json` (or `$CLAUDE_CONFIG_DIR` and its own
-`.claude.json`) or Codex's `~/.codex` (or `$CODEX_HOME`) as Grok Bot's reader does: MCP connectors
+`.claude.json`) or Codex's `~/.codex` (or `$CODEX_HOME`): MCP connectors
 by name with their transport (`stdio · <command's file name>`, `http`, a type), plugins, skills,
 commands (`team:standup`) and the last 256 KB of `history.jsonl` as prompts, a slash command or
 pasted stand-in left out; sessions are only counted. At most 24 setup items, then the newest

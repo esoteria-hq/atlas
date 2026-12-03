@@ -479,13 +479,13 @@ async def browser_vision(args: JsonObject, context: ToolContext) -> str:
     return json.dumps(labelled, ensure_ascii=False)
 
 
-# RequestTakeOver's reasons, Grok Bot's; and the old `purpose` each was before.
+# RequestTakeOver's reasons; and the old `purpose` each was before.
 TAKE_OVER_REASONS = ("auth", "captcha", "payment", "other")
 _OLD_PURPOSES = {"sign-in": "auth", "verification": "captcha", "manual": "other"}
 
 
 def take_over_asked(args: JsonObject) -> tuple[str, str]:
-    """A Take over call's reason and its one-line instruction, from Grok Bot's shape or, in a
+    """A Take over call's reason and its one-line instruction, from the current shape or, in a
     call or stored step from before the rename, the old one (`reason` the words, `purpose`)."""
     if "purpose" in args or "instruction" not in args:
         purpose = str(args.get("purpose", "sign-in"))
@@ -608,7 +608,7 @@ _TOOLS: dict[str, _Tool] = {
         ("open", "a web page"),
         "page input",
         card=ActionCard(APP, "Open {url|a web page}", "Open", (Line("Page", "url"),)),
-        # Grok's browser reviews every page it goes to: an address can carry data out.
+        # Every page the browser goes to is reviewed: an address can carry data out.
         effects=Effects(
             scope_checked=True,
             review="mixed",

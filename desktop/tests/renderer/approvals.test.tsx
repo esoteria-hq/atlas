@@ -14,7 +14,7 @@ const EMAIL: ApprovalCard = {
   id: "card-1",
   session_id: "session-1",
   kind: "email.send",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: "Email to priya@acme.com: Contract",
   heading: "Send Priya the contract",
   status: "pending",
@@ -122,7 +122,7 @@ async function proposed(engine: FakeEngine, proposed: ApprovalCard = EMAIL) {
       true,
       "Proposed: waiting for the rep's approval.",
     );
-    // A chat's card, as the engine places it (no Not now, and its keys as Grok Bot's).
+    // A chat's card, as the engine places it (no Not now, and a chat card's keys).
     run.proposeCard("call-1", { place: "chat", ...proposed, session_id: run.sessionId });
     run.complete("It's waiting for your approval.");
   });
@@ -137,8 +137,8 @@ describe("approval cards", () => {
     // What it is about heads the card, its subject a field; with one account to send from, the
     // card doesn't name it.
     expect(within(shown).getByRole("heading", { name: "Send Priya the contract" })).toBeVisible();
-    expect(shown).not.toHaveTextContent("vivek@esoteria.ai");
-    // Its fields are inputs while it waits (Grok Bot's draft, edited in place).
+    expect(shown).not.toHaveTextContent("rowan@example.com");
+    // Its fields are inputs while it waits (a draft edited in place).
     expect(within(shown).getByRole("combobox", { name: "To" })).toHaveValue("priya@acme.com");
     expect(within(shown).getByRole("combobox", { name: "Cc" })).toHaveValue("raj@acme.com");
     expect(within(shown).getByRole("textbox", { name: "Subject" })).toHaveValue("Contract");
@@ -202,7 +202,7 @@ describe("approval cards", () => {
     await waitFor(() => expect(card()).toHaveTextContent("Subject Signed contract"));
   });
 
-  it("Ctrl+Enter in any of its fields sends it as it stands (Grok Bot's editable draft)", async () => {
+  it("Ctrl+Enter in any of its fields sends it as it stands", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine);
 
@@ -218,9 +218,9 @@ describe("approval cards", () => {
   });
 
   it("names the account it goes from when the rep has more than one", async () => {
-    await proposed(new FakeEngine(), { ...EMAIL, acts_from: "vivek@esoteria.ai" });
+    await proposed(new FakeEngine(), { ...EMAIL, acts_from: "rowan@example.com" });
 
-    expect(card()).toHaveTextContent("From vivek@esoteria.ai");
+    expect(card()).toHaveTextContent("From rowan@example.com");
   });
 
   it("Discard drops the card's keys without sending and keeps its outcome", async () => {

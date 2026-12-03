@@ -1,5 +1,5 @@
 """An Auto Review card (`auto_review.action`) as the user sees it: a title naming the app and what
-the action does there, Grok's way ("Allow Atlas to make changes in HubSpot?"), the reviewer's
+the action does there ("Allow Atlas to make changes in HubSpot?"), the reviewer's
 reason, the sentence Always allow would save, and the blocked action exactly as Allow once
 carries it out, each argument of the call on its own line."""
 

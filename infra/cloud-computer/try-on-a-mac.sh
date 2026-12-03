@@ -247,7 +247,7 @@ ask_atlas() {
 said() { grep -qiE "$2" ".verify/$RUN/evidence/try-on-a-mac/$1.aria.txt"; }
 
 new_chat() {
-  "${V[@]}" click button "New chat" --exact >/dev/null
+  "${V[@]}" click button "Start a new chat" --exact >/dev/null
   "${V[@]}" wait textbox "Message Atlas" --timeout 60000 >/dev/null
 }
 

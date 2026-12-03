@@ -1,0 +1,246 @@
+"""The installer's test computer (tests/scripts/test_install*.py): scripts/install.sh run as
+`curl … | bash` runs it, the script on stdin. The code comes from a local repository; uv, the
+engine (`atlas`), launchctl, systemctl, curl, uname, unzip, sysctl and an installed Chrome are
+stand-ins on PATH that record how they were run. The host's own programs are on PATH too, but
+never its Chrome or Chromium."""
+
+import os
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+from tests.waits import HANG_GUARD
+
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "install.sh"
+MAC_LABEL = "ai.esoteria.atlas.engine"
+CHROME_LABEL = "ai.esoteria.atlas.chrome"
+CHROME_NAMES = ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser")
+CHROME_FOR_TESTING = (
+    "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.88/linux64/"
+    "chrome-linux64.zip"
+)
+
+FAKES = {
+    # `uv sync` makes the environment: an `atlas` stand-in and a Python that reads client.json,
+    # or in cloud_computer/ the service's `cloud-computer`.
+    "uv": f"""[ -n "${{FAIL_UV:-}}" ] && exit 1
+mkdir -p .venv/bin
+if [ "${{PWD##*/}}" = cloud_computer ]; then
+  echo "uv $* in cloud_computer" >> "$LOG"
+  printf '#!/bin/sh\n' > .venv/bin/cloud-computer
+  chmod +x .venv/bin/cloud-computer
+  exit 0
+fi
+echo "uv $*" >> "$LOG"
+ln -sf {sys.executable} .venv/bin/python
+cp "$FAKES/atlas-engine" .venv/bin/atlas
+""",
+    "atlas-engine": """echo "atlas $* ATLAS_HOME=$ATLAS_HOME" >> "$LOG"
+# `atlas model` says what RUNS_ON holds: the line for a profile already on a model that works.
+[ "$1" = model ] && [ -n "${RUNS_ON:-}" ] && echo "$RUNS_ON"
+if [ "$1" = setup ]; then
+  printf '{"server_url": "%s", "token": "made-by-setup", "self_hosted": true}' "$3" \\
+    > "$ATLAS_HOME/client.json"
+  echo hash > "$ATLAS_HOME/token.sha256"
+fi
+# `atlas chrome set-up` makes Atlas's Chrome's key once and writes its hash and the config line.
+[ "$1" = chrome ] && [ "$2" = off ] && [ -n "${FAIL_CHROME_OFF:-}" ] && exit 1
+if [ "$1" = chrome ] && [ "$2" = set-up ]; then
+  [ -n "${FAIL_CHROME_SET_UP:-}" ] && exit 1
+  mkdir -p "$ATLAS_HOME/credentials" "$ATLAS_HOME/atlas-chrome"
+  key="$ATLAS_HOME/credentials/atlas-chrome.key"
+  [ -f "$key" ] || od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > "$key"
+  { printf 'the hash of '; cat "$key"; } > "$ATLAS_HOME/atlas-chrome/key.sha256"
+  echo "atlas_chrome: http://127.0.0.1:$4" > "$ATLAS_HOME/config.yaml"
+fi
+""",
+    # launchd as it behaves: a booted-out job keeps exiting for a while and only then leaves the
+    # domain, and until it has left, the label can't be bootstrapped again.
+    "launchctl": """echo "launchctl $*" >> "$LOG"
+mkdir -p "$LAUNCHD"
+case "$1" in bootstrap) label=$(basename "$3" .plist) ;; *) label=${2##*/} ;; esac
+job="$LAUNCHD/$label"
+state=""
+[ -f "$job" ] && read -r state until < "$job"
+if [ "$state" = exiting ] && [ "$(date +%s)" -ge "$until" ]; then rm -f "$job"; state=""; fi
+case "$1" in
+  bootstrap)
+    if [ -n "$state" ]; then echo "Bootstrap failed: 5: Input/output error" >&2; exit 5; fi
+    echo running > "$job" ;;
+  bootout)
+    [ -n "$state" ] || { echo "Boot-out failed: 3: No such process" >&2; exit 3; }
+    [ "$state" = running ] && echo "exiting $(( $(date +%s) + 2 ))" > "$job" ;;
+  print)
+    [ -n "$state" ] || { echo "Bad request." >&2; exit 113; }
+    echo "state = $state" ;;
+esac
+exit 0
+""",
+    "systemctl": """echo "systemctl $*" >> "$LOG"
+[ -n "${FAIL_CHROME_SERVICE:-}" ] && [ "$*" = "--user restart atlas-chrome.service" ] && exit 1
+exit 0
+""",
+    "journalctl": "",
+    "xcode-select": "echo /Library/Developer/CommandLineTools\n",
+    "docker": 'echo "docker $*" >> "$LOG"\n',
+    # The engine answers /health with 200 when given the token client.json holds, and 401 to
+    # any other caller; Atlas's Chrome is below. A download (`-o`) is written down and gets a file
+    # that isn't what was asked for.
+    "curl": """chrome_key=$(cat "$HOME/.atlas/credentials/atlas-chrome.key" 2>/dev/null)
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out=$2; shift ;;
+    http*) url=$1 ;;
+    *made-by-setup*|*kept-token*) authorized=yes ;;
+    "Authorization: Bearer $chrome_key") [ -n "$chrome_key" ] && authorized=yes ;;
+  esac
+  shift
+done
+# Another user's Atlas's Chrome holds each port FOREIGN_PORTS lists: it refuses this one's key.
+# Any other port answers /activity only as this profile's own Chrome, given its key; else nothing
+# listens there (curl's 7).
+case "${url:-}" in
+  */activity)
+    for foreign in ${FOREIGN_PORTS:-}; do
+      case "$url" in *"127.0.0.1:$foreign/"*) printf 401; exit 0 ;; esac
+    done
+    [ -n "${authorized:-}" ] && { printf 200; exit 0; }
+    printf 000; exit 7 ;;
+esac
+if [ "${out:-/dev/null}" != /dev/null ]; then
+  echo "download $url" >> "$LOG"
+  echo "not chrome" > "$out"
+  exit 0
+fi
+[ -n "${authorized:-}" ] && printf 200 || printf 401
+""",
+    "unzip": 'echo "unzip $*" >> "$LOG"\n',
+    "google-chrome": 'echo "google-chrome $*" >> "$LOG"\n',
+    # Ubuntu 23.10 and later restrict unprivileged user namespaces with AppArmor when this is 1.
+    "sysctl": """[ "$*" = "-n kernel.apparmor_restrict_unprivileged_userns" ] || exit 255
+echo "${USERNS_RESTRICTED:-0}"
+""",
+    "uname": '[ "$1" = -s ] && echo "$FAKE_OS" || echo "${FAKE_ARCH:-x86_64}"\n',
+}
+
+
+@dataclass
+class Computer:
+    home: Path
+    source: Path
+    env: dict[str, str]
+
+    @property
+    def atlas_home(self) -> Path:
+        return self.home / ".atlas"
+
+    @property
+    def install_dir(self) -> Path:
+        return self.home / ".local" / "share" / "atlas"
+
+    @property
+    def atlas(self) -> Path:
+        return self.install_dir / "code" / ".venv" / "bin" / "atlas"
+
+    @property
+    def keys(self) -> Path:
+        return self.atlas_home / "keys.env"
+
+    def vault_keys(self) -> list[str]:
+        """Each ATLAS_VAULT_KEY the profile's key file holds, in order."""
+        lines = self.keys.read_text().splitlines()
+        return [line.split("=", 1)[1] for line in lines if line.startswith("ATLAS_VAULT_KEY=")]
+
+    def log(self) -> list[str]:
+        path = Path(self.env["LOG"])
+        return path.read_text().splitlines() if path.exists() else []
+
+    def mac_engine(self) -> str | None:
+        """The engine's job as `launchctl print` shows it (running or exiting), or None when
+        launchd has no such job."""
+        printed = subprocess.run(
+            [f"{self.env['FAKES']}/launchctl", "print", f"gui/{os.getuid()}/{MAC_LABEL}"],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=HANG_GUARD,
+        )
+        return printed.stdout.split("= ")[1].strip() if printed.returncode == 0 else None
+
+    def install(self, *flags: str, path: str | None = None) -> subprocess.CompletedProcess[str]:
+        env = self.env if path is None else {**self.env, "PATH": path}
+        return subprocess.run(
+            ["bash", "-s", "--", *flags],
+            input=SCRIPT.read_text(),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=HANG_GUARD,
+            cwd=self.home,
+        )
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@localhost", *args],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+def commit(repo: Path, words: str) -> str:
+    (repo / "VERSION").write_text(words + "\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", words)
+    return git(repo, "rev-parse", "HEAD")
+
+
+def computer(tmp_path: Path, os_name: str = "Linux") -> Computer:
+    home, source, fakes = tmp_path / "home", tmp_path / "atlas-source", tmp_path / "fakes"
+    home.mkdir()
+    source.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main", str(source)], check=True)
+    (source / "cloud_computer").mkdir()
+    (source / "cloud_computer" / "pyproject.toml").write_text(
+        '[project]\nname = "cloud-computer"\n'
+    )
+    commit(source, "first")
+    fakes.mkdir()
+    tools = tmp_path / "host-tools"
+    tools.mkdir()
+    for folder in (Path("/usr/bin"), Path("/bin")):
+        for program in folder.iterdir():
+            if program.name not in CHROME_NAMES and not (tools / program.name).exists():
+                (tools / program.name).symlink_to(program)
+    for name, body in FAKES.items():
+        (fakes / name).write_text("#!/bin/bash\n" + body)
+        (fakes / name).chmod(0o755)
+    env = {
+        "HOME": str(home),
+        "PATH": f"{fakes}:{tools}",
+        "LOG": str(tmp_path / "log"),
+        "FAKES": str(fakes),
+        "LAUNCHD": str(tmp_path / "launchd"),
+        "FAKE_OS": os_name,
+        "ATLAS_INSTALL_UV": str(fakes / "uv"),
+        "LANG": "C.UTF-8",
+    }
+    if os_name == "Darwin":
+        mac_chrome = home / "Applications" / "Google Chrome.app" / "Contents" / "MacOS"
+        mac_chrome.mkdir(parents=True)
+        (mac_chrome / "Google Chrome").write_text("#!/bin/sh\n")
+        (mac_chrome / "Google Chrome").chmod(0o755)
+    return Computer(home, source, env)
+
+
+def unit_lines(computer: Computer, name: str = "atlas.service") -> dict[str, list[str]]:
+    unit = computer.home / ".config" / "systemd" / "user" / name
+    found: dict[str, list[str]] = {}
+    for line in unit.read_text().splitlines():
+        if "=" in line and not line.startswith("#"):
+            key, value = line.split("=", 1)
+            found.setdefault(key, []).append(value)
+    return found

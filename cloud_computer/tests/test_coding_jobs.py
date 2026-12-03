@@ -263,7 +263,7 @@ def test_the_screenshots_its_summary_names_come_back_with_the_job(
 
     assert job["state"] == "done", job["error"]
     shot = (repository / "atlas-artifacts" / "header.png").read_bytes()
-    # Only what its report names, as Grok Bot's cloud agent's report names its artifacts.
+    # Only what its report names.
     assert job["artifacts"] == [
         {
             "path": "~/chats/Site/site/atlas-artifacts/header.png",

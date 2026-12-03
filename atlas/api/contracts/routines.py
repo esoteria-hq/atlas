@@ -208,7 +208,7 @@ class EventTrigger(BaseModel):
         return self
 
 
-# Grok Bot's GitHub events, by its names (the routines skill's github trigger).
+# The GitHub events, by the routines skill's names (its github trigger).
 type GitHubEvent = Literal[
     "pr-opened",
     "pr-pushed",
@@ -236,7 +236,7 @@ GITHUB_ENDS = frozenset({"pr-merged", "pr-closed"})
 
 
 class GitHubTrigger(BaseModel):
-    """Runs on GitHub's events in one Repository the user picked, as Grok Bot's github trigger.
+    """Runs on GitHub's events in one Repository the user picked.
     `events` happen in `repo` (owner/name), reached through the GitHub connection
     `connection_id` (its id there, `repository_id`). `pr` narrows it to one pull request;
     `user_allowlist` to events involving those GitHub logins (the pull request's author for

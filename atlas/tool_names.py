@@ -1,5 +1,5 @@
 """The one map of old tool names (GLOSSARY: Old tool name): each name a tool had before it took
-Grok Bot's format, with the name it has now (.scratch/atlas-harness-v2/spec.md, Old tool names).
+its present format, with the name it has now (.scratch/atlas-harness-v2/spec.md, Old tool names).
 
 Everything that can hand the engine a tool name the code no longer uses resolves it here: a stored
 session's pinned tools, the model's call (direct or through `CallDynamicTool`), a skill's
@@ -8,7 +8,7 @@ A leaf, so the skills read it as the tools do. Renaming a tool registers it unde
 adds its old name here; code never names an old name anywhere else
 (`tests/tools/test_tool_format.py`). A renamed argument is kept here too, by the tool's name now,
 so a call made with it, or written with it in a stored session, reads as the tool takes it now.
-A tool merged into one with an `action` (an `Update…` tool, or one of Grok Bot's such as
+A tool merged into one with an `action` (an `Update…` tool, or one such as
 `MacReadNotes`) keeps, by its old name, the `action` it stands for, so a
 call by the old name does what the old tool did.
 

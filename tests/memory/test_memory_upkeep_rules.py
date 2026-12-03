@@ -133,7 +133,7 @@ def test_a_line_whose_evidence_holds_no_time_is_still_ordered_by_its_message() -
 
 
 def test_a_new_value_of_a_one_line_field_updates_it_under_the_same_rule() -> None:
-    name = Learning("about_user", "always", "add", "Vivek", "name", None, _said("I'm Vivek", 1, 8))
+    name = Learning("about_user", "always", "add", "Rowan", "name", None, _said("I'm Rowan", 1, 8))
     apply([name], kept_out=no_vault)
 
     newer = Learning("about_user", "always", "add", "Viv", "name", None, _said("I'm Viv", 2, 9))

@@ -10,11 +10,7 @@ When the user asked for an email and had no mailbox connected, Atlas wrote the e
 and offered in words to connect one (A34, A37, A59). A Slack post said "card's below" with no card
 (E102). Only `AskToConnect` made a Connect card, and the model often didn't call it.
 
-Grok Bot doesn't leave this to the model. "The connect card is host-authored. InstallPlugin and
-AddMcpServer emit it themselves", and "Install a missing connector with InstallPlugin without
-asking; its connect card is the ask"
-(`~/code/atlas-studies/grokbot/skills/managed/add-connector/SKILL.md:18,24`). Atlas now does the
-same on the path it controls:
+Now code puts the card up on the path Atlas controls, and the card is the ask:
 
 - **The tool puts the card up.** In a chat, a `DraftExternalMessage` email with no mail account
   connected, or a Slack message with no workspace, puts up the Connect card for the first app the

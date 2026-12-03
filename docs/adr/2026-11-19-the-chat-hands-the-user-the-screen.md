@@ -16,22 +16,18 @@ the step, calls `RequestTakeOver`; the user does the step and presses Hand back,
 on; the chat then dispatches the Subagent again to carry on from that page, resuming it with
 `Task` and `resume` when its context helps.
 
-This is Grok Bot's way:
+So the hand-over is the chat's:
 
-- Only its main agent holds `request_box_help`
-  (`~/code/atlas-studies/grokbot/prompts/real-system-prompt/helpers/tools-by-agent.md`, `## main`),
-  raised by "Both prompts ('The box desktop')" and the skills (`CARDS.md:27`).
-- Its computerUse helper: "You can't talk to the user or hand off the box. If a step needs a human,
-  such as a password, 2FA, or a payment, stop and say so clearly in your final report … so the
-  parent can take the next step" (`~/code/grok-re/system-prompt/helpers/computerUse.md:55`).
-- Its main prompt: "If it stopped short or hit a step only the user can do, that's your cue to
-  follow up or hand off the box", and "use request_box_help when RequestUserForm is not offered, a
-  form cannot express the step … Don't pre-ask … The handoff is the ask"
-  (`~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/src/runner/prompt-sections/box-prompt.ts:34-41`).
-  Its skills: "After a receipt or a hand-back, dispatch the subagent again".
+- Only the chat holds `RequestTakeOver`.
+- A computerUse helper can't talk to the user or hand over the screen. If a step needs a human,
+  such as a password, 2FA or a payment, it stops and says so clearly in its final report, so the
+  chat can take the next step.
+- A helper that stopped short or hit a step only the user can do is the chat's cue to follow up or
+  hand over the screen, when a Secure Form can't express the step. The chat doesn't ask first: the
+  hand-over is the ask. After a hand-back, it dispatches the helper again.
 
 Atlas had done the opposite: the chat could not call `RequestTakeOver` (the tools that drive the
-screen were stripped from every run but computerUse), while the Grok skills Atlas bundles told
+screen were stripped from every run but computerUse), while the skills Atlas bundles told
 the chat, line after line, to hand over with Take over. With the chat holding it those lines are
 true as written, the chat sees the whole conversation when it asks (the Secure Form first, the
 sign-in order, what the user already said), and the sign-in tools that stay with the chat (the

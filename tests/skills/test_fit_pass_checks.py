@@ -1,6 +1,6 @@
 """The import checks the fit pass leans on (`.scratch/skills-fit-atlas/spec.md`): CHANGES.md
-records additions and replacements, a can't-do line never names something Atlas has, Grok's
-`installed` answers read `connected`, and two copies of one Grok skill never ship together."""
+records additions and replacements, a can't-do line never names something Atlas has, an
+`installed` answer reads `connected`, and two copies of one imported skill never ship together."""
 
 import json
 from pathlib import Path
@@ -12,7 +12,7 @@ from tests.skills.import_checks import bundle_problems, has_capability, problems
 
 
 def _package(root: Path, body: str, changes: str = "") -> Path:
-    """A Grok Bot package in `root` that follows every rule but what `body` and `changes` add."""
+    """An imported package in `root` that follows every rule but what `body` and `changes` add."""
     folder = root / "fit"
     folder.mkdir()
     (folder / "SKILL.md").write_text(f"---\nname: fit\ndescription: A process\n---\n{body}")
@@ -161,12 +161,12 @@ def test_the_fixed_list_holds_the_gaps_the_audits_found() -> None:
     assert "webhook triggers" not in rules()["capabilities"]
     # Voice memos and connected voice apps shipped (2026-11-03 verification, issue 72).
     assert "text-to-speech" in rules()["capabilities_atlas_has"]
-    # The Vault shipped (.scratch/cloud-computer-grok/issues/15-turn-on-imported-sign-in-skills.md);
+    # The Vault shipped (docs/specs/2026-10-29-sign-in-skills.md);
     # only its cards, which it never holds, stay a gap.
     assert "the password vault" not in rules()["capabilities"]
 
 
-def test_grok_installed_answers_read_connected(tmp_path: Path) -> None:
+def test_installed_answers_read_connected(tmp_path: Path) -> None:
     folder = _package(
         tmp_path, "- **`installed=yes`**: don't reinstall.\n- **`installed=no`**: connect it.\n"
     )
@@ -182,7 +182,7 @@ def test_routines_and_writing_routines_never_ship_together() -> None:
     bundled = {s.name for s in catalog.catalog() if s.origin == "bundled"}
 
     assert bundle_problems({"routines", "writing-routines", "sign-in"}) == [
-        "routines and writing-routines both ship; Atlas keeps one copy of Grok's routines "
+        "routines and writing-routines both ship; Atlas keeps one copy of the routines "
         "skill, writing-routines"
     ]
     assert bundle_problems({"routines", "sign-in"}) == []

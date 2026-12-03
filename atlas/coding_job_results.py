@@ -14,7 +14,7 @@ ENDED = frozenset({"done", "failed", "stopped", "unknown"})
 # How a coding agent's summary marks the question it ends its turn on, for the user to answer
 # (round-2 decision 4: it asks nobody while it works).
 QUESTION_MARK = "Question for the user:"
-# The most screenshots and recordings a job's end lists, Grok Bot's cap on a cloud agent's.
+# The most screenshots and recordings a job's end lists.
 MOST_ARTIFACTS = 12
 _VIDEOS = (".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi")
 # What every job's brief says of what it shows and its summary, wherever it runs: both machines
@@ -96,7 +96,7 @@ class Result:
     the server opened it
     (`pr_url`), or why nothing was pushed (`not_pushed`); and, once it ended, where its full
     transcript was written on the machine it ran on (`transcript`) and where the screenshots and
-    recordings its summary names are there (`artifacts`), Grok Bot's cloud agent's artifacts; and
+    recordings its summary names are there (`artifacts`); and
     what it changed as git counts it (`changes`), when that was read."""
 
     state: str

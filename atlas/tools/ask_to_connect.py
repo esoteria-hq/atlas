@@ -77,7 +77,7 @@ SCHEMA: JsonObject = {
             "account": {
                 "type": "string",
                 "description": "The address the work needs, when the app is connected as another "
-                "(akash@esoteria.ai).",
+                "(sasha@example.com).",
             },
             "workspace": {
                 "type": "string",
@@ -189,8 +189,8 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
 
 
 def _by_address(context: ToolContext, args: JsonObject) -> tuple[str, str, str] | str:
-    """The connector, server address and name a card asked for by `server_url` waits for (Grok
-    Bot's AddMcpServer, catalog first: `connect_by_address`); or the tool's answer when there is
+    """The connector, server address and name a card asked for by `server_url` waits for (catalog
+    first: `connect_by_address`); or the tool's answer when there is
     no card to make: a refusal, the catalog's entry switched off here, or one already connected."""
     typed = args.get("server_url")
     if args.get("connector") is not None:

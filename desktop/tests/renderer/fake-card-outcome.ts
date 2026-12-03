@@ -18,11 +18,26 @@ import { kindsWhere } from "../../src/renderer/app/approvals/kind-facts";
 import { afterItsYes, notThrough, underWay, wentThrough } from "../../src/shared/yes-word";
 
 /** What the engine keeps of a card besides the card: an email it saved to a mailbox's Drafts
- * (the mailbox, null for a save that named none), and why Atlas withdrew it. */
+ * (the mailbox, null for a save that named none), why Atlas withdrew it, and how far a website
+ * card the user chose to send themselves got (`card_outcomes.SentYourself`). */
 export interface Kept {
   drafts: { mailbox: string | null } | null;
-  ending: { kind: "expired"; waited: number | null } | { kind: "new_message" } | null;
+  ending:
+    | { kind: "expired"; waited: number | null }
+    | { kind: "new_message" }
+    | { kind: "sent_yourself"; stage: keyof typeof SENT_YOURSELF }
+    | null;
 }
+
+/** Each stage of a card the user sends themselves: where it leaves the card, its pill's word and
+ * the line under its title (`card_outcomes._SENT_YOURSELF`, `outcome_views._SENT_YOURSELF`). */
+const SENT_YOURSELF = {
+  holding: ["working", "You're sending it", "Press Hand back on the Screen when you're done."],
+  done: ["handed_back", "Handed back", "Atlas checks whether it went and tells you here."],
+  skipped: ["dismissed", "Skipped", "You skipped it, so it may not have gone."],
+  closed: ["dismissed", "Screen closed", "You closed the Screen without handing back."],
+  unknown: ["dismissed", "Left to you", null],
+} as const satisfies Record<string, readonly [CardOutcomeState, string, string | null]>;
 
 export const NOTHING_KEPT: Kept = { drafts: null, ending: null };
 
@@ -42,6 +57,7 @@ export type OutcomeCard = Pick<ApprovalCard, "kind" | "status" | "summary" | "ye
       | "always_allow"
       | "allowed_recipient_outcome"
       | "draft_rule_outcome"
+      | "stopped_on"
     >
   > & {
     email?: Pick<EmailDraft, "to"> | null;
@@ -66,7 +82,7 @@ export function engineOutcome(card: OutcomeCard, kept: Kept = NOTHING_KEPT): Car
 }
 
 /** The engine's facts the outcome reads: an email, a Slack message, a text or a website's page
- * messages someone (`messages_someone`); the held actions are Grok Bot's approval cards. */
+ * messages someone (`messages_someone`); the held actions are `HELD_ACTIONS`. */
 const MESSAGES = kindsWhere((facts) => facts.messagesSomeone);
 const HELD: ReadonlySet<ApprovalCard["kind"]> = new Set(HELD_ACTIONS);
 
@@ -81,6 +97,7 @@ const OWN_YES: Partial<Record<ApprovalCard["kind"], string>> = {
 function stored(card: OutcomeCard, kept: Kept): CardOutcomeState {
   if (card.status === "dismissed") {
     if (kept.drafts) return "saved";
+    if (kept.ending?.kind === "sent_yourself") return SENT_YOURSELF[kept.ending.stage][0];
     if (card.decided_by) return HELD.has(card.kind) ? "denied" : "dismissed";
     if (kept.ending) return kept.ending.kind === "expired" ? "expired" : "cancelled";
     return "withdrawn";
@@ -100,7 +117,8 @@ function reasonOf(card: OutcomeCard, kept: Kept): CardOutcomeReason | null {
     return card.status === "dismissed"
       ? { kind: "saved_to_drafts", mailbox: kept.drafts.mailbox ?? "Gmail" }
       : { kind: "saving_to_drafts" };
-  if (card.status !== "dismissed" || card.decided_by) return null;
+  if (card.status !== "dismissed" || card.decided_by || kept.ending?.kind === "sent_yourself")
+    return null;
   return kept.ending;
 }
 
@@ -142,9 +160,21 @@ function lineOf(card: OutcomeCard, kept: Kept, yes: YesForms): Line {
       return at("working", quote.receipt ? "Getting ready…" : "Working…");
   }
   if (status === "failed")
-    return at("failed", yes.not_went, problem, card.stuck ? null : parts(problem, afterSend(card)));
+    return at(
+      "failed",
+      yes.not_went,
+      card.stopped_on ?? problem,
+      card.stuck ? null : parts(problem, afterSend(card)),
+    );
   if (status === "sent") return wentLine(card, yes);
   return closedLine(card, kept, problem);
+}
+
+/** What a held card's Always allow kept, as its settled line says it: an Auto Review card's rule,
+ * else the account's action on Connectors. */
+function alwaysKept(card: OutcomeCard): string {
+  if (card.kind === "auto_review.action") return "Added to your Allow rules";
+  return "Set to Always allow in Connectors";
 }
 
 function wentLine(card: OutcomeCard, yes: YesForms): Line {
@@ -157,8 +187,7 @@ function wentLine(card: OutcomeCard, yes: YesForms): Line {
   if (app) return at("went", "Allowed", accepted, `${app} for this request`);
   if (accepted) return at("went", "Sent", accepted, accepted);
   const held = HELD.has(card.kind);
-  if (held && card.always_allowed)
-    return at("went", "Always allowed", null, "Added to your Allow rules");
+  if (held && card.always_allowed) return at("went", "Always allowed", null, alwaysKept(card));
   if (held && card.kind in OWN_YES) return at("went", yes.went, null, card.summary);
   if (held) return at("went", card.always_allow ? "Allowed once" : "Allowed", null, card.summary);
   if (MESSAGES.has(card.kind)) {
@@ -168,10 +197,15 @@ function wentLine(card: OutcomeCard, yes: YesForms): Line {
   return at("went", yes.went, null, afterItsYes(card.summary, card.yes_word));
 }
 
-/** A dismissed card: the user said no, Atlas withdrew it, or it was saved to Drafts. */
+/** A dismissed card: the user said no, Atlas withdrew it, it was saved to Drafts, or the user
+ * chose to send it themselves. */
 function closedLine(card: OutcomeCard, kept: Kept, problem: string | null): Line {
   const app = card.mac_app?.app;
   if (app && card.decided_by) return at("denied", "Not allowed", null, `Atlas won't use ${app}`);
+  if (kept.ending?.kind === "sent_yourself") {
+    const [state, word, why] = SENT_YOURSELF[kept.ending.stage];
+    return at(state, word, why, card.summary);
+  }
   switch (stored(card, kept)) {
     case "expired": {
       const waited = kept.ending?.kind === "expired" ? kept.ending.waited : null;

@@ -1,5 +1,5 @@
 // A page you open starts at its top, with its title in view; a page you come back to returns to
-// where you left it (Akash's ruling 2, in Fable's form R1 to R7, FABLE-CRITERIA item 3). The
+// where you left it (R1 to R7, FABLE-CRITERIA item 3). The
 // window has one `main` for every page, so before this rule a page opened from a scrolled page
 // arrived at that page's scroll, cut to its own height (Sales after Connectors at 840x560: 790.5,
 // its title at -774.5). The fake main below cuts its scroll to the drawn page's height as a

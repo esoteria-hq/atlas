@@ -77,5 +77,6 @@ function carryOutNoticeAct(act: NoticeAct): void {
   else if (act.does === "typing-settings") void shell.openExternal(typingSettingsUrl());
   else if (act.does === "open-card" && act.card)
     showMainPage({ section: "approvals", card: act.card });
+  else if (act.does === "model-settings") showMainPage({ section: "settings", tab: "model" });
   else showMainWindow();
 }

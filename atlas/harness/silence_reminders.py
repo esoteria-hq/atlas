@@ -1,10 +1,9 @@
-"""Grok Bot's two silence reminders, for a chat turn the user opened: one when the turn began with
+"""The two silence reminders, for a chat turn the user opened: one when the turn began with
 tool calls and no text SendToUser (its start-of-turn acknowledgement reminder), one after several
 tool calls with no SendToUser (its send-to-user silence reminder). Either goes once, as news on the
 newest tool result, and the calls are counted again from it. Helpers, runs nobody watches, hidden
-wakes and a turn after a turn-ending send get neither, as Grok Bot's subagents, automation runs
-and silence-allowed revivals don't
-(docs/adr/2026-11-04-a-silent-turn-is-reminded-to-send-as-grok-bot-does.md)."""
+wakes and a turn after a turn-ending send get neither
+(docs/adr/2026-11-04-a-silent-turn-is-reminded-to-send.md)."""
 
 import json
 import logging
@@ -15,12 +14,11 @@ from typing import cast
 from atlas.store.sessions import Message, active_messages
 from atlas.tools.registry import REACT_TO_MESSAGE, SEND_TO_USER, concrete_call
 
-# Grok Bot's thresholds (`DEFAULT_START_OF_TURN_ACK_THRESHOLD`,
-# `DEFAULT_SEND_MESSAGE_REMINDER_THRESHOLD`): a reminder goes once more calls than these were made.
+# The thresholds: a reminder goes once more calls than these were made.
 ACK_AFTER = 1
 SEND_AFTER = 6
 
-# Grok Bot's `REQUESTED_VOICE_MEMO_SILENCE_CLAUSE`, closing both reminders: a turn the user asked
+# The voice memo clause, closing both reminders: a turn the user asked
 # to hear spoken stays silent until its memo (the voice skill, SendToUser's `voice_memo`).
 VOICE_MEMO_SILENCE = (
     "If they asked to hear the answer spoken, do not send an acknowledgement or status update. "
@@ -28,8 +26,7 @@ VOICE_MEMO_SILENCE = (
     "the memo."
 )
 
-# Grok Bot's `START_OF_TURN_ACK_REMINDER_MESSAGE`, without its cursor-agent card clause (Atlas has
-# none).
+# The start-of-turn acknowledgement reminder.
 START_OF_TURN_ACK = (
     f"You opened this turn by calling tools without first sending to the user, so they are "
     f"watching silence and may think the app froze. Acknowledge them RIGHT NOW by actually "
@@ -41,7 +38,7 @@ START_OF_TURN_ACK = (
     f"{VOICE_MEMO_SILENCE}"
 )
 
-# Grok Bot's send-to-user silence reminder: its opening, its body (the delegation wording when the
+# The send-to-user silence reminder: its opening, its body (the delegation wording when the
 # run can start a Subagent) and its progress-update clause.
 _OPENING = (
     f"You have made several tool calls without a {SEND_TO_USER}, so the user is currently "
@@ -75,8 +72,8 @@ logger = logging.getLogger(__name__)
 
 
 def after_step(connection: sqlite3.Connection, session_id: str, *, delegates: bool) -> str:
-    """The reminder a chat's step calls for (`due`) on the session as it stands, logged as Grok
-    Bot logs each one it injects."""
+    """The reminder a chat's step calls for (`due`) on the session as it stands, logged as it is
+    injected."""
     reminder = due(active_messages(connection, session_id), delegates=delegates)
     if reminder:
         kind = "acknowledge" if reminder == START_OF_TURN_ACK else "send an update"
@@ -121,7 +118,7 @@ def due(history: Sequence[Message], *, delegates: bool) -> str:
 
 
 def _acknowledges(name: str, arguments: str) -> bool:
-    """A text SendToUser, or a reaction: what Grok Bot takes as the turn's acknowledgement."""
+    """A text SendToUser, or a reaction: what counts as the turn's acknowledgement."""
     if name == REACT_TO_MESSAGE:
         return True
     if name != SEND_TO_USER:

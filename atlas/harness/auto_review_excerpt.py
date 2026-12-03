@@ -1,12 +1,10 @@
-"""The chat excerpt Auto Review reads, chosen as Grok's `smart-mode-classifier-context.js` chooses
-it (Cursor 3.23.23; THIRD_PARTY_NOTICES.md): the user's last 2 messages and last 2 answers to
-Atlas's question cards as the only trusted instructions, Atlas's last 4 messages as untrusted
-narration, each cut at 4,000 characters; and for work on the cloud computer, every earlier browser
-or computer input and text output since the user's request, untrusted too (Grok: "for computer
-work every earlier Computer input and text output since the user's request, screenshots left
-out"). A tool result (an email, a web page, an app's event) and any message Atlas wrote in the
-user's place is never the user's. The whole excerpt holds at most Grok's budget, cut as Grok's
-`truncateSmartModeClassifierContext` cuts it (`within_budget`)."""
+"""The chat excerpt Auto Review reads (THIRD_PARTY_NOTICES.md): the user's last 2 messages and
+last 2 answers to Atlas's question cards as the only trusted instructions, Atlas's last 4
+messages as untrusted narration, each cut at 4,000 characters; and for work on the cloud
+computer, every earlier browser or computer input and text output since the user's request,
+untrusted too, screenshots left out. A tool result (an email, a web page, an app's event) and any
+message Atlas wrote in the user's place is never the user's. The whole excerpt holds at most
+`EXCERPT_CHARS`, cut by `within_budget`."""
 
 import json
 from collections.abc import Sequence
@@ -23,11 +21,9 @@ QUESTION_ANSWERS = 2
 ATLAS_MESSAGES = 4
 MESSAGE_CHARS = 4000
 # The newest computer steps kept (inputs and outputs counted apart), so a long session's
-# trajectory can't crowd the review out (Grok Bot's
-# `SAND_AUTO_REVIEW_CLASSIFIER_MAX_COMPUTER_MESSAGES`).
+# trajectory can't crowd the review out.
 COMPUTER_STEPS = 10
-# The most characters the whole excerpt holds: Grok's sand budget,
-# `SAND_AUTO_REVIEW_CLASSIFIER_MAX_STRUCTURAL_CONTEXT_CHARS`, (2 + 4 + 2) messages of 4,000.
+# The most characters the whole excerpt holds: (2 + 4 + 2) messages of 4,000.
 EXCERPT_CHARS = (USER_MESSAGES + ATLAS_MESSAGES + QUESTION_ANSWERS) * MESSAGE_CHARS
 
 
@@ -146,7 +142,7 @@ def _last(texts: list[str], count: int) -> tuple[str, ...]:
 
 
 def within_budget(excerpt: Excerpt, most: int = EXCERPT_CHARS) -> Excerpt:
-    """`excerpt` cut to `most` characters in all, as Grok cuts it: while over, Atlas's oldest
+    """`excerpt` cut to `most` characters in all: while over, Atlas's oldest
     message goes (one always kept), then the oldest computer step, then the oldest question
     answer, then the user's oldest message; still over, each part is cut short in turn, the
     user's words first, so the newest and the user's own stay longest."""

@@ -1,4 +1,4 @@
-// window.atlas.capsuleRecordings: whether screen recordings show the capsule (Akash's D4). Main
+// window.atlas.capsuleRecordings: whether screen recordings show the capsule. Main
 // answers in main/capsule-recordings.ts (`answerCapsuleRecordings`).
 import { edge, invoke } from "../edge";
 

@@ -95,14 +95,14 @@ describe("a Compose press", () => {
     compose.engine.send("status_line.cleared", {});
     await vi.advanceTimersByTimeAsync(800);
     const plain = compose.capsule.view;
-    compose.engine.answer("Hi Sam,\n\nThursday works for me.\n\nVivek");
+    compose.engine.answer("Hi Sam,\n\nThursday works for me.\n\nRowan");
 
     expect(compose.engine.presses).toEqual([
       {
         instruction: "reply saying Thursday works",
         screen: {
           app: "Google Chrome",
-          title: "Pricing for Q4 - vivek@esoteria.ai - Gmail",
+          title: "Pricing for Q4 - rowan@example.com - Gmail",
           url: null,
           selection: "Any time Thursday?",
           image: { media_type: "image/jpeg", data: "/9j/picture" },
@@ -122,7 +122,7 @@ describe("a Compose press", () => {
       seen: LOOKED_AT_CHROME,
       kind: "answer",
       app: "Google Chrome",
-      text: "Hi Sam,\n\nThursday works for me.\n\nVivek",
+      text: "Hi Sam,\n\nThursday works for me.\n\nRowan",
       insertable: true,
       line: null,
     });
@@ -702,7 +702,7 @@ function card(): ApprovalCard {
     id: "card-1",
     session_id: "compose-1",
     kind: "calendar.change",
-    account: "vivek@esoteria.ai",
+    account: "rowan@example.com",
     summary: "Invite priya@acme.com: Thursday 3pm",
     status: "pending",
     edited: false,

@@ -1,4 +1,4 @@
-// The foot of Needs you (Akash 2026-10-30, option A): the page holds only what waits on the user,
+// The foot of Needs you: the page holds only what waits on the user,
 // so what Atlas finished is one line here, today's count and the way to its whole record on What
 // Atlas did. Housekeeping (an inbox read, something learned) isn't counted.
 import { useTodayActivity } from "../../api/today-activity";

@@ -2,7 +2,7 @@
 review (GLOSSARY: Auto Review): the call, the reviewer's reason and suggested rule, the Auto Review
 card Atlas's retry made for it, and what the user did with that card (allowed once, always
 allowed, denied). A retry asking for approval finds its block here; an allowed Auto Review card
-lasts the turn (Grok's "Allow lasts for this turn"), letting the task's later calls of the same
+lasts the turn, letting the task's later calls of the same
 tool, account and effect go unreviewed until the user's next message; and a denied action stays
 refused until the user's next message in its chat. A call the floor holds on its Auto Review card
 is kept here too, with no review (`held_by_floor`), so its card's Allow works as any other's."""
@@ -21,7 +21,7 @@ type Decision = Literal["allowed_once", "always_allowed", "denied"]
 
 # The calls that run only inside Atlas's run, which no card can carry out: Allow on their Auto
 # Review card carries the run on instead, and the run's same call then passes review once
-# (`use_allowance`), Grok's way, where what runs on Approve is the bot's next turn. A block or card
+# (`use_allowance`), so what runs on Approve is the run's next turn. A block or card
 # kept before its tool was renamed names it by an old name (`atlas.tool_names`).
 _RETRIED = frozenset(
     {

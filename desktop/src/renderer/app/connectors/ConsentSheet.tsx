@@ -99,11 +99,14 @@ export function ConsentSheet({
   c,
   onDone,
   onClose,
+  onStepLeft,
 }: {
   c: Connector;
   /** It connected. */
   onDone: () => void;
   onClose: () => void;
+  /** Its key connected with a step left to show here, before Done. */
+  onStepLeft: () => void;
 }) {
   const offline = useOffline();
   const landed = useLanded(onDone);
@@ -138,7 +141,7 @@ export function ConsentSheet({
           <Icon name="info" size="xs" /> {c.note || NOT_SWITCHED_ON}
         </p>
       ) : (
-        <ConnectFlow c={c} how={c.connect} onDone={landed} as={as} />
+        <ConnectFlow c={c} how={c.connect} onDone={landed} as={as} onStepLeft={onStepLeft} />
       )}
     </Drawer>
   );
@@ -152,12 +155,15 @@ export function ConnectFlow({
   how,
   onDone,
   as,
+  onStepLeft,
 }: {
   c: Connector;
   how: HowItConnects;
   onDone: (said: string) => void;
   /** The account a sign-in tells its provider to sign in as (`loginHint`). */
   as?: string;
+  /** A key connected with a step left to show, before Done. */
+  onStepLeft?: () => void;
 }) {
   const offline = useOffline();
   return (
@@ -168,12 +174,12 @@ export function ConnectFlow({
           {how.orKey && (
             <div className="flex flex-col gap-2.5">
               <p className="m-0 label text-ink-3">Or paste a {c.name} key</p>
-              <PastedKey c={c} how={how.orKey} onDone={onDone} />
+              <PastedKey c={c} how={how.orKey} onDone={onDone} onStepLeft={onStepLeft} />
             </div>
           )}
         </div>
       ) : (
-        <PastedKey c={c} how={how} onDone={onDone} />
+        <PastedKey c={c} how={how} onDone={onDone} onStepLeft={onStepLeft} />
       )}
     </fieldset>
   );
@@ -401,16 +407,19 @@ function PastedKey({
   c,
   how,
   onDone,
+  onStepLeft,
 }: {
   c: Connector;
   how: PastedKeys;
   onDone: (said: string) => void;
+  onStepLeft?: () => void;
 }) {
   const sources = useSources();
   const { values, setValues, busy, refusal, landed, ready, connect } = usePastedKeys(
     c,
     how,
     onDone,
+    onStepLeft,
   );
   const answered = useReadAgainIfLeft(landed);
   if (landed?.kind === "messaging")

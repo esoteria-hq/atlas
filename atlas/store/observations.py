@@ -45,7 +45,7 @@ _IMMUTABLE_CONTEXT_KEYS = (
 # The changes that bring someone else's words to Atlas: a message (an email, a Slack, Teams or
 # Google Chat message, a text), a Linear issue's change, or an outside system's post to a webhook.
 # A run one of them started changes no routine by itself (`api.routine_tool`), unless the user
-# wrote it (`from_user`); as in Grok Bot, an event's wake never carries the trusted routine marker.
+# wrote it (`from_user`); an event's wake never carries the trusted routine marker.
 OUTSIDE_MESSAGES = frozenset(
     {
         "mail.changed",

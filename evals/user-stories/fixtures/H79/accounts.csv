@@ -1,0 +1,5 @@
+account_id,account_name,contact_name,contact_email,annual_revenue_inr,renewal_date,status
+h96-cedar,Cedar Labs,Maya Sen,maya@cedar.example.invalid,50000,2026-11-12,Legal review open
+h96-birch,Birch Works,Maya Sen,maya@birch.example.invalid,,2026-11-20,Onboarding incomplete
+h96-ash,Ash Studio,Leo Tan,leo@ash.example.invalid,30000,2026-12-05,Pilot discussed
+h96-elm,Elm Studio,Leo Tan,leo@elm.example.invalid,,2026-11-28,PO reference needed

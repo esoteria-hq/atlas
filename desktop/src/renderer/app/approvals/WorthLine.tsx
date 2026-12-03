@@ -2,7 +2,7 @@
 // figure as its tag, a label; how it was worked out is under the card's Details, FigureSource.tsx,
 // R131): the dot,
 // the figure, the book's word and what it rests on; "How?" opens the arithmetic and where the
-// numbers came from (Akash: show where and how each piece of work gets its dollars). On a card it
+// numbers came from (show where and how each piece of work gets its dollars). On a card it
 // also says how to correct Atlas: "Wrong?" with Set the right figure, opening a small field for the
 // figure and its book (saying "it's worth 30k" works too, unnamed on the card); the user's own figure reads
 // "You said" and can be forgotten, bringing Atlas's back (approval.value).

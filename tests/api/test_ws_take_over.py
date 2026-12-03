@@ -1,6 +1,6 @@
 """Take over and Hand back through the engine: the user takes the cloud computer on the Screen and
 gives it back. When Atlas asked for them, the chat asked (`RequestTakeOver`, once its computerUse
-Subagent reported the step blocked, as Grok Bot's main agent does), and handing back carries the
+Subagent reported the step blocked), and handing back carries the
 chat's turn on. A helper's own hand-over, which a profile may keep from before the chat alone
 asked (`helpers_hand_over`), is carried on the same way."""
 
@@ -87,8 +87,8 @@ def asked_to_take_over(
     fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json, asked: str = "Read my account"
 ) -> Json:
     """The user asks for work on a site; the chat's computerUse Subagent reports it blocked on a
-    sign-in, and the chat hands the user the screen (`RequestTakeOver` with `arguments`), as
-    Grok Bot's main agent does. The chat's turn, waiting on the user."""
+    sign-in, and the chat hands the user the screen (`RequestTakeOver` with `arguments`). The
+    chat's turn, waiting on the user."""
     start = {
         "subagent_type": "computerUse",
         "description": "The site",
@@ -109,10 +109,9 @@ def asked_to_take_over(
 def test_the_chat_hands_the_user_the_screen_and_resumes_its_helper_after_hand_back(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Grok Bot's computerUse "can't talk to the user or hand off the box" and reports the human
-    step (grok-re `system-prompt/helpers/computerUse.md:55`); its main agent hands off the box
-    ("The handoff is the ask", `box-prompt.ts:41`) and, after the hand-back, dispatches the
-    Subagent again. The screen handed over is the browser the helper drove: the chat's own."""
+    """computerUse "can't talk to the user or hand off the screen" and reports the human step;
+    the chat hands off the screen ("The handoff is the ask") and, after the hand-back, dispatches
+    the Subagent again. The screen handed over is the browser the helper drove: the chat's own."""
     turn = asked_to_take_over(
         fake_openai, rpc, {"reason": "auth", "instruction": "Sign in to Sales Navigator"}
     )
@@ -266,8 +265,7 @@ def test_manual_human_step_retains_its_purpose_and_owned_task(
 
 
 def test_the_step_atlas_asked_for_outlives_the_hand_back(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    """The settled card names the step Atlas asked for, as Grok Bot's shows its instruction
-    (`updates-2026-11-13/areas/07-computers/prompts/take-over-and-hand-back.md:12`): the step is
+    """The settled card names the step Atlas asked for, its instruction: the step is
     still read once the chat carries on and finishes."""
     turn = asked_to_take_over(
         fake_openai,
@@ -344,7 +342,7 @@ def test_handback_does_not_restart_a_cancelled_wait_or_change_another_task(
         ("closed", "they may or may not have finished the step you asked for"),
     ],
 )
-def test_each_way_back_tells_atlas_what_happened_grok_bots_way(
+def test_each_way_back_tells_atlas_what_happened(
     fake_openai: FakeOpenAI, rpc: Rpc, ending: str, told: str
 ) -> None:
     """I'm done, Skip, or closing the screen (`.scratch/chat-cards/issues/10-take-over-on-the-chat-
@@ -373,9 +371,9 @@ def test_every_way_back_has_atlas_look_at_the_page_again_first(
     fake_openai: FakeOpenAI, rpc: Rpc, ending: str, took_it: bool
 ) -> None:
     """Live run 2026-11-17-07-41-04-32650 (b1): the user typed a password and pressed Skip, and the
-    helper reported the password box "empty" from its look before they took the screen. Grok
-    Bot's resume: "start by using the read-only Screenshot tool to see what they changed" and
-    "you never see their password or code" (grok-re `system-prompt/tools-all/TOOLS.md:243`)."""
+    helper reported the password box "empty" from its look before they took the screen. The
+    resume: "start by using the read-only Screenshot tool to see what they changed" and
+    "you never see their password or code"."""
     turn = asked_to_take_over(fake_openai, rpc, {"reason": "a sign-in"})
     if took_it:
         rpc.call("screen.take_over", {"session_id": turn["session_id"]})
@@ -481,8 +479,8 @@ def _atlas_took_a_turn_of_its_own(session_id: str) -> None:
 def test_a_hand_over_is_read_with_its_call_after_a_newer_turn_in_the_chat(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """A helper's Take over card stays where it was asked, whatever turn comes later, as Grok
-    Bot's hand-over is a transcript entry drawn in place (`host-main.cjs:796708-796713`): the chat
+    """A helper's Take over card stays where it was asked, whatever turn comes later, as a
+    hand-over is a transcript entry drawn in place: the chat
     reads every hand-over of its turns with the Task call that started its helper, though the
     newest turn's read no longer holds that helper."""
     child = a_helper_asked_to_take_over(
@@ -532,9 +530,9 @@ def test_a_message_to_a_helper_waiting_on_hand_back_is_refused_and_leaves_its_ca
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
     """Live run 2026-11-17-07-41-04-32650 (B4): the chat's message woke a helper waiting on the
-    user's Hand back, and its Take over card went while the user still held the Screen. Grok Bot
-    ends a hand-over only on the user's press (`forever-box.ts:2`) and refuses a message to a
-    Subagent that isn't running (`sand-subagent-management-tools.ts:302`)."""
+    user's Hand back, and its Take over card went while the user still held the Screen. A
+    hand-over ends only on the user's press, and a message to a Subagent that isn't running is
+    refused."""
     child = a_helper_asked_to_take_over(fake_openai, rpc, {"reason": "a sign-in"})
     rpc.call("screen.take_over", {"session_id": child["session_id"]})
     message = {"subagent_id": child["id"], "message": "Also read the invoices."}
@@ -564,7 +562,7 @@ def test_a_message_to_a_helper_waiting_on_hand_back_is_refused_and_leaves_its_ca
 def test_the_chat_cant_stop_a_helper_waiting_on_hand_back(
     fake_openai: FakeOpenAI, rpc: Rpc, by_id: bool
 ) -> None:
-    """Only the user's press ends a hand-over (Grok Bot's `forever-box.ts:2`): the chat's
+    """Only the user's press ends a hand-over: the chat's
     StopSubagent leaves the helper waiting and its card up, and says the user ends it."""
     child = a_helper_asked_to_take_over(fake_openai, rpc, {"reason": "a sign-in"})
     rpc.call("screen.take_over", {"session_id": child["session_id"]})
@@ -584,10 +582,9 @@ def test_the_chat_cant_stop_a_helper_waiting_on_hand_back(
 def test_the_users_stop_leaves_a_helper_waiting_on_hand_back(
     fake_openai: FakeOpenAI, rpc: Rpc, stop: str
 ) -> None:
-    """The user's Stop stops what runs, never a hand-over: Grok Bot's Stop reaches only a turn in
-    flight (`sand-host/host-main.cjs:245335`) and its interrupt never ends the hand-over
-    (`runner/turn-run-shell.js:65-84`). The helper keeps waiting, its card stays, and Hand back
-    carries it on to report to the chat, which still waits on it."""
+    """The user's Stop stops what runs, never a hand-over: Stop reaches only a turn in flight
+    and its interrupt never ends the hand-over. The helper keeps waiting, its card stays, and Hand
+    back carries it on to report to the chat, which still waits on it."""
     child = a_helper_asked_to_take_over(fake_openai, rpc, {"reason": "a sign-in"})
     rpc.call("screen.take_over", {"session_id": child["session_id"]})
     [parent] = [t for t in rpc.call("task.list")["tasks"] if t["id"] == child["parent_id"]]
@@ -626,9 +623,8 @@ def test_a_message_not_yet_read_when_a_helper_asks_to_take_over_is_refused(
 ) -> None:
     """The chat's message reaches a helper's run while its model call that asks for Take over
     closes: the run ends waiting on the hand-over, the message is dropped unread and the chat is
-    told it wasn't sent. Grok Bot ends the turn once at a hand-over (`endTurnOnce`,
-    `sand-host/host-main.cjs:796667-796671`) and settles every steer not yet delivered as not
-    delivered (`runner/steer/turn-steer.js:68-72`)."""
+    told it wasn't sent. The turn ends once at a hand-over, and every steer not yet delivered is
+    settled as not delivered."""
     asking = Hold()
     start = {"subagent_type": "computerUse", "description": "The site", "prompt": "Read my account"}
     fake_openai.reply(ToolCall("Task", start), when=chat)
@@ -697,7 +693,7 @@ def _held_under(executor: Json) -> str:
 def test_stopping_a_helpers_parent_leaves_it_waiting_on_hand_back(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """Grok Bot's helpers never hold a hand-over (`tool-policy/manifests/main.js:53`), so no stop
+    """A helper never holds a hand-over, so no stop
     from above ends one. The chat's StopSubagent on an executor leaves the helper under it waiting
     and says so in the words it uses for a helper it was asked to stop."""
     cut = Hold()

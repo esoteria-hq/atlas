@@ -98,7 +98,7 @@ yes.
   The reminder says nothing goes ahead without their yes; that they can drop it is the model's
   to add. A Comeback is never
   told "you didn't reply" (`undelivered_reply.for_news`). One that sent, reacted and carded
-  nothing and ends on words is told once, in Grok Bot's stay-quiet wording, that nobody saw them,
+  nothing and ends on words is told once, in the stay-quiet wording, that nobody saw them,
   since they may be its news (P2's "One thing changed since my take, and it flips it…" reached
   nobody); after that, and after a message it sent, the words it ends on stay its own.
   The rule for cards ("never the same ask again") is unchanged: it governs Needs you, where a
@@ -145,11 +145,9 @@ yes.
   firing, and the check's ends (retry, stuck card, cleared Next check) would be written twice.
 - **Decide by silence** (any chat quiet for N hours gets a nudge). Rejected: a timer on the chat
   has no idea what is unfinished in it. The item's Next check is the model's own answer to "when
-  would I look again", and Grok Bot's pass works from the same kind of record ("open todos and
-  promises in memory", `~/code/atlas-studies/grokbot/updates-2026-11-09/proactivity.md:37`).
-- **Let the chat save a routine for its own follow-up.** Rejected: Grok Bot's Auto Review blocks
-  that ("the model is inventing a standing automation on its own",
-  `~/code/atlas-studies/grokbot/PROACTIVITY.md:313`), and a watch that ends is an Open item here
+  would I look again".
+- **Let the chat save a routine for its own follow-up.** Rejected: a routine the model saves on
+  its own is a standing automation nobody asked for, and a watch that ends is an Open item here
   (`one_watch`).
 - **Allow unlimited reminders, or none.** Rejected: none loses the decision the user only left
   for later; more than one is nagging. News is never a reminder and may always be told.

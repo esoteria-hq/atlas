@@ -32,7 +32,7 @@ def test_each_element_is_one_line_of_role_name_value_states_and_hints(
         "## Book a demo",
         "Tell us about your team.",
         '[] textbox "Work email" required type=email placeholder="you@company.com" maxlength=80',
-        # An empty password box shows no value, as Grok Bot's does (sand-browser-driver.mjs:1686).
+        # An empty password box shows no value.
         '[] textbox "Password" type=password',
         '[] date "Preferred day" format=YYYY-MM-DD',
         '[] select "Team size" = "11-50" options(5): 1-10 | 11-50 | 51-200 | 201-1000 | … 1 more',
@@ -163,8 +163,8 @@ def test_a_name_holding_a_privately_filled_value_is_not_shown(
 def test_a_box_atlas_filled_shows_as_filled_with_its_value_hidden(
     service: TestClient, pages: str
 ) -> None:
-    # Grok Bot's driver writes value="<redacted>" for a secret field holding anything, a field
-    # its fill marked among them (sand-browser-driver.mjs:1686-1702); live run
+    # A secret field holding anything shows value="<redacted>", a field
+    # its fill marked among them; live run
     # 2026-11-16-20-25-09-31054 read a filled box drawn with no value as "empty".
     opened(service, f"{pages}/private-login.html")
 

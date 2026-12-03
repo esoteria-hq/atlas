@@ -1,6 +1,6 @@
 """`SearchMacMail`, `ReadMacMail` and `DraftMacMail`: Mail.app on the user's Mac, read at the
-moment Atlas asks (`apple_mail` over the device line), as Grok Bot's MacReadMail and MacDraftMail
-reach it. Every account set up in Mail.app (iCloud, IMAP, a company's Exchange) is reached; nothing
+moment Atlas asks (`apple_mail` over the device line).
+Every account set up in Mail.app (iCloud, IMAP, a company's Exchange) is reached; nothing
 is marked read, and a draft is saved in Drafts, never sent: private preparation, like
 `email_save_draft`. Times come in UTC and go to the model on the user's clock; mail is other
 people's words."""

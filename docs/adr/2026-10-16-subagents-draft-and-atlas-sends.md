@@ -11,4 +11,4 @@ where requested Stacked sales work still executed from a Subagent: a Subagent se
 task, so what reaches people or spends the user's money is decided where the whole task is seen
 (`.scratch/instructions-rewrite/design/part2/group_2.json`, entry 2.0). A computerUse Subagent's
 website send goes its own way since 30 Oct 2026
-(`docs/adr/2026-10-30-website-sends-from-computeruse-go-grok-bots-way.md`).
+(`docs/adr/2026-10-30-website-sends-from-computeruse.md`).

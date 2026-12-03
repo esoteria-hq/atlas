@@ -75,7 +75,7 @@ quotation carries `allow-word: internals`. Tool descriptions (the model's), cont
 developer's) and the server's commands (the admin's) aren't checked.
 
 **The layout.** Every card wears one frame (`components/card-frame.tsx`) and fills its parts in
-one order (`docs/adr/2026-11-02-cards-take-grok-bots-layout-in-atlas-look.md`), each thing said once
+one order (`docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md`), each thing said once
 (`docs/adr/2026-11-06-cards-say-each-thing-once.md`): the top line (`CardHead`: its icon and the app
 or site it acts in alone, "Salesforce", "Ramp", a kind with no app of its own by the one it goes
 through, "Slack", "Messages" (`NAMED` in `card-view-parts.tsx`), then its kind word; outside a chat
@@ -111,7 +111,7 @@ did-it-go-through card, a Secure Form, a stuck card, a result) the work's (`exec
 below). Every one is the same key, `NotNowKey` (`components/not-now-key.tsx`), its title saying
 when the card comes back. Three differences are kept on purpose: a chat's key card keeps Not now, which there tells
 Atlas to carry on without the app (`.scratch/card-parity/issues/12-api-key-card.md`; the Connect
-row has none, as Grok Bot's, the user 2026-11-06); a website send's Send it myself shows only in
+row has none, the user 2026-11-06); a website send's Send it myself shows only in
 the chat it is in, where the Screen is; and a Link purchase, which Link itself asks, has only
 Cancel in either place (`WaitingInLink`). Tests: `tests/renderer/card-places.test.tsx` (each kind
 in a chat and on Approvals), `card-keys.test.tsx`.
@@ -156,12 +156,17 @@ word, never colour alone: working, grey with a clock ("Sending…", "Booking…"
 "Retrying in 12 s"; "Working…" while the engine says what it does instead); done, green
 (`--color-done`) with a tick ("Sent", "Booked", "Added rule", "Allowed once"); failed or paused, dark
 red (`--color-warn`) with an alert ("Didn't send", "Didn't book", "Couldn't confirm", "Paused");
-closed without going, grey ("Dismissed", "Denied", "Expired"). Done and failed say the worth after
+closed without going, grey ("Dismissed", "Denied", "Expired"); handed back, grey with the hand of
+the Screen's Hand back ("Handed back": a card the user took to send themselves, which nothing
+confirms went, so it wears neither a tick nor an x). Done and failed say the worth after
 a dot off a chat ("Sent · $14,000 Grow", "Didn't send · Answer", `pillWorth`). Why it failed (or
 what Atlas waits out, or what a provider said of a send it took) is one line under the heading in
 the pill's colour (`CardWhy`), a reason too long for a line its first sentence there and the rest
-under Details. A chat card carries no worth, so while it waits it shows no pill. No card keeps a
-status box under its keys; `CardProblem` stays only for the line a refused key press answers with.
+under Details. When that line is the engine's own sentence for a failed kind (`stopped_on`: "This
+text didn't go, and nothing was sent."), the reason the send came back with (`problem`) is a line
+under it in the second ink, the words the user acts on, with the same rule for a long one; a card
+opened under its settled line leaves it to the line's detail, so it is said once. A chat card
+carries no worth, so while it waits it shows no pill. No card keeps a status box under its keys; `CardProblem` stays only for the line a refused key press answers with.
 Tests: `tests/renderer/card-state.test.tsx`.
 
 **The rule box.** `CardRuleBox`: "Adding to your Allow rules" with the sentence Always allow saves
@@ -183,7 +188,9 @@ line, cut short with its whole words on hover however narrow the chat, its
 follow-up keys on the line (`SettledLine keys`: Open in {link_app}), and a toggle ("Show the card",
 the whole line clicks too) that opens the whole card read-only under it, What you changed and Open
 in {link_app} inside, never a raw receipt id. An approval card's pill and detail are `settledOutcome`'s (`CardActionState.tsx`), the engine's words in its `outcome`:
-Allowed once (Always allow offered), Allowed, Always allowed · Added to your Allow rules, a launch
+Allowed once (Always allow offered), Allowed, Always allowed with what that Always allow kept (an Auto
+Review card's "Added to your Allow rules"; a card the user's permission level held "Set to Always
+allow in Connectors", as it adds no rule; `KindPolicy.always_kept`), a launch
 (Instantly, an app's sequence) Launched or Didn't launch, as the model hears the app took it, Denied ·
 Atlas won't do this, Expired · no answer in 30 minutes…, Cancelled by your new message, Sent · its
 recipients (or the provider that accepted it, delivery not yet verified), then what became of the

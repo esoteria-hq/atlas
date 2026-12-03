@@ -343,7 +343,7 @@ function PointRow({
           "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 max-[650px]:grid-cols-[minmax(0,1fr)]",
         )}
       >
-        {/* New this week is said in words under it, never a dot (Akash, round 8). */}
+        {/* New this week is said in words under it, never a dot. */}
         <div className="min-w-0">
           <button
             type="button"

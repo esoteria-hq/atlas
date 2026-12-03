@@ -32,7 +32,7 @@ from tests.api.rolodex_readings import (
     wait_until,
 )
 from tests.api.rpc import Rpc
-from tests.api.slack_cards import ESOTERIA, VIVEK
+from tests.api.slack_cards import ESOTERIA, ROWAN
 from tests.api.slack_chat import connect_slack
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
@@ -109,7 +109,7 @@ def test_the_days_reading_reads_slack_from_the_last_days_reading_not_a_later_hou
     clock: MovableClock,
 ) -> None:
     config.save_rep_timezone("UTC")
-    connect_slack(rpc, browser, fake_slack, ESOTERIA, VIVEK)
+    connect_slack(rpc, browser, fake_slack, ESOTERIA, ROWAN)
     fake_openai.reply("Read today's Slack.")
     clock.now = at(21)
     wait_until(lambda: ended("nightly") == ["completed"])

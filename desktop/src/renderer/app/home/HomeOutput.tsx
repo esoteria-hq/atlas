@@ -1,4 +1,4 @@
-// Home's Today, once "Today's output" (.scratch/home-today-output/spec.md; Akash 2026-10-30 put it first under
+// Home's Today, once "Today's output" (.scratch/home-today-output/spec.md; first under
 // the ask box): everything Atlas finished for the user today, since midnight on this computer's
 // clock, that needs nothing from them, in one list, newest first; older ones are on What Atlas
 // did and Documents. Nothing a chat made is here: chat is the reactive part, and its documents and

@@ -191,7 +191,7 @@
       },
       "thread": [
         {
-          "sender": "Vivek <notifications@github.com>",
+          "sender": "Rowan <notifications@github.com>",
           "subject": "[esoteria-hq/atlas-agent] PR run failed: ci - Atlas keeps the pilot's order form in Documents (PR #512) (9b1c2e7)",
           "text": "ci workflow run. Status: Failure. Jobs: python-tests (shard 3/6) failed."
         }
@@ -213,7 +213,7 @@
       },
       "thread": [
         {
-          "sender": "Vivek <notifications@github.com>",
+          "sender": "Rowan <notifications@github.com>",
           "subject": "Re: [esoteria-hq/atlas-agent] Atlas keeps the pilot's order form in Documents (PR #512)",
           "text": "Merged #512 into main."
         }
@@ -347,7 +347,7 @@
       },
       "thread": [
         {
-          "sender": "Vivek <notifications@github.com>",
+          "sender": "Rowan <notifications@github.com>",
           "subject": "[esoteria-hq/atlas-agent] PR run succeeded: ci - Atlas keeps the pilot's order form in Documents (PR #512) (c3d4e5f)",
           "text": "ci workflow run. Status: Success."
         }
@@ -690,12 +690,12 @@
       },
       "thread": [
         {
-          "sender": "Vivek <notifications@github.com>",
+          "sender": "Rowan <notifications@github.com>",
           "subject": "[esoteria-hq/atlas-agent] PR run failed: ci - Atlas keeps the pilot's order form in Documents (PR #512) (feadfc4)",
           "text": "ci workflow run. Status: Failure. Jobs: python-tests (shard 2/6) failed."
         },
         {
-          "sender": "Vivek <notifications@github.com>",
+          "sender": "Rowan <notifications@github.com>",
           "subject": "[esoteria-hq/atlas-agent] PR run failed: ci - Atlas keeps the pilot's order form in Documents (PR #512) (9b1c2e7)",
           "text": "ci workflow run. Status: Failure. Jobs: desktop (1/2) failed."
         }

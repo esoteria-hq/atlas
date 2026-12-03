@@ -1,10 +1,11 @@
 // The rep's message (old Atlas `.you`): their words in an ink bubble on the right, the files they
 // sent with it under it: a picture the app draws as itself, anything else as a chip; every picture,
-// a HEIC or TIFF chip too, opens large (PictureViewer.tsx). Pointing at it shows its keys to the left of the words, as Grok Bot's
-// do, so no row under it pushes Atlas's answer down (developer, 2026-11-04): Edit, which turns it
-// into an editor, Copy, and Send again, the same arrow as an answer's Ask it again. An edit or a
-// send again has Atlas answer it, with the same files, in place of everything after it. A message
-// the engine doesn't have yet, or compression compacted, can't be edited or sent again.
+// a HEIC or TIFF chip too, opens large (PictureViewer.tsx). Pointing at it shows its keys to the
+// left of the words, so no row under it pushes Atlas's answer down (developer, 2026-11-04): Edit,
+// which turns it into an editor, Copy, and Send again, the same arrow as an answer's Ask it again.
+// An edit or a send again has Atlas answer it, with the same files, in place of everything after
+// it. A message the engine doesn't have yet, or compression compacted, can't be edited or sent
+// again.
 import { type ReactNode, useState } from "react";
 import { useEngine } from "../../api/engine-context";
 import { shownOf } from "../../api/engine-reads";

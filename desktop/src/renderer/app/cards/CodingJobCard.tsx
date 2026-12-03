@@ -1,5 +1,4 @@
-// The coding job card (GLOSSARY: Coding job), Grok Bot's cursor-agent card (0.79.3's
-// `ElevatedCloudAgentCard` and `ElevatedCloudAgentRow`) in Atlas's look, under the words of any
+// The coding job card (GLOSSARY: Coding job), under the words of any
 // message of Atlas's that lists the job (SendToUser `coding_jobs`), never in their place. One job:
 // "{coding agent} · Coding job" and its state in the pill (`CardHead`, `CardStatePill`), its title,
 // where it runs, then its Repository or "New project", its branch when it reads as words, "+N −N ·
@@ -66,7 +65,7 @@ const WHERE: Record<CodingJobPlace, string> = {
   mac: "On your Mac",
 };
 
-/** A pull request's state, Grok Bot's PR lane: its word and its ink. A state is never a colour:
+/** A pull request's state: its word and its ink. A state is never a colour:
  * cobalt is Grow and the warning colour is for what did not go (Fable 2026-11-13). */
 const PULL_REQUEST: Record<CodingJobPullRequestState, { word: string; ink: string }> = {
   draft: { word: "Draft", ink: "text-ink-3" },
@@ -267,8 +266,7 @@ function Field({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-/** "+12 −3 · 2 files", as git counts them; a count of none is left out ("+1742 · 14 files"), as
- * Grok Bot's `ElevatedCloudAgentCard` shows each only above zero. */
+/** "+12 −3 · 2 files", as git counts them; a count of none is left out ("+1742 · 14 files"). */
 function Changes({ changes }: { changes: NonNullable<CodingJobCard["changes"]> }) {
   const files = `${changes.files} ${changes.files === 1 ? "file" : "files"}`;
   return (

@@ -1,8 +1,8 @@
-"""`UpdateMemory` and `RecallMemory`, Grok Bot's memory tools over Atlas's memory
+"""`UpdateMemory` and `RecallMemory`, the memory tools over Atlas's memory
 (.scratch/atlas-harness-v2/spec.md, Memory tools).
 
 `UpdateMemory` writes or forgets one fact, one line of USER.md (the user) or MEMORY.md, in its
-section of Muse's layout (`atlas.memory.layout`): the section names the file. A correction is a
+section of the memory layout (`atlas.memory.layout`): the section names the file. A correction is a
 forget, then a write. It writes through the one memory writer (`atlas.memory.store`) as today's
 `memory` tool did: evidence on every line, a save past a file's limit moving lines to Archived
 memory to make room (`atlas.memory.archive`), the threat and credential scans. `memory`, the old
@@ -70,7 +70,7 @@ _OLD_SHAPE = (
 RECALL_LIMIT = 20
 _MOST_RECALLED = 50
 
-# Vault details stay out of memory (.scratch/cloud-computer-grok/spec.md, The Vault), and nothing
+# Vault details stay out of memory (docs/specs/2026-10-29-cloud-computer.md, The Vault), and nothing
 # goes in while the Vault holds entries it can't open to check against.
 _IN_THE_VAULT = tool_error(
     "That detail is saved in the user's Vault, and memory never repeats one. Change it there "

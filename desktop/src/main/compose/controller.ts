@@ -40,12 +40,12 @@ export type { Bounds };
 
 import {
   type Answer,
-  FAILED,
   HEARD_LINE,
   HEARD_MS,
   KEY_STOPS_WORK,
   NOTICES,
   refused,
+  sayFailed,
   STILL_MS,
   STOPPED,
   takeEvent,
@@ -588,8 +588,10 @@ export class ComposeController extends ComposeBase {
       return;
     }
     if (done.status === "error") {
-      const failed = FAILED[done.reason ?? "other"];
-      this.failWith(failed.text, failed.act);
+      // Unless the user moved on to another press while Settings › Model was read.
+      sayFailed(done, this.ports.engine, (text, act) => {
+        if (this.phase === working) this.failWith(text, act);
+      });
       return;
     }
     this.ports.capsule.cue("success");

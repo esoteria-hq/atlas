@@ -15,9 +15,9 @@ llm:
     model: deepseek-flash
     effort: low
   # A Subagent type's own model, when it isn't `model` (atlas/config.py `subagent_models`,
-  # .scratch/grokbot-subagents/spec.md): executor, knowledgeWork, computerUse, userComputerUse,
+  # docs/specs/2026-11-01-subagents.md): executor, knowledgeWork, computerUse, userComputerUse,
   # watchVideo and videoReview, each needing an entry under `apis:`. A type left out runs on
-  # `model`, but watchVideo and videoReview, which run on gemini-3.1-pro as Grok Bot's do.
+  # `model`, but watchVideo and videoReview, which run on gemini-3.1-pro.
   # subagents:
   #   executor: kimi-k3.1-pro
   # Jev (TypeSafe's decision model): before any ambient Wake-up it answers a fixed set of yes/no

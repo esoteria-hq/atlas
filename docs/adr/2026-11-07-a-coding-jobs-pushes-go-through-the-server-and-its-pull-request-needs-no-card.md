@@ -54,19 +54,14 @@ through GitHub's MCP on a coding job's Work branch.
 - **The cloud computer runs `git` with the token in its environment or credential helper.** Rejected:
   the key would reach the machine, which the GitHub connection's ADR rules out.
 - **Show a card for the job's pull request, as for every other.** Rejected: the user asked for the
-  work when Atlas launched the job, and the launch was reviewed. Grok Bot's cloud agent opens the
-  pull request itself too: "existing-repo work uses a new branch and pull request … Never open the
-  PR yourself" (`~/code/atlas-studies/grokbot/probes/p02-workflows.json`, line 674, its Code
-  changes section).
+  work when Atlas launched the job, and the launch was reviewed.
 
 ## Consequences
 
 - A coding job's commands see none of the user's command-line logins (gh, git credentials,
   `.netrc`, `.ssh`, global git settings) or saved sign-ins, only the coding agents' own folders,
   and the user's own coding agent gets only its key and base address of their secrets, so a gh
-  login the user made on the cloud computer can't push past these rules; Grok Bot's cloud agent
-  likewise works away from the bot's computer and its `gh auth login`
-  (`~/code/atlas-studies/grokbot/SUBAGENTS.md`, line 41; `COMPUTER.md`, line 130).
+  login the user made on the cloud computer can't push past these rules.
 - The coding agent sees nothing of what Atlas pushes until it ends. A follow-up after the end
   (ticket 06) pushes again on that end. The pull request is updated, not opened twice, and a push
   that would rewrite what the earlier one pushed is refused.
@@ -74,9 +69,7 @@ through GitHub's MCP on a coding job's Work branch.
   copy of the Repository while it checks a push. A fetch is bounded (200 MB), and the bundle the
   cloud computer reads back is bounded by its file transfer (50 MB).
 - The pull request's description carries the screenshots and recordings the coding agent's summary
-  names, as Cursor's carries its artifacts' cursor.com links
-  (`~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/src/runner/system-prompt.ts`,
-  line 423). The server reads each from the cloud computer, keeps it as a file of the job's chat and
+  names. The server reads each from the cloud computer, keeps it as a file of the job's chat and
   links it by a share that ends in 90 days, so GitHub can show it; nothing is pushed for them. That
   link is made with no card, though sharing a file otherwise always asks: it exists only to show
   the job's own work in the pull request the launch asked for, and the user sees and revokes it on

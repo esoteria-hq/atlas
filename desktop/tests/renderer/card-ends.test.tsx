@@ -1,5 +1,5 @@
 // A waiting card says how long it is good for only when its time is real (V62): the moment its
-// work set, or its Open item's deadline, as Grok Bot's offer says "Price good for …". The end of
+// work set, or its Open item's deadline. The end of
 // the working day every card has is never said.
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -73,14 +73,14 @@ const AT = (hours: number) => (NOW + hours * 3_600_000) / 1000;
 describe("a waiting card's end", () => {
   it("is the work's own moment, in its words, on the user's clock", () => {
     expect(endsWords({ at: AT(3), why: "before the 16:00 slot", by: "own" }, NOW, "UTC")).toBe(
-      "Good until 4pm: before the 16:00 slot.",
+      "Good until 4 pm: before the 16:00 slot.",
     );
   });
 
   it("is its deadline, from tomorrow on with the day", () => {
     expect(
       endsWords({ at: AT(28), why: "its Open item's deadline", by: "deadline" }, NOW, "UTC"),
-    ).toBe("Good until tomorrow at 5pm: its deadline.");
+    ).toBe("Good until tomorrow at 5 pm: its deadline.");
   });
 
   it("is said above the card's keys when the card has one, and not at all when it doesn't", async () => {

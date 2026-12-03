@@ -2,17 +2,10 @@
 // CalendarData.ts `meetLine`; old Atlas ADR-1854, ADR-1914): one sentence and its one move. Before
 // the call, where its brief stands; after it, whether it was written up or why it wasn't. The
 // meeting's own page says more (`pageLine`).
+import { clockAt } from "../../../shared/clock-words";
 import type { Meeting } from "../../api/meetings";
 import { cap } from "../../lib/words";
-import {
-  endOf,
-  isAllDay,
-  isOver,
-  meetingName,
-  startOf,
-  timeOfDay,
-  whenWord,
-} from "./calendar-words";
+import { endOf, isAllDay, isOver, meetingName, startOf, whenWord } from "./calendar-words";
 import { type DocKey, LANDING_MS, outside } from "./meeting-docs";
 
 export interface MeetingLine {
@@ -54,7 +47,9 @@ export function meetingLine(m: Meeting, now: number, live: boolean): MeetingLine
   if (!outside(m)) return { text: `${said}. Just your team, nothing to prep.` };
   if (m.brief.skip) return { text: `${said}. No brief: ${m.brief.skip}.` };
   if (now >= startOf(m))
-    return { text: `${said}. Atlas didn't write a brief for it before ${timeOfDay(startOf(m))}.` };
+    return {
+      text: `${said}. Atlas didn't write a brief for it before ${clockAt(startOf(m))}.`,
+    };
   return {
     text: `${said}. Atlas writes the brief before the call.`,
   };

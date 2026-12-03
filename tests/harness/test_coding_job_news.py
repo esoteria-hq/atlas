@@ -1,5 +1,4 @@
-"""The chat's coding jobs its Task note names: those not archived, the newest few, as Grok Bot's
-CloudAgent list leaves archived agents out and pages the rest."""
+"""The chat's coding jobs its Task note names: those not archived, the newest few."""
 
 import sqlite3
 from contextlib import closing

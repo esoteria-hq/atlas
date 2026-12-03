@@ -1,10 +1,8 @@
 """A new message in a chat leaves the card waiting there live
 (`.scratch/ci-runs-per-pr/issues/20-a-message-keeps-a-waiting-card.md`): asked for something
 else while Rosa's website card waits, Atlas takes the new ask and the card can still be sent, by
-Atlas or by the user themselves. Grok Bot's draft keeps its Send after the turn moves on ("Draft:
-Send still works later", `~/code/atlas-studies/grokbot/prompts/real-system-prompt/cards/
-CARD-PRESSES.md:660`), and only a request to stop supersedes the work before it
-(`~/code/atlas-studies/grokbot/updates-2026-11-09/chat-evidence/system-prompt-00b0aa1.md:117`): a
+Atlas or by the user themselves. A draft keeps its Send after the turn moves on ("Draft: Send still
+works later"), and only a request to stop supersedes the work before it: a
 Stop still withdraws the card. A computerUse Subagent waiting on its card holds the chat's browser,
 so the new ask steers it (MessageSubagent): its first card stays live beside the next."""
 

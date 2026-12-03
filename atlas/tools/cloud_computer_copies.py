@@ -104,7 +104,7 @@ def _one_name(name: str) -> str:
     return named if named.strip(".") else "file"
 
 
-# DownloadFile's sources, Grok Bot's split: a file in a connected drive, email or Slack.
+# DownloadFile's sources: a file in a connected drive, email or Slack.
 _CONNECTED = ("file_id", "message_id", "attachment_id", "account")
 
 

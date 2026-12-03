@@ -24,12 +24,12 @@ click-only card (money or credits, an "Add rule?" card) takes only a click, and 
 refuses a spoken approve on it. In the capsule, a spoken approve or dismiss decides only the
 card that press drafted: on the card "what needs me?" brings up, the desktop refuses both ("This
 one needs a click."), the card stays as it was, and only a click or a spoken "not now" decides
-it. A card raised in a chat stays in that chat and follows Grok
-Bot's card workflow: a draft's Send, or a decision on a held action, wakes Atlas there to reply
+it. A card raised in a chat stays in that chat:
+a draft's Send, or a decision on a held action, wakes Atlas there to reply
 through SendToUser (a wake that ends on words alone is reminded once, `harness/undelivered_reply.py`;
 a card group's one press wakes it once, when every card the press decided has its outcome,
 `api/group_presses.py`); a held action holds the chat's turn and is cancelled by the user's next message
-(`docs/adr/2026-10-30-chat-cards-follow-grok-bots-card-workflow.md`). Ask only for a missing
+(`docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`). Ask only for a missing
 blocking decision or permission after permitted retrieval and unaffected preparation. For sign-ins, fill a
 login saved in the Vault by its fill references (`FillVaultLogin`; the model never sees a value;
 on a website the login isn't saved for, the user's click allows it first), else ask for the values in a Secure Form (`RequestUserForm`; they go straight into the page),
@@ -86,7 +86,7 @@ routine results/questions on Approvals.
   `stacked_sales.decide`, `any_product`'s direct edits, `apps_api`'s record names, `custom_mcp`'s
   card and `tool_effects.held_for_review`,
   which holds a tool whose effect depends on what it does (`review="mixed"`) on its card. Reads never
-  ask. There is no `review_first` and no review group (retired to match Grok,
+  ask. There is no `review_first` and no review group (retired,
   `.scratch/approvals-auto-review/issues/08`): a user who asks to see an edit first is shown it in
   the reply. Outbound communication, launches and enrollment retain their specific action cards in the
   parent; no Stacked execution exception sends them. Subagents are not offered `AskUserQuestion`
@@ -161,8 +161,8 @@ routine results/questions on Approvals.
   (`receipt_execution`), withdraw a card taken back (releasing what it held, Stacked's refusal
   too), or move a website send to the parent's chat. A call left waiting on a card has its result
   start with `card`: "“{the card's summary}” is now a card in the chat (id: {its id})." (on
-  Needs you for a card outside a chat), Grok Bot's words for a card its tool made
-  (`card_claims.now_a_card`; ~/code/grok-re/system-prompt/cards/CARD-STATES-AND-RELIABILITY.md:351).
+  Needs you for a card outside a chat), the words for a card its tool made
+  (`card_claims.now_a_card`).
   A Connect card's result says the same (`AskToConnect`: "Connecting {app} is now a card in the
   chat (id: …)"; a drive file's reconnect card: "Reconnecting {app} …"). The typed "send it"
   (`typed_yes.said_to_send`) asks `at_once`, and `action_review.prepare` asks `edits.waits`.
@@ -187,8 +187,8 @@ routine results/questions on Approvals.
   file's save card, `drive_files`) captures it itself. Tested at dispatch in
   `tests/tools/test_dispatch_proposed_cards.py`.
 
-- A card reaching people goes now only as `action_decision.sends.goes_now` decides (ticket 05, Grok's two
-  checks). An email, Slack message or text is Grok Bot's split (harness v2 ticket 08):
+- A card reaching people goes now only as `action_decision.sends.goes_now` decides (ticket 05).
+  An email, Slack message or text is split in two (harness v2 ticket 08):
   DraftExternalMessage (`external_messages`, `platform` email, slack or imessage, each with its
   direct send's own fields) leaves its draft card waiting, and SendEmail, SendSlackMessage
   and SendIMessage (`sends.direct_sends`) make the same card and send it now; with Drafts off
@@ -202,7 +202,7 @@ routine results/questions on Approvals.
   recipients the card reaches; on Always allow with no review. It shows as a Result. A Wake-up is never an ask
   to send, so without this the user's rule would change nothing for Atlas's own drafts. A chat's
   draft keeps its card: there the draft card is what the user asked to see, and a send a rule
-  covers is the model's direct send, as Grok Bot's chat does it
+  covers is the model's direct send
   (`docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md`, Amended 2026-11-20). A send whose draft card Drafts off skips
   declares that card with its row (`register(drafts=Drafts(card="email.send", called="email"))`):
   its row offers Drafts off, `sends.draft_sends` and the Task note's drafts-off line read it. A draft card going now is reviewed as its
@@ -226,7 +226,7 @@ routine results/questions on Approvals.
   docs/adr/2026-11-03-a-chat-send-blocked-for-its-message-asks-the-user.md). Deny on any card a
   block made or kept holds the action refused until the user's next message.
 
-- A later typed "Send it" while a draft card waits counts as pressing Send (Grok's; `typed_yes`): a
+- A later typed "Send it" while a draft card waits counts as pressing Send (`typed_yes`): a
   direct send (SendEmail, SendSlackMessage, SendIMessage) whose payload is exactly a draft card's
   waiting in the same chat (a new email or a reply) goes through Auto Review as any send now (`goes_now`
   first, so the floor, Needs approval, a Subagent and a round keep the card for the click); a
@@ -257,7 +257,7 @@ routine results/questions on Approvals.
 - Every tool that reaches people (calendar invitations, sharing through the Google and
   Microsoft calls, SendCampaignMessage, LaunchCampaign, LaunchInstantlyCampaign) says
   `action_words.REACHES_PEOPLE` of its card; DraftExternalMessage and the direct sends say theirs
-  in Grok Bot's words (`action_words.SENT_DIRECTLY`), the accepted campaign quote
+  (`action_words.SENT_DIRECTLY`), the accepted campaign quote
   exception included; research, enrichment and campaign tools that can spend the user's credits
   say `action_words.USES_CREDITS`.
 

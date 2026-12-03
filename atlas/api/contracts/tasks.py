@@ -181,7 +181,7 @@ class TaskAnsweredResult(BaseModel):
 
 
 class TaskDismissQuestionParams(Keyed):
-    """The user dismissed the question a chat's task waits on (Grok Bot's Dismiss): Atlas carries
+    """The user dismissed the question a chat's task waits on: Atlas carries
     on without an answer, told so once on its next turn."""
 
     model_config = ConfigDict(extra="forbid")

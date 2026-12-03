@@ -45,7 +45,7 @@ async def answer(
         claimed = resume_answer(connection, task.session_id)
         if claimed is None:
             return TaskContinueResult(accepted=False)
-        # Grok Bot's answer note: the model reads which question this answer settles.
+        # The answer note: the model reads which question this answer settles.
         note = question_notes.answering(
             question_id, question_notes.asked(connection.database, task)
         )

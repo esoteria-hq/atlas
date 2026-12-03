@@ -4,8 +4,8 @@ Amended by `docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-comput
 that change the computer run too, as the user, under each computer's Execution setting; this box
 stays for plain reads.
 
-Replaced in part by `docs/adr/2026-10-30-chat-cards-follow-grok-bots-card-workflow.md`: a command
-now asks first, Grok Bot's "Allow this on your computer?" card, though the box still keeps it
+Replaced in part by `docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`: a command
+now asks first, with an "Allow this on your computer?" card, though the box still keeps it
 read-only. The text below records the original decision.
 
 In chat, Atlas can run a command on the user's Mac and read what it printed, once the user switches

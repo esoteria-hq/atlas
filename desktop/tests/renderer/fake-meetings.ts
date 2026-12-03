@@ -18,8 +18,22 @@ export class FakeMeetings {
   unreadable = false;
   /** True makes every read fail, as when Atlas can't be reached. */
   failing = false;
+  /** A read held while set, as a calendar slow to answer; `hold()` holds them, `release()` lets
+   * them go. */
+  private gate: Promise<void> | null = null;
+  private open: (() => void) | null = null;
 
   constructor(public meetings: Meeting[]) {}
+
+  hold(): () => void {
+    this.gate = new Promise<void>((done) => {
+      this.open = done;
+    });
+    return () => {
+      this.gate = null;
+      this.open?.();
+    };
+  }
 
   get sources(): Partial<AtlasSources> {
     const note = (call: string) => {
@@ -28,6 +42,7 @@ export class FakeMeetings {
     return {
       meetings: async (from, to) => {
         this.reads.push([from, to]);
+        if (this.gate) await this.gate;
         if (this.failing) throw new Error("Atlas can't be reached");
         if (this.unreadable) return null;
         const meetings = this.meetings.filter(

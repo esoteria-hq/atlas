@@ -39,14 +39,12 @@ left out, and an answer whose other lines are still over is dropped, never saved
 2026-11-26). Existing pages get their overview the first time they are opened; there
 is no mass backfill.
 
-Why: on 2026-11-07 the user opened Akash's page and found one long story of labelled paragraphs,
+Why: on 2026-11-07 the user opened a Rolodex page and found one long story of labelled paragraphs,
 with the state of things buried in it. They approved a design that leads with a few lines and
 folds the rest, and asked that "inside each dropdown" be "the actual section, word for word,
 never a summary". Their first ask was for very short lines; they then asked for "at least four to
-five lines" so it really tells them about the person. Muse keeps a page per person in fixed
-sections ("Facts, History, The relationship, In common, Open threads as checkboxes",
-`~/code/atlas-studies/competitors/findings/muse/blueprint/MAP-memory.md:134`). Atlas keeps its
-free sections and folds them.
+five lines" so it really tells them about the person. Atlas keeps each page's own sections,
+not a fixed set, and folds them.
 
 The briefing asked for a write without an overview to be refused, the way the Uncertainties line
 is. That rule is not taken. The reading model can't compute the fingerprint, so it would have to

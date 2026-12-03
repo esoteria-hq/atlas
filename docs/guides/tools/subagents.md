@@ -2,14 +2,14 @@
 
 The Subagent tools (Task, CheckSubagent, MessageSubagent, StopSubagent), Subagent types and their tools, reports, and the Task-local to-do list. Moved from `atlas/tools/AGENTS.md`.
 
-- `Task`, `CheckSubagent`, `MessageSubagent` and `StopSubagent` are Grok Bot's Subagent tools,
-  with its names, arguments and descriptions (`.scratch/atlas-harness-v2/spec.md`, Tools). `Task`
+- `Task`, `CheckSubagent`, `MessageSubagent` and `StopSubagent` are the Subagent tools
+  (`.scratch/atlas-harness-v2/spec.md`, Tools). `Task`
   takes `description` (a short title, shown in the Task panel), a self-contained `prompt`,
   `subagent_type`, and optionally `resume`, `run_in_background` and `file_attachments`, with
   Atlas's own `readonly`, `video_url` and `at` beside them. Its description lists the types a
   run may start, but a chat's points to its `<available_subagent_types>`, which describes them
   once; its result names the Subagent by
-  `subagent_id`, which the other three take (`all: true` stops every one). As Grok Bot's does, a
+  `subagent_id`, which the other three take (`all: true` stops every one). A
   Task result carries a `notice` when its prompt names a tool the parent has and the Subagent
   lacks (a name shaped like `SendEmail`, not a word like Read), each with why, telling the parent
   to do those steps itself (`delegation._lacks`). The type's manifest (`subagent_types.py`,
@@ -23,11 +23,10 @@ The Subagent tools (Task, CheckSubagent, MessageSubagent, StopSubagent), Subagen
   `.scratch/verification-2026-11-03/issues/`).
   An executor gets the work tools but never the browser, sends, money, changing memory, routines,
   skills, the to-do list or more Subagents (executor and knowledgeWork read memory with
-  RecallMemory, as Grok Bot's do; the to-do list is the main agent's, as Grok Bot's helpers lack
-  it); only computerUse drives the browser, so a Subagent's sign-in comes only from
-  one (`docs/adr/2026-10-30-subagents-come-in-grok-bots-types.md`). Each type's system prompt is
-  Grok Bot's helper prompt for it, word for word with Atlas's names and product words; brief,
-  openItemCheck and financial open with a run section in the layout of Grok Bot's routine run
+  RecallMemory; the to-do list is the main agent's); only computerUse drives the browser, so a Subagent's sign-in comes only from
+  one (`docs/adr/2026-10-30-subagents-come-in-types.md`). Each type's system prompt is
+  its own helper prompt, in Atlas's names and product words; brief,
+  openItemCheck and financial open with a run section in the layout of a routine's run
   (`harness/subagent_prompt.py`; every swap and drop in `harness/subagent_prompt_sources.md`).
   The Subagent's instructions are its assignment built from the prompt, where the task came from by origin, and the task's
   paid quote (`harness/assignment.py`). A session stored with their old names (`subagent_spawn`,
@@ -52,13 +51,13 @@ The Subagent tools (Task, CheckSubagent, MessageSubagent, StopSubagent), Subagen
   stores the words in its history, which its next run reads, except one waiting on the user's
   Hand back (a helper's own hand-over, kept from before the chat alone handed the user the
   screen, `docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md`): the hand-over ends only
-  on the user's press, as Grok Bot's does, so that Subagent
+  on the user's press, so that Subagent
   takes no message and no `StopSubagent` from the chat, each refused with what the user presses
   instead (`harness/delegation.py`, run 2026-11-17-07-41-04-32650); neither the user's Stop nor
   a StopSubagent from above ends one (`tasks.stop`, `docs/guides/harness/stop.md`). `MessageSubagent` to a running Subagent
   answers once its run reads the words, or after `READ_WITHIN_SECONDS` with them still queued
   for its next step; a Subagent whose run ends asking the user to Take over
-  first drops them unread (`RunControl.hand_over`, Grok Bot's undelivered steer), and the chat is
+  first drops them unread (`RunControl.hand_over`), and the chat is
   told nothing was sent. A readonly executor lacks every
   tool that changes something or leaves something behind (a draft, a published, written or
   deleted file).

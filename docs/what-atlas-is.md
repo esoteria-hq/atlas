@@ -75,4 +75,4 @@ keep their card. `AGENTS.md` and `docs/adr/` hold the rest.
 - `GLOSSARY.md`: the project's words.
 - `docs/adr/`: every decision already made, and why. Something Atlas decided against is here.
 - `docs/architecture/atlas-architecture-final.html`: what Atlas does and why, at length.
-- The studies of other products (`AGENTS.md`, Reference repos and studies).
+- `CONTRIBUTING.md`: building, testing and running your own Atlas.

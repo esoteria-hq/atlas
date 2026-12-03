@@ -9,7 +9,7 @@ declare module "../bridge" {
     alerts: {
       deviceId(): Promise<string>;
       /** False when this computer can't show it: the window says it instead. Only what holds
-       * Atlas's work up rings (Needs you's Now; Akash 2026-10-26). */
+       * Atlas's work up rings (Needs you's Now). */
       show(notice: TaskNotification): Promise<boolean>;
       onOpen(listener: (target: NotificationTarget) => void): () => void;
       /** What needs the user, for the Dock's badge and the menu bar (ESO-101); the desktop app's

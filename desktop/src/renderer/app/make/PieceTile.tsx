@@ -1,6 +1,6 @@
 // One piece in Make's gallery (FIX-SPEC-R6 S12, R165): a button in a 4:3 cell, so rows end level
 // and the arrows walk a true grid. A picture is shown whole on the chalk tint, never cropped; any
-// other piece is a cover until the engine sends a thumbnail (needs Vivek, V31): its title at 17 px
+// other piece is a cover until the engine sends a thumbnail (V31): its title at 17 px
 // and, never a title alone (FIX-SPEC-VISUAL V-R7), its own first lines in a paper inset (a deck's
 // first slide, a document's or sheet's first lines, read from `artifact.text` once near view) with
 // the kind's small mark at its foot. A file whose words cannot be read keeps the same inset, with
@@ -42,7 +42,7 @@ export const COVER_AT_REST = "shadow-(--shadow-card)";
 export const COVER_INSET =
   "relative mt-2.5 flex min-h-[72px] flex-1 flex-col overflow-hidden rounded-md bg-paper shadow-(--shadow-line)";
 
-/** A file as a newer engine may send it, with a thumbnail (engine ask 5b; needs Vivek, V31). */
+/** A file as a newer engine may send it, with a thumbnail (engine ask 5b, V31). */
 type MaybeThumbnail = ArtifactView & { thumbnail?: unknown };
 const thumbnailOf = (file: MaybeThumbnail): string | null =>
   typeof file.thumbnail === "string" && file.thumbnail ? file.thumbnail : null;

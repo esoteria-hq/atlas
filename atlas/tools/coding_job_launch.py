@@ -57,7 +57,7 @@ _STAYS = (
     " This repository is a new project of its own, not on GitHub: there is nothing to push."
     " Atlas publishes it only when the user asks."
 )
-# What a launch on a Repository Atlas can't reach adds: Grok Bot's RequestScmConnect, once.
+# What a launch on a Repository Atlas can't reach adds, once.
 _CONNECT = (
     " When GitHub isn't connected, or the user hasn't picked this Repository for Atlas, ask with"
     " AskToConnect (connector github), once for this problem; once they've done it, confirm with"
@@ -212,8 +212,8 @@ async def _start(
 def _named_secrets(
     args: JsonObject, agent: CodingAgentName, context: ToolContext
 ) -> dict[str, str] | str:
-    """The user's saved secrets `secret_names` names, by name, for the job's commands (Grok Bot's
-    secret_names: names only, never values); else why not. A GitHub token never goes: a job's
+    """The user's saved secrets `secret_names` names, by name, for the job's commands (names
+    only, never values); else why not. A GitHub token never goes: a job's
     pushes go through the server's rules."""
     given: object = args.get("secret_names") or []
     listed = cast(list[object], given) if isinstance(given, list) else None

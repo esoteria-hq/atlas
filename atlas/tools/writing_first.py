@@ -1,6 +1,5 @@
-"""SetWritingFirst: the user's word on Atlas writing to them first (GLOSSARY: Writing first), Grok
-Bot's EditProactivityPreferences and SetProactiveMessaging made Atlas's settings, saved as
-config.yaml's `writing_first:` (`config.WritingFirst`) and held by the notices Atlas raises
+"""SetWritingFirst: the user's word on Atlas writing to them first (GLOSSARY: Writing first), saved
+as config.yaml's `writing_first:` (`config.WritingFirst`) and held by the notices Atlas raises
 without the user in the turn (`store.notifications`), and their level, how much Atlas brings them
 from its own work (config.yaml's `bringing:`). What to raise or skip stays a Preference in
 MEMORY.md. Settings' What Atlas brings you saves through `write` too. Only work the user's own

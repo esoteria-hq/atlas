@@ -1,7 +1,7 @@
 """A Canvas's live sources at work (.scratch/live-pages/issues/01): each source's value as the
 Canvas draws it (the last read or set, else its snapshot), and the read of its connector sources
-when it opens in the side pane and on Refresh, as Grok Bot refreshes a Page's sources on open and
-on a press. Each read runs one of Atlas's tools that only reads (`canvas_sources.live_read`, checked
+when it opens in the side pane and on Refresh.
+Each read runs one of Atlas's tools that only reads (`canvas_sources.live_read`, checked
 again here, not trusted from when the Canvas was written) through the registry with the user's own
 connections, outside any run, and at most every `REFRESH_EVERY` seconds per Canvas
 (docs/adr/2026-11-02-live-canvas-sources-only-read.md)."""

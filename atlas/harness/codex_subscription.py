@@ -20,7 +20,7 @@ from atlas import paths
 from atlas.harness import codex_program, subscription_choice
 from atlas.harness.codex_app_server import CodexBroke
 from atlas.harness.events import MessageComplete, RunEvent
-from atlas.harness.model_errors import ModelNotSetUp
+from atlas.harness.model_errors import YourKeyNeeded
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -28,9 +28,16 @@ if TYPE_CHECKING:
 
 # What the user reads when work that isn't a chat turn has no key while chats run on ChatGPT.
 NEEDS_A_KEY = subscription_choice.NEEDS_A_KEY["chatgpt"]
+# Codex's own installer at the version Atlas was proven with: it puts Codex in ~/.local/bin, where
+# the app installs it too (desktop/src/main/self-hosting/plan-installs.ts), so the user has one.
+INSTALL = (
+    "curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release"
+    f" {codex_program.KNOWN_GOOD}"
+)
 NOT_INSTALLED = (
-    "Atlas can't find Codex on this computer. Install Codex (`npm install -g @openai/codex`), run"
-    " `codex login` once to sign in with ChatGPT, then send this again."
+    "Atlas can't use your ChatGPT subscription: Codex isn't on this computer. Install it"
+    f" (`{INSTALL}`) and run `codex login` once to sign in, or choose another"
+    " in Settings › Model."
 )
 
 # What the sign-in check found of the user's own Codex (`check`).
@@ -38,8 +45,8 @@ type SignIn = Literal["signed-in", "not-installed", "not-signed-in", "api-accoun
 # What Settings › Model says when the check finds the subscription can't run the user's chats.
 SIGN_IN_WORDS: dict[SignIn, str] = {
     "not-installed": (
-        "Atlas can't find Codex on this computer. Install Codex (`npm install -g @openai/codex`),"
-        " run `codex login` once to sign in with ChatGPT, then try again."
+        f"Atlas can't find Codex on this computer. Install Codex (`{INSTALL}`), run"
+        " `codex login` once to sign in with ChatGPT, then try again."
     ),
     "not-signed-in": (
         "Codex isn't signed in. Run `codex login` once on this computer and sign in with ChatGPT,"
@@ -154,11 +161,11 @@ def serves(request: "ModelRequest", database: sqlite3.Connection | None) -> bool
 
 async def once(request: "ModelRequest", body: dict[str, object]) -> "ModelReply":
     """The call's reply from Codex (`codex_once`), `body` its Responses API call. Raises
-    ModelNotSetUp, saying what to install, when Codex isn't installed, and ModelError when Codex
+    YourKeyNeeded, saying what to install, when Codex isn't installed, and ModelError when Codex
     doesn't answer."""
     codex = users_codex()
     if codex is None:
-        raise ModelNotSetUp(NOT_INSTALLED, cause="Codex is not installed")
+        raise YourKeyNeeded(NOT_INSTALLED, cause="Codex is not installed")
     # Imported here: a call reads the model transport, which reads this module.
     from atlas.harness import codex_once
 

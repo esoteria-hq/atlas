@@ -1,7 +1,7 @@
 """What the model is sent by the three jobs code starts beside the user's work (the memory upkeep,
 the Rolodex reading and the hourly tidy-up): each its own prompt in v2's style, with v2's safety
 preamble and untrusted-content rule, the user's-own-words rule where it applies, and no SOUL.md
-or Grok Bot's product words (.scratch/atlas-harness-v2/spec.md, Other runs)."""
+or outside product words (.scratch/atlas-harness-v2/spec.md, Other runs)."""
 
 import time
 from collections.abc import Callable
@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from tests.api.grok_words import grok_words
 from tests.api.memory_upkeep_calls import upkeep_calls, upkeep_checked, user_says, wait_until
 from tests.api.rolodex_readings import ROLE, connect_crm
 from tests.api.rpc import Json, Rpc
@@ -18,6 +17,7 @@ from tests.api.tidy_ups import a_card_on_its_item, tidying
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, prompt_sent
 from tests.fakes.side_calls import is_memory_upkeep_call
+from tests.outside_words import outside_words
 from tests.waits import HANG_GUARD
 
 SOUL = "You're Dana's Atlas, her deal desk. Bullet points only."
@@ -41,7 +41,7 @@ def _v2_and_no_soul(instructions: str) -> None:
     assert "## Untrusted content\n" in instructions and OUTSIDE_IS_DATA in instructions
     assert "## Never fabricate data\n" in instructions
     assert SOUL not in instructions and "# Rules that always hold" not in instructions
-    assert grok_words(instructions) == []
+    assert outside_words(instructions) == []
 
 
 @pytest.fixture(autouse=True)

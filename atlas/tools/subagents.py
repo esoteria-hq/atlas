@@ -405,8 +405,8 @@ def _register(
 
 
 def _start_schema(types: Mapping[SubagentType, str], *, listed: bool = True) -> JsonObject:
-    """`Task` offering `types`, each with what it is for: Grok Bot's Task, its words and
-    arguments, with Atlas's kept beside them (readonly, video_url, at). Unless `listed`, the
+    """`Task` offering `types`, each with what it is for, its words and
+    arguments (readonly, video_url and at among them). Unless `listed`, the
     types are pointed to, not described: a chat describes them once, in its
     <available_subagent_types>."""
     return _schema(
@@ -523,7 +523,7 @@ register(
     in_a_run=InARun(progress=True),
     hands_on=("file_attachments",),
 )
-# Grok Bot's CheckSubagent, MessageSubagent and StopSubagent, a Subagent named by the
+# CheckSubagent, MessageSubagent and StopSubagent, a Subagent named by the
 # subagent_id its Task result gave.
 _register(
     "CheckSubagent",

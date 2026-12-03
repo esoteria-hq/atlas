@@ -1,7 +1,7 @@
 // Send a call's link to someone not on the invite: pick them (the first of the Rolodex's Everyone,
 // in its order, or an email),
 // and the engine drafts the email with the link as a card on Approvals for the rep's yes
-// (calendar.send_link; Akash, 2026-10-11: forwarding links is part of the calendar, done by
+// (calendar.send_link: forwarding links is part of the calendar, done by
 // picking, not typing out a request).
 import { useState } from "react";
 import type { Meeting } from "../../api/meetings";

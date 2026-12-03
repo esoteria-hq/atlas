@@ -1,6 +1,7 @@
 """The user's connections over /ws: their apps and keys, GitHub's repositories, the sources Atlas
-watches and the AI model's health."""
+watches, the AI model's health and whether Atlas's Chrome can start."""
 
+from atlas.api.contracts.browser_health import BrowserHealthParams, BrowserHealthResult
 from atlas.api.contracts.connections import (
     ConnectionAddKeyParams,
     ConnectionAddKeyResult,
@@ -105,6 +106,15 @@ MODEL_HEALTH = MethodContract(
     " minute or more after it was first met. Work waits for it meanwhile and goes on by itself"
     " once it works.",
 )
+BROWSER_HEALTH = MethodContract(
+    "browser.health",
+    BrowserHealthParams,
+    BrowserHealthResult,
+    "Why a Self-hosted Atlas can't browse on this computer: its own Chrome couldn't start at"
+    " install, or refused a page because Chrome couldn't start, with what fixes it; null while"
+    " nothing says so, once it opens a page again or its install sets it up again, and wherever a"
+    " cloud computer browses.",
+)
 SOURCE_LIST = MethodContract(
     "source.list",
     SourceListParams,
@@ -123,5 +133,6 @@ CONNECTION_METHODS = (
     CONNECTOR_LIST,
     CONNECTION_REMOVE,
     MODEL_HEALTH,
+    BROWSER_HEALTH,
     SOURCE_LIST,
 )

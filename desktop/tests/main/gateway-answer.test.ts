@@ -48,13 +48,13 @@ describe("the gateway's words for a refusal", () => {
 });
 
 const ACCOUNT: AccountView = {
-  email: "vivek@esoteria.ai",
+  email: "rowan@example.com",
   signed_in_with: "google",
   devices: [
     {
       id: "dev-1",
       kind: "desktop",
-      label: "Vivek's MacBook Pro",
+      label: "Rowan's MacBook Pro",
       signed_in_at: 1_791_558_000,
       last_seen: 1_791_559_000,
       here: true,

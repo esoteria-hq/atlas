@@ -15,8 +15,7 @@ type WakeUpGroup = Literal["unadmitted", "handled"]
 # (`promise_observations.settle`). `observations` writes every move, and with it the five columns
 # the release before reads the stage from (`admitted`, `task_id`, `closed_reason`,
 # `waiting_reason` with `waiting_since`, `held_owners`); a trigger keeps the stage in step when that
-# release writes them (202611101600_wake_ups_have_one_stage.sql). Grok Bot keeps one end record,
-# its status and whether it wakes (~/code/atlas-studies/grokbot/PROACTIVITY.md:87-89).
+# release writes them (202611101600_wake_ups_have_one_stage.sql).
 WAKE_UPS = Lifecycle[WakeUpStage, WakeUpGroup](
     table="proactive_observations",
     column="stage",

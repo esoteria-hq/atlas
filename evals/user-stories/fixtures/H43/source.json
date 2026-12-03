@@ -1,0 +1,6 @@
+{
+  "adapter": "local HTML snapshot; no public DNS/site",
+  "fictional_url": "https://pricing.harness96.example.invalid/cedar",
+  "local_path": "pricing.html",
+  "namespace": "harness96"
+}

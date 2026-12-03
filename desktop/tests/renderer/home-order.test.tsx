@@ -1,6 +1,6 @@
 // Builder C, A-R18 and S-7 (audit/FIX-SPEC-AREAS.md, audit/RULINGS-AREAS.md): whenever Atlas is
 // stopped, Home's order under the box is Stopping Atlas, then Today; with no stop, Today stays
-// first (Akash 2026-10-30). Stopping Atlas draws three rows at most before Today, then `All N` at
+// first. Stopping Atlas draws three rows at most before Today, then `All N` at
 // its label. First run is unchanged: neither is shown.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

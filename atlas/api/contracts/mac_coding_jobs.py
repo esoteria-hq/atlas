@@ -43,11 +43,11 @@ class CodingRelay(BaseModel):
 
 
 class CodingAttachment(BaseModel):
-    """A file handed to the job with a launch or follow-up (Grok Bot's CloudAgent `images` and
-    `files`): put in its repository's `uploads/`, which its git leaves out, under `name` made a
+    """A file handed to the job with a launch or follow-up: put in its repository's `uploads/`,
+    which its git leaves out, under `name` made a
     plain file name there (never over a file there), and listed in that turn's prompt; `image`
-    when it is a picture for the coding agent to look at. The engine checked it against Grok
-    Bot's limits and the most one ask carries."""
+    when it is a picture for the coding agent to look at. The engine checked it against the
+    size limits and the most one ask carries."""
 
     model_config = ConfigDict(extra="forbid")
 

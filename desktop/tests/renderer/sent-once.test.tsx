@@ -153,3 +153,49 @@ it("an edit that never reached Atlas puts the conversation back and says it wasn
   expect(await within(sessionLog()).findByText(NOT_SENT)).toBeVisible();
   expect(said().slice(0, 2)).toEqual(["youHow is Acme doing?", "atlasAcme renews in March."]);
 });
+
+/** The rail's New chat key, pressed while the first message's chat is still being made: the chat
+ * is made only once the press is in. */
+async function sentThenNewChat(engine: FakeEngine, words: string) {
+  const { user, messageBox } = await openSessionPage(engine);
+  const create = engine.handlers["session.create"];
+  const held: (() => void)[] = [];
+  engine.handlers["session.create"] = (params, exchange) =>
+    void held.push(() => create(params, exchange));
+  await user.type(messageBox(), `${words}{Enter}`);
+  await waitFor(() => expect(held).toHaveLength(1));
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
+      name: "Start a new chat",
+    }),
+  );
+  await engineDoes(() => held[0]?.());
+}
+
+it("a first message whose chat was made after the user left still asks whether it landed", async () => {
+  const engine = new FakeEngine();
+  dropsTheAnswer(engine);
+
+  await sentThenNewChat(engine, "Compare SQLite and Postgres");
+
+  const run = await engine.nextRun();
+  expect(run.prompt).toBe("Compare SQLite and Postgres");
+  await waitFor(() => expect(sentUnder(engine)).toHaveLength(2));
+  const [submitted, asked] = sentUnder(engine);
+  expect(asked).toBe(submitted?.replace("prompt.submit", "prompt.status"));
+  expect(screen.queryByText(/It was “Compare SQLite and Postgres”/)).not.toBeInTheDocument();
+});
+
+it("a first message refused after the user left says so in a toast, with its words", async () => {
+  const engine = new FakeEngine();
+  engine.handlers["prompt.submit"] = (_params, { refuse }) =>
+    refuse({ code: -32602, message: "No." });
+
+  await sentThenNewChat(engine, "Compare SQLite and Postgres");
+
+  expect(
+    await screen.findByText(
+      "Atlas couldn't take this message. No. It was “Compare SQLite and Postgres”.",
+    ),
+  ).toBeInTheDocument();
+});

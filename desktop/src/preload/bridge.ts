@@ -255,8 +255,9 @@ export type MainWindowPage =
   | { section: "approvals"; card: string }
   /** A meeting's page on its brief, from a meeting offer's Open brief. */
   | { section: "meeting"; id: string; tab: "brief" }
-  /** Settings' Billing, at the website back from Stripe's page (`/#billing`). */
-  | { section: "settings"; tab: "billing" };
+  /** Settings' Billing, at the website back from Stripe's page (`/#billing`); Settings › Model,
+   * from a Compose press held on the user's own AI. */
+  | { section: "settings"; tab: "billing" | "model" };
 
 /** What a menu bar command asks of the main window (main/app-menu.ts): go Back or Forward, open
  * search (⌘K), fold or open the rail, or the app's own Undo and Redo. */

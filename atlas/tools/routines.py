@@ -19,7 +19,7 @@ UPDATE_ROUTINE = "UpdateRoutine"
 # Its trigger's types: an app event, GitHub's events, or what a schedule watches
 # (`api.routine_tool`).
 TRIGGER_TYPES = ("event", "github", "page", "feed", "hacker_news", "mail", "web")
-# Grok Bot's GitHub events (`api.contracts.routines.GitHubEvent`).
+# The GitHub events (`api.contracts.routines.GitHubEvent`).
 _GITHUB_EVENTS = [
     "pr-opened",
     "pr-pushed",
@@ -42,7 +42,7 @@ _GITHUB_EVENTS = [
 # sentence reader and the rewrite of routines saved before it write by it too.
 WRITING_ROUTINES = "writing-routines"
 
-# What the summary of a routine that signs in to a website says (Grok's routines skill): a run
+# What the summary of a routine that signs in to a website says: a run
 # never fills a password or other secret, so it leaves a login card rather than signing in itself.
 _SIGN_INS = (
     "Its runs can't type a password or any other secret. When it works on a website the user "

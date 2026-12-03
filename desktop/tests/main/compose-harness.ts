@@ -10,6 +10,7 @@ import type {
   DecisionBy,
   EventPayloads,
   EventType,
+  ModelKeyView,
   RunFailure,
   SessionEvent,
 } from "../../src/contract/generated";
@@ -36,7 +37,7 @@ export class FakeComposeHelper {
   capture: Capture = {
     target: "compose-target",
     app: "Google Chrome",
-    title: "Pricing for Q4 - vivek@esoteria.ai - Gmail",
+    title: "Pricing for Q4 - rowan@example.com - Gmail",
     image: { media_type: "image/jpeg", data: "/9j/picture" },
   };
   insertResult: InsertResult = "typed";
@@ -141,6 +142,10 @@ export class FakeComposeEngine implements ComposeEngine {
   };
   /** Set to refuse reading in-window words with this error. */
   readingRefusal: Error | undefined;
+
+  /** What Settings › Model says Atlas runs on (model_key.get). */
+  modelUse: Pick<ModelKeyView, "use" | "plan"> = { use: "atlas-key", plan: "atlas-key" };
+  modelKey = async (): Promise<Pick<ModelKeyView, "use" | "plan">> => this.modelUse;
 
   appAct = async (words: string, yesWord?: string): Promise<ComposeAppActResult> => {
     this.appActs.push(words);
@@ -259,14 +264,15 @@ export class FakeComposeEngine implements ComposeEngine {
       acted = false,
       checked_in = false,
       reason,
-    }: { acted?: boolean; checked_in?: boolean; reason?: RunFailure } = {},
+      error = "Atlas's model had a problem on its side.",
+    }: { acted?: boolean; checked_in?: boolean; reason?: RunFailure; error?: string } = {},
   ) {
     this.send("message.complete", {
       status,
       text,
       acted,
       checked_in,
-      error: status === "error" ? "Atlas's model had a problem on its side." : null,
+      error: status === "error" ? error : null,
       ...(reason && { reason }),
       usage: {
         input_tokens: 0,
@@ -463,7 +469,7 @@ export function draftedCard(changes: Partial<ApprovalCard> = {}): ApprovalCard {
     id: "card-1",
     session_id: "compose-1",
     kind: "calendar.change",
-    account: "vivek@esoteria.ai",
+    account: "rowan@example.com",
     summary: "Invite priya@acme.com: Thursday 3pm",
     status: "pending",
     edited: false,

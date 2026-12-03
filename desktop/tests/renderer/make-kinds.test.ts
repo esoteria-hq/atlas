@@ -76,7 +76,7 @@ describe("the Tool kind (FIX-SPEC-CODING-1 C1-R1; RULINGS-V1-V2 N-5)", () => {
   });
 });
 
-describe("make.kinds, served (needs Vivek: V31, V36)", () => {
+describe("make.kinds, served (V31, V36)", () => {
   it("lists a kind the desktop does not know with the engine's word and opening", () => {
     const kinds = kindsFor([
       { id: "deck", word: "Deck", available: true },

@@ -231,20 +231,20 @@ def test_discovery_errors_do_not_send_anything(
     args: dict[str, object],
     category: str,
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     fake_openai.reply(ToolCall(name, args))
     fake_openai.reply("Could not run that.")
     rpc.submit(rpc.call("session.create")["session_id"], "Find information")
     result = json.loads(conversation(fake_openai.requests[-1])[-1]["output"])
     assert result["category"] == category
-    assert fake_google.sent("vivek@esoteria.ai") == []
+    assert fake_google.sent("rowan@example.com") == []
 
 
 def test_discovered_read_reports_revoked_connection_without_a_computer_effect(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
-    fake_google.revoke_sign_in("vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
+    fake_google.revoke_sign_in("rowan@example.com")
     fake_openai.reply(
         ToolCall(
             "CallDynamicTool",

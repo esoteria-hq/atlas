@@ -24,7 +24,6 @@ from atlas.text_security import redact
 logger = logging.getLogger(__name__)
 
 # Past this many UTF-8 bytes a source is saved and the model gets its start, end and where it is:
-# Grok Bot's size for a connector result it writes to a file (sand-eval-runner.cjs:414909-414938).
 # Live 2026-11-05..10, results up to the 80,000 before went whole and were resent every step.
 SOURCE_BYTES = 40_000
 # The start and end such a source is sent as, in UTF-8 bytes like the limit: a text of Japanese

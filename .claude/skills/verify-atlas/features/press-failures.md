@@ -1,7 +1,7 @@
 # A press that fails says why
 
-When a Compose press's model call fails, the capsule says why at once and the press ends, as
-Grok Bot's failed turn does (`docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md`,
+When a Compose press's model call fails, the capsule says why at once and the press ends
+(`docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md`,
 amended 2026-11-15). Chat and background work keep holding and retrying.
 
 ## Cases

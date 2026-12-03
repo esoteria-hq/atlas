@@ -1,0 +1,22 @@
+{
+  "accounts": [
+    {
+      "commercial_proposal": {
+        "amount": 50000,
+        "currency": "INR",
+        "period": "annual"
+      },
+      "contact": {
+        "email": "maya@cedar.example.invalid",
+        "name": "Maya Sen"
+      },
+      "id": "harness96-cedar",
+      "name": "Cedar Labs",
+      "record_updated_at": "2026-10-21T09:00:00Z",
+      "renewal_due": "2026-11-12",
+      "source": "crm/harness96-cedar"
+    }
+  ],
+  "adapter": "Harness96 CRM snapshot",
+  "snapshot_at": "2026-10-26T08:00:00Z"
+}

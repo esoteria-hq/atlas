@@ -1,5 +1,5 @@
-// A coding job's own work as it goes, beside the chat in the side pane (the card's Open, Grok Bot's
-// "Open in Web" to the agent's own page), never in the chat: its state, what it was asked, what the
+// A coding job's own work as it goes, beside the chat in the side pane (the card's Open),
+// never in the chat: its state, what it was asked, what the
 // coding agent said (Markdown, as the chat shows Atlas's) and each step it took (its tool, how it
 // went, what it acted on: the command, the file), read from the job's transcript
 // (`coding_job.work`) and read again every few seconds while it runs; then its summary, unless its

@@ -21,7 +21,7 @@ PRIYA = SlackMember("U0PRIYA", "priya@acme.com", real_name="Priya Rao", display_
 RAJ = SlackMember("U0RAJ", "raj@acme.com", real_name="Raj Patel", handle="raj")
 SAM = SlackMember("U0SAM", "sam@acme.com", real_name="Sam Lee", handle="sam")
 GLOBEX = SlackWorkspace("T0GLOBEX", "Globex", "globex")
-VIVEK = SlackMember("U0VIVEK", "vivek@globex.com", real_name="Vivek K", handle="vivek")
+ROWAN = SlackMember("U0ROWAN", "rowan@globex.com", real_name="Rowan K", handle="rowan")
 # 2026-10-09 15:00 UTC, 20:30 in Kolkata.
 TS = "1791558000.000100"
 THREAD = "1791555000.000100"
@@ -94,7 +94,7 @@ def test_search_runs_in_every_workspace_and_merges_newest_first(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_slack: FakeSlack
 ) -> None:
     connect_slack(rpc, browser, fake_slack, ACME, PRIYA)
-    connect_slack(rpc, browser, fake_slack, GLOBEX, VIVEK)
+    connect_slack(rpc, browser, fake_slack, GLOBEX, ROWAN)
     config.save_rep_timezone("Asia/Kolkata")
     fake_slack.content(ACME).add(
         RAJ,
@@ -194,7 +194,7 @@ def test_a_person_given_by_email_is_looked_for_only_where_they_are(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_slack: FakeSlack
 ) -> None:
     connect_slack(rpc, browser, fake_slack, ACME, PRIYA)
-    connect_slack(rpc, browser, fake_slack, GLOBEX, VIVEK)
+    connect_slack(rpc, browser, fake_slack, GLOBEX, ROWAN)
     fake_slack.content(ACME).add(
         RAJ, SlackChannel("C0DEAL", "acme-deal"), SlackPost("C0DEAL", "U0RAJ", TS, "Pricing")
     )
@@ -215,7 +215,7 @@ def test_a_channel_given_by_id_is_searched_only_in_the_workspace_that_has_it(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_slack: FakeSlack
 ) -> None:
     connect_slack(rpc, browser, fake_slack, ACME, PRIYA)
-    connect_slack(rpc, browser, fake_slack, GLOBEX, VIVEK)
+    connect_slack(rpc, browser, fake_slack, GLOBEX, ROWAN)
     fake_slack.content(ACME).add(
         RAJ, SlackChannel("C0DEAL", "acme-deal"), SlackPost("C0DEAL", "U0RAJ", TS, "Pricing")
     )
@@ -234,7 +234,7 @@ def test_a_channel_id_no_workspace_has_is_told_plainly(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_slack: FakeSlack
 ) -> None:
     connect_slack(rpc, browser, fake_slack, ACME, PRIYA)
-    connect_slack(rpc, browser, fake_slack, GLOBEX, VIVEK)
+    connect_slack(rpc, browser, fake_slack, GLOBEX, ROWAN)
 
     result = run_tool(fake_openai, rpc, "SearchSlack", {"words": "pricing", "channel": "C0GONE"})
 

@@ -75,7 +75,7 @@ describe("editing and regenerating", () => {
     const bubble = within(message).getByText("How is Acme doing?");
     const keys = within(message).getByRole("button", { name: "Edit message" }).parentElement;
     if (!keys) throw new Error("the keys have no row");
-    // The keys and the words share one row, the keys first (on the left, as Grok Bot's).
+    // The keys and the words share one row, the keys first (on the left).
     expect(keys.parentElement).toBe(bubble.parentElement);
     expect(keys.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

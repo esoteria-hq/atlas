@@ -89,7 +89,7 @@ def test_a_draft_sent_as_written_counts_its_time_to_decide_and_the_reply_after()
 
 def test_a_draft_sent_after_edits_says_how_much_changed_and_never_the_words() -> None:
     card = draft(wake_up("pricing"))
-    sent(card, at=NOW + 60, body="Hi Dana,\n\nPricing attached. Call me Thursday?\n\nVivek")
+    sent(card, at=NOW + 60, body="Hi Dana,\n\nPricing attached. Call me Thursday?\n\nRowan")
 
     edited = line_of(card)
     assert edited.fate == "acted after edits"

@@ -1,6 +1,6 @@
 """AskToConnect asked with words: the apps Atlas can connect that match, each connected or not and
-available in this build or not, with no Connect card and the run carrying on (Grok's
-add-connector catalog search), found by the service's name or what it does, offered exactly where
+available in this build or not, with no Connect card and the run carrying on (a catalog search),
+found by the service's name or what it does, offered exactly where
 the Connectors page offers it."""
 
 import time
@@ -147,9 +147,7 @@ def test_mail_words_find_google_and_microsoft_first_where_both_are_offered(
 def test_a_search_says_to_ask_which_when_several_fit_and_the_user_named_none(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # Grok Bot asks "in one widget first only when the user named no service and several plugins
-    # fit (Gmail or Outlook, ...)" (~/code/atlas-studies/grokbot/skills/managed/add-connector/
-    # SKILL.md:18).
+    # Atlas asks first only when the user named no service and several fit (Gmail or Outlook).
     searched = _search(fake_openai, rpc, "email")
 
     # In a chat a question is a SendToUser widget; AskUserQuestion isn't the chat's.

@@ -51,6 +51,7 @@ def test_a_client_first_hears_every_page_the_engine_follows(rpc: Rpc) -> None:
                 "money",
                 "rolodex",
                 "model",
+                "browser",
                 "calendar",
                 "trail",
                 "chats",

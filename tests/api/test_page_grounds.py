@@ -61,7 +61,7 @@ PROMISES = (
 def database(isolated_home: Path) -> Iterator[sqlite3.Connection]:
     with closing(connect()) as opened:
         save_connection(
-            opened, provider="google", address="me@esoteria.ai", name="Me", scopes=(), now=1.0
+            opened, provider="google", address="me@example.com", name="Me", scopes=(), now=1.0
         )
         yield opened
 
@@ -69,17 +69,17 @@ def database(isolated_home: Path) -> Iterator[sqlite3.Connection]:
 def test_the_user_part_holds_their_name_addresses_memory_apps_and_latest_chats(
     database: sqlite3.Connection, isolated_home: Path
 ) -> None:
-    sign_in_name.remember(database, "Vivek")
-    write_entries(isolated_home, "USER.md", "Vivek is a founder and engineer, not in sales.")
+    sign_in_name.remember(database, "Rowan")
+    write_entries(isolated_home, "USER.md", "Rowan is a founder and engineer, not in sales.")
     work("chat", "Ramp and the funds", NOW)
 
     user = ground_of(database, a_page(None, "x"), now=NOW).user
 
-    assert user.name == "Vivek"
-    assert user.addresses == ("me@esoteria.ai",)
+    assert user.name == "Rowan"
+    assert user.addresses == ("me@example.com",)
     # Live 2026-11-18 the template's guidance, its empty fields and the block's header (with how
     # full it is) took the memory part's lines: only what Atlas knows of the user goes.
-    assert user.memory == ("Vivek is a founder and engineer, not in sales.",)
+    assert user.memory == ("Rowan is a founder and engineer, not in sales.",)
     assert user.apps == ("Google",)
     # Atlas's own bundled skills say nothing of the user (live 2026-11-18 "about-atlas,
     # accessibility-pass, …"): only the user's own.
@@ -203,23 +203,23 @@ def test_a_document_s_ground_is_its_kind_and_its_meeting_s_people(
 
 def test_a_page_s_overview_is_its_words_not_its_shape(database: sqlite3.Connection) -> None:
     """Live 2026-11-18 a page's overview went to the model as a Python dict."""
-    akash = {"name": "Akash Mehta", "handles": ["akash@esoteria.ai"], "colleague": True}
-    page("people/akash-mehta.md", "Runs the rollout.", **akash)
-    written = read("people/akash-mehta.md")
+    sasha = {"name": "Sasha Mehta", "handles": ["sasha@example.com"], "colleague": True}
+    page("people/sasha-mehta.md", "Runs the rollout.", **sasha)
+    written = read("people/sasha-mehta.md")
     assert written is not None
     overview: dict[str, object] = {
-        "who": "Akash runs the Atlas rollout.",
+        "who": "Sasha runs the Atlas rollout.",
         "standing": [{"move": "user", "text": "He waits on your breakage plan."}],
-        "next": "Send Akash the breakage plan.",
+        "next": "Send Sasha the breakage plan.",
         "sections": {},
         "written": "2026-11-18",
         "of": fingerprint(words_of(written.text)),
     }
-    page("people/akash-mehta.md", "Runs the rollout.", **akash, overview=overview)
+    page("people/sasha-mehta.md", "Runs the rollout.", **sasha, overview=overview)
 
     subject = ground_of(
         database,
-        a_page(PageSubject(kind="rolodex", id="people/akash-mehta.md"), "Akash Mehta"),
+        a_page(PageSubject(kind="rolodex", id="people/sasha-mehta.md"), "Sasha Mehta"),
         now=NOW,
     ).subject
 
@@ -227,8 +227,8 @@ def test_a_page_s_overview_is_its_words_not_its_shape(database: sqlite3.Connecti
     # Someone the user works with is said to be, so nothing is pitched to them.
     assert subject.page.relationship == "colleague"
     assert subject.page.overview == (
-        "Akash runs the Atlas rollout. He waits on your breakage plan (your move)."
-        " Next: Send Akash the breakage plan."
+        "Sasha runs the Atlas rollout. He waits on your breakage plan (your move)."
+        " Next: Send Sasha the breakage plan."
     )
 
 

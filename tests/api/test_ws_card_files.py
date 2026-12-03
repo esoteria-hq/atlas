@@ -28,7 +28,7 @@ from tests.fakes.slack_uploads import Completion
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 TO_SAM = {"to": ["sam@acme.com"], "subject": "Price list", "body": "Here it is, Sam."}
 TO_DEALS = {"channel": "#deals", "text": "The numbers."}
 PRICES = b"Plan,Price\nTeam,4200\nEnterprise,42000\n"
@@ -39,7 +39,7 @@ PDF = "application/pdf"
 @pytest.fixture(autouse=True)
 def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
     fake_google.drive(ACCOUNT).add(DriveFile("contract", "Contract.pdf", PDF, content=CONTRACT))
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 def proposed(fake_openai: FakeOpenAI, rpc: Rpc, tool: str, asked: Json) -> tuple[str, list[Json]]:

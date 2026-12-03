@@ -30,7 +30,7 @@ from tests.fakes.google_data import Mail
 
 type Json = dict[str, Any]
 
-REP_ADDRESS = "vivek@esoteria.ai"
+REP_ADDRESS = "rowan@example.com"
 
 
 @dataclass(frozen=True)

@@ -15,13 +15,13 @@ from atlas.store import runs
 from atlas.store.db import connect
 from tests.api.atlas_goals import make_open_item_check
 from tests.api.google_accounts import connect_google
-from tests.api.grok_words import grok_words
 from tests.api.memory_calls import write_entries
 from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
 from tests.fakes.side_calls import is_coordinator_call, is_financial_call
+from tests.outside_words import outside_words
 from tests.waits import HANG_GUARD
 
 _WEEKLY = {"kind": "schedule", "cron": "0 9 * * 1", "timezone": "UTC"}
@@ -685,12 +685,12 @@ def test_the_coordinators_request_carries_its_standing_job_and_v2s_sections_and_
     )
     assert "Paused is not dismissed" in instructions
     assert "These show the judgment to use, not a shape to copy." in instructions
-    # Muse's lines.
+    # The full-picture lines.
     assert "## You may not have the full picture" in instructions
     assert "A missing record or an unanswered offer does not, by itself, mean work remains " in (
         instructions
     )
-    # v2's shared sections, Grok Bot's safety preamble word for word.
+    # v2's shared sections, the safety preamble word for word.
     assert chat_sections.SAFETY in instructions
     for heading in V2_SECTIONS:
         assert f"\n{heading}\n" in instructions
@@ -700,7 +700,7 @@ def test_the_coordinators_request_carries_its_standing_job_and_v2s_sections_and_
     # It makes cards; it has no turn to give the user.
     assert "SendToUser" not in instructions and "How a turn works" not in instructions
     assert "end_turn" not in instructions
-    assert grok_words(instructions) == []
+    assert outside_words(instructions) == []
     # Issue 67: a run nobody reads tells the user nothing but on a card, takes its reports from
     # every kind of background work and adds no work a report didn't bring.
     assert "tell the user" not in instructions.lower()

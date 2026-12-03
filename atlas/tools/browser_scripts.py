@@ -1,4 +1,4 @@
-"""RunBrowserCode, Grok Bot's computerUse tool: one async Playwright function does a web task in
+"""RunBrowserCode, a computerUse tool: one async Playwright function does a web task in
 one call on the cloud computer and returns what it found or did. The cloud computer runs it through
 an allow-list: no JavaScript in the page, each click, Enter or Space checked for a send (refused,
 for browser_click and its card), credential fields out of reach; Auto Review checks the whole
@@ -25,7 +25,7 @@ from atlas.tools.registry import (
 
 MOST_CODE = 16_384
 
-# Grok Bot's description, in Atlas's words where Atlas's tool differs from its.
+# What the model is told RunBrowserCode does.
 DESCRIPTION = (
     "Automate a web task in one call: pass one async Playwright function, "
     "`async (page) => { ...; return value; }`, that does the task and returns what it found or "

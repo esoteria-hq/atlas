@@ -1,4 +1,4 @@
-// An "Add rule?" card's body (Grok's ProposeRuleChange): the Auto Review rule the user said in chat,
+// An "Add rule?" card's body (ProposeRuleChange): the Auto Review rule the user said in chat,
 // its exact sentence and its list, and on an update the rule as it stands. Its yes (Add rule,
 // Update rule, Remove rule) is the only thing that saves it; once saved it says where it now is.
 // It takes no edits: a different sentence is asked of Atlas in words.

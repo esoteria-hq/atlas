@@ -10,6 +10,7 @@ its part's number; the run fails when any part failed.
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import subprocess
@@ -27,6 +28,24 @@ NO_TESTS = 5
 def recorded() -> dict[str, float]:
     """Each test file's seconds in the run that last recorded it."""
     return json.loads(DURATIONS.read_text()) if DURATIONS.is_file() else {}
+
+
+def record(seconds: dict[str, float]) -> None:
+    """Add each test file's seconds in this run to the recorded times. The file is written whole
+    beside itself and renamed over the old one, so a process reading it meanwhile, as a shard's
+    processes do while others end, finds the old times or the new, never an empty file."""
+    # Locked on the folder, as the file is replaced: a shard's processes each add their own files'
+    # times as they end, one at a time.
+    folder = os.open(DURATIONS.parent, os.O_RDONLY)
+    try:
+        fcntl.flock(folder, fcntl.LOCK_EX)
+        kept = recorded()
+        kept.update({name: round(total, 2) for name, total in seconds.items()})
+        written = DURATIONS.with_name(f"{DURATIONS.name}.new")
+        written.write_text(json.dumps(dict(sorted(kept.items())), indent=0) + "\n")
+        os.replace(written, DURATIONS)
+    finally:
+        os.close(folder)
 
 
 def test_files(tests: Path) -> list[str]:

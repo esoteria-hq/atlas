@@ -45,15 +45,15 @@ from tests.api.page_ground_seeds import (
 from tests.api.rolodex_page_seeds import page
 
 DANA_PAGE = PageSubject(kind="rolodex", id="people/dana-kim.md")
-KAI_HANDLE = "kai@esoteria.ai"
-NADIA_HANDLE = "nadia@esoteria.ai"
+KAI_HANDLE = "kai@example.com"
+NADIA_HANDLE = "nadia@example.com"
 
 
 @pytest.fixture
 def database(isolated_home: Path) -> Iterator[sqlite3.Connection]:
     with closing(connect()) as opened:
         save_connection(
-            opened, provider="google", address="me@esoteria.ai", name="Me", scopes=(), now=1.0
+            opened, provider="google", address="me@example.com", name="Me", scopes=(), now=1.0
         )
         yield opened
 
@@ -279,7 +279,7 @@ def test_a_card_that_is_no_draft_keeps_its_line(database: sqlite3.Connection) ->
         session_id=task.session_id,
         tool_call_id="crm-1",
         connection_id=None,
-        account="me@esoteria.ai",
+        account="me@example.com",
         kind="crm.change",
         payload={"body": "Stage: negotiation"},
         summary="Update Dana Kim in the CRM",

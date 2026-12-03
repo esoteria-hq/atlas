@@ -25,23 +25,13 @@ same.
 Why no card: the user asked for the project, and the launch is the check, as it is for the job's
 pull request. Auto Review reviews the launch, more strictly in work nobody asked for. A private
 Repository on the user's own account sends nothing to anyone, grants nobody access, costs nothing
-and destroys nothing, so none of the floor's cases applies. Grok Bot does the same: a `new_repo`
-launch "mints a private Origin repository in the driver's namespace and starts the work in it"
-(`~/code/grok-re/bots/skills/managed/source-control/SKILL.md`, line 26; the tool's own words,
-"Create a new private Origin repo and start from scratch",
-`~/code/atlas-studies/grokbot/prompts/real-system-prompt/tools-all/TOOLS.md`, line 1919). It asks
-first only for a Repository made on its own (`create_repository` "always needs an explicit yes
-first", same SKILL.md, line 12) and for naming or publishing the draft, where it offers private or
-team-wide (line 27).
+and destroys nothing, so none of the floor's cases applies.
 
 ## Considered options
 
-- **Grok Bot's host.** Grok Bot makes the Repository on Cursor's own git host (Origin), not GitHub:
-  "Cursor can't create GitHub repositories; ask the user to create an empty one and share its URL"
-  (SKILL.md, line 26). Atlas has no git host of its own, and the user's GitHub is where their other
-  Repositories already are, so the Repository goes there.
-- **Work straight on `main`, as Grok Bot's new_repo does** ("new_repo works directly on the new
-  Origin repo's main branch", TOOLS.md, line 1907). Rejected: the job's Work branch and pull request
+- **A git host of Atlas's own.** Atlas has no git host of its own, and the user's GitHub is where
+  their other Repositories already are, so the Repository goes there.
+- **Work straight on the new Repository's `main`.** Rejected: the job's Work branch and pull request
   keep the one rule that only a Work branch is ever pushed, and the pull request is where the user
   reads the first version before it lands.
 - **A card, or a question for the name, before making it.** Rejected: it adds a click to what the
@@ -49,7 +39,7 @@ team-wide (line 27).
   that would publish the user's code and would keep a card.
 - **Make it when the job is done instead of at launch.** Rejected: a Repository made at launch lets
   the job run the same way a picked one does, and the user has the address from the start. A job
-  that fails leaves an empty private Repository, as Grok Bot leaves its draft.
+  that fails leaves an empty private Repository.
 
 ## Consequences
 

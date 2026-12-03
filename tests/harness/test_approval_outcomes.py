@@ -111,7 +111,7 @@ def test_a_long_edited_body_keeps_its_start_and_says_where_the_whole_of_it_is_sa
 def test_dismissed_failed_and_unknown_cards_say_so_apart() -> None:
     sent = _card("email.send", "sent", EMAIL)
 
-    # Grok Bot's notes: a dismissal is a refusal, never to be done another way; a send that may
+    # A dismissal is a refusal, never to be done another way; a send that may
     # or may not have gone is checked before anything goes again.
     assert outcome(replace(sent, status="dismissed", decided_by="pressed")).endswith(
         ": dismissed by the user: they refused it. Don't do it yourself another way, through any"

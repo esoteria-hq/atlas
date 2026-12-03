@@ -38,7 +38,7 @@ def no_heading(_card: ApprovalCard, _name_of: NameOf) -> str | None:
 
 
 def permission_title(card: ApprovalCard, does: str) -> str:
-    """A card holding one action as Grok Bot's question, naming the app and the change: "Allow
+    """A card holding one action as a question, naming the app and the change: "Allow
     Atlas to update Acme pilot in HubSpot?". `does` is what it does from its own fields (a tool's
     declared heading, else `plain_heading`), empty when the tool declares none; a raw request,
     whose words are the model's, asks to make changes in its app."""
@@ -178,7 +178,7 @@ def purchase_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
 
 
 def rule_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
-    # Grok's "Add rule?": the card's body is the sentence itself.
+    # "Add rule?": the card's body is the sentence itself.
     return HEADINGS[card.rule.action] if card.rule else None
 
 

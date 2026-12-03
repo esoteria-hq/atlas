@@ -9,7 +9,7 @@ from check_pr_issue import problem
     ["ESO-155: a reply's To fills with whom it answers", "ESO-184 Dates read the same", "ESO-7"],
 )
 def test_a_title_that_starts_with_its_issue_passes(title: str) -> None:
-    assert problem(title, "developer") is None
+    assert problem(title, "rowanvholland") is None
 
 
 @pytest.mark.parametrize(
@@ -23,7 +23,7 @@ def test_a_title_that_starts_with_its_issue_passes(title: str) -> None:
     ],
 )
 def test_a_title_without_its_issue_first_fails_with_the_fix(title: str) -> None:
-    found = problem(title, "akashswamynathan-founder")
+    found = problem(title, "sashaswamynathan-founder")
     assert found and "ESO-155:" in found and "AGENTS.md" in found
 
 

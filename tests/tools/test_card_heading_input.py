@@ -43,7 +43,7 @@ def test_only_the_tools_that_make_cards_take_a_heading() -> None:
 
 
 def test_no_tool_takes_review_first() -> None:
-    # Retired to match Grok (.scratch/approvals-auto-review/issues/08): "show me first" no
+    # Retired (.scratch/approvals-auto-review/issues/08): "show me first" no
     # longer holds a task's edits on their cards.
     for name, tool in _offered().items():
         assert "review_first" not in tool["parameters"].get("properties", {}), name

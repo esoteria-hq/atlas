@@ -294,6 +294,9 @@ def _check(name: str, tool: Declaration, *, row_declared: bool) -> None:
         raise DeclarationRefused(f"{name} declares a Connectors row but works through no account")
     if tool.drafts is not None and (tool.row is None or tool.row[1] != "sends"):
         raise DeclarationRefused(f"{name} makes a draft card first but its row is no send")
+    acts = tool.row is not None and tool.row[1] not in ("reads", "drafts")
+    if tool.effects.always_asks and not (acts and tool.effects.makes_card):
+        raise DeclarationRefused(f"{name} always asks but makes no card on a row that acts")
     parameters = cast(JsonObject, tool.schema.get("parameters") or {})
     properties = cast(JsonObject, parameters.get("properties") or {})
     taken = [slot for slot in _ATTACHMENT_SLOTS if slot in properties]

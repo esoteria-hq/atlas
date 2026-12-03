@@ -1,6 +1,5 @@
 """Info cards a tool registered in a chat under a short id, and the SendToUser call that showed
-each: Grok Bot's render card registry (`render-card-registry.ts`,
-~/code/grok-re/static/sand-host/x-ce1748b/sand-host/sand-eval-runner.cjs:586553), kept in the
+each: a render card registry, kept in the
 store so the chat shows the cards again when it is reopened
 (docs/adr/2026-11-07-info-cards-show-by-id.md). An id is five characters from 0-9A-Z, matched
 without case, unique in its chat."""

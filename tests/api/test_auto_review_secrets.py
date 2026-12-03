@@ -1,4 +1,4 @@
-"""A secret in a tool call is Auto Review's to judge, as Grok's is
+"""A secret in a tool call is Auto Review's to judge
 (.scratch/approvals-auto-review/issues/08): code no longer refuses a call carrying a credential
 Atlas holds; the reviewer sees it, and its block of a secret leaving for an outside party stops
 the write and goes back to Atlas."""

@@ -10,7 +10,7 @@ ordinary durable Agent on the isolated `financial` surface/toolset. The research
 the card it values: on a card of the hourly round's work it is the round's work too
 (`round_started.research_admitted`), so its money reads (`RunFinanceRead`) are refused like the
 round's (`docs/adr/2026-11-18-the-round-never-reads-money-apps.md`). Its first message gives the
-card and its context (`store.financial_brief`, Grok Bot's capped reviewer slice): a context within
+card and its context (`store.financial_brief`, a capped slice): a context within
 40,000 characters whole, as before; a longer one with the sources of the work behind it (the
 work's last 12 results, its Open item's last 8 snapshots) sharing what is left, the newest of
 each kind the most. A cut source shows its start, the lines of its cut middle that name money (a

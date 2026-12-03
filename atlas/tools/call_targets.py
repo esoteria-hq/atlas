@@ -20,6 +20,7 @@ from atlas.tools.registry import (
     Targeted,
     ToolContext,
     drafts_of,
+    effects,
     needs_of,
     row_of,
 )
@@ -32,7 +33,13 @@ def tool_action(name: str) -> ConnectorAction | None:
     if words is None:
         return None
     label, effect = words
-    return ConnectorAction(name, label, effect, makes_drafts=drafts_of(name) is not None)
+    return ConnectorAction(
+        name,
+        label,
+        effect,
+        makes_drafts=drafts_of(name) is not None,
+        always_asks=effects(name).always_asks,
+    )
 
 
 @dataclass(frozen=True)

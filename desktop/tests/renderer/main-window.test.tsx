@@ -162,12 +162,12 @@ describe("the main window", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 9, 12, 9, 30));
     const engine = new FakeEngine();
-    engine.rep.name = "Vivek Kashyap";
+    engine.rep.name = "Rowan Holland"; // allow-word: rep
     // The window as `bun run dev` opens it, with the samples where it reads them.
     await openMainWindow({ engine, build: "dev" });
 
     const heading = await screen.findByRole("heading", { level: 1, name: /\S/ });
-    expect(homeGreetings(new Date(2026, 9, 12, 9, 30), "Vivek", true)).toContain(
+    expect(homeGreetings(new Date(2026, 9, 12, 9, 30), "Rowan", true)).toContain(
       heading.textContent,
     );
     vi.useRealTimers();

@@ -1,4 +1,4 @@
-"""A draft card's Allow these recipients, Grok Bot's way: chosen in its Needs approval menu, it
+"""A draft card's Allow these recipients: chosen in its Needs approval menu, it
 rides with the user's Send (`allow_recipients`) and is saved to Allow automatically only once the
 send went; a send that didn't go drops it, and the card says which
 (`.scratch/card-parity/issues/07-draft-card.md`)."""
@@ -19,7 +19,7 @@ from tests.waits import HANG_GUARD
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 TO_SAM: Json = {"to": ["sam@acme.com"], "subject": "Follow-up", "body": "Hi Sam, any news?"}
 SAM_RULE = f"Send emails from {ACCOUNT} to sam@acme.com without a draft card"
 
@@ -27,7 +27,7 @@ SAM_RULE = f"Send emails from {ACCOUNT} to sam@acme.com without a draft card"
 @pytest.fixture(autouse=True)
 def gmail(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
     config.save_rep_timezone("America/New_York")
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 def _email(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json = TO_SAM) -> Json:

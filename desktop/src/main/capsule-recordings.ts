@@ -1,4 +1,4 @@
-// Show the capsule in recordings (Akash's D4, 2026-11-10): a Settings switch, off by default, kept
+// Show the capsule in recordings: a Settings switch, off by default, kept
 // with this computer's own settings (desktop-state.ts) and told to the capsule window, which then
 // stops hiding from screen recordings, screenshots and screen shares. Compose's picture of the
 // user's window never holds the capsule either way (native/contract.md, `capture`).

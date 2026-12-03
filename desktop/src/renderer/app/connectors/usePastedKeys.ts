@@ -14,7 +14,12 @@ export type LandedKey = {
   | { kind: "messaging"; setup: MessagingSetupView }
 );
 
-export function usePastedKeys(c: Connector, how: PastedKeys, onDone: (said: string) => void) {
+export function usePastedKeys(
+  c: Connector,
+  how: PastedKeys,
+  onDone: (said: string) => void,
+  onStepLeft?: () => void,
+) {
   const sources = useSources();
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(how.fields.flatMap((f) => (!f.secret && f.value ? [[f.id, f.value]] : []))),
@@ -50,6 +55,7 @@ export function usePastedKeys(c: Connector, how: PastedKeys, onDone: (said: stri
       : `${c.name} connected.`;
     const said = answer.notice ? `${connected} ${answer.notice}` : connected;
     setValues({});
+    if (answer.setup || how.asks?.length) onStepLeft?.();
     if (answer.setup)
       setLanded({ kind: "messaging", id: answer.connected, said, setup: answer.setup });
     else if (how.asks?.length)

@@ -81,8 +81,7 @@ class ComputerUpdatePayload(BaseModel):
 
 
 # What the user is doing that says they're about to need the cloud computer: typing in a chat
-# (Grok Bot's presence intents, ~/code/atlas-studies/grokbot/changelog/trace-D.md:124-129;
-# opening the Screen only watches, so it is none).
+# (opening the Screen only watches, so it is none).
 type ComputerPresence = Literal["typing"]
 
 
@@ -92,8 +91,8 @@ class ComputerPresenceParams(BaseModel):
     intent: ComputerPresence
 
 
-# What the engine did with a presence report, and why (Grok Bot's `intent_action` and
-# `intent_reason`; `atlas.computer_lifecycle`, where each is described and cited).
+# What the engine did with a presence report, and why
+# (`atlas.computer_lifecycle`, where each is described).
 type PresenceAction = computer_lifecycle.PresenceAction
 type PresenceReason = computer_lifecycle.PresenceReason
 
@@ -140,7 +139,7 @@ class ScreenHandBackParams(Keyed):
     session_id: str | None = None
     task_id: str | None = None
     continue_session: bool = False
-    # How the user gave it back (Grok Bot's three endings): `done` (I'm done), `skipped` (they
+    # How the user gave it back: `done` (I'm done), `skipped` (they
     # didn't do the step) or `closed` (they closed the screen without handing back).
     ending: Literal["done", "skipped", "closed"] = "done"
     # The step that this hand back ends, as its card names it (a chat's `browser_ask_user` call

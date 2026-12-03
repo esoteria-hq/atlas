@@ -191,9 +191,20 @@ class TrailToday(BaseModel):
     made: int
 
 
+class TrailMonthBy(BaseModel):
+    """How many of this month's records that went `out` went on one say-so (`by`, null for
+    none): a part of the month line, which counts them all."""
+
+    model_config = ConfigDict(extra="forbid")
+    by: TrailBy | None
+    count: int
+
+
 class TrailListResult(BaseModel):
     """`records`: what is being written first, then newest first. `next`: where the next page
     starts, null at the start of the Trail. `counts`: the whole Trail's, whatever the narrowing.
+    `month`: the whole Trail's actions in the user's name this month, in the user's month as the
+    doors count it, by say-so, whatever the page or narrowing.
     `unreadable`: the stores Atlas couldn't read just now."""
 
     model_config = ConfigDict(extra="forbid")
@@ -201,6 +212,7 @@ class TrailListResult(BaseModel):
     next: str | None
     counts: TrailCounts
     today: TrailToday
+    month: list[TrailMonthBy]
     unreadable: list[TrailStore]
 
 

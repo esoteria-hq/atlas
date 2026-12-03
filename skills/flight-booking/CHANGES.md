@@ -94,7 +94,7 @@ The text is Grok Bot's, copied as captured (see SOURCE.json). Tool, product and 
 
 ## The chat dispatches again
 
-- When this skill was first imported, Atlas's main agent drove the cloud computer's browser itself, so Grok's dispatch wording (dispatch a `computerUse` subagent, tell it what to read back, re-dispatch, have the subagent select or click, brief the browser subagent, paste the Dispatch snippet into the Task text) was renamed to "your own browser tools". Since 1 Nov Atlas's chat sends every browser step to a computerUse Subagent with Task and puts a site guide's steps in its prompt (atlas/harness/delegating_prompt.py, the Screen rule; .scratch/grokbot-subagents/spec.md), so that wording is true about Atlas and is copied as captured.
+- When this skill was first imported, Atlas's main agent drove the cloud computer's browser itself, so Grok's dispatch wording (dispatch a `computerUse` subagent, tell it what to read back, re-dispatch, have the subagent select or click, brief the browser subagent, paste the Dispatch snippet into the Task text) was renamed to "your own browser tools". Since 1 Nov Atlas's chat sends every browser step to a computerUse Subagent with Task and puts a site guide's steps in its prompt (atlas/harness/delegating_prompt.py, the Screen rule; docs/specs/2026-11-01-subagents.md), so that wording is true about Atlas and is copied as captured.
 - Two lines Atlas added for the old way are gone with it: "A payment method saved on the site's own account still pays: select it with your own browser tools, then propose the place-order button with ProposeElementClick." and "The pay or place-order click raises a Pay card the user approves (propose that button with ProposeElementClick); that card is the floor for money." The added line "A click that pays, buys or places the order waits on its card in the chat, the floor for money: tell the user it's there." says the same for the subagent's click.
 
 ## RecallMemory shipped
@@ -103,7 +103,7 @@ The text is Grok Bot's, copied as captured (see SOURCE.json). Tool, product and 
 
 ## The Vault shipped
 
-- When this skill was first imported, Atlas had no Vault or Secure Form: its steps carried "Atlas can't do this step yet: the password vault", and added lines sent sign-ins, private values and the user's own card to Take over for the wait. The Vault, the Secure Form and password managers have shipped (.scratch/cloud-computer-grok/issues/15-turn-on-imported-sign-in-skills.md), so those can't-do lines and added lines are gone, and the Secure Form is named RequestUserForm (mapping table). A step that pays with a card saved in the Vault carries "Atlas can't do this step yet: saved cards" instead, since Atlas's Vault holds no cards (.scratch/cloud-computer-grok/spec.md, The Vault).
+- When this skill was first imported, Atlas had no Vault or Secure Form: its steps carried "Atlas can't do this step yet: the password vault", and added lines sent sign-ins, private values and the user's own card to Take over for the wait. The Vault, the Secure Form and password managers have shipped (docs/specs/2026-10-29-sign-in-skills.md), so those can't-do lines and added lines are gone, and the Secure Form is named RequestUserForm (mapping table). A step that pays with a card saved in the Vault carries "Atlas can't do this step yet: saved cards" instead, since Atlas's Vault holds no cards (docs/specs/2026-10-29-cloud-computer.md, The Vault).
 
 ## Tool names in v2
 

@@ -1,8 +1,8 @@
 // Settings › Vault's website logins: each listed with its sites, username and "When to use" line
-// and its password always hidden, as Grok Bot's "Saved password, hidden": no one, the user
+// and its password always hidden ("Saved password, hidden"): no one, the user
 // included, can show a saved password. Added and edited in a drawer, where a new password replaces
 // the saved one and an empty one keeps it. Atlas itself never sees or changes a password; it fills
-// a login into a page by reference (.scratch/cloud-computer-grok/spec.md, The Vault).
+// a login into a page by reference (docs/specs/2026-10-29-cloud-computer.md, The Vault).
 import { useState } from "react";
 import type { VaultLogin } from "../../../contract/generated";
 import { useSources } from "../../api/sources";

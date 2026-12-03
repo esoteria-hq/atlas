@@ -40,9 +40,21 @@ The profile database: `connect()`, auto-vacuum and compaction, what of Atlas's f
   its own sibling (`store/*_lifecycles.py`), listed in the same `DECLARED`.
 
 - `messages_fts` (FTS5) indexes message content, tool names and tool calls, tool output only in
-  its first 8,192 characters; triggers keep it in step, cascaded deletes included. What the user
-  sees, searches and lists (`SHOWN` in `store/sessions.py`) is active or compacted messages,
-  never compression's summary rows (`summary = 1`).
+  its first 8,192 characters, and the title of the message's chat; triggers keep it in step,
+  cascaded deletes and a chat's new title or rename included. The model's `SearchPastChats`
+  (`store/session_search.matching_messages`) so finds a message by what its chat is about, lists
+  a message holding every word before one found only with its title's help, leaves out by NOT
+  only what a message's own words hold, never a chat by its title, shows a chat found only by its
+  title by a message with words of its own before a bare tool call, and never shows the title as
+  the snippet. `scripts/probe_past_chat_search.py` times it on 400,000 messages against an
+  earlier commit's query and checks both list the same chats in the same order. The chat list's
+  search reads its own index, `chat_messages_fts`, without titles. A migration that rebuilds `sessions` drops and makes again the view
+  `messages_fts_src`, the three `messages_fts_*` triggers on `messages` and the two on `sessions`
+  (`messages_fts_title`, `messages_fts_session_delete`): dropping the table drops those two
+  silently, and without them a rename or delete corrupts the index
+  (`tests/store/test_session_search_titles.py` fails). What the user sees, searches and lists
+  (`SHOWN` in `store/sessions.py`) is active or compacted messages, never compression's summary
+  rows (`summary = 1`).
   `atlas.store.search.match_words` turns the user's words into a query that never fails;
   `match_expression` does the same for the model's `SearchPastChats` query, keeping its capital
   OR, NOT and AND.

@@ -81,7 +81,7 @@ export type CapsuleView =
       insertable: boolean;
       line: string | null;
       /** The first card this press drafted, when it drafted any: the sheet offers its yes right
-       * there (Akash 2026-10-10: approve from the capsule). */
+       * there, so a card is approved from the capsule. */
       card?: CapsuleCard | null;
       /** Dictate failure recovery only: retry transcription of the retained audio. */
       retry?: "ready" | "working";
@@ -123,7 +123,13 @@ export type CapsuleView =
  * goes. */
 export interface NoticeAct {
   label: string;
-  does: "mic-settings" | "sound-settings" | "typing-settings" | "open-atlas" | "open-card";
+  does:
+    | "mic-settings"
+    | "sound-settings"
+    | "typing-settings"
+    | "open-atlas"
+    | "open-card"
+    | "model-settings";
   card?: string;
 }
 

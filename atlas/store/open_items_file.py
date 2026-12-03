@@ -452,8 +452,7 @@ def _shown_cards(database: sqlite3.Connection, item_id: str) -> list["Card"]:
 
 def _live_card(database: sqlite3.Connection, task_id: str, zone: tzinfo) -> str:
     """The live card by its whole id, the one withdraw_card and joining news take, as every tool
-    result names it (Grok Bot's model always gets whole ids: "is now an editable card in the chat
-    (id: {id})", ~/code/grok-re/system-prompt/cards/CARD-STATES-AND-RELIABILITY.md:351)."""
+    result names it (the model always gets whole ids)."""
     from atlas.store import card_expiry
 
     expiry = card_expiry.of(database, task_id)

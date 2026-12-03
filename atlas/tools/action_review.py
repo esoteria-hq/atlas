@@ -84,10 +84,7 @@ def propose(
 
 
 # What a held call tells the model: nothing it does has happened, every part of it waiting on the
-# card (a delete and the pages it rewrites alike), so Atlas names that state, never "done" (Grok
-# Bot's "Say 'done' only once the end state is verified; otherwise name the actual state",
-# send-message-tool.ts:789 under ~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/
-# src/runner/tools/).
+# card (a delete and the pages it rewrites alike), so Atlas names that state, never "done".
 NOTHING_YET = (
     "Nothing has changed yet: everything this call does, each page, file or record it names, "
     "waits on the user's card and happens only on their yes. The card is the ask and says what "

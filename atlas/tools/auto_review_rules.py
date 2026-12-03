@@ -1,8 +1,8 @@
 """`ProposeRuleChange` (chat and Compose only, since a rule comes only from the user's own words):
 reads the user's Auto Review rules, or offers one change to them on an "Add rule?", "Update rule?"
-or "Remove rule?" card (`rule.change`, Grok's ProposeRuleChange) with the exact sentence and its
+or "Remove rule?" card (`rule.change`) with the exact sentence and its
 list. It never writes the rules: the user's click on the card does (`approvals.rule_changes`).
-The card is the whole ask, as Grok Bot's is: a call that made one ends the turn with nothing said
+The card is the whole ask: a call that made one ends the turn with nothing said
 of it, and the user's press wakes Atlas in the chat to confirm in a line (`api/chat_wakes`)."""
 
 import json
@@ -62,7 +62,7 @@ def rule_propose(args: JsonObject, context: ToolContext) -> str:
         )
     joining = action == "add" or (rule is not None and action == "update" and rule.kind != kind)
     if joining and len(_in(kept, kind)) >= rules.MOST_RULES:
-        # Grok Bot's words when no rule can make room.
+        # When no rule can make room.
         return tool_error(
             f"No card was shown: the user already has {rules.MOST_RULES} {LISTS[kind]} rules,"
             " the most there can be. Ask which one to remove or reword first.",

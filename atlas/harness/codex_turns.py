@@ -31,6 +31,7 @@ from atlas.harness import (
     codex_subscription,
     conversation_notes,
     early_wake,
+    plan_limit,
     stopped_calls,
     task_endings,
 )
@@ -47,7 +48,7 @@ from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
 from atlas.source_evidence import tool_result
-from atlas.store import runs, tasks, waits
+from atlas.store import runs, task_progress, tasks, waits
 from atlas.store import sessions as stored
 from atlas.store.db import transaction
 from atlas.store.sessions import JsonObject, ToolCall, active_history, add_message
@@ -65,12 +66,13 @@ _OPENING = "The chat so far, from Atlas's record. Call one tool at a time."
 NOT_ATLAS = "Only Atlas's tools work here: use the tools you were given."
 
 NOT_SIGNED_IN = (
-    "Codex isn't signed in on this computer. Run `codex login` once and sign in with ChatGPT, then"
-    " send this again."
+    "Atlas can't use your ChatGPT subscription: Codex isn't signed in. Run `codex login` once and"
+    " sign in with ChatGPT, or choose another in Settings › Model."
 )
 ON_AN_API_KEY = (
-    "Codex here is signed in with an API key, not a ChatGPT plan. Run `codex logout`, then `codex"
-    " login` and sign in with ChatGPT, then send this again."
+    "Atlas can't use your ChatGPT subscription: Codex here is signed in with an API key. Run"
+    " `codex logout`, then `codex login` and sign in with ChatGPT, or choose another in"
+    " Settings › Model."
 )
 AT_ITS_LIMIT = (
     "Your ChatGPT plan has reached its Codex usage limit for now. Send this again once it resets."
@@ -87,6 +89,8 @@ FAILURES: dict[str, tuple[str, RunFailure]] = {
     "rateLimitExceeded": (AT_ITS_LIMIT, "model_busy"),
     "serverOverloaded": (NOT_FINISHED, "model_busy"),
 }
+# Codex's errors for the user's plan at its usage limit, which the plan's reset ends.
+AT_THE_PLANS_LIMIT = frozenset({"usageLimitExceeded", "rateLimitExceeded"})
 
 
 def refused_words(account: codex_program.Account) -> str | None:
@@ -168,6 +172,8 @@ class _Turn:
         # Each model call's usage, until a saved step takes it.
         self._usage: list[Usage] = []
         self._error: str | None = None
+        # When the plan's usage limit Codex last said was used up resets (Unix seconds).
+        self._resets_at: float | None = None
         self._completed = False
         self._ended = False
 
@@ -278,6 +284,8 @@ class _Turn:
                 yield self._failed(OWN_TOOL, "other")
             case {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": {**usage}}}:
                 self._usage.append(usage_of(cast(JsonObject, usage.get("last") or {})))
+            case {"method": "account/rateLimits/updated", "params": {"rateLimits": {**limits}}}:
+                self._resets_at = resets_at(cast(JsonObject, limits)) or self._resets_at
             case {"method": "error", "params": {"error": {**error}, "willRetry": False}}:
                 self._error = error_kind(cast(JsonObject, error))
             case {"method": "turn/completed", "params": {"turn": {**turn}}}:
@@ -405,6 +413,11 @@ class _Turn:
         if status != "completed":
             failure = turn.get("error")
             kind = error_kind(cast(JsonObject, failure)) if isinstance(failure, dict) else None
+            if (kind or self._error) in AT_THE_PLANS_LIMIT and (
+                waiting := plan_limit.waits(self._run, self.total, self._resets_at)
+            ):
+                logger.info("ChatGPT's plan is at its Codex usage limit until %s", self._resets_at)
+                return [self._end(waiting)]
             said, why = FAILURES.get(kind or self._error or "", (NOT_FINISHED, "other"))
             logger.warning("Codex's turn failed: %s %s", status, kind or self._error)
             return [self._failed(said, why)]
@@ -444,6 +457,7 @@ class _Turn:
             run.last_reply_id = message_id
             self._record_left(message_id)
         if task:
+            task_progress.reset_retry(run.connection, task.id)
             tasks.advance_iteration(run.connection, task)
         return True
 
@@ -521,6 +535,20 @@ def error_kind(error: JsonObject) -> str | None:
     if isinstance(info, dict):
         return next(iter(cast(JsonObject, info)), None)
     return None
+
+
+def resets_at(limits: JsonObject) -> float | None:
+    """When the plan's usage limit resets (Unix seconds), from Codex's rate limits
+    (`account/rateLimits/updated`): the latest reset of a window used up; None when none is."""
+    windows = [each for each in (limits.get("primary"), limits.get("secondary")) if each]
+    resets = [
+        float(window["resetsAt"])
+        for window in cast(list[JsonObject], windows)
+        if isinstance(window.get("usedPercent"), int)
+        and cast(int, window["usedPercent"]) >= 100
+        and isinstance(window.get("resetsAt"), int)
+    ]
+    return max(resets) if resets else None
 
 
 def usage_of(reported: JsonObject) -> Usage:

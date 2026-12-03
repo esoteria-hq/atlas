@@ -1,4 +1,4 @@
-// Developer mode (Akash, 2026-10-11): what only the team sees (a durable task's run costs). On for a
+// Developer mode: what only the team sees (a durable task's run costs). On for a
 // development build, for an install whose user-data folder holds a file named "developer"
 // (`scripts/desktop-developer-mode on` writes it), or with ATLAS_DEVELOPER=1; off for every rep's
 // install, with nothing in the app that turns it on. ATLAS_DEVELOPER=0 turns it off even in a

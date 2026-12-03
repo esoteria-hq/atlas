@@ -1,7 +1,7 @@
 """A chat that sent a progress update, kept working and wrote its result as plain words is told
-once, as Grok Bot tells it, that nobody saw them, and sends the result; words it still ends on are
+once that nobody saw them, and sends the result; words it still ends on are
 sent for it, so a result is never lost
-(docs/adr/2026-11-07-an-undelivered-result-is-reminded-once-as-grok-bot-does.md). A click on a
+(docs/adr/2026-11-07-an-undelivered-result-is-reminded-once.md). A click on a
 chat card that wakes Atlas, which then writes its reply as plain words, is told the same way.
 Words written straight after a message are told too, and so are words a turn ends on while its
 helpers work; after those reminders only a send reaches the user, so a correction does and a

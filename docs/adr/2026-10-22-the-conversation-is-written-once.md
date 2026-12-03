@@ -7,8 +7,8 @@ longer rebuilt after the history on every call.
 
 A `user` message after the history starts a new turn for gpt-6-luna: it drops its reasoning from
 before that message, and OpenAI caches the request only up to the first reasoning item. With the
-evidence part rebuilt there on every call, every run on atlas-server-2 read 13–31% of its input
-from the cache, the same ~13K tokens on every call of a run (Akash's Sales & Outreach run on
+evidence part rebuilt there on every call, every run on the live server read 13–31% of its input
+from the cache, the same ~13K tokens on every call of a run (a live Sales & Outreach run on
 2026-10-21: 13,019 of up to 132K). The live probe (`scripts/probe_gpt6_luna.py --task-note` and
 `--note-accuracy`, 2026-10-22) read 31–33% of calls 2–3 from the cache with that note, 97–98%
 with nothing rebuilt after the history, and the model reasoned less; a task whose answer needed

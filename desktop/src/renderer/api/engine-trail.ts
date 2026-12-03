@@ -1,6 +1,6 @@
 // What Atlas did, read from the engine in every build (`trail.list`, `trail.read`): the Trail's
 // records as the page's view models, times as ISO, a card's worth as the app shows worth.
-import type { TrailRecord as WireRecord } from "../../contract/generated";
+import type { TrailBy, TrailRecord as WireRecord } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import type { AtlasSources } from "./sources";
 import type { Link, TrailRecord } from "./trail";
@@ -29,6 +29,10 @@ function areaOf(wire: WireRecord): { area?: string } {
   return typeof area === "string" ? { area } : {};
 }
 
+function byOf(by: TrailBy): NonNullable<TrailRecord["by"]> {
+  return { kind: by.kind, ...(by.name ? { name: by.name } : {}) };
+}
+
 export function recordOf(wire: WireRecord): TrailRecord {
   return {
     id: wire.id,
@@ -41,9 +45,7 @@ export function recordOf(wire: WireRecord): TrailRecord {
     ...(linkOf(wire.link) ? { link: linkOf(wire.link) } : {}),
     ...(wire.run ? { inboxRun: wire.run } : {}),
     ...(wire.out ? { out: true } : {}),
-    ...(wire.by
-      ? { by: { kind: wire.by.kind, ...(wire.by.name ? { name: wire.by.name } : {}) } }
-      : {}),
+    ...(wire.by ? { by: byOf(wire.by) } : {}),
     // The engine marks the month's answers, researched or not: the Answers door lists the very
     // cards its count counts (`month_worth.ANSWERED`).
     ...(wire.financial ? { financial: wire.financial } : {}),
@@ -89,6 +91,7 @@ export function trailSources(engine: EngineClient): Pick<AtlasSources, TrailFrom
         next: page.next,
         counts: page.counts,
         today: page.today,
+        month: page.month.map(({ by, count }) => ({ ...(by ? { by: byOf(by) } : {}), count })),
         unreadable: page.unreadable,
       };
     },

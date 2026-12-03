@@ -19,12 +19,12 @@ def a_card_on_its_item(clock: MovableClock) -> tuple[str, str]:
             database,
             {
                 "goal_key": "pr-94",
-                "text": "Review PR #94 for Akash",
+                "text": "Review PR #94 for Sasha",
                 "done_when": "PR #94 is merged or dropped",
                 "waiting_on": "them",
                 "check_at": None,
             },
-            evidence="Akash asked for a review.",
+            evidence="Sasha asked for a review.",
             task_id="",
             now=now,
         )

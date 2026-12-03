@@ -4,7 +4,7 @@ Every task display shows a wallpaper and a dock (tint2). The current default app
 Terminal, Files and Editor (updated by
 `2026-10-26-cloud-web-app-destinations-and-native-office-backend.md`), so the Screen looks like a desktop rather than black, and the rep can open apps
 themselves. Until now only Atlas opened native apps (`computer_open`). The rep chose the dock
-inside the screen, as Grok shows it, over buttons drawn by the desktop app beside the screen.
+inside the screen over buttons drawn by the desktop app beside the screen.
 
 A dock button never runs an app. It runs `cloud-computer launch <app>`, which asks the service over
 the display's launch socket (0600, the service user's alone, so a task's apps can't reach it).

@@ -102,7 +102,7 @@ function noticeWords(state: NonNullable<ReturnType<typeof useUpdateState>>) {
   return { title: "Update Atlas to keep going", line: null };
 }
 
-/** The whole window while this build is too old, in Grok Bot's shape: Atlas's icon, where the
+/** The whole window while this build is too old: Atlas's icon, where the
  * update is, its progress, the version, one key, and the download for when a restart can't. */
 function TooOld({ state }: { state: NonNullable<ReturnType<typeof useUpdateState>> }) {
   const { busy, failure, install, check } = useInstallUpdate();

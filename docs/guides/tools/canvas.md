@@ -17,15 +17,15 @@ WriteCanvas and its siblings, a Canvas's routine data and its pictures. Moved fr
   A leading `atlas-canvas-sources` block that breaks a rule (`atlas.tools.canvas_sources`) is refused as
   a compile error on line 1, before the compiler runs.
 
-- `canvas_data.py`: `SetCanvasData` fills one routine slot a Canvas declares, in place (Grok
-  Bot's SetPageData): the Canvas keeps its version; a slot it doesn't declare, a value of another
+- `canvas_data.py`: `SetCanvasData` fills one routine slot a Canvas declares, in place:
+  the Canvas keeps its version; a slot it doesn't declare, a value of another
   shape than the slot's snapshot (`canvas_sources.same_shape`) or over 64 KB is refused with
   nothing written. A routine refreshing a Canvas's figures uses it instead of a rewrite. A value
   is kept with the source's declaration (`canvas_sources.declaration`): a later version that
   changes a source draws its new snapshot until the source is read or set again.
 
 - `canvas_images.py`: `SaveCanvasImage` copies a picture into a Canvas's own store
-  (`store.canvas_images`), as Grok Bot's WriteCanvasAsset: from the file shape or inline base64,
+  (`store.canvas_images`): from the file shape or inline base64,
   PNG/JPEG/WebP/GIF by its first bytes, at most 5 MB (1 MB inline), 20 and 8 MB in all to a
   Canvas, since a shared page carries every picture inline (the same name replaces); its
   `asset:<name>` is what the kit's `Image` takes.

@@ -12,11 +12,34 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from atlas.store.lifecycles import TASKS
+from atlas.store.search import match_expression
 from atlas.store.sessions import Role, Source, ToolCall, model_task_context, preview
 
 # The messages the user sees (`sessions.SHOWN`), for queries that name messages `m`.
 _SHOWN = "((m.active = 1 OR m.compacted = 1) AND m.summary = 0)"
 _MESSAGE = "m.id, m.role, m.content, m.created_at, m.tool_calls, m.tool_name"
+
+# messages_fts's columns, in order, each with its bm25 weight: a word in the title counts less.
+_COLUMNS = {"content": 1.0, "tool_name": 1.0, "tool_calls": 1.0, "title": 0.2}
+_WEIGHTS = ", ".join(str(weight) for weight in _COLUMNS.values())
+# A column filter for what the message itself holds: every column but its chat's title.
+_MESSAGE_COLUMNS = "{" + " ".join(name for name in _COLUMNS if name != "title") + "}"
+
+
+def _snippet_of(column: str | None) -> str:
+    """The snippet of one column, or of the best one (None)."""
+    index = -1 if column is None else list(_COLUMNS).index(column)
+    return f"snippet(messages_fts, {index}, '>>>', '<<<', '...', 40)"
+
+
+# FTS5 says only through snippet(-1) which column matched best, so a best snippet equal to the
+# title's came from the title (shown with each match anyway). Then the message's own words show,
+# those it holds of the search marked: its content, else its calls, else its tool's name.
+_SNIPPET = (
+    f"CASE WHEN {_snippet_of(None)} = {_snippet_of('title')} THEN coalesce("
+    f"nullif({_snippet_of('content')}, ''), nullif({_snippet_of('tool_calls')}, ''),"
+    f" {_snippet_of('tool_name')}) ELSE {_snippet_of(None)} END"
+)
 
 
 @dataclass(frozen=True)
@@ -91,26 +114,54 @@ def recent_sessions(
 
 def matching_messages(
     connection: sqlite3.Connection,
-    expression: str,
+    query: str,
     *,
     roles: Sequence[Role],
     leave_out: str,
     limit: int,
 ) -> list[MessageMatch]:
-    """Messages of `roles` matching an FTS5 expression in any indexed column, best match first,
-    in every session of every source; in `leave_out` only those compression compacted, which
-    have left its live context (Hermes). Snippets mark matches `>>>like<<<`."""
+    """Each session's best message of `roles` matching the model's search (`match_expression`)
+    in any indexed column, their chat's title among them, in every session of every source; in
+    `leave_out` only those compression compacted, which have left its live context (Hermes). NOT
+    leaves out only messages whose own words hold what follows it, never a chat by its title. A
+    message holding every word comes before one found only with its title's help, each best match
+    first, so a long chat found by its title takes one place, not all. A chat found only by its
+    title is shown by a message with words of its own before a bare tool call, which would
+    otherwise win for being short. A message with no words of its own (an empty reply) is never a
+    match. Snippets mark matches `>>>like<<<` and always show the message, never only its title.
+    Empty when the query has no words.
+
+    The snippets need the index matched once more; CROSS JOIN keeps that one scan of the index
+    first, where SQLite would otherwise run the whole match again for each chat's best message."""
+    expression = match_expression(query, not_within=_MESSAGE_COLUMNS)
+    if not expression:
+        return []
     marks = ", ".join("?" for _ in roles)
     rows = _visible(
         connection,
-        "SELECT m.id, m.role, snippet(messages_fts, -1, '>>>', '<<<', '...', 40),"
-        " s.id, s.source, s.title, s.started_at"
-        " FROM messages_fts JOIN messages m ON m.id = messages_fts.rowid"
-        " JOIN sessions s ON s.id = m.session_id"
-        f" WHERE messages_fts MATCH ? AND {_SHOWN} AND m.role IN ({marks})"
-        " AND (s.id != ? OR m.compacted = 1)"
-        " ORDER BY messages_fts.rank LIMIT ?",
-        (expression, *roles, leave_out, limit),
+        f"SELECT best.id, best.role, {_SNIPPET}, s.id, s.source, s.title, s.started_at"
+        " FROM messages_fts CROSS JOIN ("
+        " SELECT m.id, m.role, m.session_id, ranked.title_only, ranked.score,"
+        " row_number() OVER (PARTITION BY m.session_id ORDER BY ranked.title_only,"
+        " ranked.title_only AND m.content = '', ranked.score) AS nth"
+        " FROM (SELECT rowid AS id, rowid NOT IN"
+        " (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?) AS title_only,"
+        f" bm25(messages_fts, {_WEIGHTS}) AS score FROM messages_fts WHERE messages_fts MATCH ?)"
+        " AS ranked JOIN messages m ON m.id = ranked.id"
+        f" WHERE {_SHOWN} AND m.role IN ({marks})"
+        " AND (m.content != '' OR m.tool_calls IS NOT NULL OR m.tool_name IS NOT NULL)"
+        " AND (m.session_id != ? OR m.compacted = 1)"
+        ") AS best ON best.id = messages_fts.rowid JOIN sessions s ON s.id = best.session_id"
+        " WHERE messages_fts MATCH ? AND best.nth = 1"
+        " ORDER BY best.title_only, best.score LIMIT ?",
+        (
+            f"{_MESSAGE_COLUMNS} : ({expression})",
+            expression,
+            *roles,
+            leave_out,
+            expression,
+            limit,
+        ),
     ).fetchall()
     return [MessageMatch(*row) for row in rows]
 

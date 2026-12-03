@@ -28,7 +28,7 @@ from tests.fakes.fake_openai import FakeOpenAI, prompt_sent
 
 type Json = dict[str, Any]
 
-FILES_LOCKED = "Files is on for Vivek's MacBook Pro, but no folder is open to Atlas yet"
+FILES_LOCKED = "Files is on for Rowan's MacBook Pro, but no folder is open to Atlas yet"
 FOLDER_TOOLS = {"ListChangedMacDocuments", "SearchMacFiles", "ListMacFolder"}
 # How long the open folders stay as they are before the first fill reads them.
 SETTLED = timedelta(minutes=1)

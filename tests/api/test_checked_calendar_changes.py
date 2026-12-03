@@ -32,7 +32,7 @@ from tests.waits import HANG_GUARD
 
 type Json = dict[str, Any]
 
-GMAIL = "vivek@esoteria.ai"
+GMAIL = "rowan@example.com"
 OUTLOOK = "rep@northwind.io"
 MOVE = {
     "action": "update",

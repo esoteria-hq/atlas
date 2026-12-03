@@ -1,8 +1,7 @@
 """A slide's picture, named by its id, as WriteDocument reads it: a picture the user sent in this
 chat or one Atlas made goes in the slide's picture slot; another chat's file, an id nothing has
-and a file that isn't a picture are refused, nothing made. Grok Bot's slides executor builds "the
-text and pictures" of each slide (~/code/grok-re/bots/skills/managed/slides-executor/SKILL.md:55);
-before, a slide's picture slot was only kept empty for the user (PR #262)."""
+and a file that isn't a picture are refused, nothing made. A slide is built with "the text and
+pictures"; before, a slide's picture slot was only kept empty for the user (PR #262)."""
 
 import base64
 import hashlib

@@ -700,7 +700,7 @@ function finishKeySetup(
       const held = keyChoices.hold();
       keyWatch.setTaken(held);
       // A key another app holds is said in Settings › Keys and the menu bar, never by opening the
-      // capsule unasked (P13, Akash's D1).
+      // capsule unasked (P13).
       for (const taken of held)
         console.info(
           `[keys] ${keyTaken(taken === "compose" ? "Compose" : "Dictate", keyName(keyChoices.choices, taken))}`,

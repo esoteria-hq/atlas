@@ -7,14 +7,14 @@ before it with what got worse first."""
 import asyncio
 import importlib.util
 import sys
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
 import httpx
 
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
 SUITE = Path(__file__).parents[2] / "evals" / "rolodex-score"
 
@@ -46,6 +46,25 @@ USER: dict[str, Any] = {
             "about": ["dan@acme.com"],
         }
     ],
+}
+
+PRICING_CHAT: dict[str, Any] = {
+    "id": "acme-pricing-chat",
+    "title": "Acme renewal pricing",
+    "days_ago": 12,
+    "messages": [
+        {"role": "user", "text": "They say the number is too high for three years."},
+        {"role": "assistant", "text": "Shall I draft a reply with a multi-year discount?"},
+        {"role": "user", "text": "Yes, send it at 40% off."},
+    ],
+}
+PRICING_QUESTION: dict[str, Any] = {
+    "id": "acme-discount",
+    "kind": "chat title",
+    "ask": "What discount did I agree for Acme in one of our chats?",
+    "must": [["40%"]],
+    "evidence": ["acme-pricing-chat"],
+    "about": ["dan@acme.com"],
 }
 
 
@@ -92,7 +111,7 @@ def test_a_file_naming_a_missing_thread_or_a_comma_number_is_refused() -> None:
     }
 
     assert run.problems(broken) == [
-        "dan-role: no thread 'nope'",
+        "dan-role: no thread or chat 'nope'",
         "dan-role: write '48,000' lowercase with no thousands comma",
     ]
 
@@ -128,8 +147,79 @@ def test_evidence_opened_counts_a_thread_read_and_a_source_note_naming_it() -> N
         usage={},
     )
 
-    assert scoring.evidence_opened(question, asked) == ["acme-1", "acme-2"]
+    assert scoring.evidence_opened(question, asked, {}) == ["acme-1", "acme-2"]
     assert scoring.page_read(asked, ["people/dan-okafor.md"], ["dan@acme.com"])
+
+
+def test_evidence_opened_counts_a_past_chat_read_or_a_searchs_top_result_but_not_one_listed() -> (
+    None
+):
+    scoring = module("scoring")
+    question = {"evidence": ["read", "found", "listed", "below"]}
+    chats = {"read": "s-read", "found": "s-found", "listed": "s-listed", "below": "s-below"}
+    asked = scoring.Asked(
+        messages=["…"],
+        steps=[
+            {
+                "name": "SearchPastChats",
+                "arguments": {},
+                "output": '{"mode": "browse", "results": [{"session_id": "s-listed"}]}',
+            },
+            {
+                "name": "SearchPastChats",
+                "arguments": {"query": "pricing"},
+                "output": (
+                    '{"mode": "discover", "results":'
+                    ' [{"session_id": "s-found"}, {"session_id": "s-below"}]}'
+                ),
+            },
+            {"name": "ReadTranscript", "arguments": {"session_id": "s-read"}, "output": "{}"},
+        ],
+        seconds=1.0,
+        usage={},
+    )
+
+    assert scoring.evidence_opened(question, asked, chats) == ["read", "found"]
+
+
+def test_a_past_chat_with_a_role_the_app_doesnt_keep_or_a_repeated_id_is_refused() -> None:
+    run = module("run")
+    chat: dict[str, Any] = {"id": "acme-chat", "title": "Acme", "days_ago": 3, "messages": []}
+    broken: dict[str, Any] = {
+        **USER,
+        "chats": [{**chat, "messages": [{"role": "tool", "text": "…"}]}, chat],
+    }
+
+    assert run.problems(broken) == [
+        "thread and chat ids repeat",
+        "acme-chat: no role 'tool'",
+    ]
+
+
+def test_past_chats_written_into_the_profile_are_read_through_the_engine_and_scored(
+    tmp_path: Path, fake_openai: FakeOpenAI
+) -> None:
+    run = module("run")
+    user = {**USER, "chats": [PRICING_CHAT], "questions": [PRICING_QUESTION]}
+    _page_written(tmp_path)
+    run.chats_written(tmp_path, user, "gpt-6-luna", datetime.now(UTC))
+    fake_openai.reply(ToolCall("SearchPastChats", {}))
+    fake_openai.reply(
+        ToolCall("ReadTranscript", {"session_id": run.chat_session(user, "acme-pricing-chat")})
+    )
+    fake_openai.reply(ToolCall("SendToUser", {"content": "You agreed 40% off.", "end_turn": True}))
+
+    [result] = run.ask(
+        tmp_path, user, "gpt-6-luna", FakeGoogle(), openai=fake_openai.client(), tries=1
+    )
+
+    assert result["passed"] and result["evidence_opened"] == ["acme-pricing-chat"]
+    browse, read = [
+        item["output"]
+        for item in conversation(fake_openai.requests[-1])
+        if item.get("type") == "function_call_output"
+    ]
+    assert "Acme renewal pricing" in browse and "send it at 40% off" in read
 
 
 def test_a_question_runs_through_the_engine_and_is_scored(
@@ -168,7 +258,7 @@ def test_a_run_on_kept_profiles_asks_there_without_filling(
 
     done = run.run_user(USER, "gpt-6-luna", openai=fake_openai.client(), tries=1, filled=tmp_path)
 
-    assert done["fill"] == {"reused": str(tmp_path / USER["id"])}
+    assert done["fill"] == {"reused": USER["id"]}
     assert [result["passed"] for result in done["results"]] == [True]
 
 

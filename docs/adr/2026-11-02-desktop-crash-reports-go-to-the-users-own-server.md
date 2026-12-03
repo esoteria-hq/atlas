@@ -2,8 +2,7 @@
 
 The desktop kept Electron's crash reports (minidumps of every process) on the user's computer and
 never sent them, so a crash reached the developer only if the user wrote in. Now the desktop sends
-each finished report to the user's own Atlas server, as Grok Bot sends its crashes to Sentry: at
-launch, and ten seconds after any of its processes dies (`desktop/src/main/crash-reports.ts`).
+each finished report to the user's own Atlas server: at launch, and ten seconds after any of its processes dies (`desktop/src/main/crash-reports.ts`).
 The server keeps the newest 50 in the profile's home, `desktop-crashes/`, private to the profile
 (`atlas/api/desktop_crashes.py`, `POST /client/crashes`), and the desktop deletes each report the
 server kept. Signed out, offline or refused, the reports wait on the computer for the next time.

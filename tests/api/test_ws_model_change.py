@@ -82,7 +82,7 @@ def test_after_a_model_switch_the_session_prompt_is_rebuilt_and_keeps_its_start_
 
     first, switched, after = fake_openai.requests
     assert prompt_sent(first).split("\n\n[CURRENT TASK]")[0].count(f"\n{STARTED}\n") == 1
-    # The prompt names no model, as Grok Bot's names none.
+    # The prompt names no model.
     assert "Model:" not in prompt_sent(first)
     assert switched["model"] == "gpt-5.6-luna"
     assert prompt_sent(switched).split("\n\n[CURRENT TASK]")[0].count(f"\n{STARTED}\n") == 1

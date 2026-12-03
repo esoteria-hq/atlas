@@ -6,8 +6,8 @@ the user's Stop, its pull request moving on GitHub), `coding_job.stop`, the card
 computer's `/coding/transcript`, or `coding.transcript` from the job's Mac). A card shows under
 any message that lists its job (SendToUser `coding_jobs`), never by itself. A Stop cancels that
 job as Atlas's own cancel does, on the cloud computer or the user's Mac, needing no card: it is
-the user's own press on Atlas's own work. An end it brings as stopped wakes no run, as Grok Bot's
-card Stop goes straight to the coordinator: the card shows the user what they did
+the user's own press on Atlas's own work. An end it brings as stopped wakes no run:
+the card shows the user what they did
 (`coding_jobs.stopped_on_its_card`). The chat's Stop (`session.interrupt`) drops every job the
 chat launched that hasn't ended, telling no run (`stop_the_chats`), each then stopped where it
 runs (`coding_job_stops`)."""
@@ -265,7 +265,7 @@ def _from_its_repository(words: str, job: Job) -> str:
 def stop_the_chats(connection: RpcConnection, session_id: str) -> bool:
     """The chat's Stop reaches every coding job the chat launched that hasn't ended, wherever it
     runs, its launching turn completed or not (one the user allowed on its card ran under a turn
-    that had already answered), as Grok Bot's Stop ends the Cloud Agents a bot started: each is
+    that had already answered): each is
     dropped (`coding_jobs.stop_unfinished_in`: nothing told, so its end wakes no one), its Stop
     owed where it runs (`coding_job_stops`). Whether any job was stopped."""
     now = connection.accounts.clock().timestamp()

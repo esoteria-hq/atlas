@@ -108,7 +108,7 @@ def test_a_file_with_no_sheets_or_words_it_can_read_is_refused(rpc: Rpc) -> None
 def test_an_email_cards_word_file_and_workbook_read_as_their_words_and_sheets(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     session = rpc.call("session.create")["session_id"]
     order = sent(rpc, session, "order.docx", docx_with("Order form", "Signed by Priya."), DOCX)
     pipeline = sent(rpc, session, "pipeline.xlsx", xlsx_with(PIPELINE), XLSX)
@@ -161,7 +161,7 @@ def test_an_iphone_photo_the_rep_sent_reads_as_a_jpeg_the_pane_draws(rpc: Rpc) -
 def test_a_cards_tiff_reads_as_a_jpeg_and_a_changed_place_reads_nothing(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     session = rpc.call("session.create")["session_id"]
     scan = sent(rpc, session, "scan.tif", saved("TIFF", (800, 600)), "image/tiff")
     order = sent(rpc, session, "order.docx", docx_with("Order form"), DOCX)

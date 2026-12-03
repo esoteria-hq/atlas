@@ -35,7 +35,7 @@ from tests.fakes.side_calls import is_vision_call
 
 type Json = dict[str, Any]
 
-REP = "vivek@esoteria.ai"
+REP = "rowan@example.com"  # allow-word: rep
 PDF = "application/pdf"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -307,7 +307,7 @@ def test_contacts_find_looks_in_contacts_people_emailed_and_the_directory(
         [
             Person("Priya Rao", ["priya@acme.com"], ["+1 555 0100"], "Acme", "CFO"),
             Person("Priya S", ["priya.s@globex.com"], source="other"),
-            Person("Priyanka Iyer", ["priyanka@esoteria.ai"], source="directory"),
+            Person("Priyanka Iyer", ["priyanka@example.com"], source="directory"),
             Person("Raj", ["raj@acme.com"]),
         ]
     )
@@ -336,7 +336,7 @@ def test_contacts_find_looks_in_contacts_people_emailed_and_the_directory(
         {
             "account": REP,
             "name": "Priyanka Iyer",
-            "emails": ["priyanka@esoteria.ai"],
+            "emails": ["priyanka@example.com"],
             "phones": [],
             "organization": "",
             "title": "",

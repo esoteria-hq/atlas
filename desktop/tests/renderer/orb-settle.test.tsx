@@ -1,4 +1,4 @@
-// The orb while Atlas is behind another app (Akash, 2026-10-14): an idle orb settles, its light
+// The orb while Atlas is behind another app: an idle orb settles, its light
 // easing to rest over about 300 ms, then asks for no more frames; focus moves it again at once; a
 // state doing something (working) keeps moving. And the capsule's answer follows Reduce Motion live.
 import { act, render, renderHook } from "@testing-library/react";

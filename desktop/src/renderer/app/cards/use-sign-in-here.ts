@@ -1,5 +1,5 @@
 // An app's sign-in started where the user is (a chat's Connect card, Home's offer of the account
-// they signed in to Atlas with), in the browser, as Grok Bot's connect card is the ask.
+// they signed in to Atlas with), in the browser.
 import { useQueryClient } from "@tanstack/react-query";
 import { reason } from "../../api";
 import { CONNECTORS_KEY, SignInNotConnected, useConnectors } from "../../api/connectors";

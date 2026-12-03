@@ -1,7 +1,7 @@
-// A voice memo Atlas sent, as Grok Bot's memo bubble plays it: Play speaks the memo stretch by
+// A voice memo Atlas sent, as its memo bubble plays it: Play speaks the memo stretch by
 // stretch (`voice_memo.segments`, then each stretch's speech from `voice_memo.audio`, the next one
 // fetched while this one plays), a seek bar and the words under it, the word being spoken marked
-// (estimated from the time played, as Grok Bot's is without word times) and a pressed word played
+// (estimated from the time played, without word times) and a pressed word played
 // from (docs/adr/2026-11-04-atlas-speaks-voice-memos-with-deepgram-aura-2.md).
 import { useEffect, useRef, useState } from "react";
 import type { VoiceMemoSegmentsResult } from "../../../contract/generated";

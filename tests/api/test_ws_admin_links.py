@@ -4,6 +4,7 @@ starts a fresh sign-in for that rep's profile and provider; the admin signs in, 
 lands in that rep's Atlas, recording who signed in. Only the link's hash is stored, and it connects
 once."""
 
+import getpass
 import logging
 import re
 from datetime import timedelta
@@ -79,6 +80,21 @@ def test_the_admin_link_starts_a_fresh_sign_in_and_the_connection_records_who_si
         "finance@acme.com",
         "finance@acme.com",
     )
+
+
+def test_a_self_hosted_atlas_s_link_and_its_sign_in_name_nobody_and_still_connect(
+    rpc: Rpc, browser: TestClient, fake_stripe: FakeStripe
+) -> None:
+    # No gateway serves this profile, so its name in a link is `atlas`, never the computer's
+    # login: no gateway reads it, and the profile takes only a link and a state it made.
+    sent = invite(rpc)
+    consent = open_link(browser, sent["url"])
+    page = browser.get("/oauth/callback", params=fake_stripe.returned(consent, ACME)).text
+
+    profile, _ = link_parts(sent["url"])
+    assert profile == "atlas" != getpass.getuser()
+    assert re.fullmatch(r"v1\.atlas\.[0-9a-f]{64}", query(consent)["state"])
+    assert "finance@acme.com is connected" in page
 
 
 def test_an_admin_link_opens_once_a_minimum_desktop_version_is_set(

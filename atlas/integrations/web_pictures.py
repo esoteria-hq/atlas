@@ -1,5 +1,5 @@
 """A picture on the web fetched by the engine itself, for a profile with no cloud computer to
-download it to (Grok Bot's rule: attach the file, never make the client load a remote address).
+download it to (attach the file, never make the client load a remote address).
 Public https hosts only, every redirect too (`public_address.PublicOnly`), and only a PNG, JPEG,
 GIF or WebP by its own first bytes, within the attachment limit."""
 

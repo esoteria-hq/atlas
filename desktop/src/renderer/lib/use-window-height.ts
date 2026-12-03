@@ -1,4 +1,4 @@
-// How tall the window is, for the few places whose fold depends on it (N4, Akash 2026-11-10: under
+// How tall the window is, for the few places whose fold depends on it (N4: under
 // 840 px tall Home's stopping section is a 44 px row; FIX-SPEC-R5 R10). Followed live through the
 // media query's change event, so resizing the window takes effect at once.
 import { useSyncExternalStore } from "react";

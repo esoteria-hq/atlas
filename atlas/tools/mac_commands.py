@@ -1,7 +1,7 @@
 """`Shell` with a Mac's `machineId`: one read-only command on the user's Mac, run at the moment
 Atlas asks (`atlas.devices`) inside a sealed box the Mac sets up, which lets it read but never
 change the Mac (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md). The
-box, not this tool, is what keeps it read-only. It asks first all the same, Grok Bot's "Allow this
+box, not this tool, is what keeps it read-only. It asks first all the same, an "Allow this
 on your computer?" card, raised once a Mac has commands switched on (else it says why it can't
 run), which expires after 10 minutes in a chat (`api/chat_approvals.py`)."""
 
@@ -73,7 +73,7 @@ async def run_on_mac(command: str, block_ms: int, args: JsonObject, context: Too
         device_id = named or macs[0]
         args = {**args, "machineId": device_id}
         if context.reviewed_card_id is None and context.prepare_review is not None:
-            # Grok Bot's "Allow this on your computer?": the user's Allow runs it.
+            # "Allow this on your computer?": the user's Allow runs it.
             return await context.prepare_review("Shell", args, context)
     answered = await ask_mac(
         context,

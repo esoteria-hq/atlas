@@ -1,7 +1,8 @@
-// When an approval card the rep set aside comes back, in words for the rep: the main window's toast
-// and card and the capsule, which decides the card a Compose press drafted, say it alike. A card
-// the rep decided leaves (.scratch/card-system/spec.md decision 5).
+// When an approval card the user set aside comes back, in words for the user: the main window's
+// toast and card and the capsule, which decides the card a Compose press drafted, say it alike. A
+// card the user decided leaves (.scratch/card-system/spec.md decision 5).
 import type { ApprovalCard } from "../contract/generated";
+import { clockWords } from "./clock-words";
 
 const DAY_MS = 86_400_000;
 
@@ -28,26 +29,24 @@ function clockIn(at: number, zone?: string) {
   };
 }
 
-/** A card the rep set aside with Not now, and when it comes back on the rep's clock (`zone`, the
- * rep's time zone, which the engine's morning follows): "Set aside. Back at 8am.", "Set aside.
- * Back tomorrow at 8am.", "Set aside. Back Monday at 8am." */
+/** A card the user set aside with Not now, and when it comes back on the user's clock (`zone`, the
+ * user's time zone, which the engine's morning follows): "Set aside. Back at 8 am.", "Set aside.
+ * Back tomorrow at 8 am.", "Set aside. Back Monday at 8 am." */
 export function setAsideWords(untilAt: number, now: number = Date.now(), zone?: string): string {
   return `Set aside. Back ${dayAndClock(untilAt, now, zone)}.`;
 }
 
-/** A moment from `now` on the user's clock: "at 8am", "tomorrow at 8am", "Monday at 8am". */
+/** A moment from `now` on the user's clock: "at 8 am", "tomorrow at 8 am", "Monday at 8 am". */
 function dayAndClock(atSeconds: number, now: number, zone?: string): string {
   const at = clockIn(atSeconds * 1000, zone);
-  const minutes = at.minute ? `:${String(at.minute).padStart(2, "0")}` : "";
-  const clock = `${at.hour % 12 || 12}${minutes}${at.hour < 12 ? "am" : "pm"}`;
   const days = Math.round((at.day - clockIn(now, zone).day) / DAY_MS);
   const day = days <= 0 ? "" : days === 1 ? "tomorrow " : `${at.weekday} `;
-  return `${day}at ${clock}`;
+  return `${day}at ${clockWords(at.hour, at.minute)}`;
 }
 
-/** When a waiting card leaves Needs you if the user does nothing, said only for a real time (V62),
- * as Grok Bot's offer says "Price good for …": "Good until 4pm: before the 16:00 slot.", "Good
- * until tomorrow at 5pm: its deadline." */
+/** When a waiting card leaves Needs you if the user does nothing, said only for a real time (V62):
+ * "Good until 4 pm: before the 16:00 slot.", "Good
+ * until tomorrow at 5 pm: its deadline." */
 export function endsWords(
   ends: NonNullable<ApprovalCard["ends"]>,
   now: number = Date.now(),
@@ -57,9 +56,9 @@ export function endsWords(
   return `Good until ${until}: ${ends.by === "deadline" ? "its deadline" : ends.why}.`;
 }
 
-/** What Not now would say before it is pressed: the rep's next 8am, today's before eight. */
+/** What Not now would say before it is pressed: the user's next 8 am, today's before eight. */
 export function notNowWords(now: number = Date.now(), zone?: string): string {
-  return clockIn(now, zone).hour < 8 ? "Back at 8am" : "Back tomorrow at 8am";
+  return clockIn(now, zone).hour < 8 ? "Back at 8 am" : "Back tomorrow at 8 am";
 }
 
 /** Whether the waiting card is set aside now. */

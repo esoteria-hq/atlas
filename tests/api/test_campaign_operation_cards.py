@@ -95,7 +95,7 @@ async def test_a_correction_whose_card_the_user_dismissed_holds_back_no_later_co
         session_id="chat",
         tool_call_id=str(first["call_id"]),
         connection_id=None,
-        account="vivek@example.com",
+        account="rowan@example.com",
         kind="email.send",
         payload={"to": ["priya@acme.com"], "subject": "Q1", "body": "Hi Priya."},
         summary="Correct Priya's lead",

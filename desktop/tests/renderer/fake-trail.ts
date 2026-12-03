@@ -1,8 +1,8 @@
 // A fake of the Trail behind the sources: records dated from the fake's now, served live first and
-// then newest first, `pageSize` at a time, with the whole Trail's counts and today's; `unreadable`
+// then newest first, `pageSize` at a time, with the whole Trail's counts, today's and the month's; `unreadable`
 // names the stores it says it couldn't read.
 import type { AtlasSources } from "../../src/renderer/api/sources";
-import type { TrailPage, TrailRecord } from "../../src/renderer/api/trail";
+import type { MonthBy, TrailPage, TrailRecord } from "../../src/renderer/api/trail";
 import { dayKeyOf } from "../../src/renderer/lib/time";
 
 export interface FakeRecord extends Omit<TrailRecord, "at"> {
@@ -51,8 +51,21 @@ export class FakeTrail {
       next: more && last?.at ? last.at : null,
       counts: { made: count("made"), did: count("did"), learned: count("learned") },
       today: { did: today("did"), made: today("made") },
+      month: this.month(),
       unreadable: [...this.unreadable],
     };
+  }
+
+  /** The whole Trail's actions in the user's name this month, by say-so, whatever the page. */
+  private month(): MonthBy[] {
+    const first = new Date(this.now.getFullYear(), this.now.getMonth(), 1).getTime();
+    const month = new Map<string, MonthBy>();
+    for (const r of this.records) {
+      if (!r.out || !r.at || Date.parse(r.at) < first) continue;
+      const key = JSON.stringify(r.by ?? null);
+      month.set(key, { ...(r.by ? { by: r.by } : {}), count: (month.get(key)?.count ?? 0) + 1 });
+    }
+    return [...month.values()];
   }
 }
 

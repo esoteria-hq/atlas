@@ -15,7 +15,7 @@ from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent
 type Json = dict[str, Any]
 
 OFFLINE = (
-    "Vivek's MacBook Pro is offline (asleep, or Atlas isn't open on it), so its files, notes,"
+    "Rowan's MacBook Pro is offline (asleep, or Atlas isn't open on it), so its files, notes,"
     " messages and apps can't be reached in this run."
 )
 MAC_TOOLS = ("SearchMacFiles", "ListMacFolder")
@@ -161,7 +161,7 @@ def test_a_mac_tool_left_out_while_the_mac_was_away_runs_once_the_mac_is_back(
 
     found = _back_mid_run(client, rpc, fake_openai, search)
 
-    assert found["files"] == [] and found["mac"] == "Vivek's MacBook Pro", found
+    assert found["files"] == [] and found["mac"] == "Rowan's MacBook Pro", found
 
 
 def test_a_mac_tool_left_out_while_the_mac_was_away_runs_from_the_catalog_once_it_is_back(
@@ -172,4 +172,4 @@ def test_a_mac_tool_left_out_while_the_mac_was_away_runs_from_the_catalog_once_i
 
     found = _back_mid_run(client, rpc, fake_openai, search)
 
-    assert found["files"] == [] and found["mac"] == "Vivek's MacBook Pro", found
+    assert found["files"] == [] and found["mac"] == "Rowan's MacBook Pro", found

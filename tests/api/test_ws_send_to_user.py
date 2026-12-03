@@ -334,17 +334,17 @@ def test_words_repeating_a_send_made_beside_a_lookup_are_not_sent_twice(
 def open_items_write() -> ToolCall:
     return ToolCall(
         "UpdateOpenItems",
-        {"action": "write", "expected_revision": 0, "block": "## Reply to Akash\nOwner: user"},
+        {"action": "write", "expected_revision": 0, "block": "## Reply to Sasha\nOwner: user"},
     )
 
 
 def test_words_after_atlas_updates_its_own_records_stay_private(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    fake_openai.reply(send("Akash is waiting on five answers from you."))
+    fake_openai.reply(send("Sasha is waiting on five answers from you."))
     fake_openai.reply(send("Want me to draft the reply?"))
     fake_openai.reply(open_items_write())
-    fake_openai.reply(todos(("akash", "completed")))
+    fake_openai.reply(todos(("sasha", "completed")))
     fake_openai.reply("No changes needed there, both are already tracked as open.")
     # Told nobody saw it, the model ends quietly: it was a note to itself.
     fake_openai.reply("")
@@ -353,12 +353,12 @@ def test_words_after_atlas_updates_its_own_records_stay_private(
     events = rpc.submit(session, "Who haven't I replied to?")
 
     assert [message["content"] for message in sent(events)] == [
-        "Akash is waiting on five answers from you.",
+        "Sasha is waiting on five answers from you.",
         "Want me to draft the reply?",
     ]
     assert "already tracked" not in str(events)
     assert shown(rpc, session) == [
-        "Akash is waiting on five answers from you.",
+        "Sasha is waiting on five answers from you.",
         "Want me to draft the reply?",
     ]
     assert _marks(session).get("unsent_answer") is None
@@ -651,9 +651,7 @@ def test_a_file_changed_since_it_was_sent_goes_again_as_it_is_now(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     # A cloud computer file sent, changed and sent again in one turn went out as its first version:
-    # SendToUser took the path as already published. Grok Bot reads the file at each send
-    # (~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/src/runner/tools/
-    # send-message-tool.ts:138-158).
+    # SendToUser took the path as already published. Now the file is read at each send.
     name_cloud_computer()
     path = "file:///data/home/chats/Acme/notes.txt"
     fake_cloud_computer.file("~/chats/Acme/notes.txt", b"First draft.")

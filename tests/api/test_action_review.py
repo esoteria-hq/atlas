@@ -35,7 +35,7 @@ type Json = dict[str, Any]
 def test_requested_private_calendar_time_runs_without_apply(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     fake_openai.reply(
         ToolCall(
             "EditCalendarEvent",
@@ -52,14 +52,14 @@ def test_requested_private_calendar_time_runs_without_apply(
     events = rpc.submit(session, "Put focus time on my calendar tomorrow at 9")
     assert not any(event["type"] == "approval.request" for event in events)
     assert rpc.call("approval.list")["cards"] == []
-    [change] = fake_google.calendar("vivek@esoteria.ai").changes
+    [change] = fake_google.calendar("rowan@example.com").changes
     assert change.send_updates == "none"
 
 
 def test_email_request_prepares_a_card_without_sending(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     fake_openai.reply(
         ToolCall(
             "email_send", {"to": ["priya@acme.com"], "subject": "Thursday", "body": "3 works."}
@@ -68,19 +68,19 @@ def test_email_request_prepares_a_card_without_sending(
     fake_openai.reply("Ready for your Send.")
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, "Send Priya an email confirming Thursday at 3")
-    assert fake_google.sent("vivek@esoteria.ai") == []
+    assert fake_google.sent("rowan@example.com") == []
     card = card_of(events)
     assert card["status"] == "pending"
     assert card["email"]["body"] == "3 works."
     decide(rpc, card, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
-    assert len(fake_google.sent("vivek@esoteria.ai")) == 1
+    assert len(fake_google.sent("rowan@example.com")) == 1
 
 
 def test_a_chat_turn_that_leaves_a_card_ends_and_its_yes_runs_without_the_model(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     fake_openai.reply(
         ToolCall("email_send", {"to": ["priya@acme.com"], "subject": "Hello", "body": "Hi Priya"})
     )
@@ -109,13 +109,13 @@ def test_a_chat_turn_that_leaves_a_card_ends_and_its_yes_runs_without_the_model(
     rpc.submit(session, "Did it go?")
     told = str(fake_openai.requests[-1]["input"])
     assert f"[Cards decided since the user's last message: card {card['id']}" not in told
-    assert len(fake_google.sent("vivek@esoteria.ai")) == 1
+    assert len(fake_google.sent("rowan@example.com")) == 1
 
 
 def test_a_chat_cards_failed_send_asks_the_user_whether_it_went(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     fake_openai.reply(
         ToolCall("email_send", {"to": ["priya@acme.com"], "subject": "Hi", "body": "Hi"})
     )
@@ -124,7 +124,7 @@ def test_a_chat_cards_failed_send_asks_the_user_whether_it_went(
     card = card_of(rpc.submit(session, "Send Priya a hello email"))
     fake_google.lose_send_response = True
     # Nor can Gmail say afterwards whether it went (`tests/api/test_stamped_sends.py`).
-    fake_google.fail_gmail_after("vivek@esoteria.ai", 0, 503)
+    fake_google.fail_gmail_after("rowan@example.com", 0, 503)
     decide(rpc, card, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "unknown"
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
@@ -134,7 +134,7 @@ def test_a_chat_cards_failed_send_asks_the_user_whether_it_went(
 def test_new_chat_directions_withdraw_the_old_card_and_prepare_the_revision(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     args = {"to": ["priya@acme.com"], "subject": "Hello", "body": "Original"}
     fake_openai.reply(ToolCall("email_send", args))
     fake_openai.reply("Ready.")
@@ -146,16 +146,16 @@ def test_new_chat_directions_withdraw_the_old_card_and_prepare_the_revision(
     assert revised["email"]["body"] == "Thursday at 4"
     with pytest.raises(RpcError):
         decide(rpc, old, "approve")
-    assert fake_google.sent("vivek@esoteria.ai") == []
+    assert fake_google.sent("rowan@example.com") == []
     decide(rpc, revised, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
-    assert fake_google.sent("vivek@esoteria.ai")[0].body() == "Thursday at 4\n"
+    assert fake_google.sent("rowan@example.com")[0].body() == "Thursday at 4\n"
 
 
 def test_uncertain_send_requires_receipt_reconciliation_without_retry(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     fake_openai.reply(
         ToolCall("email_send", {"to": ["priya@acme.com"], "subject": "Hi", "body": "Hi"})
     )
@@ -164,7 +164,7 @@ def test_uncertain_send_requires_receipt_reconciliation_without_retry(
     card = card_of(rpc.submit(session, "Send Priya a hello email"))
     fake_google.lose_send_response = True
     # Nor can Gmail say afterwards whether it went (`tests/api/test_stamped_sends.py`).
-    fake_google.fail_gmail_after("vivek@esoteria.ai", 0, 503)
+    fake_google.fail_gmail_after("rowan@example.com", 0, 503)
     decide(rpc, card, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "unknown"
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
@@ -181,13 +181,13 @@ def test_uncertain_send_requires_receipt_reconciliation_without_retry(
     ) == {"accepted": True}
     resolved = updates_until_settled(rpc)[-1]
     assert resolved["status"] == "sent"
-    assert len(fake_google.sent("vivek@esoteria.ai")) == 1
+    assert len(fake_google.sent("rowan@example.com")) == 1
 
 
 def test_card_edits_are_the_only_payload_sent_and_duplicate_click_is_refused(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     fake_openai.reply(
         ToolCall(
             "email_send",
@@ -203,17 +203,17 @@ def test_card_edits_are_the_only_payload_sent_and_duplicate_click_is_refused(
     card = card_of(rpc.submit(session, "Send Priya an email"))
     decide(rpc, card, "approve", {"body": "The rep's reviewed words"})
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
-    [sent] = fake_google.sent("vivek@esoteria.ai")
+    [sent] = fake_google.sent("rowan@example.com")
     assert sent.body() == "The rep's reviewed words\n"
     with pytest.raises(RpcError):
         decide(rpc, card, "approve")
-    assert len(fake_google.sent("vivek@esoteria.ai")) == 1
+    assert len(fake_google.sent("rowan@example.com")) == 1
 
 
 def test_dismissal_sends_nothing(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     fake_openai.reply(
         ToolCall(
             "email_send",
@@ -230,7 +230,7 @@ def test_dismissal_sends_nothing(
     assert decide(rpc, card, "dismiss")["status"] == "dismissed"
     with pytest.raises(RpcError):
         decide(rpc, card, "approve")
-    assert fake_google.sent("vivek@esoteria.ai") == []
+    assert fake_google.sent("rowan@example.com") == []
 
 
 def test_pending_card_survives_engine_restart_without_sending(
@@ -244,10 +244,10 @@ def test_pending_card_survives_engine_restart_without_sending(
     )
     with rep_client(app) as client, client.websocket_connect("/ws") as socket:
         first = Rpc(socket)
-        connect_google(first, client, fake_google, "vivek@esoteria.ai")
+        connect_google(first, client, fake_google, "rowan@example.com")
         session = first.call("session.create")["session_id"]
         card = card_of(first.submit(session, "Send Priya a hello email"))
-    assert fake_google.sent("vivek@esoteria.ai") == []
+    assert fake_google.sent("rowan@example.com") == []
     app = create_app(
         openai=fake_openai.client(), providers=Providers(fake_google.provider()), clock=clock
     )
@@ -256,10 +256,10 @@ def test_pending_card_survives_engine_restart_without_sending(
         [task] = restarted.call("task.list", {"session_id": session})["tasks"]
         assert (task["status"], task["wait_reason"]) == ("completed", None)
         assert restarted.call("approval.list")["cards"][0]["id"] == card["id"]
-        assert fake_google.sent("vivek@esoteria.ai") == []
+        assert fake_google.sent("rowan@example.com") == []
         decide(restarted, card, "approve")
         assert updates_until_settled(restarted)[-1]["status"] == "sent"
-    assert len(fake_google.sent("vivek@esoteria.ai")) == 1
+    assert len(fake_google.sent("rowan@example.com")) == 1
 
 
 def told(fake_openai: FakeOpenAI, call_id: str) -> str:
@@ -310,7 +310,7 @@ def test_reviewed_upload_cannot_switch_provider_when_its_connection_is_removed(
     fake_google: FakeGoogle,
     fake_microsoft: FakeMicrosoft,
 ) -> None:
-    account = "vivek@esoteria.ai"
+    account = "rowan@example.com"
     google = connect_google(rpc, browser, fake_google, account)
     connect_microsoft(rpc, browser, fake_microsoft, account)
     card = save_card_of_atlas_own_work(
@@ -339,7 +339,7 @@ def test_an_accepted_upload_with_a_lost_reply_waits_for_reconciliation_without_r
     fake_cloud_computer: FakeCloudComputer,
 ) -> None:
     name_cloud_computer()
-    account = "vivek@esoteria.ai"
+    account = "rowan@example.com"
     connect_google(rpc, browser, fake_google, account)
     fake_cloud_computer.file("work/deck.txt", b"Reviewed terms")
     fake_google.lose_upload_response = True
@@ -363,14 +363,14 @@ def test_a_send_gmail_fails_on_its_side_is_never_posted_again(
     fake_google: FakeGoogle,
     waits: list[float],
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     fake_openai.reply(
         ToolCall("email_send", {"to": ["priya@acme.com"], "subject": "Hi", "body": "Hi"})
     )
     fake_openai.reply("Ready.")
     session = rpc.call("session.create")["session_id"]
     card = card_of(rpc.submit(session, "Send Priya a hello email"))
-    fake_google.refuse_gmail("vivek@esoteria.ai", 503)
+    fake_google.refuse_gmail("rowan@example.com", 503)
     decide(rpc, card, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "unknown"
     sends = [r for r in fake_google.requests if r.url.path.endswith("/messages/send")]
@@ -384,7 +384,7 @@ def test_a_send_gmail_fails_on_its_side_is_never_posted_again(
 def test_a_repeated_card_with_its_heading_is_refused(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     args = {
         "to": ["priya@acme.com"],
         "subject": "Hello",
@@ -405,7 +405,7 @@ def test_a_repeated_card_with_its_heading_is_refused(
 def test_a_second_waiting_card_for_the_same_email_is_refused_in_any_chat(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     to_priya = {"to": ["priya@acme.com"], "subject": "Thursday"}
     fake_openai.reply(ToolCall("email_send", {**to_priya, "body": "3 works."}))
     fake_openai.reply("Ready.")
@@ -429,7 +429,7 @@ def test_in_a_chat_the_answer_to_did_this_go_through_comes_back_as_the_users_mes
 ) -> None:
     """`.scratch/chat-cards/issues/13-did-this-go-through-in-chat.md`: asked only after Atlas
     looked, the answer reaches Atlas as the user's message, naming the question, and it replies."""
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     fake_openai.reply(
         ToolCall("email_send", {"to": ["priya@acme.com"], "subject": "Hi", "body": "Hi"})
     )
@@ -437,7 +437,7 @@ def test_in_a_chat_the_answer_to_did_this_go_through_comes_back_as_the_users_mes
     session = rpc.call("session.create")["session_id"]
     card = card_of(rpc.submit(session, "Send Priya a hello email"))
     fake_google.lose_send_response = True
-    fake_google.fail_gmail_after("vivek@esoteria.ai", 0, 503)
+    fake_google.fail_gmail_after("rowan@example.com", 0, 503)
     decide(rpc, card, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "unknown"
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]

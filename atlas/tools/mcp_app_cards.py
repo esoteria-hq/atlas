@@ -1,6 +1,6 @@
 """An MCP App card for a chat's custom or hosted MCP step: when the tool names a `ui://` app
-(`_meta.ui.resourceUri`), its page is read from the same server, as Grok Bot's host reads it
-(`readMcpAppResource`), and kept with the tool's arguments and answer for the chat to show under
+(`_meta.ui.resourceUri`), its page is read from the same server,
+and kept with the tool's arguments and answer for the chat to show under
 the reply, sealed
 (docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md). A page Atlas
 can't read or can't show safely leaves the step as it is: the answer stands alone."""

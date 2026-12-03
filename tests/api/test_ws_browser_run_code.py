@@ -1,6 +1,6 @@
-"""browser_run_code, Grok Bot's computerUse tool: one Playwright function does a web task in one
+"""browser_run_code, the computerUse tool: one Playwright function does a web task in one
 call, its result back to the Subagent with the page; a refused press, a blocked call or the
-script's own failure comes back as an error with Grok Bot's code; Auto Review checks the script
+script's own failure comes back as an error with its code; Auto Review checks the script
 as it runs; computerUse alone has it
 (docs/adr/2026-11-02-browser-scripts-run-through-an-allow-list.md)."""
 

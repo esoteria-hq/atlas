@@ -1,7 +1,7 @@
-"""scripts/install.sh installs a Self-hosted Atlas from a pasted line, run as `curl … | bash` runs
-it: the script on stdin. The code comes from a local repository; uv, the engine (`atlas`),
-launchctl, systemctl, curl, uname, unzip and an installed Chrome are stand-ins on PATH that record
-how they were run, and the services' files are read for what they would start."""
+"""scripts/install.sh installs a Self-hosted Atlas from a pasted line: its code, its profile and
+Vault key, the engine's service, an update and an uninstall, on a test computer of stand-ins
+(install_harness.py) whose services' files are read for what they would start. Atlas's Chrome's
+part is test_install_chrome.py."""
 
 import base64
 import json
@@ -10,221 +10,25 @@ import plistlib
 import shlex
 import stat
 import subprocess
-import sys
 from contextlib import closing
-from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
 import pytest
 from pydantic import SecretStr
 
+from atlas.harness import codex_program
 from atlas.store import model_keys
 from atlas.store.db import connect
-from tests.waits import HANG_GUARD
-
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "install.sh"
-MAC_LABEL = "ai.esoteria.atlas.engine"
-CHROME_LABEL = "ai.esoteria.atlas.chrome"
-CHROME_NAMES = ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser")
-CHROME_FOR_TESTING = (
-    "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.88/linux64/"
-    "chrome-linux64.zip"
+from tests.scripts.install_harness import (
+    MAC_LABEL,
+    Computer,
+    commit,
+    computer,
+    git,
+    unit_lines,
 )
-
-FAKES = {
-    # `uv sync` makes the environment: an `atlas` stand-in and a Python that reads client.json,
-    # or in cloud_computer/ the service's `cloud-computer`.
-    "uv": f"""[ -n "${{FAIL_UV:-}}" ] && exit 1
-mkdir -p .venv/bin
-if [ "${{PWD##*/}}" = cloud_computer ]; then
-  echo "uv $* in cloud_computer" >> "$LOG"
-  printf '#!/bin/sh\n' > .venv/bin/cloud-computer
-  chmod +x .venv/bin/cloud-computer
-  exit 0
-fi
-echo "uv $*" >> "$LOG"
-ln -sf {sys.executable} .venv/bin/python
-cp "$FAKES/atlas-engine" .venv/bin/atlas
-""",
-    "atlas-engine": """echo "atlas $* ATLAS_HOME=$ATLAS_HOME" >> "$LOG"
-if [ "$1" = setup ]; then
-  printf '{"server_url": "%s", "token": "made-by-setup", "self_hosted": true}' "$3" \\
-    > "$ATLAS_HOME/client.json"
-  echo hash > "$ATLAS_HOME/token.sha256"
-fi
-# `atlas chrome set-up` makes Atlas's Chrome's key once and writes its hash and the config line.
-if [ "$1" = chrome ] && [ "$2" = set-up ]; then
-  mkdir -p "$ATLAS_HOME/credentials" "$ATLAS_HOME/atlas-chrome"
-  key="$ATLAS_HOME/credentials/atlas-chrome.key"
-  [ -f "$key" ] || od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > "$key"
-  { printf 'the hash of '; cat "$key"; } > "$ATLAS_HOME/atlas-chrome/key.sha256"
-  echo "atlas_chrome: http://127.0.0.1:$4" > "$ATLAS_HOME/config.yaml"
-fi
-""",
-    # launchd as it behaves: a booted-out job keeps exiting for a while and only then leaves the
-    # domain, and until it has left, the label can't be bootstrapped again.
-    "launchctl": """echo "launchctl $*" >> "$LOG"
-mkdir -p "$LAUNCHD"
-case "$1" in bootstrap) label=$(basename "$3" .plist) ;; *) label=${2##*/} ;; esac
-job="$LAUNCHD/$label"
-state=""
-[ -f "$job" ] && read -r state until < "$job"
-if [ "$state" = exiting ] && [ "$(date +%s)" -ge "$until" ]; then rm -f "$job"; state=""; fi
-case "$1" in
-  bootstrap)
-    if [ -n "$state" ]; then echo "Bootstrap failed: 5: Input/output error" >&2; exit 5; fi
-    echo running > "$job" ;;
-  bootout)
-    [ -n "$state" ] || { echo "Boot-out failed: 3: No such process" >&2; exit 3; }
-    [ "$state" = running ] && echo "exiting $(( $(date +%s) + 2 ))" > "$job" ;;
-  print)
-    [ -n "$state" ] || { echo "Bad request." >&2; exit 113; }
-    echo "state = $state" ;;
-esac
-exit 0
-""",
-    "systemctl": 'echo "systemctl $*" >> "$LOG"\n',
-    "journalctl": "",
-    "xcode-select": "echo /Library/Developer/CommandLineTools\n",
-    "docker": 'echo "docker $*" >> "$LOG"\n',
-    # The engine answers /health with 200 when given the token client.json holds, and Atlas's
-    # Chrome answers /activity with 401 to a caller without its key. A download (`-o`) is
-    # written down and gets a file that isn't what was asked for.
-    "curl": """while [ $# -gt 0 ]; do
-  case "$1" in
-    -o) out=$2; shift ;;
-    http*) url=$1 ;;
-    *made-by-setup*|*kept-token*) authorized=yes ;;
-  esac
-  shift
-done
-if [ "${out:-/dev/null}" != /dev/null ]; then
-  echo "download $url" >> "$LOG"
-  echo "not chrome" > "$out"
-  exit 0
-fi
-[ -n "${authorized:-}" ] && printf 200 || printf 401
-""",
-    "unzip": 'echo "unzip $*" >> "$LOG"\n',
-    "google-chrome": "",
-    "uname": '[ "$1" = -s ] && echo "$FAKE_OS" || echo x86_64\n',
-}
-
-
-@dataclass
-class Computer:
-    home: Path
-    source: Path
-    env: dict[str, str]
-
-    @property
-    def atlas_home(self) -> Path:
-        return self.home / ".atlas"
-
-    @property
-    def install_dir(self) -> Path:
-        return self.home / ".local" / "share" / "atlas"
-
-    @property
-    def atlas(self) -> Path:
-        return self.install_dir / "code" / ".venv" / "bin" / "atlas"
-
-    @property
-    def keys(self) -> Path:
-        return self.atlas_home / "keys.env"
-
-    def vault_keys(self) -> list[str]:
-        """Each ATLAS_VAULT_KEY the profile's key file holds, in order."""
-        lines = self.keys.read_text().splitlines()
-        return [line.split("=", 1)[1] for line in lines if line.startswith("ATLAS_VAULT_KEY=")]
-
-    def log(self) -> list[str]:
-        path = Path(self.env["LOG"])
-        return path.read_text().splitlines() if path.exists() else []
-
-    def mac_engine(self) -> str | None:
-        """The engine's job as `launchctl print` shows it (running or exiting), or None when
-        launchd has no such job."""
-        printed = subprocess.run(
-            [f"{self.env['FAKES']}/launchctl", "print", f"gui/{os.getuid()}/{MAC_LABEL}"],
-            env=self.env,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=HANG_GUARD,
-        )
-        return printed.stdout.split("= ")[1].strip() if printed.returncode == 0 else None
-
-    def install(self, *flags: str, path: str | None = None) -> subprocess.CompletedProcess[str]:
-        env = self.env if path is None else {**self.env, "PATH": path}
-        return subprocess.run(
-            ["bash", "-s", "--", *flags],
-            input=SCRIPT.read_text(),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=HANG_GUARD,
-            cwd=self.home,
-        )
-
-
-def git(repo: Path, *args: str) -> str:
-    return subprocess.run(
-        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@localhost", *args],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
-
-
-def commit(repo: Path, words: str) -> str:
-    (repo / "VERSION").write_text(words + "\n")
-    git(repo, "add", "-A")
-    git(repo, "commit", "-qm", words)
-    return git(repo, "rev-parse", "HEAD")
-
-
-def computer(tmp_path: Path, os_name: str = "Linux") -> Computer:
-    home, source, fakes = tmp_path / "home", tmp_path / "atlas-source", tmp_path / "fakes"
-    home.mkdir()
-    source.mkdir()
-    subprocess.run(["git", "init", "-q", "-b", "main", str(source)], check=True)
-    (source / "cloud_computer").mkdir()
-    (source / "cloud_computer" / "pyproject.toml").write_text(
-        '[project]\nname = "cloud-computer"\n'
-    )
-    commit(source, "first")
-    fakes.mkdir()
-    for name, body in FAKES.items():
-        (fakes / name).write_text("#!/bin/bash\n" + body)
-        (fakes / name).chmod(0o755)
-    env = {
-        "HOME": str(home),
-        "PATH": f"{fakes}:/usr/bin:/bin",
-        "LOG": str(tmp_path / "log"),
-        "FAKES": str(fakes),
-        "LAUNCHD": str(tmp_path / "launchd"),
-        "FAKE_OS": os_name,
-        "ATLAS_INSTALL_UV": str(fakes / "uv"),
-        "LANG": "C.UTF-8",
-    }
-    if os_name == "Darwin":
-        mac_chrome = home / "Applications" / "Google Chrome.app" / "Contents" / "MacOS"
-        mac_chrome.mkdir(parents=True)
-        (mac_chrome / "Google Chrome").write_text("#!/bin/sh\n")
-        (mac_chrome / "Google Chrome").chmod(0o755)
-    return Computer(home, source, env)
-
-
-def unit_lines(computer: Computer, name: str = "atlas.service") -> dict[str, list[str]]:
-    unit = computer.home / ".config" / "systemd" / "user" / name
-    found: dict[str, list[str]] = {}
-    for line in unit.read_text().splitlines():
-        if "=" in line and not line.startswith("#"):
-            key, value = line.split("=", 1)
-            found.setdefault(key, []).append(value)
-    return found
+from tests.waits import HANG_GUARD
 
 
 def test_a_first_install_sets_up_a_self_hosted_profile_and_starts_its_engine(
@@ -549,236 +353,43 @@ def test_remove_data_without_uninstall_is_refused(tmp_path: Path) -> None:
     assert linux.log() == []
 
 
-def chrome_service_arguments(computer: Computer, *chrome: str) -> list[str]:
-    data = computer.atlas_home / "atlas-chrome"
-    return [
-        str(computer.install_dir / "code" / "cloud_computer" / ".venv" / "bin" / "cloud-computer"),
-        "serve",
-        "--this-computer",
-        "--data-dir",
-        str(data),
-        "--key-hash-file",
-        str(data / "key.sha256"),
-        "--port",
-        "8791",
-        *chrome,
-    ]
-
-
-def chrome_launch_agent(mac: Computer) -> Path:
-    return mac.home / "Library" / "LaunchAgents" / f"{CHROME_LABEL}.plist"
-
-
-def chrome_unit(linux: Computer) -> Path:
-    return linux.home / ".config" / "systemd" / "user" / "atlas-chrome.service"
-
-
-def path_with_no_chrome(computer: Computer, tmp_path: Path) -> str:
-    """A PATH like the stand-ins' own with no Chrome or Chromium on it, the host's included."""
-    (Path(computer.env["FAKES"]) / "google-chrome").unlink()
-    tools = tmp_path / "tools-without-chrome"
-    tools.mkdir()
-    for folder in (Path("/usr/bin"), Path("/bin")):
-        for program in folder.iterdir():
-            if program.name not in CHROME_NAMES and not (tools / program.name).exists():
-                (tools / program.name).symlink_to(program)
-    return f"{computer.env['FAKES']}:{tools}"
-
-
-def test_a_fresh_install_starts_atlas_chrome_before_the_engine(tmp_path: Path) -> None:
-    linux = computer(tmp_path)
-    linux.env["DISPLAY"] = ":1"
-
-    installed = linux.install("--from", str(linux.source), "--machine")
-
-    assert installed.returncode == 0, installed.stdout + installed.stderr
-    assert installed.stdout.splitlines()[-1] == "done\thttp://127.0.0.1:8700"
-    assert "uv sync --locked --no-dev in cloud_computer" in linux.log()
-    assert f"atlas chrome set-up --port 8791 ATLAS_HOME={linux.atlas_home}" in linux.log()
-    unit = unit_lines(linux, "atlas-chrome.service")
-    assert shlex.split(unit["ExecStart"][0]) == chrome_service_arguments(linux)
-    assert unit["Restart"] == ["always"]
-    assert unit["Before"] == ["atlas.service"]
-    assert unit["WantedBy"] == ["default.target"]
-    assert '"DISPLAY=:1"' in unit["Environment"]
-    log = linux.log()
-    assert "systemctl --user enable atlas-chrome.service" in log
-    assert log.index("systemctl --user restart atlas-chrome.service") < log.index(
-        "systemctl --user restart atlas.service"
-    )
-    assert not any(line.startswith("download") for line in log)
-
-
-def test_the_mac_launch_agent_for_atlas_chrome_runs_it_at_login_before_the_engine(
+def test_a_first_install_points_the_chatgpt_plan_at_the_codex_the_app_installs(
     tmp_path: Path,
 ) -> None:
-    mac = computer(tmp_path, "Darwin")
-
-    installed = mac.install("--from", str(mac.source), "--no-app")
-
-    assert installed.returncode == 0, installed.stdout + installed.stderr
-    agent = plistlib.loads(chrome_launch_agent(mac).read_bytes())
-    assert agent["Label"] == CHROME_LABEL
-    assert agent["ProgramArguments"] == chrome_service_arguments(mac)
-    assert agent["RunAtLoad"] is True and agent["KeepAlive"] is True
-    assert agent["StandardErrorPath"] == str(mac.home / "Library" / "Logs" / "Atlas" / "chrome.log")
-    bootstraps = [line for line in mac.log() if line.startswith("launchctl bootstrap")]
-    assert bootstraps == [
-        f"launchctl bootstrap gui/{os.getuid()} {chrome_launch_agent(mac)}",
-        f"launchctl bootstrap gui/{os.getuid()} {mac.home}/Library/LaunchAgents/{MAC_LABEL}.plist",
-    ]
-
-
-@pytest.mark.parametrize("os_name", ["Linux", "Darwin"])
-def test_running_it_again_keeps_atlas_chromes_sign_ins_and_key_and_restarts_it(
-    tmp_path: Path, os_name: str
-) -> None:
-    machine = computer(tmp_path, os_name)
-    assert machine.install("--from", str(machine.source), "--no-app").returncode == 0
-    cookies = machine.atlas_home / "atlas-chrome" / "Default" / "Cookies"
-    cookies.parent.mkdir(parents=True)
-    cookies.write_bytes(b"SQLite format 3\x00 a stand-in for the user's sign-ins")
-    key = machine.atlas_home / "credentials" / "atlas-chrome.key"
-    key_before, hash_before = key.read_bytes(), (cookies.parents[1] / "key.sha256").read_bytes()
-    commit(machine.source, "second")
-
-    updated = machine.install("--no-app")
-
-    assert updated.returncode == 0, updated.stdout + updated.stderr
-    assert cookies.read_bytes() == b"SQLite format 3\x00 a stand-in for the user's sign-ins"
-    assert key.read_bytes() == key_before
-    assert (cookies.parents[1] / "key.sha256").read_bytes() == hash_before
-    if os_name == "Linux":
-        assert machine.log().count("systemctl --user restart atlas-chrome.service") == 2
-    else:
-        bootstrap = f"launchctl bootstrap gui/{os.getuid()} {chrome_launch_agent(machine)}"
-        assert machine.log().count(bootstrap) == 2
-        chrome_job = subprocess.run(
-            [f"{machine.env['FAKES']}/launchctl", "print", f"gui/{os.getuid()}/{CHROME_LABEL}"],
-            env=machine.env,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=HANG_GUARD,
-        )
-        assert chrome_job.stdout.strip() == "state = running"
-
-
-def test_no_browser_sets_up_none_of_atlas_chrome_and_is_remembered(tmp_path: Path) -> None:
     linux = computer(tmp_path)
 
-    installed = linux.install("--from", str(linux.source), "--no-browser")
-    updated = linux.install()
+    installed = linux.install("--from", str(linux.source))
 
     assert installed.returncode == 0, installed.stdout + installed.stderr
-    assert updated.returncode == 0, updated.stdout + updated.stderr
-    assert not chrome_unit(linux).exists()
-    assert not (linux.atlas_home / "atlas-chrome").exists()
-    assert not any("cloud_computer" in line or "chrome" in line for line in linux.log())
-    assert linux.log().count("systemctl --user restart atlas.service") == 2
+    assert "npm" not in installed.stdout
+    chatgpt = [line for line in installed.stdout.splitlines() if "ChatGPT plan" in line]
+    assert chatgpt == [
+        "  - Or your ChatGPT plan: install Codex (curl -fsSL https://chatgpt.com/codex/install.sh"
+        f" | sh -s -- --release {codex_program.KNOWN_GOOD}), run codex login, then Settings ›"
+        " Model › Use my ChatGPT subscription."
+    ]
+    assert any(line.startswith("  - Choose a model:") for line in installed.stdout.splitlines())
 
 
-def test_no_browser_after_a_browser_stops_and_removes_its_service(tmp_path: Path) -> None:
+@pytest.mark.parametrize("machine", [False, True])
+def test_a_rerun_on_a_model_that_works_says_so_and_lists_nothing_to_do(
+    tmp_path: Path, machine: bool
+) -> None:
     linux = computer(tmp_path)
     assert linux.install("--from", str(linux.source)).returncode == 0
+    linux.env["RUNS_ON"] = "Atlas already runs on your ChatGPT plan."
 
-    updated = linux.install("--no-browser")
+    again = linux.install("--from", str(linux.source), *(["--machine"] if machine else []))
 
-    assert updated.returncode == 0, updated.stdout + updated.stderr
-    assert "systemctl --user disable --now atlas-chrome.service" in linux.log()
-    assert not chrome_unit(linux).exists()
-    assert (linux.atlas_home / "atlas-chrome" / "key.sha256").exists()
-
-
-def test_uninstall_removes_atlas_chromes_service_and_keeps_its_profile(tmp_path: Path) -> None:
-    linux = computer(tmp_path)
-    assert linux.install("--from", str(linux.source)).returncode == 0
-
-    removed = linux.install("--uninstall")
-
-    assert removed.returncode == 0, removed.stdout + removed.stderr
-    assert "systemctl --user disable --now atlas-chrome.service" in linux.log()
-    assert not chrome_unit(linux).exists()
-    assert (linux.atlas_home / "atlas-chrome" / "key.sha256").exists()
-
-
-def test_uninstall_on_a_mac_with_remove_data_removes_atlas_chrome_and_its_profile(
-    tmp_path: Path,
-) -> None:
-    mac = computer(tmp_path, "Darwin")
-    assert mac.install("--from", str(mac.source), "--no-app").returncode == 0
-
-    removed = mac.install("--uninstall", "--remove-data")
-
-    assert removed.returncode == 0, removed.stdout + removed.stderr
-    assert f"launchctl bootout gui/{os.getuid()}/{CHROME_LABEL}" in mac.log()
-    assert not chrome_launch_agent(mac).exists()
-    assert not mac.atlas_home.exists()
-
-
-def test_a_downloaded_chrome_that_isnt_the_pinned_one_fails_with_10_and_keeps_nothing(
-    tmp_path: Path,
-) -> None:
-    linux = computer(tmp_path)
-
-    installed = linux.install(
-        "--from", str(linux.source), "--machine", path=path_with_no_chrome(linux, tmp_path)
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert f"atlas model ATLAS_HOME={linux.atlas_home}" in linux.log()
+    if machine:
+        assert "note\tAtlas already runs on your ChatGPT plan." in again.stdout.splitlines()
+        assert not any(line.startswith("next\t") for line in again.stdout.splitlines())
+        return
+    assert again.stdout.endswith(
+        "\nAtlas is running on this computer at http://127.0.0.1:8700.\n"
+        "Atlas already runs on your ChatGPT plan. There's nothing more to do.\n"
     )
-
-    assert installed.returncode == 10, installed.stdout + installed.stderr
-    assert installed.stdout.splitlines()[-1].split("\t")[:2] == ["failed", "10"]
-    assert f"download {CHROME_FOR_TESTING}" in linux.log()
-    assert not any(line.startswith("unzip") for line in linux.log())
-    assert not (linux.install_dir / "chrome").exists()
-    assert not chrome_unit(linux).exists()
-    assert not any(line.startswith("atlas chrome") for line in linux.log())
-    assert "systemctl --user restart atlas.service" in linux.log()
-
-
-def test_on_linux_with_no_unzip_chrome_is_still_fetched_and_checked(tmp_path: Path) -> None:
-    linux = computer(tmp_path)
-    path = path_with_no_chrome(linux, tmp_path)
-    (Path(linux.env["FAKES"]) / "unzip").unlink()
-    (tmp_path / "tools-without-chrome" / "unzip").unlink(missing_ok=True)
-
-    installed = linux.install("--from", str(linux.source), "--machine", path=path)
-
-    assert "needs unzip" not in installed.stdout
-    assert f"download {CHROME_FOR_TESTING}" in linux.log()
-    assert installed.returncode == 10, installed.stdout + installed.stderr
-
-
-@pytest.mark.parametrize("os_name", ["Linux", "Darwin"])
-def test_an_installed_chrome_is_used_without_a_download(tmp_path: Path, os_name: str) -> None:
-    machine = computer(tmp_path, os_name)
-
-    installed = machine.install("--from", str(machine.source), "--no-app")
-
-    assert installed.returncode == 0, installed.stdout + installed.stderr
-    assert not any(line.startswith("download") for line in machine.log())
-    assert not (machine.install_dir / "chrome").exists()
-    if os_name == "Linux":
-        service = shlex.split(unit_lines(machine, "atlas-chrome.service")["ExecStart"][0])
-        assert "DISPLAY" not in chrome_unit(machine).read_text()
-    else:
-        service = plistlib.loads(chrome_launch_agent(machine).read_bytes())["ProgramArguments"]
-    assert service == chrome_service_arguments(machine)
-
-
-def test_a_chrome_fetched_and_checked_before_is_used_again_and_named_to_the_service(
-    tmp_path: Path,
-) -> None:
-    linux = computer(tmp_path)
-    fetched = linux.install_dir / "chrome" / "158.0.8127.88" / "chrome-linux64" / "chrome"
-    fetched.parent.mkdir(parents=True)
-    fetched.write_text("#!/bin/sh\n")
-    fetched.chmod(0o755)
-
-    installed = linux.install(
-        "--from", str(linux.source), path=path_with_no_chrome(linux, tmp_path)
-    )
-
-    assert installed.returncode == 0, installed.stdout + installed.stderr
-    assert not any(line.startswith("download") for line in linux.log())
-    service = shlex.split(unit_lines(linux, "atlas-chrome.service")["ExecStart"][0])
-    assert service == chrome_service_arguments(linux, "--chrome", str(fetched))
+    for first_install_words in ("Next:", "Choose a model", "Codex", "Claude", "Settings"):
+        assert first_install_words not in again.stdout

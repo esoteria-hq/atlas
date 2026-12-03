@@ -1,5 +1,5 @@
 """Which tools the user's stored connections and Macs serve now: the ones a chat's
-<dynamic_tool_catalog> lists, as Grok Bot's lists only the connectors that are installed. Read from
+<dynamic_tool_catalog> lists. Read from
 the store alone, with the rules a call's reach check uses (`connections.reach.does`, the finance
 switches, a Mac with the app switched on), so a prompt can be built without the server's
 providers."""

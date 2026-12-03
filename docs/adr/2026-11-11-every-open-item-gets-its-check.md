@@ -28,18 +28,17 @@ spacing in time instead was rejected, since a check would then wait even with pl
 Why: first discovery kept Open items without a check (a choice made 2026-10-18 so first research
 set up no follow-up work), and an item made with "Next check: none" got a check whose goal was
 saved as stopped, which the engine's next pass copied onto the item. Live on 2026-11-11,
-your.name had four items 39 hours past their Next check with nothing set to run them, and
-the item stopped that way came back stopped within a second of the user's Resume. Grok Bot keeps
-no timer per tracked task: its proactive pass re-reads all open work on every run, so nothing is
-forgotten (`~/code/atlas-studies/grokbot/updates-2026-11-09/proactivity.md:38, 77-78`). Atlas
-keeps its per-item timers and adds the round's upkeep as the same kind of net.
+One profile had four items 39 hours past their Next check with nothing set to run them, and
+the item stopped that way came back stopped within a second of the user's Resume. Atlas keeps
+its per-item timers, so a check runs at the time its item named, and adds the round's upkeep as a
+net, so no open item is forgotten.
 
 ## Considered options
 
 - **Have the round's model start a Wake-up for an overdue item it reads.** Rejected: whether an
   item is ever looked at again would rest on the model's judgment, and the round already lists
   each item's check without acting on overdue ones.
-- **Drop per-item checks and let the round re-read every item, as Grok Bot does.** Rejected for
+- **Drop per-item checks and let the round re-read every item.** Rejected for
   now: a check runs at the time the item named, and the round runs only through the user's day.
 
 ## Consequences

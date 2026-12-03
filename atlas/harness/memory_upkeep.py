@@ -142,7 +142,7 @@ INSTRUCTIONS = "\n\n".join(
         " Nov 2026; Bangalore before'). When it is unclear whether newer words change a saved"
         " line, leave the line: give no learning for it.\n"
         "- line: the memory line, one fact, in plain words about the user ('Prefers short"
-        " replies', 'Don't cc Akash on customer emails'), never a heading or more than one"
+        " replies', 'Don't cc Sasha on customer emails'), never a heading or more than one"
         " line.\n"
         "- words: the user's exact words it rests on, copied from one of their messages.\n"
         "- message_id: that message's id (for words from their own email or Slack, its id"

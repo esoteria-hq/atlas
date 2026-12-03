@@ -15,12 +15,9 @@ it. A passed check on that PR scored "nothing to act on" 0.82 live
 watch" lifts only the `automated` stop. So a filter model, not Atlas, decided that the user would
 not want to hear it, and Atlas never saw the news about the thing it was asked to follow.
 
-Grok Bot keeps no filter between a watch and its run. A watch the user asks for is a routine with
-an exact listener (a GitHub listener scoped to one PR, an email listener on an inbox,
-`~/code/atlas-studies/grokbot/ROUTINES.md:123-127`), preferred over polling and deleted on merge
-or close (`ROUTINES.md:97-99`). The event wakes the run directly, and the run decides "who is
-worth telling", following the run note "stay quiet unless there's something worth telling you"
-(`~/code/atlas-studies/grokbot/PROACTIVITY.md:158`). Atlas already lets a routine's own events
+What the user asked Atlas to watch needs no filter between the watch and its run: the event should
+wake the run directly, and the run decides whether it is worth telling, staying quiet unless there
+is something worth telling the user. Atlas already lets a routine's own events
 skip Jev; an Open item the user asked for had no such path.
 
 ## Decision
@@ -56,8 +53,7 @@ table or column is added.
 ## Consequences
 
 - More Wake-ups for watched items: every passed check, every comment, every push on a watched PR.
-  Each is a full run that often ends quiet with no card. That costs model calls, which is the
-  trade Grok Bot makes too.
+  Each is a full run that often ends quiet with no card. That costs model calls.
 - A wrong match by Jev to a watched item now wakes Atlas where a stop would have held it. The
   Wake-up reads the item and the change and can still end quiet.
 - The Wake-up hears the cited item as Jev's guess (`events._item_hint`), since the kept decision

@@ -22,7 +22,7 @@ from atlas.memory.files import append_records, records
 
 logger = logging.getLogger(__name__)
 
-# A move is a line carried into Muse's layout (`atlas.memory.convert`): it wrote nothing new, so
+# A move is a line carried into sections (`atlas.memory.convert`): it wrote nothing new, so
 # where the line came from is the change that first wrote it as `was` in `moved_from`. An archive
 # is a line moved out of its file to Archived memory to make room (`atlas.memory.archive`). A
 # dismiss is the user taking a heard learning off Heard, not yet kept: it changes no file. A forget

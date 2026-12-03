@@ -45,8 +45,7 @@ The credential checks before snapshots, pictures and evidence (`credentials.py`)
   typed in (`HeldFills.typed_in`), however short, as browser-use shows an input's value unless
   its type or autocomplete marks it private; the page view and action evidence show such an
   element, and any password or payment field, as `"<redacted>"` while it holds anything and with
-  no value when empty, asked of the page by length alone (`credential_fields.HOLDS`, Grok Bot's
-  `sand-browser-driver.mjs:1686-1702`), so the
+  no value when empty, asked of the page by length alone (`credential_fields.HOLDS`), so the
   page reads with them hidden and the site's own Sign in can be clicked; typing into such a field,
   or a key on it, still refuses. Take over disowns the task's fills (`suspend_dialogs`), so a field
   the user then types in is refused as before; a check that finds the page clear forgets them

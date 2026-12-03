@@ -19,7 +19,7 @@ type Json = dict[str, Any]
 ACME = SlackWorkspace("T0ACME", "Acme", "acme")
 PRIYA = SlackMember("U0PRIYA", "priya@acme.com", real_name="Priya Rao", display_name="Priya")
 GLOBEX = SlackWorkspace("T0GLOBEX", "Globex", "globex")
-VIVEK = SlackMember("U0VIVEK", "vivek@globex.com", real_name="Vivek K", handle="vivek")
+ROWAN = SlackMember("U0ROWAN", "rowan@globex.com", real_name="Rowan K", handle="rowan")
 QUOTE = SlackFile("F0QUOTE", "Quote.pdf", pdf_with("Enterprise price is $40 per seat"), "U0RAJ")
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -108,7 +108,7 @@ def test_a_slack_file_is_found_in_whichever_workspace_has_it(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_slack: FakeSlack
 ) -> None:
     connect_slack(rpc, browser, fake_slack, ACME, PRIYA)
-    connect_slack(rpc, browser, fake_slack, GLOBEX, VIVEK)
+    connect_slack(rpc, browser, fake_slack, GLOBEX, ROWAN)
     fake_slack.content(GLOBEX).add(QUOTE)
 
     found = run_tool(fake_openai, rpc, "ReadConnectedFile", {"file_id": "F0QUOTE"})

@@ -15,6 +15,20 @@ from atlas.tools.action_cards import ActionCard, Line
 from atlas.tools.arguments import text
 from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
 
+# Where no gateway serves the profile, a share's link would open for nobody but the user, so none
+# is made: Atlas offers the file itself (ESO-741's rule for the Share button).
+NO_LINKS = (
+    "Links aren't available on this Atlas: it isn't reachable from the internet, so a shared file"
+    " would open for nobody else. Nothing was shared. Offer the file itself instead: attach it to"
+    " a draft with DraftExternalMessage, or tell the user to download it from the file's card and"
+    " send it. Don't offer a link to copy."
+)
+
+
+def refusal(name: str) -> str | None:
+    """Why a ShareFile call can't run on this Atlas, before any card; else None."""
+    return NO_LINKS if name == "ShareFile" and config.routed_name() is None else None
+
 
 async def file_share(args: JsonObject, context: ToolContext) -> str:
     file = published_files.find(context.database, text(args, "file_id") or "")

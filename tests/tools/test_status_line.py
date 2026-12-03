@@ -37,9 +37,7 @@ def test_kinds_of_work_read_as_the_user_would_say_them() -> None:
 
 
 def test_a_hand_off_to_a_helper_on_the_cloud_computer_reads_as_work_on_it() -> None:
-    # Grok Bot's Status line reads "On its computer" for a Task to computerUse, as for its own
-    # screen tools (~/code/grok-re/static/v0793/extracted/dist/renderer/assets/
-    # index.eager-app-Bpx4jnxc.js app@1188028; ~/code/atlas-studies/grokbot/TOOLS.md:160).
+    # A Task to computerUse reads as work on the cloud computer, as the screen tools do.
     on_it = status_kind("Task", {"subagent_type": "computerUse", "prompt": "Open Acme's pricing"})
     assert on_it is not None and STATUS_PHRASES[on_it] == ("is on its cloud computer",)
     assert on_it == status_kind("ClickElement")

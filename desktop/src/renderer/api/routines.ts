@@ -14,6 +14,7 @@ import type {
   RoutineTrigger,
   RoutineWatch,
 } from "../../contract/generated";
+import { clockWords } from "../../shared/clock-words";
 import type { Worth } from "./worth";
 import { type Query, queryOptions, skipToken, useQuery } from "@tanstack/react-query";
 import type { RunRow } from "../app/routines/routine-words";
@@ -257,13 +258,6 @@ export const routineSuggestionsQuery = (sources: Pick<AtlasSources, "routineSugg
 /** The zone a routine keeps, in the rep's words: the place they named, else their own. */
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-/** "4 pm", "9:30 am", "midnight". */
-function clockSaid(hour: number, minute: number): string {
-  if (hour === 0 && minute === 0) return "midnight";
-  const h = hour % 12 === 0 ? 12 : hour % 12;
-  return `${h}${minute ? `:${String(minute).padStart(2, "0")}` : ""} ${hour < 12 ? "am" : "pm"}`;
-}
-
 /** "Monday", "weekday", "Monday and Thursday", "Monday, Wednesday and Friday"; null for a day
  * field it can't say plainly. */
 function daysSaid(field: string): string | null {
@@ -294,7 +288,7 @@ export function cronSaid(cron: string): string | null {
   if (/^\d+$/.test(minute) && hour === "*" && dom === "*" && month === "*" && dow === "*")
     return Number(minute) === 0 ? "Every hour" : `Every hour at ${Number(minute)} past`;
   if (!/^\d+$/.test(minute) || !/^\d+$/.test(hour) || month !== "*") return null;
-  const at = clockSaid(Number(hour), Number(minute));
+  const at = clockWords(Number(hour), Number(minute));
   if (dom === "*") {
     const days = daysSaid(dow.toUpperCase());
     return days ? `Every ${days} at ${at}` : null;

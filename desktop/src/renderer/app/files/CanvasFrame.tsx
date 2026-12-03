@@ -68,7 +68,7 @@ export function CanvasFrame({ file }: { file: OpenFile }) {
   );
 }
 
-/** A page's outline, where the Canvas will be, until its frame has drawn (Grok Bot's page
+/** A page's outline, where the Canvas will be, until its frame has drawn (a page
  * skeleton). */
 function Outline({ over = false }: { over?: boolean }) {
   return (

@@ -1,0 +1,1 @@
+Harness96 synthetic account summary source. Missing revenue cells have no entered amount. Duplicate contact names belong to different account IDs.

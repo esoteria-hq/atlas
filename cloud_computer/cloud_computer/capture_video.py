@@ -70,7 +70,7 @@ def encoder_arguments(descriptor: int) -> list[str]:
 
 
 def screen_recording_arguments(display: str, seconds: int, output: Path) -> list[str]:
-    """ffmpeg grabbing an X display as Grok Bot's teach recording does: 15 frames a second, H.264,
+    """ffmpeg grabbing an X display for a teach recording: 15 frames a second, H.264,
     no sound, stopping by itself after `seconds`; SIGINT stops it sooner with the file closed."""
     return [
         "/usr/bin/ffmpeg",

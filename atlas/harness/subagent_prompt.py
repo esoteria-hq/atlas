@@ -1,13 +1,11 @@
-"""A Subagent's system prompt, assembled as Grok Bot assembles its helpers' (builder `ce1748b`,
-.scratch/grokbot-architecture/prompts/real-system-prompt/helpers/README.md): the opening and
+"""A Subagent's system prompt: the opening and
 delivery lines, the rules on acting, the type's own sections, who the user is and the time, then
 its type's further sections; then its session context, the day it started and its assignment
 (`session_context`).
 Words in `subagent_prompt_text` and `subagent_type_text`; each swap from the source in
 subagent_prompt_sources.md. It carries none of the main instructions: no Surface, memory or
-profile, as Grok Bot's Task helpers carry none. A routine's run, a brief's and an Open item's check
-read the chat's prompt instead (`prompt._background_run`), as Grok Bot's routine run reads its
-main one."""
+profile. A routine's run, a brief's and an Open item's check
+read the chat's prompt instead (`prompt._background_run`)."""
 
 from collections.abc import Collection
 from datetime import datetime
@@ -118,7 +116,7 @@ def _computer(
     subagent_type: str, names: frozenset[str], *, cloud_computer: bool
 ) -> tuple[str, ...]:
     """computerUse's own cloud computer and browser sections, with where its browser is when that
-    is Atlas's Chrome; or Grok Bot's Your box for a type with the cloud computer's files and
+    is Atlas's Chrome; or the cloud computer section for a type with the cloud computer's files and
     shell, said to be missing on a profile without one."""
     if subagent_type == "computerUse":
         scripts = (
@@ -140,7 +138,7 @@ def _computer(
 
 
 def utc_offset(started_at: datetime, zone: ZoneInfo | None) -> str:
-    """The zone's offset from UTC when the prompt was built, as Grok Bot writes it (UTC+8,
+    """The zone's offset from UTC when the prompt was built (UTC+8,
     UTC-4:30)."""
     if zone is None:
         return "UTC+0"

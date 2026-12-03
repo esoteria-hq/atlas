@@ -48,7 +48,7 @@ describe("Mail.app", () => {
   });
 
   it("reads a message whole up to the most characters, and refuses one that isn't there", async () => {
-    const message = { ...FOUND, to: ["vivek@icloud.com"], cc: [], body: "Hi", truncated: false };
+    const message = { ...FOUND, to: ["rowan@example.com"], cc: [], body: "Hi", truncated: false };
     const read = mail({ message });
     const gone = mail({ refused: "not_found" });
 

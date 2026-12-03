@@ -1,8 +1,6 @@
 // A chat's hand-overs as cards: each helper's Take over card (`SignInCard`) sits under the reply
-// holding the Task call that started that helper, whatever turn came after, as Grok Bot adds each
-// hand-over to the transcript where it was asked and draws it there
-// (~/code/grok-re/static/sand-host/x-6c92fae/sand-host/host-main.cjs:796708-796713; its renderer,
-// index.eager-app-Cji2jV06.js at 2188736, 3242089 and 3193139). Only one still waiting shows
+// holding the Task call that started that helper, whatever turn came after, where it
+// was asked. Only one still waiting shows
 // Take over; one handed back keeps its settled line. A waiting one whose reply isn't read in sits
 // under the newest reply instead, so it is never lost; a settled one there shows nothing.
 import { useStore } from "@nanostores/react";

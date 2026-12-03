@@ -40,7 +40,7 @@ def test_notes_search_asks_the_mac_and_gives_the_model_its_notes(
 
     assert (ask["method"], ask["params"]) == ("notes.search", {"query": "Acme pilot", "limit": 20})
     found = tool_output(fake_openai)
-    assert found["mac"] == "Vivek's MacBook Pro"
+    assert found["mac"] == "Rowan's MacBook Pro"
     assert found["notes"] == [ACME_NOTE]
     assert events[-1]["payload"]["status"] == "complete"
 
@@ -97,7 +97,7 @@ def test_a_mac_with_notes_switched_on_that_is_asleep_is_named(
     rpc.events_until_complete()
 
     assert tool_output(fake_openai)["error"] == (
-        "Apple Notes is switched on for Vivek's MacBook Pro, which isn't reachable right now: it"
+        "Apple Notes is switched on for Rowan's MacBook Pro, which isn't reachable right now: it"
         " may be asleep, or Atlas isn't running on it."
     )
 
@@ -154,7 +154,7 @@ def test_a_mac_that_goes_away_mid_ask_ends_the_ask(
     rpc.events_until_complete()
 
     assert tool_output(fake_openai)["error"] == (
-        "Vivek's MacBook Pro went away before it answered: it may have gone to sleep."
+        "Rowan's MacBook Pro went away before it answered: it may have gone to sleep."
     )
 
 
@@ -172,7 +172,7 @@ def test_stop_ends_the_wait_on_the_mac(
     assert next(f for f in frames if f.get("id") == stop)["result"] == {"status": "interrupted"}
     events = [f["params"] for f in frames if f.get("method") == "event"]
     step = next(e for e in events if e["type"] == "tool.complete")["payload"]
-    assert step["summary"] == "Stopped waiting on Vivek's MacBook Pro."
+    assert step["summary"] == "Stopped waiting on Rowan's MacBook Pro."
     assert events[-1]["payload"]["status"] == "interrupted"
 
 

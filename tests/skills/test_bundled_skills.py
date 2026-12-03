@@ -120,8 +120,8 @@ def test_no_connector_guide_package_changed() -> None:
     assert hashlib.sha256("\n".join(versions).encode()).hexdigest() == GUIDE_VERSIONS
 
 
-def test_a_new_deck_follows_grok_bots_slides_workflow_with_the_user() -> None:
-    # Grok Bot's slides and slides-executor skills: the main agent settles the outline and the
+def test_a_new_deck_follows_the_slides_workflow_with_the_user() -> None:
+    # The slides and slides-executor skills: the main agent settles the outline and the
     # look with the user, a knowledgeWork Subagent builds the deck phase by phase by the
     # executor, and each phase's slides are checked.
     skills = {s.name: s for s in catalog.catalog() if s.origin == "bundled"}

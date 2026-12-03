@@ -27,15 +27,15 @@ from tests.waits import HANG_GUARD, quiet_for, until
 
 type Json = dict[str, Any]
 
-PATH = "people/akash-swamynathan.md"
+PATH = "people/sasha-swamynathan.md"
 WORDS = (
-    "\n# Akash Swamynathan\n\n"
-    "Akash works with the user on Atlas.\n\n"
+    "\n# Sasha Swamynathan\n\n"
+    "Sasha works with the user on Atlas.\n\n"
     "**Whose move it is: the user's.** He has asked for a review of PR #94 since 19 Oct.\n\n"
     "Uncertainties: whether the catch-ups since 22 Oct happened.\n"
 )
 ANSWER: Json = {
-    "who": "Akash co-founded Esoteria with you and reviews Atlas's pull requests.",
+    "who": "Sasha co-founded Esoteria with you and reviews Atlas's pull requests.",
     "standing": [
         {"move": "user", "text": "Review PR #94; he has asked since 19 Oct."},
         {"move": "none", "text": "The Daily Catch-Up runs at 22:30 IST."},
@@ -49,10 +49,10 @@ ANSWER: Json = {
 }
 
 
-def _top(overview: Json | None = None, handles: tuple[str, ...] = ("akash@esoteria.ai",)) -> str:
+def _top(overview: Json | None = None, handles: tuple[str, ...] = ("sasha@example.com",)) -> str:
     top: Json = {
         "kind": "person",
-        "name": "Akash Swamynathan",
+        "name": "Sasha Swamynathan",
         "handles": list(handles),
         "relationship": "unsure",
         "updated": "2026-11-07",
@@ -100,7 +100,7 @@ def test_a_page_reads_folded_into_its_sections_word_for_word(
     page = _page(rpc)
 
     assert [(s["heading"], s["markdown"]) for s in page["sections"]] == [
-        ("About them", "Akash works with you on Atlas."),
+        ("About them", "Sasha works with you on Atlas."),
         (
             "Whose move it is: yours",
             "**Whose move it is: yours.** He has asked for a review of PR #94 since 19 Oct.",
@@ -144,20 +144,20 @@ def test_writing_an_overview_keeps_the_pages_other_fields_as_written(
     # yaml.safe_load, so a `+14155550100` handle read as a number and the write was refused.
     phone = "+14155550100"
     # As the model writes it: the phone unquoted, which the page store reads as text.
-    _write(_top(handles=("akash@esoteria.ai", phone)).replace(f"'{phone}'", phone) + WORDS)
+    _write(_top(handles=("sasha@example.com", phone)).replace(f"'{phone}'", phone) + WORDS)
 
     _until(rpc, lambda page: page["overview"] is not None)
 
     page = read(PATH)
     assert page is not None and page.top is not None
-    assert page.top.fields["handles"] == ["akash@esoteria.ai", "+14155550100"]
+    assert page.top.fields["handles"] == ["sasha@example.com", "+14155550100"]
 
 
 def test_a_page_whose_words_changed_since_its_overview_shows_none_until_a_fresh_one(
     rpc: Rpc, answered: FakeOpenAI
 ) -> None:
     old: Json = {
-        "who": "Akash reviews pull requests.",
+        "who": "Sasha reviews pull requests.",
         "standing": [],
         "sections": {},
         "written": "2026-11-01",
@@ -273,7 +273,7 @@ def test_an_overviews_next_step_is_not_shown_once_three_quiet_weeks_have_lapsed_
     as it was written from words that haven't changed."""
     text = _top() + WORDS
     fresh: Json = {
-        "who": "Akash co-founded Esoteria with you.",
+        "who": "Sasha co-founded Esoteria with you.",
         "standing": [{"move": "user", "text": "Review PR #94."}],
         "next": "Call.",
         "sections": {"About them": "Co-founder"},
@@ -292,7 +292,7 @@ def test_an_overviews_next_step_is_not_shown_once_three_quiet_weeks_have_lapsed_
 def test_a_fresh_overview_is_shown_and_never_asked_for(rpc: Rpc, fake_openai: FakeOpenAI) -> None:
     text = _top() + WORDS
     fresh: Json = {
-        "who": "Akash co-founded Esoteria with you.",
+        "who": "Sasha co-founded Esoteria with you.",
         "standing": [{"move": "user", "text": "Review PR #94."}],
         "sections": {"About them": "Co-founder"},
         "written": "2026-11-07",
@@ -302,7 +302,7 @@ def test_a_fresh_overview_is_shown_and_never_asked_for(rpc: Rpc, fake_openai: Fa
 
     page = _page(rpc)
 
-    assert page["overview"]["who"] == "Akash co-founded Esoteria with you."
+    assert page["overview"]["who"] == "Sasha co-founded Esoteria with you."
     assert page["sections"][0]["preview"] == "Co-founder"
     time.sleep(0.2)
     assert _overview_calls(fake_openai) == []

@@ -1,5 +1,5 @@
-// Settings → Auto-review → Your rules, in Grok Bot's shape (its Settings → General →
-// Auto-review): Auto Review is always on, with no switch; the user's rules, each tagged Allow or
+// Settings → Auto-review → Your rules:
+// Auto Review is always on, with no switch; the user's rules, each tagged Allow or
 // Ask first, which the user adds, edits and removes (`api/auto-review.ts`). A rule is saved only by
 // the user's click here; the engine keeps it as saved from Settings. Under them one note: Ask
 // first wins, and how Auto Review did over the last 30 days (`AutoReviewNumbers.tsx`). A card's
@@ -94,7 +94,10 @@ function RulesTable({ rules, offline }: { rules: readonly AutoReviewRule[]; offl
         <tr>
           <th scope="col">List</th>
           <th scope="col">Rule</th>
-          <th scope="col">Changes</th>
+          {/* Only Edit and Remove below it, so its name is for a screen reader and not the screen. */}
+          <th scope="col">
+            <span className="sr-only">Actions</span>
+          </th>
         </tr>
       </thead>
       <tbody className="[&>tr+tr]:border-t [&>tr+tr]:border-hair-2">

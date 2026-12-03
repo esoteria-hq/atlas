@@ -3,7 +3,7 @@
 Status: accepted.
 
 When the user asks for a picture (an icon, a mockup, an illustration), Atlas makes one with
-`image_generate`, as Grok Bot does with GenerateImage, and with Grok Bot's rules: only on an explicit
+`image_generate`, under these rules: only on an explicit
 ask, never for a chart, plot or table (those come from the data, with code or a Canvas), a concrete
 description, an aspect ratio of 1:1, 4:3, 3:4, 16:9 or 9:16, and reference pictures optional.
 

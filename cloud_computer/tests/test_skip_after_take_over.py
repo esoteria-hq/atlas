@@ -1,4 +1,4 @@
-"""Skip after Take over, Grok Bot's way (`EndGrokBotBoxHandoff` checks no page): a declined Hand
+"""Skip after Take over, which checks no page: a declined Hand
 back gives the task back to Atlas even while a field the user filled still holds its value. It
 is safe because every way Atlas sees or acts on a page checks the page itself as it asks: each
 read, picture and input is refused, no picture is released, and the value reaches no answer and

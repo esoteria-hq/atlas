@@ -112,7 +112,7 @@ async def cancel(args: JsonObject, context: ToolContext) -> str:
 
 async def reply(args: JsonObject, context: ToolContext) -> str:
     """Send the job more work as `mode` says: after its current turn (queue), into its running
-    turn at its next step (steer), or ending that turn first (interrupt; Grok Bot's legacy
+    turn at its next step (steer), or ending that turn first (interrupt; the legacy
     `interrupt: true` too). A job whose turn ended works again, given a fresh token, and is the
     replying task's from then on, so that run is woken when the follow-up ends, as after a
     launch."""
@@ -229,7 +229,7 @@ async def dump(args: JsonObject, context: ToolContext) -> str:
 
 
 async def delete(args: JsonObject, context: ToolContext) -> str:
-    """Grok Bot's delete, only after the user said yes in a question card: a job still working is
+    """Delete, only after the user said yes in a question card: a job still working is
     stopped first, its folder and files on the cloud computer removed; its pull request stays. A
     job on the user's Mac keeps its folder there."""
     job = named_job(args, context, acts=True)
@@ -261,10 +261,9 @@ async def delete(args: JsonObject, context: ToolContext) -> str:
 
 
 async def publish_repository(args: JsonObject, context: ToolContext) -> str:
-    """Grok Bot's publish_repository: a new project's repository made private on the user's GitHub,
+    """publish_repository: a new project's repository made private on the user's GitHub,
     with the name they picked in a question card, and its work pushed as its `main`; its later
-    runs' work comes as pull requests there. Once per job. Never public: Grok Bot offers only you
-    or your team (its study's skills/managed/source-control/SKILL.md:27), and the user makes a
+    runs' work comes as pull requests there. Once per job. Never public: the user makes a
     Repository public on GitHub themselves."""
     job = named_job(args, context, acts=True)
     if isinstance(job, str):

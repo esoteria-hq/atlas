@@ -1,5 +1,5 @@
-// A Canvas's live sources in the side pane (.scratch/live-pages/issues/01), as Grok Bot refreshes a
-// Page's: read once as it opens and again on Refresh, at most every 2 s, the newest values handed to
+// A Canvas's live sources in the side pane (.scratch/live-pages/issues/01):
+// read once as it opens and again on Refresh, at most every 2 s, the newest values handed to
 // the frame (`useSource` in the kit draws them), and when they were last read shown beside Refresh.
 // A routine's slot set meanwhile arrives with the Canvas's own reread (CanvasFrame's FOLLOW_MS).
 import { useQueries } from "@tanstack/react-query";

@@ -151,16 +151,32 @@ class RolodexPageEntry(BaseModel):
     shown_on: list[ListTab]
 
 
+class RolodexFillStopped(BaseModel):
+    """A source whose lost sign-in stopped the first fill partway: its connection, which Reconnect
+    opens, and its app as the user knows it ("Google")."""
+
+    model_config = ConfigDict(extra="forbid")
+    connection_id: str
+    app: str
+    # The connection's address when the user has more than one of its app, so the line says which;
+    # None otherwise.
+    account: str | None
+
+
 class RolodexFirstFill(BaseModel):
     model_config = ConfigDict(extra="forbid")
     begun: bool
     done: bool
+    # A source not stopped is still owed its fill, so its progress shows beside a stopped one.
+    going_on: bool
     # The oldest day it has read back to (YYYY-MM-DD); None before it says, and once every source
     # still filling has read back as far as it goes.
     reached_back_to: str | None
     # How many people are left to read once a source's mail and meetings are read back; None
     # while none is.
     people_left: int | None
+    # Not done because a source's sign-in was lost before its fill was; None while none was.
+    stopped_by: RolodexFillStopped | None
 
 
 class RolodexPagesParams(BaseModel):

@@ -1,4 +1,4 @@
-"""`FetchConnectedActivity`: Grok Bot's read of how the user already works, for its local sources,
+"""`FetchConnectedActivity`: a read of how the user already works, for its local sources,
 the user's Claude Code and Codex on their Mac (the Coding tool setup). Asked in chat only, it holds
 on its own card first, as Shell on the Mac does: the user's Allow there is the one permission, and
 nothing is read before it. Then it asks the Mac with Files on (`coding_tools.read`), which sends at

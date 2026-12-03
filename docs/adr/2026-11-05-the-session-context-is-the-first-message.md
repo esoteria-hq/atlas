@@ -7,7 +7,7 @@ instructions.
 
 DeepSeek, Atlas's model since 2026-10-25, caches a request by its exact prefix: the instructions,
 then the tools, then the messages. Inside a run Atlas already sends each request as the last one
-plus what happened since, and atlas-server-2's usage rows show it working: from 2026-10-26 to
+plus what happened since, and the live server's usage rows show it working: from 2026-10-26 to
 2026-11-05, none of about 37,000 calls after a session's first read less than 80% of the call
 before it from the cache. The loss was each session's first call. About 55% of them read only
 6–8K tokens from the cache out of a 16–20K shared start, because the instructions held things that
@@ -18,10 +18,9 @@ assignment (a routine's block, a brief's, an Open item's check, a Subagent's tas
 instructions are about three times the size of that release's, so each such session would re-pay
 about 36,000 tokens at the uncached price, fifty times the cached one.
 
-Grok Bot keeps its instructions the same across conversations and sends what varies as a
-`<user_info>` message before the user's first message: the date, the memory facts
-(`memoryFactsInUserInfo`) and a routine's instructions (`AutomationInstructionsSection`, read in
-`~/code/grok-re`, builder `ce1748b`). Atlas now does the same. Each prompt builder ends the frozen
+Now Atlas keeps its instructions the same across sessions of one kind and sends what varies as a
+message before the user's first: the date, the memory and the run's own instructions. Each prompt
+builder ends the frozen
 text with one `<session_context>` block holding those parts, least likely to change first
 (`atlas/harness/session_context.py`), and the transport sends the text before the block as the
 instructions and the block as a `developer` message ahead of the history. The instructions and
@@ -41,8 +40,7 @@ Pictures follow the same rule. A message's pictures went with it only on the run
 the next run sent that message as words alone and the cache stopped there: every Compose press
 after one with a picture re-paid the whole conversation. A session's message pictures are now
 kept in the engine's memory (`sent_pictures.py`, within 64 MB, the sessions used least recently
-forgetting first) and sent with their message on every later run, as Grok Bot keeps them in its
-history. They are still never stored (`2026-10-17-traces-stay-in-the-profile-and-copy-to-a-private-langfuse.md`):
+forgetting first) and sent with their message on every later run. They are still never stored (`2026-10-17-traces-stay-in-the-profile-and-copy-to-a-private-langfuse.md`):
 a restart, the budget or deleting the session forgets them, and the message then goes with its
 words alone.
 
@@ -50,15 +48,14 @@ words alone.
 
 - Move only the date: rejected. The Rolodex's index and the run's own instructions change far
   more often than the day.
-- Move the skills list and the tool catalog too, as Grok Bot lists its dynamic tools in
-  `<user_info>`: not now. They change only when an app is connected or signs out, and the
+- Move the skills list and the tool catalog too: not now. They change only when an app is connected or signs out, and the
   instructions keep their rank on every API.
 - Send the context on the user channel, as the Task note's evidence goes: rejected. It was part
   of the instructions; a `developer` message keeps it the app's own words on OpenAI and Kimi, and
   DeepSeek reads both channels alike.
 - Store message pictures so a restart keeps them: rejected. Screens and photos are never written
   anywhere, and a restart re-paying one conversation is cheap beside that.
-- Warm the cache before a run, or refresh it after idle time, as Grok Bot can: rejected for
+- Warm the cache before a run, or refresh it after idle time: rejected for
   DeepSeek, where a warming call is billed at the full price of the call it saves.
 
 ## Consequences

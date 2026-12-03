@@ -6,9 +6,8 @@ own helper's report wakes fills the saved login too.
 A login card's own sign-in work used to have no Vault: it always asked the user to type the login
 into its Secure Form, even when the Vault held one for that site. A routine's sign-in usually runs
 out because the site's session ended, not because the password changed, so the user typed a
-password Atlas already held. Grok Bot's routine run can't fill a saved login either, but it wakes
-the main chat, which signs in with the saved Vault login first and asks the user only when that
-fails (its `CHECK_VAULT_LOGINS` line and the sign-in skill's order).
+password Atlas already held. A sign-in should try the saved Vault login first and ask the user
+only when that fails.
 
 So the card's sign-in work now has `ListVaultEntries` and `FillVaultLogin`, and tries the saved
 login before the Secure Form. This keeps the rule of

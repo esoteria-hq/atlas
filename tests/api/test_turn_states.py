@@ -97,8 +97,8 @@ def test_between_runs_atlas_at_work_is_working_and_what_holds_it_back_is_held() 
 
 
 def test_a_turn_waiting_only_on_helpers_held_by_the_user_waits_on_their_hand_back() -> None:
-    """Grok Bot's app doesn't count a chat waiting on the user's hand-over as running, so it
-    offers no Stop there (renderer `index.eager-app-Cji2jV06.js` @3748813)."""
+    """A chat waiting on the user's hand-over doesn't count as running, so it offers no Stop
+    there."""
     assert _turn(_waiting("children", helpers_held=True)) == {"state": "waiting", "on": "hand_back"}
     assert _turn(_waiting("children", helpers_held=True), running=True) == {"state": "working"}
 

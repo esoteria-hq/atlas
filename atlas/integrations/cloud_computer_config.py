@@ -12,7 +12,12 @@ from typing import TYPE_CHECKING
 
 from atlas import config, paths
 from atlas.browsing_place import WhereAtlasBrowses as WhereAtlasBrowses
-from atlas.browsing_place import atlas_chrome_address, has_browser, save_atlas_chrome_address
+from atlas.browsing_place import (
+    atlas_chrome_address,
+    chrome_started,
+    has_browser,
+    save_atlas_chrome_address,
+)
 from atlas.browsing_place import where_atlas_browses as where_atlas_browses
 from atlas.integrations.machine_broker import MachineBroker
 
@@ -54,7 +59,8 @@ def save_cloud_computer(address: str, key: str) -> None:
 def set_up_atlas_chrome(port: int) -> str:
     """Give the profile Atlas's Chrome on this computer at `port`: its key in the profile's
     credentials, made once and kept after; the key's SHA-256 in hex in Atlas's Chrome's folder
-    (`key.sha256`, the folder 0700) for its service; and config.yaml's `atlas_chrome:` line. The
+    (`key.sha256`, the folder 0700) for its service; and config.yaml's `atlas_chrome:` line. What
+    said its Chrome couldn't start goes: the installer sets it up once its Chrome has started. The
     address it returns. Running it again ends the same as once. ValueError for a port that isn't
     one, before anything is written."""
     if not 0 < port < 65536:
@@ -68,6 +74,7 @@ def set_up_atlas_chrome(port: int) -> str:
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     folder.chmod(0o700)
     _write_private(folder / "key.sha256", hashlib.sha256(key.encode()).hexdigest())
+    chrome_started()
     return save_atlas_chrome_address(port)
 
 

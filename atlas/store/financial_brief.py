@@ -3,8 +3,7 @@ is given whole, as it always was. A longer one is cut to fit: its sources share 
 of it leaves, the newest of each kind the most, and a source within its share is given whole. A
 cut source shows its start, the lines of its cut middle that name money, and its end, and says
 where the whole of it is saved in the check's session and from which line to read on, for Read
-and SearchFiles. Grok Bot's approval reviewer reads a capped slice the same way
-(sand-eval-runner.cjs:545051-545056). The whole context stays the evidence the check's quotes
+and SearchFiles. The whole context stays the evidence the check's quotes
 are checked against (`financial_evidence.remember`)."""
 
 import logging

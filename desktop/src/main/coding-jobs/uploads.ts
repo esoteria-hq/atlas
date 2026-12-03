@@ -1,5 +1,5 @@
-// The files a coding job on this Mac is handed with a turn (the engine's `attachments`, Grok Bot's
-// CloudAgent `images` and `files`), put where the cloud computer puts them
+// The files a coding job on this Mac is handed with a turn (the engine's `attachments`),
+// put where the cloud computer puts them
 // (cloud_computer/cloud_computer/coding_files.py): in the job's repository under `uploads/`, never
 // over a file there, which its git is told to leave out, and listed in the turn's prompt. Nothing
 // lands outside the repository: a name is only ever a plain file name there, and no folder on the

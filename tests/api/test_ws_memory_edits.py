@@ -250,7 +250,7 @@ def test_a_key_atlas_never_saw_is_refused_by_its_shape_in_the_user_s_own_words(
         "memory.add_line",
         {
             "file": "about",
-            "text": "My Stripe key is sk_live_51Habcdefghijklmnopqrstuvwxyz0123456789ABCD",
+            "text": "My Stripe key is sk_test_fakebcdefghijklmnopqrstuvwxyz0123456789ABCD",
         },
     )
     github = refusal(

@@ -123,7 +123,7 @@ The text is Grok Bot's, copied as captured (see SOURCE.json). Tool, product and 
 
 ## The Vault shipped
 
-- When this skill was first imported, Atlas had no Vault or Secure Form: thirteen steps carried "Atlas can't do this step yet: the password vault", and the user's own card went to Take over. The Vault and the Secure Form have shipped (.scratch/cloud-computer-grok/issues/15-turn-on-imported-sign-in-skills.md), so the Secure Form, bank-code and checkout contact steps run as Grok wrote them, with ListVaultEntries, SaveVaultEntry, EditVaultEntry and RequestUserForm. Atlas's Vault holds no cards (.scratch/cloud-computer-grok/spec.md, The Vault), so the steps that keep or fill a saved card carry "Atlas can't do this step yet: saved cards" instead, and the user's card goes into each checkout through the Secure Form.
+- When this skill was first imported, Atlas had no Vault or Secure Form: thirteen steps carried "Atlas can't do this step yet: the password vault", and the user's own card went to Take over. The Vault and the Secure Form have shipped (docs/specs/2026-10-29-sign-in-skills.md), so the Secure Form, bank-code and checkout contact steps run as Grok wrote them, with ListVaultEntries, SaveVaultEntry, EditVaultEntry and RequestUserForm. Atlas's Vault holds no cards (docs/specs/2026-10-29-cloud-computer.md, The Vault), so the steps that keep or fill a saved card carry "Atlas can't do this step yet: saved cards" instead, and the user's card goes into each checkout through the Secure Form.
 
 ## Tool names in v2
 

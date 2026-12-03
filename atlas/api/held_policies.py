@@ -1,6 +1,6 @@
 """How each held action reads and what its Always allow does (`KindPolicy`), the part of each
 kind's entry in `kind_views` that `held_actions` reads: a card holding one action the user's
-permission level held (`HELD`) is Grok Bot's question naming the app and the change, Deny, and
+permission level held (`HELD`) is a question naming the app and the change, Deny, and
 Allow once beside Always allow, which switches the account's action; an Auto Review card saves its
 rule; a card asking to use an app on the user's Mac allows that app from now on; a text carries its
 one person with the send; an "Add rule?" card keeps its own title and yes. Any other card reads as
@@ -36,6 +36,8 @@ SETS_UP_A_CAMPAIGN = (
 )
 CHANGES_ACCESS = "This changes who can see your files"
 STARTS_AT_ONCE = "This starts as soon as you allow it, and can't be called back."
+ADDED_RULE = "Added to your Allow rules"
+LEVEL_SET = "Set to Always allow in Connectors"
 # The tools making a raw Google or Microsoft request.
 RAW_REQUESTS = frozenset({"RunGoogleMethod", "RunMicrosoftMethod"})
 
@@ -54,7 +56,7 @@ class YesWords:
 @dataclass(frozen=True)
 class KindPolicy:
     """How a card of one kind reads and what its Always allow does. A None title, yes or no keeps
-    the card's own (Atlas's heading, its kind's yes word, Dismiss); `risk` is Grok Bot's risk
+    the card's own (Atlas's heading, its kind's yes word, Dismiss); `risk` is the card's risk
     line, None when nothing stands out."""
 
     title: Title | None = None
@@ -66,6 +68,8 @@ class KindPolicy:
     check_always: Callable[[sqlite3.Connection, Card], None] | None = None
     always_allow: Callable[[sqlite3.Connection, Card, float], None] | None = None
     always_allowed: Callable[[sqlite3.Connection, Card], bool] = lambda _database, _card: False
+    # What its settled line says Always allow kept from then on, once the card went.
+    always_kept: Callable[[ApprovalCard], str | None] = lambda _view: None
     risk: Callable[[Card], str | None] = lambda _card: None
 
 
@@ -116,6 +120,11 @@ def _level_always(database: sqlite3.Connection, card: Card, now: float) -> None:
     permission_levels.set_permission(
         database, card.connection_id, action, level="always_allow", now=now
     )
+
+
+def _level_kept(_view: ApprovalCard) -> str:
+    """The setting its Always allow switched: the account's action on Connectors."""
+    return LEVEL_SET
 
 
 def _level_always_allowed(database: sqlite3.Connection, card: Card) -> bool:
@@ -181,6 +190,10 @@ def _save_rule(database: sqlite3.Connection, card: Card, now: float) -> None:
     auto_review_cards.save_rule(database, card, now=now)
 
 
+def _rule_kept(_view: ApprovalCard) -> str:
+    return ADDED_RULE
+
+
 def _auto_review_risk(card: Card) -> str | None:
     return _call_risk(card.payload)
 
@@ -193,7 +206,7 @@ def _runs_as_written(_card: Card) -> str | None:
     return RAW_REQUEST
 
 
-# A card holding one action the user's permission level held: Grok Bot's question naming the app
+# A card holding one action the user's permission level held: a question naming the app
 # and the change, Deny, and Allow once beside Always allow, which switches the account's action.
 HELD = KindPolicy(
     title=lambda _card, view, does: permission_title(view, does),
@@ -203,6 +216,7 @@ HELD = KindPolicy(
     check_always=_check_level_always,
     always_allow=_level_always,
     always_allowed=_level_always_allowed,
+    always_kept=_level_kept,
     risk=_floor_risk,
 )
 AUTO_REVIEW = replace(
@@ -211,6 +225,7 @@ AUTO_REVIEW = replace(
     offers_always=_has_rule,
     check_always=auto_review_cards.check_rule_to_save,
     always_allow=_save_rule,
+    always_kept=_rule_kept,
     risk=_auto_review_risk,
 )
 # Asking to use an app on the user's Mac changes nothing by itself, so it has no risk; its Allow
@@ -226,7 +241,7 @@ MAC_APP = KindPolicy(
 LAUNCH = replace(HELD, risk=_starts_at_once)
 REQUEST = replace(HELD, risk=_runs_as_written)
 # An offer ("Add rule?", "Save as a skill?", a Lessons offer) is no held action: it keeps its own
-# title and yes, and its no is Grok Bot's Not now.
+# title and yes, and its no is Not now.
 OFFER = KindPolicy(no=rule_changes.NOT_NOW)
 # A text keeps its own title and keys, its Always allow naming its one person.
 TEXT = KindPolicy(

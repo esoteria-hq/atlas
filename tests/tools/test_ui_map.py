@@ -1,7 +1,6 @@
 """`ReadUiMap`, called as a run calls it: a surface's rows, one row by its anchor or label, the
 closest
-row for an item the map doesn't have, and the valid ids for a surface it doesn't have, as Grok
-Bot's UiMap answers."""
+row for an item the map doesn't have, and the valid ids for a surface it doesn't have."""
 
 import asyncio
 import json

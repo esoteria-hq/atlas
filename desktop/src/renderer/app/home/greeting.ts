@@ -42,7 +42,7 @@ interface Line {
 
 // R103: only the hour or the weekday, said plainly. The rest that came in from the old app on
 // 2026-10-22 were another assistant's greetings with our name in them; a livelier set is a copy
-// round Akash rates, not a list we inherit.
+// round of its own, not a list we inherit.
 const LINES: readonly Line[] = [
   // The hour. Past ten and through the night it is still the user's evening.
   { plain: "Good morning", named: "Good morning, {name}", parts: ["morning"] },

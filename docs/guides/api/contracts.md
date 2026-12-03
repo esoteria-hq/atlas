@@ -41,14 +41,14 @@ How a request, its answer and an event are declared and carried: contract models
   serve` asks for; tests opt in) go to every client within about a second of a change to the rows
   Routines, or the pages resting on the connections (Connectors, Calendar), show, whoever made it
   (a run ending in the worker, a fix, a sign-in finished in the browser), so an open page reads
-  again rather than until a reload (Grok Bot's devices follow the same rows live:
-  ~/code/grok-re/system-prompt/cards/CARD-STATES-AND-RELIABILITY.md:58). The same loop sends
+  again rather than until a reload. The same loop sends
   `pages.changed` naming each followed page that moved, each compared as its reads answer
   (`cards`: `execution.list`; `documents`: `document.list`; `connections`: `connector.list` and
   `connection.list`; `money`: `financial.summary` and `worth.tally`; `routines`: `routine.list`,
   built without its memory write; `rolodex`: the folder's newest commit and the first fill, which
   is everything `rolodex.pages` shows; `model`: `model.health`, which changes only when the model
-  problem is raised or cleared, never on a retry; `trail`: `trail.list`'s newest page and every page of its
+  problem is raised or cleared, never on a retry; `browser`: `browser.health`, read at every look,
+  as the installer and the engine's client change it beside the database; `trail`: `trail.list`'s newest page and every page of its
   unseen results, every 10 s; `calendar`: this month as `calendar.list` answers, every 30 s), and every client hears it
   first as it connects, naming every page followed (`LiveSessions.first_tell`); a client takes a
   page named there as one it needn't ask again until told, so a followed page's read must be
@@ -67,6 +67,9 @@ How a request, its answer and an event are declared and carried: contract models
   it changes with the clock. A page whose rows another part of the engine
   changes gets its own watched rows there.
 
+- `browser.health`, the health line's read of a Self-hosted Atlas whose own Chrome can't start
+  (ESO-751): `why`, `fix` and the `command` to run (Atlas's install command unless the note names
+  another), from `browsing_place.chrome_cant_start`; all null wherever a cloud computer browses.
 - `model.health`, the health line's read of a model nobody can call, reports only a raised problem
   (`model_holds.raised`): at once when a run the user started met it, else once a model call
   failed a minute or more after it was first met (`docs/guides/harness/transport.md`). Its

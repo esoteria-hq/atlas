@@ -105,6 +105,11 @@ class Effects:
     """Changes who has access to something of the user's: its card stays whatever the user's
     permission level, rules or Auto Review say (`floor`)."""
 
+    always_asks: bool = False
+    """Every call proposes a card the floor keeps whatever the user's permission level (a purchase,
+    a change in a money app), so its row on the Connectors page offers On and Off and no level
+    (`tests/tools/test_floor.py`)."""
+
     emails_a_list: bool = False
     """Puts a list of people into a paused campaign that will email them all: its card stays
     whatever the user's permission level, rules or Auto Review say, and its risk line says
@@ -115,7 +120,7 @@ class Effects:
 
     may_run_on_users_computer: bool = False
     """Runs on the cloud computer, or on one of the user's computers when the call names its
-    `machineId` (from ListMachines), as Grok Bot's Shell and Read do."""
+    `machineId` (from ListMachines), as Shell and Read do."""
 
     private_work: Callable[[JsonObject], bool] | None = None
     """Which calls, by their arguments, are only Atlas's own private work, which proceeds
@@ -130,7 +135,7 @@ class Effects:
     schema's."""
 
     auto_review: AsItRuns | Literal["when its card runs"] | None = None
-    """When Auto Review checks a call, which then takes Grok's retry fields
+    """When Auto Review checks a call, which then takes the retry fields
     (`auto_review_calls.RETRY_FIELDS`): right before it runs (`AsItRuns`), or "when its card
     runs", for a write Atlas carries out at once through a card
     (`action_decision.when_a_card_is_made`), the same card waiting for the user never being

@@ -18,7 +18,7 @@ from tests.fakes.fake_openai import FakeOpenAI
 
 type Json = dict[str, Any]
 
-VIVEK = ApolloUser("u-vivek", "vivek@esoteria.ai", name="Vivek K", team_id="t-esoteria")
+ROWAN = ApolloUser("u-rowan", "rowan@example.com", name="Rowan K", team_id="t-esoteria")
 FIND = {
     "name": "Sustainability heads, German manufacturers",
     "ask": "find heads of sustainability at manufacturers in Germany, 200 to 2,000 staff",
@@ -54,7 +54,7 @@ def searches(fake_apollo: FakeApollo) -> list[Json]:
 def test_finding_people_searches_apollo_for_free_and_keeps_them_as_a_named_list(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_apollo: FakeApollo
 ) -> None:
-    connect_apollo(rpc, browser, fake_apollo, VIVEK)
+    connect_apollo(rpc, browser, fake_apollo, ROWAN)
     fake_apollo.add_people(
         head(1),
         head(2, employees=5000),
@@ -105,7 +105,7 @@ def test_finding_people_searches_apollo_for_free_and_keeps_them_as_a_named_list(
 def test_a_company_size_with_no_top_is_sent_as_a_range_apollo_reads(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_apollo: FakeApollo
 ) -> None:
-    connect_apollo(rpc, browser, fake_apollo, VIVEK)
+    connect_apollo(rpc, browser, fake_apollo, ROWAN)
     fake_apollo.add_people(head(1, employees=50), head(2, employees=800), head(3, employees=90000))
     at_least = {name: value for name, value in FIND.items() if name != "employees_max"}
 
@@ -119,7 +119,7 @@ def test_a_company_size_with_no_top_is_sent_as_a_range_apollo_reads(
 def test_a_find_pages_through_apollo_until_it_has_as_many_as_asked(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_apollo: FakeApollo
 ) -> None:
-    connect_apollo(rpc, browser, fake_apollo, VIVEK)
+    connect_apollo(rpc, browser, fake_apollo, ROWAN)
     fake_apollo.add_people(*(head(n) for n in range(1, 261)))
 
     result, _ = run_tool(fake_openai, rpc, "FindApolloProspects", {**FIND, "count": 250})
@@ -145,7 +145,7 @@ def test_a_list_holds_at_most_the_configured_number_and_is_read_a_page_at_a_time
     isolated_home: Path,
 ) -> None:
     (isolated_home / "config.yaml").write_text("prospects:\n  max_per_list: 150\n  page: 40\n")
-    connect_apollo(rpc, browser, fake_apollo, VIVEK)
+    connect_apollo(rpc, browser, fake_apollo, ROWAN)
     fake_apollo.add_people(*(head(n) for n in range(1, 401)))
     found, _ = run_tool(fake_openai, rpc, "FindApolloProspects", {**FIND, "count": 5000})
 
@@ -169,7 +169,7 @@ def test_a_list_holds_at_most_the_configured_number_and_is_read_a_page_at_a_time
 def test_the_reps_lists_are_named_newest_first_and_one_is_read_by_its_name(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_apollo: FakeApollo
 ) -> None:
-    connect_apollo(rpc, browser, fake_apollo, VIVEK)
+    connect_apollo(rpc, browser, fake_apollo, ROWAN)
     fake_apollo.add_people(head(1), head(2, title="CFO", country="Austria", city="Vienna"))
     first, _ = run_tool(fake_openai, rpc, "FindApolloProspects", FIND)
     second, _ = run_tool(
@@ -214,7 +214,7 @@ def test_finding_people_without_apollo_connected_says_to_connect_it(
 def test_rows_are_dropped_by_a_rule_and_kept_again_by_name_with_no_card(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_apollo: FakeApollo
 ) -> None:
-    connect_apollo(rpc, browser, fake_apollo, VIVEK)
+    connect_apollo(rpc, browser, fake_apollo, ROWAN)
     fake_apollo.add_people(
         head(1),
         head(2, first_name="Jonas", last_name="Braun", title="Head of Sustainability Assistant"),
@@ -253,7 +253,7 @@ def test_rows_are_dropped_by_a_rule_and_kept_again_by_name_with_no_card(
 def test_keeping_only_some_rows_drops_the_rest_and_a_choice_of_nothing_is_refused(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_apollo: FakeApollo
 ) -> None:
-    connect_apollo(rpc, browser, fake_apollo, VIVEK)
+    connect_apollo(rpc, browser, fake_apollo, ROWAN)
     fake_apollo.add_people(*(head(n) for n in range(1, 6)))
     found, _ = run_tool(fake_openai, rpc, "FindApolloProspects", FIND)
 
@@ -277,7 +277,7 @@ def test_keeping_only_some_rows_drops_the_rest_and_a_choice_of_nothing_is_refuse
 def test_someone_the_rep_left_out_is_never_put_on_a_list_and_the_answer_says_so(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_apollo: FakeApollo
 ) -> None:
-    connect_apollo(rpc, browser, fake_apollo, VIVEK)
+    connect_apollo(rpc, browser, fake_apollo, ROWAN)
     fake_apollo.add_people(
         head(1, first_name="Jonas", last_name="Braun"),
         head(2),
@@ -299,7 +299,7 @@ def test_someone_the_rep_left_out_is_never_put_on_a_list_and_the_answer_says_so(
 def test_apollo_refusing_the_search_is_answered_in_its_words_and_makes_no_list(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_apollo: FakeApollo
 ) -> None:
-    connect_apollo(rpc, browser, fake_apollo, VIVEK)
+    connect_apollo(rpc, browser, fake_apollo, ROWAN)
     fake_apollo.fail(PEOPLE_SEARCH, "Your plan doesn't include API access.")
 
     result, step = run_tool(fake_openai, rpc, "FindApolloProspects", FIND)

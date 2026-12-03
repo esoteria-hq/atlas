@@ -1,6 +1,6 @@
 # What changed from the captured text
 
-The text is Grok Bot's, adapted on 2 Nov 2026 to Atlas's own teaching, which now works as Grok Bot's does: the cloud computer records the task's screen as video, and Stop recording starts this turn in the chat (`.scratch/teach-like-grok-bot/spec.md`). Tool, product and path names were renamed by the shared mapping table (`tests/skills/import_rules.json`, from `.scratch/skills-upgrade/spec.md`, "The mapping table"). Everything else that changed is listed here.
+The text is Grok Bot's, adapted on 2 Nov 2026 to Atlas's own teaching, which now works as Grok Bot's does: the cloud computer records the task's screen as video, and Stop recording starts this turn in the chat (`docs/specs/2026-11-03-teach-a-task.md`). Tool, product and path names were renamed by the shared mapping table (`tests/skills/import_rules.json`, from `.scratch/skills-upgrade/spec.md`, "The mapping table"). Everything else that changed is listed here.
 
 ## Deleted
 

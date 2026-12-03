@@ -36,8 +36,8 @@ import {
 import { type EngineClient, type EventOf, reason } from "../api";
 import { SCREEN_ITEM, type SidePane } from "./side-pane";
 
-/** How long the engine counts one presence report (Grok Bot's app reports typing for 60 s,
- * `changelog/trace-D.md`): the same one again within it tells it nothing new. */
+/** How long the engine counts one presence report:
+ * the same one again within it tells it nothing new. */
 const PRESENCE_LASTS_MS = 60_000;
 
 /** The tool that hands the Screen to the user; the engine names a step from before its rename by
@@ -109,7 +109,7 @@ export interface ScreenDrawing {
   canvas: HTMLCanvasElement | null;
 }
 
-/** How the user gave the cloud computer back: Grok Bot's three endings. */
+/** How the user gave the cloud computer back: one of three endings. */
 export type HandBackEnding = "done" | "skipped" | "closed";
 
 /** A step Atlas asked the user for on the cloud computer, as its card knows it: `key` names it
@@ -146,7 +146,7 @@ export interface Screen {
    * says which (on its own session's computer). */
   takeOver(asked?: boolean, step?: AskedStep): Promise<void>;
   /** Give the cloud computer back to Atlas: `done` (I'm done), `skipped` (the user didn't do the
-   * step) or `closed` (they closed the screen without handing back), Grok Bot's three endings.
+   * step) or `closed` (they closed the screen without handing back).
    * With `step`, it answers that step, taken over or not, without opening the Screen. */
   handBack(ending?: HandBackEnding, step?: AskedStep): Promise<void>;
   /** Follows the pane and the cloud computer's updates again after `stop` (a card shown again). */

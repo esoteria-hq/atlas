@@ -9,7 +9,7 @@ export function shownLine(line: string): string {
   return `${doing.charAt(0).toUpperCase()}${doing.slice(1)}…`;
 }
 
-/** The Status line as it shows, Grok Bot's pace: the first line at once, then each next one no
+/** The Status line as it shows: the first line at once, then each next one no
  * sooner than `HOLD_MS` after the one before it appeared, skipping any that a newer line replaced
  * while it waited, so quick steps don't flicker. `show` hears each line as it appears. */
 export class HeldLine {

@@ -1,6 +1,6 @@
 """A file's lines as `Read` gives them, wherever the file is: numbered `N|text`, from the line
-its `offset` names (from 1, or counting back from the end when negative, as Grok Bot's Read
-takes it), within a size, saying where to read on."""
+its `offset` names (from 1, or counting back from the end when negative),
+within a size, saying where to read on."""
 
 from atlas.tools.registry import JsonObject
 

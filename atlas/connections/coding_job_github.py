@@ -444,8 +444,7 @@ def _object(value: object) -> dict[str, Any]:
 
 def _description(summary: str, agent: str, job_id: str, shown: list[tuple[str, str]]) -> str:
     """The coding agent's summary and the screenshots and recordings it names, that its code runs
-    in the Repository's CI, ending with the coding agent that made the work, as Cursor ends its
-    pull requests "Made with Cursor"."""
+    in the Repository's CI, ending with the coding agent that made the work."""
     said = summary.strip() or "The coding agent left no summary."
     made_by = f"\n\n---\nMade by {AGENT_NAMES.get(agent, 'a coding agent')} (coding job {job_id})."
     told = coding_job_artifacts.described(shown) + RUNS_IN_CI

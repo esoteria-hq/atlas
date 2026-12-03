@@ -4,8 +4,8 @@ Subagents work in the background while the rep keeps chatting, and a rep's messa
 stops them. They never ask the rep questions, and they raise no approval card of their own, with
 one exception added on 30 Oct 2026: when Auto Review blocks a Subagent's call that reaches nobody
 (a CRM edit, a command), the Subagent retries the same call for its card, which reaches the user
-directly, and Allow lets it carry on, as Grok Bot's helpers do
-(`docs/adr/2026-10-30-subagents-come-in-grok-bots-types.md`). Sends, launches and spends still come
+directly, and Allow lets it carry on
+(`docs/adr/2026-10-30-subagents-come-in-types.md`). Sends, launches and spends still come
 back as drafts. An action needing a card
 comes back as an exact draft that the parent turns into its own cards. A question comes back to
 the parent, which answers it or asks the rep once. Each Subagent batch returns as one new

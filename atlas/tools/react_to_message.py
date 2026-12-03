@@ -1,4 +1,4 @@
-"""ReactToMessage: Grok Bot's tapback, one emoji on one of the user's messages in their chat, shown
+"""ReactToMessage: a tapback, one emoji on one of the user's messages in their chat, shown
 as a pill on it (`store.reactions`). With end_turn a reaction added is the whole reply and ends
 the turn; one taken off ends nothing, and its result says so."""
 
@@ -15,7 +15,7 @@ from atlas.tools.registry import (
     tool_error,
 )
 
-# Grok Bot's limit on what one emoji may take.
+# The most one emoji may take.
 _MOST_EMOJI_CHARS = 16
 
 SCHEMA: JsonObject = {

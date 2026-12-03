@@ -28,8 +28,7 @@ logger = logging.getLogger(__name__)
 
 # An owed Stop that fails for a reason that may clear is tried at most this often, waiting this
 # long after its first failure and twice as long after each one after, never longer than the
-# last: Grok Bot's bounded retry (atlas-studies/grokbot changelog/trace-C.md:263,
-# fastRetryBaseDelayMs 5e3, fastRetryMaxDelayMs 6e4, fastRetryMaxAttempts 5).
+# last: a bounded retry.
 STOP_TRIES = 5
 FIRST_WAIT = 5.0
 LONGEST_WAIT = 60.0
@@ -230,8 +229,8 @@ async def retry_revocations(
     """Send the owed Stops due by `now` by `budget` (`_send_each`). No Stop is tried forever:
     each counts as use on the cloud computer and resets its idle clock, so one sent every pass
     kept a machine awake for days (2026-11-03, a Round's Stop it refused 13,360 times).
-    One the machine refuses is given up at once, as Grok Bot stops retrying "on deleted or
-    protected items" (atlas-studies/grokbot changelog/grok-bot-changelog-2026-10-27.md:279); one
+    One the machine refuses is given up at once, since retrying a deleted or
+    protected item never helps; one
     that fails otherwise after `STOP_TRIES`, each wait longer. The machine lets a task's claim
     lapse by itself within 90 s of its last renewal, so a given-up Stop leaves nothing held. One
     waiting for the machine to wake isn't tried and doesn't count."""

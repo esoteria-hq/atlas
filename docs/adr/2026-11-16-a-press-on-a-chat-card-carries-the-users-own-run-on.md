@@ -5,7 +5,7 @@ Status: accepted (2026-11-16).
 When the user decides a card in their chat (a draft's Send, Allow or Deny on a held action, a
 payment, an "Add rule?" press, Hand back after sending pages themselves), code wakes Atlas in
 that chat with a hidden turn of its own (`api/chat_wakes.py`,
-`docs/adr/2026-10-30-chat-cards-follow-grok-bots-card-workflow.md`). Its words are code's, so the
+`docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`). Its words are code's, so the
 message is stored `from_atlas`, and `run_kind.started_by_the_user` read that as work someone
 else's words began. Atlas's own actions already counted the wake as the user's request
 (`execution_cards.origin`: a chat task is `user_request`), but memory and the Rolodex did not:

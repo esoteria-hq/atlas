@@ -1,4 +1,4 @@
-"""A sign-in with a password the user sent in the chat, as Grok Bot uses one: FillSentValue types it
+"""A sign-in with a password the user sent in the chat: FillSentValue types it
 into its field on the site the user sent it for, through the cloud computer's private fill, only
 once the engine finds it in the user's own words in this chat, and blanks it from everything Atlas
 reads from then on (docs/guides/tools/vault.md, The sign-in order)."""

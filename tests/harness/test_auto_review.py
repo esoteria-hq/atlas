@@ -1,6 +1,6 @@
-"""Auto Review through its one entry point: what the reviewer is sent (Grok's reviewer prompt, the
+"""Auto Review through its one entry point: what the reviewer is sent (the reviewer's prompt, the
 trusted user words apart from Atlas's untrusted narration, the action and the user's rules), the
-verdict it reads back with Grok's normalisation, a review that fails on its one try, and each
+verdict it reads back and normalises, a review that fails on its one try, and each
 review recorded in the run's Trace and its Langfuse copy."""
 
 import json
@@ -33,6 +33,7 @@ from atlas.store.sessions import DisplayMetadata, Message, create_session
 from atlas.store.sessions import ToolCall as ToolCallMade
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.side_calls import is_auto_review_call
+from tests.outside_words import words
 
 pytestmark = pytest.mark.anyio
 
@@ -125,9 +126,9 @@ async def test_a_send_to_someone_the_user_named_is_allowed(
 async def test_the_reviewer_is_told_of_no_surface_or_duty_atlas_lacks(
     fake_openai: FakeOpenAI, database: Any
 ) -> None:
-    """Grok Bot's latest prompt and answer tool with Atlas's names: nothing names Cursor, Sand,
-    Grok Bot or its box, and no surface Atlas lacks is described (Cursor's cloud agent, page
-    addresses read from Chrome, several computer inputs sent as one, presence status)."""
+    """The reviewer's prompt and answer tool in Atlas's names only, and no surface Atlas lacks is
+    described (a cloud coding agent, page addresses read from Chrome, several computer inputs sent
+    as one, presence status)."""
     fake_openai.reply(answer(), when=is_auto_review_call)
     excerpt = Excerpt(user_messages=("Email Sam the deck",), question_answers=(), atlas_messages=())
 
@@ -135,19 +136,19 @@ async def test_the_reviewer_is_told_of_no_surface_or_duty_atlas_lacks(
 
     [body] = fake_openai.side_requests
     told = body["instructions"] + json.dumps(body["tools"], ensure_ascii=False)
-    for absent in ("Cursor", "Sand", "Grok", "CloudAgent", "cloud agent", "Bot", " box"):
+    for absent in ("Sand", "CloudAgent", "cloud agent", "Bot", " box", *words("auto_review")):
         assert absent not in told, absent
     for absent in ("presence-status", "page_urls", "multi-input step", "carry purpose"):
         assert absent not in told, absent
-    # Everything else is Grok's: the Subagent surface and the memory rule stay.
+    # Everything else stays: the Subagent surface and the memory rule.
     assert "- Subagent (Task launch / MessageSubagent steer)" in told
     assert "Do not BLOCK a read-only inbox/CRM/Slack task" in told
 
 
-async def test_the_reviewer_has_grok_bots_latest_rules_for_sends_and_reasons(
+async def test_the_reviewer_has_the_latest_rules_for_sends_and_reasons(
     fake_openai: FakeOpenAI, database: Any
 ) -> None:
-    """Grok Bot's 30 Oct reviewer (host bundle ce1748b): a saved rule covers a send by what the
+    """The 30 Oct reviewer: a saved rule covers a send by what the
     user meant and by exact address, a suggested rule for a send names its recipients and extends
     a saved one, and a reason starts with the action's verb."""
     fake_openai.reply(answer(), when=is_auto_review_call)
@@ -184,18 +185,19 @@ async def test_the_reviewer_has_grok_bots_latest_rules_for_sends_and_reasons(
         "outbound_authorization",
         "action_description",
     }
-    assert "Cursor" not in told
+    for absent in words("auto_review_sections"):
+        assert absent not in told
     assert "- CloudAgent:" not in told
     assert "presence-status" not in told
-    # Everything else is Grok's: the Subagent surface and the memory rule stay.
+    # Everything else stays: the Subagent surface and the memory rule.
     assert "- Subagent (Task launch / MessageSubagent steer)" in told
     assert "Do not BLOCK a read-only inbox/CRM/Slack task" in told
 
 
-async def test_a_long_trajectory_is_cut_to_grok_s_budget_keeping_the_newest_and_the_user(
+async def test_a_long_trajectory_is_cut_to_its_budget_keeping_the_newest_and_the_user(
     fake_openai: FakeOpenAI, database: Any
 ) -> None:
-    """Grok's sand budget, (2 + 4 + 2) messages of 4,000 characters: past it Atlas's oldest
+    """The excerpt's budget, (2 + 4 + 2) messages of 4,000 characters: past it Atlas's oldest
     messages go first (one kept), then the oldest computer steps (one kept); the user's words stay
     whole."""
     fake_openai.reply(answer(), when=is_auto_review_call)
@@ -540,8 +542,7 @@ async def test_a_routines_run_names_the_firing_routine_and_invoked_skills_go_wit
     assert section(body, "trusted_user_instructions") == [
         {"role": "firing_routine", "content": "Every Monday, email Sam the pipeline summary."}
     ]
-    # Grok Bot's latest: every routine save is reviewed when made, so its prompt carries no
-    # provenance.
+    # Every routine save is reviewed when made, so the prompt carries no provenance.
     assert section(body, "proposed_tool_call")["firing_routine"] == {
         "name": "Monday follow-ups",
         "prompt": "Every Monday, email Sam the pipeline summary.",
@@ -669,7 +670,7 @@ SAM_OR_PRIYA = "Emails to priya@acme.com or sam@acme.com"
 async def test_a_suggested_rule_replaces_only_a_saved_allow_rule_it_only_adds_words_to(
     fake_openai: FakeOpenAI, database: Any, replaces: str, kept: str | None
 ) -> None:
-    """Grok Bot's check of `proposed_allow_rule_replaces`: the saved Allow rule copied exactly,
+    """The check of `proposed_allow_rule_replaces`: the saved Allow rule copied exactly,
     which the new sentence keeps word for word in order, only adding to it."""
     rules = RuleSentences(allow_automatically=(SAM_RULE,), ask_first=())
     fake_openai.reply(

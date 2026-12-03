@@ -128,7 +128,7 @@ class DeviceHello(BaseModel):
 
     type: Literal["hello"]
     device_id: str
-    # The computer's name as the rep knows it, such as "Vivek's MacBook Pro".
+    # The computer's name as the user knows it, such as "Rowan's MacBook Pro".
     name: str
     platform: DevicePlatform
     connectors: list[DeviceConnector]

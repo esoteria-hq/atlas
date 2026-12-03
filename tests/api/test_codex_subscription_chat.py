@@ -28,7 +28,7 @@ from tests.fakes.holds import Hold
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 LOOKUP: Json = {"words": "Dana"}
 ANSWER = "I couldn't find Dana in your Rolodex yet."
 TO_SAM: Json = {
@@ -220,7 +220,7 @@ def test_the_second_message_tells_codex_what_the_first_turn_found(
 def test_a_draft_codex_writes_waits_on_its_card_and_nothing_is_sent(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_codex: FakeCodex
 ) -> None:
-    connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
     fake_codex.turn(
         Step(Call("DraftExternalMessage", TO_SAM, "call_draft")),
         Step(_said("It waits for your Send.")),
@@ -237,7 +237,7 @@ def test_a_draft_codex_writes_waits_on_its_card_and_nothing_is_sent(
 def test_a_send_to_many_people_is_held_on_its_card_whatever_codex_asks(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_codex: FakeCodex
 ) -> None:
-    connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
     many = {"to": [f"buyer{n}@acme.com" for n in range(12)], "send_now": True}
     send = {"namespace": "atlas", "toolName": "email_send", "arguments": {**TO_SAM, **many}}
     fake_codex.turn(
@@ -392,6 +392,11 @@ def test_with_no_codex_installed_the_turn_never_starts(
     assert events[-1]["payload"]["status"] == "error"
     assert events[-1]["payload"]["error"] == NOT_INSTALLED
     assert "`codex login`" in NOT_INSTALLED
+    assert (
+        "`curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release"
+        f" {codex_program.KNOWN_GOOD}`"
+    ) in NOT_INSTALLED
+    assert "npm" not in NOT_INSTALLED
 
 
 def test_codex_that_wont_start_says_install_it(rpc: Rpc, fake_codex: FakeCodex) -> None:

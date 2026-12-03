@@ -20,13 +20,13 @@ from tests.fakes.side_calls import revised_draft
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 TO_PRIYA: Json = {
     "to": ["priya@acme.com"],
     "cc": [],
     "bcc": [],
     "subject": "Contract",
-    "body": "Hi Priya,\n\nThanks for the call. Thursday at 2 works for the review.\n\nVivek",
+    "body": "Hi Priya,\n\nThanks for the call. Thursday at 2 works for the review.\n\nRowan",
     "attachments": [],
 }
 MEMO: Json = {
@@ -89,7 +89,7 @@ def test_a_change_in_words_rewrites_the_draft_and_it_stays_waiting(
     rpc: Rpc, place: tuple[str, str], fake_openai: FakeOpenAI
 ) -> None:
     email = a_card(place, "email.send", TO_PRIYA)
-    shorter = "Hi Priya,\n\nThursday at 2 works.\n\nVivek"
+    shorter = "Hi Priya,\n\nThursday at 2 works.\n\nRowan"
     fake_openai.reply(revised_draft({"subject": "Contract", "body": shorter}), when=_routed)
 
     card = rpc.call("approval.revise", {"approval_id": email, "words": "make it shorter"})["card"]
@@ -237,7 +237,7 @@ FORM: Json = {
     "title": "Contact us",
     "button": "Send",
     "fields": [
-        {"label": "Name", "value": "Vivek Kashyap"},
+        {"label": "Name", "value": "Rowan Holland"},
         {"label": "Message", "value": "Hello! We'd love to talk about a pilot for your team."},
     ],
 }
@@ -327,9 +327,9 @@ def shown(kind: str, card: Json) -> object:
         (
             "browser.send",
             FORM,
-            {"fields": {"Name": "Vivek Kashyap", "Message": FORM["fields"][1]["value"]}},
-            {"fields": {"Name": "Vivek Kashyap", "Message": "Hi! Open to a pilot chat?"}},
-            ["Vivek Kashyap", "Hi! Open to a pilot chat?"],
+            {"fields": {"Name": "Rowan Holland", "Message": FORM["fields"][1]["value"]}},
+            {"fields": {"Name": "Rowan Holland", "Message": "Hi! Open to a pilot chat?"}},
+            ["Rowan Holland", "Hi! Open to a pilot chat?"],
         ),
         (
             "credits.spend",
@@ -532,7 +532,7 @@ def test_a_slow_rewrite_cannot_overwrite_a_newer_accepted_revision(
 def test_a_new_version_marks_the_guests_and_files_it_changed_as_the_user_may_edit_them(
     place: tuple[str, str], rpc: Rpc
 ) -> None:
-    """What the user may edit is what a revision marks as changed (Grok Bot's "Changed in this
+    """What the user may edit is what a revision marks as changed ("Changed in this
     revision"): an invite's guests and an email's files among them."""
     meeting: Json = {
         "action": "create",

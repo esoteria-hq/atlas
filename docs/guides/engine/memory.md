@@ -4,7 +4,7 @@ USER.md and MEMORY.md, their layout and evidence, daily files and Heard, the cap
 
 - Memory: `atlas.memory` owns `$ATLAS_HOME/memories/USER.md` and `MEMORY.md`
   (`paths.user_file()`, `paths.memory_file()`) and imports nothing of Atlas but `atlas.paths`,
-  `atlas.credential_values` and `atlas.credential_shapes`. They are Muse's files (`docs/adr/2026-10-30-memory-follows-muses-files.md`),
+  `atlas.credential_values` and `atlas.credential_shapes`. They are two files (`docs/adr/2026-10-30-memory-is-two-files.md`),
   laid out by `memory.layout`: USER.md is the user's card (Name, What to call them, Timezone, Notes)
   then ## Context (a name is kept only as the user stated it, `memory.stated_name`: UpdateMemory
   needs their words as `users_word` in their own chat or discussion of a card, and the upkeep drops an inferred one; the

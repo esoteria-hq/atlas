@@ -117,9 +117,8 @@ def started_by(database: sqlite3.Connection, task: tasks.Task) -> str | None:
 
 def hand_overs(database: sqlite3.Connection, session_id: str) -> list[tasks.Task]:
     """Every Subagent of any of the chat's turns that asked the user to Take over (`human_control`),
-    oldest first, whatever its status: each hand-over's card stays where it was asked, as Grok Bot
-    adds each hand-over to the transcript and draws it in place
-    (`~/code/grok-re/static/sand-host/x-6c92fae/sand-host/host-main.cjs:796708-796713`)."""
+    oldest first, whatever its status: each hand-over's card stays where it was asked, drawn
+    in place in the transcript."""
     turns = [task for task in tasks.list_tasks(database, session_id) if task.parent_id is None]
     helpers = [
         helper

@@ -60,7 +60,7 @@ def test_a_file_is_copied_into_downloads_unless_the_rep_says_where(
     saved = tool_output(fake_openai)
     assert saved["machineId"] == "mac-1"
     assert saved["path"] == "~/Downloads/Acme call.md"
-    assert saved["message"] == "Saved ~/Downloads/Acme call.md on Vivek's MacBook Pro."
+    assert saved["message"] == "Saved ~/Downloads/Acme call.md on Rowan's MacBook Pro."
     assert events[-1]["payload"]["status"] == "complete"
     assert not any(event["type"] == "approval.request" for event in events)
 

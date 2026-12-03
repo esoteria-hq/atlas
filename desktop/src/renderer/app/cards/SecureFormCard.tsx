@@ -4,19 +4,21 @@
 // RequestUserForm step asked (`AskedCards.tsx`); a background run's form is on Approvals (`WorkAsks`). A form with
 // a secret field is a row (the site's tile, its title, "Opens a secure form", Open) whose Open shows
 // the form in a panel with Cancel and Submit; one with no secret field is a card with its fields
-// and Submit inline. Neither offers a no or the Screen: the user declines by saying so in chat
-// (docs/adr/2026-11-02-cards-take-grok-bots-layout-in-atlas-look.md); outside a chat it has Not
+// and Submit inline. Cancel is the user's no (`secure_form.dismiss`): the form ends, reads
+// Cancelled, and Atlas carries on knowing they declined; Escape or a click outside only closes the
+// panel, and the form still waits (docs/adr/2026-12-01-cancel-on-a-secure-form-ends-it.md). Neither
+// offers the Screen. Outside a chat it has Not
 // now, which sets its work aside until the morning, as every card there does, and Stop, which calls
-// its work off (`task.stop` on the form's task) while the form waits and while its fill runs, as
-// Grok Bot's Stop interrupts a run waiting on a sign-in. Unlike a Dismiss, a Stop holds off no
+// its work off (`task.stop` on the form's task) while the form waits and while its fill runs.
+// Unlike a Dismiss, a Stop holds off no
 // new card: the next run may ask again (`store.login_cards`).
 // The values live only in the form's own state while typed: Submit sends them on their own
 // request (`secure_form.submit`), never in the chat's messages, and the inputs are emptied once
-// sent; Cancel closes the panel and drops them. A login the Vault can keep (`savable`) offers
+// sent; closing the panel, by Cancel or not, drops them. A login the Vault can keep (`savable`) offers
 // "Save to the Vault", ticked already, sent with Submit as `saving`; the page's password rules show
 // word for word. An uncertain fill says the page may already hold what was typed, or have
-// submitted its code, and offers no other Submit. In a chat a form that ended (filled, dismissed,
-// no longer needed) shrinks to its settled line.
+// submitted its code, and offers Cancel only. In a chat a form that ended (filled, cancelled, no
+// longer needed) shrinks to its settled line.
 import { answerOf } from "../../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -76,7 +78,7 @@ function settledWords(form: SecureForm): string {
       return form.saved ? `${words} ${SAVED[form.saved]}` : words;
     }
     case "declined":
-      return "Dismissed.";
+      return "Cancelled.";
     case "on_screen":
       return "You're doing it on the Screen.";
     case "ended":
@@ -106,7 +108,7 @@ const ENDED: Record<
       detail: detail.filter(Boolean).join(" · "),
     };
   },
-  declined: () => ({ outcome: "Dismissed", tone: "quiet" }),
+  declined: () => ({ outcome: "Cancelled", tone: "quiet" }),
   ended: () => ({ outcome: "No longer needed", tone: "quiet" }),
 };
 
@@ -256,6 +258,7 @@ function useStopWork(taskId: string | null) {
 /** The panel's form; what's typed lives here, so closing the panel drops it. */
 function SecureFormPanel({ form, close }: { form: SecureForm; close: () => void }) {
   const host = siteOf(form.origin);
+  const cancel = useCancel(form, close);
   return (
     <>
       <CardHead icon="lock" kind="Secure Form" meta={host} />
@@ -264,13 +267,20 @@ function SecureFormPanel({ form, close }: { form: SecureForm; close: () => void 
         <FormFields
           form={form}
           note={`Never shown to Atlas. Filled directly into ${host}.`}
-          cancel={close}
+          cancel={cancel}
         />
       ) : (
         <>
           <p className="m-0 text-body text-ink-2">{settledWords(form)}</p>
+          {cancel.problem && <CardProblem>{cancel.problem}</CardProblem>}
           <CardFoot>
-            <Button type="button" size="sm" variant="ghost" onClick={close}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={cancel.busy}
+              onClick={cancel.press}
+            >
               Cancel
             </Button>
           </CardFoot>
@@ -278,6 +288,25 @@ function SecureFormPanel({ form, close }: { form: SecureForm; close: () => void 
       )}
     </>
   );
+}
+
+/** Cancel in a form's panel: the user's no (`secure_form.dismiss`), which ends the form and carries
+ * its work on knowing they declined, then the panel closes; why it didn't take, in `problem`. */
+function useCancel(form: SecureForm, close: () => void) {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  const keep = useKeepAskedCard("secure_form");
+  const { busy, problem, request } = useCardRequest();
+  const press = () =>
+    void request(async () => {
+      const { form: settled } = await engine
+        .once("secure_form.dismiss", { form_id: form.id })
+        .then(answerOf);
+      keep(settled);
+      void queries.invalidateQueries({ queryKey: EXECUTIONS });
+      close();
+    }, "Atlas couldn't cancel this form. It still waits.");
+  return { busy, problem, press };
 }
 
 /** A waiting form's fields and Submit: `intro` above the fields, `note` beside the keys, and Cancel
@@ -292,7 +321,7 @@ function FormFields({
   form: SecureForm;
   intro?: string;
   note?: string;
-  cancel?: () => void;
+  cancel?: ReturnType<typeof useCancel>;
   notNow?: WorkNotNow;
 }) {
   const engine = useEngine();
@@ -352,15 +381,23 @@ function FormFields({
           Save to the Vault
         </label>
       )}
-      {(problem || notNow?.problem) && <CardProblem>{problem || notNow?.problem}</CardProblem>}
+      {(problem || cancel?.problem || notNow?.problem) && (
+        <CardProblem>{problem || cancel?.problem || notNow?.problem}</CardProblem>
+      )}
       <CardFoot menu={note && <span className="text-meta text-ink-3">{note}</span>}>
         {notNow && <NotNowKey disabled={notNow.busy} onClick={notNow.press} />}
         {cancel && (
-          <Button type="button" size="sm" variant="ghost" onClick={cancel}>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={busy || cancel.busy}
+            onClick={cancel.press}
+          >
             Cancel
           </Button>
         )}
-        <CardMainKey type="submit" disabled={busy || !complete}>
+        <CardMainKey type="submit" disabled={busy || cancel?.busy || !complete}>
           Submit
         </CardMainKey>
       </CardFoot>

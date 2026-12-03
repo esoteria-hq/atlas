@@ -40,7 +40,7 @@ from tests.store.cards_log_records import DANA, draft, seen, sent, wake_up
 
 WHAT = "CI failure mail from GitHub"
 STOP_LINE = f'Stop bringing me cards like "{WHAT}".'
-TO_DANA = "Send emails from vivek@acme.com to dana@globex.com without a draft card"
+TO_DANA = "Send emails from rowan@acme.com to dana@globex.com without a draft card"
 WATCH = "Watch for any charge over $100"
 ACROSS_TWO_WEEKS = [16, 13, 10, 7, 4, 1]
 

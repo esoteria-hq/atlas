@@ -6,7 +6,7 @@ SendSlackMessage), the user turned that account's drafts off, or, in work Atlas 
 the user's Allow automatically rules cover every recipient (`send_rules.covered`: the rule a draft
 card's menu or a Lessons offer saves); DraftExternalMessage otherwise leaves its draft card
 waiting. In a chat a draft the rules cover still waits: the model sends it directly when it
-means to, as Grok Bot's chat does. A text goes without a card only when the user
+means to. A text goes without a card only when the user
 allowed its recipient or turned on Text anyone without asking. An invitation, a comment or a
 website send goes now whenever Auto Review lets it. Needs approval, the floor, and a Subagent's
 or a round's work keep the card; Always allow skips the review. With no reviewer in the run the

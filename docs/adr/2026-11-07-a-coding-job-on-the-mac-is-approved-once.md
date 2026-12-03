@@ -19,8 +19,7 @@ detached; a job stops at a day; a follow-up as a turn ends is never lost.
 
 A user who says "do it on my Mac" wants a coding agent to work where Xcode, their local setup or
 their Claude Pro or Max subscription is. A coding job runs hundreds of commands, so a card for
-each would make it unusable. Grok Bot doesn't run coding agents on the user's machine, so this is
-Atlas's own rule, agreed with the developer for the coding agents spec (`.scratch/coding-agents/
+each would make it unusable. This rule was agreed with the developer for the coding agents spec (`.scratch/coding-agents/
 spec.md`, The Mac route).
 
 Now `CodingAgent` with `where: mac` runs any of the three coding agents (Atlas's coding agent, the
@@ -198,7 +197,7 @@ A Windows computer takes no coding job.
   needs one fails in the box, and says so in its result.
 - Images and files reach a job on the Mac with its start or follow-up, base64 in the ask, into
   its repository's `uploads/` as on the cloud computer. One ask over the device line carries at
-  most 16 MiB, so a Mac job takes 12 MB of attachments on one call, not Grok Bot's 46 MB; the rest
+  most 16 MiB, so a Mac job takes 12 MB of attachments on one call; the rest
   goes in a follow-up.
 - GitHub's news of a Mac job's pull request doesn't wake its run yet: the server doesn't know the
   pull request is a coding job's (ticket 11 reads `coding_job_repositories`, which a Mac job has no

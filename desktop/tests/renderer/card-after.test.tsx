@@ -110,7 +110,7 @@ describe("after a yes", () => {
     expect(shown.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
-  it("says who is rate limiting its send and counts down to when Atlas tries again (Grok Bot's line)", async () => {
+  it("says who is rate limiting its send and counts down to when Atlas tries again", async () => {
     const engine = await yesPressed(EMAIL);
     // The clock is faked only once the typing is done (user-event hangs under fake timers).
     vi.useFakeTimers();

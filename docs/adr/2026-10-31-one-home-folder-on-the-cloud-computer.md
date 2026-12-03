@@ -9,8 +9,7 @@ browsers and displays stay task-owned.
 Each task had private `work/`, `downloads/` and `shared/` folders that no other task could see.
 So a file Atlas made in Monday's chat couldn't be opened from Tuesday's: Atlas had to search
 published files or the user repeated the work, and a Project was the only way two chats could
-share a folder. Grok Bot keeps one home folder per user that every chat and job works in. Atlas
-does the same:
+share a folder. Now Atlas keeps one home folder per user that every chat and job works in:
 
 - **One home folder.** The cloud computer keeps `/data/home`, shown to Atlas as `~`. Every chat,
   routine and Subagent of the user can read and write any file in it.
@@ -33,12 +32,11 @@ does the same:
   gone, and the parent passes paths in the brief.
 - **Commands live in the home folder.** A command starts in its task folder with `HOME` the home
   folder, which the sandbox shows at its own path, so `cat ~/chats/monday/leads.csv` works from
-  any chat. Every command of every task is signed in to the user's CLI logins, as on Grok Bot's
-  computer, and can read the saved sign-ins and the password managers' state (read-only); the
+  any chat. Every command of every task is signed in to the user's CLI logins, and can read the saved sign-ins and the password managers' state (read-only); the
   prompt forbids copying or sending cookies, CLI logins or password-manager data, and Auto
   Review treats sending them out as an action nobody asked for. This is weaker than the
   separation before, by the user's choice: those two guards are all that stand between a
-  command and the stores, as on Grok Bot.
+  command and the stores.
 - **Files outlive their chat.** Deleting a task leaves its files. Atlas deletes a file with
   `delete_file`, which Auto Review checks as it runs and which moves it to `/data/trash`, kept
   30 days before it is emptied. Nothing restores from the trash, so a delete is permanent for

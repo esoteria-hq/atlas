@@ -55,7 +55,7 @@ the card stays in place with no keys until its morning, the toast saying when. N
 follow the user's time zone (`useRepZone`), as the engine's 8am does; a question card, a stuck card,
 a routine's change to itself and a result each have Not now, a routine-change card's never
 cancelling the change; a question card's Dismiss, like a stuck card's, stops its work first. A
-chat's own question card has Grok Bot's Dismiss alone (`session/AtlasAsks.tsx`,
+chat's own question card has Dismiss alone (`session/AtlasAsks.tsx`,
 `task.dismiss_question`: Atlas carries on without an answer), staying in the reply as its settled
 line; a helper job's question in a chat keeps Not now and Stop (`execution.attention` on its
 run), since its Stop stops that helper's work. A
@@ -68,8 +68,9 @@ withdrew itself (its ask already done or no longer applying, its Open item close
 Atlas: " and `withdrawn_reason`) and keeps Bring back. A card
 whose yes failed with nothing gone (`stuck`) never leaves silently: it stays on Approvals, Home
 and in its chat reply as a stuck card, its top line naming its app as while it waited,
-its pill "Didn't send" (or its `outcome`'s word), the engine's reason one line under its heading, Not
-now off a chat (`approval.decide {decision: "not_now"}`, which sets a stuck card aside as a waiting
+its pill "Didn't send" (or its `outcome`'s word), the engine's reason one line under its heading
+(under its own sentence for a failed kind, the `problem` the send came back with), Not now off a
+chat (`approval.decide {decision: "not_now"}`, which sets a stuck card aside as a waiting
 one), Discard or Deny (`noKey`) and Try again (`try_again`) (`card-bars.tsx` `FailedKeys`); when
 the app it acted through is one the engine lists as needing reconnecting (`connection.list`; its
 mailbox's Google or Microsoft by address, Slack by workspace member, else the app it names:
@@ -83,13 +84,13 @@ Google Calendar, the CRM, Linear…; Slack's permalink without one); a card from
 left Home once it went, so its receipt on What Atlas did (`trail/TrailReceipt.tsx`) carries the
 same "Open in …" from the record's `opens`. A tool action's card never
 repeats its heading: the body is the action's lines. The Connect card in a chat
-(`cards/ConnectCard.tsx`) is one row under the reply's words in every state, as Grok Bot's connect
-card is, never the shared frame (no head line, rule or footer): the connector's mark
+(`cards/ConnectCard.tsx`) is one row under the reply's words in every state,
+never the shared frame (no head line, rule or footer): the connector's mark
 (`ConnectorMark small`), the app's name with its shelf and what Atlas reads there ("CRM · deals,
 contacts and activity", from its tile on Connectors), and Connect, black like every main key, as
 wide as it holds; no Not now (the user, 2026-11-06: the next message answers it), its region still
-named "Connect <app>". Connect starts the app's sign-in from the chat, in the browser,
-as Grok Bot's connect card does (`useSignInHere`, `app/cards/use-sign-in-here.ts`: the drawer's sign-in, `ConsentSheet`'s
+named "Connect <app>". Connect starts the app's sign-in from the chat, in the browser
+(`useSignInHere`, `app/cards/use-sign-in-here.ts`: the drawer's sign-in, `ConsentSheet`'s
 `useSignInWait`); while it waits the same row reads "Waiting for <app>", "Sign in to <app> in your
 browser" and the provider's hint, that line breathing a few times and then still (no spinner:
 Atlas waits on the user there), with Reopen, which starts the sign-in again; settled,
@@ -141,17 +142,18 @@ Open shows the form in a panel (`Dialog`): the title and host, a labelled input 
 word when the form carries them, "Atlas submits it once it's filled in." for a one-field code, a
 "Save to the Vault" checkbox, ticked already, on a `savable` login form (sent with Submit as
 `saving`: `vault` ticked, `once` not), the note "Never shown to Atlas. Filled directly into
-{host}." and Cancel · Submit. Cancel closes the panel and drops what was typed; nothing is sent and
-the row stays to open again. A form with no secret field is a card with its fields, one line
-saying what's typed goes straight into the page and Atlas never sees it, and Submit, inline. No
-form offers Dismiss or Do it on the screen: the user declines by saying so in chat, and off a chat
-puts it off with Not now
-(`docs/adr/2026-11-02-cards-take-grok-bots-layout-in-atlas-look.md`; the engine's
-`secure_form.dismiss` and `secure_form.on_screen` stay for other paths). The values live only in
+{host}." and Cancel · Submit. Cancel is the user's no: it sends `secure_form.dismiss`, the form
+ends as Cancelled and Atlas carries on knowing they declined; an uncertain form's lone Cancel does
+the same. On a login card's form that Cancel is the card's Dismiss, so no new login card for that
+routine and site comes for a day (`store.login_cards`). Escape or a click outside only closes the panel: what was typed is dropped and the row
+stays to open again (`docs/adr/2026-12-01-cancel-on-a-secure-form-ends-it.md`). A form with no
+secret field is a card with its fields, one line saying what's typed goes straight into the page
+and Atlas never sees it, and Submit, inline. No form offers Do it on the screen, and off a chat a
+form can be put off with Not now (the engine's `secure_form.on_screen` stays for other paths). The values live only in
 the form's own state while typed; Submit sends them on `secure_form.submit` alone and empties the
 inputs, so nothing reaches the chat store, the page copy or another request. A settled form says
 how it ended (in a chat as its settled line, `docs/guides/desktop/atlas-cards.md`: Filled, or Submitted when the page was
-submitted, a login adding "Saved to your Vault." or "Used once, not saved."; Dismissed; No longer
+submitted, a login adding "Saved to your Vault." or "Used once, not saved."; Cancelled; No longer
 needed). An `uncertain` form's row says the page may already hold the values or have submitted its
 code, and its panel says so with Cancel only, never another Submit. It stays on Approvals while
 uncertain. Reconnects and stale session replay refresh the form list, including a fill
@@ -159,7 +161,7 @@ interrupted by an engine restart. The fake engine's forms and every value a Subm
 `fake-secure-forms.ts` (`engine.secureForms`, `decline` for a form declined elsewhere; its forms,
 like the saved-login and Secret fakes' cards, kept by `fake-asked-cards.ts`); tests:
 `tests/renderer/secure-form.test.tsx`. The coding job card (`cards/CodingJobCard.tsx`, GLOSSARY:
-Coding job), Grok Bot's cursor-agent card (0.79.3), sits under the words of any message that
+Coding job) sits under the words of any message that
 lists the job (`SentMessage.codingJobs`), never in their place, read from `coding_job.list` kept
 live by `coding_job.card` (`api/coding-jobs.ts`, `useLiveCards`; never an asked card, so a job never
 puts its launch under the run going, and a chat whose job waits only on its coding jobs isn't
@@ -184,7 +186,7 @@ its host, "Saved login · {username}" (the manager's name for a password manager
 Filling… then Filled or Failed with the cloud computer's words, and no keys, since no fill today
 waits on the user's say. A Vault login on a website it isn't saved for asks first on a small card:
 "Also use your {title} login on {host}?", "Saved for {hosts}", Don't allow · Allow (click only),
-and Grok Bot's lookalike warning as its caption. Allow (`saved_login.allow`) turns it into the
+and a lookalike warning as its caption. Allow (`saved_login.allow`) turns it into the
 fill's row; Don't allow (`saved_login.decline`), or its work ending, shrinks it to its settled
 line. The fake engine's rows and each press are `fake-saved-logins.ts` (`engine.savedLogins`:
 `show`, `settle`, `pressed`); tests: `tests/renderer/saved-login.test.tsx`. An app permission

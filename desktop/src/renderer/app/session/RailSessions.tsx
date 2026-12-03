@@ -2,12 +2,14 @@
 // `RailSessions`): newest first, at most fifteen (the rest are a ⌘K search away), the one open
 // keeping a row. One with a reply of Atlas's the user hasn't seen, or, where this Atlas marks
 // sessions, a question or card waiting on them, has its name in bold, though Atlas still works
-// there (Grok Bot's way). Only one whose mark says Atlas is stopped on the user wears the pause
+// there. Only one whose mark says Atlas is stopped on the user wears the pause
 // bars too, so bold alone means something new. The list is read again whenever a mark changes and,
 // while Atlas works anywhere, every few seconds, so a message in another chat shows at once. One
 // not yet named reads "New chat" in muted ink until its name lands, which fades in. The + beside
-// the word Chats opens a fresh one. Its ⋯ renames it in place or deletes it once the user
-// confirms. The chats scroll inside themselves, with one fading row at whichever edge has a row cut
+// the word Chats opens a fresh one; a screen reader hears it as "Start a new chat", so it never
+// shares a name with a chat not yet named, while its tooltip still reads New chat. Its ⋯ renames
+// it in place or deletes it once the user confirms. The chats scroll inside themselves, with one
+// fading row at whichever edge has a row cut
 // or hidden beyond it. A folded rail shows one Chats mark, whose menu, in the rail's menu look,
 // lists New chat and the same rows. The rail's icons and pause mark are the rail's own
 // (`shell/RailIcon.tsx`).
@@ -38,6 +40,11 @@ import { RailIcon, StoppedMark } from "../shell/RailIcon";
 
 /** How many sessions the rail lists. */
 const RAIL_SESSIONS = 15;
+
+/** A chat's name in the rail and its overflow menu: a long one fades out over 48 px at the row's
+ * edge, long enough that it never reads as cut mid-word, and never ends in "…". */
+const NAME_FADE =
+  "min-w-0 flex-1 overflow-hidden whitespace-nowrap [mask-image:linear-gradient(to_right,#000_calc(100%-48px),transparent)]";
 
 export function RailSessions({ folded }: { folded: boolean }) {
   const stores = useChatStores();
@@ -110,7 +117,7 @@ export function RailSessions({ folded }: { folded: boolean }) {
           size="icon-sm"
           className="ml-auto"
           data-fade-row=""
-          aria-label="New chat"
+          aria-label="Start a new chat"
           title="New chat"
           onClick={startNew}
         >
@@ -259,9 +266,7 @@ export function FoldedChats({
                 )}
               >
                 <RailIcon name="chat" size="s" />
-                <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap [mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]">
-                  {title}
-                </span>
+                <span className={NAME_FADE}>{title}</span>
                 {waits && <StoppedMark />}
               </DropdownMenuItem>
             );
@@ -366,10 +371,9 @@ function SessionRow({
               it: its name in full ink and weight, no dot (the user, 2026-11-06: "just bold is
               enough") and no word beside it (live 2026-10-22: "needs you" and "working" were one
               thing too many). */}
-          {/* A long name fades out at the row's edge, as Claude's sidebar does, never "…". */}
           <span
             className={cn(
-              "min-w-0 flex-1 overflow-hidden whitespace-nowrap [mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]",
+              NAME_FADE,
               fresh && "font-bold text-ink",
               !session.title && "text-ink-3",
               landed && NAME_LANDED,

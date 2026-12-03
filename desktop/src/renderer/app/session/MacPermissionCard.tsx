@@ -1,4 +1,4 @@
-// Grok Bot's "Waiting for permission on <Mac>" card, under the step of a Mac tool macOS keeps Atlas
+// The "Waiting for permission on <Mac>" card, under the step of a Mac tool macOS keeps Atlas
 // out of: what to allow, and on the Mac in question Open settings (and, for Full Disk Access, which
 // takes hold only when Atlas opens again, Reopen Atlas); for Files' folders, Allow, which brings up
 // macOS's own prompt for each folder. The step carries on by itself once the

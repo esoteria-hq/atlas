@@ -187,7 +187,7 @@ def test_search_offers_githubs_reads_but_never_what_atlas_never_runs(
 def test_atlas_never_writes_a_repositorys_files_and_sends_the_change_to_a_coding_job(
     fake_openai: FakeOpenAI, rpc: Rpc, github: FakeGitHub, action: str, arguments: Json
 ) -> None:
-    """Grok Bot: "There is no inline tool that commits files … any change to repository
+    """The rule: "There is no inline tool that commits files … any change to repository
     contents, however small, goes through a cloud agent" (source-control SKILL.md, line 13)."""
     result = read(fake_openai, rpc, action, {"owner": "acme", "repo": "private", **arguments})
 
@@ -259,7 +259,7 @@ def test_atlas_never_makes_a_branch_but_its_own(
 def test_a_branch_of_atlass_own_for_a_coding_job_is_made_without_a_click(
     fake_openai: FakeOpenAI, rpc: Rpc, github: FakeGitHub
 ) -> None:
-    """Grok Bot's one exception: "On GitHub, `create_branch` is the one exception, for giving an
+    """The one exception: "On GitHub, `create_branch` is the one exception, for giving an
     agent a branch to work on" (source-control SKILL.md, line 13)."""
     branch = {"owner": "acme", "repo": "private", "branch": "atlas/fix-typo", "from_branch": "main"}
 
@@ -302,7 +302,7 @@ def test_a_pull_request_waits_on_its_card_and_approve_opens_exactly_it(
     [
         ("add_issue_comment", {"issue_number": 4, "body": "Fixed in #9."}),
         ("pull_request_review_write", {"method": "create", "pullNumber": 4, "body": "LGTM"}),
-        ("update_pull_request", {"pullNumber": 9, "reviewers": ["akash"]}),
+        ("update_pull_request", {"pullNumber": 9, "reviewers": ["sasha"]}),
     ],
 )
 def test_what_other_people_see_waits_on_its_card_though_the_request_covers_it(
@@ -318,7 +318,7 @@ def test_what_other_people_see_waits_on_its_card_though_the_request_covers_it(
 def test_a_pull_request_from_a_branch_that_isnt_atlass_own_is_refused(
     fake_openai: FakeOpenAI, rpc: Rpc, github: FakeGitHub
 ) -> None:
-    result = change(fake_openai, rpc, "create_pull_request", {**OPEN_PR, "head": "akash/feature"})
+    result = change(fake_openai, rpc, "create_pull_request", {**OPEN_PR, "head": "sasha/feature"})
 
     assert result["error"].startswith("Not sent: Atlas opens pull requests only from its own")
     assert github.mcp.tool_calls == []
@@ -331,7 +331,7 @@ def test_a_pull_request_from_a_branch_that_isnt_atlass_own_is_refused(
         ({"login": "octocat", "id": 42}, False),
         # The user renamed their login since connecting: still theirs, by GitHub's id.
         ({"login": "octocat-renamed", "id": 42}, False),
-        ({"login": "akash", "id": 77}, True),
+        ({"login": "sasha", "id": 77}, True),
         # Someone else took the user's old login.
         ({"login": "octocat", "id": 99}, True),
     ],

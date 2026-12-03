@@ -91,7 +91,7 @@ def is_record(member: str) -> bool:
 
 
 def _body(content: str) -> str:
-    """SKILL.md without its frontmatter, as Grok Bot's Skill returns it."""
+    """SKILL.md without its frontmatter, as Skill returns it."""
     text = content.lstrip("\ufeff").replace("\r\n", "\n")
     if not text.startswith("---\n"):
         return text
@@ -106,7 +106,7 @@ def instructions_of(name: str) -> str:
     return _body(str(catalog.load(name)["content"])).strip()
 
 
-# The most skills one search names, as Grok Bot's Skill tool does.
+# The most skills one search names.
 MATCHES = 10
 _LOAD_ONE = "Call Skill with one of these names to load it."
 
@@ -258,7 +258,7 @@ def _words(identity: str) -> str:
 def _kept_frontmatter(name: str, context: ToolContext) -> str:
     """The frontmatter lines, other than name and description, of the skill `name` saves over (the
     user's own version, else the built-in it is a version of), so a rewrite from a body keeps them,
-    as Grok Bot's UpdateSkill keeps keys it doesn't use: a brief's `sources` among them, which its
+    even keys it doesn't use: a brief's `sources` among them, which its
     runs take their tools from. Empty for a new skill."""
     try:
         current = catalog.load(management.saved_name(name), extra_roots=context.skill_roots)

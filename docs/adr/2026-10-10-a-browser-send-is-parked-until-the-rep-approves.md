@@ -17,9 +17,9 @@ can't always tell which click reaches a person.
 
 - **Hand-off only:** Atlas never clicks Send, and the rep always presses it on the Screen.
   Rejected as the default: it needs the rep present. It stays as the fallback.
-- **The run waits on the card,** as Hermes and Grok Bot do. Rejected: it breaks
+- **The run waits on the card,** as Hermes does. Rejected: it breaks
   proposing-never-blocks, and it can't work at night.
-- **A reviewer model checks every click** (Grok Bot's Auto Review). Rejected: it costs a model
+- **A reviewer model checks every click.** Rejected: it costs a model
   call per click, and a reviewer can be talked round by the page it is reading.
 
 ## Consequences

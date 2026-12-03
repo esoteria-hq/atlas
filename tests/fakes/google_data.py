@@ -25,7 +25,7 @@ class Mail:
     subject: str
     text: str = ""
     html: str = ""
-    to: str = "Vivek <vivek@esoteria.ai>"
+    to: str = "Rowan <rowan@example.com>"
     cc: str = ""
     bcc: str = ""
     date: str = "Thu, 09 Oct 2026 09:30:00 -0700"

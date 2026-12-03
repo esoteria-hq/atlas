@@ -114,8 +114,8 @@ export function EmailInPlace({
   // What the user changed is measured against the email as it showed when they began: a change
   // in words landing meanwhile is never undone by fields they didn't touch.
   const [opened] = useState(email);
-  // Its words show as they will arrive until the user clicks into them (Grok Bot's preview and
-  // edit), and again once they leave them: after the click that took them away has landed.
+  // Its words show as they will arrive until the user clicks into them,
+  // and again once they leave them: after the click that took them away has landed.
   const [writing, setWriting] = useState(false);
   const leave = useLeaveAfterPress(() => setWriting(false));
   // An empty Cc stays out of the way until the user adds someone (the user, 2026-11-06).

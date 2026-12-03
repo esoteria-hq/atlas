@@ -3,7 +3,7 @@
 // not answer, in the engine's own sentence. `Ask Atlas` focuses the box and, only if it is empty,
 // starts the ask there; nothing is sent. A server whose one connection of that name is lost
 // offers Reconnect instead, which opens it in Connectors. Held for the user's yes (views ask
-// 31; needs Vivek: V43): the pause mark and `Waiting for your yes.`, the approval card being the
+// 31; V43): the pause mark and `Waiting for your yes.`, the approval card being the
 // chat's lit card; no approval card is ever drawn here.
 import { useConnectors } from "../../api/connectors";
 import { Icon } from "../../components/icon";

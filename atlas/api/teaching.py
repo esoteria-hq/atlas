@@ -1,6 +1,6 @@
-"""Teach a task, as Grok Bot teaches: record the task's cloud computer screen, then Stop recording,
+"""Teach a task: record the task's cloud computer screen, then Stop recording,
 or the recording reaching its ten minutes, has Atlas learn the task from the video in the chat,
-or Discard recording deletes it (`.scratch/teach-like-grok-bot/spec.md`)."""
+or Discard recording deletes it (`docs/specs/2026-11-03-teach-a-task.md`)."""
 
 import sqlite3
 from typing import Any, Protocol

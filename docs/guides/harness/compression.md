@@ -22,9 +22,9 @@ messages and serialized result metadata. See
   command's news (`command_news.py`: how it ended, the line its watch matched), which goes in the
   evidence of the next Task note instead when the run ended first and was woken for it, with the
   trusted `command_news.WOKEN` request; a coding job's end goes the same way (`coding_job_news.py`:
-  its state, branch, commits and summary, with `coding_job_news.WOKEN`, Grok Bot's revival: tell
+  its state, branch, commits and summary, with `coding_job_news.WOKEN`: tell
   the user only what is new and relevant or what they waited on, and stay silent on news that is
-  stale, irrelevant, already handled or a duplicate). Grok Bot's guide reminder goes there too,
+  stale, irrelevant, already handled or a duplicate). A guide reminder goes there too,
   in every run offered `Skill`, chat or not (`guide_reminders.py`): after a step whose app call
   worked, one line per app whose Connector guide no Skill call in the active history loaded
   (its SKILL.md; a reference file alone doesn't count), the guide being the one the tool lookup
@@ -76,8 +76,7 @@ messages and serialized result metadata. See
   summarizes. One model response's tool results share 200,000 characters
   (`tool_results.TURN_CHARS`): a result past it is sent as a short preview of its saved whole.
   Provider overflow/indivisible instructions become recoverable context waits.
-  Attached/tool/child source data over 40,000 UTF-8 bytes (`task_sources.SOURCE_BYTES`, Grok
-  Bot's size for a connector result it writes to a file) becomes a saved result of the reading
+  Attached/tool/child source data over 40,000 UTF-8 bytes (`task_sources.SOURCE_BYTES`) becomes a saved result of the reading
   task's session (`saved/<name>.txt`, read with `Read` and `SearchFiles`), its start (20,000
   bytes of whole lines) and end (4,000 bytes) sent after a line naming its path, size, lines and
   the offset that reads on from exactly where the start stops; tools that cut their

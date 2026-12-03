@@ -1,43 +1,30 @@
 // What Atlas did's month line counts every say-so an action went on, so its parts add up to the
 // month's total: a request the user made ("you asked for") and an earlier Allow once too.
 import { describe, expect, it } from "vitest";
-import type { TrailRecord } from "../../src/renderer/api/trail";
+import type { MonthBy } from "../../src/renderer/api/trail";
 import { byWords, monthSaid } from "../../src/renderer/app/trail/trail-words";
 
-const NOW = new Date(2026, 9, 29, 9, 30);
-
-const out = (id: string, by: TrailRecord["by"]): TrailRecord => ({
-  id,
-  kind: "did",
-  at: new Date(2026, 9, 28, 10).toISOString(),
-  text: "Sent it",
-  out: true,
-  by,
-});
+const out = (by: NonNullable<MonthBy["by"]>): MonthBy => ({ by, count: 1 });
 
 describe("the month's line", () => {
   it("names a request the user made and an earlier Allow once, so its parts add up", () => {
-    const records = [
-      out("a", { kind: "yes" }),
-      out("b", { kind: "asked" }),
-      out("c", { kind: "asked" }),
-      out("d", { kind: "allowed_once" }),
-      out("e", { kind: "auto_review" }),
+    const month = [
+      out({ kind: "yes" }),
+      out({ kind: "asked" }),
+      out({ kind: "asked" }),
+      out({ kind: "allowed_once" }),
+      out({ kind: "auto_review" }),
     ];
 
-    expect(monthSaid(records, NOW)).toBe(
+    expect(monthSaid(month)).toBe(
       "This month Atlas acted in your name 5 times: 1 on your yes, 2 you asked for, 1 allowed by Auto Review and 1 allowed by your Allow once.",
     );
   });
 
   it("still says every one on your yes when each went on a click, a spoken or a typed yes", () => {
-    const records = [
-      out("a", { kind: "yes" }),
-      out("b", { kind: "spoken" }),
-      out("c", { kind: "typed" }),
-    ];
+    const month = [out({ kind: "yes" }), out({ kind: "spoken" }), out({ kind: "typed" })];
 
-    expect(monthSaid(records, NOW)).toBe(
+    expect(monthSaid(month)).toBe(
       "This month Atlas acted in your name 3 times, every one on your yes.",
     );
   });
@@ -64,25 +51,23 @@ describe("the month's line", () => {
 
   // The round's Wake-ups are Atlas's own work, so the month counts them with it.
   it("counts a Wake-up the hourly round started as on its own", () => {
-    const records = [
-      out("a", { kind: "own" }),
-      out("b", { kind: "round", name: "Acme's deal moved to Contract sent." }),
+    const month = [
+      out({ kind: "own" }),
+      out({ kind: "round", name: "Acme's deal moved to Contract sent." }),
     ];
 
-    expect(monthSaid(records, NOW)).toBe(
-      "This month Atlas acted in your name 2 times: 2 on its own.",
-    );
+    expect(monthSaid(month)).toBe("This month Atlas acted in your name 2 times: 2 on its own.");
   });
 
   // R48: the seeded month, word for word, one line on the smallest window.
   it("says the seeded month in its short words", () => {
-    const records = [
-      out("a", { kind: "yes" }),
-      out("b", { kind: "asked" }),
-      out("c", { kind: "asked" }),
-      out("d", { kind: "rule", name: "Send Acme follow-ups without asking" }),
+    const month = [
+      out({ kind: "yes" }),
+      out({ kind: "asked" }),
+      out({ kind: "asked" }),
+      out({ kind: "rule", name: "Send Acme follow-ups without asking" }),
     ];
-    expect(monthSaid(records, NOW)).toBe(
+    expect(monthSaid(month)).toBe(
       "This month Atlas acted in your name 4 times: 1 on your yes, 2 you asked for and 1 under your rules.",
     );
   });
@@ -98,10 +83,10 @@ describe("the month's line", () => {
       "allowed_once",
       "own",
     ] as const;
-    const records = kinds.map((kind, i) =>
-      out(String(i), kind === "routine" || kind === "rule" ? { kind, name: "X" } : { kind }),
+    const month = kinds.map((kind) =>
+      out(kind === "routine" || kind === "rule" ? { kind, name: "X" } : { kind }),
     );
-    const said = monthSaid(records, NOW) ?? "";
+    const said = monthSaid(month) ?? "";
     const total = Number(/acted in your name (\d+) times/.exec(said)?.[1]);
     const parts = [...said.matchAll(/(?:: |, | and )(\d+) /g)].reduce(
       (sum, m) => sum + Number(m[1]),

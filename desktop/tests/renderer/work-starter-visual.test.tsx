@@ -14,7 +14,12 @@ import * as starterOrder from "../../src/renderer/app/work/starter-order";
 import { type LastMade, lastMadeOf } from "../../src/renderer/app/work/starter-order";
 import { createNavigator, NavigatorContext } from "../../src/renderer/store/nav";
 import { StarterTile } from "../../src/renderer/app/work/StarterTile";
-import { SUBJECT_OF, type Subject, subjectOf } from "../../src/renderer/app/work/starter-subject";
+import {
+  SUBJECT_OF,
+  type Subject,
+  subjectLines,
+  subjectOf,
+} from "../../src/renderer/app/work/starter-subject";
 import type { Meeting } from "../../src/renderer/api/meetings";
 import { connector } from "./work-fixtures";
 import { draw, everDrawn, fakeSources } from "./board-fixtures";
@@ -419,6 +424,145 @@ describe("a start's true subject (V-R5's table)", () => {
     );
     expect(button.querySelector("[data-peek]")).toBeNull();
     expect(button.querySelector("[data-face]")).not.toBeNull();
+  });
+});
+
+describe("a start's line names its subject (ESO-168)", () => {
+  const inbox = starter({
+    id: "sales-inbox",
+    title: "Who to answer first",
+    kind: "outreach",
+    say: "Anything from buyers in my inbox today that I need to jump on?",
+    whole: true,
+  });
+  const call = starter({
+    id: "pre-call-plan",
+    title: "A plan for a call",
+    kind: "calls",
+    say: "I have a discovery call with ",
+  });
+  const faces: Subject = { kind: "faces", names: ["Priya Shah", "Dana Lee"] };
+  const lineOf = (button: HTMLElement) => button.querySelector("[data-start-line]");
+
+  it("names the people who wait on the user in place of its words, which stay in its description", () => {
+    const button = tile(inbox, null, false, faces);
+    expect(lineOf(button)).toHaveAttribute("data-line-form", "subject");
+    expect(lineOf(button)?.textContent).toBe("Priya Shah and Dana Lee wait on you");
+    expect(button).toHaveAccessibleDescription(
+      "“Anything from buyers in my inbox today that I need to jump on?”, Priya Shah and Dana Lee wait on you",
+    );
+  });
+
+  it("names one person alone", () => {
+    const button = tile(inbox, null, false, { kind: "faces", names: ["Priya Shah"] });
+    expect(lineOf(button)?.textContent).toBe("Priya Shah waits on you");
+  });
+
+  it("names the meeting it will plan for", () => {
+    const button = tile(call, null, false, {
+      kind: "time",
+      time: "11:00 am",
+      title: "Acme renewal",
+    });
+    expect(lineOf(button)).toHaveAttribute("data-line-form", "subject");
+    expect(lineOf(button)?.textContent).toBe("For Acme renewal");
+  });
+
+  it("keeps its words with no subject", () => {
+    const button = tile(call);
+    expect(lineOf(button)).toHaveAttribute("data-line-form", "blank");
+    expect(lineOf(button)?.textContent).toBe("“I have a discovery call with”");
+  });
+
+  it("names its subject over when it last made something, and says what it needs over both", () => {
+    const made: LastMade = {
+      kind: "lines",
+      lines: ["Globex is waiting"],
+      at: Date.UTC(2026, 10, 12),
+    };
+    expect(lineOf(tile(inbox, made, false, faces))?.textContent).toBe(
+      "Priya Shah and Dana Lee wait on you",
+    );
+    const needs = tile(
+      { ...inbox, title: "Who else", canRun: false, needsName: "Gmail" },
+      made,
+      false,
+      faces,
+    );
+    expect(lineOf(needs)).toHaveAttribute("data-line-form", "needs");
+    expect(lineOf(needs)?.textContent).toBe("Needs Gmail");
+  });
+
+  it("lists whole names before first names, and a meeting by its name", () => {
+    expect(subjectLines(faces)).toEqual([
+      "Priya Shah and Dana Lee wait on you",
+      "Priya and Dana wait on you",
+    ]);
+    expect(subjectLines({ kind: "time", time: "11:00 am", title: "Acme renewal" })).toEqual([
+      "For Acme renewal",
+    ]);
+  });
+
+  it("spells a name in both lines as the Rolodex shows it, and offers no first names two share", () => {
+    expect(subjectLines({ kind: "faces", names: ["shah, priya"] })).toEqual([
+      "Priya Shah waits on you",
+      "Priya waits on you",
+    ]);
+    expect(subjectLines({ kind: "faces", names: ["Priya Shah", "Priya Lee"] })).toEqual([
+      "Priya Shah and Priya Lee wait on you",
+    ]);
+    expect(subjectLines({ kind: "faces", names: ["Priya"] })).toEqual(["Priya waits on you"]);
+  });
+
+  it("names an untitled meeting by who is on it", () => {
+    const now = new Date(2026, 10, 13, 9, 0).getTime();
+    const untitled = {
+      id: "untitled",
+      title: "",
+      start: new Date(2026, 10, 13, 11, 0).toISOString(),
+      end: new Date(2026, 10, 13, 11, 30).toISOString(),
+      attendees: ["priya@acme.example"],
+      brief: { state: "none" },
+    } as unknown as Meeting;
+    const subject = subjectOf("pre-call-plan", { pages: [], meetings: [untitled], now });
+    expect(subject).toMatchObject({ kind: "time", title: "priya@acme.example" });
+    if (!subject) throw new Error("no subject");
+    expect(lineOf(tile(call, null, false, subject))?.textContent).toBe("For priya@acme.example");
+  });
+
+  describe("on a tile too narrow for whole names", () => {
+    const CHARS_A_LINE = 20;
+    const LINE_PX = 16;
+    afterEach(() => vi.restoreAllMocks());
+    const narrow = () =>
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: Element,
+      ) {
+        const lines = Math.max(1, Math.ceil((this.textContent ?? "").length / CHARS_A_LINE));
+        return { width: 100, height: lines * LINE_PX } as DOMRect;
+      });
+    const long: Subject = { kind: "faces", names: ["Priyanka Shahrukh", "Danielle Leeward"] };
+
+    it("shows first names, while its description keeps the whole names", () => {
+      narrow();
+      const button = tile(inbox, null, false, long);
+      expect(lineOf(button)?.textContent).toBe("Priyanka and Danielle wait on you");
+      expect(button).toHaveAccessibleDescription(
+        "“Anything from buyers in my inbox today that I need to jump on?”, Priyanka Shahrukh and Danielle Leeward wait on you",
+      );
+    });
+
+    it("keeps the whole names in its description when no line naming them fits", () => {
+      narrow();
+      const button = tile(inbox, null, false, {
+        kind: "faces",
+        names: ["Bartholomewsworth Featherstonehaugh", "Maximilianastrasse Wolfeschlegel"],
+      });
+      expect(lineOf(button)).not.toHaveAttribute("data-line-form", "subject");
+      expect(button.getAttribute("aria-description")).toContain(
+        "Bartholomewsworth Featherstonehaugh and Maximilianastrasse Wolfeschlegel wait on you",
+      );
+    });
   });
 });
 

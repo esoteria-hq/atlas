@@ -1,7 +1,6 @@
 """A research provider's daily unit cap counts the last day's calls, whatever became of them: a
 call whose units the provider never told counts its bound that day, not every day after. A run it
-refuses finishes its turn and pauses before its next one, as Grok Bot's caps never stop a run
-mid-step."""
+refuses finishes its turn and pauses before its next one: a cap never stops a run mid-step."""
 
 import time
 from contextlib import closing

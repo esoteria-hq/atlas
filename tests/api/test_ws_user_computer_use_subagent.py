@@ -1,5 +1,5 @@
 """A userComputerUse Subagent drives one app on the user's own computer over the device line, with
-Grok Bot's instructions for the user's computer, only from a chat and only while a computer with
+the instructions for the user's computer, only from a chat and only while a computer with
 Apps switched on is connected; with Apps switched off there, the computer refuses
 (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md). The user
 always allows Notes here: asking first is `test_mac_app_permission.py`'s."""
@@ -17,13 +17,13 @@ from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_tool_catalog, frozen_tools
 from tests.api.atlas_card_results import settled
 from tests.api.fake_mac import FakeMac, mac_on_the_line
-from tests.api.grok_words import grok_words
 from tests.api.model_calls import at_rest
 from tests.api.rpc import Json, Rpc
 from tests.api.test_ws_browser_vision import page_picture
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
 from tests.fakes.reviewer import allowed, blocked, proposed, review, reviewed
 from tests.fakes.side_calls import is_side_call, is_vision_call
+from tests.outside_words import outside_words
 from tests.waits import HANG_GUARD
 
 NOTES = {
@@ -175,7 +175,7 @@ def test_a_chat_starts_usercomputeruse_and_its_app_actions_reach_the_users_compu
     ):
         assert section in prompt_sent(told), section
     assert "## Your cloud computer" not in prompt_sent(told)
-    assert grok_words(prompt_sent(told)) == []
+    assert outside_words(prompt_sent(told)) == []
     assert "`Status: done`, `Status: partial` or `Status: blocked`" in prompt_sent(told)
     names = {tool["name"] for tool in told["tools"]}
     assert {"ListMacApps", "ReadMacAppState", "ClickInMacApp", "TypeInMacApp"} <= names

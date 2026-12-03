@@ -1,5 +1,5 @@
 """What a card reaching people shows of how it goes out (.scratch/approvals-auto-review/spec.md,
-"How a send goes out", Q4, Q21): on an email or Slack draft card, Grok's mode, "draft" while the
+"How a send goes out", Q4, Q21): on an email or Slack draft card, its mode, "draft" while the
 account's sends wait on their draft card and "send" once the user chose Send without a draft from
 now on (Drafts off, `store.permission_levels`), and while it is "draft" the Allow automatically
 rule its menu offers for exactly this card's recipients, which only the user's click saves (source
@@ -54,7 +54,7 @@ def draft_fields(database: sqlite3.Connection, card: Card) -> dict[str, object]:
 
 
 def paused_by_rule(database: sqlite3.Connection, card: Card) -> str | None:
-    """The user's Ask first rule, as saved, that paused `card`'s action (Grok's "Paused by your
+    """The user's Ask first rule, as saved, that paused `card`'s action (the card's "Paused by your
     Ask first rule"); None when nothing did, or Auto Review stopped it on its own."""
     block = auto_review_blocks.of_card(database, card.id)
     rule: object = block.verdict.get("paused_by_rule") if block else None

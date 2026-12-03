@@ -1,4 +1,4 @@
-"""A coding job, Grok Bot's way with its cloud agent: Atlas hands repository work to Atlas's coding
+"""A coding job: Atlas hands repository work to Atlas's coding
 agent with `CodingAgent`, which answers at once; the run that launched it waits on the job as on a
 background command, and is woken when it ends with its state, branch, commits and summary in its
 Task note, never polling. The user's Stop ends it, and only the main agent may start one."""

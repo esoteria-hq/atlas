@@ -86,7 +86,7 @@ function stepWords(step: ToolStep, replyEnded: boolean): StepView {
 /** What a step says while Atlas waits on a busy provider: "Waiting on Slack: it limits how often
  * Atlas may read (about a minute)". */
 export function describeWait({ provider, reason, seconds, permission }: ProviderWait): string {
-  // A Mac tool waiting for the user to let Atlas in: Grok Bot's words, its card says the rest.
+  // A Mac tool waiting for the user to let Atlas in: these words, its card says the rest.
   if (permission) return `Waiting for permission on ${permission.device_name}`;
   return `Waiting on ${provider}: ${reason} (${aboutHowLong(seconds)})`;
 }

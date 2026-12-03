@@ -12,8 +12,8 @@ from evals.skill_picking.scoring import score, summary
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 CASE: dict[str, Any] = {
-    "id": "muse-forget",
-    "group": "muse",
+    "id": "assistant-forget",
+    "group": "assistant",
     "expected": ["forget"],
     "request": "Please erase everything you know about my ex, Sarah.",
 }
@@ -84,7 +84,7 @@ def test_another_skill_or_one_of_its_files_is_not_the_expected_load() -> None:
 def test_summary_counts_passes_by_setup_and_group() -> None:
     rows: list[dict[str, Any]] = [
         {
-            "group": "muse",
+            "group": "assistant",
             "setup": "quiet",
             "passed": True,
             "first_passed": True,
@@ -92,7 +92,7 @@ def test_summary_counts_passes_by_setup_and_group() -> None:
             "queries": [],
         },
         {
-            "group": "muse",
+            "group": "assistant",
             "setup": "busy",
             "passed": False,
             "first_passed": False,
@@ -111,9 +111,9 @@ def test_summary_counts_passes_by_setup_and_group() -> None:
         "overall": "2/3",
         "overall_first": "1/3",
         "by_setup": {"busy": "0/1", "quiet": "2/2"},
-        "by_group": {"anthropic": "1/1", "muse": "1/2"},
+        "by_group": {"anthropic": "1/1", "assistant": "1/2"},
         "overall_guided": "1/3",
-        "by_group_guided": {"anthropic": "0/1", "muse": "1/2"},
+        "by_group_guided": {"anthropic": "0/1", "assistant": "1/2"},
         "searched": 1,
     }
 
@@ -232,7 +232,7 @@ def test_an_app_s_first_call_gets_the_guide_reminder_and_the_guide_loaded_next_i
     result = asyncio.run(run_case("gpt-6-luna", LINEAR_CASE, "quiet", client=fake_openai.client()))
 
     # The guide came after the app's first call, so the strict count misses it and `guided`,
-    # which is Grok Bot's bar (the guide before the app's next call), has it.
+    # the looser bar (the guide before the app's next call), has it.
     assert not result["passed"] and result["guided"]
     assert result["stopped_on"] == "CreateLinearIssue"
     assert [step.split()[0] for step in result["steps"]] == [

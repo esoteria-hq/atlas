@@ -239,7 +239,11 @@ describe("Settings › Model", () => {
   });
 
   it.each([
-    ["missing", "Atlas can't find Codex on this computer.", "npm install -g @openai/codex"],
+    [
+      "missing",
+      "Atlas can't find Codex on this computer.",
+      "curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release 0.172.0",
+    ],
     ["signed-out", "Codex isn't signed in.", "codex login"],
     ["api-key", "signed in with an API key, not a ChatGPT plan", "codex logout"],
   ] as const)(

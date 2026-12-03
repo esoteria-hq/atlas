@@ -1,4 +1,4 @@
-// A picture seen on its own (Grok Bot's viewer): large in the middle of the window over the app,
+// A picture seen on its own: large in the middle of the window over the app,
 // blurred and dimmed behind it, its caption under it, Download and close at the top, and ‹ › to
 // the other pictures it was shown with. It opens fitted to the window, a small one made larger;
 // the zoom bar (− % + Fit 1:1), a pinch or ⌘ and scroll, the + − 0 keys and a double-click zoom

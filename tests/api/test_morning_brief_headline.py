@@ -20,9 +20,9 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
 
-HEADLINE = "Answer Akash's five questions before the 7 pm call"
-WHY = "Akash's answers decide whether the pilot goes ahead."
-BODY = "# First move\n\nAnswer Akash's questions before the 7 pm call."
+HEADLINE = "Answer Sasha's five questions before the 7 pm call"
+WHY = "Sasha's answers decide whether the pilot goes ahead."
+BODY = "# First move\n\nAnswer Sasha's questions before the 7 pm call."
 MADE = datetime(2026, 11, 4, 6, 0, tzinfo=UTC)
 
 
@@ -94,7 +94,7 @@ def test_a_headline_names_a_clock_time_never_a_time_of_day_that_passes(
     rpc.call("brief.generate", {"kind": "morning"})
     (document,) = wait_documents(rpc, 1)
 
-    # The brief stays on Home all day, so it names the hour, as Grok Bot writes times.
+    # The brief stays on Home all day, so it names the hour.
     [refused] = refusals(fake_openai)
     assert "clock time" in refused and "12:00" in refused
     assert document["title"] == "Two renewals need you by 12:00"
@@ -120,12 +120,12 @@ def test_a_meeting_brief_keeps_its_meetings_name_and_is_refused_a_headline(
 
 
 LONG_SENTENCES = (
-    "Akash asked five questions about the pilot's security review on Monday. "
+    "Sasha asked five questions about the pilot's security review on Monday. "
     "He wants answers on data residency, single sign-on, audit logs and the retention window, "
     "and he asked on 1 November for the signed order form."
 )
 ONE_LONG_SENTENCE = (
-    "Akash asked about data residency, single sign-on, audit logs, the retention window, the "
+    "Sasha asked about data residency, single sign-on, audit logs, the retention window, the "
     "renewal date, the support tier, the onboarding plan, the success criteria and the signed "
     "order form before tonight's call"
 )
@@ -142,10 +142,10 @@ def test_every_cards_line_ends_at_a_sentence_else_a_whole_word(
     shown = {d["id"]: d["preview"] for d in rpc.call("document.list")["documents"]}
 
     assert shown[sentences] == (
-        "Akash asked five questions about the pilot's security review on Monday."
+        "Sasha asked five questions about the pilot's security review on Monday."
     )
     assert shown[one] == (
-        "Akash asked about data residency, single sign-on, audit logs, the retention window, the "
+        "Sasha asked about data residency, single sign-on, audit logs, the retention window, the "
         "renewal date, the support tier, the onboarding plan, the success criteria and the signed…"
     )
     assert shown[short] == "Globex is ready."
@@ -156,7 +156,7 @@ def test_a_cards_line_never_ends_at_a_titles_or_an_abbreviations_full_stop(
 ) -> None:
     clock.now = MADE
     body = (
-        "Akash wants the security review settled this week. He asked to meet Mr. Patel and "
+        "Sasha wants the security review settled this week. He asked to meet Mr. Patel and "
         "J. Okafor of Acme Inc. with their whole buying committee about data residency, single "
         "sign-on, audit logs and the retention window before Friday's call."
     )
@@ -164,4 +164,4 @@ def test_a_cards_line_never_ends_at_a_titles_or_an_abbreviations_full_stop(
 
     [shown] = [d for d in rpc.call("document.list")["documents"] if d["id"] == met]
 
-    assert shown["preview"] == "Akash wants the security review settled this week."
+    assert shown["preview"] == "Sasha wants the security review settled this week."

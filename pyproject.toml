@@ -91,7 +91,7 @@ extend-exclude = [
   "tests/**/fixtures",
   "skills/custom-connector-setup/SKILL.md",
   "skills/documents/pdf/references/existing-pdfs.md",
-  # Grok plugin skills keep every captured file as captured, scripts byte for byte.
+  # Imported plugin skills keep every captured file as captured, scripts byte for byte.
   "skills/agentmail*",
   "skills/apify-*",
   "skills/atlassian-*",
@@ -245,7 +245,7 @@ layers = [
     # The base: small modules that import nothing of Atlas outside this layer.
     """apollo_scopes : app_sites : apps_entry : authority : bearer : browser_state : card_kinds : \
     coding_agent_kinds : coding_job_results : computer_lifecycle : config_file : \
-    config_proactivity : config_text : connection_problems : connector_tiles : credential_shapes : \
+    config_profile : config_proactivity : config_text : connection_problems : connector_tiles : credential_shapes : \
     credential_values : crm_account : desktop_version : document_models : file_kinds : \
     file_limits : forgotten_topics : home_paths : http_pools : item_links : \
     linear_event_route : \

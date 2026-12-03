@@ -1,5 +1,5 @@
-"""A file a helper made reaches the user when the chat attaches it by its id, as Grok Bot's parent
-sends what its helpers made, with no cloud computer needed; the helper's earlier attempts stay
+"""A file a helper made reaches the user when the chat attaches it by its id, the parent sending
+what its helpers made, with no cloud computer needed; the helper's earlier attempts stay
 unseen (.scratch/verification-2026-11-03/issues/57-helper-files-reach-the-chat.md)."""
 
 import time

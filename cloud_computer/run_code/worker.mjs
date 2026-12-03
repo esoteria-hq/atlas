@@ -1,4 +1,4 @@
-// browser_run_code's worker, Grok Bot's design: one async Playwright function, run on the task's
+// browser_run_code's worker: one async Playwright function, run on the task's
 // page through an allow-list. The service starts it for one call, writes the call as one JSON line
 // on stdin, answers its questions (does this press send?) one line each, and reads its one answer.
 //

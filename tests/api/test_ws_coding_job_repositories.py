@@ -165,7 +165,7 @@ def test_the_screenshots_and_recording_its_report_names_go_in_its_pull_request(
     fake_cloud_computer.finish_coding_job(job_id, summary=said)
     rpc.events_until_complete(session_id=session)
 
-    # Each is linked in the pull request, served by Atlas, as Cursor's artifacts are by cursor.com.
+    # Each is linked in the pull request, served by Atlas.
     assert github.pr is not None
     body = github.pr["body"]
     links = dict(re.findall(r"\[([\w.-]+)\]\((https://atlas\.example\.com/shared/[^)]+)\)", body))
@@ -387,7 +387,7 @@ def test_a_new_project_starts_unpublished_and_is_published_only_on_the_users_ans
     fake_cloud_computer: FakeCloudComputer,
     github: FakeGitHub,
 ) -> None:
-    # Grok Bot's new_repo starts an unpublished draft; creating a repository needs a yes first.
+    # A new repository starts as an unpublished draft; creating one needs a yes first.
     built = _built(fake_openai, rpc, fake_cloud_computer)
     session, job_id = built["session"], built["job_id"]
 
@@ -442,8 +442,8 @@ def test_a_new_project_is_published_private_never_public(
     fake_cloud_computer: FakeCloudComputer,
     github: FakeGitHub,
 ) -> None:
-    # As Grok Bot's: its choices are only you or your team, never public (its study's
-    # skills/managed/source-control/SKILL.md:27); making it public is the user's own step on GitHub.
+    # Its choices are only you or your team, never public; making it public is the user's own
+    # step on GitHub.
     built = _built(fake_openai, rpc, fake_cloud_computer)
     session, job_id = built["session"], built["job_id"]
     public = {**PUBLISH, "job_id": job_id, "visibility": "public"}

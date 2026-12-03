@@ -55,7 +55,7 @@ export const DAN = row("Dan Okafor", "dan@acme.com", {
 
 export const PRIYA = row("Priya Shah", "priya@acme.com", {
   company: "Acme",
-  also: ["priya.shah@gmail.com"],
+  also: ["priya.shah.example@gmail.com"],
   title: "Head of Procurement",
   tab: "not_sure_yet",
   last_touch_at: seconds(9, 2, 18, 40),

@@ -1,4 +1,4 @@
-"""DraftExternalMessage, Grok Bot's one draft card for every email, Slack message and text that
+"""DraftExternalMessage, one draft card for every email, Slack message and text that
 leaves under the user's name (`.scratch/atlas-harness-v2/spec.md`, Tools; THIRD_PARTY_NOTICES.md).
 `platform` picks the channel, and the call takes that channel's own fields, as its direct send
 takes them (SendEmail, SendSlackMessage, SendIMessage): the card is the one those make, which
@@ -120,9 +120,7 @@ def _fields() -> JsonObject:
     return merged
 
 
-# Grok Bot's DraftExternalMessage word for word, with Atlas's names and channels: Slack's
-# connector and its routing fields became Atlas's own, a text was added, Sand became Atlas, and
-# its providerIdentifier and from fields, which Atlas has no use for, were left out.
+# What the model is told DraftExternalMessage does and takes.
 _SCHEMA: JsonObject = {
     "description": (
         "Draft an email, Slack message or text for the user to review as an editable draft card"

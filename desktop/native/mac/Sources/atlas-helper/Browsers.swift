@@ -11,7 +11,7 @@ enum Browsers {
 
     /// Whether the app is a web browser: Launch Services lists it among the apps that open an
     /// https address. A general rule, so Firefox, Zen, Orion or one no list names is a browser
-    /// too; an Electron app (Slack, Notion, Cursor) claims only its own scheme and isn't. A few
+    /// too; an Electron app (Slack, Notion, VS Code) claims only its own scheme and isn't. A few
     /// other apps claim https too (iTerm, ChatGPT), and are treated as browsers: leaning to refusing.
     /// Asked on `window-text`'s one queue only.
     static func isWebBrowser(_ app: NSRunningApplication) -> Bool {

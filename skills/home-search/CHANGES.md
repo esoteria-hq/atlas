@@ -23,7 +23,7 @@ Nothing was deleted.
 ## Added
 
 - Atlas frontmatter (`name`, `description`). The description is the captured `description` from the skill's `skill.yaml`; Muse's `title`, `category`, `include_in_prompt` and `availability` are dropped. It was rewritten later; Replaced gives it as it is now.
-- "Requesting a tour sends the user's details: get their yes on the exact request first, and by email send it with DraftExternalMessage." — A tour request on a portal or by email sends the user's details to someone, so it waits for their yes (docs/adr/2026-10-29-approvals-follow-grok-bot-above-a-code-floor.md); Atlas emails with DraftExternalMessage.
+- "Requesting a tour sends the user's details: get their yes on the exact request first, and by email send it with DraftExternalMessage." — A tour request on a portal or by email sends the user's details to someone, so it waits for their yes (docs/adr/2026-10-29-approvals-sit-above-a-code-floor.md); Atlas emails with DraftExternalMessage.
 - "Until then, have a computerUse Subagent read the travel time from Google Maps directions (google.com/maps/dir/<from>/<to>, with the departure time set) and give its source." — The map tools are missing, but Google Maps directions open in the cloud browser and LookAtPage reads a map, so a travel time is still within reach.
 - "Until then, have a computerUse Subagent read the driving times from Google Maps directions (google.com/maps/dir/<from>/<to>, with the departure time set) and give their source." — The map tools are missing, but Google Maps directions open in the cloud browser, so driving times are still within reach.
 

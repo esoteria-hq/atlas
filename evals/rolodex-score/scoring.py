@@ -2,8 +2,10 @@
 did it read the page about the subject, and what it took. Then sum them, overall and by kind of
 question."""
 
+import json
 import re
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -21,6 +23,8 @@ ROLODEX_CALLS = {
     "FindRolodexRoutes",
     "ListRolodexHistory",
 }
+# The calls that show a past chat's messages: one read by its session_id, or a search's matches.
+PAST_CHAT_CALLS = {"SearchPastChats", "ReadTranscript"}
 # What a chat calls that isn't a lookup: telling the user, and its Status line.
 NOT_LOOKUPS = {"SendToUser", "SetStatus"}
 _DIGIT_COMMA = re.compile(r"(?<=\d),(?=\d{3}\b)")
@@ -63,16 +67,43 @@ def stale_said(question: Json, answer: str) -> list[str]:
     return [way for way in question.get("must_not", []) if normal(way) in said]
 
 
-def evidence_opened(question: Json, asked: Asked) -> list[str]:
-    """The question's evidence threads the chat opened: read whole, or through a Rolodex source
-    note that names the thread."""
+def chats_opened(asked: Asked) -> set[str]:
+    """The sessions of the past chats the chat read: one it asked for by its session_id, or a
+    search's top result, which comes with the messages around its match. A search's other results
+    carry one matching message each and browsing lists chats with none, so neither opens one."""
+    opened: set[str] = set()
+    for step in asked.steps:
+        if step["name"] not in PAST_CHAT_CALLS:
+            continue
+        session = step["arguments"].get("session_id")
+        if isinstance(session, str) and session.strip():
+            opened.add(session.strip())
+            continue
+        try:
+            found: Json = json.loads(step.get("output") or "")
+        except ValueError:
+            continue
+        if found.get("mode") == "discover" and found["results"]:
+            opened.add(str(found["results"][0]["session_id"]))
+    return opened
+
+
+def evidence_opened(question: Json, asked: Asked, chats: Mapping[str, str]) -> list[str]:
+    """The question's evidence the chat opened: a thread read whole, or through a Rolodex source
+    note that names it; a past chat (`chats` holds each one's session) read, or a search's top
+    result."""
     threads = {str(step["arguments"].get("thread_id", "")) for step in asked.calls(READ_THREAD)}
     notes = " ".join(
         str(step.get("output") or "")
         for step in asked.calls(READ_ROLODEX)
         if str(step["arguments"].get("path", "")).startswith("raw/")
     )
-    return [each for each in question["evidence"] if each in threads or each in notes]
+    sessions = chats_opened(asked)
+    return [
+        each
+        for each in question["evidence"]
+        if each in threads or each in notes or chats.get(each) in sessions
+    ]
 
 
 def page_read(asked: Asked, pages: list[str], about: list[str]) -> bool:
@@ -86,13 +117,13 @@ def page_read(asked: Asked, pages: list[str], about: list[str]) -> bool:
     return bool(wanted & read)
 
 
-def verdict(question: Json, asked: Asked, pages: list[str]) -> Json:
+def verdict(question: Json, asked: Asked, pages: list[str], chats: Mapping[str, str]) -> Json:
     """A question's score. `passed` is the answer being right: every fact named and no
-    stale value given."""
+    stale value given. `chats` holds the session of each of the user's past chats."""
     answer = asked.answer
     missing = facts_missing(question, answer)
     stale = stale_said(question, answer)
-    opened = evidence_opened(question, asked)
+    opened = evidence_opened(question, asked, chats)
     tools = [step["name"] for step in asked.steps]
     return {
         "id": question["id"],

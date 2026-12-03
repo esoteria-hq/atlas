@@ -23,7 +23,7 @@ def session_id(rpc: Rpc) -> str:
     return rpc.call("session.create")["session_id"]
 
 
-def test_the_model_is_offered_update_memory_and_recall_memory_in_grok_bots_shape(
+def test_the_model_is_offered_update_memory_and_recall_memory_in_their_shape(
     fake_openai: FakeOpenAI, rpc: Rpc, session_id: str
 ) -> None:
     fake_openai.reply("Hello")

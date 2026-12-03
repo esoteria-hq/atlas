@@ -80,7 +80,7 @@ describe("the Glance watcher", () => {
 
     describe("a mail page, which goes only when it names a mailbox the user connected", () => {
       it("sends no Glance of a mailbox whose address the user never connected", async () => {
-        helper.front = gmail("akash@esoteria.ai");
+        helper.front = gmail("sasha@example.com");
         await running();
 
         expect(kept).toEqual([]);
@@ -108,8 +108,8 @@ describe("the Glance watcher", () => {
       });
 
       it("sends none when the window names another address beside the connected one", async () => {
-        helper.front = gmail("akash@esoteria.ai", {
-          title: "Intro to dana@northwind.example - akash@esoteria.ai - Gmail",
+        helper.front = gmail("sasha@example.com", {
+          title: "Intro to dana@northwind.example - sasha@example.com - Gmail",
         });
         await running();
         helper.front = gmail("kash@northwind.example", {
@@ -121,13 +121,13 @@ describe("the Glance watcher", () => {
       });
 
       it("sends none when the window shows an address it can't read beside the connected one", async () => {
-        helper.front = gmail("akash@esoteria.ai", {
+        helper.front = gmail("sasha@example.com", {
           title: "Intro to dana@northwind.example - josé@acme.example - Gmail",
         });
         await running();
         helper.front = gmail("dana@northwind.example", {
           title: "Inbox - dana@northwind.example - Gmail",
-          url: "https://mail.google.com/mail/?authuser=akash%2540esoteria.ai",
+          url: "https://mail.google.com/mail/?authuser=sasha%2540esoteria.ai",
         });
         await moveAndPause({ event: "click" });
         helper.front = gmail("dana@northwind.example", {
@@ -139,12 +139,12 @@ describe("the Glance watcher", () => {
       });
 
       it("reads a mail site's address written with a trailing dot as mail", async () => {
-        helper.front = gmail("akash@esoteria.ai", {
+        helper.front = gmail("sasha@example.com", {
           url: "https://mail.google.com./mail/u/1/#inbox",
         });
         await running();
         helper.front = page({
-          title: "Mail - akash@esoteria.ai - Outlook",
+          title: "Mail - sasha@example.com - Outlook",
           url: "https://OUTLOOK.office.com./mail/inbox",
         });
         await moveAndPause({ event: "click" });
@@ -155,7 +155,7 @@ describe("the Glance watcher", () => {
       it("reads Outlook on its newer address as Outlook", async () => {
         connected = new Map([["microsoft", new Set(["dana@northwind.example"])]]);
         helper.front = page({
-          title: "Mail - akash@esoteria.ai - Outlook",
+          title: "Mail - sasha@example.com - Outlook",
           url: "https://outlook.cloud.microsoft/mail/inbox",
         });
         await running();
@@ -165,7 +165,7 @@ describe("the Glance watcher", () => {
 
       it("sends none of an app the user connected no account of", async () => {
         helper.front = page({
-          title: "Inbox - akash@esoteria.ai - Outlook",
+          title: "Inbox - sasha@example.com - Outlook",
           url: "https://outlook.office.com/mail/",
         });
         await running();
@@ -183,7 +183,7 @@ describe("the Glance watcher", () => {
     });
 
     it("leaves a page of no app Atlas can connect as it was", async () => {
-      helper.front = page({ title: "akash@esoteria.ai - Profile", url: "https://acme.com/me" });
+      helper.front = page({ title: "sasha@example.com - Profile", url: "https://acme.com/me" });
       await running();
 
       expect(kept).toHaveLength(1);
@@ -264,7 +264,7 @@ describe("the Glance watcher", () => {
       },
     ])("a mailbox in $mailApp", ({ window, named, unnamed }) => {
       it("sends no Glance of a mailbox whose address the user never connected", async () => {
-        helper.front = window(named("akash@esoteria.ai"));
+        helper.front = window(named("sasha@example.com"));
         await running();
 
         expect(kept).toEqual([]);
@@ -309,7 +309,7 @@ describe("the Glance watcher", () => {
       "Canary Mail",
       "Thunderbird",
     ])("knows %s by its name when the helper doesn't know its bundle id", async (app) => {
-      helper.front = mac(app, null, "Inbox – akash@esoteria.ai (12 messages, 3 unread)");
+      helper.front = mac(app, null, "Inbox – sasha@example.com (12 messages, 3 unread)");
       await running();
 
       expect(kept).toEqual([]);
@@ -360,7 +360,7 @@ describe("the Glance watcher", () => {
     });
 
     it("leaves a Mac app that isn't a mail app as it was", async () => {
-      helper.front = mac("Slack", "com.tinyspeck.slackmacgap", "akash@esoteria.ai (DM) - Acme");
+      helper.front = mac("Slack", "com.tinyspeck.slackmacgap", "sasha@example.com (DM) - Acme");
       await running();
 
       expect(kept).toHaveLength(1);
@@ -409,8 +409,8 @@ describe("the Glance watcher", () => {
             "https://app.slack.com/client/T0ACME/C024BE91L",
             "https://app.hubspot.com/contacts/9988776/objects/0-3/views/all/list",
             "https://linear.app/globex/issue/GLO-12",
-            "https://docs.google.com/document/d/1a2b3c/edit?authuser=akash@esoteria.ai",
-            "https://teams.microsoft.com/v2/?login_hint=akash%40esoteria.ai",
+            "https://docs.google.com/document/d/1a2b3c/edit?authuser=sasha@example.com",
+            "https://teams.microsoft.com/v2/?login_hint=sasha%40esoteria.ai",
           );
 
           expect(urls).toEqual([]);
@@ -454,10 +454,10 @@ describe("the Glance watcher", () => {
           "https://drive.google.com/drive/folders/0B7xQ4plan?authuser=Dana%40Northwind.example",
           "https://calendar.google.com/calendar/u/1/r/week?authuser=1",
           "https://drive.google.com/drive/folders/0B7xQ4plan?authuser=dana+work@northwind.example",
-          "https://drive.google.com/drive/folders/0B7xQ4plan?authuser=akash%40esoteria.ai",
-          "https://docs.google.com/document/d/1a2b3c/edit?authuser=akash%2540esoteria.ai",
-          "https://docs.google.com/document/u/akash@esoteria.ai/d/1a2b3c/edit",
-          "https://drive.google.com/drive/u/akash%40esoteria.ai/my-drive",
+          "https://drive.google.com/drive/folders/0B7xQ4plan?authuser=sasha%40esoteria.ai",
+          "https://docs.google.com/document/d/1a2b3c/edit?authuser=sasha%2540esoteria.ai",
+          "https://docs.google.com/document/u/sasha@example.com/d/1a2b3c/edit",
+          "https://drive.google.com/drive/u/sasha%40esoteria.ai/my-drive",
           "https://docs.google.com/document/u/dana@northwind.example/d/1a2b3c/edit",
         );
 
@@ -475,25 +475,25 @@ describe("the Glance watcher", () => {
 
       it("sends a page whose title shows another address: a HubSpot contact, a shared Doc, a Slack DM", async () => {
         helper.front = page({
-          title: "akash@esoteria.ai | Contact | HubSpot",
+          title: "sasha@example.com | Contact | HubSpot",
           url: "https://app.hubspot.com/contacts/4512345/record/0-1/901",
         });
         await running();
         helper.front = page({
-          title: "Notes from akash@esoteria.ai - Google Docs",
+          title: "Notes from sasha@example.com - Google Docs",
           url: "https://docs.google.com/document/d/1a2b3c/edit",
         });
         await moveAndPause({ event: "click" });
         helper.front = page({
-          title: "akash@esoteria.ai (DM) - Acme - Slack",
+          title: "sasha@example.com (DM) - Acme - Slack",
           url: "https://app.slack.com/client/T0ACME/D024BE91L",
         });
         await moveAndPause({ event: "click" });
 
         expect(kept.map((glance) => glance.title)).toEqual([
-          "akash@esoteria.ai | Contact | HubSpot",
-          "Notes from akash@esoteria.ai - Google Docs",
-          "akash@esoteria.ai (DM) - Acme - Slack",
+          "sasha@example.com | Contact | HubSpot",
+          "Notes from sasha@example.com - Google Docs",
+          "sasha@example.com (DM) - Acme - Slack",
         ]);
         expect(tally.notConnected).toBe(0);
       });
@@ -617,8 +617,8 @@ describe("the Glance watcher", () => {
           "https://teams.microsoft.com/v2/?login_hint=dana%40northwind.example",
           "https://onedrive.live.com/?id=root&cid=4F2A",
           "https://acme.sharepoint.com/sites/Sales/Shared%20Documents",
-          "https://acme-my.sharepoint.com/personal/akash/_layouts/15/onedrive.aspx?login_hint=akash%40esoteria.ai",
-          "https://teams.microsoft.com/v2/?login_hint=akash@esoteria.ai",
+          "https://acme-my.sharepoint.com/personal/sasha/_layouts/15/onedrive.aspx?login_hint=sasha%40esoteria.ai",
+          "https://teams.microsoft.com/v2/?login_hint=sasha@example.com",
         );
 
         expect(urls).toEqual([

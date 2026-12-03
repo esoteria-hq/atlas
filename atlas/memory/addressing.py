@@ -1,4 +1,4 @@
-"""Who a line speaks to: memory is stored about "the user", as Grok Bot stores it and the model
+"""Who a line speaks to: memory is stored about "the user", as the model
 reads it ("The user's name is Ian"), and shown to the user as "you" ("Your name is Ian")
 (docs/adr/2026-11-03-memory-is-stored-about-the-user-and-shown-as-you.md).
 

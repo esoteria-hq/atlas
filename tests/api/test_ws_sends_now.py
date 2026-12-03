@@ -29,7 +29,7 @@ from tests.fakes.reviewer import allowed, blocked, review, reviewed
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 RULE = "Send my follow-up emails without asking"
 TO_SAM: Json = {"to": ["sam@acme.com"], "subject": "Follow-up", "body": "Hi Sam, any news?"}
 REASON = "Nobody asked for this message to go without a draft. The user's rule covers email only."
@@ -45,7 +45,7 @@ INVITE: Json = {
 @pytest.fixture(autouse=True)
 def gmail(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
     config.save_rep_timezone("America/New_York")
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 def _chat(

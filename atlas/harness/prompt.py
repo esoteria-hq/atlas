@@ -280,7 +280,7 @@ def _financial(request: _Request) -> str:
     from atlas.harness.background_run_text import financial_run
 
     names = request.names
-    # Grok Bot's routine-run layout: who Atlas is, the run first, then the rules and the role. It
+    # The routine-run layout: who Atlas is, the run first, then the rules and the role. It
     # speaks to nobody, so the rules, a disagreement and the task note are said for its findings.
     return session_context.appended(
         "\n\n".join(
@@ -373,8 +373,7 @@ def _subagent(request: _Request) -> str:
 def _background_run(request: _Request) -> str:
     """A routine's run, a brief's or an Open item's check: the chat's prompt
     (`chat_instructions.build`) with its run sections first and the user's memory and the
-    Rolodex's index, as Grok Bot builds its routine run from its main prompt
-    (`buildSandAutomationSubagentSystemPrompt`)."""
+    Rolodex's index."""
     return _on_the_chats_prompt(request, _RUN_SECTIONS[request.kind.name](request.names))
 
 
@@ -686,7 +685,7 @@ def _routine_firing(names: frozenset[str]) -> str:
 
 
 def _routine_run(names: frozenset[str]) -> list[str]:
-    """What a routine's run reads before the chat's sections: Grok Bot's Automation run, the
+    """What a routine's run reads before the chat's sections: the routine run's section, the
     routine firing and how it keeps its own routine."""
     return [
         runs.routine_run(names),
@@ -712,8 +711,8 @@ def _open_item_check(names: frozenset[str]) -> list[str]:
     ]
 
 
-# The background kinds that read the chat's prompt, as Grok Bot's routine run reads its main one,
-# each with what it reads before the chat's sections.
+# The background kinds that read the chat's prompt, each with what it reads before the chat's
+# sections.
 _RUN_SECTIONS: dict[str, Callable[[frozenset[str]], list[str]]] = {
     "routine_run": _routine_run,
     "open_item_check": _open_item_check,

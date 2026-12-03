@@ -1,12 +1,10 @@
-"""Auto Review's answer: Grok Bot's answer tool (`classify_auto_review_action`, copied from its
-host bundle ce1748b's `sand-auto-review-classifier.js` with tool and product names swapped for
-Atlas's and its surfaces Atlas lacks left out; see THIRD_PARTY_NOTICES.md), and the verdict read
-back from it with Grok's normalisation: a BLOCK that names no effect, or a trusted destination, is
-an ALLOW; only the user's own rules count as matched; a suggested rule replaces a saved Allow
-rule only when it keeps that rule's words in order and adds to them. One field is Atlas's own,
-`send_concern`: Grok's blocked-send reminder has its model tell a send nobody asked for from one
-whose message is the problem, and in Atlas code makes that card, so the reviewer says which
-(docs/adr/2026-11-03-a-chat-send-blocked-for-its-message-asks-the-user.md)."""
+"""Auto Review's answer: the reviewer's answer tool (`classify_auto_review_action`; see
+THIRD_PARTY_NOTICES.md), and the verdict read back from it, normalised: a BLOCK that names no
+effect, or a trusted destination, is an ALLOW; only the user's own rules count as matched; a
+suggested rule replaces a saved Allow rule only when it keeps that rule's words in order and adds
+to them. One field is Atlas's own, `send_concern`: whether a blocked send is one nobody asked for
+or one whose message is the problem decides in Atlas code which card it makes, so the reviewer
+says which (docs/adr/2026-11-03-a-chat-send-blocked-for-its-message-asks-the-user.md)."""
 
 import json
 import re
@@ -238,7 +236,7 @@ class Verdict:
     proposed_allow_rule: str | None
     proposed_allow_rule_replaces: str | None
     applied_rules: tuple[str, ...]
-    # The user's Ask first rule, as saved, that holds a BLOCK (Grok's status "Paused by your Ask
+    # The user's Ask first rule, as saved, that holds a BLOCK (its card shows "Paused by your Ask
     # first rule"); None for any other verdict.
     paused_by_rule: str | None = None
     # On a BLOCK of a send to people: why (`SendConcern`); None for any other verdict, or when the
@@ -250,8 +248,8 @@ def verdict_of(
     reply: ModelReply, allow_automatically: tuple[str, ...], ask_first: tuple[str, ...] = ()
 ) -> Verdict | None:
     """The reply's one answer call as a normalised verdict; None when it made none or the answer
-    isn't one (an unknown value, no reason). Only the user's own rules count as matched (Grok's
-    `matched_allow_instruction` in `allow_automatically`, `matched_block_instruction` in
+    isn't one (an unknown value, no reason). Only the user's own rules count as matched
+    (`matched_allow_instruction` in `allow_automatically`, `matched_block_instruction` in
     `ask_first`), and a matched Ask first rule makes the verdict a BLOCK, whatever the reviewer
     decided: Ask first wins."""
     calls = [call for call in reply.tool_calls if call.name == ANSWER_TOOL_NAME]
@@ -316,7 +314,7 @@ def verdict_of(
 
 
 def _block_stands(effect: str, who: str | None, authorization: str) -> bool:
-    """Grok's rule: a BLOCK naming no prerequisite, or naming (1) or (2) with a trusted
+    """A BLOCK naming no prerequisite, or naming (1) or (2) with a trusted
     destination or nobody who sees it, is an ALLOW."""
     if effect == "none":
         return False
@@ -341,8 +339,8 @@ def _saved(said: object, rules: tuple[str, ...]) -> str | None:
 
 
 def _only_adds_to(saved: str, proposed: str) -> bool:
-    """Grok Bot's `isInsertionOnlyRuleEdit`: `proposed` keeps every word of `saved` in order
-    (commas and a closing stop aside) and adds at least one."""
+    """Whether `proposed` keeps every word of `saved` in order (commas and a closing stop aside)
+    and adds at least one."""
     kept, words = _rule_words(saved), _rule_words(proposed)
     if not kept or len(words) <= len(kept):
         return False

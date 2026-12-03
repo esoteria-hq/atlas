@@ -32,7 +32,7 @@ class ModelError(Exception):
 
     @property
     def failure(self) -> RunFailure:
-        """Why the run this error ended failed, as the user can act on it (Grok Bot's turn failure
+        """Why the run this error ended failed, as the user can act on it (its failure
         kind): the model busy (too many requests, overloaded) or too slow (a gateway timeout),
         else something else."""
         if self.status in _BUSY:
@@ -88,9 +88,10 @@ class AllowanceUsedUp(ModelNotSetUp):
 
 class YourKeyNeeded(ModelNotSetUp):
     """Where Atlas's key can't stand in (the Own-key plan; a self-hosted Atlas whose key file has
-    no key), the user's own model key is missing, refused or won't open: the run waits as for a
-    model nobody can call, until the user saves a key that works or chooses a subscription in
-    Settings › Model (`own_model`, `responses_errors.no_key`). The message says so in their
+    no key), the user's own model key is missing, refused or won't open, or the subscription they
+    chose can't run (its program missing or signed out): the run waits as for a model nobody can
+    call, until the user fixes it or chooses another in Settings › Model (`own_model`,
+    `responses_errors.no_key`, `claude_once`, `codex_once`). The message says so in their
     words."""
 
     @property

@@ -1,5 +1,5 @@
-// Approving a card that spends with this computer's passkey (Grok's spend approval,
-// .scratch/approvals-auto-review/issues/11-purchases-need-a-passkey.md): the engine refuses its
+// Approving a card that spends with this computer's passkey
+// (.scratch/approvals-auto-review/issues/11-purchases-need-a-passkey.md): the engine refuses its
 // Approve without one (NEEDS_A_PASSKEY), so a challenge from passkey.begin is signed here after
 // Touch ID and the decision goes again with the signature. The engine checks it; nothing here
 // decides that a card may pay. With no passkey on this computer yet, the card offers to add one.

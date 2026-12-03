@@ -16,8 +16,8 @@ from atlas.store.rolodex_forgotten import Forgotten
 from atlas.store.rolodex_pages import read
 from tests.api.memory_calls import lines_on_disk
 from tests.api.memory_handover_cases import (
-    AKASH_PAGE,
     QUOTED_REPLY,
+    SASHA_PAGE,
     USER,
     at,
     checked_at,
@@ -52,7 +52,7 @@ def test_a_fact_about_someone_said_in_chat_reaches_their_page_through_a_note(
     until(lambda: checked_at() == clock.now.timestamp(), "the upkeep's first check")
     chat = rpc.call("session.create")["session_id"]
     fake_openai.reply("Congratulations to him.")
-    rpc.submit(chat, "Akash is our new CTO, he started Monday")
+    rpc.submit(chat, "Sasha is our new CTO, he started Monday")
     fake_openai.reply(
         {
             "learnings": [
@@ -61,12 +61,12 @@ def test_a_fact_about_someone_said_in_chat_reaches_their_page_through_a_note(
                     "section": "facts",
                     "scope": "always",
                     "change": "add",
-                    "line": "Akash is the new CTO of the user's company",
+                    "line": "Sasha is the new CTO of the user's company",
                     "replaces": None,
-                    "words": "Akash is our new CTO",
-                    "message_id": message_saying("Akash is our new CTO"),
+                    "words": "Sasha is our new CTO",
+                    "message_id": message_saying("Sasha is our new CTO"),
                     "inferred": False,
-                    "about": "Akash",
+                    "about": "Sasha",
                     "about_kind": "person",
                 }
             ]
@@ -84,13 +84,13 @@ def test_a_fact_about_someone_said_in_chat_reaches_their_page_through_a_note(
 
     [note] = rolodex_notes.pending(connect())
     assert (note.about, note.kind, note.left_by, note.words, note.session_id) == (
-        "Akash",
+        "Sasha",
         "person",
         "upkeep",
-        "Akash is our new CTO",
+        "Sasha is our new CTO",
         chat,
     )
-    assert note.claim == "Akash is the new CTO of the user's company"
+    assert note.claim == "Sasha is the new CTO of the user's company"
     assert [(day["status"], day["where"]) for day in daily(isolated_home)] == [
         ("handed_to_rolodex", "chat")
     ]
@@ -102,7 +102,7 @@ def test_a_fact_about_someone_said_in_chat_reaches_their_page_through_a_note(
             "UpdateRolodex",
             {
                 "action": "write",
-                "files": [{"path": "people/akash.md", "text": AKASH_PAGE}],
+                "files": [{"path": "people/sasha.md", "text": SASHA_PAGE}],
                 "why": "a note",
             },
         )
@@ -118,11 +118,11 @@ def test_a_fact_about_someone_said_in_chat_reaches_their_page_through_a_note(
     until(lambda: ended("nightly") == ["completed"], "the hourly reading")
 
     [reading] = readings(fake_openai)
-    assert f"`{note.id}` · about Akash (person)" in reading
+    assert f"`{note.id}` · about Sasha (person)" in reading
     assert "the memory upkeep, from the user's own words" in reading
-    assert '"Akash is our new CTO"' in reading
-    page = read("people/akash.md")
-    assert page is not None and "Akash is the new CTO" in page.text
+    assert '"Sasha is our new CTO"' in reading
+    page = read("people/sasha.md")
+    assert page is not None and "Sasha is the new CTO" in page.text
     [settled] = rolodex_notes.settled(connect())
     assert (settled.id, settled.status) == (note.id, "applied")
 

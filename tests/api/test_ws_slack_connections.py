@@ -318,7 +318,7 @@ def test_each_message_names_slack_connections_with_their_workspace(
     fake_google: FakeGoogle,
     fake_slack: FakeSlack,
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     connect_slack(rpc, browser, fake_slack, ACME, PRIYA)
     fake_openai.reply("Hi.")
     session_id = rpc.call("session.create")["session_id"]
@@ -327,7 +327,7 @@ def test_each_message_names_slack_connections_with_their_workspace(
 
     text = conversation(fake_openai.requests[0])[-1]["content"]
     assert text.endswith(
-        "\n[Connected when sent: vivek@esoteria.ai (Google), priya@acme.com (Slack, Acme)]"
+        "\n[Connected when sent: rowan@example.com (Google), priya@acme.com (Slack, Acme)]"
     )
 
 
@@ -339,13 +339,13 @@ def test_email_still_answers_from_the_mailboxes_when_slack_is_connected_first(
     fake_slack: FakeSlack,
 ) -> None:
     connect_slack(rpc, browser, fake_slack, ACME, PRIYA)
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
-    fake_google.mailbox("vivek@esoteria.ai").add(Mail("t1", "Priya <priya@acme.com>", "Contract"))
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
+    fake_google.mailbox("rowan@example.com").add(Mail("t1", "Priya <priya@acme.com>", "Contract"))
 
     found = run_tool(fake_openai, rpc, "SearchEmailThreads", {"words": "contract"})
 
     assert [(t["account"], t["subject"]) for t in found["threads"]] == [
-        ("vivek@esoteria.ai", "Contract")
+        ("rowan@example.com", "Contract")
     ]
     assert "problems" not in found
 
@@ -358,8 +358,8 @@ def test_a_new_email_goes_from_the_first_account_with_email_not_from_slack(
     fake_slack: FakeSlack,
 ) -> None:
     connect_slack(rpc, browser, fake_slack, ACME, PRIYA)
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
-    connect_google(rpc, browser, fake_google, "vivek.k@gmail.com")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
+    connect_google(rpc, browser, fake_google, "rowan.k@example.com")
 
     email = {"to": ["raj@acme.com"], "subject": "Hi", "body": "Hi."}
     fake_openai.reply(ToolCall("email_send", email, call_id="call-1"))
@@ -371,8 +371,8 @@ def test_a_new_email_goes_from_the_first_account_with_email_not_from_slack(
     from tests.api.action_decisions import commit
 
     assert commit(fake_openai, rpc, events)["status"] == "sent"
-    assert len(fake_google.sent("vivek@esoteria.ai")) == 1
-    assert fake_google.sent("vivek.k@gmail.com") == []
+    assert len(fake_google.sent("rowan@example.com")) == 1
+    assert fake_google.sent("rowan.k@example.com") == []
 
 
 def test_with_only_slack_connected_there_is_no_email_to_search(

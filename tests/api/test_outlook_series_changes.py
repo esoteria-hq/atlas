@@ -34,7 +34,7 @@ def occurrence(day: int, change_key: str, *, subject: str = "Team Catch-Up") -> 
         "seriesMasterId": "catchup",
         "originalStart": f"2026-10-{day:02d}T15:00:00Z",
         "attendees": [
-            {"emailAddress": {"address": "akash@contoso.com"}, "status": {"response": "accepted"}}
+            {"emailAddress": {"address": "sasha@contoso.com"}, "status": {"response": "accepted"}}
         ],
         "changeKey": change_key,
         "lastModifiedDateTime": f"2026-10-10T0{len(change_key) % 10}:00:00Z",

@@ -36,7 +36,7 @@ pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 PRICES = b"Plan,Price\nTeam,4200\nEnterprise,42000\n"
 MB = 1024 * 1024
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

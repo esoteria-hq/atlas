@@ -2,7 +2,7 @@
 the cloud computer checks every target first, and the card waits; the user's values go on their
 own request, the engine fills the page with them and carries the run on with a receipt per
 field, and no value reaches a model message, history, Trace, log line or file under ATLAS_HOME
-(.scratch/cloud-computer-grok/spec.md, The Secure Form)."""
+(docs/specs/2026-10-29-cloud-computer.md, The Secure Form)."""
 
 import base64
 import json
@@ -512,7 +512,7 @@ def test_a_background_runs_sign_in_is_a_login_cards_form_on_approvals(
 ) -> None:
     """Atlas's own check never shows a form itself: it leaves a login card, whose own sign-in
     work holds the form on Approvals and carries on with the user's Submit
-    (.scratch/cloud-computer-grok/spec.md, Routines and logins)."""
+    (docs/specs/2026-10-29-cloud-computer.md, Routines and logins)."""
     card_id, form = _login_card_form(fake_openai, rpc)
     card = rpc.call("execution.get", {"task_id": card_id})["card"]
 
@@ -577,7 +577,7 @@ def test_a_login_cards_sign_in_fills_the_login_saved_for_its_site_once_the_user_
     fake_cloud_computer: FakeCloudComputer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Grok Bot's routine wakes its chat, which signs in with the saved Vault login first: the
+    """A routine wakes its chat, which signs in with the saved Vault login first: the
     card's own sign-in work does the same once the user's Continue puts them there."""
     monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
     login = {"sites": [SIGN_IN], "username": USERNAME, "password": PASSWORD}

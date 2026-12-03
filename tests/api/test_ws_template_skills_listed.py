@@ -1,5 +1,5 @@
-"""A Template skill, one taken from a bot template in Grok Bot's marketplace, is listed on a line of
-its own like every other skill, as Grok Bot lists them: a model picks a skill it can see more often
+"""A Template skill, one taken from a bot template, is listed on a line of
+its own like every other skill: a model picks a skill it can see more often
 than it searches for one (.scratch/template-skills/issues/13-list-every-skill.md). Each also loads
 by name and is found by a query."""
 

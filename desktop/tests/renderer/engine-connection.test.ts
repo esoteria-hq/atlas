@@ -1,5 +1,5 @@
 // The chat socket's lifecycle as its users see it: the state it says it is in, a silent socket
-// dropped and dialled again, the waits between dials (Grok Bot's: 1 s rising to 60 s, a few
+// dropped and dialled again, the waits between dials (1 s rising to 60 s, a few
 // seconds at random after the engine closed it, at once when the network returns), close() saying
 // so, and a followed chat carried on after a drop with every event once.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -161,8 +161,7 @@ describe("the chat socket's lifecycle", () => {
     expect(peer.calls("ping")).toBe(40);
   });
 
-  // Grok Bot's failure backoff has no jitter (main.cjs @792103): whatever the random, the waits
-  // are exact.
+  // The failure backoff has no jitter: whatever the random, the waits are exact.
   it("dials again 1 s after a failed dial, then twice as long each time, up to 60 s", async () => {
     peer.refusing = true;
     connect({ random: () => 0.9 });

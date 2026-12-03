@@ -1,4 +1,4 @@
-"""The user's routines reach a run as Grok Bot's <automation_status> reminder: each routine's
+"""The user's routines reach a run as the <automation_status> reminder: each routine's
 state, its next run and how its last run went, sent in the Task note only when it differs from
 the last copy the conversation holds."""
 

@@ -1,6 +1,5 @@
 // What of a Coding tool setup's words may leave this Mac: one line, at most 160 characters, with
-// every secret, link, email and file path put out of it first. The patterns are Grok Bot's own
-// (`~/code/grok-re/static/v0793/extracted/dist/local-exec-daemon/main.cjs`, its `bp`).
+// every secret, link, email and file path put out of it first.
 
 /** The longest title or excerpt the engine takes (`coding_tool_setup.LONGEST_TEXT`). */
 export const LONGEST = 160;

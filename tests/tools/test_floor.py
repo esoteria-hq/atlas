@@ -1,11 +1,13 @@
 """The floor under the cards Always allow may carry out with no card (`floor.clear_of_floor`): a
 change nobody else is told of, a calendar change telling few people and a plain change in one of
 the user's apps are clear; deletes and cancellations, a raw Google request, an app change marked
-for exact review and anything the floor can't name keep their card."""
+for exact review and anything the floor can't name keep their card, and so does every card of a
+tool that always asks (a purchase, a change in a money app), whose row offers no level."""
 
 from typing import Any
 
 from atlas.tools.action_decision.floor import clear_of_floor, kept_effect
+from atlas.tools.registry import tools_where
 
 type Json = dict[str, Any]
 
@@ -21,6 +23,12 @@ def _custom_mcp(effect: str) -> Json:
 
 def _meeting(action: str, attendees: list[str]) -> Json:
     return {"action": action, "title": "Acme pricing", "attendees": attendees}
+
+
+def test_a_tool_that_always_asks_proposes_only_cards_the_floor_keeps() -> None:
+    card_of = {"RequestCardPurchase": "finance.buy", "ProposeFinanceChange": "finance.write"}
+    assert tools_where(lambda tool: tool.effects.always_asks) == set(card_of)
+    assert not any(clear_of_floor(kind, {"amount": "1.00"}) for kind in card_of.values())
 
 
 def test_a_change_nobody_else_is_told_of_is_clear() -> None:

@@ -1,4 +1,4 @@
-"""`Shell` and `AwaitShell`, Grok Bot's: a command on the cloud computer (Atlas's own machine,
+"""`Shell` and `AwaitShell`: a command on the cloud computer (Atlas's own machine,
 `atlas.integrations.cloud_computer`), or with a `machineId` on one of the user's computers
 (`mac_commands`). On the cloud computer a command blocks the call for `block_until_ms`, then
 carries on in the background, followed until its run is told how it ended
@@ -54,7 +54,7 @@ from atlas.tools.registry import (
 from atlas.tools.saved import kept
 from atlas.tools.tool_effects import on_users_computer
 
-# Grok Bot's limits on how long a call blocks: Shell's before its command goes to the background,
+# The limits on how long a call blocks: Shell's before its command goes to the background,
 # AwaitShell's on one wait.
 DEFAULT_BLOCK_MS = 30_000
 MOST_BLOCK_MS = 780_000
@@ -442,7 +442,7 @@ _SHELL: JsonObject = {
                 " the shell startup time. Must not exceed 780000ms (13 minutes), the per-call"
                 " limit.",
             },
-            # Grok's Shell `description`: read by Auto Review in the call's arguments, never run.
+            # Shell's `description`: read by Auto Review in the call's arguments, never run.
             "description": {
                 "type": "string",
                 "description": "Very short phrase naming what this command does; shown to the"
@@ -571,7 +571,7 @@ register(
         scope_checked=True,
         review="mixed",
         may_run_on_users_computer=True,
-        # Grok reviews every Shell call; a skill's helper is one command, reviewed once as it
+        # Every Shell call is reviewed; a skill's helper is one command, reviewed once as it
         # starts.
         auto_review=AsItRuns(
             "runs a command on the cloud computer", only_looks=_on_the_users_computer

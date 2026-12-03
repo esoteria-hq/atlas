@@ -17,7 +17,7 @@ it("captures the named front app and submits its context even when Atlas's page 
       instruction: "What is on this window?",
       screen: expect.objectContaining({
         app: "Google Chrome",
-        title: "Pricing for Q4 - vivek@esoteria.ai - Gmail",
+        title: "Pricing for Q4 - rowan@example.com - Gmail",
         image: { media_type: "image/jpeg", data: "/9j/picture" },
       }),
     },

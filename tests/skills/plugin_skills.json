@@ -1,0 +1,1441 @@
+{
+ "about": "Every skill of each plugin for a connector Atlas has built, from the plugin capture of 2026-10-27 (host version 0.77.0): the plugin's connector, and each skill's captured files with their sha256. A plugin of a hosted MCP preset is not here; those come with switching presets on (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29). tests/skills/test_imported_skills.py checks every skill here is imported as that connector's connector skill with exactly these files.",
+ "plugins": {
+  "21010834-monday-crm": {
+   "connector": "monday",
+   "skills": {
+    "board-diagnosis": {
+     "SKILL.md": "eade2945775b94f21834a7fa9254810df7fc5e119c19d7d79b292b662934b599",
+     "examples/01-csm-audit.md": "74378f37fcfcc4eb1db3a4ba84f00e2a3889f18dc7cbda9b5e562aa964a16d97"
+    },
+    "bulk-data-hygiene": {
+     "SKILL.md": "e260413868ea0ec4c43de7676ee1b44132944200d400af7d517bbe1eae647e82",
+     "examples/01-phone-email-normalization.md": "bd5db3fee59064a80353e9c0de0026d0265a7bae99cf8344e2ec92eb366a9f51"
+    },
+    "forecast-dashboard": {
+     "SKILL.md": "56784cd5c4c0f97e4d06ff30838134df37fa7ac0aad9708508730cf2859a26cc",
+     "examples/01-default-mode-admin.md": "d3d784f7dc4b1141ce36349dc28ed5a2321819b4cba4e7e9cb5c1e6bdf05f191"
+    },
+    "meeting-to-opportunity": {
+     "SKILL.md": "6d14938fa273483da08456bb7ed86f6fed16be4ec91c828c5dc46438302f63ec",
+     "examples/01-daily-meeting-sync.md": "8de0121ca376a987db929e20bec69be297934b81de3d6272740eeed24aceee6f"
+    },
+    "morning-briefing": {
+     "SKILL.md": "ecc445a3630d79ccba6ea8c57475eef41e7a0935aacee2c6298ab3d532665a59",
+     "examples/01-default-mode-admin.md": "ee6ff44e82dd37d52d999a212aba131a1dd68b63990286fc2a04806d994e9ac8",
+     "examples/02-non-admin-fallback.md": "03d07e9352e6b96b980bbf33e45d633dbc28df7d7683b1463926cb137b8ff511",
+     "sample-output.md": "083cc8b667ca3777788beca2b110c5db173d0b0fe7db1da4242311baba326e77"
+    },
+    "setup": {
+     "SKILL.md": "e073ebe9ee5b31bbed43de8f3f480b20ced9ba2727c05ff478711053438c6c23",
+     "examples/01-first-time-connect.md": "174b18fd29173a78fe2b0ba6955d7ca98d43122d2199d04fce0d2df6b1669e99"
+    },
+    "workspace-builder": {
+     "SKILL.md": "3bef0d65eebe39d2a6422b186755e3d46efcabfa373db248440ae3630a4e64da",
+     "examples/01-b2b-sales-setup.md": "1273f661d2f9b18021c630f90cd6bb7552cc20a9694fa53f6dbb2918849b91e8"
+    }
+   }
+  },
+  "22025095-airtable": {
+   "connector": "airtable",
+   "skills": {
+    "agent-activity-log": {
+     "SKILL.md": "8d3fc6a9fff917694ea855b836d57412bf90a206d9ab2fc90a6ffbff2f908df5"
+    },
+    "airtable-cli": {
+     "SKILL.md": "1bc8f0dcf7d664f5b5f0c42513ba8584310998ee2ba9ed2fdb50764bac20dc5b"
+    },
+    "airtable-filters": {
+     "SKILL.md": "190348895b401875d12a8bb42be5d0a75d90dbe4cd1c3415b59431c426ea7761"
+    },
+    "airtable-overview": {
+     "SKILL.md": "08266197caf994c0e7cf1824b9fc5fb157170f59152bed7d65d6f10b51b2cd25"
+    },
+    "marketing-ops": {
+     "SKILL.md": "a78a01cee57fb451c3188f25fd3ea1cebad1afd7a8e8dafac3683605ff76a200",
+     "references/build-shapes.md": "eb68b66bf89134c2adc89971bc8195333b0c7864dcf65ecc9b6d2be50beca74d",
+     "references/migrations.md": "7818fbd2291996223305912bfa3d700c9b0f599d4fb82b33533d6fbf2c9a3513",
+     "references/schema-shapes.md": "d0c8ef65f669154c602f951eab82dab1ad6844ad51c90af5ca2aa3eb311a7fd1",
+     "references/sub-workflows.md": "08e10ea5aa8ed779dda2ff2f700505a2ed265e1ad17d46bd6d0f973daa3666a9"
+    },
+    "product-ops": {
+     "SKILL.md": "711eceef98a31ab5e9fd3a063a467e22e723b8706bc73e7e3c263cab1a61ceed",
+     "references/build-shapes.md": "89753d0f8e9dcdefb2f2f29a8e1b2a2d935b4fb82452ee67197e2ae7ffe21e10",
+     "references/schema-shapes.md": "685b1830de6e77520a6ff1b2a561fcf0d46ce60642c9931b53574fac63778549",
+     "references/sub-workflows.md": "9cca95ee1a88ef6417b2e64152f7dfe9514edf7094e85dab0faf76e2fcde0a82"
+    },
+    "sales-ops": {
+     "SKILL.md": "7401878527b38ee2f97d9cedbb277113408a858f6c26626cb58591d57bc912dd",
+     "references/build-shapes.md": "9b01c24e3cbefab774d6e6254628e00ba4393843bce650d82a95b2c3a67fae49",
+     "references/integrations.md": "8b4e2c475a26f8f29d50e4535b375ea95dc87665f56ca33fdf909ef09bbcae47",
+     "references/schema-shapes.md": "b2aaffb646e7004757e61b0759b28e1075952e58f5366cc5338d2abc2fccfa67",
+     "references/sub-workflows.md": "f306db656af514624c3ec4c5d490a1b90dcb3ec9d56c63060713a78c64b11c81",
+     "references/vertical-shapes.md": "ea4b95b508a2b963249925faebc2ea5d0a79cf5eb7520a981db0a444a99289a2"
+    },
+    "show-airtable-link": {
+     "SKILL.md": "c8b159787df12208eb9fd36665f18bb1aeb67740214d497fabbbe84961f97dda"
+    }
+   }
+  },
+  "26156871-dataverse": {
+   "connector": "dataverse",
+   "skills": {
+    "dv-admin": {
+     "SKILL.md": "4b19622434a4f6c5627fe1a1a4bc2cf93af87d38a37d523506f84f230c037a0d",
+     "references/orgdb-settings.md": "39dee1ba70b9eff008f913a7c8304fa3c2ef42a1db9d18e62c8c7f1609440d57",
+     "references/recycle-bin.md": "9f843846dbf7198ffbbc2950a8317489056dbbecca438513713fe586fc4ff09a",
+     "references/settings-overrides.md": "5cc480e9fb3e338147e492bdf6c5befbb3a17016962183fcaa8a8099f9da9e72"
+    },
+    "dv-connect": {
+     "SKILL.md": "6fbce01ca659ff5c858c9bce88e6eead00960b55a2b41d91f46192bc74bda957",
+     "references/mcp-configuration.md": "d6428705d55dfece39330f973eddc7add3969402f57f2071f869696af7b0c2e3",
+     "references/tools-setup.md": "ab17aa95cf024f310fd0e4c4dbfd0731eaf40798ba5c58772de92b6b8842655c"
+    },
+    "dv-data": {
+     "SKILL.md": "dd600a7b2d5fc38d669c689ceabbbc9cba017b40a452a05a872085df3f0690af",
+     "references/multi-table-fk-import.md": "0ec5e0c7ba92d4d15bed47dfa6ac4267dc70335cdb3cdd19a4a6d996e38d19ef",
+     "references/sample-data-generation.md": "71713baacc8d0538a8a9338110808ad9099ad7bfd0eb29516416ee20425deba1"
+    },
+    "dv-metadata": {
+     "SKILL.md": "b7ae8ba778157870a0a4d287b67fc5ee04043c74000be0005a16d8c4b6d90560",
+     "references/alternate-keys.md": "57d75957fffe4cc1a8ef0c207d3eff221a4272d2b0e6d110d9b1ca6c7b3a4599",
+     "references/forms-and-views.md": "45222518c21c7912a534d78cc01869724746cc1f58cb68d176e6ef9ec4ace45c",
+     "references/metadata-propagation.md": "325cc285f47e44515f39c0500aee0454f493f41fb44746631148b189273ec5d4"
+    },
+    "dv-overview": {
+     "SKILL.md": "2995274a7710ed651c04f15c52f057c10e4ef996152f5bd03a3a2dc0641ef0b3"
+    },
+    "dv-query": {
+     "SKILL.md": "692bdf61bbd6e0e01920af4dab13d5e27c7de71871bc40eb36c20a62024c34b2",
+     "references/jupyter-setup.md": "8c3586fb0c10fcd299a38bd2b71d1edba20acdac4f67565cf1f336f9a8ce6520",
+     "references/querybuilder.md": "9e988791ef71ae292ebc75f8b5ec062b413a3bd1175aa95a4430e41c85ce3b50",
+     "references/web-api-advanced.md": "27b0333e1bbd535dd82b5b37cc54bb3e0fe92eb7debce3912f6e7ebe13afa421"
+    },
+    "dv-security": {
+     "SKILL.md": "42208887b51c223937d72f6188663f9bca2d83a5081d9ad036386e2cd9577dd2"
+    },
+    "dv-solution": {
+     "SKILL.md": "2207619ba93885c1aa549e2fb6897bc57afa73f970bcd25563ad7f0222116adc"
+    }
+   }
+  },
+  "2911-miro": {
+   "connector": "miro",
+   "skills": {
+    "miro-mcp": {
+     "SKILL.md": "95c723ca27ef08204cea5299100ca3be43ca9e1b70b59ce24104d72ca7ba3267"
+    }
+   }
+  },
+  "32197178-canva": {
+   "connector": "canva",
+   "skills": {
+    "canva-brand-check": {
+     "SKILL.md": "b292189744392db22b9e72481056a0db94781bd64892480abe2ce50c76efbb73"
+    },
+    "canva-bulk-create": {
+     "SKILL.md": "65deda62b60ce9e748c7a90b3e41e91dadc38f6deee3ba4aca799fd7502eb8b4"
+    },
+    "canva-design-feedback": {
+     "SKILL.md": "e18303be61308ad6dc8e05c4735b7254873f42ab9c6bc6c37b9cec339119be7b"
+    },
+    "canva-edit-design": {
+     "SKILL.md": "842eeec8f89bfcfb3490ca92092f4ef441577ff7f9b7bae979aad99cc92ceaa8"
+    },
+    "canva-implement-feedback": {
+     "SKILL.md": "cb0d8a7434e7abd7a129ef74aa526ea7f5c0c7ea89db17e3a0ebf27d6108aa36"
+    },
+    "canva-resize-for-social-media": {
+     "SKILL.md": "bb36807630daf3ba7c2a27e83de64b329e03ce68457da874c36c5022ceff7094"
+    }
+   }
+  },
+  "32704904-apollo": {
+   "connector": "apollo",
+   "skills": {
+    "analytics": {
+     "SKILL.md": "21cca0079298e4388344ad4b3aaebf106a5e653fdfdb7db8786db1dc1d129763"
+    },
+    "enrich-lead": {
+     "SKILL.md": "3ef7d29ea515fd18ce909da0295b5f911a7363aae4fc78144c8b5fed78b67757"
+    },
+    "prospect": {
+     "SKILL.md": "772a3a115a9206d627edc9866a81278a7cd0bdf243080211f1e6ec65ff0e0657"
+    },
+    "sequence-load": {
+     "SKILL.md": "ae2c2377cc3c542f5fb5eb3194cf4211c71d646b564aa082002097e461400f7d"
+    }
+   }
+  },
+  "32766883-ramp": {
+   "connector": "ramp",
+   "skills": {
+    "agentic-purchase": {
+     "SKILL.md": "6bc5c2226c3d64c1691d07b5393bd634e1ca868133d931e93db6ed1463a8e6f4"
+    },
+    "apply-to-ramp": {
+     "SKILL.md": "7bd8296760e0143e72e3ae0fbdb1c3253ff011a27668c4b4aa295b09ae2bd287"
+    },
+    "approval-dashboard": {
+     "SKILL.md": "4722d0f803c5c90254d06df2e250e68a5dd468543d917e910811972eda331bef"
+    },
+    "book-flight": {
+     "SKILL.md": "d306cd0bb0a87000ab5388fe8850327f2f27a4ec97f6cf217ff97c0008bcc6c2"
+    },
+    "browser-automation": {
+     "SKILL.md": "3ae096fde98a89e71ed833abb9714f6d579190d128a5f495bae5089c6a578b29"
+    },
+    "card-management": {
+     "SKILL.md": "bb1ea0a1aacc5aff49784300848f0863a076c2c1cbc9df93b777d049b31c6be1"
+    },
+    "manage-bills": {
+     "SKILL.md": "96ba49ab63a68bfb4a0028d0a81b8054d30d67a70e6d6204c47fb43c6fb5ab6d"
+    },
+    "manage-procurement": {
+     "SKILL.md": "ba07025fdae34caee672dd79af8863ad26f058c2234f983c4238bf09abb6d8f0"
+    },
+    "payment-lookup": {
+     "SKILL.md": "e0f53e5602c66c56ae241a9f1ad68391385d4d1ee9090f82af25a8172ad3e018"
+    },
+    "receipt-compliance": {
+     "SKILL.md": "4c1cbe26c7e52b19481d6f2426efb535c427a971f4295161e4b0b7e9f80d8163"
+    },
+    "spend-analysis": {
+     "SKILL.md": "0a00cd4967f7bfd1c3bca7fc6aa53f4b5c4b619f2ca34457ab89a6f40df69cad"
+    },
+    "submit-reimbursement": {
+     "SKILL.md": "7d366fcdd242fcc2cf80affc766a19a1c762aa884c02c3b193bf501a93f24fa2"
+    },
+    "transaction-cleanup": {
+     "SKILL.md": "0e5751c95efc4c874f7193c2ea6ded1c43deddff2dc7ff4338526d091b6bbc3c"
+    },
+    "vendor-document-upload": {
+     "SKILL.md": "f830b36f79036bc0db8590139919cf778ed34c5ddfdb2decf9503dd04ad6e691"
+    }
+   }
+  },
+  "32913266-apify": {
+   "connector": "apify",
+   "skills": {
+    "apify-actor-development": {
+     "SKILL.md": "dc2b16f8e7ec66cf8a98b5e2035ee980fcda33ae48624b354437f9391727c475",
+     "references/actor-json.md": "668c913ae253f4e01947677d8a3d220edbdb45ce1169bee5f7e16ea751a95c79",
+     "references/actor-readme.md": "7bd6b9ee3489159aa6202975b1f265654bc56b755639ecef3fcaf45969715bb4",
+     "references/dataset-schema.md": "8f6da3e533b42110ac45073c8846c0a5f2a067a9e50e9760a7e3ac2e36784018",
+     "references/input-schema.md": "a2d3ff3a86409e73235b31fb2e900978ede7fe83645cd380a974c6e714e608b1",
+     "references/key-value-store-schema.md": "5038000166d95cedc45c6a152d63a3af91576f4a769b82ab549428edc7f6d590",
+     "references/logging.md": "e4f2815a6d269c5ebe01299ccb20d82d79de6f3c9e0c63a36371df14ecf1d2b8",
+     "references/output-schema.md": "f45fd91f56e424d02434314076f622ec57b9bd484c0f769de4bb064db0df066e",
+     "references/standby-mode.md": "6f9f4cb4c2bc03719c9a4a29f828bf0cbc8086c31bcd0af72e9a6a4bb7165936"
+    },
+    "apify-actorization": {
+     "SKILL.md": "787275967d92b0058ce0418c981f464a153c6ae5b628fea319a1cc1c812fba69",
+     "references/cli-actorization.md": "d0ffbd5709031df6ef3bbad19e17199868a12c558bda8d6d870f1f7b80e66787",
+     "references/js-ts-actorization.md": "60984cafaba3c7789dc210fe1fc77c37497b1e6bb0be8af2183e79cba85a0832",
+     "references/python-actorization.md": "ff558d62ce9c2b7b73ddace6c83caef5880748bd6e107717fd2355ae39914e01",
+     "references/schemas-and-output.md": "fe8411cb7b5b301f9047a18f4af87a221a1e1379c97977f5f62820b50d976ab1"
+    },
+    "apify-generate-output-schema": {
+     "SKILL.md": "f25ebb6d4f80ac391ffbbc31a4218a2ff48a862e3b6911844867bdf2f80c41a3"
+    },
+    "apify-sdk-integration": {
+     "SKILL.md": "39b08b4dbf7bf820ae793a26596005b729310f69ceb8fe80998e5d12fd29d8a3"
+    },
+    "apify-ultimate-scraper": {
+     "SKILL.md": "25db652fea4bbb7b323bd2e45b9a9a3467737828eec20698c71518ffc3e3b396",
+     "references/actor-index.md": "8bca1828b76ace4fb7471c1070ab9969bdb6ffcc62186d4eea33b7add53b5c15",
+     "references/gotchas.md": "f1b7ca8df1cde23c3d2e5900887480bfa39b2c1fdeca3994b77ba3fb06cd832e",
+     "references/workflows/brand-monitoring.md": "8916b4e535356da366e2401b2c50856d6aab89f375eb147ea5432b59c082b714",
+     "references/workflows/company-research.md": "fcebdb35b34e26a098c992b801bc986196af14ecf515fc418bc46a491f7b4543",
+     "references/workflows/competitive-intel.md": "e20e2967900e105ce43ede782b24597ec3518187997026c44008428f8d522bd7",
+     "references/workflows/contact-enrichment.md": "f3db1f1600349a1b969cd39b4b467cc51ab0fb331b884f6a55db1fb69c4c09b0",
+     "references/workflows/content-and-seo.md": "19fe7fec91fd11694e7ba5b3964f1a7f5b338b01d7dfeebfc896afbfd768c1aa",
+     "references/workflows/ecommerce-price-monitoring.md": "e1f4d4f6fb1c2dbd8b2b5aeccb1bad72c4007ca5965904b0412032564d075f3e",
+     "references/workflows/influencer-vetting.md": "1398d70a85e495e8043e6bcce46a4bcedfd1570e397d87fd4c76301e6eacb8a1",
+     "references/workflows/job-market-and-recruitment.md": "aafdb4e474b1371d67f94340d0e5862c3a931f0f5a7aff0454d00ab669fc2c8a",
+     "references/workflows/knowledge-base-and-rag.md": "d53ff8f553bd6e207d7613bcbf7f31f8aebf70a7940e1a3e358a8d1cd6d78690",
+     "references/workflows/lead-generation.md": "dc74a6121509e07df73c9ff23ce8443b8ab0ea04d57e21f8d1d3f62951e75706",
+     "references/workflows/real-estate-and-hospitality.md": "3b88f39a89a38e262ce731baba41ddc340886e286c7c89d85c54db5095a67aac",
+     "references/workflows/review-analysis.md": "84227074535eb261ead6beea02c47d90237a2d526c54beff1e9f78b7d383a587",
+     "references/workflows/social-media-analytics.md": "0afc1e1c200e9f65b84386f760701187c468f59a6749fc0d61389cc5f14507f0",
+     "references/workflows/trend-research.md": "8ab148f4da885e4e969f162004925faef1cb9a1afe75368e512ed8b227daa56d"
+    }
+   }
+  },
+  "404-notion-workspace": {
+   "connector": "notion",
+   "skills": {
+    "create-database-row": {
+     "SKILL.md": "b6893ade7dbc20f85ce548674048389866decc4aba6bfecc0d42b3e2c34893a0"
+    },
+    "create-page": {
+     "SKILL.md": "b724a0ad35b5721a3b5afb1a20d533312406f3aca9b4d14173bada11f13b68b2"
+    },
+    "create-task": {
+     "SKILL.md": "b6fcaf840c16b83a42508ea63934e9f4cab5938d25fdc66d2241c9e81950915e"
+    },
+    "database-query": {
+     "SKILL.md": "7372ff16d06f13fe13388bae45783a0d6c38cbe31d11036c56f7a5a0c3dc0084"
+    },
+    "find": {
+     "SKILL.md": "33ea139e8448764d3456baecac9ddee8694ef037ddb7c0d2e701445ef7c61c50"
+    },
+    "knowledge-capture": {
+     "SKILL.md": "dd70c68d0cdad91c01d5ebaf5d6baf7d22386e67dd67beee387cd6cc36bf571f"
+    },
+    "meeting-intelligence": {
+     "SKILL.md": "e0f823a1a6258e41ec657a33e5d134ecd0d79397c4e17d7f72f071d9e842a77f"
+    },
+    "research-documentation": {
+     "SKILL.md": "6ebeba082f2fea6d79bbe9d9296e86059391807a49f036c143c6ce624d79e057"
+    },
+    "search": {
+     "SKILL.md": "cae7b1fdf5fab2de6731673447525449b145b2dc3614bb0d9b6a2ad2e6f002af"
+    },
+    "spec-to-implementation": {
+     "SKILL.md": "1748ef1e76f84b283349bd52742486687e3ca6e6ee231c754adcf5f8c8b8dfc1"
+    },
+    "tasks-build": {
+     "SKILL.md": "8ea50b5df3deca2122c590ed5b74e4def27e9f70a04089b1c9d06064fb63bfc4"
+    },
+    "tasks-explain-diff": {
+     "SKILL.md": "e4d55531761d2847ac273d290366712de9c6cddacea6e81be90ebb2284dbbcf4"
+    },
+    "tasks-plan": {
+     "SKILL.md": "56152ed9b5a161422653cf9a85efc4cb546aa0d9111e04a2ca61b52ba65644b2"
+    },
+    "tasks-setup": {
+     "SKILL.md": "a7cc86792e538658841d8d5c327899c6d8e4e1cc9aae69cffadd21f2d4971585"
+    }
+   }
+  },
+  "408-stripe": {
+   "connector": "stripe",
+   "skills": {
+    "connect-recommend": {
+     "SKILL.md": "5f6ac909b0c2afbe38f1344b2256b63323e8690c9bef805ce1d0478f8cbb6f1f",
+     "references/account-types.md": "c248536f673c702284397b84ab3ebcdc401d333a8d6d2df6c92b8a8d38bed781",
+     "references/charge-patterns.md": "36e6030a0984b9cb69a062b89163ce197adfc41c5bcdad8c02ca3b3b3041d64a",
+     "references/company-researcher.md": "fa423887f0290be0788cb36746f2f403ca6ec1bbf5a7ce5b599908fa2b7412ec",
+     "references/compatibility-matrix.md": "ecd211bc35556fc08740a2ccbb0777b31f86ae6c10a28596dd53294db095b039",
+     "references/decision-matrix.md": "cf2a491c1d43eaf3f3a032cb1fb40e88514c5b58a78879b520a577828d17a69e",
+     "references/discovery-questions.md": "832d8d2050f1201d07ec3026efaaa9a6bb4908ce4684ae9edfe954a6107a6edc",
+     "references/recommendation-template.md": "01041c18f84771012638753f0822ecd795e0a5654b8ae7d7832498ea862412f6",
+     "references/terminology-rules.md": "dc89a0370ac4dc2f3803ec0eb2501e41075e06f45bb6be5b54e320cf6427816c"
+    },
+    "connect-required-verification-information": {
+     "SKILL.md": "9945d4ad0c46fbe4efba309c6c0c2f626ff2ee43fb03dbc3a6a0d3e6e5933299"
+    },
+    "metronome": {
+     "SKILL.md": "49be038cfe1d7b596233e7398e0cf25046a96b6e4729daaa7380802a858a1054"
+    },
+    "stripe-apps": {
+     "SKILL.md": "cef40704f1434038d694bd3da912823a171e53a8241b5bdb0db37055c6450d5b",
+     "references/authentication.md": "518017baf7302a769bbe2ddd853cf18079428db20591286f1f664b4845275373",
+     "references/backend.md": "d7b2348478bae5ed71dc1a117619269c74859a12bae170d0225901825ec04eab",
+     "references/canonical-docs.md": "855d0feb1bd77ad056089f8a7e5c59f72838494e484950c2538097dc235cd834",
+     "references/discovery.md": "1552d10191f5c0502686c3033d19e2ca1f23a59375b9a632c0e7d73fdb96036a",
+     "references/extension-types.md": "1f51c4ef3ca60bde4f226d1456e10a09806dbd7c0d2724ff972bfd0eda457f4a",
+     "references/feedback.md": "8dc4548bef878b6855d272f7f3081ceeb7da11cede3a10d80dadabea848f9c00",
+     "references/onboarding-ux.md": "837617d1ff7b13e6d01afdf1ab001e667e255e4fa5a9d512109dd5836c7aeca9",
+     "references/publishing.md": "73bc9173ecaf2109d67c08383da33fcef71a28812f1665073225c195b8d8cd05",
+     "references/script-extensions.md": "26ebf9b160c89450cb3b5cb3f8111cdc0d3d688cfb03b9531390d290f8240054",
+     "references/ui-extensions.md": "1129209f6e1bb8a926d9af4ddcea29c91dcc878d53491026ed28ca82e5082dd8",
+     "references/webhooks.md": "d96cd5c0088b6b41b61297a172834381ca5e95c3c697f139ee231c6a9005a752",
+     "references/workflow.md": "2f86dd9fb2f021a3ed0d5c88834a7422122fbea2b4d247fee5e9478fd9169b63"
+    },
+    "stripe-best-practices": {
+     "SKILL.md": "264a32e1619352c54cd0479325ecf85c3ade16900864c2de0bee0868c282b5d7",
+     "references/billing.md": "85cf38ea5ca0b43da54d96a2b285abb467679f8e103595b524b801ebc00b7c5d",
+     "references/connect.md": "5da76cb728ab738f52b0838d5e5d4143a3aa91d73d842f69153e2a1f0ca9471f",
+     "references/payments.md": "f7edac576b72da7b5c11a4d532240bd11dab1f4c8dfe1d4040d16d5a6ec0fee0",
+     "references/security.md": "9d2b1f3a6e72d5907e0418291523c61aa27bb7ad2db3a7b94fe4f356519651d7",
+     "references/tax.md": "31bfcc703bdd9bdc22a6b830f45a596b1f1cae4cdbc179c77326c214c253520b",
+     "references/treasury.md": "ccd38ef29a654b2c59bde4d56e5537af6a89f10a7297ed0b87c3b9e9f2bb8ffa"
+    },
+    "stripe-directory": {
+     "SKILL.md": "0805bce6792026e5963dc58f2844d6f18b626053b806c9bdf2220206c41206a6"
+    },
+    "stripe-docs": {
+     "SKILL.md": "af38e784edcdb2f1b273825705c749c1fb3a2614a25875d0705abde02eaa603f"
+    },
+    "stripe-pay": {
+     "SKILL.md": "3577d363c3505a514c3f61a9cdc67d5b1df47bca4521cc2509043388f6bff623"
+    },
+    "stripe-projects": {
+     "SKILL.md": "117493ae055248ff1ffc62bfb1b7ad597d54837d3cccac503b205f0191f28e0a"
+    },
+    "upgrade-stripe": {
+     "SKILL.md": "743b01aedc90b257c5c329708cf14c7c4e49b202f4ffa40d322c3a091dab6594"
+    }
+   }
+  },
+  "45893412-google-docs": {
+   "connector": "google",
+   "skills": {
+    "google-docs": {
+     "SKILL.md": "f8f7f49f8c1ada2d7fe22747075cc923fed975b466ec98c2fc758e99591193f2"
+    }
+   }
+  },
+  "45893413-google-drive": {
+   "connector": "google",
+   "skills": {
+    "google-drive": {
+     "SKILL.md": "f34e2877924e63e1c7231a697c7e703d3f427f9ffaa7653ea1778e3875a914e7"
+    }
+   }
+  },
+  "45893414-google-sheets": {
+   "connector": "google",
+   "skills": {
+    "google-sheets": {
+     "SKILL.md": "33d3072cdead2348af7b4e60cdcd9a494cc7c4e2b6ea0f66016065f5dc84a33a"
+    }
+   }
+  },
+  "45893415-google-slides": {
+   "connector": "google",
+   "skills": {
+    "google-slides": {
+     "SKILL.md": "5f0529fec61100feecf5a5db472a9c4225652479dc4f68ce4b335c8daf2bef6f"
+    }
+   }
+  },
+  "47709840-link": {
+   "connector": "link",
+   "skills": {
+    "check-link-wallet": {
+     "SKILL.md": "ab80b1ad4092e7fe104310f7bd6f12ab1c94b49fb3a8592325d0ee187625958c"
+    },
+    "complete-link-purchase": {
+     "SKILL.md": "03ce5496ec2405425f47526bb68e80233c6a8f3f00a04d8425091d34483fbbfd"
+    }
+   }
+  },
+  "4793-bright-data": {
+   "connector": "bright_data",
+   "skills": {
+    "bd-batch-scrape": {
+     "SKILL.md": "0f668731f57424ce6a1c862ac0e3f437e36d4cc703eff7a4977e79211cdc8668"
+    },
+    "bd-browser": {
+     "SKILL.md": "8fee3382e4cbb97050840bc4ac03c1ef9f16c69c91d5b61a15731af6a5b5aed1"
+    },
+    "bd-code": {
+     "SKILL.md": "c6bc79125dab94fdc8415a4ce7c5478fcc9d0e108cb51bd204c1ee7fba73cf51"
+    },
+    "bd-scrape": {
+     "SKILL.md": "91f407f14b71c64b0c754131cfefcbecca8592591e0bd884f3ba2e1e1eeb438c"
+    },
+    "bd-search": {
+     "SKILL.md": "12cfbcf77ff2697723a8f14d3db64f29c06586d7072f41efdf11743fb7b34cfb"
+    },
+    "bd-structured-data": {
+     "SKILL.md": "1b3ce6ac29a80d3241aa79970cd75e01e3cb621588adde02df7fcabca2f77eab"
+    }
+   }
+  },
+  "48668144-agentmail": {
+   "connector": "agentmail",
+   "skills": {
+    "agent-email-patterns": {
+     "SKILL.md": "2c2953053392a18af70dfb77f09bab5b6c43f0f320a8062c495352e414fb11bc",
+     "agents/openai.yaml": "5a0e44afce8b49a7ff02d7a55cb399953ca41a5b6392f1585187951dacf0ffba",
+     "references/threat-model.md": "7edf1b88cda6931c0f18a52e96f5f6c4b6431835c5dba99ace31dd0b7f2fa7a1",
+     "references/topologies.md": "6e4ad9cba06b9494115399cb1f9f268199d174f540708127b26d2d2401f5cbdb"
+    },
+    "agentid": {
+     "SKILL.md": "68bbf98736eac14cbb29c06824a03f5f617c02318587248dd8aa36f6d5852d70",
+     "agents/openai.yaml": "aeedb8a675f6a2c22971e376e8a9731f769d7e3733fc5ebe5b7d8639d4b88dac"
+    },
+    "agentmail": {
+     "SKILL.md": "1b727b97bd7c0fa3dfb1604a143d984c93d6b9e8a5d7c2c16291e5ea3f8e2b81",
+     "agents/openai.yaml": "6cd5d8b4b3c414fcb6c001b009141905b28e0d975f1e1cae0de128922e54789b",
+     "references/admin.md": "6eface9fbc2ba477c7e25b05164c6a045ac5c57e5547e55b5a97f60fe177ff65",
+     "references/deliverability.md": "eb8aacfb76104d5a914b5f4fd9d8838c499717b545341d7ed1ca20bd304367fe",
+     "references/python.md": "d44b664dc1ad4fd3e86bba0b153df97afa14c58eb6df63e19f97096950e03e03",
+     "references/typescript.md": "c0d9dd4ce21c7ae4560851c139ffadc074138306f4a59ae9248bb55c9a1e3fb1",
+     "references/webhooks.md": "299515a2fde23226a7fcb6cb2170ccc7b30b6a9e939292a5e416bceab8b0ad9d",
+     "references/websockets.md": "3955e6ce901ecb36874c498e903a0d652d4f8fe906ec4d88bad81002119d77c9"
+    },
+    "agentmail-cli": {
+     "SKILL.md": "265ed5d91b285af9908b6e030fa8e06d7d74a6bd93605e016e391d69e897cc69",
+     "agents/openai.yaml": "c7c2361de9fb01d1c9e06236e0b3c94ffcab0c469748c90238da28c91fcebc42"
+    },
+    "agentmail-mcp": {
+     "SKILL.md": "a253c51e3498c421314890d81a4031ec399fa98d0358270c3a18499a2d0d281c",
+     "agents/openai.yaml": "4ad35874952a8ba108165bd6483e5499f0765161e3b195710ee8fc1c8f4e5b7f"
+    },
+    "agentmail-toolkit": {
+     "SKILL.md": "99cd8c7762986613323e0a3b2fab48ee891e78e53fb683285335446b6c712ac9",
+     "agents/openai.yaml": "33b1a5a1b208f60146d72d8d6ab0cc57d203b0124978255ae5b489836e0eb67c"
+    },
+    "check-email": {
+     "SKILL.md": "52294e95c017b46014c015c40307dbb370b9b509efa66829a209e0badbbb2677",
+     "agents/openai.yaml": "b6810afbb33e2a2a947cad9eba1efb4c3084412c6b0cb475a934f8acc20a6cf7"
+    },
+    "manage-inboxes": {
+     "SKILL.md": "247788808af5896f5527fe35ab09a96c849e56cbcd77e2d4c27012515e7a4b62",
+     "agents/openai.yaml": "5f3150ef06ba03f4a5a22f42d598b075e73dc51e879ef3f1c6bd7b5ce4250824"
+    },
+    "send-email": {
+     "SKILL.md": "817eedb8514978b8dea2d411e60e96092c2b4c1ff9488263a8e8f18315236b03",
+     "agents/openai.yaml": "9296f569c11d3e7bb4804f1e4381f8b3b7d4e062ff0a8ae5da5d77c2aa3abd1a"
+    }
+   }
+  },
+  "49086599-x": {
+   "connector": "x_official",
+   "skills": {
+    "x-mcp-guide": {
+     "SKILL.md": "004a5713fce8efa8efb14e1faaf8a4c167de69a11b0f682f0a4e6e41ea767bf6"
+    }
+   }
+  },
+  "49981383-atlassian-twg-cli": {
+   "connector": "atlassian",
+   "skills": {
+    "twg-setup": {
+     "SKILL.md": "e89689ba1f7b27c93d4cf0ac40544cdf3b5534cc50af5833921a370b0c5d023c"
+    }
+   }
+  },
+  "5069-clickup": {
+   "connector": "clickup",
+   "skills": {
+    "daily-standup": {
+     "SKILL.md": "343679de0c9c490b71abcc42eb7bfdedc892a802a1cbaeb04047772464143bf4",
+     "references/standup-formats.md": "1a3444cb6e0712d8cc610576885235bfcf18367454a9933f8aa9589ffecf2c65"
+    },
+    "repeat-project": {
+     "SKILL.md": "ed66ccb7998a898c0336b8145633c87fca54f18dab6819a74ecc52b0c5841284",
+     "references/rebasing-and-stripping.md": "a5264387403ba3cef4420c0cb24a710f4ceda65d4f776f7573c48cb801a35e1c"
+    },
+    "task-decomposition": {
+     "SKILL.md": "418b6a3fb9ea9cdab3128128dc571bc23d43ee74dc9454eeeefb90ff45c28d89",
+     "references/decomposition-patterns.md": "ea2118e520245e81d8fc8abee6a6bb2a450f50a41cd3587c6fa4cea0a2ee9412"
+    }
+   }
+  },
+  "53566285-mailgun-cursor": {
+   "connector": "mailgun",
+   "skills": {
+    "address-validation": {
+     "SKILL.md": "e9950b8c68740a3562a97d5b70fe896143ab21ba3293d5391593bea20d260bb1"
+    },
+    "bounce-rate-explanation": {
+     "SKILL.md": "2286d02b036c62db78dd4aa996163de450a3aec31cbdf50b497f0bc0520efdad"
+    },
+    "bounce-suppression-analysis": {
+     "SKILL.md": "a814d613dcc485d7d180f63977576367bdd0e025fedd613149039331c94894aa"
+    },
+    "campaign-preflight": {
+     "SKILL.md": "0f09d139e1a4c76a3d3054dbd9903a107af0493c5dece3d56c254bb037c4bb70"
+    },
+    "cross-domain-reporting": {
+     "SKILL.md": "2db774c6e3e465b225ed30bf727b45ec522b070dd62a5ba67619d6a3431a1c6c"
+    },
+    "deliverability-triage": {
+     "SKILL.md": "8ee60ce85ba9fa2cc3ecc8b5c2d0a0a7269cec5d24b91f88bf98feab826139b9"
+    },
+    "domain-onboarding-dns-verification": {
+     "SKILL.md": "f67cb3a659ef39c4037df8cbf2219d5daab9edd8e4fcac3f188622317ad7e46b"
+    },
+    "engagement-analysis": {
+     "SKILL.md": "160625fbb7dccb9af867edfcc6e8f00050a260aa2fb2bb18442ccb2b5f2a096c"
+    },
+    "inbound-routing-troubleshooting": {
+     "SKILL.md": "57a9cc0d0c5179d9ab903280b7867ec1b22263afc801a000d391453b26e754f9"
+    },
+    "mcp-troubleshooting": {
+     "SKILL.md": "e1b3056cd524daec5e17e9672bf13783f0028e7feb962b6f56524144d3da4d9b"
+    },
+    "missing-email-investigation": {
+     "SKILL.md": "e3601469b8c1766d06027cb71553cdee8684952df0bf53a032ea7bf71c8951f8"
+    },
+    "platform-operator": {
+     "SKILL.md": "77526c2a765bd427a27e0f1c07d12f5e46ea90a97509ba6bd2a51bf24e8112fb"
+    },
+    "post-send-analysis": {
+     "SKILL.md": "c40a271ca3e89106ebd0f0cdf97c951518dbc0f9476c6d69d209aeaa6ae75007"
+    },
+    "sending-health-check": {
+     "SKILL.md": "0a4784a0bc5b2cdd2b9c37b8b0a306b656f6294e60d0e5758495af98c061d06a"
+    },
+    "sending-template-qa": {
+     "SKILL.md": "6baf74ae60898cd722daf32390ee66b48d86a3a5b3f55f50801a580692839c15"
+    }
+   }
+  },
+  "53761261-dropbox": {
+   "connector": "dropbox",
+   "skills": {
+    "clean-up-dropbox-content": {
+     "SKILL.md": "43f8defb8d9014d3df240bbe280ef9da3dd7da9eede93a664fc8c550a4836b29"
+    },
+    "collect-files-with-request": {
+     "SKILL.md": "ecdb799feca6b757355850663f48bdf40d0c751af2a1856182c6f2c0a218f8ed"
+    },
+    "find-dropbox-content": {
+     "SKILL.md": "61ec760efb617c5f88b9d433ce2fa392ab4aa29cbdde4437d0ab4253e9e5f13c"
+    },
+    "inspect-dropbox-file": {
+     "SKILL.md": "693ccb9d293fd1de0964174ce9003bdb5f22cc4f599edb6ea4b2bf1e935d7b3e"
+    },
+    "organize-dropbox-folder": {
+     "SKILL.md": "d2d3dcc977be069ae286c3e2e3304ddf570eb53db117103103155949c12cbcbd"
+    },
+    "share-dropbox-content": {
+     "SKILL.md": "a57223e6924ca2374444cc8a4c8c40cd611873560b76545548e0b6fefd6b75df"
+    }
+   }
+  },
+  "5636-exa": {
+   "connector": "exa",
+   "skills": {
+    "exa-best-practices": {
+     "SKILL.md": "44db9324dcb324dd336733b95102cc158927f008b49aec8bc845d5c1608a30e0"
+    },
+    "exa-fetch": {
+     "SKILL.md": "e69288c1a896dc99d0f9753a3cbfc8540c2e22dc42a80bd40d5af2337b1ab42d"
+    },
+    "exa-web-search": {
+     "SKILL.md": "9668b3cff3f5976461f19b8673abaa334fb74ca237ec9762cc958e18dce45525"
+    }
+   }
+  },
+  "56809980-mercury": {
+   "connector": "mercury",
+   "skills": {
+    "mercury-analyze-spend": {
+     "SKILL.md": "17234df3b2691a73a999c9577aac41ecd89e89dd72f1d0f0b30dd66363c751ae"
+    },
+    "mercury-cash-reconciliation": {
+     "SKILL.md": "a2fa9140a300a7c62c2792b1c3ff8a96945996c8ba37bc911401b09870f3e84e"
+    },
+    "mercury-detect-anomaly": {
+     "SKILL.md": "b5ccc6f371beabe1c104771e2421f2993bf0dcaac0b9c89f5c47fc3c8a33c7b2"
+    },
+    "mercury-mcp": {
+     "SKILL.md": "adbd5cc73460c59fea1bcf704325c83c74ffebb0130f6580a5c83e40c07371fb"
+    }
+   }
+  },
+  "58732520-glean-dev-docs": {
+   "connector": "glean",
+   "skills": {
+    "dev-docs-guide": {
+     "SKILL.md": "daf42200267836b18b0976a64df20aba3ae71b7dc43bd15571adffb2de72c9af"
+    }
+   }
+  },
+  "6391-forge-skills": {
+   "connector": "atlassian",
+   "skills": {
+    "forge-app-builder": {
+     ".gitignore": "1433fcb167a6a7550715eaac01e0e4c8c5951e585f5ac323468acde7a093e7b2",
+     "README.md": "790ed3830508ba5c42b85930614941ef57d4c1aa869782a81bca0b483f428167",
+     "SKILL.md": "3cac8fd0028e2c314d9255dc2e169d886502ee7852cd4592bfc8a7454810727b",
+     "agents/openai.yaml": "86f2cb4093abb08886530f100c6e160d95ba33331c4c6670d8e283b5bf7ee5f8",
+     "evals/evals.json": "8cc20c6c9e446eae94f32437f7b7465e39b01274a957ddaf2f76bb43dcc5b665",
+     "evals/fixtures/existing-ui-kit-app/manifest.yml": "6ef328a0b37a3a122447361fc9b35962cea9f4efd219efa2f1238bc04ae97415",
+     "evals/fixtures/existing-ui-kit-app/package.json": "78f5a485950c88f1906e121bf677e2c29f323e60711d3dcebd165b23edf17ae6",
+     "evals/fixtures/existing-ui-kit-app/src/frontend.jsx": "7df191f6e89610b493903ad404931bb8469427cab079979b168fa53e9d34f616",
+     "evals/fixtures/existing-ui-kit-app/src/index.js": "8fa5f54cfde1dad90fb51ae52c463c69198ec70d8e736754a6cfc7b8e57ae99c",
+     "package-lock.json": "48a02ff6060b0dfd9d71c9e25b63ad2079869c3ed3421b9ffaa86b3d72ab3f29",
+     "package.json": "d7a788b2b29dc11c18000ecd3c9070823793a4a1b54b1e2657a604711776dfbb",
+     "references/apis-permissions-and-egress.md": "49db5b1d5b4250fe32533b311f971387f1321153b4dee1af6b48942e5b16bd4a",
+     "references/backend-and-events.md": "b6e729f6159ba2fe9ca2f46aa3f6aa5cc5d06fd7241fb48ef7fac5173f19ab4a",
+     "references/create-new-app.md": "22a00cee65843cb4efb6c8785607be981c6978d7b47148695ada31c9651c3732",
+     "references/custom-ui.md": "beb8927087c0d5b126a6dca00ecd38426c8567d6b0e901dae6143c307eae3b98",
+     "references/distribution-and-access.md": "06de1fc2066b93c5da8a55b0531c90e702124759d4cabd868acf0bb3def81f64",
+     "references/documentation-routing.md": "885b064e358ad826d21cd7eb7f96466ff70fe32e547ba2a50771c5b75a9fb40e",
+     "references/environments-and-configuration.md": "d51de1a318d63d8536bb416ea195c3162cd3f0d9bf280a1ceb2fa58b9b89b52c",
+     "references/extend-existing-app.md": "b4ddc8961d915f62f8e28159a102f8958c2d759ee1fe84be2df662611ab7360c",
+     "references/module-selection.md": "c6f712c30778af5e9f9128ccb351d3302e6baea4ede66ab5f6aa67d40ff2a8eb",
+     "references/plan-only.md": "f1aed3c46af1395efd362d6e710ce2ea544dd0705730a694b79d1c5de59746de",
+     "references/storage-and-residency.md": "0291fcccc1e660fd8478f662ceba1c95f30f1aa46fc22fb0078a81960e048ea6",
+     "references/ui-kit.md": "81b3a0ccfdb65e48a5017424e1b7df479db59c11e6bec54d0496e212ba9541bc",
+     "references/validation-and-release.md": "2b99531ccdaeba6b3722bdd1a34c96aa01e60ff1c72a7206d6640f1133fdbcf7",
+     "scripts/__init__.py": "b67ba9e88d23f76b917c9778bf16bc445687004912d3af985267cfd9c64b7af9",
+     "scripts/create_forge_app.py": "5d95be8f97f183875371be615c31fad9ce1fa2bfacdcf360e0fb71226edae4fe",
+     "scripts/deploy_forge_app.py": "206214c7eae558f3e12207993334ca2584a6aae2b7a6f9dea155555d64f82500",
+     "scripts/forge_env.py": "0b569982197aa38ada5da88a1009ab259f4dca08e51f88dbda380d64a5617e55",
+     "scripts/list_templates.py": "117ff21fc6a587ad440cb6b82aeb0a5f6ee3b32142e5da4f9816efe910416a92",
+     "tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "tests/test_create_forge_app.py": "dda55029c2bde7dd22051596f1a426b95da849a626fde188c7ea80c59b9d5499",
+     "tests/test_deploy_forge_app.py": "e5940e4579250d86e8c1d3973859abebdd132292d99998991409185af020fb53",
+     "tests/test_forge_env.py": "624cec2fdae2209e1eda2fff37693414fb24d5a024ec831c62549cf4e6006601",
+     "tests/test_list_templates.py": "e1df29115af60db75e40589e1f85e60b73db45034a26618f465b3ebba1981204"
+    },
+    "forge-app-review": {
+     ".gitignore": "0d4644293634dbe03103359105b0b39dfd919d320740fe9291233f8263d8a5b0",
+     "README.md": "6612fa2d78598c730afb342586b73aede1d3f5f6dbd937cf37b1cd036606fea1",
+     "SKILL.md": "c830942585bf03201107c86e4a964bb40c649781e1814f53095064a069574f87",
+     "modules/connector-review.md": "bc79ac16782e7023a173cf6fde1c6f7afd276a56cffa3ae215cf3e8f973eed52"
+    },
+    "forge-connector": {
+     "README.md": "72e24dec54ec9f0ffec6e56da4c670b914018798a6400eb1be18c8ce4ed56afb",
+     "SKILL.md": "a9b1289f899d9e1e0c6ec8ae15e9b6758a5ff447bd13c78a4d1ec783983a7048",
+     "scripts/__init__.py": "1f216ea1c9a8eeb321d8ee402aa42546445a7fb1def12abc144cecc8c464fddf",
+     "scripts/forge_env.py": "203726fc24e96398dc1350dec3e1bb0d9b7c059525db107f8d3405a55b7e1c65",
+     "scripts/scaffold_connector.py": "9c1e5d92d23b69de81b09b5a1befe16154a24fae10f481acf74ef883e05deab5",
+     "tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "tests/test_forge_env.py": "221b3dc1ad9e23022aed6b73c59aa7e68a19ed530674b00690bfad07abf65fa1",
+     "tests/test_scaffold_connector.py": "bd42e25932440466af97d4a335f6786576e2e9e07d7ab195ce2e15b044599614"
+    },
+    "forge-cost-optimizer": {
+     "README.md": "5cdb60272d26528e764e5af6798f3b154e3c1669c810b5fee6e05224fe7340ed",
+     "SKILL.md": "027e9ad0452072b94f31a04eb5487ec9190b307e02e78ba2817950812f375d06"
+    },
+    "forge-debugger": {
+     "README.md": "9d8c5361177de9773db91ac30cd02cb026676ed833ffee0f2a520ff7e967793a",
+     "SKILL.md": "b5b05d11d3a5ac7f9550e2ea6eb5b2aeb54d815b13a7a8996baed6250d68ad5d"
+    },
+    "forge-security-review": {
+     "README.md": "76e7d9e9f7955054e6d02c37f3feddc0f0691119505ae2ea50ed10bda9fe2bb4",
+     "SKILL.md": "b22701c086ba740fa29384c309df06ba360e6c0064d579a1df65eabab79704c3",
+     "assets/security-rules/_global-forge.mdc": "d6ba78834b2625614804a2d2f871639c1e5684e115a92adf8cc4931ac433ed65",
+     "assets/security-rules/forge-auditing/_index-auditing.mdc": "f0c2c7e6afc4f91ee0e092ee9322784ec1fdc6415895217466c539307b41ed59",
+     "assets/security-rules/forge-auditing/static-analysis-forge.mdc": "471a47af96c4a86e1a489360605e1008eb971517907059883ee5ecb0a8e8ecc0",
+     "assets/security-rules/forge-authn-authz/_index-authn-authz.mdc": "c4ecf596e9056305e1d77a422e6dcf613998b4097584f1814b137f402e295868",
+     "assets/security-rules/forge-authn-authz/asapp-privilege-escalation.mdc": "97836e4b5c81dc7c123df9d642afe96afc66504c623cccb0662100717d17c276",
+     "assets/security-rules/forge-authn-authz/display-conditions-bypass.mdc": "810278cd8cf893a2da6ffc357b3d63570433c498956a469245081f9bb8bfcef1",
+     "assets/security-rules/forge-authn-authz/missing-resolver-authz.mdc": "c2e42452787ebdf08e4cc5d669157d14b70866f7254e1cbeb1f270ec64329a4f",
+     "assets/security-rules/forge-authn-authz/prefer-context-authz.mdc": "1423a7fa4a5299a3e2159f0e0053be6fe5291854e9dae3710d75d0fe1a042ac3",
+     "assets/security-rules/forge-egress-remotes/_index-egress-remotes.mdc": "d936027a51ed53f304f330e9e79f1838f0a861f87c670fab9a23addab0b0b6b9",
+     "assets/security-rules/forge-egress-remotes/data-egress-redirects.mdc": "6bcdfa0996f32404e4a5fe31540769d00180a6a92f853ff359d8814dd9093de1",
+     "assets/security-rules/forge-egress-remotes/wildcard-permissions.mdc": "f0d62d5e2828f2a2c81ba7e52b207edf81165b9caec9162a34e05b082b2af9ad",
+     "assets/security-rules/forge-injection/_index-injection.mdc": "5239d684385e436649dcb6098e60e9ad8e4e0e3c91fd1c5e28fc619fd622301d",
+     "assets/security-rules/forge-injection/prototype-pollution.mdc": "ed7a385f9dddc2e9e5ce71679f2e9350bc026963f890d734082b701d16f336db",
+     "assets/security-rules/forge-injection/rce-code-execution.mdc": "ef4b628909988470795c3c32dea50a6c7e843e9195ad636794274897116cb3b0",
+     "assets/security-rules/forge-injection/sql-injection.mdc": "fabdfd6edf6c0392a97cfe0d353602b2b1a6bf871ef2758b3a274359c93797c0",
+     "assets/security-rules/forge-injection/ssrf.mdc": "4caac3b2666911f83cf86dafbc68505d29573615a0e6896f2863c8a9f6994fde",
+     "assets/security-rules/forge-injection/xss.mdc": "e0f3b80fc80d2cd562330bc3796fefb2072f858929afce63ec81f5f40cd9ff84",
+     "assets/security-rules/forge-manifest-config/_index-manifest-config.mdc": "11288c8e5b1dbbece7fd2dda21ab8665e3c2d1a51d8e1264d67020b0efdcadb7",
+     "assets/security-rules/forge-manifest-config/content-security-policy.mdc": "7d004e7f02a0ae3fb6f0ed372c9093746f92a8fa06cdea49c3a4e8dfef08041b",
+     "assets/security-rules/forge-manifest-config/egress-url-entries.mdc": "903c8d58497d7657b7d362ab167f5af4d73929cfe5a879a37907d8bff0894e58",
+     "assets/security-rules/forge-manifest-config/permission-scopes.mdc": "d5454f790559fe5058e8a0004c2af3b7e0d3bef921e53c3eb0b62274797993c2",
+     "assets/security-rules/forge-misc/_index-misc.mdc": "0022c92e8fc3b9ad08415602d7c1b1ec525c3df5f90fbd75153b64729587510e",
+     "assets/security-rules/forge-misc/software-composition.mdc": "76795ce36a6a6a6e448d28dcce50aae03fb09e2f2cc0a505ae8d3885a1fb45bb",
+     "assets/security-rules/forge-rovo-agents/_index-rovo-agents.mdc": "7605c28443a9aba96a9efbd58dc60c38fb5a3673c8dc8f908d055b97253fe1a1",
+     "assets/security-rules/forge-rovo-agents/agent-privilege-escalation.mdc": "50cadeaa55b460c893583c64c9cfc80b5d2cf201910ab2e173335edb40dcd8cd",
+     "assets/security-rules/forge-secrets-storage/_index-secrets-storage.mdc": "14999e3424cb45ab6f5f0d305e5004c6d184840217bf947ab10fc7725cf7bcde",
+     "assets/security-rules/forge-secrets-storage/hardcoded-secrets.mdc": "03b28bc5d17a219c961ebf806376b3a49170803c3b359789bad54f8d6a808d81",
+     "assets/security-rules/forge-tenant-isolation/_index-tenant-isolation.mdc": "2c94aac68811523ccfde18fe64f8330ba2ecff46d83f473708da1c90fab8a993",
+     "assets/security-rules/forge-tenant-isolation/global-state-warmstart.mdc": "468fa37e44e671d000510faa1f7a9d7b09905b4167f5ebe02eae69fb75e3f45b",
+     "assets/security-rules/forge-webtrigger-entrypoints/_index-webtrigger-entrypoints.mdc": "a455de52a4486e98eb6d240df0a5c386a38f8759348514b6d61349f3e79ed6c8",
+     "assets/security-rules/forge-webtrigger-entrypoints/webtrigger-security.mdc": "f01fbcdd9d6300a9ced784f315fb0b9f495cfe8f281118d159e8d1342282b6f4",
+     "scripts/.gitignore": "aa41d1b04a5547b64ef89589421f8c3a469b70e83ad37bc9dcb0ad9f96af91ba",
+     "scripts/run_static_analysis.ps1": "880bcb1f0068af4a5b17f50910baa2651c08e289991768a1f512375ee2ff0fcf",
+     "scripts/run_static_analysis.sh": "ac4e7ef9c211b77cfd6362183ae10be06a13284b424b735bfb4187c6ac7044a1"
+    }
+   }
+  },
+  "657-figma": {
+   "connector": "figma",
+   "skills": {
+    "figma-code-connect": {
+     "SKILL.md": "87af3996edb167d6aa3c044cb1bbb6a0d8e2d631c731bb896b1e1e8669640415",
+     "references/advanced-patterns.md": "ac2cb232aca4e43b75169f47f5550d6e7e48a8df0eb55aa1adbfb1a2ab0aa1b4",
+     "references/api.md": "40c1dcae2db387fb93ffbf4eba8ae81362e204bdfa5be7018f743b8ac24d4252"
+    },
+    "figma-create-new-file": {
+     "SKILL.md": "bb7bc48c487f0ad7e738c23d0685bad5ec0bbbca8f5b5bb6295dc0666cc9ddf1"
+    },
+    "figma-design-to-code": {
+     "SKILL.md": "a6e852421e4db72260b2ca641929b1f84684e5b067aead081e35111f5b5feee4"
+    },
+    "figma-generate-design": {
+     "SKILL.md": "0b795967b42f5c88b82405b66360615abc6e2ff4eb053c8ed8d4ec836007676b"
+    },
+    "figma-generate-diagram": {
+     "SKILL.md": "7297638dbf2130d1b37bfd85df65d290a4dd0b11a11b54abafcf7d07565922b5",
+     "references/architecture.md": "a7c26be020e5736a6df3c069b01b54f11b647f486d6acce063ed0d133a25a7b5",
+     "references/erd.md": "a71270515061f0dfe7b4a934422796706d472feaead68bc010fcbfe2ad42cecf",
+     "references/flowchart.md": "88f2e7f98ffcc98cf8312066ad52195f865670390cbea01522002879d763cdac",
+     "references/gantt.md": "2dc379c99eaa1bf72310be28505aab75f587c5f614bdfa43e0427c2cc97f2a0f",
+     "references/sequence.md": "23d7d67a4ea4e19dc843ae80aa5920b1f6174cbcfb137f4b18eda401c8df6dd6",
+     "references/state.md": "8b66ae6d74eb71df77e69ab55f184253d4311d7cfc0a85bc3dc81b65b1eda31b",
+     "references/workflow.md": "bb252be5139791acd425e08f3300415153b2f738ae2ce77447dbab9137924741"
+    },
+    "figma-generate-library": {
+     "SKILL.md": "90518844fcec4ad04463db07756259db4836d064420769d225df5a42ec0e8147",
+     "references/code-connect-setup.md": "6662c3f0d68e9b81bc2e8d766a40fc526a055b4c2acfaab36947a56c38f660fe",
+     "references/component-creation.md": "27eaf4ffbbdfb98478f2b9503d7848a9ee5d98a5f3d7abe1c475be65c1264361",
+     "references/discovery-phase.md": "591e6328b6dd10b28c89e90a5c35340d7879865438126222688750b05e7ce4b0",
+     "references/documentation-creation.md": "16559b87b5922d249611087e3063f0e64c7b593e34d353f63979630f0bb5c932",
+     "references/error-recovery.md": "2f034485158846db63fad0a63fe95c6fcd96b0492b13dce28241fa6c3c9ac107",
+     "references/naming-conventions.md": "16810f87eab00ea93644035dca95e2d927b266b9fcbf5460c1712dab30638442",
+     "references/token-creation.md": "123f2a95d6dffc6356eba036f188cf9034932e67a0ce7000abbf1d6ddb1bbb84",
+     "scripts/bindVariablesToComponent.js": "f6492ad075b38bab0ae9a7a0dfb60c58e23a4258f67261f1b166098df58f115c",
+     "scripts/cleanupOrphans.js": "525583dc4a560cfd7f725685140210e649dd1c73c7fd076a5ce03fe9e17fddaa",
+     "scripts/createComponentWithVariants.js": "3a97251335e4bb5dd833acdd86c1a158d1e4ad2b6780587f1bc453d88aa53d31",
+     "scripts/createDocumentationPage.js": "28cb9b86c2c26ed91b3fdb688d18e07928c7abc073e1b72dd6c0f0995225381d",
+     "scripts/createSemanticTokens.js": "e390eb77e996cddcf62fb889eb146cb37f83407c4c83659297d4d1a34c26020f",
+     "scripts/createVariableCollection.js": "7fed413cd2d09acdb80e9a92e20a9afd581aeba4d4754d605862926df8b146d0",
+     "scripts/inspectFileStructure.js": "d4c73a074cfef2bfe6dc31998b3e9fb4861bfd4e0ae61bcda6165ab05c9f3118",
+     "scripts/validateCreation.js": "dae970b4d80c4d0994f14c89ad01c04115604444b916a0b8fc342ed262fdfa97"
+    },
+    "figma-generative-plugins": {
+     "SKILL.md": "b97eb184a1f6b6545f3b8266a4d1a1e29304888904db7daed2864b9fd036b124",
+     "references/authoring.md": "a3e4438413504c8d2aed5ca955955f87f7bb476c3c2834e6d6809a634d2e08f1"
+    },
+    "figma-implement-motion": {
+     "SKILL.md": "2e26e67284d47c6a74aedf9dca7543f4c8817dafc59a11abb156d4f7feedb2c2",
+     "references/examples-and-anti-examples.md": "879c7d77e48573f863b7b52be04c56b1e6c0a9cd5e236274699e86b50ffd3a72",
+     "references/framework-recommendations.md": "985fc9a7a390d9c7389b0191a2660ed12da8af3508ae1ba613323cca3fe19c18",
+     "references/gotchas.md": "f970e4ab6ecb6e99ad27de6a770ddbbe1a799d9effd6b41f1e85bbd821675876",
+     "references/motion-lint-rules.md": "017029d2c0872a6316b5b1594adc97062bab3f7efb1ca340f00fa6cd265f6316",
+     "references/svg-and-path-motion.md": "a283d0a875e94edc30d8021b6f8b47cd26547c770f53420ac3f56df0966054ad",
+     "references/unsupported-and-fallbacks.md": "e12c6985e5fd88d37a5cc7cf219fd738a5102debd4e9f0943515900cf8c62000"
+    },
+    "figma-shaders": {
+     "SKILL.md": "c7e34c5a4eb316cfe84768cb419fe71b3ce840b29561ecd0f90eb402a72e1adf",
+     "references/authoring.md": "4ed8fb1fa1afed7092d338786a16a70e848f2e2e3d3ef1f5a4e1d5c65a746401"
+    },
+    "figma-swiftui": {
+     "SKILL.md": "868c4defe2c0854f5a3e27594d3fa0f20347c86a9b15d103483b7488bfa8affe",
+     "references/code-to-design.md": "ecbef130da18583465a57236dcf422a8287cf6b242b9fd9392d13acf57c50807",
+     "references/design-to-code.md": "4a1224ad17dd59ca540ed8c020c7fcfb28743407e91724b0eea585726f0847c0"
+    },
+    "figma-use": {
+     "SKILL.md": "cc0d3ac0792459be09c5d0ed739e5faf3da12eccb2b04bc1827598c4444053c0",
+     "references/api-reference.md": "c0a82b79aaf4c5e92470bf7f6be7e3a44dc3900c07240a35558fa917bd0b6395",
+     "references/common-patterns.md": "fef9c8b0c1f84c8fc983a07e41062d186f8dc60904c160d6cfd4c4bff703612b",
+     "references/component-patterns.md": "e7f7d760b4364a8b8c10227de72ef46494c728af0fcfd874e51b7337fd489a01",
+     "references/critical-rules-deep.md": "5f6a235d5c0029c13aafae6886e63c2909d079fd1eec9038770838f8170f34d8",
+     "references/effect-style-patterns.md": "b873a350ea5231f4f9b40c9c4bda9d69e38b845ab0c650316c6bb40bacd2f860",
+     "references/fig-builder.md": "5157f1260880e2ed7d383171f885fe401e7a97bb97205ce284b8ecb7c7252725",
+     "references/gotchas.md": "6ebcef682820c164a14229711222a8fca29acc0a33d99525d4421d80363b47b7",
+     "references/plugin-api-patterns.md": "3ed220ac09ed23973051208a783e0c8d48a1f580f605d4ecadc97aa5b8caedad",
+     "references/plugin-api-standalone.d.ts": "7358546dc4f659c66b2abb6099df88c0a0e9070b6c03fcc0736d21fe39dfc143",
+     "references/plugin-api-standalone.index.md": "48e560a8693a5094a4ced5974f15eff2aede78af8f33dc7b81e2da7540e53fcb",
+     "references/text-style-patterns.md": "00194f109b32834c9144dc00cdb0b9a4a2e9615599d1515a2298ad6d8239b1d5",
+     "references/validation-and-recovery.md": "c917194630d37e62a2946c8a041765f7066654a7a50c907f293de7d1dec7399e",
+     "references/variable-patterns.md": "4c39c9235db86da2cd77a5c232811ee5b83211e6414d232840e0a3e31a82ec63",
+     "references/working-with-design-systems/wwds-components--creating.md": "f383ea109e48c335c5855a8c7be15402e0ba72d5313c34cde6cebf550a6443ff",
+     "references/working-with-design-systems/wwds-components--using.md": "189fe7e7f09327d86dd60255d013ee10818650b8de403bd2309eccb37fcbfe65",
+     "references/working-with-design-systems/wwds-components.md": "a8f996f4cf0c3520d8c11639866dbc740bcad802a4f42453520c32412b53f825",
+     "references/working-with-design-systems/wwds-effect-styles.md": "cd2fc29417f25fba965ad2494d0c02a9d74cd38776822191d89f4a384aab9578",
+     "references/working-with-design-systems/wwds-text-styles.md": "ee898ad50b54fb60a0fde981aa8930d10d8ed48528b6dd9e0c01ddd66899ec5c",
+     "references/working-with-design-systems/wwds-variables--creating.md": "3a2f9796aac9d419705ca02b9fab29a46282f0921c4c0a01704cec7e43d8ccf2",
+     "references/working-with-design-systems/wwds-variables--using.md": "610de718cb8fbb645b0c989d01508f4c1c645446b3d9f660e29fe076d3588b1d",
+     "references/working-with-design-systems/wwds-variables.md": "51e2e13658a80ebd1683890cba656b48caf1da670b53b7945dd3cad6b2796958",
+     "references/working-with-design-systems/wwds.md": "e514da78a7eed6a55c95d6b52a600bd38252bb28ad1dde689a7c72f30c99a9f8"
+    },
+    "figma-use-figjam": {
+     "SKILL.md": "8d566444a1aaf31c122682a5fbe3d6f14c6a844a4e05164cda3de872752cea24",
+     "references/batch-modify.md": "35f5067406699a7d91cbcb51c567dfec37f46ccd856dc0a00db6d1bb97386323",
+     "references/create-code-block.md": "a7e4dbf31d8f0310dc5d1aa56de24ca66de34cb95031c60fbe6cf9d8b7ce878e",
+     "references/create-connector.md": "5b64b05a50bcdf0831d9f56b64dfa5398e12dbac21cb97137aaf2b875749f87a",
+     "references/create-label.md": "aa682240fb4713617975d3d7af90419ae09363d75c834aba17fdf798c582ed07",
+     "references/create-section.md": "49ce969c599204190e7cb54c93b96447ba74d855b92b7d64a39dc7295540ec74",
+     "references/create-shape-with-text.md": "bd92fd1a406babdceff480a6dbce459bd8397d31c3a56710bd6f3806876b03f8",
+     "references/create-sticky.md": "8e3afc40db5aba563a228e3488f76db9840bf3a50d836980e1c722a9e3334f2b",
+     "references/create-table.md": "71877bd8a987d893f5352d6bc202cd155705193faf4efd49a5ff7f7aea49eb48",
+     "references/create-text.md": "2cfdd1329d913b227d2cdc33e20c92276e95b23f3b731e44600ddb30007988ee",
+     "references/edit-text.md": "598198a416d7413cfadfbc6e758c0e741adcb3b7d9f234498bce0178649bcb93",
+     "references/figjam-colors.md": "4610c00dd720309656c484fcf37612b56249cf800fe6d8dcb3f4cc65a112037e",
+     "references/plan-board-content.md": "1a951719d4a8934da2c0324298c0982b4612dfe788ba1f0237c94d715f139925",
+     "references/position-figjam-nodes.md": "5355af8a1bf7711f065c667251b9290959d63a831bef9a096b40f8d276053023"
+    },
+    "figma-use-motion": {
+     "SKILL.md": "d74fa8c9435a5260f8a61e3a8fbf11c068f940ae3423e9be2efde8b5e785d78c",
+     "references/motion-easing.md": "bb687254ab222747d385e1604ead72a439a444dec8aa0a51ef8a2189a9f45637",
+     "references/motion-patterns.md": "429a4be590898acd025dffa18c9ce2b9a2bd1a7c6a065d96cec7f55eb86762f1"
+    },
+    "figma-use-slides": {
+     "SKILL.md": "0a69a65e686dcc223581afb409a4d31cf318716e2c65cc9c926839a8737e71a4",
+     "references/slide-content.md": "feeae39f1cdf12d25d00ac67258025bf94628bf6dbe0418c18b1f4aa02c186f3",
+     "references/slide-design.md": "6d8e56017ef49ee9f66332e6f6093b8fabac8dabd68e81101512e11751820224",
+     "references/slide-gotchas.md": "8d28df88e7aee9ab5895835932b54a5a70998d896ff7dc7f3aef1edb7ddd1bdc",
+     "references/slide-grid.md": "982f6c1ce3b3e487817273c5840e0121fd1abf61f42e37a6bf9b06d9fe924d48",
+     "references/slide-lifecycle.md": "880e80bd9a4ed0ff30648ac609cf0337c167706613f438333289fce5164cd1cb",
+     "references/slide-properties.md": "1755322fdeb262014b341ef456392dc1c7dd602d8416dba549d2543fc1cba10c"
+    }
+   }
+  },
+  "674-slack": {
+   "connector": "slack",
+   "skills": {
+    "block-kit": {
+     "SKILL.md": "50192f60dbf20842f99fc740c81a85487ad3ee5d5d615ac58ee998b17eba51ac",
+     "references/common-patterns.md": "7c8f342c115c330de0bdfca022da9af9338a48ace178d68baf578e5a918dfcfb",
+     "references/design-principles.md": "f81b90efebc9173ef265df90a1952e4e5112748e9c2e894c04621c5524a0f19c"
+    },
+    "create-slack-app": {
+     "SKILL.md": "4b1b27837e5092b38084d75b37e756c515c93087d006a22fce8dc3ca123371f8"
+    },
+    "slack-api": {
+     "SKILL.md": "341eb0389a7f9da256962b694bf9f340b533a7daf65cb8326c9f1d61e80aecdb"
+    },
+    "slack-cli": {
+     "SKILL.md": "daf0a7dbcebc37c0bfd2dc8ebe753fd0ea240e332ef429a51c398a7a86af8441"
+    },
+    "slack-docs": {
+     "SKILL.md": "e77cf7647c45a8751b3ccd1219d1cdf459fcf561bc02f77330accf987526941e"
+    },
+    "slack-messaging": {
+     "SKILL.md": "bbf526b687f59815ca13cf6d13c4e79d0c990214a8af3fb304fe37808c8a16f4"
+    },
+    "slack-search": {
+     "SKILL.md": "07c7a141ec81a06f631971e64a8b3784b2855c24555a0050ff72d2a0b9367dde"
+    },
+    "test-slack-app": {
+     "SKILL.md": "38d55b00f2ca19d5d3ffa2b014666017fc01fb3fe83bbff5ba93567beba7e14f"
+    }
+   }
+  },
+  "68811927-activecampaign": {
+   "connector": "activecampaign",
+   "skills": {
+    "automation-builder": {
+     "SKILL.md": "6069807504f1a2f937ea6fba52b4d8ab8941b07ae4474006834e5e95ddcfb022"
+    },
+    "campaign-strategist": {
+     "SKILL.md": "5e2f4012b071cc67308ec647f1ab2a1d4386afca6db12064a49c215c146b2069"
+    },
+    "contact-operations": {
+     "SKILL.md": "41ba66787597bec676d08d7ca04136ea284523fba5cad32f3fe31dea5c8059bd"
+    },
+    "deals-crm": {
+     "SKILL.md": "5fff8f4015f027432ce47f178ef2c11a1ff508c187f987b90dd42f3cda29f60c"
+    },
+    "deliverability-advisor": {
+     "SKILL.md": "d239ea0ee421782a18d9d805fa7f86cd32b83d2118c35aabee192093b72fd9fd"
+    },
+    "reporting-analyst": {
+     "SKILL.md": "53c620fa93d140ee35007eafb304016196ef5e7076af5b6311489be3ac6105a8"
+    }
+   }
+  },
+  "717-atlassian": {
+   "connector": "atlassian",
+   "skills": {
+    "capture-tasks-from-meeting-notes": {
+     "SKILL.md": "10603589f81d61908094f573cc6218308b95f6d7ce14498c3cf208ceee7435c1",
+     "references/action-item-patterns.md": "b630fd46b06d348803de5b97b8180269c1f9b51ea3121dfa1e9e50ce0dbb6195"
+    },
+    "generate-status-report": {
+     "SKILL.md": "e9fd30be0ae63f07daf60d5c02271f56177d78f156e97c496c56bd06940db960",
+     "references/jql-patterns.md": "bac0cc8f2cff9cbff8a715f4900803968b5984a33086f612ee788a05a8e9f649",
+     "references/report-templates.md": "618ac02868d47504db18147543b69577105a47bc3dff7116fa5067f3a6b21cf1",
+     "scripts/jql_builder.py": "7ebf59034972cdf04d73b30f885885d6a6359609778fa584c06759ae03c5f303"
+    },
+    "jira-sprint-dashboard": {
+     "SKILL.md": "0a812dc617d59e4771ad96b39f6472b2c542be165c7ee077b56a4fcd48d7afdf"
+    },
+    "search-company-knowledge": {
+     "SKILL.md": "2c734047a8710c5b5b007d107e594b0213d88769b476b9888913e4947c6f3d8e"
+    },
+    "spec-to-backlog": {
+     "SKILL.md": "7c2aa5b6327437bfefe77f845d0be4a3a431fb88d5f8e0ca9bf6256df5ac2a89",
+     "references/breakdown-examples.md": "57ff3c616ef0e761911cde849848497028faf570b027c9a16689a2889525eb30",
+     "references/epic-templates.md": "ca1c28239608b0dfef47426ab0420f6ddcf16370f30f6ed6796e0c391ebb5ce8",
+     "references/ticket-writing-guide.md": "fcc9369f54089ac41bd7a2813f8c19b1b6d092d6226cf4b4104d494b03400754"
+    },
+    "triage-issue": {
+     "SKILL.md": "8b9f857efb4a29ded4cc3c758e3d1b2f93cf78ae549801df72ef9a80182aee00",
+     "references/bug-report-templates.md": "ece9041b1c1a827707d70113c5c29cf6b2638ddd102dac496ddbef326f559d8a",
+     "references/search-patterns.md": "7f25799e3d2cda78c98c37b75c7e46b838025e06c6b42ca1c929a6ab797ede02"
+    }
+   }
+  },
+  "734-glean": {
+   "connector": "glean",
+   "skills": {
+    "catch-up": {
+     "SKILL.md": "e83527a918d9934485ce8a0405af3b6e95e1312344dc2bcebcb4acd114a660ce"
+    },
+    "code-owners": {
+     "SKILL.md": "51bd760ceb2f1a73f5b91e5e7f113dfb619086a09b1cd18064f1b03ea44880e3"
+    },
+    "codebase-context": {
+     "SKILL.md": "6dc991ee8b93a8813189b93a89b53238e583f0d62b200203722919d574af3ac7"
+    },
+    "find-examples": {
+     "SKILL.md": "75def7db414533268528976ce366ce09118656a297a393aedda56f5b356e5b28"
+    },
+    "find-expert": {
+     "SKILL.md": "90d36b9695b96dcc53318b528c321b1ed34f07cf63ebcaa49a5cb80673445e41"
+    },
+    "gleanrun": {
+     "SKILL.md": "fc6a3562f8e10ad2f313a1151d770ea869978f0e69b39391b974d264d915ef57"
+    },
+    "meeting-prep": {
+     "SKILL.md": "fbaf4545398fabceab56efcb3bf8d9fe918cc3f52903d3a8bec75f8b97a124c2"
+    },
+    "onboarding": {
+     "SKILL.md": "b2fe44f497b19849dbb849f33fa19f7578dc80f4e8b7d01cf9ca0320ce7c4527"
+    },
+    "plan-prep": {
+     "SKILL.md": "581022173b025e927daf136b4affaf34318a2d1e4b5c124300727d0246b898b2"
+    },
+    "project-awareness": {
+     "SKILL.md": "b671f16a6dee88361a3a8b7cdd9995188af182d36f8e439ccfaa40556a793731"
+    },
+    "project-handoff": {
+     "SKILL.md": "99224b4a3ac3286cc972f99a8d37a2d1d0f5a520b3820a6aa3132b97515c86c0"
+    },
+    "search": {
+     "SKILL.md": "39330b52432108e08f86a7d5b224af33dc18ed42f0e761c7dde4bfd3e89ed693"
+    },
+    "similar-code": {
+     "SKILL.md": "6aa7f8ab2ce72c4c549edfdb08ac2d5929cac66e19325e74e66a3a3ac235b04d"
+    },
+    "skill-creation-guide": {
+     "SKILL.md": "5722a803907679f9c34e93760bf12be1876521a1432d1df24cd2414d59fec3f7"
+    },
+    "stakeholders": {
+     "SKILL.md": "40db23480b9d86fa431e31495029c3522ff131442d22d8ab3be28be9721a24ba"
+    },
+    "using-glean": {
+     "SKILL.md": "52fc10fd21d6977f65a17ca85f53fdcd668dc0dd7d4a336875e0411b767b163d",
+     "reference/agents-as-tools.md": "42dedb25eeb7fd8aaaa3d4893845e0d78901cb96d1c0147409a1353b03207246",
+     "reference/chat.md": "ce8e49d5155dfb2c9cbd12400b813074eb4baa3c75805b67280cd5908932ef71",
+     "reference/code-search.md": "63afc9c00e34252a43311b503d80de2bf535986a6a6885111a4657ac59d4193c",
+     "reference/employee-search.md": "f22068bd875fb72213c730636781a7eae762d9e2cf37e00cbe405f6a2371fa09",
+     "reference/gmail-search.md": "7c1e832dcac209a8e753eff54b2212f1bf2b51ec022c16cf282d350ccb231b7b",
+     "reference/knowledge-graph.md": "b3458975e604a98c63b18f343906dda7f19cb4050fe3cb341722daf5dfbcb56e",
+     "reference/meeting-lookup.md": "c6ea44eec73499f2629b139198a6b08daa73cc6f6b622e734c403cd689916287",
+     "reference/memory.md": "0326b7188ed1198b4b03ea2538cb060cb449d1bb278114ca16db6ebedda9fbb1",
+     "reference/outlook-search.md": "b20c96df7ddde7764715cc48e50224da5592484dbef68ca140c7a0196dcfe929",
+     "reference/read-document.md": "bc246ecca39510857f8c338fab5b8b3f692238f3ad0b52a3fa3e5da4f44d9db9",
+     "reference/search.md": "30134a4d7b050fc58dda9b316e33571534ade14aee825ff15f688bcc4d1706c6",
+     "reference/synthesis.md": "45e8a7ed08c40d22af9532b8529b85ee2e75d8b7b78df49062a353f89f55376e",
+     "reference/user-activity.md": "a4a13db00146aab833652282f9b151d343ff0fbaf0643c8ab23c1262b6e4316f",
+     "reference/vetting.md": "0ef2b1ef7e928d8cae009d771c09588b3a906e8628b4b7d16fdab4a085158c1a"
+    },
+    "using-glean-code": {
+     "SKILL.md": "76177047b961a1dd17125c1c1fc5cb8895cb0e9f605bb7fe193b9bcd46856dd7",
+     "reference/exploration.md": "b097a222a167feb9ab900714991b0a1343349fa80b583057b4f0f673dd77d5bc",
+     "reference/plan-prep.md": "ccaa784fcbae9a02ebda731064af93d97a2250480db0d543880fed4b9505c6be"
+    },
+    "using-glean-productivity": {
+     "SKILL.md": "565f4dffed3ee8a0b82e44a44bad9fba5b7996d3e65508b8f71d060bcb49ef28",
+     "reference/activity.md": "97ba6449a24549ba7f03249cb742dd715d32710d1ac6908b6326067bb8028ffc",
+     "reference/priorities.md": "9684782b5ee0d8be52be827fa2fe9e4c264e75ba020ec86f4bb181bd1bc1cb84"
+    },
+    "verify-rfc": {
+     "SKILL.md": "ba5afb6d4c4eed7e1b1928fcda9d5149174c3ed962c44263ec9de29adaf20c7a"
+    }
+   }
+  },
+  "74895179-fullenrich": {
+   "connector": "fullenrich",
+   "skills": {
+    "full-crm": {
+     "SKILL.md": "571bbdb1c17a2a2f21fc119cb07adc004cb091eeb141f35b2b98481639016f7a"
+    },
+    "full-csv": {
+     "SKILL.md": "c3ce5a5bbe004254904025dd6c499742377b029b8f7cafd3ec34f076a097325e"
+    },
+    "full-lookalike": {
+     "SKILL.md": "15c83698961780f2e6eb4cb8b16e0e0f31787bf332b5e567eb67f3f4e9a75fd7"
+    },
+    "full-meeting": {
+     "SKILL.md": "24dba5972fd9645c702d4bf530c26ef1af2d50bb380f0e139eb3030627c62204"
+    },
+    "full-org": {
+     "SKILL.md": "8fce2e06f109ab9871cc9b81b38c2e996201f887a74d4bfaccf74058dc532adb"
+    },
+    "full-outreach": {
+     "SKILL.md": "b3f53a3512b5b5fd28172659aaba84d1d332a11d70921c017f997a3bb80468c0"
+    },
+    "full-prospecting": {
+     "SKILL.md": "93a6ada6008dc24578987fc46c6900f0a3691bea9d516fd5762514671b66404a"
+    },
+    "full-sequence": {
+     "SKILL.md": "d3732735a1ff121283c59e11fef6660ffd31d4c16a82ed20927c6f06d4f37888"
+    },
+    "full-talent": {
+     "SKILL.md": "10c530192f7ae96454f88ca50df59236057aada70d1d7ad2d0ce1aa00915a607"
+    }
+   }
+  },
+  "789-firecrawl": {
+   "connector": "firecrawl",
+   "skills": {
+    "firecrawl": {
+     "SKILL.md": "b02b8467e6f4de9d01daa960f9efb17ff2c2655e397abf7fc93c9179c9e5d178",
+     "rules/install.md": "bd639c510c77c731bd0b1de2b85076af2dcaa864a484bda89cf6dff38051593c",
+     "rules/security.md": "369e89f4279b8158956cecb47737b42143d9033514e2ad6aa552c5b67eb1e2f4"
+    },
+    "firecrawl-agent": {
+     "SKILL.md": "9a8badff132ebea1b049ebb8404a4bc5f52e4485f9136e27b4a6e92584306324"
+    },
+    "firecrawl-crawl": {
+     "SKILL.md": "a5ddaae261c6c2c42884b28bceebd9fe9e89acae186d90c903f129d7339488e5"
+    },
+    "firecrawl-download": {
+     "SKILL.md": "8c734be50e335cf8d371a32a691d3bedd09c78b2a9b2698fc5a5a62ae416a867"
+    },
+    "firecrawl-interact": {
+     "SKILL.md": "f6ddfc4b857a7c54052e2a3fdf6531be0d7f512f85c9b4bb9cd183fc783ef60c"
+    },
+    "firecrawl-map": {
+     "SKILL.md": "55e6ea4076bdda1aec82efb76115d5124f5ab8e6dc4efb403267219c9e693a8d"
+    },
+    "firecrawl-monitor": {
+     "SKILL.md": "ff3a9ed21dc1c4e3373d75e9b29aeec69a7227e7cb6c4b2f80767d056cd4c98d"
+    },
+    "firecrawl-parse": {
+     "SKILL.md": "c6f694cab0dbfddc2eb2325b224b230180b3ce8703741725ac2f0e939032d7e2"
+    },
+    "firecrawl-scrape": {
+     "SKILL.md": "4fd52e6478dc8964aaf738c067a54dcf9441bf5e001e6dc3023e608bd68009b2"
+    },
+    "firecrawl-search": {
+     "SKILL.md": "8d926a5840e1c9b56454239053fafc2e0f4396419b74fca871fd7ea0ede55515"
+    }
+   }
+  },
+  "9105-twilio-developer-kit": {
+   "connector": "twilio",
+   "skills": {
+    "twilio-account-setup": {
+     "SKILL.md": "8d509add5791892a35311496aac7dcb188fea4722986d2641410b9f32b9877b9",
+     "agents/openai.yaml": "504b1ecf90b2478df6aa1f13f313088e33c2fecc98915951f656055e63428766",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-agent-augmentation-architect": {
+     "SKILL.md": "aed5b8668af93b3e4a68a87fd6cc5f3c7212f9bec66e68599eb53a921ac26d56",
+     "agents/openai.yaml": "e44a7007a9e9f19f76bba4e9d3051f451f3252c89827dc4adf85804009035758",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-agent-connect": {
+     "SKILL.md": "e826ab01ba4bb8c3583d6ed61e46076ad2527912258f87a94970133263ff1a03",
+     "agents/openai.yaml": "922af9e63a4a766bc96deac9e13d99e2dc40e64fc381cd2cff705568ab9ce321",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-ai-agent-architect": {
+     "SKILL.md": "f546f819ac2ead063ce05248b2c03421fffa61879ea6feecfebb4fbb263c3722",
+     "agents/openai.yaml": "4c965a8551eb73f7246499c9fdae4b644466cd909279344b67d0522b72181359",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-call-recordings": {
+     "SKILL.md": "b28ac7f3e4fb01af892c5d645ea0ba688933ced02fb59c49cc94c79d11e76a8a",
+     "agents/openai.yaml": "2e19698447c15f43333bacac907d126bf6e0b5301ba48a3ff838aefbb202e1f1",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-cli-reference": {
+     "SKILL.md": "c16543910ee3893bcd53ed3d6b3888bb9232b2e1ef6434a50b342353be2142dc",
+     "agents/openai.yaml": "f662fa3c19620098d8c7479ac19da547336d9c1219d594c61685ed509966ef17",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-compliance-onboarding": {
+     "SKILL.md": "e7c001794fc6de67f33c7a2be555473ad4027e206841419bf69a93f20fb26762",
+     "agents/openai.yaml": "bd22c829ecf8fb998cdd632c701a31871d72f3bd5c889a8e6a986796657d3d0c",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-compliance-traffic": {
+     "SKILL.md": "9b6b5789abbdcd3b1f9f46bd2fe103138ddb4cf8452fa99bc0440c606c34bfa8",
+     "agents/openai.yaml": "84a6faf29e1fed90d61bd575530ac635aee2f0b404bc870fc738b3ea3a1e9443",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-conference-calls": {
+     "SKILL.md": "e1ca152391ea1eaa1a883be185c89376d275d2340579344d3f5419f76fe58f3e",
+     "agents/openai.yaml": "c6299c8c1efcb881c8cd9c4331ef550a8766f387f953cb8c16d53c80cad2fe20",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-content-template-builder": {
+     "SKILL.md": "6fdefa277e821f0fc2abf2e29ad1e2e45ce504d606196e47ccccd83fb27e8c29",
+     "agents/openai.yaml": "5281e2ca0a89528cd86257707961c134675d3866e04ffc0cdc960cb928b5ef1a",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-conversation-intelligence": {
+     "SKILL.md": "fe1a0c38d64fbd6dbbd679fbe3cace05858602175d45f7732a1caff449fd554a",
+     "agents/openai.yaml": "d28889c2f0dcf936b622402ec887e01b8df960bab03501f8dcf3af22c8b03fcb",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-conversation-memory": {
+     "SKILL.md": "1b35849b61ca3924a09e51fa237db91fc2c400540c38bf0ade825f9e8dadbf8f",
+     "agents/openai.yaml": "e22186458cc1e0b9288627d47563c149f347c5af696078799b5f3b4f2e17723b",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-conversation-orchestrator": {
+     "SKILL.md": "30885b496888cdd1a3e894c89821328cf1c3d1688746675ed1d3a45a7a90660e",
+     "agents/openai.yaml": "cdf32b7353f8c3a3d348c6821caa711d9f53bc34f34010de9ca7b5d6657c1c5e",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-conversations-classic-api": {
+     "SKILL.md": "8f793162402dd6a26cfa597e77b83cf021aff22d8aaeadcd5360acd90960d4d4",
+     "agents/openai.yaml": "58bf50e75f3d58b15e69bf966a4fc84eeca8f0f34a3fcdd0aa44c484363ddbc9",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-customer-support-architect": {
+     "SKILL.md": "fec13499fbca072f3416078e767d5bafbffad3f32e3a183083e6d2ad8b85e0bb",
+     "agents/openai.yaml": "e8e9f7b9cfb84d36c0cf899fb35e535e28ceb9ce191ecb71be301dbb0a15bd19",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-debugging-observability": {
+     "SKILL.md": "d952cadae46dd7e95cec24347a2db04607113aeb28055c88ada2b8505d2e4fdc",
+     "agents/openai.yaml": "4a583ef796511fca64ef1aa0fc27646a1238fbb2541a57aa4ae7087de74d5186",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-email-deliverability-advisor": {
+     "SKILL.md": "c8b60959bc923071f5bb321fe53294ce2e49de0401cd52003ffb067914b15ec9",
+     "agents/openai.yaml": "4eee63b5d76488199325c5e0304c3e6a707f7409aa64c9d9aa18612bf625f995",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-email-send": {
+     "SKILL.md": "8aa92d66301d73d9ec9a12396f9f4f0b6d626826ca8e639f7253022d93b61468",
+     "agents/openai.yaml": "ced563c99a33d41245f7cc77741757527c676bc52593cec125c5cf016481e59a",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-enterprise-knowledge": {
+     "SKILL.md": "b24af6ac3feb453db1955732c0914fdc6d4bc778292e58cc43ecf2530ecbb81e",
+     "agents/openai.yaml": "e430d6a63f82d9c3788115fea9840224efd527642b3841b946d2425b3665b1f8",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-iam-auth-setup": {
+     "SKILL.md": "76639649f7563496b0b102f9f21fd000b47ec061eb9b0d64704532fc2f0a804a",
+     "agents/openai.yaml": "aeb897f5fa404d6a712b40daaf0c05fa26bbbe6aae93ebd384b93e018d7d608b",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-identity-verification-advisor": {
+     "SKILL.md": "95f965612d00c3fee192a117c6cb42b221ed4cdb2e3f2e1c269ce7c8812435ba",
+     "agents/openai.yaml": "99f9a89721feb8f1568f28f4fab670c9001e9b47947eb1152745705b905b3a0c",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-isv-sms-best-practices": {
+     "SKILL.md": "053b358c2f28b558534a2671b3bc3f427ccddb452294b64a1281e8da3e1bcf6d",
+     "agents/openai.yaml": "8503388582e949cdd744dec1ff5d9c9f5332699a53a69b94987da98c884f77ba",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-lookup-phone-intelligence": {
+     "SKILL.md": "08f7feb10ae096b497d1d282a5b247fd3a1d6613ef7f97ad42cc48c85c7ed7bd",
+     "agents/openai.yaml": "06dd8769058ff5bf727b08c81e1805d7f6eb8793601924bcf46f7c1bd5324e94",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-marketing-promotions-advisor": {
+     "SKILL.md": "11e04c0838ba1772d5bfe16b21d242032220395a277874826ae92365a0634211",
+     "agents/openai.yaml": "0f58970eb252b96e45cb4620b4ff75896f0c3abc5a92d613023b76c03c62f0d7",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-messaging-channel-advisor": {
+     "SKILL.md": "c7854ff6b7441ca562d91092e1da49c9c944050d6f6095d53c3ada1c2712892b",
+     "agents/openai.yaml": "3686f8b41b945c32da45030c6ee4bdc5689fdbb5575aa3b334d6bb4ba2179e0c",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-messaging-overview": {
+     "SKILL.md": "369760f189f938e33142c1ca11b3cef352b3933eee7213ba1d155c8f2027d3cf",
+     "agents/openai.yaml": "730dc28fea0786bee825938e3a4dee4d0ea2092e49c7662f756f96105d2d8609",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-messaging-services": {
+     "SKILL.md": "a97ec167553e1d1832e8a8a13d29ad40fcbcab65ef56f873d1f659937dda67a0",
+     "agents/openai.yaml": "e24b36c3bc0178905bf0ba9b017d8c9e642daa0add835b2fb84c435931e5d3c2",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-messaging-webhooks": {
+     "SKILL.md": "2d7abf91c32ef205f9653f1fe859e15cd4cc355b204e271e27f7e4d1dcddff2a",
+     "agents/openai.yaml": "3e40fa2a63d6dd14f0a7f99a07f8681a77ed9f6e9992a07c82816dbaee214435",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-migrate-messaging-to-verify": {
+     "SKILL.md": "ca7c95d93d8434b1dd00b5ea06ccb9f5ba7ffe9959b8e0e1e3fa175c684f0f2c"
+    },
+    "twilio-notifications-alerts-advisor": {
+     "SKILL.md": "8018f66e1123aecdcf2d9b8d627438f1c8b597303f5802c73f7f658fb840310b",
+     "agents/openai.yaml": "af729ec9a1c8402d5ce6ce53c99c17256f271242f9ff1b67755718cadf7018d0",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-numbers-senders": {
+     "SKILL.md": "de7b4c12d3e686509a0e21d3567dd5afe7d72e5ee6803b96632407859ad7b1de",
+     "agents/openai.yaml": "40b795b7199304e2faa4c032d02424c7bce666d7028ee3d645753224110a15b0",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-organizations-setup": {
+     "SKILL.md": "6358ae1d05ccebb8cf48c736e0e68133602372a7aa1e5a1527a757912faff5b3",
+     "agents/openai.yaml": "ecd9de2f6732d0da23c6068b30be22689221dc96f09a839193d2a7ae357b5766",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-rcs-messaging": {
+     "SKILL.md": "9754a2b3c332e9f852793270e9c22e5ff3321bed828ff616d23f02889fcdb76a",
+     "agents/openai.yaml": "83b0080aa6e3d4dba3fd9da38fc389259e0f2cfe50b970d75e1dbd528a811b86",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-regulatory-compliance-bundles": {
+     "SKILL.md": "c5877b728fb7353611ad7b78d33211ee7084a178a5ac58668f952e6e70f19251",
+     "agents/openai.yaml": "e4cb727bb60701732e9e727ae5e3d86b980b23e9888ee9bae1507fff4bff5e34",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-reliability-patterns": {
+     "SKILL.md": "0ca7d88af0b2b04d369c770ec6f39125b488ec0083cad56ed975d7356be635d6",
+     "agents/openai.yaml": "07e03281c899c54d42409c5dedca5457e133a84938c144a478e591bc9ea415bd",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-security-api-auth": {
+     "SKILL.md": "7d8aa17b82c1a3cd450643170cdbb172524bc1b47242073de3967fb8b34e069d",
+     "agents/openai.yaml": "f4c62670c202f64ad3e8cddb962a710d32c97735916b4f4b12bb88c5ab1a254a",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-security-compliance-hipaa": {
+     "SKILL.md": "7e5ec753e5e7ce8ff43e069f2514c7136385b88d23aabb05ca86db250187802f",
+     "agents/openai.yaml": "4d4815d5c46570a9b80e3923660170f84d1a489834426f945e3724c876fa7ab9",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-security-hardening": {
+     "SKILL.md": "caf51cc0f54a239d8e6dffda1c1ba0c2610132eabe686749fbec009e7b01471b",
+     "agents/openai.yaml": "da46211b5a94a14d2d9c0586c9d80b6a6ea3634b169df224ffcaa3da08c1da99",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-send-message": {
+     "SKILL.md": "cb2605eb20f6c4f37a5ab3d1137d2cf19f4ba21634d24ca4b125dfcfe15add93",
+     "agents/openai.yaml": "f1abf03d07a992e0528ec8ca716deaba49af2a7c01b2dcf6cd47e6a269ca457e",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-sendgrid-account-setup": {
+     "SKILL.md": "de1599908000a8fb6035e1a973ca39fd48c268a56c76bc45136e6999f7252299",
+     "agents/openai.yaml": "e9d2e48a6909c5868faa477a178a356ad9af5d4a73a697ffe090aef1e1811385",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-sendgrid-deliverability-advisor": {
+     "SKILL.md": "f008f75a4705071c9d5d0c68d3cdc606a8f748118ffe707192febc22f68faf26",
+     "agents/openai.yaml": "2113975a6cd1a01f72174728d4b987160bc442c9809f39afc4753a6ddf13d155",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-sendgrid-email-send": {
+     "SKILL.md": "009f20484c8ea8ac7d24c9c99db32dd1cedea9265941f2c48ad63d08f2e96ebc",
+     "agents/openai.yaml": "988964dc98d2af16a44156e2609eb0a57e74cd2bff436490e701d3ee60001704",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-sendgrid-email-settings": {
+     "SKILL.md": "30d6c9e98bc3959d31adefc54043fc6f84da7983fd18904da0f39f83e08ca573",
+     "agents/openai.yaml": "fadf519f277c64b5098f0bd746b21a6244afb35d2a5b8ae0af3f47d7113f24c0",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-sendgrid-engagement-quality": {
+     "SKILL.md": "4da10ac83d5ef41fba85404f1fcdef4ea5163e3ab18594a3db9a6c1d708b8d1c",
+     "agents/openai.yaml": "cf35b61c8eda67ee08a8d410faf9ac1409555bd0299a49715183aa7e6ed24956",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-sendgrid-inbound-parse": {
+     "SKILL.md": "754b2e3e0997595e8bde803cd6785c8099fa99976c26fbd6b6b25306467446a3",
+     "agents/openai.yaml": "be26369e340c7c5d390efc35e566fdd9f5bbb89edc5a03346065455d4a228b6b",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-sendgrid-suppressions": {
+     "SKILL.md": "2d28ac5258311b07d149b050d16e42e7ca192826d3015219e73ac9595c80a9b5",
+     "agents/openai.yaml": "55248efb0ff79db62df4b77ce5a17208134017637e4f2762fc44f84d97c04421",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-sendgrid-webhooks": {
+     "SKILL.md": "24f3cad21170581d228f7dd800e7cc98bd950e02429d53bf6562efc984e084a0",
+     "agents/openai.yaml": "f77c52c485300e93e80b860bc5fbf56453950faa3ddd298dd54b198a981ee1e8",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-sms-send-message": {
+     "SKILL.md": "115fd1a596ac8bc1ab756785a76c752960487f09eab0d3b08556262e3a32d85f",
+     "agents/openai.yaml": "6b56302ae540856f458891494ed09d9016f49e78732e7b742c7e12c942c77fbb",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-studio-flows": {
+     "SKILL.md": "bb99b2f9c4e5d3e7cf0aef674f1b4720e5e2ee1faee4f7ac653f151c09dba439",
+     "agents/openai.yaml": "1c1899f055e3951078b7ab843a2c528b34394aa5f1b6ff74d2ea4f6053055c6d",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba",
+     "references/widgets.md": "a9cadefeedf0c6c3e6ab2ba1f6287e1d31d4fd68f3df0f49b1b6ca046e4c835e"
+    },
+    "twilio-taskrouter-routing": {
+     "SKILL.md": "290218792a1ad0f5967650fd9e3f0e11275ab55bfcb2f0757282b887a9962aac",
+     "agents/openai.yaml": "d22032ab72b5e64c8aff9e44422d5179542d0863d3a4d334a7b0e98bb0d59226",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-verify-send-otp": {
+     "SKILL.md": "d429cf42cef804ab3cafd2c66444fed093d72081810783a6af0b7f0e09606f38",
+     "agents/openai.yaml": "ba4c553e11125eeae9911f4e6d971dfadb1e0e8fa27c0a7388d0f655c57cc004",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-voice-conversation-relay": {
+     "SKILL.md": "f0d6cd430779ff49bc2298a20b9565d60ea5c220d4c90d7618a49bda011caef2",
+     "agents/openai.yaml": "84cf9564b1ef521cdb5d318862742f9e679b4d5622c3ee5c95c0117a0edad641",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-voice-outbound-calls": {
+     "SKILL.md": "389ee1901e5d32bbca997d65dd4abb984997fa296af225d863711ed71615dd00",
+     "agents/openai.yaml": "33ebd41807be1a4faab9d38e08247ba06d2f23d1be57bbc713d1e185e5e3371d",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-voice-twiml": {
+     "SKILL.md": "60d5495a42a9132ac29138362208b2c87027eec79a4d2b4dc521b32ff4dcdec8",
+     "agents/openai.yaml": "8b76401a0daa821447288414698ae57723f69cc626e0a5de65b3764a216e3a78",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-webhook-architecture": {
+     "SKILL.md": "82147ea632fe53d3fb674d374dd88ed117b0c978db96341bbdba70013d2b4999",
+     "agents/openai.yaml": "311aae7e4efcc0c7479b9fb0a2868d79f04455cd67618b458946a6c615139e4f",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-whatsapp-manage-senders": {
+     "SKILL.md": "0aacd6ecc0d89b1f7287e458b79d5e10208ba025adafca7f1c96f65dcef76cf8",
+     "agents/openai.yaml": "4f3b699ebf7592dd12fdc40fb38aea688b63090d0eaed97b98d76c03fb605f15",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    },
+    "twilio-whatsapp-send-message": {
+     "SKILL.md": "04ac30cd716b5300fe3ac7adca05aa88a35204175a70825b41d6be404e132a13",
+     "agents/openai.yaml": "8fcd584b263df7e6ae0e1b8aee47caca6fe70453a4b435af1cb8763d391a6844",
+     "assets/icon-large.png": "0ba822e011727cfc40dfc7207e5d99fed81c78a7ff8a4389d128352714390839",
+     "assets/icon-small.png": "400e3f49b6c125888f25a05c414d6d2a83ab3a14cbf0ec1784211d18350b99ba"
+    }
+   }
+  }
+ }
+}

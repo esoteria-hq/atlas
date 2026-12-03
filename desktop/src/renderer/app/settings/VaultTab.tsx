@@ -1,7 +1,7 @@
 // Settings › Vault: the user's saved contact details (a label such as Me, Home or Mom, a name,
 // addresses, phones and emails, and a "When to use" line), which Atlas looks in before asking and
 // fills pages from, and their website logins (`VaultLogins.tsx`), which Atlas fills without seeing
-// a password; memory never holds them (.scratch/cloud-computer-grok/spec.md, The Vault). Here the
+// a password; memory never holds them (docs/specs/2026-10-29-cloud-computer.md, The Vault). Here the
 // user adds, edits and removes entries; an edit replaces the whole entry, so a field emptied here
 // is cleared, which Atlas itself can't do. A Vault the engine can't open says why; one entry it
 // can't open (spoiled, or copied in from elsewhere) is listed as unreadable, to remove. Three

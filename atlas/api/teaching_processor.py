@@ -1,11 +1,11 @@
-"""A demonstration's life beside the cloud computer's recording, as Grok Bot's teach recording
-runs: Stop recording, or the recording ending by itself (its ten minutes, its task ending),
+"""A demonstration's life beside the cloud computer's recording: Stop recording, or the
+recording ending by itself (its ten minutes, its task ending),
 publishes it and has Atlas learn from it in the chat once, as soon as the chat is free, as the
 user's next message there; one a restart cut off, the engine's or the cloud computer's, is
 discarded, and the recording is deleted on the cloud computer once it is discarded, fails, or its
-learning turn has ended. The user's Discard only deletes it, as Grok Bot's does: the model is
+learning turn has ended. The user's Discard only deletes it: the model is
 told nothing and the user keeps the task; a restart's discard of one still recording gives the
-task back to Atlas there (`docs/adr/2026-11-02-teaching-records-the-screen-as-grok-bot-does.md`)."""
+task back to Atlas there (`docs/adr/2026-11-02-teaching-records-the-screen.md`)."""
 
 import asyncio
 import json
@@ -31,7 +31,7 @@ from atlas.store.lifecycles import TASKS
 LIVE_STATES = ("recording", "captured", "learning", "cancelled", "failed")
 _OLD_STATES = ("generating", "draft", "saving", "saved")
 
-# The user's message the chat gets once a recording is finished, Grok Bot's words.
+# The user's message the chat gets once a recording is finished.
 LEARN = "The recording is finished. Learn the task from it."
 EMPTY = "The recording came out empty. Try again."
 STARTLESS = "Atlas couldn't start learning from the recording. Try again."
@@ -163,8 +163,8 @@ class TeachingProcessor:
 
     async def discard(self, row: dict[str, Any], *, give_back: bool = False) -> None:
         """Ends the demonstration and deletes its recording, published or not, telling the model
-        nothing; a deletion that fails is retried by `watch`. The user keeps the task, as after
-        Grok Bot's Discard; `give_back`, a restart's discard, gives it back to Atlas if it was
+        nothing; a deletion that fails is retried by `watch`. The user keeps the
+        task; `give_back`, a restart's discard, gives it back to Atlas if it was
         still recording."""
         demonstrations.change(
             self.database,
@@ -202,7 +202,7 @@ class TeachingProcessor:
     ) -> None:
         assert self.computer is not None
         if restarted:
-            # Grok Bot discards a recording its app stops mid-way, and its control resets.
+            # A recording a restart stopped mid-way is discarded, and its control resets.
             await self.discard(row, give_back=True)
             return
         current = tasks.current(self.database, row["session_id"])

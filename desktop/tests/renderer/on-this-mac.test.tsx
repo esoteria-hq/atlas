@@ -213,7 +213,7 @@ describe("Connectors → the apps on this Mac", () => {
     const computer = aMac();
     computer.macApps = [{ connector: "mac_commands", on: true, needsPermission: false }];
     const engine = new FakeEngine();
-    engine.computers = [{ device_id: "this-mac", name: "Vivek's MacBook Pro", mode: "ask" }];
+    engine.computers = [{ device_id: "this-mac", name: "Rowan's MacBook Pro", mode: "ask" }];
     computer.allowAll();
     const { user } = await openMainWindow({ computer, platform: "darwin", engine });
     await railTo(user, /^Connectors/);

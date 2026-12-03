@@ -21,13 +21,13 @@ from tests.waits import HANG_GUARD
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 TO_PRIYA = {"to": ["priya@acme.com"], "subject": "Contract", "body": "Hi Priya,\n\nThursday works."}
 
 
 @pytest.fixture(autouse=True)
 def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 def propose(
@@ -89,7 +89,7 @@ def test_requested_send_uses_exact_recipients_headers_and_words(
     decide(rpc, card_of(events), "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
     [sent] = fake_google.sent(ACCOUNT)
-    assert sent.message["From"] == "Vivek Kashyap <vivek@esoteria.ai>"
+    assert sent.message["From"] == "Rowan Holland <rowan@example.com>"
     assert (sent.message["To"], sent.message["Cc"], sent.message["Subject"]) == (
         "priya@acme.com",
         "raj@acme.com",
@@ -104,18 +104,18 @@ def test_requested_send_uses_exact_recipients_headers_and_words(
 def test_reply_uses_the_selected_account_and_original_thread(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek.k@gmail.com")
-    fake_google.mailbox("vivek.k@gmail.com").add(
+    connect_google(rpc, browser, fake_google, "rowan.k@example.com")
+    fake_google.mailbox("rowan.k@example.com").add(
         Mail("t9", "Priya Rao <priya@acme.com>", "Contract", text="Signed?")
     )
     _, events = propose(
         fake_openai,
         rpc,
-        {"account": "vivek.k@gmail.com", "thread_id": "t9", "body": "Yes, signed."},
+        {"account": "rowan.k@example.com", "thread_id": "t9", "body": "Yes, signed."},
     )
     decide(rpc, card_of(events), "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
-    [sent] = fake_google.sent("vivek.k@gmail.com")
+    [sent] = fake_google.sent("rowan.k@example.com")
     assert sent.thread_id == "t9"
     assert sent.message["To"] == "Priya Rao <priya@acme.com>"
     assert sent.message["Subject"] == "Re: Contract"
@@ -130,7 +130,7 @@ def test_a_reply_answers_the_newest_email_received_not_the_reps_draft_after_it(
     # Gmail's thread holds the rep's unsent draft as its newest message, labelled DRAFT.
     fake_google.mailbox(ACCOUNT).add(
         Mail("t9", "Priya Rao <priya@acme.com>", "Contract", text="Signed?"),
-        Mail("t9", "Vivek <vivek@esoteria.ai>", "Re: Contract", to="", labels=("DRAFT",)),
+        Mail("t9", "Rowan <rowan@example.com>", "Re: Contract", to="", labels=("DRAFT",)),
     )
     _, events = propose(fake_openai, rpc, {"thread_id": "t9", "body": "Yes, signed."})
     from tests.api.action_decisions import commit
@@ -147,7 +147,7 @@ def test_a_reply_cards_thread_lists_the_reps_unsent_draft_as_a_draft(
 ) -> None:
     fake_google.mailbox(ACCOUNT).add(
         Mail("t9", "Priya Rao <priya@acme.com>", "Contract", text="Signed?"),
-        Mail("t9", "Vivek <vivek@esoteria.ai>", "Re: Contract", to="", labels=("DRAFT",)),
+        Mail("t9", "Rowan <rowan@example.com>", "Re: Contract", to="", labels=("DRAFT",)),
     )
     _, events = propose(fake_openai, rpc, {"thread_id": "t9", "body": "Yes, signed."})
     listed = rpc.call("approval.thread", {"approval_id": card_of(events)["id"]})["messages"]
@@ -160,13 +160,13 @@ def test_a_follow_up_card_shows_the_reps_last_email_sent_not_their_unsent_draft(
     fake_google.mailbox(ACCOUNT).add(
         Mail(
             "t9",
-            "Vivek <vivek@esoteria.ai>",
+            "Rowan <rowan@example.com>",
             "Contract",
             to="Priya Rao <priya@acme.com>",
             text="Did the contract reach you?",
             labels=("SENT",),
         ),
-        Mail("t9", "Vivek <vivek@esoteria.ai>", "Re: Contract", text="Half-wri", labels=("DRAFT",)),
+        Mail("t9", "Rowan <rowan@example.com>", "Re: Contract", text="Half-wri", labels=("DRAFT",)),
     )
 
     _, events = propose(fake_openai, rpc, {"thread_id": "t9", "body": "Just checking in."})
@@ -269,12 +269,12 @@ def test_draft_saves_without_sending(
 def test_two_accounts_require_a_reply_account(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek.k@gmail.com")
-    fake_google.mailbox("vivek.k@gmail.com").add(Mail("t9", "Priya <priya@acme.com>", "Contract"))
+    connect_google(rpc, browser, fake_google, "rowan.k@example.com")
+    fake_google.mailbox("rowan.k@example.com").add(Mail("t9", "Priya <priya@acme.com>", "Contract"))
     propose(fake_openai, rpc, {"thread_id": "t9", "body": "Yes."})
     assert tool_output(fake_openai)["error"].startswith("Say which account.")
     assert fake_google.sent(ACCOUNT) == []
-    assert fake_google.sent("vivek.k@gmail.com") == []
+    assert fake_google.sent("rowan.k@example.com") == []
 
 
 def test_sent_action_receipt_is_in_task_history(
@@ -392,7 +392,7 @@ def test_a_reply_card_reads_its_whole_thread_each_message_without_what_it_quotes
 
     listed = rpc.call("approval.thread", {"approval_id": card["id"]})["messages"]
     assert [m["mine"] for m in listed] == [False, True, False, True, False, False]
-    assert listed[0]["preview"].startswith("Hi Vivek, Our security team")
+    assert listed[0]["preview"].startswith("Hi Rowan, Our security team")
 
     # The newest answers the first, which it quotes under it: folded away until asked.
     newest = rpc.call("approval.original", {"approval_id": card["id"]})
@@ -432,17 +432,17 @@ def test_an_email_atlas_writes_goes_with_the_reps_own_signature(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
     fake_google.mailbox(ACCOUNT).signatures[ACCOUNT] = (
-        '<div dir="ltr">Vivek Kashyap<br>Founder, Esoteria<br>'
+        '<div dir="ltr">Rowan Holland<br>Founder, Esoteria<br>'
         '<img src="https://esoteria.ai/logo.png" alt="Esoteria"></div>'
     )
-    _, events = propose(fake_openai, rpc, {**TO_PRIYA, "body": "Hi Priya,\n\nBest,\nVivek"})
+    _, events = propose(fake_openai, rpc, {**TO_PRIYA, "body": "Hi Priya,\n\nBest,\nRowan"})
     card = card_of(events)
-    assert card["email"]["signature"] == "Vivek Kashyap\nFounder, Esoteria"
+    assert card["email"]["signature"] == "Rowan Holland\nFounder, Esoteria"
 
     decide(rpc, card, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
     [sent] = fake_google.sent(ACCOUNT)
-    assert sent.body().endswith("Best,\nVivek\n\n-- \nVivek Kashyap\nFounder, Esoteria\n")
+    assert sent.body().endswith("Best,\nRowan\n\n-- \nRowan Holland\nFounder, Esoteria\n")
     html = sent.message.get_body(preferencelist=("html",))
     assert html is not None
     assert '<img src="https://esoteria.ai/logo.png" alt="Esoteria">' in html.get_content()
@@ -527,7 +527,7 @@ def test_the_account_a_card_acts_from_is_named_only_when_the_rep_has_more_than_o
     _, events = propose(fake_openai, rpc, TO_PRIYA)
     assert card_of(events)["acts_from"] is None
 
-    connect_google(rpc, browser, fake_google, "vivek.k@gmail.com")
+    connect_google(rpc, browser, fake_google, "rowan.k@example.com")
     listed = rpc.call("approval.list", {})["cards"]
     assert [c["acts_from"] for c in listed] == [ACCOUNT]
 

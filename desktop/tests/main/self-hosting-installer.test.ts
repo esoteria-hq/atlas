@@ -117,14 +117,34 @@ describe("setting Atlas up on this computer", () => {
     expect(logged.join("\n")).toContain(line);
   });
 
-  it("ends done when Atlas runs but its own Chrome didn't start (exit 10): the chat says it can't browse", async () => {
+  it("ends done when Atlas runs but its own Chrome didn't start (exit 10), with the installer's words for why", async () => {
     const fake = standIn({
-      lines: ["step\tchrome\tStarting Atlas's Chrome", "note\tAtlas's Chrome didn't start."],
+      lines: [
+        "step\tchrome\tSetting up Atlas's own Chrome on this computer",
+        "failed\t10\tAtlas's Chrome didn't start, so Atlas can't browse the web yet.",
+      ],
       code: 10,
     });
     const setUp = installer({ script: fake.script, environment, log: () => undefined });
 
-    expect(await setUp.run()).toEqual({ phase: "done" });
+    expect(await setUp.run()).toEqual({
+      phase: "done",
+      browser: {
+        says: "Atlas's Chrome didn't start, so Atlas can't browse the web yet.",
+        command: null,
+      },
+    });
+  });
+
+  it("on a computer whose AppArmor blocks the Chrome Atlas downloads, carries the command that gets one it allows", async () => {
+    const says =
+      "Atlas can't browse the web yet: this computer's security settings (AppArmor) stop the Chrome Atlas downloads from using its sandbox, and Atlas never browses without one. Install Google Chrome, which they let use it, with this command:";
+    const command =
+      "cd /tmp && curl -fLO https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && sudo apt update && sudo apt install -y ./google-chrome-stable_current_amd64.deb";
+    const fake = standIn({ lines: [`failed\t10\t${says}\t${command}`], code: 10 });
+    const setUp = installer({ script: fake.script, environment, log: () => undefined });
+
+    expect(await setUp.run()).toEqual({ phase: "done", browser: { says, command } });
   });
 
   it("Try again after a failure runs the installer afresh", async () => {

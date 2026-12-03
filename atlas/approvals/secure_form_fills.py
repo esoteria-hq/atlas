@@ -8,7 +8,7 @@ value held for `REMAP_WINDOW` seconds, so the run can point it at the field's ne
 without asking the user again; a field refused for a structural reason (a closed shadow root,
 another site's frame) is final and holds nothing. Every other value is dropped once the fill
 answers, and a held one when it lands, when the window passes or when the work ends (`drop`,
-`drop_ended`) (.scratch/cloud-computer-grok/spec.md, The Secure Form). Each value goes with its
+`drop_ended`) (docs/specs/2026-10-29-cloud-computer.md, The Secure Form). Each value goes with its
 field's kind, so the cloud computer types a password only into a password field, a remap's too.
 Filling never submits, except Enter after a one-field one-time code the run asked to submit; it is
 never the user's approval of a submit.

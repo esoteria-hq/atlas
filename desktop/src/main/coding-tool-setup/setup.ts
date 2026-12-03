@@ -1,7 +1,6 @@
 // The user's Coding tool setup on this Mac (`coding_tools.read`, under Files), read only after the
-// user's Allow on its card in chat: Grok Bot's local reader for its FetchConnectedActivity
-// (`~/code/grok-re/static/v0793/extracted/dist/local-exec-daemon/main.cjs`), the same files, bound
-// and rules. Claude Code's MCP connectors, plugins, skills, commands and recent prompts from
+// user's Allow on its card in chat (FetchConnectedActivity).
+// Claude Code's MCP connectors, plugins, skills, commands and recent prompts from
 // `~/.claude` and `~/.claude.json` (or `$CLAUDE_CONFIG_DIR`), Codex's from `~/.codex` (or
 // `$CODEX_HOME`); names and the user's own prompts only, each shortened (`shortened.ts`), never a
 // value from a configuration, a session's contents or the assistant's replies
@@ -18,7 +17,7 @@ import type {
 import type { DeviceHandlers } from "../device/asks";
 import { namespaced, shortened } from "./shortened";
 
-/** Grok Bot's bound: the most items one read gives, and the most of them the setup may take. */
+/** The bound: the most items one read gives, and the most of them the setup may take. */
 const MOST_ITEMS = 40;
 const MOST_SETUP_ITEMS = 24;
 /** Only the end of a history file is read. */

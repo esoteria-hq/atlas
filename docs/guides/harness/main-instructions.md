@@ -86,19 +86,19 @@ conservative.
   `DRIVE_FILES`, the tool result saying where and how a follow-up edits it). Atlas's own service
   (Stackless) is not in the main instructions: none of their runs is offered `ProposeSalesQuote`,
   and the chat learns it from the tool and its using-guides. The changing tier is the Skills section (`registry.skill_catalog_prompt`, from
-  `tools/instruction_parts.py`: Grok Bot's rules naming a skill to load first (a site guide,
+  `tools/instruction_parts.py`: the rules naming a skill to load first (a site guide,
   `sign-in`, `unblock-research`, `purchases`, `payment-check`, `writing-routines`, `skill-authoring`), each
-  only while its skill is listed and the run has the tools it is about (browser tools; routine; UpdateSkill, in the user's own conversation only), then Grok Bot's two opening
-  lines, then one `- name: description` line per listed skill, each description whole as Grok Bot
-  lists them, held to 2% of the run model's window (`instruction_parts.LIST_SHARE`, as Grok Bot's) (`config.model_input_budget`, four characters
+  only while its skill is listed and the run has the tools it is about (browser tools; routine; UpdateSkill, in the user's own conversation only), then the list's two opening
+  lines, then one `- name: description` line per listed skill, each description whole,
+  held to 2% of the run model's window (`instruction_parts.LIST_SHARE`) (`config.model_input_budget`, four characters
   a token) by shortening, then dropping, the descriptions of Template skills and connector skills
   first (`skill_guides.cut_first`), so the skills Atlas picks most from keep theirs whole; then
-  shortening every other description alike, then dropping them, with Grok Bot's line "Some
+  shortening every other description alike, then dropping them, with the line "Some
   descriptions above are shortened or left out, …" under the list (`instruction_parts.SHORTENED`);
   then leaving out personal and project skills under "Additional skills omitted; …" in that
   line's place (either line counts against the 2%; no count limits the list;
-  `evals/skill_picking` measures what the cutting costs). A shortened description is cut as
-  Grok Bot cuts one (`description_cut.cut`): its "Use when…" sentence kept when it isn't the
+  `evals/skill_picking` measures what the cutting costs). A shortened description is cut
+  by `description_cut.cut`: its "Use when…" sentence kept when it isn't the
   first, else ended at a sentence, clause or word end, never mid-word or on a dangling word
   (docs/adr/2026-11-16-a-cut-skill-description-keeps-its-when-sentence.md);
   built-in skills always, a `subagent_only: true` skill only for a Subagent and a Round (and

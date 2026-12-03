@@ -16,7 +16,7 @@ from tests.api.cloud_computers import name_cloud_computer
 from tests.harness.run_kinds import built, kind
 
 STARTED = datetime(2026, 11, 4, 9, 30, tzinfo=UTC)
-GROK_RULE = (
+DELEGATION_RULE = (
     "Rule of thumb: if an ask would take more than two rounds of tool calls, it must go to an "
     "executor"
 )
@@ -57,7 +57,7 @@ def test_the_chat_and_a_background_run_share_one_threshold_and_one_set_of_limits
     routine = _section(_routine_run(), "# Delegating and multitasking")
 
     for each in (chat, routine):
-        assert GROK_RULE in each
+        assert DELEGATION_RULE in each
         assert "three or more accounts" not in each
         assert "and cannot send, spend or ask the user" in each
         assert "propose it with the tool that sends it" in each
@@ -91,8 +91,8 @@ def test_videos_go_to_a_helper_through_tasks_file_attachments() -> None:
 
 
 def test_a_blocked_helper_is_reported_never_redone() -> None:
-    # Issue 60: Grok Bot's "if it is denied or expires, that is the answer", and its slides
-    # skill's "status: blocked: tell them … quote the error … resume the child".
+    # Issue 60: a blocked or failed helper's report is the answer: the user is told, its error
+    # quoted, and the helper resumed, never its work redone.
     chat = _section(_chat(), "## Delegating and multitasking")
     routine = _section(_routine_run(), "# Delegating and multitasking")
 
@@ -105,12 +105,10 @@ def test_a_blocked_helper_is_reported_never_redone() -> None:
 def test_the_chat_hands_the_user_the_screen_once_its_helper_reports_a_human_step(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Grok Bot's main agent: "If it stopped short or hit a step only the user can do, that's
-    your cue to follow up or hand off the box", its sign-in order and "Do not jump to
-    request_box_help just because a site needs a password", "The handoff is the ask"
-    (`box-prompt.ts:34`, `:38-41`), and its skills' "After a receipt or a hand-back, dispatch the
-    subagent again". The blocked-report rule gives way to it, and a run that can't hand over is
-    never told to (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md)."""
+    """A helper stopped at a step only the user can do is the cue to follow up or hand the user
+    the screen, after the sign-in order, and the hand-over is the ask; after a receipt or a
+    hand-back the helper is sent again. The blocked-report rule gives way to it, and a run that
+    can't hand over is never told to (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md)."""
     name_cloud_computer()
     monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
     chat = _section(_chat(), "## Delegating and multitasking")

@@ -1,8 +1,8 @@
 """A skill the user makes saves under any name they give it, in its valid form, and UpdateSkill
 removes it again; on a personal copy of a built-in, UpdateSkill puts the built-in back. What
 UpdateSkill says back is for the user: no id and no skill name as code (2026-11-03 verification,
-issue 62), and a personal version written from a body keeps the built-in's other frontmatter, as
-Grok Bot's UpdateSkill keeps keys it doesn't use."""
+issue 62), and a personal version written from a body keeps the built-in's other frontmatter,
+the keys it doesn't use."""
 
 from tests.api.rpc import Rpc
 from tests.api.tool_runs import run_tool

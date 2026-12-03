@@ -75,7 +75,7 @@ export function publishedFileSources(
     doc: async (fileId) => (await engine.request("doc.get", { file_id: fileId })).doc,
     saveDoc: (fileId, body, version) =>
       engine.once("doc.save", { file_id: fileId, body, version }).then(answerOf),
-    shares: async (fileId) => (await engine.request("share.list", { file_id: fileId })).shares,
+    shares: (fileId) => engine.request("share.list", { file_id: fileId }),
     share: async (fileId, how) =>
       (
         await engine
@@ -142,7 +142,7 @@ export function publishedFileSources(
 
 /** Every file Atlas published, across chats, and how full its file space is: Make's gallery
  * (FIX-SPEC-R6 S12). `artifact.list` with no session answers every chat's files (S0's probe 1;
- * engine ask 5f asks the engine to say how many it returns at most: needs Vivek, V31). */
+ * engine ask 5f asks the engine to say how many it returns at most, V31). */
 export interface AllPublished {
   files: ArtifactView[];
   usedBytes: number;

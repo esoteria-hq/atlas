@@ -99,7 +99,7 @@ export const SAMPLES: {
     canvasImage: async () => ({ media_type: null, data: null }),
     doc: async () => null,
     saveDoc: async () => ({ doc: null, refused: "Docs need Atlas." }),
-    shares: async () => [],
+    shares: async () => ({ shares: [], reachable: true }),
     share: async () => {
       throw new Error("Sharing needs Atlas.");
     },

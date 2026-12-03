@@ -19,7 +19,7 @@ def card(kind: CardKind, **payload: Any) -> Card:
         session_id="s1",
         tool_call_id="t1",
         connection_id=None,
-        account="vivek@esoteria.ai",
+        account="rowan@example.com",
         kind=kind,
         payload=payload,
         proposed_payload=None,

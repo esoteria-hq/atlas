@@ -88,8 +88,8 @@ def test_a_chat_is_frozen_with_its_task_folder_once_the_profile_has_a_cloud_comp
 
         named, unnamed = _frozen_chat(database, "named"), _frozen_chat(database, "unnamed")
 
-    # Your cloud computer names the chat's folder where Shell starts, as Grok Bot's names
-    # /workspace; until it has one, the folder is this task's.
+    # Your cloud computer names the chat's folder where Shell starts; until it has one, the
+    # folder is this task's.
     assert "Shell starts in this task's folder, ~/chats/Acme renewal/, in /data/home" in named
     assert "Shell starts in this task's folder in /data/home (shown as ~)" in unnamed
     assert "<task>" not in named

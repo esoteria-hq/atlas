@@ -34,7 +34,7 @@ def test_a_press_that_ends_on_the_expected_thread_passes_and_one_that_asks_does_
 
 
 def test_text_with_a_lead_in_a_closing_remark_markdown_or_quotes_is_not_text_to_type() -> None:
-    assert draft_problems("Hi Sam,\n\nThursday at 2 works.\n\nVivek", ["Thursday"]) == []
+    assert draft_problems("Hi Sam,\n\nThursday at 2 works.\n\nRowan", ["Thursday"]) == []
     assert draft_problems("Here's a draft:\n\nThursday works.", []) == [
         'preamble: "Here\'s a draft:"'
     ]

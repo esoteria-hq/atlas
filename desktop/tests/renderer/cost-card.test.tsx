@@ -34,7 +34,7 @@ const SPEND: ApprovalCard = {
   id: "card-1",
   session_id: "session-1",
   kind: "credits.spend",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: "Get emails from Apollo for “Sustainability heads”",
   status: "pending",
   edited: false,

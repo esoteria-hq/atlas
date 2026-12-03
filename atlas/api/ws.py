@@ -205,6 +205,10 @@ class RpcConnection:
     views: Views = field(default_factory=Views)
     # The website Device this socket came from, as only the gateway names it; None elsewhere.
     website: str | None = None
+    # Where people other than the user reach this engine, which a share's link starts with: the
+    # server's public address the gateway was reached at; None when the app reached its engine
+    # directly (a self-hosted Atlas, a developer's), at an address nobody else can open.
+    public_address: str | None = None
 
     def attach(self, session: LiveSession) -> None:
         session.attach(self.outbox)
@@ -654,6 +658,7 @@ def websocket_router(
     @router.websocket("/ws")
     async def websocket(socket: WebSocket) -> None:
         await accept_with_bearer(socket)
+        public_address = sign_in_return.public_url(socket.headers)
         connection = RpcConnection(
             agent,
             composer,
@@ -664,9 +669,10 @@ def websocket_router(
             devices,
             followers,
             loops,
-            _public_url(socket),
+            public_address or _socket_address(socket),
             Outbox(sessions.buffers),
             website=named_device(socket.headers, "website"),
+            public_address=public_address,
         )
         sessions.connect(connection.outbox)
         writer = asyncio.create_task(_write(socket, connection.outbox))
@@ -699,11 +705,11 @@ def websocket_router(
     return router
 
 
-def _public_url(socket: WebSocket) -> str:
-    """The HTTP(S) engine address the rep reached: the gateway's public profile address
-    (`sign_in_return.public_url`), otherwise the development socket's address."""
+def _socket_address(socket: WebSocket) -> str:
+    """The HTTP(S) address the app reached this engine at directly, with no gateway naming a public
+    one: a self-hosted Atlas's or a developer's."""
     scheme = "https" if socket.url.scheme == "wss" else "http"
-    return sign_in_return.public_url(socket.headers) or f"{scheme}://{socket.url.netloc}"
+    return f"{scheme}://{socket.url.netloc}"
 
 
 # "Try again later": the client fell too far behind; it reconnects and replays what it missed.

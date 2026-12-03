@@ -122,7 +122,7 @@ export const figure = (w: Pick<Worth, "usd" | "other" | "inPlay" | "cadence">) =
   return point + (w.cadence && w.cadence !== "once" ? `/${w.cadence}` : "");
 };
 
-/** The month at a glance (Akash, round 5: "a quick view of the grow/save/answer numbers"): what
+/** The month at a glance (a quick view of the Grow, Save and Answer numbers): what
  * the cards that went out this month are worth in each book (each deal once, as the engine counts
  * them: `worth.tally`), and how many times Atlas answered the rep. Dollars in `grow` and `save`; a
  * figure in another currency stays its own in `other`, never added to them. */

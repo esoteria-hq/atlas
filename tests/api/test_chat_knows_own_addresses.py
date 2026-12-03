@@ -1,7 +1,6 @@
 """The chat knows the user's own addresses (`store.own_addresses`) from its first request, beside
-their name: asked who one of them is, it has the answer in front of it, as Grok Bot's model finds
-the user's own details in the Vault before treating an address as anyone else's
-(~/code/atlas-studies/grokbot/skills/managed-served/vault/SKILL.md:3, :13)."""
+their name: asked who one of them is, it has the answer in front of it, finding the user's own
+details before treating an address as anyone else's."""
 
 import json
 from collections.abc import Iterator
@@ -18,12 +17,12 @@ from tests.api.rpc import Rpc
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
-SECOND = "dana.home@gmail.com"
+SECOND = "dana.home.example@gmail.com"
 
 
 @pytest.fixture
 def vault_key(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    monkeypatch.setenv("ATLAS_VAULT_KEY", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
+    monkeypatch.setenv("ATLAS_VAULT_KEY", "FakeVaultKey1ForTestsOnlyFakeVaultKey1ForT0=")
     yield
 
 

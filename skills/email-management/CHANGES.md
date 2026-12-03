@@ -26,7 +26,7 @@ The text is Muse's, copied as captured (see SOURCE.json). Tool, product and path
 ## Added
 
 - Atlas frontmatter (`name`, `description`). The description is the captured skill.yaml description, renamed by the table; Muse's `include_in_prompt` and other skill.yaml fields are dropped. It was rewritten later; Replaced gives it as it is now.
-- "An email to many people is a click-only card: the user must click it, and a spoken approve won't send it." — In SKILL.md: Sends to many people are click-only cards (the repository's approval invariant; docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md), and they stay on the floor in docs/adr/2026-10-29-approvals-follow-grok-bot-above-a-code-floor.md (audit-muse email-management 9).
+- "An email to many people is a click-only card: the user must click it, and a spoken approve won't send it." — In SKILL.md: Sends to many people are click-only cards (the repository's approval invariant; docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md), and they stay on the floor in docs/adr/2026-10-29-approvals-sit-above-a-code-floor.md (audit-muse email-management 9).
 
 ## Replaced
 

@@ -124,7 +124,7 @@ def test_always_allow_reviews_the_launch_once_and_the_jobs_end_over_the_line_wak
 
         launched = output(fake_openai, "launch")
         assert launched["job_id"] == job_id
-        assert "Vivek's MacBook Pro" in launched["message"]
+        assert "Rowan's MacBook Pro" in launched["message"]
         assert (start["agent"], start["repo"], start["prompt"]) == ("atlas", "acme/private", FIX)
         assert start["work_branch"] == f"atlas/{job_id}"
         # The push rules the desktop keeps there, and that the job has no GitHub sign-in to push.
@@ -218,7 +218,7 @@ def test_ask_every_time_shows_one_card_for_the_whole_job_and_allow_starts_it(
         rpc.events_until_complete()
         [card] = [c for c in rpc.call("approval.list")["cards"] if c["status"] == "pending"]
 
-        assert card["account"] == "Vivek's MacBook Pro"
+        assert card["account"] == "Rowan's MacBook Pro"
         assert (card["always_allow"], card["never_allow"]) == (True, True)
         assert reviewed(fake_openai) == []
         assert mac.asks_nothing_for(0.3), mac.strays

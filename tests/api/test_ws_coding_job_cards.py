@@ -1,4 +1,4 @@
-"""The coding job card, Grok Bot's `cursor-agent` card in Atlas's look: a message of Atlas's that
+"""The coding job card: a message of Atlas's that
 lists a job (SendToUser `coding_jobs`) shows its card under its words, which it never replaces,
 naming the coding agent and where it runs, its state, the Repository or "New project", a branch
 that reads as words, its change counts, its pull request and state, and the files it saved. It
@@ -159,7 +159,7 @@ def test_a_message_listing_the_job_shows_its_card_which_follows_the_job_to_its_e
 def test_each_turn_of_a_chat_with_coding_jobs_tells_atlas_its_jobs(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Grok Bot's card shows whenever Atlas talks about its job, so each turn of a chat with
+    """The card shows whenever Atlas talks about its job, so each turn of a chat with
     coding jobs names them (id, title, state): asked how it goes, the ids are at hand."""
     session, job_id, _ = _launched(fake_openai, rpc)
     _until_state(rpc, session, "working")
@@ -419,8 +419,8 @@ def test_open_writes_a_jobs_paths_however_written_and_its_scratch_folder_in_word
 def test_stop_on_the_card_ends_that_job_and_atlas_says_nothing(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # The user's own press on the card: Grok Bot's Stop goes straight to the coordinator, not
-    # through the bot, and the verify run's "Stopped, as you asked" told them what they did.
+    # The user's own press on the card: Stop goes straight to the coordinator, not through
+    # Atlas, and the verify run's "Stopped, as you asked" told them what they did.
     session, job_id, _ = _launched(fake_openai, rpc)
     asked = len(fake_openai.requests)
     fake_openai.reply("Stopped the login fix, as you asked.")
@@ -484,7 +484,7 @@ def test_a_job_allowed_on_its_card_is_followed_and_its_end_wakes_the_chat(
     fake_cloud_computer.finish_coding_job(job_id, summary="Fixed.")
     rpc.events_until_complete(session_id=session)
 
-    # Its end wakes the chat, as Grok Bot's cloud agent revives the bot, and the card shows done.
+    # Its end wakes the chat, and the card shows done.
     assert _last_said(rpc, session) == "The login fix is done."
     assert PR in task_note(fake_openai.requests[-1])
     ended = _listed(rpc, session)

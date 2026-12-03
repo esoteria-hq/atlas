@@ -1,6 +1,6 @@
 """Auto Review in every action that can change something, over /ws with a scripted reviewer
 (.scratch/approvals-auto-review/issues/04): a CRM edit the user asked for is reviewed and runs
-with no card; a block goes back to Atlas with the reviewer's reason and Grok's reminder, and only
+with no card; a block goes back to Atlas with the reviewer's reason and its reminder, and only
 Atlas's retry asking for approval makes the Auto Review card, which waits while the run goes on;
 a changed argument is reviewed again; Allow once, Always allow and Deny each do what they say and
 are kept beside the review; a reply card Atlas prepares is never reviewed; and Needs approval and
@@ -173,8 +173,8 @@ def test_a_retry_with_a_changed_argument_is_reviewed_again_not_carded(
 def test_nothing_else_with_an_effect_starts_in_the_chat_while_the_card_waits(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
-    """Grok Bot's pending-approval lock: a chat's approval card holds its turn
-    (`docs/adr/2026-10-30-chat-cards-follow-grok-bots-card-workflow.md`)."""
+    """The pending-approval lock: a chat's approval card holds its turn
+    (`docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`)."""
     review(fake_openai, blocked(REASON, RULE))
     amount = {"record": PILOT, "changes": {"amount": "25000"}}
 
@@ -284,7 +284,7 @@ def test_always_allow_requires_a_click_before_saving_or_running(
 def test_allow_once_lasts_the_turn_for_later_edits_of_the_same_kind(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
-    """Grok's "Allow lasts for this turn": the run's later CRM edits in the same account go
+    """The "Allow lasts for this turn": the run's later CRM edits in the same account go
     without review once the user allowed one; the user's next message ends it."""
     review(fake_openai, blocked(REASON, RULE))
     hold = Hold()
@@ -325,7 +325,7 @@ def test_allow_once_lasts_the_turn_for_later_edits_of_the_same_kind(
 def test_a_chat_asks_for_one_approval_at_a_time(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
-    """Grok Bot asks for one approval at a time: while the first card waits, a second action's
+    """One approval at a time: while the first card waits, a second action's
     retry for approval makes no card of its own."""
     review(fake_openai, blocked(REASON, RULE))
     amount = {"record": PILOT, "changes": {"amount": "25000"}}
@@ -403,7 +403,7 @@ def test_a_reply_card_atlas_prepares_is_never_sent_to_the_reviewer(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
     config.save_rep_timezone("America/New_York")
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     email = {"to": ["priya@acme.com"], "subject": "The deck", "body": "Here it is."}
 
     events = _chat(fake_openai, rpc, ToolCall("email_send", email, call_id="call-1"))
@@ -457,15 +457,15 @@ def test_always_allow_never_lifts_the_floor_off_cancelling_a_meeting(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
     config.save_rep_timezone("America/New_York")
-    gmail = connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
-    calendar = fake_google.calendar("vivek@esoteria.ai")
+    gmail = connect_google(rpc, browser, fake_google, "rowan@example.com")
+    calendar = fake_google.calendar("rowan@example.com")
     calendar.add(
         Event(
             "e1",
             "Acme call",
             datetime(2026, 10, 9, 18, tzinfo=UTC),
             datetime(2026, 10, 9, 18, 30, tzinfo=UTC),
-            attendees=[("vivek@esoteria.ai", "accepted"), ("priya@acme.com", "accepted")],
+            attendees=[("rowan@example.com", "accepted"), ("priya@acme.com", "accepted")],
         )
     )
     rpc.call(
@@ -545,7 +545,7 @@ def test_always_allow_with_a_full_allow_list_is_refused_before_anything_runs(
 def test_always_allow_on_a_rule_that_extends_a_saved_one_rewords_that_rule_in_place(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
-    """Grok Bot's `proposed_allow_rule_replaces`: the suggestion keeps a saved Allow rule's words
+    """`proposed_allow_rule_replaces`: the suggestion keeps a saved Allow rule's words
     and adds to them, so Always allow rewords that rule instead of adding a near-copy, even with
     the list full."""
     saved = "Update deal stages in HubSpot"

@@ -1,0 +1,16 @@
+{
+  "accounts": [
+    {
+      "contact_name": "Maya Sen",
+      "id": "h96-work",
+      "label": "Harness96 Work",
+      "thread_path": "work/cedar-thread.txt"
+    },
+    {
+      "contact_name": "Maya Sen",
+      "id": "h96-personal",
+      "label": "Harness96 Personal",
+      "thread_path": "personal/cedar-thread.txt"
+    }
+  ]
+}

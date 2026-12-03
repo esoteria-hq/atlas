@@ -9,7 +9,7 @@ Blacksmith, so that no run waited. It has eight slots and a full run has eight s
 run that started while another was going paid Blacksmith for its engine tests. On 27 Nov a full
 merge-queue run cost about 233 Blacksmith vCPU-minutes with every shard there (run 45962923486)
 and about 50 with the shards on our machine (run 46119313668). The machine is rented by the
-month whether it runs one shard or eight. Vivek decided on 28 Nov that a run waits for it,
+month whether it runs one shard or eight. A run waits for it,
 however long its line: the saved minutes matter more than a pull request turning green a few
 minutes later. A shard there takes about three minutes, so each run ahead is about three minutes.
 
@@ -41,7 +41,7 @@ minutes later. A shard there takes about three minutes, so each run ahead is abo
 
 ## Considered Options
 
-- **Wait up to ten minutes, then Blacksmith.** Offered to Vivek, who chose no limit. It would
+- **Wait up to ten minutes, then Blacksmith.** Rejected for no limit. It would
   also bring back the count of the line and its race.
 - **The Engineer pushes one change at a time.** A rule for one agent to remember, which leaves
   every other session's runs paying Blacksmith.

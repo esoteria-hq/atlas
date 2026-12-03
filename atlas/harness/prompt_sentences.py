@@ -205,7 +205,7 @@ KEEP_IN_STEP_WITH_THE_USER = (
 )
 DISMISSED_IS_NOT_DONE = "Dismissing a card doesn't mean its work is done."
 
-# Code changes, Grok Bot's `codeChangesBody` with Cursor's cloud agent made a coding job: the
+# Code changes, for a coding job: the
 # chat's and a routine run's and Wake-up's (`chat_instructions`) and the Coordinator's
 # (`coordinator_prompt`), each a run that has CodingAgent.
 CODE_CHANGES_HEADING = "## Code changes"

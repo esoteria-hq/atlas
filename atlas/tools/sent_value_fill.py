@@ -1,5 +1,5 @@
 """`FillSentValue`: type a password, code or username the user sent in this chat into its field on
-the site they sent it for, as Grok Bot's helper types a value "the user sent in chat" (the sign-in
+the site they sent it for (the sign-in
 order's first step, `sign_in_order.SIGN_IN_ORDER`). The cloud computer refuses the model's own
 typing into a credential field, so the value goes through its private fill instead: a password only
 into a password field, on the page's origin, checked again there; only a receipt per field comes
@@ -207,7 +207,7 @@ register(
     namespace="cloud-computer",
     step=("fill", "in what you sent"),
     status="signing_in",
-    # The user's own value typed into the site they named, as Grok's helper types one.
+    # The user's own value typed into the site they named.
     effects=Effects(
         auto_review=AsItRuns(
             "types a password or code the user sent in this chat into the website they sent it "

@@ -1,6 +1,6 @@
 // The Connect card in a chat (GLOSSARY: Connect card;
 // docs/adr/2026-10-22-a-connect-card-is-a-row-under-the-answer.md): one row under Atlas's answer,
-// the app's mark and name, Connect (the app's sign-in, started from the chat, as Grok Bot's; an app
+// the app's mark and name, Connect (the app's sign-in, started from the chat; an app
 // that asks something first opens its own steps on Connectors) and a quiet Not now; never "Stuck",
 // with no Grow/Save/Answer line. It arrives live by `connect.card`, a reopened chat reads it from
 // `connect_card.list`, and settled it says which account answered it, or that the app isn't
@@ -42,7 +42,7 @@ async function askedToConnect(engine: FakeEngine) {
   return { ...opened, run, card };
 }
 
-it("arrives live as Grok Bot's row under Atlas's answer: the app, what it is, and Connect alone", async () => {
+it("arrives live as a row under Atlas's answer: the app, what it is, and Connect alone", async () => {
   const engine = new FakeEngine();
   // This Atlas server can sign in to HubSpot, so Connectors lists it.
   engine.providers.push("hubspot");
@@ -54,7 +54,7 @@ it("arrives live as Grok Bot's row under Atlas's answer: the app, what it is, an
   // Answer first, the offer under it.
   const answer = within(reply).getByText("I need HubSpot for that.");
   expect(answer.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  // Grok Bot's row (the user, 2026-11-06): the app's name, its shelf and what Atlas reads there,
+  // One row (the user, 2026-11-06): the app's name, its shelf and what Atlas reads there,
   // never Atlas's why (the reply above says it), and Connect alone: no Not now, since the user's
   // next message answers it as it does every chat card.
   expect(card.getByRole("heading", { name: "HubSpot" })).toBeVisible();
@@ -65,7 +65,7 @@ it("arrives live as Grok Bot's row under Atlas's answer: the app, what it is, an
   expect(card.getAllByRole("button").map((key) => key.textContent)).toEqual(["Connect"]);
   expect(card.getByRole("button", { name: "Connect" })).toBeEnabled();
   expect(card.queryByText(/^From /)).toBeNull();
-  // One row, as Grok Bot's connect card: no head line naming the kind, no time.
+  // One row: no head line naming the kind, no time.
   expect(card.queryByText("HubSpot · Connect")).toBeNull();
   expect(card.queryByText(/\d:\d\d/)).toBeNull();
 });
@@ -175,7 +175,7 @@ it("is an offer, never a stuck card, and carries no Grow/Save/Answer line", asyn
   expect(card.queryByText(/\$/)).toBeNull();
 });
 
-// The user, 2026-11-06: as Grok Bot's connect card, Connect starts the app's sign-in from the chat,
+// The user, 2026-11-06: Connect starts the app's sign-in from the chat,
 // in the browser, never a trip to Connectors to press Connect again.
 it("Connect starts HubSpot's sign-in from the chat; once connected Atlas carries on and the card asks no more", async () => {
   const engine = new FakeEngine();

@@ -36,21 +36,21 @@ SEND_TO_USER = "SendToUser"
 SENT_UNFINISHED = "unfinished"
 # The Status line beside the orb while Atlas works in a chat, in its own words.
 SET_STATUS = "SetStatus"
-# Grok Bot's tapback: one emoji on one of the user's messages (`store.reactions`).
+# A tapback: one emoji on one of the user's messages (`store.reactions`).
 REACT_TO_MESSAGE = "ReactToMessage"
 # What a chat's run talks to the user with: its messages, its reactions and its Status line.
 TALKS_IN_CHAT = (SEND_TO_USER, REACT_TO_MESSAGE, SET_STATUS)
 # The tools that start and steer Subagents.
 SUBAGENT_TOOLS = frozenset({"Task", "CheckSubagent", "MessageSubagent", "StopSubagent"})
 # Reading the user's Claude Code or Codex setup on their Mac, behind its card: only when the user
-# asks in their chat, never in work nobody asked for (Grok Bot's FetchConnectedActivity: "Never
-# call proactively"; docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).
+# asks in their chat, never in work nobody asked for
+# (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).
 READS_CODING_TOOL_SETUP = "FetchConnectedActivity"
 # Handing repository work to a coding job: the main agent's alone (chat, a routine's run, a
-# Wake-up, the Coordinator), never a Subagent's, as Grok Bot's prompt keeps its CloudAgent
+# Wake-up, the Coordinator), never a Subagent's
 # (docs/adr/2026-11-07-atlas-hands-repository-work-to-coding-agents.md).
 CODING_AGENT = "CodingAgent"
-# Grok Bot's dynamic tools, which look up and call every tool a run doesn't define
+# The dynamic tools, which look up and call every tool a run doesn't define
 # (`atlas.tools.discovery`).
 GET_DYNAMIC_TOOLS = "GetDynamicTools"
 CALL_DYNAMIC_TOOL = "CallDynamicTool"
@@ -336,8 +336,8 @@ _CHAT = (
 
 # Asking the user for private values a page needs: where the user is (their chat, their discussion
 # of a card) and a login card's own sign-in work, whose form is on that card. A routine's, Atlas's
-# own or an event's run leaves a login card instead (.scratch/cloud-computer-grok/spec.md, Routines
-# and logins); Compose and Subagents hand a sign-in over.
+# own or an event's run leaves a login card instead (docs/specs/2026-10-29-cloud-computer.md,
+# Routines and logins); Compose and Subagents hand a sign-in over.
 _SECURE_FORM = (REQUEST_USER_FORM, "RemapSecureFormFields")
 
 # Prospect lists: finding people, keeping or dropping rows, getting their emails and researching
@@ -356,9 +356,8 @@ _READS_CAMPAIGNS = (
 )
 # What Compose, Atlas's own work and a Subagent start from: chat's reads, without the Secure Form.
 _READS_WITHOUT_FORM = tuple(name for name in _READS_CAMPAIGNS if name not in _SECURE_FORM)
-# Checking a Repository out and pushing it, which Atlas does only when the user explicitly asks
-# (Grok Bot's clone exception, ~/code/atlas-studies/grokbot/skills/managed/code-changes/SKILL.md,
-# lines 4-7): never in work nobody asked for or a Subagent's, where code goes to a coding job.
+# Checking a Repository out and pushing it, which Atlas does only when the user explicitly asks:
+# never in work nobody asked for or a Subagent's, where code goes to a coding job.
 _CHECKOUTS = frozenset({"CloneGitHubRepository", "PublishGitHubBranch", "CheckGitHubWrite"})
 _UNASKED_READS = tuple(name for name in _READS_WITHOUT_FORM if name not in _CHECKOUTS)
 # Handing work to a Subagent and following it.
@@ -395,8 +394,8 @@ _MAC_FILE_CHANGES = (
 )
 
 # Driving one app on the user's own computer through Atlas there (the connector Apps, `mac_apps`):
-# a chat's userComputerUse Subagent's alone, as Grok Bot withholds its `computer_*` tools from its
-# main agent (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md).
+# a chat's userComputerUse Subagent's alone, never the main agent's
+# (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md).
 USERS_APPS = "mac_apps"
 _DRIVES_THE_USERS_COMPUTER = (
     "ListMacApps",
@@ -531,8 +530,8 @@ NEEDS_THE_USER_THERE = frozenset(
 # The user's sign-ins and their own details, which a routine's run never uses or changes: it never
 # fills a secret with nobody there and leaves a login card instead
 # (docs/adr/2026-10-29-a-run-nobody-watches-leaves-a-login-card.md). Nor does a Subagent read the
-# Vault: Grok Bot gives none of its helpers or routine runs its vault tools ("Logins and payments
-# need the user's approval in chat, which only the parent can ask for"; issue 71).
+# Vault: logins and payments need the user's approval in chat, which only the parent can ask
+# for (issue 71).
 USERS_SIGN_INS = frozenset(
     {
         *_SECURE_FORM,
@@ -644,7 +643,7 @@ _TOOLSETS["brief_discussion"] = _TOOLSETS["discussion"]
 
 
 # A built-in brief's run has a saved routine's tools, as a morning brief the user saved as a routine
-# would in Grok Bot: its skill says what to read, not which tools it gets. It ends with the brief,
+# would: its skill says what to read, not which tools it gets. It ends with the brief,
 # not a result card, so it leaves out a routine's run controls, and says its card's worth with
 # `SetBriefCategory` (docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md).
 _TOOLSETS["brief"] = (
@@ -659,8 +658,7 @@ _TOOLSETS["brief"] = (
 # A login card's own sign-in work (`store.login_cards`): open the site's sign-in page, fill the
 # login the Vault holds for it, else ask the user for it with the Secure Form on the card or hand
 # them the Screen, then press the page's own sign-in button and check. The user's Continue started
-# it, so a Vault fill goes ahead (`users_chat.user_is_there`), as Grok Bot's chat signs in with the
-# saved login first when its routine wakes it
+# it, so a Vault fill goes ahead (`users_chat.user_is_there`)
 # (docs/adr/2026-11-15-a-login-cards-sign-in-fills-the-saved-login-first.md).
 SIGNING_IN = (
     "ListVaultEntries",

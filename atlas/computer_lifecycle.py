@@ -1,10 +1,9 @@
 """The cloud computer's lifecycle as the user sees it, and who holds its mouse and keyboard,
 declared once: the machine broker answers in these stages, the engine keeps the last one it heard
 and stamps it on every `computer.update` to every session it told before, and the wire contract
-names the same set (Grok Bot's `SandBoxRunState`;
-.scratch/state-machines/issues/14-cloud-computer-state.md); and what the engine answers a presence
-report, Grok Bot's `intent_action` and `intent_reason`
-(~/code/atlas-studies/grokbot/changelog/trace-D.md:124-129; issue 19)."""
+names the same set
+(.scratch/state-machines/issues/14-cloud-computer-state.md); and what the engine answers a presence
+report, what it did and why (issue 19)."""
 
 from dataclasses import dataclass
 from typing import Literal, get_args
@@ -43,10 +42,10 @@ type ComputerState = ComputerLifecycle | ComputerActivity
 type HeldBy = Literal["atlas", "user"]
 
 
-# What the engine did with a presence report (Grok Bot's `intent_action`, cited above): nothing,
+# What the engine did with a presence report: nothing,
 # found a start already under way, woke the cloud computer early now, or was refused.
 type PresenceAction = Literal["none", "in_flight", "woken", "refused"]
-# Why (Grok Bot's `intent_reason`). none: it is awake already (or always on, with no machine
+# Why. none: it is awake already (or always on, with no machine
 # broker), the chat never used it since the engine started, or a report less than a minute ago
 # asked already (within that minute a refusal is said again instead). in_flight and woken: the
 # stage the start is at. refused: the month's hours are used, or it can't be woken (no cloud

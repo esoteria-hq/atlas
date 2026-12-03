@@ -1,10 +1,7 @@
-"""A draft through an app the user hasn't connected puts up that app's Connect card itself, as Grok
-Bot's InstallPlugin emits its own connect card (~/code/atlas-studies/grokbot/skills/managed/
-add-connector/SKILL.md:18,24): the chat waits on it like any Connect card, and Not now carries the
-same work on (A34: an email asked for with no mailbox got a prose offer instead). When the user
-named no app and several this server offers fit, no card goes up: Atlas asks which first, as Grok
-Bot does "only when the user named no service and several plugins fit (Gmail or Outlook, ...)"
-(SKILL.md:18)."""
+"""A draft through an app the user hasn't connected puts up that app's Connect card itself: the
+chat waits on it like any Connect card, and Not now carries the same work on (A34: an email asked
+for with no mailbox got a prose offer instead). When the user named no app and several this
+server offers fit (Gmail or Outlook), no card goes up: Atlas asks which first."""
 
 import pytest
 

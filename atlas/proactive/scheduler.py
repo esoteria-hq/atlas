@@ -372,7 +372,7 @@ def tick(agent: Agent, database: sqlite3.Connection, now: float) -> None:
             else:
                 result = enqueue(agent, database, routine, slot, occurrence=occurrence)
                 if result.status == "running":
-                    # Grok Bot's way: a one-off is exact, so it stays due and runs once the
+                    # A one-off is exact, so it stays due and runs once the
                     # earlier run ends, never skipped into a disabled routine.
                     if routine.schedule is None:
                         continue

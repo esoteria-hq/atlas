@@ -26,6 +26,7 @@ from pydantic import BaseModel
 
 from atlas.api import (
     brief_handlers,
+    browser_health,
     calendar,
     executions,
     financial,
@@ -234,6 +235,12 @@ def _model(looking: _Looking) -> object:
     return model_health.reported(looking.database, atlas_key=looking.agent.atlas_key)
 
 
+def _browser(_looking: _Looking) -> object:
+    """Why Atlas's Chrome can't start, as browser.health answers it: its installer and its
+    service's refusals change it beside the database, so it is read at every look."""
+    return browser_health.reported()
+
+
 async def _calendar(looking: _Looking) -> object:
     """The calendar as calendar.list answers this month wherever the desktop is
     (`_month_anywhere`), its problem reading the provider included, which the page draws."""
@@ -286,6 +293,7 @@ _LOOKS = (
             _Watched("money", _Stored(_money)),
             _Watched("rolodex", _Stored(_rolodex, every_look=True)),
             _Watched("model", _Stored(_model)),
+            _Watched("browser", _Stored(_browser, every_look=True)),
         ),
         # Every pass.
         lambda: 0.0,

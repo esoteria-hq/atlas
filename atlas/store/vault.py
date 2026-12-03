@@ -10,11 +10,10 @@ unavailable, refusing every save rather than splitting it between two keys, unti
 back or the Vault is empty. Without the key the Vault is unavailable, never a store of plain text.
 One entry that won't open (spoiled, or copied in) is set apart as unreadable (`unreadable`), for
 the user to remove in Settings › Vault, while the rest keep working. A login's password leaves
-here only for a private fill (`login`): no method shows it to anyone, the user included, as Grok
-Bot's Vault never does. Every password the Vault seals, holds or opens is masked in everything
+here only for a private fill (`login`): no method shows it to anyone, the user included.
+Every password the Vault seals, holds or opens is masked in everything
 Atlas reads or keeps (`credential_values.remember`), and the engine masks every saved one as it
-starts (`mask_saved_passwords`), so a page or email echoing one shows the model `[REDACTED]`, as
-Grok Bot blanks its saved values from browser and screen tool results.
+starts (`mask_saved_passwords`), so a page or email echoing one shows the model `[REDACTED]`.
 
 A login the Vault generated at a sign-up names the chat signing up with it (`signing_up_in`)
 until the sign-up went through (`sign_up_went_through`, or the user editing it in Settings); only

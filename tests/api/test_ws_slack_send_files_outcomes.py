@@ -20,7 +20,7 @@ from tests.fakes.google_data import DriveFile
 
 type Json = dict[str, Any]
 
-REP = "vivek@esoteria.ai"
+REP = "rowan@example.com"  # allow-word: rep
 DECK = b"%PDF-1.4 the Acme proposal"
 WITH_THE_DECK = {
     "channel": "#deals",
@@ -176,7 +176,7 @@ def test_uncertain_file_share_pauses_without_uploading_again(
     ("answered", "listed", "link"),
     [
         (False, True, "https://esoteria.slack.com/archives/C0DEALS/p1791558000000001"),
-        (False, False, "https://esoteria.slack.com/files/U0VIVEK/F0UP1/Acme proposal.pdf"),
+        (False, False, "https://esoteria.slack.com/files/U0ROWAN/F0UP1/Acme proposal.pdf"),
     ],
 )
 def test_when_slack_is_slow_to_say_where_the_files_went_the_card_still_links_to_them(

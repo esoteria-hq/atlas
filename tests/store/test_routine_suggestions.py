@@ -158,13 +158,13 @@ def test_briefs_before_meetings_is_suggested_only_while_pre_meeting_briefs_are_o
 ) -> None:
     keep(
         person("Priya Shah", "priya@acme.com"),
-        person("Sam Lee", "sam.lee@gmail.com", colleague=True),
+        person("Sam Lee", "sam.lee.example@gmail.com", colleague=True),
     )
     save_connection(
         database, provider="google", address="maya@northwind.io", name="Maya", scopes=(), now=0
     )
     on_the_calendar(database, "Team standup", NOW + DAY, "maya@northwind.io", "ana@northwind.io")
-    on_the_calendar(database, "Pipeline review", NOW + DAY, "sam.lee@gmail.com")
+    on_the_calendar(database, "Pipeline review", NOW + DAY, "sam.lee.example@gmail.com")
     on_the_calendar(database, "Acme weekly sync", NOW + 2 * DAY, "priya@acme.com")
     on_the_calendar(database, "Last week's call", NOW - 2 * DAY, "priya@acme.com")
     on_the_calendar(database, "Next month's call", NOW + 20 * DAY, "priya@acme.com")
@@ -354,6 +354,7 @@ def desktop_templates() -> dict[str, str]:
 # The sales routines offered both as a template and as Atlas's suggestion: when the template's
 # sentence says it runs, and the suggestion's schedule.
 BOTH = {
+    "Replies I owe": ("Every weekday at 8 am", "0 8 * * 1-5"),
     "Overnight prospecting": ("Every weekday at 3 am", "0 3 * * 1-5"),
     "Account news": ("Every Monday at 7 am", "0 7 * * 1"),
     "Manager 1:1 prep": ("Every weekday at 7 am", "0 7 * * 1-5"),

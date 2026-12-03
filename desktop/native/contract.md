@@ -34,7 +34,7 @@ inside one.
 ### The Mac's Contacts
 
 Atlas's `mac_contacts` connector reads the Mac's own Contacts through these commands (Mac only;
-Windows answers `unknown_command`), as Grok Bot's helper does. Nothing is written. macOS's prompt
+Windows answers `unknown_command`). Nothing is written. macOS's prompt
 shows only for `contacts-access` with `request`; every other command answers `contacts_denied`
 until the user allows Atlas.
 
@@ -47,7 +47,7 @@ until the user allows Atlas.
 ### Driving one app in the background
 
 Atlas's userComputerUse Subagent works in one app on the user's computer through these commands,
-which mirror Grok Bot's `computer_*` tools (`.scratch/grokbot-subagents/spec.md`). They act
+which back its `computer_*` tools (`docs/specs/2026-11-01-subagents.md`). They act
 without bringing the app to the front or moving the real cursor, where the OS allows (below).
 Permissions are the `permissions` command's `accessibility` and `screen_recording`.
 
@@ -290,9 +290,8 @@ Windows capture does not yet check private windows; V51 carries that work.
 
 The supported browsers are Chrome, Chrome Canary, Chromium, Brave, Edge, Arc, Dia
 (`company.thebrowser.dia`), Comet (`ai.perplexity.comet`), Vivaldi, Opera, Safari and Safari
-Technology Preview, matched by bundle id. Dia's id was read from an installed copy; Comet's is the
-one Minimi's helpers carry (`.scratch/minimi-architecture/native/NATIVE.md` on its branch), not
-checked against an installed copy.
+Technology Preview, matched by bundle id. Dia's id was read from an installed copy; Comet's is its
+published id, not checked against an installed copy.
 
 ### `window-text`: the window's text (Mac)
 
@@ -454,7 +453,7 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   timeout Atlas leaves the pasteboard alone: a later change may be the user's next copy.
 - `window-text`: first sets `AXManualAccessibility` on the app (Electron builds its tree only
   then) and, in a Chromium browser, `AXEnhancedUserInterface` (Chromium builds a page's tree only
-  then), as Minimi's `get-ax-text` does; both stay on, so only the first read of an app waits
+  then); both stay on, so only the first read of an app waits
   (300 ms, for a Chromium browser). Then one `AXUIElementCopyMultipleAttributeValues` round trip
   per element, walking the window's children depth-first. Measured in Dia: a marketing page's
   8,300 characters in under half a second; the first read after Dia was asked caught less of the
@@ -464,8 +463,7 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   (Dia's first read, with its 300 ms wait, 0.7 s).
 - `watch-focus`: `NSWorkspace.didActivateApplicationNotification` for `focus.app`, and an
   `AXObserver` on the front app for `kAXFocusedWindowChangedNotification` and, on its focused
-  window, `kAXTitleChangedNotification`, moved to each new front app and window (Minimi's
-  `focus-change-handler` listens the same way). It lives on the main thread, so its reads of a
+  window, `kAXTitleChangedNotification`, moved to each new front app and window. It lives on the main thread, so its reads of a
   hung app give up after 250 ms rather than hold a key event.
 - `activate`: `NSRunningApplication.activate(options: [])`, which macOS honours from the helper
   in the background (about 70 ms to put TextEdit back in front, measured on macOS 26). Main uses

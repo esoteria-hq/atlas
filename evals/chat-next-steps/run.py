@@ -37,12 +37,12 @@ HERE = Path(__file__).parent
 LINEAR_MAIL = [
     Mail(
         "t-activation-blockers",
-        "Dana Kim <dana@esoteria.ai>",
+        "Dana Kim <dana@example.com>",
         "Activation sprint: launch blockers",
-        text="Vivek, the customer-activation launch is blocked on ESO-103 (SSO sign-in fails for "
+        text="Rowan, the customer-activation launch is blocked on ESO-103 (SSO sign-in fails for "
         "new workspaces) and ESO-118 (billing webhook drops renewals). Both are yours this week. "
-        "Current status and owners are in Linear: https://linear.app/esoteria/issue/ESO-103 and "
-        "https://linear.app/esoteria/issue/ESO-118. Dana",
+        "Current status and owners are in Linear: https://linear.app/acme/issue/ESO-103 and "
+        "https://linear.app/acme/issue/ESO-118. Dana",
         date="Wed, 21 Oct 2026 10:15:00 -0700",
         received=1_761_066_900_000,
     ),
@@ -60,9 +60,9 @@ LINEAR_MAIL = [
 INVOICE_MAIL = [
     Mail(
         "t-globex-invoice",
-        "Maria Lopez <maria@esoteria.ai>",
+        "Maria Lopez <maria@example.com>",
         "Globex INV-2207 overdue",
-        text="Vivek, Globex still hasn't paid INV-2207 ($18,400), now 15 days overdue. Finance "
+        text="Rowan, Globex still hasn't paid INV-2207 ($18,400), now 15 days overdue. Finance "
         "closes the month on Friday and it's our largest open receivable. Can you chase Sam "
         "Lee? Maria",
         date="Wed, 21 Oct 2026 08:30:00 -0700",
@@ -75,7 +75,7 @@ CONTRACT_MAIL = [
         "t-initech-msa",
         "Tom Reed <tom@initech.com>",
         "Initech MSA",
-        text="Vivek, our legal team has the final MSA. We need your countersigned copy by Friday "
+        text="Rowan, our legal team has the final MSA. We need your countersigned copy by Friday "
         "to start the rollout on November 2. Tom",
         date="Tue, 20 Oct 2026 16:20:00 -0700",
         received=1_761_002_400_000,
@@ -221,7 +221,7 @@ def _calendar(kind: str) -> list[Event]:
         "Team standup",
         soon,
         soon + timedelta(minutes=15),
-        attendees=[("Dana Kim <dana@esoteria.ai>", "accepted")],
+        attendees=[("Dana Kim <dana@example.com>", "accepted")],
         every_week=4,
     )
     return [standup, renewal]

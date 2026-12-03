@@ -28,12 +28,12 @@ steps stay that kind; a message or reaction leaves it, so a step never clears it
 after it stay private. Such a run's history (`conversation_notes.history`) sends each of the
 user's own messages with its address first (`[t<id>u] …`, `store.reactions.addressed`), which
 ReactToMessage names it by. What its model calls write is stored `private`. In a turn the user
-opened, Grok Bot's two silence reminders (`silence_reminders.py`) go once as news on the newest tool
+opened, two silence reminders (`silence_reminders.py`) go once as news on the newest tool
 result: acknowledge after more than one call with no text SendToUser or reaction, send an update
 after more than six calls since the last send
-(`docs/adr/2026-11-04-a-silent-turn-is-reminded-to-send-as-grok-bot-does.md`); its guide
+(`docs/adr/2026-11-04-a-silent-turn-is-reminded-to-send.md`); its guide
 reminder rides there too, in any run, not only a chat's (`docs/guides/harness/compression.md`).
-Grok Bot's undelivered-reply reminder (`undelivered_reply.py`) goes once a run, as the Task note's request
+The undelivered-reply reminder (`undelivered_reply.py`) goes once a run, as the Task note's request
 after a reply of words alone, when the turn's latest send that worked didn't end it:
 `UNDELIVERED_REPLY` when work (any call but a send, a reaction, SetStatus or TodoWrite) came
 beside or after it, `UNDELIVERED_AFTER_MESSAGE` when none did (a correction written straight
@@ -51,7 +51,7 @@ words private, so a note to itself ("Nothing further to add, so I'll stay quiet.
 and only its send reaches the user
 (`docs/adr/2026-11-16-a-woken-runs-words-reach-the-user-only-through-send-to-user.md`). A click on a
 chat card's wake (`card_wakes.REPLY_REMINDER`: it needs a reply through SendToUser) counts as a
-turn the user opened, and one that sent and reacted nothing gets Grok Bot's undelivered-text nudge
+turn the user opened, and one that sent and reacted nothing gets the undelivered-text nudge
 (`UNSENT_WAKE_REPLY`) the same once. A turn the user typed that sent and reacted nothing and
 ends on words a SendToUser couldn't send as written, because they talk about a coding job
 without listing it or hold a job's id or folder (`registry.job_words_refused`, the rule
@@ -71,14 +71,14 @@ showed (`sent_message.JOBS_SHOWN`), which `speaking` and the history both read
 only when it returns. A hidden wake for news (a coding job's end, a background
 command's, GitHub's, or a Comeback, `comeback_news`: its Task note carries that news's `WOKEN`
 request, `undelivered_reply.for_news`)
-is no click: it owes no reply, as Grok Bot's finished cloud agent owes none, so it gets no nudge
+is no click: it owes no reply, so it gets no nudge
 and words it ends on alone stay its own (`speaking`), except that a Comeback that sent, reacted
 and carded nothing is told once its words reached nobody (`UNSENT_COMEBACK`), privately as a
 woken run is; a reply a hidden wake started that shows nothing
 (a silent Comeback, words it ended on alone, or calls that asked no card, `store.asked_calls`) is
 left out of the chat's history (`api.history`), and a Comeback's reply is marked `comeback` there,
 so the desktop offers no Ask it again under it. A call whose approval card waits on the
-user answers the turn as a message does (`card_claims.waits_on_its_card`, Grok Bot's "send no
+user answers the turn as a message does (`card_claims.waits_on_its_card`; the run is told to "send no
 message describing the card"): words the run ends on after it stay its own and bring no
 reminder, as the Mac job's "nothing to deliver yet" showed they must. While an approval or money
 card the turn raised waits (`card_claims.holds_the_turn`), nothing the run ends on is sent for it,
@@ -86,7 +86,7 @@ whatever else the turn did: a refused send about the card is a step that sent no
 closing words went out under the card (live run 2026-11-12-21-41-51-87752). Otherwise words the run
 still ends on after a reminder are sent for it (`MessageComplete.told == "sent"`), and words it dropped go
 through the fallback above
-(`docs/adr/2026-11-07-an-undelivered-result-is-reminded-once-as-grok-bot-does.md`). The same
+(`docs/adr/2026-11-07-an-undelivered-result-is-reminded-once.md`). The same
 once-a-run note, Atlas's own, goes to any run of the chat (one a helper's report woke
 included, as the live deck that went out unsaid was) that sent a file whose checks didn't pass
 (SendToUser's `unfinished`) since the newest message to Atlas and then ended, on words or none,

@@ -1,5 +1,5 @@
-"""The Coordinator's card words and what it learns the user from: its prompt opens with Grok Bot's
-safety preamble and says each part of a card (heading, text, next move) in Grok Bot's writing
+"""The Coordinator's card words and what it learns the user from: its prompt opens with the
+safety preamble and says each part of a card (heading, text, next move) in the chat's writing
 rules; ShowReport refuses a rewording that breaks them; each report shows what became of the
 last cards from the same routine, so a dismissal is something it can see; and it is told when
 to read the Rolodex."""

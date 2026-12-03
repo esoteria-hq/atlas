@@ -39,7 +39,7 @@ from tests.api.rolodex_readings import (
     wait_until,
 )
 from tests.api.rpc import Rpc, RpcError
-from tests.api.slack_cards import ESOTERIA, VIVEK
+from tests.api.slack_cards import ESOTERIA, ROWAN
 from tests.api.slack_chat import connect_slack
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
@@ -54,7 +54,7 @@ PRIYA = (
 )
 # log.md once the user's words were carried over (none, in a new profile), before any reading.
 STARTED = "# Log\n## [2026-10-09] user | carried over from the old Rolodex: 0 pages\n"
-MAC_OFFLINE = "Vivek's MacBook Pro is offline (asleep, or Atlas isn't open on it)"
+MAC_OFFLINE = "Rowan's MacBook Pro is offline (asleep, or Atlas isn't open on it)"
 READING_REACHES_A_CRM = (
     "A Rolodex reading reads only the user's CRM among their apps; chat reads the others when"
     " the user asks."
@@ -315,7 +315,7 @@ def test_slack_is_read_each_day_from_the_day_it_was_connected_never_back(
     clock: MovableClock,
 ) -> None:
     config.save_rep_timezone("UTC")
-    connect_slack(rpc, browser, fake_slack, ESOTERIA, VIVEK)
+    connect_slack(rpc, browser, fake_slack, ESOTERIA, ROWAN)
     quiet()
     assert readings(fake_openai) == []
     assert ended("first_fill") == []

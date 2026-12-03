@@ -5,6 +5,7 @@
 import type {
   PageLink,
   ReachEntry,
+  RolodexFillStopped,
   RolodexFirstFill,
   RolodexPageEntry,
 } from "../../api/rolodex-pages";
@@ -20,10 +21,11 @@ export function waitsForAtlas(offline: boolean): boolean {
   return offline;
 }
 
-/** How far the first fill has got, while it goes on: the people left to read once the mail is
- * read back, else how far back it has read; null before it begins and once it is done. */
+/** How far the first fill has got, while a source not stopped goes on: the people left to read
+ * once the mail is read back, else how far back it has read; null before it begins and once
+ * nothing goes on. */
 export function firstFillLine(fill: RolodexFirstFill, now: number): string | null {
-  if (!fill.begun || fill.done) return null;
+  if (!fill.begun || !fill.going_on) return null;
   const left = fill.people_left;
   if (left)
     return `Atlas is still filling your Rolodex: ${left} ${left === 1 ? "person" : "people"} left to read.`;
@@ -31,6 +33,13 @@ export function firstFillLine(fill: RolodexFirstFill, now: number): string | nul
   return back
     ? `Atlas is still filling your Rolodex: it has read back to ${back} so far.`
     : "Atlas is still filling your Rolodex from your mail, calendar and documents.";
+}
+
+/** The first fill stopped partway by a lost sign-in, and what brings in the rest; the account
+ * too when the user has more than one of that app. */
+export function stoppedLine(stop: RolodexFillStopped): string {
+  const lost = stop.account ? `${stop.app} (${stop.account})` : stop.app;
+  return `Atlas stopped filling your Rolodex when it lost access to ${lost}. Reconnect ${stop.app} to bring in the rest.`;
 }
 
 /** What someone is to the user, in a word, as their page says. */

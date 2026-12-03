@@ -20,7 +20,7 @@ pytestmark = pytest.mark.usefixtures("streaming_chat")
 def test_requested_email_waits_for_its_send_card(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, bridge: bool
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     arguments = {"to": ["priya@acme.com"], "subject": "Thursday", "body": "Thursday at 3 works."}
     fake_openai.reply(
         ToolCall(
@@ -34,7 +34,7 @@ def test_requested_email_waits_for_its_send_card(
     fake_openai.reply("Sent.")
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, "Send Priya an email confirming Thursday at 3")
-    assert fake_google.sent("vivek@esoteria.ai") == []
+    assert fake_google.sent("rowan@example.com") == []
     from tests.api.action_decisions import commit
 
     assert commit(fake_openai, rpc, events)["status"] == "sent"
@@ -42,7 +42,7 @@ def test_requested_email_waits_for_its_send_card(
     assert step["ok"] is True
     assert step["summary"] == "", "the card, not the step, says whether it went"
     assert step["name"] == "DraftExternalMessage"
-    assert len(fake_google.sent("vivek@esoteria.ai")) == 1
+    assert len(fake_google.sent("rowan@example.com")) == 1
     assert rpc.call("approval.list")["cards"] == []
 
 
@@ -56,7 +56,7 @@ def test_generic_api_outbound_effect_waits_for_its_card(
     fake_microsoft: FakeMicrosoft,
 ) -> None:
     if provider == "google":
-        connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+        connect_google(rpc, browser, fake_google, "rowan@example.com")
         path = "/drive/v3/files/report/permissions"
         summary = "Share the report with Priya"
         fake_google.answer("POST", "www.googleapis.com", path, {"id": "permission-1"})
@@ -67,7 +67,7 @@ def test_generic_api_outbound_effect_waits_for_its_card(
             "summary": summary,
         }
     else:
-        connect_microsoft(rpc, browser, fake_microsoft, "vivek@contoso.com")
+        connect_microsoft(rpc, browser, fake_microsoft, "rowan@contoso.com")
         path = "/drives/sales/items/report/invite"
         summary = "Share the report with Priya"
         fake_microsoft.answer("POST", path, {})
@@ -111,7 +111,7 @@ def test_generic_mail_send_defers_to_the_native_email_card_before_sending(
 ) -> None:
     import json
 
-    account = "vivek@contoso.com"
+    account = "rowan@contoso.com"
     connect_microsoft(rpc, browser, fake_microsoft, account)
     arguments = {
         "account": account,

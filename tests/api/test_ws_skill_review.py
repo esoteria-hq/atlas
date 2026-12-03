@@ -1,6 +1,6 @@
 """The weekly skill review (docs/adr/2026-11-26-the-skill-review-saves-skills-itself.md): once a
-week Atlas looks back over what the user asked it for and saves a skill itself, as Grok Bot saves
-one: a new one for work asked for three or more times, or an update to one of the user's own
+week Atlas looks back over what the user asked it for and saves a skill itself:
+a new one for work asked for three or more times, or an update to one of the user's own
 skills they kept correcting. No card ever waits on the user: What Atlas did records it in plain
 words with no word of skills, and its Undo puts the skill back as it was while nobody changed it
 since. A suggestion code can't stand behind saves nothing, and a week with too little to look at

@@ -12,13 +12,15 @@ Rolodex, not the model.
 ## What it does
 
 Each file in `users/` is one made-up user: their mail threads and meetings (dated in days before
-the run, so every run is "now"), the people in them, and twenty questions. For each user,
-`run.py`:
+the run, so every run is "now"), the people in them, and twenty questions about the mail. Four of
+them also hold fifteen past chats (`chats`): earlier conversations with Atlas, each with the title
+Atlas gave it, and three more questions whose answers sit only there. For each user, `run.py`:
 
 1. **Fills.** A fresh profile whose Gmail and calendar (the tests' fake Google) hold the user's
    mail connects Google. The Rolodex's own readings run until the first fill is done and no
    reading is at work. Only the Rolodex's work runs; briefs, routines and the memory upkeep
-   don't.
+   don't. Then the user's past chats are written into the profile as the app keeps them, each
+   begun its `days_ago` before the run.
 2. **Asks.** Each question is typed into a fresh chat, with no background work running, twice
    by default (`--tries`): the model answers a little differently each time, and a difference
    that holds over both tries is one to trust. Every chat runs in its own copy of the filled
@@ -34,8 +36,11 @@ For each chat (`scoring.py`):
 - **right answer** (`passed`): the answer names every fact in `must`, in any of the ways listed,
   and none of `must_not`. Matching is on lowercase text with thousands commas taken out, so
   `48000` matches "$48,000".
-- **evidence opened**: of the question's `evidence` threads, the share Atlas opened, by reading
-  the thread or a Rolodex source note that names it.
+- **evidence opened**: of the question's `evidence` threads and past chats, the share Atlas
+  opened: a thread by reading it or a Rolodex source note that names it, a past chat by reading
+  it (`ReadTranscript`) or as a search's top result, which comes with the messages around its
+  match. A search's other results carry one matching message each, and browsing the recent chats
+  lists them with none, so neither opens a chat.
 - **subject's page read**: whether it read the Rolodex page of the person the question is about,
   or their company's.
 - the **lookups** (tool calls but telling the user and the Status line), the **seconds**, and
@@ -53,9 +58,15 @@ said once), `old detail` (months back), `across threads` (more than one thread n
 `introduction` (who knows whom), `detail` (a fact stated once inside a longer email: a spec,
 a list, a figure), `described` (someone described, never named), `deal` (a deal's story beyond
 its stage and amount: what was offered and on what terms, why it moved or slipped, who signs off,
-what changed between two emails, each answer resting on two or more of that deal's messages) and
+what changed between two emails, each answer resting on two or more of that deal's messages),
 `topic` (work that spans several of the user's people across threads, such as a fundraise, a
-hiring round or a launch, each answer needing facts from two or more people's threads). It also
+hiring round or a launch, each answer needing facts from two or more people's threads), and three
+kinds answered only in a past chat: `chat title` (a message that only makes sense with its chat's
+title, such as "yes, send it at 40% off" in a chat titled for one deal's pricing; no content word
+of the question but the title's subject is in the chat's messages, not even as the start of a
+longer word), `chat drift` (said after the chat
+moved off the subject its title names) and `past chat` (said in a message that names its subject,
+the same subject a drifted chat's title names, so a search for it also meets that chat). It also
 keeps each user's reading: done or not, seconds, cost, the pages written (people, companies,
 groups, deals and topics) and log.md.
 
@@ -84,7 +95,11 @@ so they have a before.
 A change to how a chat uses the Rolodex (its search, its index), not to how the reading fills
 it, is scored on the same filled Rolodex both times, so a difference between two fills can't
 pass for the change: run the before with `--keep <folder>`, then the after with
-`--filled <folder>`, which asks on those profiles with no fill.
+`--filled <folder>`, which asks on those profiles with no fill. The after's engine opens each
+profile as an upgrade would, so a change with a migration (a rebuilt search index, say) is
+scored on the before's profiles as that migration leaves them. Past-chat search is scored this
+way: the before on `main` with `--keep`, the after on the change's branch with `--filled`, its
+`evals/rolodex-score` replaced by the one the before ran.
 
 ## Running it
 
@@ -118,8 +133,8 @@ done, and its questions are still asked.
 
 Copy a file in `users/` and keep to its shape:
 
-- 18 to 28 threads over most of a year, three meetings, twenty questions (two of them `deal`
-  and two `topic`), and noise
+- 18 to 28 threads over most of a year, three meetings, twenty questions about the mail (two of
+  them `deal` and two `topic`), and noise
   (newsletters and receipts labelled `CATEGORY_PROMOTIONS` or `CATEGORY_UPDATES`, an unanswered
   pitch).
 - Every real person's thread has a message from the user (`me`): the reading keeps no one the
@@ -129,6 +144,11 @@ Copy a file in `users/` and keep to its shape:
   commas, and never as a short word that matches by accident.
 - `must_not` only for a value no right answer mentions; a right answer often gives the old value
   as history.
+- Past chats are optional. Each has a title and its messages (`user` or `assistant`); a
+  question answered in one names its id in `evidence`, and holds a fact no email does. Every
+  chat that holds an answer has more than ten newer chats, some naming the same people without
+  the answer: a chat can browse its ten most recent chats by title, and the score is of
+  search, not of browsing.
 
 One user breaks the 18 to 24 threads on purpose. `noor-largebook` is the large user: about 215
 people at 45 companies and some 250 threads, most of them months old. Its questions are each about

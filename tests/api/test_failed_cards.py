@@ -3,16 +3,20 @@ card (`stuck` on the card, in `approval.list`) with the problem in words, Try ag
 the same approved action run once more) and Dismiss; a card whose outcome is unknown keeps its
 "did it go through?" question instead (`.scratch/card-system/spec.md` decision 1)."""
 
+import asyncio
+import threading
 import uuid
 from contextlib import closing
 from typing import Any
 
 import pytest
 
+from atlas.approvals import approvals as carrying_out
 from atlas.store import approvals, sessions
 from atlas.store.db import connect
 from tests.api.rpc import Rpc, RpcError
 from tests.api.test_ws_approvals import updates_until_settled
+from tests.waits import HANG_GUARD, until
 
 type Json = dict[str, Any]
 
@@ -72,6 +76,57 @@ def test_a_yes_that_failed_with_nothing_gone_stays_as_a_stuck_card_and_try_again
     assert _listed(rpc)[card_id]["stuck"] is True
     again = _failed(rpc, card_id, "try_again")
     assert (again["status"], again["stuck"]) == ("failed", True)
+
+
+def test_every_try_again_on_a_card_that_failed_again_runs_it_again(rpc: Rpc) -> None:
+    """Each press carries its own decision id, as the window's does: a later Try again is a new
+    attempt, never answered as the first one was."""
+    card_id = _apollo_card(rpc)
+    _failed(rpc, card_id, "approve")
+
+    for _ in range(3):
+        pressed = rpc.call(
+            "approval.decide",
+            {
+                "approval_id": card_id,
+                "decision": "try_again",
+                "by": "pressed",
+                "decision_id": uuid.uuid4().hex,
+            },
+        )["card"]
+        assert pressed["status"] == "sending"
+        [*_, settled] = updates_until_settled(rpc)
+        assert (settled["status"], settled["stuck"]) == ("failed", True)
+
+
+def test_a_try_again_while_the_card_is_still_going_is_refused_with_its_reason(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    card_id = _apollo_card(rpc)
+    _failed(rpc, card_id, "approve")
+    going, let_go = threading.Event(), threading.Event()
+    carry_out = carrying_out.execute
+
+    async def held(card: approvals.Card, *args: Any) -> approvals.Card:
+        going.set()
+        await asyncio.to_thread(let_go.wait, HANG_GUARD)
+        return await carry_out(card, *args)
+
+    monkeypatch.setattr("atlas.approvals.approvals.execute", held)
+    try_again = {"approval_id": card_id, "decision": "try_again", "by": "pressed"}
+    pressed = rpc.call("approval.decide", {**try_again, "decision_id": uuid.uuid4().hex})["card"]
+    assert pressed["status"] == "sending"
+    until(going.is_set)
+
+    try:
+        with pytest.raises(RpcError) as refused:
+            rpc.call("approval.decide", {**try_again, "decision_id": uuid.uuid4().hex})
+    finally:
+        let_go.set()
+
+    assert "Only a card that didn't go can be tried again." in str(refused.value)
+    [*_, settled] = updates_until_settled(rpc)
+    assert (settled["status"], settled["stuck"]) == ("failed", True)
 
 
 def test_dismissing_a_failed_card_takes_it_off_and_what_atlas_did_still_says_it_didnt_go(

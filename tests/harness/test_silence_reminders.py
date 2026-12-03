@@ -1,4 +1,4 @@
-"""Grok Bot's two silence reminders, read from a chat's history: which turns they cover, their
+"""The two silence reminders, read from a chat's history: which turns they cover, their
 thresholds and where their count starts again."""
 
 import json
@@ -86,7 +86,7 @@ def test_more_than_six_calls_since_the_last_send_bring_one_update_reminder() -> 
 
 
 def test_every_reminder_keeps_a_turn_asked_to_be_spoken_silent_until_its_memo() -> None:
-    # Grok Bot's REQUESTED_VOICE_MEMO_SILENCE_CLAUSE closes each reminder.
+    # The voice-memo silence clause closes each reminder.
     for reminder in (START_OF_TURN_ACK, SEND_TO_USER_SILENCE, DELEGATING_SEND_TO_USER_SILENCE):
         assert reminder.endswith("then that first SendToUser is the memo.")
 

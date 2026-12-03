@@ -1,8 +1,9 @@
 """Card decisions and their durable acknowledgement: one identity admits one exact request, and
 the same decision sent again under another identity (Compose's and the window's) is answered as
-the first (`_decided_alike`). A decision on a version of the card the window no longer showed is
-refused, and every window then hears the card as it stands (`told_as_it_stands`). A card group's
-one press (`decide_all`) is each of its cards' own decision, one after another."""
+the first (`_decided_alike`); a Try again never is, as each one is a new attempt. A decision on a
+version of the card the window no longer showed is refused, and every window then hears the card
+as it stands (`told_as_it_stands`). A card group's one press (`decide_all`) is each of its
+cards' own decision, one after another."""
 
 from __future__ import annotations
 
@@ -77,8 +78,12 @@ def told_as_it_stands(connection: RpcConnection, card_id: str) -> None:
 def _decided_alike(database: sqlite3.Connection, card_id: str, request: str) -> bool:
     """Whether the card was already decided as `request` asks, under another identity: Compose
     and the main window each give a decision their own, so the same yes from both is one yes,
-    the second answered with the card as the first left it. Who gave it (`by`) doesn't count."""
+    the second answered with the card as the first left it. Who gave it (`by`) doesn't count.
+    A Try again never is: each one on a card that failed again is a new attempt, and one while
+    the card is still going is refused as the desk refuses it."""
     asked = _without_by(request)
+    if asked["decision"] == "try_again":
+        return False
     return any(
         decision.problem is None and _without_by(decision.request) == asked
         for decision in card_decisions.on_card(database, card_id)

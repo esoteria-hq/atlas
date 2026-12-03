@@ -1,4 +1,4 @@
-// A voice memo Atlas sent shows as its memo, Grok Bot's way: Play speaks its stretches one after
+// A voice memo Atlas sent shows as its memo: Play speaks its stretches one after
 // another, pausing and playing again carry on from where it was, a pressed word plays from there,
 // a memo too long for its stretches says so, and a voice that can't speak says why.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";

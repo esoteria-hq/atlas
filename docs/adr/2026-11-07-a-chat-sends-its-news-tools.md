@@ -1,11 +1,9 @@
 # A chat sends its news tools
 
 A headline card shows only when the run that talks to the user calls the tool that found the
-story ([Info cards show by id](2026-11-07-info-cards-show-by-id.md)). Grok Bot's render cards come
-the same way, from search tools its chat agent calls itself
-(`~/code/grok-re/system-prompt/cards/CARD-TYPES.md:154-161`).
+story ([Info cards show by id](2026-11-07-info-cards-show-by-id.md)).
 
-Atlas's chat sent its 21 Grok Bot tools and the web tools, and left the news tools to be found
+Atlas's chat sent its 21 always-sent tools and the web tools, and left the news tools to be found
 with `GetDynamicTools`, while `WebFetch` and `Task` were in front of it. In verify run
 2026-11-07-09-39-24-17491, asked for the top Hacker News stories about AI agents, the chat called
 `WebFetch` on hn.algolia.com. Asked for a market scan of Hacker News and Reddit, it handed the
@@ -37,4 +35,4 @@ ids it was given still show when the Subagent reports
 - **A catalog hint instead.** Rejected: the hint sits in the prompt beside a tool the chat still
   has to look up, and in the run above it never looked.
 - **Give a Subagent card ids.** Rejected: a Subagent can't talk to the user, and its report is
-  read by the chat, not shown. Grok Bot's cards come only from the chat agent's own calls.
+  read by the chat, not shown, so cards come only from the chat's own calls.

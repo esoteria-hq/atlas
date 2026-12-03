@@ -1,11 +1,13 @@
-// Home's "Holding Atlas's work up" (Akash 2026-10-30 D3 and 2026-10-31 Q1): not a second Needs
+// Home's "Holding Atlas's work up": not a second Needs
 // you, only the asks that pass the escalation gate, the same rule that rings a notice and sets the
 // red number. Today that is the Now group (Atlas's work is paused on it), what unblocks a run
-// first; a deadline today and money at risk join it once the engine sends those fields. One open
-// as its own card, the next a line, the rest on Needs you. Nothing escalated: no section. On a
-// window under 840 px tall on arrival (N4) nothing is open: each is a 44 px row, opening in place by
-// a click, Return or the spoken "Show me", which the label line prints. A resize after arrival
-// changes only how many rows show (R73).
+// first; a deadline today and money at risk join it once the engine sends those fields. Three at
+// most, one open as its own card and the next two a line each, the rest on Needs you. Nothing
+// escalated: no section. On a window under 840 px tall on arrival (N4) nothing is open: the three
+// are 44 px rows, opening in place by a click, Return or the spoken "Show me", which the label line
+// prints. A resize alone opens, shuts and remounts nothing, and the list stays at three at most, the
+// open card among them (R73, ESO-655); the height when a card closes decides whether it goes back
+// to rows (N4) or to the card it arrived on.
 import { needCounts, useNeeds } from "../../api/needs";
 import { SayHint } from "../../components/say";
 import { useShortWindow } from "../../lib/use-window-height";
@@ -54,10 +56,11 @@ export function HomeNeeds({
       }
     >
       <NeedsList
-        // The window's height on arrival decides once whether the list starts shut; a resize after
-        // opens, shuts, remounts and animates nothing, only how many rows show follows it (R73).
+        // The window's height on arrival decides whether the list starts shut, and its height when a
+        // card closes whether it goes back to rows; a resize alone opens, shuts, remounts and animates
+        // nothing (R73). Three at most, the open card among them; the rest under All N.
         items={escalated}
-        first={short ? 3 : 2}
+        first={3}
         clampLetters
         startShut={short}
         onShut={onShut}

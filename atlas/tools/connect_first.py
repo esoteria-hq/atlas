@@ -4,10 +4,8 @@ or leave a login card, on a page of an app Atlas can connect (`atlas.app_sites`)
 hasn't connected or must reconnect, it asks for the connection instead, in chat with AskToConnect
 and in work nobody watches with its stuck card's Connect. Live 2026-11-07 an Open item's check
 opened a private GitHub repository signed out, met "Page not found", and asked the user to Take
-over, while GitHub was one Connect away. Grok Bot: "The browser is only for services with no
-connector ... A needsGrant or needsAuth row is a connector, so authenticate it instead, and never
-use the browser as a side door around a broken connector" (atlas-studies grokbot
-prompts/real-system-prompt/snapshot-2026-10-09/system-prompt.md:52). The one rule every sign-in
+over, while GitHub was one Connect away. The browser is only for services with no
+connector, and never a side door around a broken one. The one rule every sign-in
 door asks here: a stuck card's Take over (`proactive_result`), chat's Take over
 (`cloud_computer.browser_ask_user`) and a login card (`login_card`)."""
 

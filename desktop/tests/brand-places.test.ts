@@ -24,8 +24,11 @@ const PLACES: Record<string, { Orb?: string[]; Knot?: string[]; Lockup?: string[
   "app/access/SignedOut.tsx": { Orb: ["128", "18"] },
   "app/onboarding/Onboarding.tsx": { Orb: ["18"] },
   // A first launch setting Atlas up on this Mac (ESO-613, the approved screens of 2026-11-30):
-  // Atlas working over its checklist, and beside the step it is on.
-  "app/first-launch/SettingUpHere.tsx": { Orb: ["72", "18"] },
+  // Atlas working over its checklist, and beside the step it is on; the same over updating Atlas
+  // on this Mac after the app updated (ESO-853, approved on PR #739, 2026-12-01).
+  "app/first-launch/SettingUpHere.tsx": { Orb: ["72"] },
+  "app/first-launch/EngineUpdating.tsx": { Orb: ["72"] },
+  "app/first-launch/SetUpChecklist.tsx": { Orb: ["18"] },
   "app/first-launch/PlanSetUp.tsx": { Orb: ["18"] },
   "app/session/StatusLine.tsx": { Orb: ["18"] },
   "app/session/StepLine.tsx": { Orb: ["18"] },

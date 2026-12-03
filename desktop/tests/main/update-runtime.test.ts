@@ -95,6 +95,13 @@ describe("the server's compatibility answer", () => {
     expect((await readCompatibility(SERVER))?.min_version).toBe("0.4.0");
   });
 
+  it("gives the server's own version, which updating a Self-hosted Atlas compares, or null", async () => {
+    answering(JSON.stringify({ min_version: "0.4.0", version: "0.6.0", build: null }));
+    expect((await readCompatibility(SERVER))?.version).toBe("0.6.0");
+    answering(JSON.stringify({ min_version: "0.4.0", version: 6 }));
+    expect(await readCompatibility(SERVER)).toEqual({ min_version: "0.4.0", version: null });
+  });
+
   it.each([
     ["not JSON", "<html>Bad gateway</html>"],
     ["null", "null"],

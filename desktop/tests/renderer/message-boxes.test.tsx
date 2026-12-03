@@ -1,5 +1,5 @@
 // Atlas's messages in a chat: each in a grey box of its own, back-to-back ones close together,
-// with the answer's keys beside the box the user points at (Grok Bot's), not under the reply.
+// with the answer's keys beside the box the user points at, not under the reply.
 // Every message offers Copy for its own words; the last also rates the reply and asks it again.
 import { within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -23,7 +23,7 @@ async function answeredInTwo(engine: FakeEngine) {
   const run = await engine.nextRun();
   await engineDoes(() => {
     run.send("Checking your inbox now.");
-    run.send("Akash is waiting on your answer to PR #183.");
+    run.send("Sasha is waiting on your answer to PR #183.");
     run.complete();
   });
   return { ...page, run };
@@ -36,7 +36,7 @@ describe("Atlas's messages", () => {
     const boxes = rows().map((row) => row.querySelector('[data-message="atlas"]'));
     expect(boxes.map((box) => box?.textContent)).toEqual([
       "Checking your inbox now.",
-      "Akash is waiting on your answer to PR #183.",
+      "Sasha is waiting on your answer to PR #183.",
     ]);
   });
 

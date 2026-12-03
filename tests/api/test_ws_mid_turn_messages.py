@@ -1,4 +1,4 @@
-"""Anything the user sends while Atlas works joins the turn, as Grok Bot's queue does: words and
+"""Anything the user sends while Atlas works joins the turn: words and
 files alike, each message on its own, all of them read by the running turn in the order sent."""
 
 import json

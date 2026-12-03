@@ -27,7 +27,7 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.waits import HANG_GUARD, quiet_for
 
-MOVED = "The review moved to Friday: Akash pushed PR #94's deadline."
+MOVED = "The review moved to Friday: Sasha pushed PR #94's deadline."
 REDONE = {**RESULT, "title": "PR #94's review is due Friday", "category": "answer"}
 
 
@@ -143,7 +143,7 @@ def test_the_tidy_up_is_refused_a_second_start_for_an_item_and_a_closed_item(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
     card, item = a_card_on_its_item(clock)
-    other = an_open_item("pr-95", "Review PR #95 for Akash")
+    other = an_open_item("pr-95", "Review PR #95 for Sasha")
     with closing(connect()) as database:
         found = open_items.get(database, other)
         assert found is not None
@@ -204,9 +204,9 @@ def waits_on_a_draft(card: str) -> str:
         made = a_draft_by(
             database,
             task,
-            "akash@example.com",
+            "sasha@example.com",
             "Re: PR #94",
-            "Hi Akash,\n\nCould we look at it together today at 16:00 for $12,000?",
+            "Hi Sasha,\n\nCould we look at it together today at 16:00 for $12,000?",
             time.time(),
         )
         database.commit()

@@ -29,8 +29,8 @@ def never_asks() -> frozenset[str]:
     return waits_on_the_user() | toolsets.SUBAGENT_TOOLS
 
 
-# Driving the cloud computer's browser and screen, which is a computerUse Subagent's alone, as
-# Grok Bot's main agent "cannot click, type, or scroll" its desktop
+# Driving the cloud computer's browser and screen, which is a computerUse Subagent's alone: the
+# main agent cannot click, type or scroll its desktop
 # (docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-rounds.md): the element tools and
 # Computer. Every other run keeps a read-only look at the page (whose numbered elements its Vault
 # and Secure Form fills name) and at the Screen (`Screenshot`), and recording a demo of it. The
@@ -61,10 +61,10 @@ class OfferedToolsets(MutableMapping[str, tuple[str, ...]]):
     are the tools that may wait on the user, from a kind that never asks (`never_asks`), and
     saving a skill (`toolsets.SAVES_SKILLS`), from any kind but the user's own conversation.
     Take over (`toolsets.BROWSER_ASK_USER`) is kept only by the user's own conversation (the chat,
-    a card's or a brief's discussion), as Grok Bot's main agent alone holds `request_box_help`,
-    and by the kinds that drive the screen: a login card's sign-in, which the user's Continue
-    started, and the Subagents' toolset, whose types' manifests all withhold it. Compose answers
-    within one press and work nobody watches leaves a login card, so neither has it
+    a card's or a brief's discussion), and by the kinds that drive the screen: a login card's
+    sign-in, which the user's Continue started, and the Subagents' toolset, whose types' manifests
+    all withhold it. Compose answers within one press and work nobody watches leaves a login
+    card, so neither has it
     (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md)."""
 
     def __init__(self, listed: dict[str, tuple[str, ...]]) -> None:

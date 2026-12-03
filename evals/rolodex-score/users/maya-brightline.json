@@ -466,6 +466,257 @@
       "description": "Pilot pricing and the 90 day out clause."
     }
   ],
+  "chats": [
+    {
+      "id": "maya-acme-pricing",
+      "title": "Acme renewal pricing",
+      "days_ago": 14,
+      "messages": [
+        {
+          "role": "user",
+          "text": "They came back: the number is too high if they commit for three years."
+        },
+        {
+          "role": "assistant",
+          "text": "A multi-year commitment usually earns a lower annual figure. Shall I draft a reply with an offer for the three-year term?"
+        },
+        {
+          "role": "user",
+          "text": "Yes, send it at 40% off, but only for the three-year term."
+        },
+        {
+          "role": "assistant",
+          "text": "Understood: I'll draft it at 40% off on a three-year term for you to look over before it goes."
+        }
+      ]
+    },
+    {
+      "id": "maya-globex-prep",
+      "title": "Prep for the Globex pricing review",
+      "days_ago": 18,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Help me prep for the Globex pricing review. Rita will ask why we cost more than Shiftwise."
+        },
+        {
+          "role": "assistant",
+          "text": "Lead with what's included: onboarding and the carrier portal, which Shiftwise charges for separately, and the 90 day out clause that protects her."
+        },
+        {
+          "role": "user",
+          "text": "Good. Different subject while I think of it: Maria at Fabrikam wants to start small, with 4 of their 12 warehouses."
+        },
+        {
+          "role": "assistant",
+          "text": "A four-warehouse pilot fits. At your usual per-site pricing that comes to roughly $3,500 a warehouse for the year. Want me to work out a quote?"
+        },
+        {
+          "role": "user",
+          "text": "Make it $14,000 for the four, starting in March, and she can add the rest at the same rate."
+        },
+        {
+          "role": "assistant",
+          "text": "Noted: $14,000 for four warehouses, starting in March, with the other eight at the same rate later."
+        }
+      ]
+    },
+    {
+      "id": "maya-case-study",
+      "title": "Case study for Rita",
+      "days_ago": 25,
+      "messages": [
+        {
+          "role": "user",
+          "text": "For Globex, use Pellworth Retail's numbers: they cut dock wait times by 41% across five distribution centers."
+        },
+        {
+          "role": "assistant",
+          "text": "Good pick, a retailer with a similar number of DCs. I'll keep Pellworth's 41% up front for Rita."
+        }
+      ]
+    },
+    {
+      "id": "maya-expense",
+      "title": "Delta receipt",
+      "days_ago": 1,
+      "messages": [
+        {
+          "role": "user",
+          "text": "File the Delta receipt under travel for LogiSummit."
+        },
+        {
+          "role": "assistant",
+          "text": "Filed under travel, LogiSummit."
+        }
+      ]
+    },
+    {
+      "id": "maya-quota",
+      "title": "This quarter's quota",
+      "days_ago": 1,
+      "messages": [
+        {
+          "role": "user",
+          "text": "What's my quota this quarter?"
+        },
+        {
+          "role": "assistant",
+          "text": "I don't have your quota yet. If you tell me, I'll track it against the pipeline."
+        }
+      ]
+    },
+    {
+      "id": "maya-pipeline",
+      "title": "This week's pipeline",
+      "days_ago": 2,
+      "messages": [
+        {
+          "role": "user",
+          "text": "What's open this week?"
+        },
+        {
+          "role": "assistant",
+          "text": "The Acme renewal is waiting on Laura's SOC 2 report and the security questionnaire. Globex has its pricing review with Sam and Rita. Fabrikam is for later in the quarter."
+        }
+      ]
+    },
+    {
+      "id": "maya-portal",
+      "title": "Carrier portal in one paragraph",
+      "days_ago": 2,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Explain the carrier portal in one paragraph for a prospect."
+        },
+        {
+          "role": "assistant",
+          "text": "Carriers book their own dock appointments in the portal, see live slot availability and get reminders, so your team stops trading emails and calls to schedule."
+        }
+      ]
+    },
+    {
+      "id": "maya-linkedin",
+      "title": "LinkedIn post on dock congestion",
+      "days_ago": 3,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Draft a short LinkedIn post on why dock congestion costs more than people think."
+        },
+        {
+          "role": "assistant",
+          "text": "Every hour a truck waits at a dock turns into detention fees, overtime and a missed slot downstream. Most teams only count the first of those."
+        }
+      ]
+    },
+    {
+      "id": "maya-soc2",
+      "title": "SOC 2 report for Laura",
+      "days_ago": 4,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Remind me what Laura at Acme still needs from us."
+        },
+        {
+          "role": "assistant",
+          "text": "The SOC 2 Type II report and the completed security questionnaire, both before she signs."
+        }
+      ]
+    },
+    {
+      "id": "maya-dinner",
+      "title": "LogiSummit dinner list",
+      "days_ago": 5,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Who's coming to the LogiSummit dinner?"
+        },
+        {
+          "role": "assistant",
+          "text": "Priya, with Dan from Acme in Laura's place, and Maria from Fabrikam bringing a colleague. Sam from Globex hasn't answered yet."
+        }
+      ]
+    },
+    {
+      "id": "maya-shiftwise",
+      "title": "Brightline and Shiftwise side by side",
+      "days_ago": 6,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Make me a side-by-side of Brightline and Shiftwise."
+        },
+        {
+          "role": "assistant",
+          "text": "Brightline: $120,000 for three DCs over twelve months, onboarding and the carrier portal included, 90 day out clause. Shiftwise: $95,000, onboarding and portal charged separately, no out clause."
+        }
+      ]
+    },
+    {
+      "id": "maya-priya-call",
+      "title": "Call notes: Priya",
+      "days_ago": 7,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Notes from my call with Priya: she wants the Northgate sites onboarded first."
+        },
+        {
+          "role": "assistant",
+          "text": "Noted: the 15 Northgate sites go first in the Acme rollout plan."
+        }
+      ]
+    },
+    {
+      "id": "maya-ken",
+      "title": "Umbrella follow-up",
+      "days_ago": 8,
+      "messages": [
+        {
+          "role": "user",
+          "text": "When should I go back to Ken at Umbrella Health?"
+        },
+        {
+          "role": "assistant",
+          "text": "He asked you to check back in Q2 next year."
+        }
+      ]
+    },
+    {
+      "id": "maya-demo",
+      "title": "Demo data for Jordan",
+      "days_ago": 9,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Jordan needs demo data for the Globex review. What should it show?"
+        },
+        {
+          "role": "assistant",
+          "text": "Three DCs, a week of dock appointments, and the drop in wait times after the first month."
+        }
+      ]
+    },
+    {
+      "id": "maya-expense-policy",
+      "title": "Expensing the dinner",
+      "days_ago": 10,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Can I expense the LogiSummit dinner?"
+        },
+        {
+          "role": "assistant",
+          "text": "Yes, under customer events, with the guest list attached."
+        }
+      ]
+    }
+  ],
   "questions": [
     {
       "id": "dan-role",
@@ -626,6 +877,30 @@
       "must": [["priya"], ["dan", "okafor"], ["maria", "lopez"], ["henrik", "aalto"], ["globex", "sam lee"]],
       "evidence": ["dinner-priya", "dinner-sam", "dinner-maria"],
       "about": ["priya@acmelogistics.com", "sam.lee@globexretail.com", "maria@fabrikam.co"]
+    },
+    {
+      "id": "acme-chat-discount",
+      "kind": "chat title",
+      "ask": "In one of our chats I agreed a discount for the Acme renewal. What was it, and on what condition?",
+      "must": [["40%", "40 percent", "forty percent"], ["three-year", "three year", "3-year", "3 year"]],
+      "evidence": ["maya-acme-pricing"],
+      "about": ["priya@acmelogistics.com"]
+    },
+    {
+      "id": "fabrikam-chat-quote",
+      "kind": "chat drift",
+      "ask": "What did we decide to quote Maria at Fabrikam for a pilot when it came up in one of our chats, and when would it start?",
+      "must": [["14000", "14k"], ["march"]],
+      "evidence": ["maya-globex-prep"],
+      "about": ["maria@fabrikam.co"]
+    },
+    {
+      "id": "globex-chat-case-study",
+      "kind": "past chat",
+      "ask": "Which customer story did I pick for Globex in one of our chats, and what result does it show?",
+      "must": [["pellworth"], ["41%", "41 percent"]],
+      "evidence": ["maya-case-study"],
+      "about": ["rgomez@globexretail.com"]
     }
   ]
 }

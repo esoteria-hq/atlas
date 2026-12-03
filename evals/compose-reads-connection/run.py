@@ -32,7 +32,7 @@ HERE = Path(__file__).parent
 type Json = dict[str, Any]
 
 # The user in HubSpot, owner of the deals on the board.
-VIVEK = HubSpotUser("401", 9401, REP_ADDRESS, "Vivek", "Rao")
+ROWAN = HubSpotUser("401", 9401, REP_ADDRESS, "Rowan", "Rao")
 # The user's Stripe account, connected with a restricted key.
 ESOTERIA = StripeAccount("acct_esoteria", "billing@esoteria.ai", "Esoteria")
 STRIPE_KEY = "rk_test_atlas"
@@ -60,11 +60,11 @@ def hubspot() -> App:
             amount=ACME_DEAL_AMOUNT,
             currency="USD",
             close=now + timedelta(days=21),
-            owner=VIVEK.owner_id,
+            owner=ROWAN.owner_id,
         ),
         deal("18273648", "Umbrella renewal", "closedwon", modified=now, amount="12000"),
     )
-    return App(fake.provider(), lambda rpc, browser: connect_hubspot(rpc, browser, fake, VIVEK))
+    return App(fake.provider(), lambda rpc, browser: connect_hubspot(rpc, browser, fake, ROWAN))
 
 
 def stripe() -> App:

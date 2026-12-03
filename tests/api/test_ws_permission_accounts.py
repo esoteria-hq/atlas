@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
-from tests.api.slack_cards import ESOTERIA, SAM, TEAM, VIVEK
+from tests.api.slack_cards import ESOTERIA, ROWAN, SAM, TEAM
 from tests.api.slack_chat import connect_slack
 from tests.fakes.fake_brex import FakeBrex
 from tests.fakes.fake_google import FakeGoogle
@@ -41,12 +41,12 @@ def _chat(fake_openai: FakeOpenAI, rpc: Rpc, tool: str, arguments: Json) -> tupl
 
 
 def _slack_accounts(rpc: Rpc, browser: TestClient, fake_slack: FakeSlack) -> tuple[str, str]:
-    connect_slack(rpc, browser, fake_slack, ESOTERIA, VIVEK)
+    connect_slack(rpc, browser, fake_slack, ESOTERIA, ROWAN)
     fake_slack.content(ESOTERIA).add(*TEAM)
-    connect_slack(rpc, browser, fake_slack, SECOND, VIVEK)
+    connect_slack(rpc, browser, fake_slack, SECOND, ROWAN)
     fake_slack.content(SECOND).add(
         SAM,
-        SlackChannel(CHANNEL, "second-deals", members=(VIVEK.member_id, SAM.member_id)),
+        SlackChannel(CHANNEL, "second-deals", members=(ROWAN.member_id, SAM.member_id)),
         SlackPost(CHANNEL, SAM.member_id, "1791554400.000100", "Hello"),
     )
     connections = rpc.call("connection.list")["connections"]
@@ -288,7 +288,7 @@ def test_a_slack_reaction_is_reviewed_and_held_in_the_workspace_its_message_is_i
     else:
         [asked] = reviewed(fake_openai)
         assert proposed(asked)["account"] == SECOND.name
-        assert on == [("eyes", VIVEK.member_id)]
+        assert on == [("eyes", ROWAN.member_id)]
 
 
 def test_an_app_change_named_with_padding_is_held_and_runs_in_the_connection_it_names(

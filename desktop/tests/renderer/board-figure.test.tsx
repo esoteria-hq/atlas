@@ -58,7 +58,7 @@ describe("figure tiles", () => {
   });
 });
 
-describe("the balances (needs Vivek, V34)", () => {
+describe("the balances (V34)", () => {
   it("draw nothing until the engine sends the picture", () => {
     expect(balancesOf(null)).toEqual([]);
     const reads = emptyReads("finance");

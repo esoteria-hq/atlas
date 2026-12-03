@@ -1,4 +1,5 @@
-"""Durable loop-guardrail counts and delayed provider retry eligibility."""
+"""Durable loop-guardrail counts and delayed retry eligibility: a busy model provider's, and the
+user's own plan's at its usage limit."""
 
 import logging
 import random
@@ -15,19 +16,20 @@ logger = logging.getLogger(__name__)
 
 # A task's first wait after its model call fails; each later one doubles.
 FIRST_WAIT_SECONDS = 5.0
-# Once its fast tries are used up, Atlas's own work waits a provider's outage out, as Grok Bot's
-# bots "wait for the retry delay instead of calling it in a loop" (atlas-studies grokbot
-# changelog/grok-bot-changelog-2026-10-27.md:265): a minute, doubling to ten, until a day after
+# Once its fast tries are used up, Atlas's own work waits a provider's outage out, waiting for
+# the retry delay instead of calling it in a loop: a minute, doubling to ten, until a day after
 # its first failure. Live 2026-11-07 DeepSeek was overloaded for about two hours and eleven
 # cards stayed paused on the user after it came back.
 OUTAGE_FIRST_WAIT_SECONDS = 60.0
 OUTAGE_MOST_WAIT_SECONDS = 600.0
 OUTAGE_SECONDS = 86_400.0
 # Where someone is waiting on the answer: past the fast tries they hear why at once.
-_SOMEONE_WAITING = frozenset({"chat", "compose"})
+SOMEONE_WAITING = frozenset({"chat", "compose"})
 # How much longer than an API asked (Retry-After) a wait may be, so tasks it refused together
 # don't all come back in the same second.
 ASKED_WAIT_SPREAD = 0.1
+# How long past the reset the user's plan named its held work waits at most, for the same reason.
+PLAN_RESET_SPREAD = 60.0
 
 
 # What a loop-guardrail refusal sets aside: the call's arguments, or its whole tool.
@@ -129,7 +131,7 @@ def defer(
             attempts >= policy.model_api_attempts
             or now + wait > first_failed + policy.model_retry_seconds
         ):
-            if task.trigger in _SOMEONE_WAITING or now >= first_failed + OUTAGE_SECONDS:
+            if task.trigger in SOMEONE_WAITING or now >= first_failed + OUTAGE_SECONDS:
                 tasks.pause(database, task, "provider-exhausted")
                 return False
             state = "provider-outage"
@@ -160,13 +162,58 @@ def defer(
         return True
 
 
+def wait_for_plan(
+    database: sqlite3.Connection,
+    task: tasks.Task,
+    *,
+    now: float,
+    resets_at: float | None,
+    jitter: Callable[[], float] = random.random,
+) -> bool:
+    """Set the task, whose run met the user's own Claude or ChatGPT plan at its usage limit, to be
+    tried again once the plan resets: at `resets_at` (Unix seconds), when the plan named a reset
+    still to come, and up to PLAN_RESET_SPREAD after it (`jitter`, 0 to 1); otherwise from
+    OUTAGE_FIRST_WAIT_SECONDS doubling to OUTAGE_MOST_WAIT_SECONDS, as work waits out a busy
+    model. It waits `plan-limit` and is never paused, however long the limit lasts: it passes by
+    itself. False when the task no longer owns its run."""
+    with transaction(database):
+        if not tasks.owned(database, task, now=now):
+            return False
+        row = database.execute(
+            "SELECT attempts FROM task_retries WHERE task_id=?", (task.id,)
+        ).fetchone()
+        attempts = (row[0] if row else 0) + 1
+        spread = jitter()
+        if resets_at is not None and resets_at > now:
+            next_at = resets_at + PLAN_RESET_SPREAD * spread
+        else:
+            wait = min(OUTAGE_FIRST_WAIT_SECONDS * 2 ** (attempts - 1), OUTAGE_MOST_WAIT_SECONDS)
+            next_at = now + wait * (1 + spread) / 2
+        logger.info(
+            "task transition task=%s state=plan-limit attempt=%s wait=%.1f",
+            task.id,
+            attempts,
+            next_at - now,
+        )
+        database.execute(
+            "INSERT INTO task_retries VALUES (?,?,?) ON CONFLICT(task_id) "
+            "DO UPDATE SET attempts=excluded.attempts,next_at=excluded.next_at",
+            (task.id, attempts, next_at),
+        )
+        database.execute(
+            "UPDATE tasks SET wait_reason='plan-limit',updated_at=? WHERE id=?", (now, task.id)
+        )
+        return True
+
+
 # The tasks whose model call failed and whose retry the model hasn't answered yet: waiting on the
-# busy provider, or woken for the retry (`wake`) and not yet picked up. `reset_retry` ends it.
+# busy provider or the user's plan, or woken for the retry (`wake`) and not yet picked up.
+# `reset_retry` ends it.
 RETRYING = "id IN (SELECT task_id FROM task_retries)"
 
-# The tasks waiting on a busy provider whose retry is due by `?` (now).
+# The tasks waiting on a busy provider or the user's plan whose retry is due by `?` (now).
 _RETRY_DUE = (
-    "status='waiting' AND wait_reason='provider' AND stop_requested=0 "
+    "status='waiting' AND wait_reason IN ('provider','plan-limit') AND stop_requested=0 "
     "AND id IN (SELECT task_id FROM task_retries WHERE next_at<=?)"
 )
 
@@ -181,8 +228,8 @@ def wake(database: sqlite3.Connection, *, now: float) -> None:
 
 
 def retries_due(database: sqlite3.Connection, *, now: float) -> list[str]:
-    """The tasks waiting on a busy provider whose retry is due by `now`: the next `wake` wakes
-    them."""
+    """The tasks waiting on a busy provider or the user's plan whose retry is due by `now`: the
+    next `wake` wakes them."""
     return [row[0] for row in database.execute(f"SELECT id FROM tasks WHERE {_RETRY_DUE}", (now,))]
 
 

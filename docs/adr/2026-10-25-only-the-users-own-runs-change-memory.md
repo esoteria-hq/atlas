@@ -25,7 +25,7 @@ narrows what non-user runs may do with the same tool.
 
 - **Hold background adds as pending, one tap to keep** (card D-46 option 1). Rejected: it amends
   the memory ADR with a queue the user must work through, and Hermes itself only stages deletes.
-- **Keep full edit and scan harder** (Akash's position 04). Rejected alone: a well-written email
+- **Keep full edit and scan harder** (position 04). Rejected alone: a well-written email
   talks round a pattern scan; the source log it asked for is kept.
 - **Tell by trigger alone.** Rejected: the user's discussion of a card runs as a job, and Atlas's
   own news can start a run in a chat session.

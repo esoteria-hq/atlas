@@ -1,6 +1,6 @@
 """Real-shaped emails for the tests: raw RFC 822 files in `tests/fixtures/emails`, each built the
 way its kind of sender builds mail, to read through `Mail.from_raw` (the Gmail fake) or
-`OutlookMail.from_raw` (the Outlook fake). The rep is vivek@esoteria.ai.
+`OutlookMail.from_raw` (the Outlook fake). The user is rowan@example.com.
 
 - promo-mailchimp: Mailchimp. A plain part of `( https://… )` tracking links, table HTML, a
   `<style>` block, a remote banner and social icons, a 1x1 open pixel, a button link, an emoji

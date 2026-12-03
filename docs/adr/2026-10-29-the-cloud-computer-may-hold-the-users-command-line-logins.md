@@ -2,14 +2,13 @@
 
 Narrows `docs/adr/2026-10-10-each-rep-has-a-cloud-computer-that-holds-no-tokens.md`.
 
-Amended on 2 Nov 2026: **any** CLI keeps its sign-in, not only gh, glab and npm. Grok Bot's
-computer keeps a `cli-config` folder of the home folder's sign-in places (`~/.config`, `~/.aws`,
-`~/.ssh`, `~/.docker` and the rest, in its `persist-cli-auth`); Atlas keeps the same folders in
+Amended on 2 Nov 2026: **any** CLI keeps its sign-in, not only gh, glab and npm. Atlas keeps
+the home folder's sign-in places (`~/.config`, `~/.aws`, `~/.ssh`, `~/.docker` and the rest) in
 the logins folder (`cli-logins/home/`) and binds each by its descriptor over the home folder in
 every command's sandbox, with XDG's folders and git's global settings pointed there. The rule that
 a CLI was supported only when its programs could be fixed by variables goes: the developer chose
-Auto Review, which checks every command, as the guard, as on Grok Bot's computer. gh, glab and npm
-keep their variables, so their saved sign-ins still open. Grok Bot also keeps `~/.netrc`, a
+Auto Review, which checks every command, as the guard. gh, glab and npm
+keep their variables, so their saved sign-ins still open. Atlas also keeps `~/.netrc`, a
 file: bound alone it would break a CLI that saves by renaming over it, so the home folder's
 `.netrc` is a link to `cli-logins/home/.netrc`, and a file renamed over that link is taken back
 into the logins before the next command, only when it is private and has no other name (one
@@ -22,13 +21,13 @@ lead out of the sandbox.
 
 Amended by [One home folder on the cloud computer](2026-10-31-one-home-folder-on-the-cloud-computer.md):
 CLI logins now reach every command of every task (chat, routine, Subagent, any trigger), not only
-the user's own chat. Following Grok Bot, the system prompt forbids copying or sending cookies, CLI
+the user's own chat. The system prompt forbids copying or sending cookies, CLI
 logins or password-manager data, and Auto Review treats sending them out as an action nobody
 asked for.
 
 That decision kept every token off the cloud computer, so its terminal needed no cards: a command
-couldn't post as the user. Grok Bot lets `gh`, `glab` and similar tools sign in once on its
-computer and keeps the login for every later run. The user wants the same.
+couldn't post as the user. The user wants `gh`, `glab` and similar tools to sign in once on the
+cloud computer and keep the login for every later run.
 
 The cloud computer may now hold the CLI logins the user sets up. They live in a per-user folder on
 the data disk, mounted into each command's sandbox and unreadable by the browser's user. Website

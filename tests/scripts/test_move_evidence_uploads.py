@@ -180,6 +180,31 @@ def test_the_mover_takes_exactly_the_kinds_and_size_publish_uploads() -> None:
     assert (set(kinds), limit) == (move_evidence_uploads.KINDS, move_evidence_uploads.MAX_BYTES)
 
 
+def test_an_upload_another_mover_moved_first_counts_as_moved(
+    tmp_path: Path,
+    remote: Path,
+    checkout: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    commit = upload(remote, PICTURES)
+    second = tmp_path / "second"
+    subprocess.run(["git", "init", "-q", str(second)], check=True)
+    git(second, "remote", "add", "origin", str(remote))
+    listed = move_evidence_uploads.uploads("origin", second)
+    assert move_uploads("origin", repo=checkout) == 0
+
+    def as_listed_before(remote: str, repo: Path) -> dict[str, str]:
+        return listed
+
+    monkeypatch.setattr(move_evidence_uploads, "uploads", as_listed_before)
+
+    assert move_uploads("origin", repo=second) == 0
+
+    assert refs(remote) == {f"refs/evidence/{NAME}": commit}
+    assert "was already moved" in capsys.readouterr().out
+
+
 def test_an_upload_not_named_as_publish_names_one_is_left_as_it_is(
     remote: Path, checkout: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

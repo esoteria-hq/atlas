@@ -1,7 +1,7 @@
 // A view shown as one row of the chat (FIX-SPEC-R6 S28, S29): a live view past the three the chat
 // mounts, an older view of its kind (past), or the view that is open beside the chat (raised,
 // current). Flat, 44 px, a button: Return or a click opens it beside. A past view's age needs
-// the card's time (views ask 34; needs Vivek: V45), so none is printed yet.
+// the card's time (views ask 34; V45), so none is printed yet.
 import { Icon } from "../../components/icon";
 import { cn } from "../../lib/utils";
 import { viewLabel } from "./view-words";

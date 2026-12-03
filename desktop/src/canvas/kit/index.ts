@@ -1,5 +1,4 @@
-// The kit, as a Canvas imports it: `import { Page, Metrics } from "atlas/canvas"`. Its blocks
-// follow the design of Grok Bot's Pages kit as PR #166 records it, written here
+// The kit, as a Canvas imports it: `import { Page, Metrics } from "atlas/canvas"`, written here
 // (docs/adr/2026-10-29-canvases-use-our-own-kit.md).
 export type {
   ChangeEvent,

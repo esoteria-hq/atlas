@@ -291,7 +291,7 @@ def listed(
     archived: bool,
     limit: int,
 ) -> list[Job]:
-    """Grok Bot's list: the jobs this session has as its own (launched here, by its routine, or
+    """The job list: the jobs this session has as its own (launched here, by its routine, or
     adopted), or every job (`everyone`); archived ones only with `archived`; never a deleted one;
     the newest `limit`, newest first."""
     where = ["deleted_at IS NULL"]
@@ -320,7 +320,7 @@ def with_pull_request(database: sqlite3.Connection, url: str) -> list[Job]:
 
 
 def retitle(database: sqlite3.Connection, job_id: str, title: str) -> None:
-    """Grok Bot's rename: the job's title, used verbatim wherever it shows."""
+    """Rename: the job's title, used verbatim wherever it shows."""
     with transaction(database):
         database.execute("UPDATE coding_jobs SET title=? WHERE job_id=?", (title, job_id))
     _changed(database, [job_id])
@@ -661,8 +661,8 @@ def stopped(database: sqlite3.Connection, job_id: str, *, now: float) -> None:
 def stopped_on_its_card(database: sqlite3.Connection, job_id: str, *, now: float) -> None:
     """The user pressed Stop on the job's card, which shows them its end: an end it brings as
     stopped (now or later) is kept as told and wakes no run, and the turn that launched it stops
-    waiting once nothing else it awaits is left. Grok Bot's card Stop goes straight to the
-    coordinator, not through the bot. An end that came as done before the Stop landed is news."""
+    waiting once nothing else it awaits is left. An end that came as done before the Stop landed is
+    news."""
     with transaction(database):
         database.execute("UPDATE coding_jobs SET stopped_on_card=1 WHERE job_id=?", (job_id,))
         _told_if_stopped_on_card(database, job_id, now=now)

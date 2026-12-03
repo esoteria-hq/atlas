@@ -4,8 +4,8 @@ RequestSecret, RequestUserForm, a login card left for a run nobody watches, and 
 
 ## The Secret request
 
-`RequestSecret` (`secret_request.py`, chat only and defined up front there; Grok Bot's
-`secret-request`) asks the user for an API key or token a cloud computer command needs: `name`
+`RequestSecret` (`secret_request.py`, chat only and defined up front
+there) asks the user for an API key or token a cloud computer command needs: `name`
 (the variable commands read; refused when `store.cloud_secrets.refusal` refuses it), `label` and a
 one-sentence `description`, none holding a value. It makes the card (`store.secret_requests`) and
 ends the run, its task waiting `answer`; the user's Submit saves it for every later command
@@ -21,7 +21,7 @@ private values a page on the cloud computer needs: fields with an id, label, kin
 `password`, `otp`, `card_number`, `expiry`, `security_code`, `other_secret`, `plain`; every kind
 but username, expiry and plain is secret whatever the call says, a username is never secret, and
 any other field the call marks `secret` becomes `other_secret`: a field shown hidden is filled and
-kept as a secret, as Grok Bot's masked field is one) and a target (`ref`, `selector` or
+kept as a secret) and a target (`ref`, `selector` or
 `label`), the address bar's `origin`, the `reason` (the card's title), `login`, and
 `submit_after_fill` (one `otp` field only, and the preflight must find it single-line: a lone
 password or security code pressed in would submit a form half made). The call first has the cloud
@@ -47,7 +47,7 @@ page's rules word for word, shown on the card, for a password the user picks); S
 adds `saved` (Save to Vault, with the login's `fill_references`, or Use once; either way "Don't
 offer to save it again") from `approvals.secure_form_saves`. Every secret field's value is masked
 from Submit on in everything Atlas reads or keeps (`credential_values.remember`), so a page showing
-it back reads `[REDACTED]` to the model, as Grok Bot blanks a Secure Form's values.
+it back reads `[REDACTED]` to the model.
 
 `LeaveLoginCard` (`login_card.py`; `store.login_cards`) is what a routine's, Atlas's own or an
 event's run (`routine`, `proactive`, `wake_up`, `brief`, and the routine controls every routine

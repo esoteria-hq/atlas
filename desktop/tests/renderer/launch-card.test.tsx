@@ -273,7 +273,7 @@ const APP_LAUNCH: ApprovalCard = {
   ...LAUNCH,
   id: "card-2",
   kind: "app.launch",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: "Run Start-Sequence in Hunter",
   campaign: null,
   app_launch: START,

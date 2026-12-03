@@ -1,6 +1,11 @@
 """When an idle task browser is closed to its page note: after 30 idle minutes, or after 5 while
-the machine runs low on memory, at most 5 a check. It is Grok Bot's rule for idle screens
-(`.scratch/cloud-computer-grok/issues/21-park-idle-browsers.md`)."""
+the machine runs low on memory, at most 5 a check. It is the rule for idle screens
+(`docs/specs/2026-10-29-park-idle-browsers.md`).
+
+On the user's own computer (`ON_THIS_COMPUTER`) Atlas's Chrome gives back more: a task's Chrome
+closes at the first check after its run lets go of the browser, any other after 10 idle minutes,
+and a closed one's caches go with it; its profile, and so what sites keep there, stays
+(docs/adr/2026-12-01-atlas-chrome-gives-its-memory-back-when-its-work-ends.md)."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -49,6 +54,13 @@ class IdleClosing:
     after: float = 30 * 60
     after_when_low: float = 5 * 60
     at_most: int = 5
+    # A task browser whose run let go of it closes at the next check, however recently used.
+    when_its_run_ends: bool = False
+    # A closed task browser's caches are deleted at once, not when its Chrome next starts.
+    drops_caches: bool = False
     memory_low: Callable[[], bool] = field(default=memory_is_low)
     # Awaited before each check.
     between_checks: Callable[[], Awaitable[None]] = field(default=_a_minute)
+
+
+ON_THIS_COMPUTER = IdleClosing(after=10 * 60, when_its_run_ends=True, drops_caches=True)

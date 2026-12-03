@@ -42,7 +42,7 @@ def change(thread: str, *, at: float = NOW, sender: str = DANA, by_user: bool = 
 
 
 def users_reply(thread: str, at: float) -> None:
-    change(thread, at=at, sender="vivek@acme.com", by_user=True)
+    change(thread, at=at, sender="rowan@acme.com", by_user=True)
 
 
 def asleep(thread: str, *, at: float = NOW) -> str:
@@ -154,7 +154,7 @@ EMAIL = {
     "cc": [],
     "bcc": [],
     "subject": "Re: Pricing",
-    "body": "Hi Dana,\n\nOur Q4 pricing is attached.\n\nVivek",
+    "body": "Hi Dana,\n\nOur Q4 pricing is attached.\n\nRowan",
     "thread_id": "pricing",
 }
 
@@ -169,7 +169,7 @@ def draft(task_id: str, *, at: float = NOW) -> str:
             session_id=task.session_id,
             tool_call_id=uuid.uuid4().hex,
             connection_id="acme-mail",
-            account="vivek@acme.com",
+            account="rowan@acme.com",
             kind="email.send",
             payload=EMAIL,
             summary=f"Email to {DANA}: Re: Pricing",
@@ -196,7 +196,7 @@ def result(task_id: str, *, at: float = NOW) -> str:
             session_id=task.session_id,
             tool_call_id=uuid.uuid4().hex,
             connection_id="acme-mail",
-            account="vivek@acme.com",
+            account="rowan@acme.com",
             kind="email.send",
             payload=EMAIL,
             summary=f"Email to {DANA}: Re: Pricing",
@@ -242,7 +242,7 @@ def users_chat(*, at: float = NOW) -> str:
             session_id=task.session_id,
             tool_call_id=uuid.uuid4().hex,
             connection_id="acme-mail",
-            account="vivek@acme.com",
+            account="rowan@acme.com",
             kind="email.send",
             payload=EMAIL,
             summary=f"Email to {DANA}: Re: Pricing",

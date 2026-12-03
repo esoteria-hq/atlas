@@ -32,8 +32,8 @@ def weekly_catch_up(clock: MovableClock, times: int = 30) -> Event:
         "Team Catch-Up",
         start,
         start + timedelta(minutes=30),
-        attendees=[("akash@acme.com", "accepted"), ("rep@acme.com", "accepted")],
-        organizer="akash@acme.com",
+        attendees=[("sasha@acme.com", "accepted"), ("rep@acme.com", "accepted")],  # allow-word: rep
+        organizer="sasha@acme.com",
         every_week=times,
     )
 

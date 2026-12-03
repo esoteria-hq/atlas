@@ -1,4 +1,4 @@
-"""Grok Bot's guide reminder: after a step's app calls succeed, the newest tool result tells the
+"""The guide reminder: after a step's app calls succeed, the newest tool result tells the
 model, for each app whose connector guide the conversation hasn't opened, to load that guide
 before its next call of the app's tools. Recomputed from the history every step, so it comes
 again on later steps until the guide is loaded, and again after a compaction drops the load
@@ -13,9 +13,7 @@ from atlas.harness.skill_loads import skill_loads
 from atlas.store.sessions import Message, active_messages
 from atlas.tools.registry import ToolContext, call_guides, concrete_call, parse_arguments
 
-# Grok Bot's plugin guide reminder (`pluginGuideReminder`, `runner/reminders/
-# plugin-guide-reminder.ts` in grok-bot-harness, tree 656edf6), in its Skill form; `skill` is
-# the guide's name, where Grok Bot names its path.
+# The guide reminder, in its Skill form; `skill` is the guide's name.
 GUIDE_REMINDER = (
     'Before your next {app} tool call, load the {app} guide with Skill (name "{skill}") and '
     "follow it."
@@ -31,8 +29,8 @@ def after_step(
     connection: sqlite3.Connection, context: ToolContext, offered: frozenset[str]
 ) -> list[str]:
     """The reminders the run's newest step calls for (`due`), the guides of its calls as the
-    tool lookup names them (`registry.call_guides`), each logged as Grok Bot counts the ones it
-    injects. None for a run not offered Skill, which can't load a guide."""
+    tool lookup names them (`registry.call_guides`), each logged as it is
+    injected. None for a run not offered Skill, which can't load a guide."""
     if "Skill" not in offered:
         return []
     history = active_messages(connection, context.session_id)
@@ -78,7 +76,7 @@ def step_guides(history: Sequence[Message], guides_of: GuidesOf) -> dict[str, st
 
 def opened_guides(history: Sequence[Message]) -> frozenset[str]:
     """The skills whose own instructions (SKILL.md, not one of its other files) a Skill call in
-    `history` loaded: what Grok Bot counts as the guide opened."""
+    `history` loaded: what counts as the guide opened."""
     whole = {
         call.call_id
         for message in history

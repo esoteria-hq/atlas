@@ -18,7 +18,7 @@ from browser_use.dom.views import (  # pyright: ignore[reportMissingTypeStubs] -
 )
 
 EMPTY = "Empty page (it may still be loading)."
-# What a secret field holding anything shows as its value, Grok Bot's word for it.
+# What a secret field holding anything shows as its value.
 REDACTED = "<redacted>"
 # A secret field (a password or payment field, or one a private fill typed in) by its Chrome
 # target and backend node: whether it holds anything, or that the page couldn't say.

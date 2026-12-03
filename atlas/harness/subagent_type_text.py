@@ -1,7 +1,5 @@
 """The sections only one Subagent type reads: computerUse's, userComputerUse's and the two video
-types' whole prompts, from Grok Bot's helper prompts (`computerUse.md`, `userComputerUse.md`,
-`watchVideo.md`, `videoReview.md`, builder `ce1748b`, PR #166) word for word with product words and
-names swapped; each swap and drop is listed in subagent_prompt_sources.md."""
+types' whole prompts; each change is listed in subagent_prompt_sources.md."""
 
 from atlas.harness.prompt_sentences import (
     A_STATUS_LINE_FIRST,

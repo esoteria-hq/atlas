@@ -59,7 +59,7 @@ def test_approve_posts_the_message_once_as_the_rep_and_the_card_links_to_it(
 
     assert [
         (p.user, p.text) for p in fake_slack.content(ESOTERIA).posts if p.channel_id == "C0DEALS"
-    ] == [("U0VIVEK", "Acme signs Thursday, <@U0SAM>.")]
+    ] == [("U0ROWAN", "Acme signs Thursday, <@U0SAM>.")]
 
 
 @pytest.mark.parametrize(
@@ -91,7 +91,7 @@ def test_a_message_to_an_archived_channel_is_refused_before_any_card(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_slack: FakeSlack
 ) -> None:
     fake_slack.content(ESOTERIA).add(
-        SlackChannel("C0OLD", "old-deal", members=("U0VIVEK",), archived=True)
+        SlackChannel("C0OLD", "old-deal", members=("U0ROWAN",), archived=True)
     )
 
     _, events = propose(fake_openai, rpc, {"channel": "#old-deal", "text": "Hi"})
@@ -167,7 +167,7 @@ def test_a_message_to_a_person_goes_in_the_dm_the_rep_has_with_them(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_slack: FakeSlack
 ) -> None:
     fake_slack.content(ESOTERIA).add(
-        SlackChannel("D0PRIYA", kind="im", members=("U0VIVEK", "U0PRIYA"))
+        SlackChannel("D0PRIYA", kind="im", members=("U0ROWAN", "U0PRIYA"))
     )
 
     _, _events = propose(fake_openai, rpc, {"people": ["Priya Rao"], "text": "Thursday works."})
@@ -179,7 +179,7 @@ def test_a_message_to_a_person_goes_in_the_dm_the_rep_has_with_them(
     assert posted.form == {"channel": "D0PRIYA", "text": "Thursday works."}
 
 
-@pytest.mark.parametrize("people", [["Priya Rao"], ["Priya Rao", "sam@esoteria.ai"]])
+@pytest.mark.parametrize("people", [["Priya Rao"], ["Priya Rao", "sam@example.com"]])
 def test_allowing_a_new_dms_people_still_covers_that_dm_once_it_is_open(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_slack: FakeSlack, people: list[str]
 ) -> None:
@@ -201,7 +201,7 @@ def test_a_dm_answers_the_newest_message_atlas_heard_from_the_other_person_not_t
     fake_openai: FakeOpenAI, rpc: Rpc, fake_slack: FakeSlack
 ) -> None:
     fake_slack.content(ESOTERIA).add(
-        SlackChannel("D0PRIYA", kind="im", members=("U0VIVEK", "U0PRIYA"))
+        SlackChannel("D0PRIYA", kind="im", members=("U0ROWAN", "U0PRIYA"))
     )
     with closing(connect()) as database:
         [account] = [c.id for c in connections.list_connections(database) if c.provider == "slack"]
@@ -221,7 +221,7 @@ def test_a_dm_answers_the_newest_message_by_its_own_time_not_an_edit_heard_after
     fake_openai: FakeOpenAI, rpc: Rpc, fake_slack: FakeSlack
 ) -> None:
     fake_slack.content(ESOTERIA).add(
-        SlackChannel("D0PRIYA", kind="im", members=("U0VIVEK", "U0PRIYA"))
+        SlackChannel("D0PRIYA", kind="im", members=("U0ROWAN", "U0PRIYA"))
     )
     with closing(connect()) as database:
         [account] = [c.id for c in connections.list_connections(database) if c.provider == "slack"]
@@ -289,11 +289,11 @@ def test_a_message_to_a_few_people_goes_in_the_group_dm_they_have(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_slack: FakeSlack
 ) -> None:
     fake_slack.content(ESOTERIA).add(
-        SlackChannel("G0TRIO", kind="mpim", members=("U0VIVEK", "U0PRIYA", "U0SAM"))
+        SlackChannel("G0TRIO", kind="mpim", members=("U0ROWAN", "U0PRIYA", "U0SAM"))
     )
 
     _, _events = propose(
-        fake_openai, rpc, {"people": ["Priya Rao", "sam@esoteria.ai"], "text": "Thursday?"}
+        fake_openai, rpc, {"people": ["Priya Rao", "sam@example.com"], "text": "Thursday?"}
     )
 
     assert fake_slack.calls("conversations.open") == []
@@ -311,8 +311,8 @@ def test_a_message_to_a_person_past_the_first_thousands_goes_in_their_dm(
             SlackMember(f"U{n:05}", f"p{n}@esoteria.ai", real_name=f"Person {n}")
             for n in range(2_100)
         ],
-        SlackMember("U0LEE", "lee@esoteria.ai", real_name="Lee Ann"),
-        SlackChannel("D0LEE", kind="im", members=("U0VIVEK", "U0LEE")),
+        SlackMember("U0LEE", "lee@example.com", real_name="Lee Ann"),
+        SlackChannel("D0LEE", kind="im", members=("U0ROWAN", "U0LEE")),
     )
 
     _, _events = propose(fake_openai, rpc, {"people": ["Lee Ann"], "text": "Thursday?"})
@@ -383,21 +383,21 @@ MENTIONS = (
 
 
 ACME = SlackWorkspace("T0ACME", "Acme", "acme")
-VIVEK_AT_ACME = SlackMember("U0VIVEKA", "vivek@esoteria.ai", real_name="Vivek K", handle="vivek")
+ROWAN_AT_ACME = SlackMember("U0ROWANA", "rowan@example.com", real_name="Rowan K", handle="rowan")
 PRIYA_AT_ACME = SlackMember("U0PRIYAA", "priya@acme.com", real_name="Priya Rao", handle="priya")
 
 
 @pytest.fixture
 def acme(rpc: Rpc, browser: TestClient, fake_slack: FakeSlack) -> None:
-    """Vivek is also a guest in Acme's own workspace, connected second."""
-    connect_slack(rpc, browser, fake_slack, ACME, VIVEK_AT_ACME)
+    """Rowan is also a guest in Acme's own workspace, connected second."""
+    connect_slack(rpc, browser, fake_slack, ACME, ROWAN_AT_ACME)
     fake_slack.content(ACME).add(
         PRIYA_AT_ACME,
-        SlackChannel("C0PRICE", "pricing", members=("U0VIVEKA", "U0PRIYAA")),
-        SlackChannel("C0GENA", "general", members=("U0VIVEKA", "U0PRIYAA")),
+        SlackChannel("C0PRICE", "pricing", members=("U0ROWANA", "U0PRIYAA")),
+        SlackChannel("C0GENA", "general", members=("U0ROWANA", "U0PRIYAA")),
         SlackPost("C0PRICE", "U0PRIYAA", ASKED, "Final numbers?"),
     )
-    fake_slack.content(ESOTERIA).add(SlackChannel("C0GENE", "general", members=("U0VIVEK",)))
+    fake_slack.content(ESOTERIA).add(SlackChannel("C0GENE", "general", members=("U0ROWAN",)))
 
 
 @pytest.mark.usefixtures("acme")

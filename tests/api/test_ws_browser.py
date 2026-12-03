@@ -190,7 +190,7 @@ def test_the_prompt_puts_connections_before_the_browser_and_the_browser_before_t
 
     permitted_capabilities(fake_openai, rpc)
 
-    # v2's escalation order (Grok Bot's).
+    # v2's escalation order.
     prompt = prompt_sent(fake_openai.requests[0])
     assert (
         "Escalate in this order: context and files, connector, connector catalog, web, your "

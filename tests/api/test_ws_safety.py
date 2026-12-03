@@ -16,7 +16,7 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 type Json = dict[str, Any]
 
-OUTLOOK = "vivek@contoso.com"
+OUTLOOK = "rowan@contoso.com"
 
 
 def run_tool(
@@ -51,13 +51,13 @@ def test_an_event_id_that_climbs_the_path_reaches_nothing_else(
 def test_a_thread_id_that_climbs_the_path_stays_one_segment(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
 
     run_tool(
         fake_openai,
         rpc,
         "ReadEmailThread",
-        {"account": "vivek@esoteria.ai", "thread_id": "../settings/forwardingAddresses"},
+        {"account": "rowan@example.com", "thread_id": "../settings/forwardingAddresses"},
     )
 
     [call] = [r for r in fake_google.requests if r.url.host == "gmail.googleapis.com"]
@@ -68,7 +68,7 @@ def test_a_thread_id_that_climbs_the_path_stays_one_segment(
 def test_an_any_product_path_parameter_cant_climb(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, parent: str
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
 
     result, _ = run_tool(
         fake_openai,

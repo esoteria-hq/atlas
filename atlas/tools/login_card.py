@@ -2,7 +2,7 @@
 has run out and saved sign-ins don't pass it. Such a run never fills a Vault secret or shows a
 Secure Form, since both need the user there, and never waits: it leaves one login card for its
 routine and that site on Approvals (`store.login_cards`), reused while it is open, and finishes the
-rest of its work (.scratch/cloud-computer-grok/spec.md, Routines and logins). And
+rest of its work (docs/specs/2026-10-29-cloud-computer.md, Routines and logins). And
 `ReportSignedIn`: what the card's own sign-in work says once the page shows the site signed in,
 which alone lets the card leave Approvals as that work finishes, and makes a password the user
 typed there for a saved login the saved one (`store.vault.new_password_worked`)."""

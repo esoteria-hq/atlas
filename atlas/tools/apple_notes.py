@@ -285,8 +285,7 @@ register(
         makes_card=True,
         requested_action="Create the requested note, or append the requested words to the"
         " selected note, within scope.",
-        # Notes on the user's own computer, as its files (`EditMacFiles`) are and as Grok
-        # reviews its device tools.
+        # Notes on the user's own computer, as its files (`EditMacFiles`) are.
         auto_review="when its card runs",
         acts=True,
     ),

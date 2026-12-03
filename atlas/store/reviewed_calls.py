@@ -19,7 +19,7 @@ from atlas.tool_names import current_name
 
 type ReviewedBy = Literal["auto_review", "rule", "yes", "allowed_once"]
 
-# The tools that run commands on the cloud computer, Grok's Shell (its `isolated_box` surface): a
+# The tools that run commands on the cloud computer, Shell (its `isolated_box` surface): a
 # command, a skill's helper.
 COMMAND_TOOLS = frozenset({"Shell", "RunSkillHelper"})
 # The tool that moves a file or folder on the cloud computer to its trash.

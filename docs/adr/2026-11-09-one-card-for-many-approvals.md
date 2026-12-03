@@ -31,30 +31,25 @@ keys are Send all on messages, website sends and calendar changes, and Allow all
 beside Dismiss all or Deny all. A press sent again under its decision identity is answered as it
 was the first time.
 
-Why: Grok Bot's build of 9 Nov 2026 has it, behind `queuesApprovals` (the pinned feature "Queued
-approvals", `auto_review_bulk_approvals`; gate `autoReviewBulkApprovals`, `chat.md:85`): "Calls to
-the same tool stack on one card for the user to answer together"
-(`~/code/atlas-studies/grokbot/updates-2026-11-09/background.md:118`); whether it is on for real
-accounts is unknown (`chat.md:369`). Its resolve call gained
-`apply_to_group` ("Allow all {count}", `platform.md:336`) and `group_request_ids`
-(`background.md:120`). Atlas keeps one card record per action (each with its own revision,
+Why: ten follow-up emails from one account were ten cards and ten presses of the same yes. One
+card lets the user open any of them and decide the rest with one press. Atlas keeps one card record per action (each with its own revision,
 send-once stamp and outcome), so the group is a way of showing and deciding those records, not a
 new record that would hold them.
 
 ## Considered options
 
-- **A group record made when the cards are, as Grok Bot's queue stacks them.** Rejected: Atlas's
+- **A group record made when the cards are.** Rejected: Atlas's
   cards are already made one per action by many paths (draft tools, Auto Review, a Subagent's
   withdrawn draft, the round), so a group made at one of them would miss the rest, and a stored
   group must be kept true as cards are edited, withdrawn and redrafted. Read from the cards, it
   can't go stale.
-- **Copy Grok Bot's `queueSmartModeApproval`, so a chat's held calls stop waiting one by one.**
+- **Queue a chat's held calls on one card, so they stop waiting one by one.**
   Not now: in Atlas, Allow once on a held action already lasts the turn, so the chat's later
   calls of the same tool, account and effect go with no card at all; the clicks the user meets
   are the draft cards, which never held the turn.
 - **Group cards from different pieces of work** (every waiting email from one account).
-  Rejected: each card carries the reason its own work gave, and Grok Bot stacks only one batch's
-  calls; ten unrelated replies are ten decisions.
+  Rejected: each card carries the reason its own work gave, and ten unrelated replies are ten
+  decisions.
 - **A spoken "approve all".** Rejected, as before (`desktop/src/renderer/app/needs/NeedsLine.tsx`):
   a spoken yes is one exact card at a time. `approval.decide_all` takes no `by`.
 
@@ -72,5 +67,5 @@ new record that would hold them.
   it, and one notice rings for it; a spoken yes lands only on a card the user opened.
 - The floor is unchanged: no group, rule or press lifts it, and a card it keeps is never one press
   away with others.
-- A wider group (across pieces of work, or Grok Bot's 24-hour queued cards) would need a stored
+- A wider group (across pieces of work, or cards queued for 24 hours) would need a stored
   group and is left for later.

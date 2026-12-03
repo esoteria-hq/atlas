@@ -1,8 +1,8 @@
-// The cloud computer's one card in a chat, Grok Bot's hand-over card (CARDS.md:27): when Atlas asks
+// The cloud computer's one card in a chat, its hand-over card: when Atlas asks
 // the user for a step there (`browser_ask_user`: a sign-in, a code, a step only they can do), the
 // newest reply carries a full card (`AskCard`): its title by purpose, Atlas's instruction, a live
-// preview that takes over on click, and Skip · I'm done · Take over from the start (Grok Bot's
-// "Action needed"). Handed back, it settles to "Cloud computer · Done | Skipped | Closed ·
+// preview that takes over on click, and Skip · I'm done · Take over from the start.
+// Handed back, it settles to "Cloud computer · Done | Skipped | Closed ·
 // {instruction}" with Open computer. A helper job's sign-in wears the same card (`SignInCard`), on
 // that job's computer. Nothing else of the computer is a card in the reply: the chat's Cloud
 // computer entry (`CloudComputerEntry.tsx`) says its stage and opens the Screen.
@@ -171,7 +171,7 @@ function AskCard({
         {head}
       </CardFrame>
     );
-  // Grok Bot's hand-over card width (`questionCardWrap`): its 16:10 preview at the chat's full
+  // The hand-over card's width is capped: its 16:10 preview at the chat's full
   // width stood taller than most windows have room for.
   return (
     <div className="max-w-[min(80%,560px,100%_-_82px)]">

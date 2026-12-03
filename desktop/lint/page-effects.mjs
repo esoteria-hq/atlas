@@ -23,8 +23,7 @@ const EFFECT_HOOK = /^use(Layout|Insertion)?Effect$/;
 
 /** The plugin lint/config.mjs loads: no-effect-wrapper for the renderer, no-new-effect for its
  * pages (src/renderer/app/). A page holds no new effect: effects live in the shared hooks of lib/,
- * store/, api/ and components/, as Dune allows them only inside its own APIs
- * (~/code/atlas-studies/grokbot/DUNE.md, section 6, lines 149-150). Today's are counted in
+ * store/, api/ and components/. Today's are counted in
  * page-effects.json, and the count only goes down. A shared hook calls React's effect hook
  * directly, its callback in place, so it is never a wrapper that runs any effect. */
 export default {

@@ -1,5 +1,5 @@
 // Your look (FIX-SPEC-R6 S15; REDESIGN-R6 5.6): one flat row at Make's foot. Until the engine
-// serves the brand kit as a read (`brand.get`, needs Vivek: V35), the desktop cannot tell whether
+// serves the brand kit as a read (`brand.get`, an engine ask: V35), the desktop cannot tell whether
 // one was learned, so the row claims nothing: `Teach Atlas your look`, whose Teach puts the start of
 // the ask in the box for the user to finish. With the read, the row shows the kit (palette as
 // squares, never dots: dots are the books' and the light's), and opens it in place.

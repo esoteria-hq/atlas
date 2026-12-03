@@ -1,5 +1,5 @@
-"""The video Subagents watch a video on Gemini, as Grok Bot's do: the video at its path on the
-cloud computer goes with Grok Bot's video prompt to Gemini's generateContent, and its answer is
+"""The video Subagents watch a video on Gemini: the video at its path on the
+cloud computer goes with the video prompt to Gemini's generateContent, and its answer is
 the report. Without Gemini's key, the video types aren't offered and Atlas says it can't watch
 videos yet."""
 
@@ -13,13 +13,13 @@ import pytest
 
 from atlas.harness import gemini_transport
 from tests.api.cloud_computers import name_cloud_computer
-from tests.api.grok_words import grok_words
 from tests.api.message_uploads import upload
 from tests.api.rpc import Json, Rpc
 from tests.api.test_ws_message_files import send
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_sent
 from tests.fakes.side_calls import is_side_call
+from tests.outside_words import outside_words
 from tests.waits import HANG_GUARD
 
 VIDEO = b"\x00\x00\x00\x18ftypmp42 a short demo"
@@ -100,10 +100,10 @@ def test_watchvideo_sends_the_video_to_gemini_and_reports_its_answer(
     body = json.loads(call.content)
     told = body["systemInstruction"]["parts"][0]["text"]
     assert told.startswith("You are Atlas running as the watchVideo Subagent")
-    # Cursor's video specialist, word for word with the parent agent in place of the coding agent.
+    # The video specialist, word for word, with the parent agent as the one it serves.
     assert 'Your role is to serve as the parent agent\'s "eyes"' in told
     assert "### Responding to specific questions" in told
-    assert "coding agent" not in told and grok_words(told) == []
+    assert "coding agent" not in told and outside_words(told) == []
     parts = body["contents"][0]["parts"]
     assert {
         "inline_data": {"mime_type": "video/mp4", "data": base64.b64encode(VIDEO).decode()}

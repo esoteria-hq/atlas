@@ -83,4 +83,8 @@ shared file's page offers Download, its kept file opened once without following 
 the sealed page above, under `frame-src 'self'`: a Canvas that navigates its frame can't take the
 viewer to another site. `?drawn=1` asked for other than as a frame (`Sec-Fetch-Dest: iframe`)
 answers the framing page, since opened at top level the sealed page could navigate its own window.
-The link is never logged.
+The link is never logged. A link starts with the server's public address, the host Caddy named
+(`RpcConnection.public_address`), never the address a self-hosted Atlas's app reaches its engine
+at: with no public address, `share.create` refuses (`Links need Atlas to be reachable from the
+internet.`) and `share.list` answers `reachable: false` with no shares, so no link opening only
+on the user's computer, and naming its login, is handed out.

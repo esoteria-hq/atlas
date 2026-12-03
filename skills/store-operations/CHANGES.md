@@ -18,7 +18,7 @@ Nothing was deleted.
 ## Added
 
 - Atlas frontmatter (`name`, `description`). The description is the captured skill.yaml description, renamed by the table; Muse's `include_in_prompt` and other skill.yaml fields are dropped. It was rewritten later; Replaced gives it as it is now.
-- "- A Stripe refund goes on its Finance card through `ProposeFinanceChange`. On a store's site a refund moves money, so the computerUse Subagent proposes its Refund button with `ProposeElementClick`, and its card waits in the chat: tell the merchant it's there." — A Stripe refund is a ProposeFinanceChange Finance card (atlas/integrations/stripe_actions.py, refund); a refund on a site moves money, which always gets a card (docs/adr/2026-10-29-approvals-follow-grok-bot-above-a-code-floor.md).
+- "- A Stripe refund goes on its Finance card through `ProposeFinanceChange`. On a store's site a refund moves money, so the computerUse Subagent proposes its Refund button with `ProposeElementClick`, and its card waits in the chat: tell the merchant it's there." — A Stripe refund is a ProposeFinanceChange Finance card (atlas/integrations/stripe_actions.py, refund); a refund on a site moves money, which always gets a card (docs/adr/2026-10-29-approvals-sit-above-a-code-floor.md).
 - "- A fulfillment or freight order that charges the merchant is a payment: its submit click waits on its Pay card in the chat, the floor for money: tell the merchant it's there." — An order that charges the merchant is money, which always gets a card; the website send gate parks a submit or pay button for it (cloud_computer/cloud_computer/parking.py).
 
 ## Replaced

@@ -1,5 +1,5 @@
 """What a chat shows of a coding job's files on the user's Mac: a file SendToUser attaches there is
-looked for on that Mac as it is sent, as Grok Bot reads each attachment at send (a job's through
+looked for on that Mac as it is sent, each attachment read at send (a job's through
 the job, whatever Files is switched to; any other by listing its folder, never reading it), so a
 path that isn't there is refused and the model sends it again, and a file:// URL or a path under
 the Mac's real home folder goes as the Mac spells it (`~/…`), which the chat's tile opens; and
@@ -104,7 +104,7 @@ def test_a_mac_file_sent_where_it_isnt_is_refused_and_goes_as_the_mac_spells_it(
     folders.add("~/Desktop/pricing.png", b"\x89PNG pricing", changed=CHANGED)
     # The live run's model wrote `~` out as a user who isn't this Mac's (rows 90, 224), and as
     # the real home folder in a file:// URL.
-    guessed = "/Users/vivek/Desktop/pricing.png"
+    guessed = "/Users/rowan/Desktop/pricing.png"
     real = "file:///Users/maya/Desktop/pricing.png"
     for url, call_id in ((guessed, "guessed"), (real, "real")):
         attached = {"content": "Here it is.", "images": [{"url": url}], "end_turn": True}
@@ -118,7 +118,7 @@ def test_a_mac_file_sent_where_it_isnt_is_refused_and_goes_as_the_mac_spells_it(
     assert guessed in refused and "Nothing was sent" in refused, refused
     # Looked for in its folder, never read: a file only in iCloud isn't downloaded to be sent.
     assert folders.asked == [
-        ("files.list", {"path": "/Users/vivek/Desktop", "hidden": True, "limit": 200}),
+        ("files.list", {"path": "/Users/rowan/Desktop", "hidden": True, "limit": 200}),
         ("files.list", {"path": "/Users/maya/Desktop", "hidden": True, "limit": 200}),
     ]
     sent = [event["payload"] for event in events if event["type"] == "message.sent"]

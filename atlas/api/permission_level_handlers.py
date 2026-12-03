@@ -66,6 +66,10 @@ async def set_level(
     )
     if action is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "This account has no such action.")
+    if params.level is not None and action.always_asks:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS, "This action always asks you first, so it has no level."
+        )
     if params.level is not None and not action.leveled:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "An action that only reads has no level.")
     if params.drafts_off is not None and not action.makes_drafts:
@@ -158,7 +162,8 @@ def _view(
                 effect=action.effect,
                 enabled=permission.enabled,
                 level=permission.level,
-                leveled=action.leveled,
+                leveled=action.offers_level,
+                always_asks=action.always_asks,
                 makes_drafts=action.makes_drafts,
                 drafts_off=permission.drafts_off,
             )

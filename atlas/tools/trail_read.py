@@ -1,7 +1,6 @@
 """ReadTrail: the chat reads What Atlas did (the Trail) for a period, so "what did you send this
-month?" is answered from Atlas's own records, not from what the chat remembers. Grok Bot's bots
-read their own past work the same way (ReadTranscript and ReadAgentActivity,
-~/code/grok-re/system-prompt/tools-all/TOOLS.md:1514,1528). Read-only: nothing is marked seen.
+month?" is answered from Atlas's own records, not from what the chat remembers.
+Read-only: nothing is marked seen.
 What Atlas learned is memory's (RecallMemory), so it isn't here."""
 
 import json

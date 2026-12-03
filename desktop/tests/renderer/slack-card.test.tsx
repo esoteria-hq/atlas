@@ -22,7 +22,7 @@ const MESSAGE: SlackMessage = {
   thread: {
     thread_ts: "1791554400.000100",
     author: "Priya Rao",
-    preview: "Can we meet @Vivek Kashyap on Thursday?",
+    preview: "Can we meet @Rowan Holland on Thursday?",
   },
   text: "@channel Thursday works, @Priya Rao.",
   markup: "<!channel> Thursday works, <@U0PRIYA>.",
@@ -33,7 +33,7 @@ const REPLY: ApprovalCard = {
   id: "card-1",
   session_id: "session-1",
   kind: "slack.send",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: "Slack reply to #acme-deal in Esoteria",
   status: "pending",
   edited: false,
@@ -110,7 +110,7 @@ describe("the Slack card", () => {
     expect(shown).not.toHaveTextContent("esoteria.slack.com");
     expect(shown).toHaveTextContent("To #acme-deal");
     expect(shown).toHaveTextContent(
-      "Replying to Priya Rao: Can we meet @Vivek Kashyap on Thursday?",
+      "Replying to Priya Rao: Can we meet @Rowan Holland on Thursday?",
     );
     expect(within(shown).getByText("@channel Thursday works, @Priya Rao.")).toBeInTheDocument();
     expect(shown).not.toHaveTextContent("<@U0PRIYA>");
@@ -266,7 +266,7 @@ describe("the Slack card", () => {
   it("a failed post has no link: it stays a stuck card saying why, with Not now, Discard and Try again", async () => {
     const engine = new FakeEngine();
     // Slack is still connected: the channel, not the connection, is the problem.
-    engine.connectSlack("vivek@esoteria.ai", "Vivek", {
+    engine.connectSlack("rowan@example.com", "Rowan", {
       name: "Northwind",
       address: "northwind.slack.com",
     });

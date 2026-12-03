@@ -16,7 +16,7 @@ LONGEST_JOB = 24 * 60 * 60
 # Past a job's longest run, how long its receipt is still read for how it ended.
 READ_ALLOWANCE = 600
 REPLY_MODES: tuple[ReplyMode, ...] = ("queue", "steer", "interrupt")
-# What a launch's result says to do next, Grok Bot's acknowledgement with its cursor-agent card.
+# What a launch's result says to do next: acknowledge it with the job's card.
 SHOW_ITS_CARD = (
     " Tell the user you've handed it to a coding job in a text SendToUser that lists its job_id"
     " in coding_jobs,"
@@ -27,9 +27,9 @@ _TITLE_CHARS = 80
 
 
 def named(args: JsonObject, context: ToolContext, *, acts: bool) -> Job | str:
-    """The job `job_id` names, any the user has but a deleted one: reading it is open (Grok Bot's
-    get and dump read any agent), acting on one this chat didn't launch or adopt needs `confirm`
-    (the user asked for that job by name); else the error the model reads."""
+    """The job `job_id` names, any the user has but a deleted one: reading it is open, acting on
+    one this chat didn't launch or adopt needs `confirm` (the user asked for that job by name);
+    else the error the model reads."""
     job_id = text(args, "job_id")
     if job_id is None:
         return tool_error("Give the job_id, from launch or list.")
@@ -48,7 +48,7 @@ def named(args: JsonObject, context: ToolContext, *, acts: bool) -> Job | str:
 
 
 def reply_mode(args: JsonObject) -> ReplyMode | None:
-    """How a follow-up reaches a working job: `mode`, else Grok Bot's legacy `interrupt: true`,
+    """How a follow-up reaches a working job: `mode`, else the legacy `interrupt: true`,
     else queued after its current turn; None for a mode there is no such."""
     mode = text(args, "mode")
     if mode is None:
@@ -64,7 +64,7 @@ def follow(job: Job, context: ToolContext) -> None:
 
 
 def shown(job: Job, result: Result | None) -> JsonObject:
-    """The job as the model reads it: Grok Bot's get, with its state, branch, pull request and
+    """The job as the model reads it, with its state, branch, pull request and
     change counts (none yet while nothing read them, as on the user's Mac until its end)."""
     said: JsonObject = {
         "job_id": job.job_id,

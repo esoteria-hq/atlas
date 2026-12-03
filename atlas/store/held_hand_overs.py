@@ -1,7 +1,5 @@
 """What a stop leaves alone: a helper waiting on the user's Hand back and the work above it, which
-keeps waiting on it to report (`tasks.stop`). A hand-over ends only on the user's press, as Grok
-Bot's ends only on its "button", "viewer-closed" or "dismissed"
-(~/code/grok-re/updates-2026-11-13/server/work/host-656edf6/src__shared__box__forever-box.ts:2)."""
+keeps waiting on it to report (`tasks.stop`). A hand-over ends only on the user's press."""
 
 from atlas.store import waits
 from atlas.store.lifecycles import TASKS

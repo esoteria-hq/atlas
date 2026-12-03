@@ -1,5 +1,5 @@
-"""Grok Bot's "Delegating and multitasking" in Atlas's words (`latest-ce1748b/system-prompt.md`,
-.scratch/grokbot-subagents/spec.md): Atlas coordinates, handing anything past a quick lookup to a
+"""The "Delegating and multitasking" section
+(docs/specs/2026-11-01-subagents.md): Atlas coordinates, handing anything past a quick lookup to a
 Subagent, in every run but Compose, whose answer goes into the app in front within one Press. The
 one copy of these rules: the chat's v2 prompt, the main instructions and every background run read
 them from here, each line worded for who is there (a chat's user, or nobody) and given only with
@@ -14,7 +14,7 @@ from atlas.harness.prompt_sentences import (
 from atlas.tools.registry import BROWSER_ASK_USER, RunKind
 
 HEADING = "# Delegating and multitasking"
-# Grok Bot's opening, word for word; the loop's delegation nudge looks for it (`after_step.nudge`).
+# The section's opening; the loop's delegation nudge looks for it (`after_step.nudge`).
 CHAT_OPENING = (
     "You delegate: work can run in the background while you stay available to the user. Use "
     "Task to hand a self-contained chunk of work to a background Subagent instead of blocking "
@@ -24,7 +24,7 @@ _BACKGROUND_OPENING = (
     "You delegate: hand a self-contained chunk of work to a background Subagent with Task, and "
     "put the parts together yourself."
 )
-# Grok Bot's rule of thumb, the one threshold; Atlas adds that the executor reads what Atlas reads,
+# The rule of thumb, the one threshold, that the executor reads what Atlas reads,
 # and two examples sized by it (DeepSeek, told only the rule, did a three-account review in 32
 # calls of its own: evals/task-routing, 30 Oct 2026).
 _INLINE = (
@@ -66,7 +66,7 @@ _BACKGROUND_AFTER = (
     "woken once they have all finished, with their reports. Never wait or check repeatedly for "
     "them."
 )
-# Grok Bot's "when the user asks about it" is made concrete for a chat: the Nike chat (2026-11-09
+# "When the user asks about it" is made concrete for a chat: the Nike chat (2026-11-09
 # 10:09) answered "what's happening?" by starting a "no-op" helper before it found CheckSubagent.
 _ASKED_ABOUT_IT = "when the user asks about it"
 _CHAT_ASKED_ABOUT_IT = (
@@ -88,7 +88,7 @@ def _diagnosing(chat: bool) -> str:
 
 
 def _stopping(names: Collection[str]) -> str:
-    """Grok Bot's stop rule, for a chat: StopSubagent is looked up when it isn't among the run's
+    """The stop rule, for a chat: StopSubagent is looked up when it isn't among the run's
     direct tools, and background commands are stopped only with AwaitShell."""
     shells = (
         "Then stop background Shell commands you started for that work with AwaitShell, by "
@@ -133,8 +133,8 @@ _FILES_ON_THE_CARD = (
     "- A Subagent's files reach the user only through your result: list each finished file its "
     f"report names, by its id, in PublishResultCard's prepared_files. {_NEVER_AGAIN}"
 )
-# Grok Bot's slides skill on a `status: blocked` return, and its helpers' "if it is denied or
-# expires, that is the answer" (issue 60).
+# What a `status: blocked` return means, and "if it is denied or expires, that is the answer"
+# (issue 60).
 _CHAT_BLOCKED = (
     "- When a Subagent reports it was blocked or failed, that is the answer for its part: tell "
     "the user what blocked it, quoting the error, and what would unblock it, then end your turn. "
@@ -142,8 +142,7 @@ _CHAT_BLOCKED = (
     "retry nobody asked for. When they say to try again, resume that Subagent with the same "
     "prompt."
 )
-# The one exception where the run can hand the user the screen: Grok Bot's "that's your cue to
-# follow up or hand off the box" (`box-prompt.ts:34`), said below in `_hands_over`.
+# The one exception where the run can hand the user the screen, said below in `_hands_over`.
 _UNLESS_THE_USER_CAN = (
     " The exception is a computerUse Subagent stopped at a step only the user can do on the page: "
     "follow the sign-in order and hand-over steps below instead."
@@ -184,10 +183,10 @@ _THE_SCREEN = (
 
 
 def _hands_over(names: Collection[str]) -> str:
-    """Grok Bot's main agent on a computerUse report and the steps only the user can do
-    (`box-prompt.ts:34`, `:38-41`), and its skills' "After a receipt or a hand-back, dispatch the
-    subagent again": the chat, not its helper, hands the user the screen, last in the sign-in
-    order (`tools/sign_in_order.py`; docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md).
+    """What the chat does on a computerUse report and the steps only the user can do, and
+    dispatching the Subagent again after a hand-back: the chat, not its helper, hands the user the
+    screen, last in the sign-in order (`tools/sign_in_order.py`;
+    docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md).
     A tool is named only where the run has it."""
     vault = " (FillVaultLogin)" if "FillVaultLogin" in names else ""
     return (
@@ -235,8 +234,8 @@ DELEGATE_NOW = (
     "hand the rest to an executor now with Task: what you found so far, what is left "
     "and what to report. Then tell the user you're on it and end your turn."
 )
-# Grok Bot's "After dispatching, tell the user you started, then keep working elsewhere or end the
-# turn": once, so a turn that already acknowledged the user doesn't send a second holding line.
+# After dispatching, tell the user you started, then keep working elsewhere or end the turn: once,
+# so a turn that already acknowledged the user doesn't send a second holding line.
 HANDED_OFF = (
     "A Subagent is now doing that work. Don't do it yourself as well. If you haven't told the user "
     "this turn that you're on it, tell them you started; then end your turn, or do only work no "

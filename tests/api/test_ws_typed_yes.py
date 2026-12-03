@@ -1,4 +1,4 @@
-"""The user's "send it" while a draft card waits counts as pressing Send (Grok: "'Send it' while
+"""The user's "send it" while a draft card waits counts as pressing Send ("'Send it' while
 the card is showing counts as pressing Send"), over /ws with a scripted reviewer: Atlas's send now
 of exactly the waiting email or reply goes through Auto Review and, allowed, carries out that card
 once, decided by the user's typed yes; a different message leaves the card waiting, and so does a
@@ -22,7 +22,7 @@ from tests.waits import HANG_GUARD
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 TO_SAM: Json = {"to": ["sam@acme.com"], "subject": "Follow-up", "body": "Hi Sam, any news?"}
 
 
@@ -32,7 +32,7 @@ def gmail(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
     fake_google.mailbox(ACCOUNT).add(
         Mail("t9", "Daniel Ross <daniel@brightwater.com>", "Renewal", text="Can we talk terms?")
     )
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 def _turn(

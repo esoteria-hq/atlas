@@ -1,4 +1,4 @@
-// Execution on this computer, Grok Bot's setting, in the Commands drawer: whether Atlas may run
+// Execution on this computer, a setting in the Commands drawer: whether Atlas may run
 // commands that change this computer, asked every time (the default), always allowed, or never.
 // The engine keeps it per computer (`mac_execution.*`); a command's card's Always allow and Never
 // change it too (docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md).

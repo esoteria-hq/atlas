@@ -1,6 +1,6 @@
-"""The sign-in order, Grok Bot's, as every sign-in tool's description tells it (`RequestTakeOver`,
+"""The sign-in order, as every sign-in tool's description tells it (`RequestTakeOver`,
 `FillVaultLogin`, `UsePasswordManager`, `EnterSignInCode`, `RequestUserForm`): one line, so the
-imported sign-in skills can take its place in one edit (.scratch/cloud-computer-grok/spec.md,
+imported sign-in skills can take its place in one edit (docs/specs/2026-10-29-cloud-computer.md,
 Sign-in order; ticket 15)."""
 
 SIGN_IN_ORDER = (

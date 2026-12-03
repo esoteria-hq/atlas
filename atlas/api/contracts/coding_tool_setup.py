@@ -1,6 +1,6 @@
 """The user's Coding tool setup over the device line (`coding_tools.read`, under Files;
 `desktop/src/main/coding-tool-setup/`): a bounded summary of their Claude Code or Codex on their
-Mac, Grok Bot's FetchConnectedActivity for its local sources
+Mac, read by FetchConnectedActivity as a local source
 (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md). The Mac never
 sends a secret, link, file path, email or the assistant's replies, only names and the user's own
 prompts, shortened."""
@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# Grok Bot's bound: the most items one read gives, and the longest title or excerpt.
+# The bound: the most items one read gives, and the longest title or excerpt.
 MOST_ITEMS = 40
 LONGEST_TEXT = 160
 

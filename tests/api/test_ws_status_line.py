@@ -103,8 +103,8 @@ def test_a_line_atlas_set_stands_through_later_steps(
 def test_handing_browsing_to_a_helper_reads_as_atlas_on_its_computer(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Grok Bot's line reads "On its computer" for a Task to computerUse
-    # (~/code/atlas-studies/grokbot/TOOLS.md:160). The helper takes no step of its own here, so
+    # The line reads "On its computer" for a Task to computerUse. The helper takes no step of
+    # its own here, so
     # the line comes from the chat's hand-off alone.
     hand_off = {
         "subagent_type": "computerUse",
@@ -140,8 +140,7 @@ def on_its_computer(events: list[Json]) -> list[tuple[str | None, bool]]:
 def test_a_hand_off_to_a_helper_is_on_the_cloud_computer_whatever_words_atlas_set(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Grok Bot lights its header from the chat's running computerUse helpers, not from the
-    # status words (index.eager-app-Bpx4jnxc.js app@2914148, app@2914728).
+    # The header lights from the chat's running computerUse helpers, not from the status words.
     hand_off = {
         "subagent_type": "computerUse",
         "description": "Acme's pricing",

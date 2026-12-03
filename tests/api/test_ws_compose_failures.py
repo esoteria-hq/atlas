@@ -1,4 +1,4 @@
-"""A Compose press that fails says why at once (Grok Bot's failed turn, which carries its kind):
+"""A Compose press that fails says why at once (a failed turn, which carries its kind):
 the model off, busy or too slow, else other. It never waits: a model nobody can call holds no
 press, and a busy model is not tried again behind the pill. Chat keeps holding and retrying."""
 

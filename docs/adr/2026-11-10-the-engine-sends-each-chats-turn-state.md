@@ -5,9 +5,8 @@ Status: accepted (2026-11-10).
 The desktop used to work out whether a chat's turn was at work, stopping or waiting from loose
 flags (the chat store's `running`, each reply's `status`, the composer's own `stopping`, the job's
 task reads), which could disagree: a run held on an approval card showed the moving orb and the
-Stop key, and a refused Stop could leave the key stuck. Now the engine says it, Grok Bot's way
-(`GrokBotAgentLiveState`, `~/code/grok-re/static/wire-schema.txt:6629-6646`): one `turn.state` per
-chat, a state from one declared set (`atlas/api/contracts/turns.py`: idle with how the turn ended,
+Stop key, and a refused Stop could leave the key stuck. Now the engine says it: one `turn.state`
+per chat, a state from one declared set (`atlas/api/contracts/turns.py`: idle with how the turn ended,
 working, stopping, held, or waiting on the user for an answer, a card, a check of whether an action
 went, a sign-in or Hand back), the turn's id (its task), when it was built and how long a client
 keeps it. The engine builds it from what it already stores (`atlas/api/turn_states.py`: the run
@@ -16,8 +15,7 @@ copy of it. It sends it when it changes (a run starts or ends, a card is raised 
 is taken or refused), again every 30 seconds while the turn is at work, and afresh after each
 `session.resume` and `session.events.since` answer. The desktop's composer, Stop key, Status line
 and replies read it alone (`desktop/src/renderer/store/turns.ts`), and a turn at work it hears
-nothing more of within `fresh_for` (90 seconds, Grok Bot's) goes back to idle, Grok Bot's
-staleness timer, so a quiet engine never leaves a chat stuck.
+nothing more of within `fresh_for` (90 seconds) goes back to idle, so a quiet engine never leaves a chat stuck.
 
 `turn.state` is a snapshot, so it travels as a profile event does: unnumbered, never kept for
 replay, and sent only to the clients following the chat. In a client's outbox it sits outside the

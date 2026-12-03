@@ -1,4 +1,4 @@
-// The cloud computer's card in a chat is its hand-over card alone (Grok Bot's way): Atlas asking the
+// The cloud computer's card in a chat is its hand-over card alone: Atlas asking the
 // user for a step there, which settles to one line with Open computer. Atlas's own browsing draws
 // no card; the chat's Cloud computer entry opens the Screen (chat-cloud-computer-entry.test.tsx).
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
@@ -55,9 +55,9 @@ async function askedFor(prompt: string, reason: string, purpose?: string) {
   return asked;
 }
 
-/** Grok Bot's hand-over card's cap (`questionCardWrap`: `max-width:min(80%,560px,100% - 82px)`),
- * which holds its 16:10 preview to 560 × 350 at most. */
-const GROK_BOTS_CARD_WIDTH = "max-w-[min(80%,560px,100%_-_82px)]";
+/** The hand-over card's cap (`max-width:min(80%,560px,100% - 82px)`), which holds its 16:10
+ * preview to 560 × 350 at most. */
+const HAND_OVER_CARD_WIDTH = "max-w-[min(80%,560px,100%_-_82px)]";
 
 /** The card's keys in order, its preview and Details left out. */
 const keysOf = (card: HTMLElement) =>
@@ -87,17 +87,17 @@ describe("the cloud computer's ask", () => {
     },
   );
 
-  it("waits no wider than Grok Bot's hand-over card, and settles to a line as wide as every card's", async () => {
+  it("waits no wider than the hand-over card's cap, and settles to a line as wide as every card's", async () => {
     const { user } = await askedFor("Open Sales Navigator", "Sign in to LinkedIn");
     const ask = within(sessionLog()).getByRole("region", { name: "Atlas needs you to sign in" });
 
-    expect(ask.closest(`[class~="${GROK_BOTS_CARD_WIDTH}"]`)).not.toBeNull();
+    expect(ask.closest(`[class~="${HAND_OVER_CARD_WIDTH}"]`)).not.toBeNull();
     await user.click(within(ask).getByRole("button", { name: "Skip" }));
     const line = await within(sessionLog()).findByRole("region", {
       name: "Atlas needs you to sign in",
     });
     await waitFor(() => expect(within(line).getByRole("status")).toHaveTextContent("Skipped"));
-    expect(line.closest(`[class~="${GROK_BOTS_CARD_WIDTH}"]`)).toBeNull();
+    expect(line.closest(`[class~="${HAND_OVER_CARD_WIDTH}"]`)).toBeNull();
   });
 
   it("takes over from its live preview, then says the user is in control and keeps Skip and I'm done", async () => {

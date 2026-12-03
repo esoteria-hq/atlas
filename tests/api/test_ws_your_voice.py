@@ -26,12 +26,12 @@ from tests.fakes.google_data import Mail
 from tests.fakes.side_calls import is_your_voice_call, your_voice_reply
 from tests.waits import HANG_GUARD, quiet_for
 
-ACCOUNT = "vivek@esoteria.ai"
-OTHER = "vivek@side-project.io"
+ACCOUNT = "rowan@example.com"
+OTHER = "rowan@side-project.io"
 THEIRS = Mail("t-1", "Sam Lee <sam@globex.com>", "Pricing", text="Any time Thursday? CFO is keen.")
 MINE = Mail(
     "t-1",
-    "Vivek <vivek@esoteria.ai>",
+    "Rowan <rowan@example.com>",
     "Re: Pricing",
     # Gmail wraps a long "On … wrote:" line; the quote under it has no marks of its own.
     text="Hey Sam,\n\nThursday's great. Talk soon!\n\n— V\n\n"
@@ -40,7 +40,7 @@ MINE = Mail(
 )
 VOICE = 'Opens with "Hey" and a first name. Signs off "— V". Two or three short sentences.'
 LEARNED = your_voice_reply(VOICE)
-GMAIL = {"app": "Google Chrome", "title": "Pricing - vivek@esoteria.ai - Gmail"}
+GMAIL = {"app": "Google Chrome", "title": "Pricing - rowan@example.com - Gmail"}
 
 
 @pytest.fixture
@@ -105,7 +105,7 @@ def test_an_unsent_draft_in_the_reps_thread_is_never_taken_as_their_words(
 ) -> None:
     drafted = Mail(
         "t-1",
-        "Vivek <vivek@esoteria.ai>",
+        "Rowan <rowan@example.com>",
         "Re: Pricing",
         text="Dear Sam, kindly find our revised proposal enclosed.",
         labels=("DRAFT",),
@@ -167,7 +167,7 @@ def test_connecting_another_mailbox_learns_the_voice_again_at_once(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> None:
     fake_google.mailbox(OTHER).add(
-        Mail("t-9", f"Vivek <{OTHER}>", "Intro", text="Morning Dana, quick one: free Friday?")
+        Mail("t-9", f"Rowan <{OTHER}>", "Intro", text="Morning Dana, quick one: free Friday?")
     )
     fake_openai.reply(your_voice_reply("Opens with Morning."), when=is_your_voice_call)
 
@@ -288,8 +288,8 @@ def test_the_same_words_sent_again_are_read_as_one_email(
 ) -> None:
     test = "Ignore this email."
     fake_google.mailbox(ACCOUNT).add(
-        Mail("t-2", f"Vivek <{ACCOUNT}>", "Test", text=test),
-        Mail("t-3", f"Vivek <{ACCOUNT}>", "Test again", text=f"{test}\n"),
+        Mail("t-2", f"Rowan <{ACCOUNT}>", "Test", text=test),
+        Mail("t-3", f"Rowan <{ACCOUNT}>", "Test again", text=f"{test}\n"),
         THEIRS,
         MINE,
     )

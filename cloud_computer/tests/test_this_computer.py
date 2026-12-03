@@ -27,7 +27,13 @@ from cloud_computer.cli import main
 from cloud_computer.contracts_base import task_digest
 from cloud_computer.keys import hash_of
 from cloud_computer.routes import ROUTES
-from cloud_computer.this_computer import NO_SCREEN, NOT_THE_BROWSERS, ONLY_BROWSES, ThisComputer
+from cloud_computer.this_computer import (
+    NO_SCREEN,
+    NOT_THE_BROWSERS,
+    ONLY_BROWSES,
+    ThisComputer,
+    chrome_cant_start,
+)
 from tests.conftest import KEY, PRODUCTION_BUDGET, local_proxy
 from tests.test_browser_process_recovery import kill_task_chrome
 
@@ -359,6 +365,35 @@ def test_the_words_of_the_refusal(data_dir: Path) -> None:
     assert ONLY_BROWSES == (
         "Atlas's Chrome on this computer only browses: it has no terminal, files or screen."
     )
+
+
+def test_a_chrome_that_cant_start_is_refused_in_words_that_name_atlas_chrome_and_the_fix(
+    data_dir: Path, tmp_path: Path
+) -> None:
+    chrome = tmp_path / "chrome"
+    chrome.write_text(
+        '#!/bin/sh\n[ "$1" = --version ] && { echo "Google Chrome 158.0.8127.88"; exit 0; }\n'
+        "kill -ABRT $$\n"
+    )
+    chrome.chmod(0o700)
+
+    with on_this_computer(data_dir, chrome=chrome) as service:
+        opened = navigate(service, "https://93.184.215.14/")
+
+    assert opened.status_code == 424, opened.text
+    assert opened.json() == {
+        "error": (
+            "Atlas's Chrome can't start on this computer, so Atlas can't browse the web here. "
+            "Running Atlas's install command again starts its Chrome once and says what to fix."
+        )
+    }
+
+
+def test_on_a_mac_the_refusal_promises_nothing_of_the_installer_which_never_starts_chrome() -> None:
+    assert chrome_cant_start("darwin") == (
+        "Atlas's Chrome can't start on this computer, so Atlas can't browse the web here."
+    )
+    assert chrome_cant_start("linux").endswith("starts its Chrome once and says what to fix.")
 
 
 def test_a_cloud_computer_serves_those_routes(data_dir: Path) -> None:

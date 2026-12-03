@@ -110,7 +110,7 @@ def streaming_chat(monkeypatch: pytest.MonkeyPatch) -> None:
 
     chat = tuple(name for name in toolsets.TOOLSETS["chat"] if name not in toolsets.TALKS_IN_CHAT)
     monkeypatch.setitem(toolsets.TOOLSETS, "chat", chat)
-    # It defines what a chat did before it sent only Grok Bot's 21 always-sent tools.
+    # It defines what a chat did before it sent only its 21 always-sent tools.
     before_v2 = {
         toolsets.REQUEST_USER_FORM,
         "FillVaultLogin",
@@ -314,6 +314,18 @@ def browser(client: TestClient) -> Iterator[TestClient]:
 @pytest.fixture
 def rpc(client: TestClient) -> Iterator[Rpc]:
     with client.websocket_connect("/ws") as socket:
+        yield Rpc(socket)
+
+
+# The headers Caddy adds in front of the gateway: the server's public address, as a hosted
+# profile's app and browser reach it.
+CADDY = {"x-forwarded-host": "atlas.example", "x-forwarded-proto": "https"}
+
+
+@pytest.fixture
+def hosted_rpc(client: TestClient) -> Iterator[Rpc]:
+    """A hosted profile's socket, reached through the gateway at the server's public address."""
+    with client.websocket_connect("/ws", headers=CADDY) as socket:
         yield Rpc(socket)
 
 

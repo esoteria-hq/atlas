@@ -1,4 +1,4 @@
-"""`ListMachines`, Grok Bot's: the user's computers Atlas runs on (`atlas.devices`), each with
+"""`ListMachines`: the user's computers Atlas runs on (`atlas.devices`), each with
 the `machineId` that Shell, Read and the copy tools take to act there instead of on the cloud
 computer, whether it is on the device line now, and what is switched on there."""
 

@@ -53,7 +53,7 @@ export const resultOutcome = (record: TrailRecord): string =>
   wentThrough(record.yes ?? kindOf(record)?.yes ?? (record.out ? "Send" : "Do"));
 
 /** What let it go, as its box says it: a box labelled "Went without asking" with what did ("your
- * rule “…”", "Auto Review", "Always allow on vivek@esoteria.ai"), or, for what the user asked for,
+ * rule “…”", "Auto Review", "Always allow on rowan@example.com"), or, for what the user asked for,
  * "You asked for this" alone; null with no say-so. */
 export function letGoOf(by: TrailRecord["by"]): { label: string; words?: string } | null {
   if (!by) return null;

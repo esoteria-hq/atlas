@@ -86,7 +86,7 @@ export function writeSounds(on: boolean, path = PATH): void {
   writeRaw(path, { sounds: on });
 }
 
-/** Whether screen recordings show the capsule (Akash's D4): off unless the user switched it on. */
+/** Whether screen recordings show the capsule: off unless the user switched it on. */
 export const readCapsuleInRecordings = (path = PATH): boolean =>
   readRaw(path)["capsule_in_recordings"] === true;
 

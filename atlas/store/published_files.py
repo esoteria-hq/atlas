@@ -182,9 +182,8 @@ class Made:
 def delivered(database: sqlite3.Connection) -> dict[str, float | None]:
     """The files that reached the user, each with when it was sent: one a chat sent them
     (SendToUser attached it) or a background run's result linked (its card's prepared files,
-    no send time). The rest were made on the way and stay their work's own, as Grok Bot keeps
-    scratch work in the task's workspace and copies only what it delivers
-    (~/code/atlas-studies/grokbot/official-docs/files-and-results.md:133-134). A deck's
+    no send time). The rest were made on the way and stay their work's own, scratch work
+    kept in the task's workspace and only what is delivered copied. A deck's
     storyboard is never one, sent or not: it is the work asking whether its plan works, a step on
     the way to the deck (`document_sources.storyboards`)."""
     linked: dict[str, float | None] = {
@@ -522,7 +521,7 @@ def hand_over(
     database: sqlite3.Connection, file_id: str, *, task_id: str, session_id: str
 ) -> PublishedFile:
     """The file a helper made, handed to the task that delivers it (`task_id` in `session_id`, a
-    chat's), as Grok Bot's helpers' files are the parent's to send: from now it is that chat's,
+    chat's), as a helper's files are the parent's to send: from now it is that chat's,
     shown in the reply being written now (the one after the user's latest message: a chat's task
     can span several of their messages, such as an answer to its question), with its bytes,
     checks and source unchanged. A file already in that session stays as it is."""

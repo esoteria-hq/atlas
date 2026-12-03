@@ -90,7 +90,7 @@ connector" at the page's top right opens the custom MCP setup. Associated skills
   Disconnect) says as whom it reads (and the products the user allowed there), asks
   those questions again to change an answer, changes a key connector's key or adds another account
   of a sign-in one (the page shows each app once; see Signing in to a connector), offers the only
-  mailbox Switch account, lists the account's actions in Grok Bot's shape (`ConnectorActions.tsx`
+  mailbox Switch account, lists the account's actions (`ConnectorActions.tsx`
   through `api/permission-levels.ts`: each row a toggle and a level picker, Always allow,
   Auto-review or Needs approval, a row that only reads its toggle alone, Drafts off on a row that
   makes drafts; a custom MCP server's Manage, `CustomMcpManage.tsx`, has these rows in place of
@@ -239,8 +239,8 @@ from `mcp_app.list` kept live by `mcp_app.card`, with the page it shows) shows t
 https origins the app declared; main checks them again, and keeps app pages apart from its other
 sealed pages, on an address of their content so one app's cards share it: a page waiting for a
 frame stays until each frame has loaded it, or five minutes, and the newest 64 loaded stay for a
-frame that reloads). `app/cards/mcp-app-host.ts` answers its frame alone, as Grok Bot's host
-does: `ui/initialize` (inline, the app's theme), the tool's input and its CallToolResult unchanged
+frame that reloads). `app/cards/mcp-app-host.ts` answers its frame alone:
+`ui/initialize` (inline, the app's theme), the tool's input and its CallToolResult unchanged
 once it is ready, a height up to 800 px, and a link (`window.atlas.links.open`) or a tool call
 (`mcp_app.call_tool`) only right after the user's click in it (the window activated with the frame
 focused, as Canvas replies are read). A card's calls run one at a time, `MOST_CALLS_PER_CLICK` per

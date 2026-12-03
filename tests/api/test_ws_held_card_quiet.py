@@ -1,4 +1,4 @@
-"""A turn held on a card says nothing more: the card is the ask (Grok Bot's "send no message
+"""A turn held on a card says nothing more: the card is the ask ("send no message
 describing the card"), so words the run ends on after a call whose card waits on the user are its
 own, never sent for it, and it is not reminded that they reached nobody. On the Mac, a coding job
 launched under Ask every time showed "The launch is waiting on the user's approval card; nothing to

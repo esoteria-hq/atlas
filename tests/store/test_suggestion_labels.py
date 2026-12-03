@@ -22,7 +22,7 @@ def test_a_long_page_suggestion_is_cut_between_words() -> None:
 
 
 def test_a_label_that_fits_is_left_whole() -> None:
-    assert cut_label("Draft Akash's breakage plan", LABEL_CHARS) == "Draft Akash's breakage plan"
+    assert cut_label("Draft Sasha's breakage plan", LABEL_CHARS) == "Draft Sasha's breakage plan"
 
 
 def test_a_single_word_too_long_for_the_line_is_still_cut() -> None:

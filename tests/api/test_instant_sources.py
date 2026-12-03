@@ -13,7 +13,7 @@ from atlas.integrations import google_event_bindings, graph_event_bindings, slac
 from atlas.integrations.microsoft import MICROSOFT_SCOPES
 from tests.api.google_accounts import connect_google, connect_microsoft
 from tests.api.rpc import Rpc
-from tests.api.slack_cards import ESOTERIA, VIVEK
+from tests.api.slack_cards import ESOTERIA, ROWAN
 from tests.api.slack_chat import connect_slack
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
@@ -383,7 +383,7 @@ def test_connecting_slack_routes_the_reps_dms_and_channels_and_follows_their_joi
     monkeypatch.setenv("SLACK_SIGNING_SECRET", "slack-signing-secret-0123456789")
     fake_openai.reply("Connected source assessed privately.")
 
-    connect_slack(rpc, browser, fake_slack, ESOTERIA, VIVEK)
+    connect_slack(rpc, browser, fake_slack, ESOTERIA, ROWAN)
     account = rpc.call("connection.list")["connections"][0]["id"]
 
     [(key, bound)] = eventually(lambda: slack_events.for_connection(account), bool)

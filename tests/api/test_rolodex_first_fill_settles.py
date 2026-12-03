@@ -98,7 +98,10 @@ def test_mail_only_a_machine_or_someone_else_sent_them_hands_no_one_to_the_first
         Mail(
             "t-invite",
             sender="Tushar Vora <tushar@bharatgen.com>",
-            to="dana@example.com, Venkat <venkat@gmail.com>, Pooja <pooja@gmail.com>",
+            to=(
+                "dana@example.com, Venkat <venkat.example@gmail.com>, "
+                "Pooja <pooja.example@gmail.com>"
+            ),
             subject="Updated invitation: Weekly sync",
             received=at,
         ),

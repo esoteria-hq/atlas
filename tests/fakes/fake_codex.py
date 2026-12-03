@@ -18,7 +18,12 @@ of Codex's own without asking. A turn can be routed to the run it is for (`when`
 no tools is a call beside a run (a title, a review): `fake.answer` scripts its words, None failing
 it, and `fake.fallback` answers every call it matches. `fake.started` records each Codex: how it
 was started, what Atlas asked of it and what it answered; `fake.runs` and `fake.calls` are those
-that started a thread with tools and with none."""
+that started a thread with tools and with none.
+
+At the plan's usage limit (`fake.at_its_limit(resets_at)`, until `fake.plan_resets()`) a turn
+plays nothing and takes no answer: Codex sends the account's rate limits (`account/rateLimits/
+updated`, its window used up and when it resets), an `error` it won't retry and the turn failed
+with `usageLimitExceeded` (the app-server's schema, Codex 0.172.0)."""
 
 import asyncio
 import itertools
@@ -34,6 +39,11 @@ from tests.fakes.holds import Hold
 
 MODEL = "gpt-6.2-sol"
 VERSION = "0.172.0"
+# What Codex says at the plan's usage limit.
+AT_ITS_LIMIT = (
+    "You've hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro) or try again at"
+    " 6:00 PM."
+)
 _ids = itertools.count(1)
 
 type Json = dict[str, Any]
@@ -137,6 +147,24 @@ class FakeCodex:
     account: str | None = "chatgpt"
     plan: str = "pro"
     version: str = VERSION
+    # While the plan is at its usage limit: when it resets (Unix seconds), and the turns it
+    # holds back (None: every one).
+    limit: tuple[float, Matcher | None] | None = None
+
+    def at_its_limit(self, resets_at: float, *, when: Matcher | None = None) -> None:
+        """Put the plan at its usage limit until `plan_resets`, for the turns `when` matches
+        (every one when None); Codex says it resets at `resets_at`."""
+        self.limit = (resets_at, when)
+
+    def plan_resets(self) -> None:
+        self.limit = None
+
+    def limited(self, started: Started) -> float | None:
+        """When the limit holding `started` back resets; None when it isn't held back."""
+        if self.limit is None:
+            return None
+        resets_at, when = self.limit
+        return resets_at if when is None or when(started) else None
 
     def turn(self, *steps: Step, when: Matcher | None = None) -> None:
         """Script a run's turn: the next run's, or the first one `when` matches."""
@@ -213,7 +241,9 @@ class _Server:
                 self._started.prompt = params["input"][0]["text"]
                 self._started.output_schema = params.get("outputSchema")
                 self._reply(asked, {"turn": {"id": "turn-1", "status": "inProgress"}})
-                if self._started.tools:
+                if (resets_at := self._fake.limited(self._started)) is not None:
+                    self._at_its_limit(resets_at)
+                elif self._started.tools:
                     steps = self._fake.taken(self._started)
                     self._play = asyncio.get_running_loop().create_task(self._turn(steps))
                 else:
@@ -255,6 +285,16 @@ class _Server:
         self._waiting[asked] = answer
         self._out.put_nowait({"jsonrpc": "2.0", "id": asked, "method": method, "params": params})
         return await answer
+
+    def _at_its_limit(self, resets_at: float) -> None:
+        ids = {"threadId": "thread-1", "turnId": "turn-1"}
+        window = {"usedPercent": 100, "windowDurationMins": 300, "resetsAt": int(resets_at)}
+        limits = {"primary": window, "secondary": None, "planType": self._fake.plan}
+        self._tell("account/rateLimits/updated", {"rateLimits": limits})
+        error = {"message": AT_ITS_LIMIT, "codexErrorInfo": "usageLimitExceeded"}
+        self._tell("error", {**ids, "error": error, "willRetry": False})
+        turn: Json = {"id": "turn-1", "status": "failed", "error": error, "items": []}
+        self._tell("turn/completed", {"threadId": "thread-1", "turn": turn})
 
     def _answer(self, words: str | None) -> None:
         """A call's one turn: its words, or a failed turn when there are none."""

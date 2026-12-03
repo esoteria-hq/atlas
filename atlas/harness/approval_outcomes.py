@@ -39,9 +39,8 @@ WORDS_FIELDS = ("body", "description", "text", "note")
 # Saves (title, whole text) and says where it is ("saved/<name>.txt"), None when it couldn't.
 type Save = Callable[[str, str], str | None]
 
-# What a dismissal and an unsure send tell the model, in Grok Bot's words (PR #166,
-# `cards/CARD-PRESSES.md` 2.4): a refusal is never done another way; what may have gone is
-# looked for before anything goes again.
+# What a dismissal and an unsure send tell the model: a refusal is never done another way; what
+# may have gone is looked for before anything goes again.
 REFUSED = (
     ": they refused it. Don't do it yourself another way, through any connector or tool; only"
     " draft or do it again if the user explicitly asks."
@@ -79,7 +78,7 @@ def _became(card: Card, provider: str | None, ending: Ending | None) -> str:
             "Save to Drafts outcome unknown. Check the mailbox's Drafts before saving again. "
             "Nothing was sent."
         )
-    if isinstance(decided.reason, SentYourself):
+    if decided.state == "handed_back" or isinstance(decided.reason, SentYourself):
         # How it ended is the Hand back's wake's to say (`card_wakes.after_sending_it_yourself`).
         return f"closed after the user's decision: {card.problem}"
     match decided.state:

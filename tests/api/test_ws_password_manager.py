@@ -2,7 +2,7 @@
 manager is connected, unlocked and set to stay unlocked, has it fill the sign-in form, and learns
 only which fields now hold a value; it connects one only once the user says they use it, and asks
 them to set Bitwarden never to lock as they sign in, so later tasks find it unlocked
-(.scratch/cloud-computer-grok/spec.md, Password managers, Sign-in order)."""
+(docs/specs/2026-10-29-cloud-computer.md, Password managers, Sign-in order)."""
 
 import json
 from collections.abc import Iterator
@@ -193,7 +193,7 @@ def test_the_instructions_offer_a_manager_only_to_a_user_who_said_they_use_one(
     assert "UsePasswordManager" not in offered_names
     assert described["name"] == "UsePasswordManager"
     offered = described["description"]
-    # Grok's rule: at a username-and-password sign-in no Vault login fits, check the status;
+    # The rule: at a username-and-password sign-in no Vault login fits, check the status;
     # follow a connected manager; offer to connect one only when the user has said they use it,
     # otherwise never mention it.
     assert "no Vault login fits" in offered

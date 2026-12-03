@@ -19,7 +19,7 @@ from tests.fakes.google_data import Mail
 
 type Json = dict[str, Any]
 
-OUTLOOK = "vivek@contoso.com"
+OUTLOOK = "rowan@contoso.com"
 EVERY_MICROSOFT_PRODUCT = [
     "Outlook",
     "Calendar",
@@ -80,17 +80,17 @@ def test_connect_microsoft_opens_microsofts_consent_page_for_work_and_personal_a
 def test_coming_back_from_microsoft_connects_the_account(
     rpc: Rpc, browser: TestClient, fake_microsoft: FakeMicrosoft
 ) -> None:
-    fake_microsoft.accept_code("code-1", "Vivek@Contoso.com", name="Vivek K")
+    fake_microsoft.accept_code("code-1", "Rowan@Contoso.com", name="Rowan K")
     _, query = consent(rpc)
 
     page = browser.get("/oauth/callback", params={"code": "code-1", "state": query["state"]})
 
-    assert "vivek@contoso.com is connected" in page.text
+    assert "rowan@contoso.com is connected" in page.text
     [connection] = rpc.call("connection.list")["connections"]
     assert (connection["provider"], connection["address"], connection["name"]) == (
         "microsoft",
         OUTLOOK,
-        "Vivek K",
+        "Rowan K",
     )
     assert connection["products"] == EVERY_MICROSOFT_PRODUCT
 
@@ -132,7 +132,7 @@ def test_a_company_that_must_approve_atlas_gets_its_admin_a_link(
 def test_the_admins_approval_comes_back_to_a_thank_you(browser: TestClient) -> None:
     page = browser.get(
         "/oauth/callback",
-        params={"admin_consent": "True", "tenant": "contoso", "state": f"v1.vivek.{'0' * 64}"},
+        params={"admin_consent": "True", "tenant": "contoso", "state": f"v1.rowan.{'0' * 64}"},
     )
 
     assert page.status_code == 200
@@ -182,9 +182,9 @@ def test_email_search_spans_gmail_and_outlook_together(
     fake_google: FakeGoogle,
     fake_microsoft: FakeMicrosoft,
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
     connect_microsoft(rpc, browser, fake_microsoft, OUTLOOK)
-    fake_google.mailbox("vivek@esoteria.ai").add(
+    fake_google.mailbox("rowan@example.com").add(
         Mail("t1", "Priya <priya@acme.com>", "Contract", text="Signed.", received=1_760_000_000_000)
     )
     fake_microsoft.mailbox(OUTLOOK).add(
@@ -214,7 +214,7 @@ def test_email_search_spans_gmail_and_outlook_together(
     assert fake_microsoft.searches(OUTLOOK) == ['"from:\\"acme.com\\" signed"']
     assert [(t["account"], t["thread_id"]) for t in result["threads"]] == [
         (OUTLOOK, "conv-1"),
-        ("vivek@esoteria.ai", "t1"),
+        ("rowan@example.com", "t1"),
     ]
     outlook = result["threads"][0]
     assert (outlook["from"], outlook["messages"], outlook["unread"], outlook["snippet"]) == (
@@ -331,7 +331,7 @@ def test_an_outlook_conversation_reads_as_plain_text_with_its_attachments(
         OutlookMail(
             "m2",
             "conv-1",
-            "Vivek <vivek@contoso.com>",
+            "Rowan <rowan@contoso.com>",
             "RE: Renewal",
             text="Thanks!",
             received="2026-10-09T15:00:00Z",
@@ -369,7 +369,7 @@ def test_the_users_unsent_outlook_draft_reads_as_a_draft_and_a_found_thread_show
         OutlookMail(
             "m2",
             "conv-1",
-            "Vivek <vivek@contoso.com>",
+            "Rowan <rowan@contoso.com>",
             "RE: Pricing",
             text="8% works.",
             to=["olivia@acme.com"],
@@ -397,7 +397,7 @@ def test_the_users_unsent_outlook_draft_reads_as_a_draft_and_a_found_thread_show
 def test_a_reply_from_outlook_waits_for_the_rep_then_goes_in_its_conversation(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_microsoft: FakeMicrosoft
 ) -> None:
-    connect_microsoft(rpc, browser, fake_microsoft, OUTLOOK, name="Vivek K")
+    connect_microsoft(rpc, browser, fake_microsoft, OUTLOOK, name="Rowan K")
     fake_microsoft.mailbox(OUTLOOK).add(
         OutlookMail("m1", "conv-1", "Raj <raj@acme.com>", "Renewal", text="Ready?")
     )
@@ -422,13 +422,13 @@ def test_a_reply_from_outlook_waits_for_the_rep_then_goes_in_its_conversation(
 def test_an_outlook_reply_answers_the_newest_mail_received_not_the_users_unsent_draft(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_microsoft: FakeMicrosoft
 ) -> None:
-    connect_microsoft(rpc, browser, fake_microsoft, OUTLOOK, name="Vivek K")
+    connect_microsoft(rpc, browser, fake_microsoft, OUTLOOK, name="Rowan K")
     fake_microsoft.mailbox(OUTLOOK).add(
         OutlookMail("m1", "conv-1", "Raj <raj@acme.com>", "Renewal", text="Ready?"),
         OutlookMail(
             "m2",
             "conv-1",
-            "Vivek <vivek@contoso.com>",
+            "Rowan <rowan@contoso.com>",
             "RE: Renewal",
             text="Almost",
             to=["raj@acme.com"],

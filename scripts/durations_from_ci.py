@@ -62,7 +62,7 @@ def on_blacksmiths_scale(base: dict[str, float], shard: dict[str, float]) -> dic
 
 
 def write(path: Path, times: dict[str, float]) -> None:
-    """As tests/conftest.py's `--record-durations` writes it."""
+    """As `--record-durations` writes it (scripts/shard_parts.py's `record`)."""
     path.write_text(json.dumps(dict(sorted(times.items())), indent=0) + "\n")
 
 

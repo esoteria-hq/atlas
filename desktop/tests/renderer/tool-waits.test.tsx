@@ -1,5 +1,5 @@
 // Waiting in a chat: a wait on a busy provider is Atlas's own and shows nothing, like its steps;
-// a wait on the user's permission on a Mac is Grok Bot's card, which goes once the wait is over
+// a wait on the user's permission on a Mac is a card, which goes once the wait is over
 // (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import { cleanup, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -34,7 +34,7 @@ describe("waiting on a busy provider", () => {
   });
 });
 
-describe("waiting for permission on a Mac (Grok Bot's card)", () => {
+describe("waiting for permission on a Mac (a card)", () => {
   const FULL_DISK_ACCESS: MacPermissionWait = {
     device_id: "this-mac",
     device_name: "Work MacBook",

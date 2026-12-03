@@ -1,6 +1,6 @@
 """What a chat message says of its coding jobs, checked in code as `card_claims` checks claims of a
-card. Grok Bot references the agent with its card "any time you mention, hand off to, or surface
-a cloud agent" (`code-changes` SKILL.md:15), and the verify run's messages about a job went without
+card. A message shows a job's card any time it mentions, hands off to or surfaces the job, and
+the verify run's messages about a job went without
 it 2 times in 3 even with the per-turn note (ticket 31). So a message that plainly talks about a
 job of its chat, by its title or as "the coding job", is refused until it lists one; so is one
 saying "the job" in a turn that worked on one (it called CodingAgent or heard how a job ended),

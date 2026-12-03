@@ -22,7 +22,7 @@ read to tell one sign-in's copy from another's
 
 Chats are in the copy too (2 Nov 2026): each chat's newest page (`api/chat-pages.ts`) is a kept
 read, so a chat the user read before opens at once in the next window, and the window reads the
-ten newest chats ahead while idle, as Grok Bot reads every chat's newest messages at launch. A
+ten newest chats ahead while idle. A
 chat holds what the user and Atlas said, which may quote an email, so it belongs to the same
 sign-in and build, the same week and the same Sign out as every other read; deleting a chat
 deletes its copy at once. Only the 20 chats read last keep their page (`KEPT_CHAT_PAGES`); an older
@@ -33,9 +33,7 @@ update threw every page's copy away: the update to 0.1.5 drew every page's grey 
 copy now belongs to the shape of what it holds, `__COPY_SHAPE__`, a digest of the wire contract
 (`src/contract/generated.ts`) and the renderer's reads (`src/renderer/api/`) made at build time
 (`desktop/renderer-react.ts`). An update that leaves those files as they were keeps the copy; one
-that changes them drops it unread, as before, so a page never draws data an older shape wrote. Grok
-Bot keeps its on-device slices the same way, each dropped only when its own `schemaVersion` changes
-(grok-re `static/extracted/dist/renderer/assets/index.eager-app-BPR02W4s.js`, `gfn` and `vfn`).
+that changes them drops it unread, as before, so a page never draws data an older shape wrote.
 Settings › Vault's reads (the user's saved logins and details, their command secrets by name) are
 read ahead into the window and never kept, since the Vault keeps them sealed on the server
 (`desktop/src/renderer/api/vault-reads.ts`).

@@ -1,6 +1,5 @@
-"""`EditSlackMessage`, `DeleteSlackMessage`, `ReactToSlackMessage` and `SetSlackStatus`: Grok Bot's
-EditOwnSlackMessage, DeleteOwnSlackMessage, ReactToSlackMessage and SetSlackStatus, as the user, in
-the workspace the message is in. Each is a write the user reviews on a `tool.action` card
+"""`EditSlackMessage`, `DeleteSlackMessage`, `ReactToSlackMessage` and `SetSlackStatus`: as the
+user, in the workspace the message is in. Each is a write the user reviews on a `tool.action` card
 (`Effects.review`); `pinned` fixes its workspace, conversation and message before the card is made,
 so the card shows, and its yes runs, exactly that. An edit, a reaction or a status reaches people
 with no draft step and goes once Auto Review lets it (`action_decision.sends`); taking back a

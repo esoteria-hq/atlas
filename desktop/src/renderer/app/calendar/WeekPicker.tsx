@@ -1,4 +1,4 @@
-// Find a time as a week (Akash, round 5: the rows of times were "highly inefficient"; he chose the
+// Find a time as a week (rows of times were too slow to pick from, so it is the
 // week view): working hours down the side, the next working days across, the rep's own meetings
 // drawn as named blocks and other busy time (guests', the rep's other calendars) hatched, so the
 // shape of each day is seen. Every free half hour is a target: hovering shows the meeting's length
@@ -8,7 +8,8 @@
 import { useState } from "react";
 import type { Busy } from "../../api/meetings";
 import { cn } from "../../lib/utils";
-import { clock, type FreeBlock, type FreeDay, WORK_FROM, WORK_TO } from "./free-blocks";
+import { clockAt } from "../../../shared/clock-words";
+import { type FreeBlock, type FreeDay, WORK_FROM, WORK_TO } from "./free-blocks";
 
 /** Height of half an hour, in pixels. */
 const STEP_PX = 18;
@@ -147,7 +148,7 @@ export function WeekPicker({
                     type="button"
                     aria-pressed={on}
                     disabled={full}
-                    aria-label={`${b.start.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}, ${clock(b.start)} to ${clock(b.end)}`}
+                    aria-label={`${b.start.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}, ${clockAt(b.start)} to ${clockAt(b.end)}`}
                     onPointerEnter={() => setHover(k)}
                     onFocus={() => setHover(k)}
                     onClick={() => onToggle(b)}
@@ -190,7 +191,7 @@ export function WeekPicker({
                         kind === "atlas" && "bg-paper-2 text-ink shadow-(--shadow-pop)",
                       )}
                     >
-                      <span className="font-medium">{clock(b.start)}</span>
+                      <span className="font-medium">{clockAt(b.start)}</span>
                       {kind === "atlas" && blockPx >= 40 && (
                         <span className="text-ink-3">Atlas's pick</span>
                       )}

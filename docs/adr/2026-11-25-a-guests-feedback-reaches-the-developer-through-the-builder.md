@@ -10,7 +10,7 @@ Four ways in, one place it lands:
 
 - **Atlas asks in chat.** On day 2 ("what did you try, what was confusing?") and day 6 ("would
   you pay to keep this, and why not?") Atlas starts a turn of its own in a chat it starts for the
-  week, "Your free week": Grok Bot's hidden wake (`chat_wakes.own_turn`), the way a Comeback or a
+  week, "Your free week": a hidden wake (`chat_wakes.own_turn`), the way a Comeback or a
   decided card wakes a chat. The model speaks through SendToUser as in any turn. The guest's first
   message in that chat after each ask is their answer.
 - **Tell us.** A button in the rail, so in the app and on the website alike, keeps a few words

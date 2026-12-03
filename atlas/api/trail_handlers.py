@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
@@ -42,6 +43,7 @@ from atlas.api.contracts.trail import (
     TrailLink,
     TrailListParams,
     TrailListResult,
+    TrailMonthBy,
     TrailOpens,
     TrailReadParams,
     TrailReadResult,
@@ -67,6 +69,7 @@ from atlas.store import (
     financial,
     how_much_moved,
     lessons_review,
+    month_worth,
     trail_cards,
     trail_kept,
     trail_seen,
@@ -93,6 +96,7 @@ class _Merged:
     now: float
     counts: TrailCounts
     today: TrailToday
+    month: list[TrailMonthBy]
 
 
 def trail_answers(
@@ -114,6 +118,8 @@ def trail_answers(
 
     entries.sort(key=lambda e: (e.live is not None, e.at, e.id), reverse=True)
     counts = {kind: sum(e.kind == kind for e in entries) for kind in ("made", "did", "learned")}
+    month = month_worth.month_of(None, now=now, zone=zone)
+    month_by = Counter(e.by for e in entries if e.out and month.start <= e.at < month.end)
     merged = _Merged(
         entries,
         unreadable,
@@ -124,6 +130,7 @@ def trail_answers(
             did=sum(e.kind == "did" and is_today(e) for e in entries),
             made=sum(e.kind == "made" and e.live is None and is_today(e) for e in entries),
         ),
+        [TrailMonthBy(by=_by(by), count=count) for by, count in month_by.items()],
     )
     answers = [_answer(database, params, merged) for params in asked]
     for params in every_page_of:
@@ -163,6 +170,7 @@ def _answer(
         next=f"{page[-1].at!r}|{page[-1].id}" if more else None,
         counts=merged.counts,
         today=merged.today,
+        month=merged.month,
         unreadable=merged.unreadable,
     )
 

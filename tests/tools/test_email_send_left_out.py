@@ -16,7 +16,7 @@ from tests.left_out_pages import left_out, person
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 TO_PRIYA = {
     "to": ["priya@acme.com"],
     "cc": ["dan@acme.com"],
@@ -27,7 +27,7 @@ TO_PRIYA = {
 
 @pytest.fixture(autouse=True)
 def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 def draft(fake_openai: FakeOpenAI, rpc: Rpc, tool: str) -> tuple[Json, list[Json]]:

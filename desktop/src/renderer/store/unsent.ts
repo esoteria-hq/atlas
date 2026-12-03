@@ -15,8 +15,8 @@ export interface Unsent {
   set(sessionId: string | null, text: string): void;
   files(sessionId: string | null): File[];
   setFiles(sessionId: string | null, files: File[]): void;
-  /** Puts back the words of a message Atlas never read, as Grok Bot recovers a refused send's
-   * draft without overwriting the current one: only into an empty box, telling `onRecovered`.
+  /** Puts back the words of a message Atlas never read, without overwriting the
+   * current draft: only into an empty box, telling `onRecovered`.
    * False when the box already holds words or files, which stay as they are. */
   recover(sessionId: string, text: string): boolean;
   /** Told each session whose box `recover` filled; returns the unsubscribe. */

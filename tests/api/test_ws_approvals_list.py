@@ -11,7 +11,7 @@ from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 
 
 @pytest.fixture

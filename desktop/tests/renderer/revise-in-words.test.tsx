@@ -11,13 +11,13 @@ import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
 
 const NOW = Date.UTC(2026, 9, 9, 15, 0) / 1000;
-const SHORTER = "Hi Sam, Thursday at 2 works. Vivek";
+const SHORTER = "Hi Sam, Thursday at 2 works. Rowan";
 
 const EMAIL: ApprovalCard = {
   id: "card-email",
   session_id: "session-7",
   kind: "email.send",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: "Email to sam@globex.com: Pricing for Q4",
   status: "pending",
   edited: false,
@@ -28,7 +28,7 @@ const EMAIL: ApprovalCard = {
     cc: [],
     bcc: [],
     subject: "Re: Pricing for Q4",
-    body: "Hi Sam, thanks for the call today. Thursday at 2 works for the pricing review. Vivek",
+    body: "Hi Sam, thanks for the call today. Thursday at 2 works for the pricing review. Rowan",
     thread_id: "t-pricing",
   },
   calendar: null,

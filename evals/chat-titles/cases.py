@@ -19,7 +19,7 @@ def cases() -> list[Case]:
         Case("time-bare", "what time is it", True),
         Case("weather", "Is it going to rain in Bangalore today?", True),
         Case("score", "what's the latest score of india playing today actually?", True),
-        Case("resume", "Can you find my resume? The Vivek June resume", True),
+        Case("resume", "Can you find my resume? The Rowan June resume", True),
         Case("greeting-then-ask", "hey! who is Dana at Acme?", True),
         Case("thanks-then-ask", "thanks. now check my calendar for tomorrow", True),
         Case("morning-then-ask", "good morning, anything new from Globex?", True),

@@ -1,15 +1,15 @@
 """The files a coding job is handed and the files it leaves for Atlas, in the home folder.
 
-Handed (Grok Bot's CloudAgent `images` and `files`): files already in the home folder, checked
-against Grok Bot's limits (25 MB each, a video 15 MB, 46 MB on one launch or reply; documents and
+Handed: files already in the home folder, checked
+against the size limits (25 MB each, a video 15 MB, 46 MB on one launch or reply; documents and
 text only, images as images; .env-style files refused) before anything is copied, then copied into
 the job's repository under `uploads/`, which the repository's git is told to leave out, and listed
 in the prompt; an image is also shown to the coding agent as one (an OpenCode file part).
 
-Left: its full transcript, Grok Bot's dump (`~/coding-jobs/<job id>.transcript.jsonl`), one
+Left: its full transcript (`~/coding-jobs/<job id>.transcript.jsonl`), one
 message per line, oldest first, with its words, its reasoning and each tool the coding agent ran
-with what it was given and what came back; the final report is the last line. And its artifacts,
-Grok Bot's cloud agent's: the screenshots and recordings it saved in the repository's
+with what it was given and what came back; the final report is the last line. And its artifacts:
+the screenshots and recordings it saved in the repository's
 `atlas-artifacts/` (left out of commits as `uploads/` is) that its summary names (`artifacts`),
 which the engine shows the user and links in the job's pull request.
 
@@ -33,7 +33,7 @@ UPLOADS = "uploads"
 ARTIFACTS = "atlas-artifacts"
 # The most artifacts a receipt carries (.scratch/coding-agents/round-2.md, decision 8).
 MOST_ARTIFACTS = 12
-# Grok Bot's limits on attachments: each, a video, and all of one launch or reply together.
+# The limits on attachments: each, a video, and all of one launch or reply together.
 EACH_BYTES = 25_000_000
 VIDEO_BYTES = 15_000_000
 CALL_BYTES = 46_000_000
@@ -120,8 +120,8 @@ class Saved:
 
 
 def artifacts(home: Path, repository: Path, summary: str | None) -> list[Saved]:
-    """The screenshots and recordings in the repository's `atlas-artifacts/`, each within Grok
-    Bot's limit for an attachment, the first `MOST_ARTIFACTS` by name: those `summary` names, or
+    """The screenshots and recordings in the repository's `atlas-artifacts/`, each within the
+    limit for an attachment, the first `MOST_ARTIFACTS` by name: those `summary` names, or
     all saved so far without one."""
     folder = repository / ARTIFACTS
     if folder.is_symlink() or not folder.is_dir():

@@ -64,7 +64,7 @@ class MessageSentPayload(BaseModel):
 class MessageReactionPayload(BaseModel):
     """Atlas's reaction on the user's message `message_id` (an id from session.history) is now
     `emoji`, a pill on that message; null: Atlas took it off by reacting with the same emoji
-    again. One reaction a message, Grok Bot's tapback."""
+    again. One reaction a message, a tapback."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -168,7 +168,7 @@ class ProviderWait(BaseModel):
     reason: str
     # About how long, as the provider asked or Atlas chose; Atlas waits at most 2 minutes.
     seconds: float
-    # Waiting for macOS to let Atlas in on a Mac (Grok Bot's "Waiting for permission on <Mac>"
+    # Waiting for macOS to let Atlas in on a Mac (a "Waiting for permission on <Mac>"
     # card, with Open settings), not on a busy provider; null otherwise.
     permission: MacPermissionWait | None = None
 

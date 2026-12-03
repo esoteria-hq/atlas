@@ -1,4 +1,4 @@
-"""Grok Bot's undelivered-reply reminder, read from a chat's history: a turn the user opened, a
+"""The undelivered-reply reminder, read from a chat's history: a turn the user opened, a
 click on a chat card included, that sent a message without ending the turn and ended on words is
 reminded, and so is a click's wake that ended on words with nothing sent; a run a helper's report
 woke is reminded of what it wrote since, sent or not; every other ending isn't. A file sent
@@ -159,8 +159,8 @@ def _woken_for(woken: str) -> Message:
 
 @pytest.mark.parametrize("woken", [coding_job_news.WOKEN, command_news.WOKEN, comeback_news.WOKEN])
 def test_a_wake_for_news_owes_no_reply(woken: str) -> None:
-    """Grok Bot: a finished cloud agent alone owes no reply, and its revival says to stay silent
-    on news that is stale or already handled (subagent-revival-prompt.ts, lines 64-70, 112). A
+    """A finished coding job alone owes no reply, and its wake says to stay silent on news that
+    is stale or already handled. A
     job's end wakes the chat as a click does (`chat_wakes.turn_to_tell`), so its Task note's
     request tells it apart."""
     news = _woken_for(woken)
@@ -196,10 +196,8 @@ def test_a_comeback_that_sent_nothing_is_reminded_once_its_words_reached_nobody(
     assert not reminder([comeback, *_step(LOOKUP), _ended("")])
 
 
-def test_a_comebacks_reminder_is_grok_bots_stay_quiet_wording() -> None:
-    # Grok Bot's UNDELIVERED_REPLY_STEP_STAY_QUIET_REMINDER_MESSAGE, with nothing sent before it
-    # (~/code/atlas-studies/grokbot/prompts/real-system-prompt/source-ce1748b/grok-bot-harness/
-    # src/runner/reminders/undelivered-reply-step-reminder.ts:9).
+def test_a_comebacks_reminder_is_the_stay_quiet_wording() -> None:
+    # The stay-quiet reminder, with nothing sent before it.
     assert UNSENT_COMEBACK == (
         "You wrote that as plain assistant text instead of a SendToUser call. Nobody saw that "
         "text. If it is for the user, send it now with SendToUser and end_turn: true. If it was "
@@ -214,7 +212,7 @@ def test_turns_nobody_opened_are_not_reminded() -> None:
     assert not reminder([noticed, _ended(SCORES)])
 
 
-def test_the_reminders_are_grok_bots_wording() -> None:
+def test_the_reminders_keep_their_wording() -> None:
     assert UNDELIVERED_REPLY.startswith(
         "You sent a progress update, kept working, and then wrote your result as plain assistant "
         "text instead of a SendToUser call."

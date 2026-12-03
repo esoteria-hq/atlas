@@ -156,7 +156,7 @@ PRICES: dict[str, Price] = {
     "kimi-k3.1-pro-highspeed": _KIMI_K3,
     "kimi-k3": _KIMI_K3,
     "deepseek-flash": _DEEPSEEK_FLASH,
-    # The video Subagents' model (.scratch/grokbot-subagents/spec.md): $2.00 in and $12.00 out
+    # The video Subagents' model (docs/specs/2026-11-01-subagents.md): $2.00 in and $12.00 out
     # per million tokens to 200K, $4.00 and $18.00 above, as third-party listings read it on
     # 2026-10-30 (benchlm.ai/google/api-pricing, pricepertoken.com); check ai.google.dev before
     # relying on it. Gemini lists no cache-write charge; its cached rate isn't taken here.

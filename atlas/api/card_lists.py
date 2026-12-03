@@ -116,9 +116,8 @@ def session_cards(
     database: sqlite3.Connection, session_id: str, *, now: float
 ) -> dict[str, list[ApprovalCard]]:
     """Every card of the session as it stands `now`, by the tool call that proposed it: a
-    Subagent's card, waiting in this chat, by the chat's Task call that started the Subagent,
-    as Grok Bot's helpers pass their approval cards up to the chat
-    (`~/code/grok-re/system-prompt/cards/CARD-TYPES.md:327`)."""
+    Subagent's card, waiting in this chat, by the chat's Task call that started the Subagent:
+    a helper passes its approval cards up to the chat."""
     by_call: dict[str, list[ApprovalCard]] = {}
     shown = [
         card

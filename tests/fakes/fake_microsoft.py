@@ -79,7 +79,7 @@ class OutlookMail:
     sender: str
     subject: str
     text: str = ""
-    to: list[str] = field(default_factory=lambda: ["vivek@esoteria.ai"])
+    to: list[str] = field(default_factory=lambda: ["rowan@example.com"])
     cc: list[str] = field(default_factory=list[str])
     received: str = "2026-10-09T13:30:00Z"
     unread: bool = False

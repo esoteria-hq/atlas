@@ -20,7 +20,7 @@ type Row = tuple[str, Effect]
 
 @dataclass(frozen=True)
 class Drafts:
-    """A send whose call makes a draft card first, so its row offers Grok's Drafts off: the
+    """A send whose call makes a draft card first, so its row offers Drafts off: the
     account's sends then skip that card (`action_decision.sends`)."""
 
     card: str

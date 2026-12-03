@@ -25,7 +25,7 @@ export function MonthGrid({
   mo,
   chosen,
   meetings,
-  reading,
+  state,
   now,
   onPick,
   onMove,
@@ -34,8 +34,9 @@ export function MonthGrid({
   mo: number;
   chosen: number;
   meetings: readonly Meeting[];
-  /** The month is still being read: its days claim nothing yet. */
-  reading: boolean;
+  /** Reading claims nothing yet, the skeleton its sign; failed claims nothing either and shows
+   * no sign, since a day it couldn't read is not a free one. */
+  state: "reading" | "failed" | "ready";
   now: number;
   onPick: (day: number, open?: string | null) => void;
   /** A move to another day, perhaps in another month. */
@@ -78,7 +79,7 @@ export function MonthGrid({
               now={now}
               chosen={day === chosen}
               meetings={onDay(meetings, y, mo, day)}
-              reading={reading}
+              state={state}
               onPick={(open) => onPick(day, open)}
             />
           ),
@@ -112,24 +113,25 @@ function DayCell({
   now,
   chosen,
   meetings,
-  reading,
+  state,
   onPick,
 }: {
   date: Date;
   now: number;
   chosen: boolean;
   meetings: readonly Meeting[];
-  reading: boolean;
+  state: "reading" | "failed" | "ready";
   onPick: (open?: string | null) => void;
 }) {
   const away = daysFrom(date.getTime(), now);
   const full = date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   const calls = meetings.filter((m) => !isAllDay(m)).length;
-  const said = reading
-    ? ""
-    : meetings.length
-      ? `${calls ? `${calls} meeting${calls === 1 ? "" : "s"}` : "no meetings"}${meetings.length > calls ? `, ${meetings.length - calls} all day` : ""}`
-      : "nothing scheduled";
+  const said =
+    state !== "ready"
+      ? ""
+      : meetings.length
+        ? `${calls ? `${calls} meeting${calls === 1 ? "" : "s"}` : "no meetings"}${meetings.length > calls ? `, ${meetings.length - calls} all day` : ""}`
+        : "nothing scheduled";
   const shown = meetings.length > 2 ? 1 : 2;
   return (
     <div
@@ -154,7 +156,7 @@ function DayCell({
       <span className="day-number" aria-hidden="true">
         {date.getDate()}
       </span>
-      {reading && <i className="relative h-2.5 w-3/5 rounded-[6px] bg-paper-3" />}
+      {state === "reading" && <i className="relative h-2.5 w-3/5 rounded-[6px] bg-paper-3" />}
       {meetings.slice(0, shown).map((m) => (
         <button
           key={m.id}

@@ -25,7 +25,7 @@ const named = EXAMPLES.map(
 
 describe("the engine's card outcome examples", () => {
   it("cover every state", () => {
-    expect(new Set(EXAMPLES.map(({ card }) => card.outcome.state)).size).toBe(11);
+    expect(new Set(EXAMPLES.map(({ card }) => card.outcome.state)).size).toBe(12);
   });
 
   it.each(named)("the fake engine decides %s as the engine does", (_, { card, kept }) => {
@@ -33,7 +33,10 @@ describe("the engine's card outcome examples", () => {
     expect(engineOutcome(sent, kept)).toEqual(outcome);
   });
 
-  it.each(named)("an older engine's card %s reads the same", (_, { card }) => {
+  // Send it myself came after `outcome`, so no older engine sends a card the user sent themselves.
+  const fromOlderEngines = named.filter(([, { kept }]) => kept.ending?.kind !== "sent_yourself");
+
+  it.each(fromOlderEngines)("an older engine's card %s reads the same", (_, { card }) => {
     const { outcome, ...sent } = card;
     // An older engine kept its reasons only in its words: the app reads none but a rate limit's.
     const reason = outcome.reason?.kind === "rate_limited" ? outcome.reason : null;

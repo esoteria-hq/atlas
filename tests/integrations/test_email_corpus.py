@@ -17,12 +17,12 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_microsoft import FakeMicrosoft, OutlookMail
 from tests.fakes.google_data import Mail
 
-USER = "vivek@esoteria.ai"
+USER = "rowan@example.com"
 # Who sent each sample.
 SENDERS = {
     "apple-mail-inline-photo": "lena.fischer@acme.com",
     "calendar-invite": "priya@acme.com",
-    "calendar-invite-updated": "akash@northwind.io",
+    "calendar-invite-updated": "sasha@northwind.io",
     "forwarded": "priya@acme.com",
     "gmail-thread-1": "priya@acme.com",
     "gmail-thread-2": USER,

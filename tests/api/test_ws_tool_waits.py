@@ -33,7 +33,7 @@ type Json = dict[str, Any]
 
 # A busy channel in Esoteria: 40 messages a minute apart, the newest last.
 BUSY = (
-    SlackChannel("C0BUSY", "busy", members=("U0VIVEK", "U0SAM")),
+    SlackChannel("C0BUSY", "busy", members=("U0ROWAN", "U0SAM")),
     *[
         SlackPost("C0BUSY", "U0SAM", f"{1791550000 + 60 * n}.000100", f"Note {n}")
         for n in range(40)
@@ -41,7 +41,7 @@ BUSY = (
 )
 QUOTE = SlackFile("F0QUOTE", "Quote.pdf", pdf_with("Enterprise price is $40 per seat"), "U0SAM")
 GLOBEX = SlackWorkspace("T0GLOBEX", "Globex", "globex")
-VIVEK_IN_GLOBEX = SlackMember("U0VIVEKG", "vivek@globex.com", real_name="Vivek K", handle="vivek")
+ROWAN_IN_GLOBEX = SlackMember("U0ROWANG", "rowan@globex.com", real_name="Rowan K", handle="rowan")
 READ_LIMIT = "it limits how often Atlas may read"
 READ_LIMITED = {"provider": "Slack", "reason": READ_LIMIT, "seconds": 60, "permission": None}
 
@@ -174,9 +174,9 @@ def test_every_slack_tool_shows_its_wait_on_a_busy_slack(
 def test_each_wait_on_googles_ladder_shows_while_it_lasts(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, bridge: bool
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai")
-    fake_google.mailbox("vivek@esoteria.ai").add(Mail("t1", "Priya <priya@acme.com>", "Contract"))
-    fake_google.busy_gmail("vivek@esoteria.ai", times=2)
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
+    fake_google.mailbox("rowan@example.com").add(Mail("t1", "Priya <priya@acme.com>", "Contract"))
+    fake_google.busy_gmail("rowan@example.com", times=2)
 
     events = run_once(fake_openai, rpc, "SearchEmailThreads", {"words": "contract"}, bridge=bridge)
 
@@ -194,8 +194,8 @@ def test_each_wait_on_googles_ladder_shows_while_it_lasts(
 def test_a_wait_on_microsoft_shows_while_it_lasts(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_microsoft: FakeMicrosoft
 ) -> None:
-    connect_microsoft(rpc, browser, fake_microsoft, "vivek@contoso.com")
-    fake_microsoft.mailbox("vivek@contoso.com").add(
+    connect_microsoft(rpc, browser, fake_microsoft, "rowan@contoso.com")
+    fake_microsoft.mailbox("rowan@contoso.com").add(
         OutlookMail("m1", "c1", "Raj <raj@acme.com>", "Contract")
     )
     fake_microsoft.throttle(1, status=503, retry_after=3)
@@ -215,7 +215,7 @@ def test_a_step_waiting_on_two_workspaces_at_once_shows_one_wait_until_both_are_
     fake_slack: FakeSlack,
     waits: Waits,
 ) -> None:
-    connect_slack(rpc, browser, fake_slack, GLOBEX, VIVEK_IN_GLOBEX)
+    connect_slack(rpc, browser, fake_slack, GLOBEX, ROWAN_IN_GLOBEX)
     fake_slack.busy("search.messages", 2, retry_after=5)
     waits.hold = Hold()
     fake_openai.reply(ToolCall("SearchSlack", {"words": "meet"}, call_id="call-1"))
@@ -316,7 +316,7 @@ def test_an_approved_send_retries_a_busy_provider_without_sending_twice(
     fake_microsoft: FakeMicrosoft,
     waits: Waits,
 ) -> None:
-    connect_microsoft(rpc, browser, fake_microsoft, "vivek@contoso.com")
+    connect_microsoft(rpc, browser, fake_microsoft, "rowan@contoso.com")
     fake_microsoft.throttle(1, retry_after=4, only="/send")
     events = run_once(
         fake_openai,
@@ -329,5 +329,5 @@ def test_an_approved_send_retries_a_busy_provider_without_sending_twice(
     assert waits == []
     assert commit(fake_openai, rpc, events)["status"] == "sent"
     assert waits == [4]
-    assert len(fake_microsoft.mailbox("vivek@contoso.com").sent) == 1
+    assert len(fake_microsoft.mailbox("rowan@contoso.com").sent) == 1
     assert rpc.call("task.list")["tasks"][0]["status"] == "completed"

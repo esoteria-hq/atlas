@@ -62,7 +62,7 @@ export interface TrailRecord {
   /** The other pages such a change rewrote (a delete's ties), by name: its receipt's Also
    * changed. */
   changed?: string[];
-  /** Its door (Akash, round 6: the month line counts money in play): the dollar it put in play in
+  /** Its door (the month line counts money in play): the dollar it put in play in
    * a book, with what it rests on and how it was worked out, the same as on the card the rep said
    * yes to; or an answer, which carries none. Absent until the engine says (ESO-90). */
   worth?: Worth | "answer";
@@ -89,6 +89,13 @@ export interface TrailRecord {
   area?: string;
 }
 
+/** How many of this month's actions in the user's name went on one say-so (none recorded: no
+ * `by`). */
+export interface MonthBy {
+  by?: { kind: TrailByKind; name?: string };
+  count: number;
+}
+
 export interface TrailPage {
   /** Live first, then newest first. */
   records: TrailRecord[];
@@ -99,6 +106,8 @@ export interface TrailPage {
   counts: Record<TrailKind, number>;
   /** What Atlas did and made today, in the rep's day. */
   today: { did: number; made: number };
+  /** The whole Trail's actions in the user's name this month, by say-so, whatever was read. */
+  month: MonthBy[];
   /** The stores Atlas couldn't read just now, by name (files, learned, runs…); their records are
    * missing. */
   unreadable: string[];

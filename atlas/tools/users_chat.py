@@ -4,8 +4,8 @@ card's sign-in work their Continue on the card started. A saved login is filled 
 is there: a routine's, Atlas's own or an event's run never does, nor a Subagent, nor a run Atlas
 carried on by itself after the user's turn had ended (a background command's news, a busy model
 provider's wait, work that lost its place, the user's Continue after a stop): nobody may be there
-to see it. The chat its own helpers' reports wake is still the user's turn, as Grok Bot's chat is
-(.scratch/cloud-computer-grok/spec.md, Routines and logins;
+to see it. The chat its own helpers' reports wake is still the user's turn
+(docs/specs/2026-10-29-cloud-computer.md, Routines and logins;
 docs/adr/2026-10-29-a-run-nobody-watches-leaves-a-login-card.md,
 docs/adr/2026-11-15-a-login-cards-sign-in-fills-the-saved-login-first.md,
 docs/adr/2026-11-18-the-chat-its-helpers-wake-is-still-the-users-turn.md)."""

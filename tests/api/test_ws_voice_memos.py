@@ -1,4 +1,4 @@
-"""A voice memo, Grok Bot's way: a SendToUser of words alone with voice_memo, shown as a memo the
+"""A voice memo: a SendToUser of words alone with voice_memo, shown as a memo the
 user plays; its speech is made by Deepgram's Aura-2 the first time a stretch is played, costed then
 and kept, and no audio file follows it in the same turn
 (docs/adr/2026-11-04-atlas-speaks-voice-memos-with-deepgram-aura-2.md)."""
@@ -248,7 +248,7 @@ def test_no_audio_file_follows_a_memo_in_its_turn_but_one_may_in_the_next(
     ]
 
 
-def test_a_memo_is_spoken_in_grok_bots_stretches() -> None:
+def test_a_memo_is_spoken_in_stretches() -> None:
     sentence = "This is one short sentence of the memo. "  # 40 characters
     long = sentence * 200
 

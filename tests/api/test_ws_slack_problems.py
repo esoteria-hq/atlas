@@ -27,7 +27,7 @@ pytestmark = pytest.mark.usefixtures("streaming_chat")
 ACME = SlackWorkspace("T0ACME", "Acme", "acme")
 PRIYA = SlackMember("U0PRIYA", "priya@acme.com", real_name="Priya Rao")
 GLOBEX = SlackWorkspace("T0GLOBEX", "Globex", "globex")
-VIVEK = SlackMember("U0VIVEK", "vivek@globex.com", real_name="Vivek K", handle="vivek")
+ROWAN = SlackMember("U0ROWAN", "rowan@globex.com", real_name="Rowan K", handle="rowan")
 CONNECT_SLACK = (
     "No Slack workspace is connected. Ask the user to connect Slack on the Connectors page."
 )
@@ -83,14 +83,14 @@ def test_a_workspace_that_needs_reconnecting_tells_chat_why(
 def test_a_workspace_that_fails_is_named_while_the_others_answer(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_slack: FakeSlack
 ) -> None:
-    connect_slack(rpc, browser, fake_slack, GLOBEX, VIVEK)
-    fake_slack.refuse("U0VIVEK", "token_revoked")
+    connect_slack(rpc, browser, fake_slack, GLOBEX, ROWAN)
+    fake_slack.refuse("U0ROWAN", "token_revoked")
 
     result = run_tool(fake_openai, rpc, "SearchSlack", {"words": "pricing"})
 
     assert [m["workspace"] for m in result["messages"]] == ["Acme"]
     assert result["problems"] == [
-        "Globex: vivek@globex.com in Globex needs reconnecting: You were signed out of this Slack"
+        "Globex: rowan@globex.com in Globex needs reconnecting: You were signed out of this Slack"
         " workspace, or its admin removed Atlas. Ask the user to press Reconnect on the"
         " Connectors page."
     ]

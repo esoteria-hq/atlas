@@ -1,5 +1,5 @@
 // What Make reads from an engine newer than this window knows (FIX-SPEC-R6 S24): `make.kinds`
-// (engine ask 5e; needs Vivek: V31, V36) and `brand.get` (engine ask 6; needs Vivek: V35). Neither
+// (engine ask 5e; V31, V36) and `brand.get` (engine ask 6; V35). Neither
 // is in the generated contract yet, so neither is read in the product (`MAKE_READS` is empty):
 // each is a typed read the day its method lands, one line here. An engine older than the window
 // that answers method-not-found is taken as "absent" (the interim path runs, no error is shown)

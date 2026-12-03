@@ -1,5 +1,5 @@
-"""Atlas starts a typed Subagent with a short title and a self-contained prompt, as Grok Bot's
-`Task` does; the engine adds where the work came from."""
+"""Atlas starts a typed Subagent with a short title and a self-contained prompt through `Task`;
+the engine adds where the work came from."""
 
 import json
 import time
@@ -157,10 +157,10 @@ def test_a_readonly_executor_gets_no_changing_tool_and_is_told_so(
     names = {tool["name"] for tool in child["tools"]}
     assert "SearchEmailThreads" in names
     assert not names & {"EditCrmRecord", "EditCalendarEvent", "SaveEmailDraft"}
-    # Grok Bot's readonly executor keeps Shell, told to modify nothing.
+    # The readonly executor keeps Shell, told to modify nothing.
     assert "Shell" in names
     assert "Operate in readonly mode: do not modify anything." in prompt_sent(child)
-    # Grok Bot's readonly executor keeps the irreversible actions; Atlas's ordinary edits go.
+    # The readonly executor keeps the irreversible actions; Atlas's ordinary edits go.
     assert "## Irreversible and externally visible actions" in prompt_sent(child)
     assert "An ordinary edit the user asked for" not in prompt_sent(child)
     refused = next(
@@ -185,7 +185,7 @@ def _result(fake_openai: FakeOpenAI, call_id: str) -> Json:
 def test_an_assignment_naming_a_tool_the_subagent_lacks_tells_atlas_to_do_that_step_itself(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Grok Bot's dispatch notice: a tool the parent has, named in the prompt, that the type lacks.
+    # The dispatch notice: a tool the parent has, named in the prompt, that the type lacks.
     fake_openai.reply(
         ToolCall(
             "Task",

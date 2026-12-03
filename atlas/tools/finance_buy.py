@@ -389,7 +389,7 @@ register(
     needs=Account("finance"),
     namespace="finance",
     step=("prepare", "a purchase for your approval"),
-    effects=Effects(makes_card=True),
+    effects=Effects(makes_card=True, always_asks=True),
     row=("Buy and pay", "spends"),
     # It chooses its paying account after reading payment methods, and checks that account then.
     target=NO_ACCOUNT_YET,

@@ -9,7 +9,7 @@ page, and the run is told the reason word for word and hands the user the Screen
 the reply, and a background run's form is a card on Approvals (`api/secure_forms.py`). The user's
 Submit fills the page in the engine (`approvals.secure_form_fills`) and carries the work on with a
 receipt per field; a missed field whose value is still held is pointed at its new target with
-`RemapSecureFormFields`, never asked for again (.scratch/cloud-computer-grok/spec.md, The Secure
+`RemapSecureFormFields`, never asked for again (docs/specs/2026-10-29-cloud-computer.md, The Secure
 Form). Filling never counts as approval to submit."""
 
 import json

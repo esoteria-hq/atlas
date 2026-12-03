@@ -12,7 +12,7 @@ The memory page's reads and changes: `memory.overview`, `memory.files`, Recently
   `context`; MEMORY.md's Facts, How you sell and Preferences. A file that can't be read leaves its
   sections null (named in the overview's `unavailable`: About you and Context, or Facts, How you
   sell and Preferences), never empty. Each line's source and time are the memory log's newest
-  record writing it, followed back through the moves that carried it into Muse's sections (a chat
+  record writing it, followed back through the moves that carried it into these sections (a chat
   with its title, Compose, or a routine as `reader`; a line the memory upkeep learned from an
   email the user sent, `email` with its subject as `title` and whom it went to as `to`, and one
   from a Slack message the user wrote, `slack` with its `channel` (`#deals`) or whom its DM is

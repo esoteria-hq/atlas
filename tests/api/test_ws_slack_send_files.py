@@ -29,8 +29,8 @@ from tests.fakes.slack_uploads import Completion
 
 type Json = dict[str, Any]
 
-REP = "vivek@esoteria.ai"
-OUTLOOK = "vivek@contoso.com"
+REP = "rowan@example.com"  # allow-word: rep
+OUTLOOK = "rowan@contoso.com"
 DECK = b"%PDF-1.4 the Acme proposal"
 
 
@@ -41,7 +41,7 @@ def esoteria(rpc: Rpc, browser: TestClient, fake_slack: FakeSlack) -> None:
 
 @pytest.fixture
 def drive(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> None:
-    """Vivek's Google account, whose Drive holds the Acme proposal."""
+    """Rowan's Google account, whose Drive holds the Acme proposal."""
     connect_google(rpc, browser, fake_google, REP)
     fake_google.drive(REP).add(
         DriveFile("d2", "Acme proposal.pdf", "application/pdf", content=DECK)
@@ -82,7 +82,7 @@ def test_a_drive_file_and_the_words_arrive_as_one_message(
         (post.user, post.text, post.files)
         for post in fake_slack.content(ESOTERIA).posts
         if post.channel_id == "C0DEALS"
-    ] == [("U0VIVEK", "The deck, <@U0SAM>.", (("F0UP1", "Acme proposal.pdf"),))]
+    ] == [("U0ROWAN", "The deck, <@U0SAM>.", (("F0UP1", "Acme proposal.pdf"),))]
 
     assert (updates[-1]["status"], updates[-1]["link"]) == (
         "sent",

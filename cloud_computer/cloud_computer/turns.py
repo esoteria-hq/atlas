@@ -85,6 +85,10 @@ class Turns:
         minutes between two steps). A request of no run (the Screen's) begins none."""
         return session_id is not None and session_id != self._run
 
+    def run_going(self) -> bool:
+        """Whether a run took the browser and hasn't let go, however long it has been quiet."""
+        return self._run is not None
+
     def _let_go_of_quiet_holder(self) -> None:
         if self._holder is not None and self._clock() - self._holder_asked > self._quiet_after:
             self._holder = None

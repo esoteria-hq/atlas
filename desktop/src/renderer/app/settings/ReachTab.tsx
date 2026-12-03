@@ -1,4 +1,4 @@
-// Settings › Auto-review (Grok Bot's Settings → General → Auto-review): what
+// Settings › Auto-review: what
 // Atlas can do without asking the user. Their rules first (`AutoReview.tsx`), then what always
 // asks them whatever a rule says (the floor, `atlas/tools/floor.py`, said as tags), texts
 // (`TextSends.tsx`), the apps on their Mac they always allow (`MacAppGrants.tsx`), and where each

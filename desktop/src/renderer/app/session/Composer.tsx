@@ -109,10 +109,13 @@ export function Composer({
   // A chat arrives with focus in its composer, and opened again (its rail entry pressed) takes it
   // back there: typing is a chat's one act (Rule C.3). Shift+Tab from here reaches the open card's
   // keys above it. Only by the page's rule (`focusFree`): focus moved since the page changed stays.
-  // A new chat learning its id is no arrival, so it takes no focus.
+  // A new chat learning its id is no arrival, so it takes no focus. The caret goes after the words
+  // the box kept, so the next character continues them instead of landing in front (ESO-915).
   useEffect(() => {
     const box = field.current;
-    if (box && focusFree(box.closest("main"))) box.focus({ preventScroll: true });
+    if (!box || !focusFree(box.closest("main"))) return;
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(box.value.length, box.value.length);
   }, [opened]);
 
   const submit = async (event: FormEvent) => {
@@ -268,7 +271,7 @@ function SendKey({
       <Icon name="stop" size="s" />
     </Button>
   ) : (
-    // Solid ink once words wait to go, as Grok Bot's send key fills when the user writes.
+    // Solid ink once words wait to go.
     <Button
       type="submit"
       variant={ready && !disabled ? "primary" : "ghost"}

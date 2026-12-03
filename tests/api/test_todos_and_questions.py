@@ -37,7 +37,7 @@ def test_no_reminder_when_the_list_is_settled_or_the_run_asks_the_rep(
 def test_the_users_answer_carries_on_the_step_that_waited_on_it_at_once(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Live 2026-10-21 a step read "blocked: Akash's choice is needed" for 25 minutes after he
+    # Live 2026-10-21 a step read as blocked on the user's choice for 25 minutes after they
     # answered, until the model got round to updating its own list.
     blocked = {
         "id": "target",

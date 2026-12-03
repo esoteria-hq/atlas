@@ -30,7 +30,7 @@ from atlas import paths
 from atlas.harness import claude_subscription, claude_turns
 from atlas.harness.claude_history import one_shot
 from atlas.harness.claude_subscription import NOT_INSTALLED
-from atlas.harness.model_errors import ModelError, ModelNotSetUp
+from atlas.harness.model_errors import ModelError, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
 from atlas.store.sessions import JsonObject, ToolCall
 
@@ -47,7 +47,7 @@ async def reply(
     `token` (from `claude setup-token`) when the user pasted one, and `body` the Responses API
     call the request makes (`responses_body`), whose instructions and input Claude is told.
 
-    Raises ModelNotSetUp when Claude Code is gone or isn't signed in, and ModelError for anything
+    Raises YourKeyNeeded when Claude Code is gone or isn't signed in, and ModelError for anything
     else that kept Claude from answering: a retryable one when the plan is at its limit."""
     answer = _answer_tool(request)
     schema = _schema(request, answer)
@@ -72,7 +72,7 @@ async def reply(
                     case _:
                         pass
     except CLINotFoundError as gone:
-        raise ModelNotSetUp(NOT_INSTALLED, cause="Claude Code is not installed") from gone
+        raise YourKeyNeeded(NOT_INSTALLED, cause="Claude Code is not installed") from gone
     except ClaudeSDKError as failed:
         logger.warning("a call on Claude failed: %s", type(failed).__name__)
         raise ModelError(claude_turns.NOT_FINISHED) from failed
@@ -110,7 +110,7 @@ def _replied(
 
 def _failure(result: ResultMessage | None, error: str | None) -> ModelError:
     if error == "authentication_failed":
-        return ModelNotSetUp(claude_turns.NOT_SIGNED_IN, cause="Claude Code is not signed in")
+        return YourKeyNeeded(claude_turns.NOT_SIGNED_IN, cause="Claude Code is not signed in")
     if error in ("billing_error", "rate_limit"):
         return ModelError(claude_turns.AT_ITS_LIMIT, status=_BUSY)
     status = result.api_error_status if result else None

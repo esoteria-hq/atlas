@@ -31,7 +31,7 @@ def _ci_run(thread: str, commit: str, *, passed: bool = False) -> Mail:
     status = "Success" if passed else "Failure\r\nJobs: python-tests (shard 3/6) failed"
     return Mail(
         thread,
-        "Vivek V Kashyap <notifications@github.com>",
+        "Rowan V Holland <notifications@github.com>",
         f"[{REPO}] PR run {outcome}: ci - Atlas keeps the pilot's order form in Documents "
         f"({commit})",
         text=(
@@ -255,7 +255,7 @@ SCENARIOS: dict[str, list[Mail]] = {
     "ci-merged": [
         Mail(
             "pr-512",
-            "Vivek V Kashyap <notifications@github.com>",
+            "Rowan V Holland <notifications@github.com>",
             f"Re: [{REPO}] {PR}",
             text=(
                 "Merged #512 into main.\r\n\r\n-- \r\nReply to this email directly, view it on "

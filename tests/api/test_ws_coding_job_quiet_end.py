@@ -1,6 +1,6 @@
-"""A coding job's end that brings nothing new ends the woken turn in silence, as Grok Bot's revival
-lets it ("If it is stale, irrelevant, already handled, or a duplicate … just stay silent",
-subagent-revival-prompt.ts, line 112): it is not reminded it owes a reply, as a click's wake is,
+"""A coding job's end that brings nothing new ends the woken turn in silence ("If it is stale,
+irrelevant, already handled, or a duplicate … just stay silent"): it is not reminded it owes a
+reply, as a click's wake is,
 and the words it ends on alone are not sent for it."""
 
 import pytest

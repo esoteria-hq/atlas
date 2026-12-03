@@ -12,7 +12,7 @@ See `docs/adr/2026-10-15-requests-authorize-ordinary-work.md`. Protected login r
 Take over and Hand back. Durable tasks and general subagents operate independently of a Device.
 A routine's, Atlas's own or an event's run never fills a Vault secret or shows a Secure Form: at a
 sign-in saved sign-ins don't pass it leaves a login card (`store.login_cards`, one per routine and
-site) and finishes the rest of its work (`.scratch/cloud-computer-grok/spec.md`, Routines and
+site) and finishes the rest of its work (`docs/specs/2026-10-29-cloud-computer.md`, Routines and
 logins).
 Routine configuration and execution delivery also follow
 `docs/specs/2026-10-11-routine-chat-and-results.md`: routines saved with no yes

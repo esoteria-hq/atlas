@@ -1,6 +1,6 @@
 // How long a line to Atlas waits before it dials again: one rule for every line, the chat socket
 // (chat-socket.ts, engine-client.ts), the device line (main/device/line.ts) and the traffic line
-// (main/mac-route/line.ts), taken from Grok Bot's for its transcript stream
+// (main/mac-route/line.ts), as the chat connection's issue says
 // (.scratch/state-machines/issues/13-chat-connection.md); and the redials of a line main keeps in
 // the background (`lineRedials`), which spread their failure waits. The helper's restarts
 // (main/helper/client.ts) double the same way (`doublingWait`).

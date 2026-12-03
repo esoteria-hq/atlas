@@ -1,4 +1,4 @@
-// An email or Slack draft card's menu: Grok's Send without a draft (`approval.drafts_off`), after
+// An email or Slack draft card's menu: Send without a draft (`approval.drafts_off`), after
 // which the engine sends that account's next message with no draft card after Auto Review. The
 // card itself still waits for the user's Send, and hears its new state as approval.update, as
 // every client does; a refusal comes back as words to show. Allow these recipients goes with the

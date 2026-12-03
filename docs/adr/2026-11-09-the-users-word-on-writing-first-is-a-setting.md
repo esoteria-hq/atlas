@@ -41,19 +41,14 @@ Round would ever be told it closes the day.
 What to raise or skip, and the tone, stay Preferences in MEMORY.md, which the chat, the Decision
 model and every proactive run already read.
 
-Grok Bot has two tools for this: `EditProactivityPreferences`, one free-text note replaced whole
-("A complaint or an aside counts, such as "you check in too much" or "not at night"",
-`~/code/atlas-studies/grokbot/updates-2026-11-09/proactivity.md:112-113`), and `SetProactiveMessaging
-{ allowed, surface: all | texts | app }` (same file, line 110). Atlas copies the trigger (an aside
-counts, as that note's; call it as soon as they ask, then confirm in one sentence,
-`~/code/grok-re/system-prompt/tools-all/TOOLS.md:1356`) but not the shapes. Grok Bot's switch says
-"Replies to them, and routines they set up, are not affected" (TOOLS.md:1356): in Atlas a routine still runs at its time and its document still
-lands; only the notice of a card it needs the user for waits for their hours, since that is
+A complaint or an aside counts, such as "you check in too much" or "not at night": the model
+calls `SetWritingFirst` as soon as the user says it, then confirms in one sentence. A routine the
+user set up still runs at its time and its document still lands; only the notice of a card it needs the user for waits for their hours, since that is
 Atlas writing to them unasked at that hour.
 
 ## Considered options
 
-- **A free-text note, as Grok Bot keeps.** A note only the model reads can't stop a notification
+- **A free-text note.** A note only the model reads can't stop a notification
   at 7am: the run that makes the card may follow it, but nothing holds the notice, and the
   Decision model's judgment varies run to run. MEMORY.md's Preferences already is that note.
 - **An on/off switch with surfaces.** Atlas has no texting surface, and "stop messaging me first"

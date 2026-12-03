@@ -4,7 +4,7 @@ the voice file, the memory log and the daily files (Recently learned, and Heard,
 what work someone else's message started saved, until the user keeps or dismisses it). A file
 that can't be read
 is named, never shown empty; each line's source and time come from the memory log's newest record
-that wrote it (followed back through the moves that carried it into Muse's layout), and a line
+that wrote it (followed back through the moves that carried it into today's layout), and a line
 the log never saw has neither (never a guess). Facts' "Rewritten" is the memory upkeep's last
 check and the next, its job's last run and next run. The user's brief notes and switches follow,
 from the profile's database (`memory_briefs`). Every line is sent as stored and as shown to the

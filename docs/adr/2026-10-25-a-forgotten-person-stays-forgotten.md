@@ -89,7 +89,7 @@ the forgotten one, when its own address counted as a handle a kept page holds. "
 it holds all the words of a full name in any order, or the one word of a one-word name, and is a
 kept page only when another kept page shares a handle with it, or it already went by that name
 at a handle it keeps. A page that takes the name only now, a Left out record grown, takes the
-user's word. The cost: a page named by an address that spells the name (tom.reed@gmail.com)
+user's word. The cost: a page named by an address that spells the name (tom.reed@example.com)
 takes the user's word too, since Atlas can't tell that address from the forgotten person's new one.
 
 ## An undo lifts its own delete's mark, and no other (2026-11-16)

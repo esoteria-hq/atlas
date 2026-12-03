@@ -67,7 +67,8 @@ developer approved the five screens on 2026-11-30 (the Design artifact "Atlas fi
 ## Consequences
 
 - **The engine's version is the source's, not the app's.** The app updates itself; the engine
-  doesn't. An update path for the engine is still open.
+  doesn't. An update path for the engine is still open (since closed:
+  `docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md`).
 - **The kept sign-in gives the gateway a Device key that sits unused** on a computer that chose
   this Mac.
 - **The approved Where screen's "You can change this later in Settings" was left out:** no

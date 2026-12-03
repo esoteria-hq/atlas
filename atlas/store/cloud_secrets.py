@@ -1,10 +1,10 @@
 """Secrets for the cloud computer's commands: an API key or token the user saved under a name, which
-every command of every task gets as an environment variable (`$NAME`), as Grok Bot's box secrets
-do. Each is sealed with the Vault's key and bound to its name, so the database and its copies keep
+every command of every task gets as an environment variable (`$NAME`).
+Each is sealed with the Vault's key and bound to its name, so the database and its copies keep
 only ciphertext, and opens and stays shut with the Vault (`store.vault.sealing_key`). The machine
 keeps none: each command's request carries them (`environment`). Once saved or opened a value is
 masked in everything Atlas shows the model or keeps (`credential_values.remember`); only names
-leave here otherwise. Grok Bot's limits hold: a variable's name, none the runtime uses, at most
+leave here otherwise. The usual limits hold: a variable's name, none the runtime uses, at most
 100, 32 KiB each and 96 KiB together; and Atlas's own: at least 8 characters, so masking catches
 it, and no NUL, which the cloud computer refuses
 (docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md)."""
@@ -31,7 +31,7 @@ MOST_SECRETS = 100
 LEAST_VALUE = 8
 MOST_VALUE = 32 * 1024
 MOST_TOGETHER = 96 * 1024
-# The variable listing every saved secret's name, as Grok Bot's box sets its own.
+# The variable listing every saved secret's name.
 NAMES_VARIABLE = "ATLAS_SECRET_NAMES"
 _NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
 # What the cloud computer's runtime sets itself; the cloud computer refuses them too.

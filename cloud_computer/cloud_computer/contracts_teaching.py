@@ -18,7 +18,7 @@ class TeachingRequest(_Contract):
 
 class TeachingDelete(TeachingRequest):
     """Delete a demonstration and its recording. The user's Discard leaves the task with whoever
-    holds it, as Grok Bot's does; `give_back`, the engine's restart dropping one it cut off,
+    holds it; `give_back`, the engine's restart dropping one it cut off,
     also gives back the task a demonstration still recording gave the user, as the service's own
     restart does."""
 

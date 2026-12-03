@@ -7,7 +7,7 @@
 // Details folding the exact request; its content; a rule box; its keys, the main key last and
 // wearing its book's dot (`CardMainKey`); and a warning as a caption under the sheet. The lit one
 // wears the dot light (.scratch/card-system/spec.md decisions 3 and 4,
-// docs/adr/2026-11-02-cards-take-grok-bots-layout-in-atlas-look.md). The about line says where an
+// docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md). The about line says where an
 // Atlas card came from in a few words ("Weekly prospects routine", or the app item's app and short
 // reference with Open to it: "Linear · ESO-92 · Open"); inside a chat the user's message is the
 // context, so it isn't drawn. Settled in a chat, a card shrinks to its settled line (GLOSSARY:
@@ -122,7 +122,7 @@ const onBody = (event: { target: EventTarget }) =>
   !(event.target instanceof Element && event.target.closest("button, a[href], [role='button']"));
 
 /** Each book's main key: black with the worth's dot, cobalt for Grow and oxblood for Save; plain
- * black without a figure. Never orange or red (`docs/adr/2026-11-02-cards-take-grok-bots-layout-in-atlas-look.md`). */
+ * black without a figure. Never orange or red (`docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md`). */
 const MAIN_KEY = { grow: "yes", save: "save" } as const;
 
 /** The card's main key, rightmost in its keys, wearing its book's dot. `quiet` while another key
@@ -401,7 +401,7 @@ export type KindWord<T extends string = string> = T extends "" ? never : T;
  * source and what it is (its kind word, always), where it came from (outside a chat: its routine,
  * its app item, else its origin's words, `ORIGIN_WORDS`), and at the end its pill (`tag`: its money
  * while it waits, `app/approvals/CategoryTag.tsx`, else its state, `CardStatePill`; `pillSays`
- * decides both). No card shows a time, as no Grok Bot card does (the user, 2026-11-06). `meta`
+ * decides both). No card shows a time (the user, 2026-11-06). `meta`
  * says more of the kind where no about line does ("Atlas proposes"). */
 export function CardHead<K extends string>({
   icon,

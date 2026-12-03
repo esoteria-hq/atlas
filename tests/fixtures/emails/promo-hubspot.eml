@@ -1,12 +1,12 @@
-Return-Path: <1axbtlhgefpx7ws5cd2ze2w8xrhwfc6bhvpmhr-vivek=esoteria.ai@bf03x.hubspotemail.net>
+Return-Path: <1axbtlhgefpx7ws5cd2ze2w8xrhwfc6bhvpmhr-rowan=esoteria.ai@bf03x.hubspotemail.net>
 Received: from bf03x.hubspotemail.net (bf03x.hubspotemail.net. [143.244.80.112])
         by mx.google.com with ESMTPS id d75a77b69052e-4a2e1b3c0a1si1172cf.233.2026.10.14.07.01.09
-        for <vivek@esoteria.ai>; Tue, 14 Oct 2026 07:01:09 -0700 (PDT)
+        for <rowan@example.com>; Tue, 14 Oct 2026 07:01:09 -0700 (PDT)
 DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; s=hs1; d=northwind.io; h=From:To:Subject:Date:Message-ID; bh=YmFy; b=c2ln
 Date: Tue, 14 Oct 2026 14:01:08 +0000
 From: Northwind <hello@northwind.io>
 Reply-To: hello@northwind.io
-To: vivek@esoteria.ai
+To: rowan@example.com
 Message-ID: <1760450468112.4b7d2a3c-9e1f-4f0a-8c2b-1d3e5f7a9b0c@bf03x.hubspotemail.net>
 Subject: Your Q4 pipeline playbook is here
 MIME-Version: 1.0
@@ -25,7 +25,7 @@ Your Q4 pipeline playbook is here <https://d2v8tf04.na1.hubspotlinks.com/Ct=
 c/RI+113/d2v8tf04/VWbQ7m8Xk7nWW1Zq6Yj5dH9vZW3Kx1qB5mTQmbN7Z2kFk3qgyTW7lCdLW=
 6lZ3lFW3Zk8Qd8yqRtrW4Yb3sQ1kZp9xW2-ZgQq6N9fPkW5Kc6Fv3yD1cQN1Gx9Q8sPmbBW1>
 
-Hi Vivek,
+Hi Rowan,
 
 Q4 is when pipelines are won or lost. We put together a playbook with the
 five plays our top customers run in the last quarter of the year.
@@ -107,7 +107,7 @@ alt=3D"Northwind" src=3D"https://8822911.fs1.hubspotusercontent-na1.net/hub=
 none;max-width:100%;font-size:16px;" align=3D"middle"></a></div>
 <div class=3D"hs_cos_wrapper hs_cos_wrapper_type_rich_text" style=3D"color:=
 #23496d;font-size:15px;line-height:175%;padding:10px 20px;">
-<p style=3D"margin:0;"><span style=3D"color:#23496d;">Hi Vivek,</span></p>
+<p style=3D"margin:0;"><span style=3D"color:#23496d;">Hi Rowan,</span></p>
 <p style=3D"margin:10px 0 0;">Q4 is when pipelines are won or lost. We put =
 together a playbook with the <strong>five plays</strong> our top customers =
 run in the last quarter of the year.</p>

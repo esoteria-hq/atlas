@@ -1,4 +1,4 @@
-"""Reactions: one emoji Atlas puts on one of the user's messages, Grok Bot's tapback, kept with that
+"""Reactions: one emoji Atlas puts on one of the user's messages, a tapback, kept with that
 message (`DisplayMetadata.reaction`). The model finds a user message by its address, `t<id>u`
 from the id it is stored under, which every user message a chat's run sees starts with; the same
 emoji again takes the reaction off (.scratch/atlas-harness-v2/spec.md, Talking)."""

@@ -4,31 +4,30 @@ Which prompt each run reads and what it holds: the user's chat, Compose, routine
 
 Such a chat (a run offered `SendToUser`, `docs/guides/harness/speaking.md`) reads v2's prompt (`chat_instructions.py`, words in `chat_sections.py`, every change
 from the artifact in `chat_prompt_sources.md`) in place of the main instructions and SOUL.md:
-Grok Bot's sections with Muse's lines in the artifact's order, Atlas's own from Memory to Routines
-and briefs (Muse's two memory files, the Rolodex, where things go, proactivity, the built-in
+its sections in the artifact's order, Memory to Routines
+and briefs among them (the two memory files, the Rolodex, where things go, proactivity, the built-in
 briefs; Proactivity's words are in `proactivity_section.py`, and only the user's chat reads its
 lines on setting the Open item's Next check when a reply leaves the user a decision and on coming
 back to a quiet chat, a Comeback: a Wake-up, a routine's run, a brief and a check read the section
 without them), the chat's own instructions, then
 the per-turn blocks `<memory_context>` (the memory blocks, then the Rolodex's
 index), `<agent_skills>`
-(`registry.agent_skills_block`: Grok Bot's two lines, then today's skill list, cut to its 2% as
-the Skills section's is, with Grok Bot's line saying so under it when it was cut; the load-first
-rules are said in their own sections, as Grok Bot's are, by `registry.chat_load_first`) and `<dynamic_tool_catalog>` (Grok Bot's line that it is as the chat began, then each namespace's tools beyond those the chat sends (`discovery.CHAT_ALWAYS_SENT`) that the user's connections serve (`registry.tools_connected`), the atlas namespace's first-party line and each hinted tool's line, then
+(`registry.agent_skills_block`: its two opening lines, then today's skill list, cut to its 2% as
+the Skills section's is, with a line saying so under it when it was cut; the load-first
+rules are said in their own sections, by `registry.chat_load_first`) and `<dynamic_tool_catalog>` (a line saying it is as the chat began, then each namespace's tools beyond those the chat sends (`discovery.CHAT_ALWAYS_SENT`) that the user's connections serve (`registry.tools_connected`), the atlas namespace's first-party line and each hinted tool's line, then
 its MCP connectors), filled when the prompt is frozen from `chat_instructions.chat_facts`, and
-Grok Bot's closing lines. The user's routines are never in the prompt: as Grok Bot's
+the closing lines. The user's routines are never in the prompt: as an
 `<automation_status>` reminder (each routine's state, next run and last run;
 `chat_instructions.routines_now`), the Task note sends them when they differ from the last copy
 the conversation holds. Every Task note of a chat with coding jobs names them in `<coding_jobs>` (each one's id, title and state; `coding_job_news.in_the_chat`: those not archived, the newest `NAMED_IN_THE_NOTE`, and how many older ones `CodingAgent` list finds), so the ids SendToUser `coding_jobs` takes are at hand whenever the user asks about one. There is no `<task>`: the Task note names its own fields, and the
 chat's folder is where Your cloud computer says Shell starts. Files are attached to messages; SendToUser's description says how.
 
 A routine's run, a brief's and an Open item's check (Subagent types routineRun, brief and
-openItemCheck) read the chat's prompt, as Grok Bot's routine run reads its main one
-(`buildSandAutomationSubagentSystemPrompt`): `prompt._background_run` builds it through
+openItemCheck) read the chat's prompt:
+`prompt._background_run` builds it through
 `prompt._on_the_chats_prompt`, the one call of `chat_instructions.build` the chat, a Wake-up and
 these runs share, with the run's `kind` (only the user's chat, `talks_through_send_to_user`,
-reads the sections a live chat needs; the catalog is the kind's toolset's) and `run=` their own sections (the run section, Grok Bot's
-Automation run in Atlas's words; a routine's firing, `prompt._routine_firing`: the user's routine
+reads the sections a live chat needs; the catalog is the kind's toolset's) and `run=` their own sections (the run section; a routine's firing, `prompt._routine_firing`: the user's routine
 firing, not the user typing, a skill its instruction names loaded, tools it names looked up fresh,
 and with their tools where it reads its chat and what it delivered; how it keeps its own routine;
 a check's Running a routine, its item's live cards first, `LIVE_CARDS_FIRST`: news joined to a
@@ -45,7 +44,7 @@ chat's instructions, and the
 chat's blocks: USER.md and MEMORY.md in `<memory_context>`, the Rolodex's index,
 `<agent_skills>`, the catalog of their toolset and the tool-use
 closing lines without SendToUser's. Task helpers (executor, knowledgeWork, computerUse,
-userComputerUse) keep their short prompt with no memory, as Grok Bot's do.
+userComputerUse) keep their short prompt with no memory.
 
 The Coordinator's runs (surface `coordinator`: deciding on reports, and trigger `round`, its
 hourly round) read v2's style too (`coordinator_prompt.py`, built through
@@ -53,8 +52,8 @@ hourly round) read v2's style too (`coordinator_prompt.py`, built through
 opening and job (Deciding and Card words; Doing rounds: what other work did since the last round
 first, built on; triage into Open items, an item's check set to "now" when it needs work now;
 what the user set aside or dismissed left down unless it changed; no card; `WriteRoundNote`
-last), Grok Bot's safety preamble, the standing
-job with its examples, the work Atlas starts on its own, Muse's "you may not have the full
+last), the safety preamble, the standing
+job with its examples, the work Atlas starts on its own, the line "you may not have the full
 picture", then `chat_sections`' shared sections as they hold for a run nobody reads (each
 section's reusable lines are named constants there, so the chat's text and theirs can't drift),
 Time, Memory (read-only for the Coordinator), `<memory_context>` and the Rolodex's index (it has
@@ -66,15 +65,15 @@ tools, Bigger jobs and later checks, Delegating and its skills. Its sections sen
 work now to a Wake-up the round starts, never to the item's check
 (docs/adr/2026-11-05-the-round-starts-wake-ups.md).
 
-Every run that has CodingAgent (the chat, a routine's run, a Wake-up, the Coordinator) reads Grok
-Bot's Code changes after When your action needs approval (`prompt_sentences`, the chat's own lines
+Every run that has CodingAgent (the chat, a routine's run, a Wake-up, the Coordinator) reads the
+Code changes section after When your action needs approval (`prompt_sentences`, the chat's own lines
 in `chat_instructions._code_changes`; chat_prompt_sources.md): repository work goes to a coding
 job, a narrow lookup reads GitHub without a checkout, and a run nobody watches starts a job only
 on work the user or their routine asked for.
 
 Shared Skills guidance directs model-chosen loading before complex connector workflows and
 permits simple reads without a guide. It does not auto-load guide contents; an app's tool
-result that worked before its guide was loaded carries Grok Bot's guide reminder as news
+result that worked before its guide was loaded carries a guide reminder as news
 (`guide_reminders.py`, `docs/guides/harness/compression.md`). Prompt versions
 refresh this instruction in retained sessions at the next run. Model guide-use evidence is
 separate from scripted loading coverage (`evals/connector_guides/`).
@@ -107,7 +106,7 @@ Compose's `_IN_COMPOSE` finds the chat's words it rewrites by those constants.
 ## Financial research surface
 
 `surface="financial"` branches before the ordinary prompt sections (`docs/guides/harness/main-instructions.md`): Who you are,
-then its run section first, as Grok Bot's routine run places its Automation run
+then its run section first
 (`background_run_text.financial_run`: nobody watches, it assesses and changes nothing, it ends
 with `SubmitFinancialFindings`), neutral `financial_prompt.ROLE` (with settled money rulings), shared Rules that always
 hold, discovery/capability guidance, source

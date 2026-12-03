@@ -69,8 +69,8 @@ user's Stop ends following a job: one whose turn is over before it ended (a turn
 as when the user allowed the job on its card, failed, or was cut short) is read all the same, its
 card follows it, and each pass `chat_wakes.coding_job_ends` hands its end
 (`coding_jobs.ends_unheard`, wherever it ran) to the chat's turn going on or a hidden turn of
-Atlas's own (`chat_wakes.turn_to_tell`, which GitHub's news of a job uses too), as Grok Bot's
-finished cloud agent revives the bot's conversation. The hand-over moves only the task told
+Atlas's own (`chat_wakes.turn_to_tell`, which GitHub's news of a job uses too),
+so the chat hears when its job ends. The hand-over moves only the task told
 (`task_id`): every ask of the cloud computer names the task the job runs as (`runs_as`, the one
 that launched it or took it over with a follow-up), which the cloud computer holds it for, so the
 chat's later follow-ups, dump and the card's Open reach it. Every read of a receipt keeps the end
@@ -149,7 +149,7 @@ without asking.
 
 Every receipt is also read for routines (`api/github_routines.py`, its own loop): a routine whose
 trigger is `github` (`GitHubTrigger`: one picked Repository, by its connection and id, which
-`UpdateRoutine` looks up when it saves; Grok Bot's events, `pr-opened` to `ci-failed`; and its
+`UpdateRoutine` looks up when it saves; its events, `pr-opened` to `ci-failed`; and its
 filters `pr`, `user_allowlist`, `ci_branch`) starts a run for each delivery it matches, with the
 occurrence `github:<delivery id>`, so a delivery starts each routine once; the run is given the
 event's own data, labelled as data (`scheduler._what_changed`). CI is a check suite settling;
@@ -157,12 +157,11 @@ event's own data, labelled as data (`scheduler._what_changed`). CI is a check su
 author on review-* events, the assigner on issue-assigned, and never CI. The App's own comments
 and reviews start nothing. A routine on one pull request whose run a merge or close started (or
 joined) is deleted once that run ends, through `api/routines.delete` as the Routines page does
-(restorable; its runs stay in its history and on the Trail): Grok Bot's "babysit this PR" pack. A
+(restorable; its runs stay in its history and on the Trail). A
 receipt is looked at once (`github_event_receipts.routines_at`), again on the next pass only
 while the queue is full.
 
-GitHub's words are never the user's, as in Grok Bot, whose event wakes never carry its trusted
-routine marker: a routine's run a delivery started or joined (its occurrence `github:<delivery
+GitHub's words are never the user's: a routine's run a delivery started or joined (its occurrence `github:<delivery
 id>`, the follow-up run of a routine's coding job among them) and a turn of Atlas's own that
 GitHub's news started count as woken by someone else's message (`observations.OUTSIDE_DELIVERIES`
 and `github_events.woke_atlas`, read by `observations.woken_by_an_outside_message`), so each
@@ -178,8 +177,7 @@ The `code-changes` skill tells Atlas these four answers in the words it gives th
 (`cc-terminal`, `infra/cloud-computer/provision.sh`) in the task's bubblewrap sandbox, which
 binds the whole home folder, `/data/home`, read and write (`terminal.LocalTerminal._launch`,
 `terminal_sandbox.InHome`). So a job can read and change any file there, other tasks' files and
-other jobs' folders included. Grok Bot's cloud agent gets a machine of its own
-(`~/code/atlas-studies/grokbot/COMPUTER.md:170`); Atlas's jobs share this one home folder. A
+other jobs' folders included. Atlas's jobs share this one home folder. A
 coding job's sandbox puts an empty, throwaway folder over each of the 14 folders where
 command-line tools keep their sign-ins (`cli_logins.HOME_FOLDERS`: `.config`, `.local`, `.ssh`,
 `.aws`, `.docker`, `.kube`, `.azure`, `.gnupg` and the deploy tools' own) and binds back, read and

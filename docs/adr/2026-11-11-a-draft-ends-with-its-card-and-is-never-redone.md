@@ -21,8 +21,8 @@ drafts of Atlas's own work:
   changes nothing. A draft the user brought back is of work that wasn't stopped, so the
   pass leaves it.
 - **A card holding a waiting draft is never redone.** The tidy-up's `StartWakeUp` for such a card
-  is refused. Grok Bot never redrafts unasked: a discarded draft is "a decline and don't redraft
-  unasked" (`~/code/grok-re/system-prompt/cards/CARD-PRESSES.md:617`). The refusal and the
+  is refused: a draft is never redone unasked, since a new card for the same message asks the user
+  the same thing again. The refusal and the
   tidy-up's prompt say what to do instead. If what the draft offers has passed or no longer
   holds, the tidy-up withdraws the card saying why. If its source changed what the draft says (a
   new price in the CRM, a moved meeting), the tidy-up withdraws the card saying what changed and
@@ -37,10 +37,8 @@ them is the model's judgment, set out in its prompt, and code only refuses the o
 corrected draft therefore takes two steps the user can see: the old card withdrawn saying what
 changed, then the new card.
 
-Grok Bot's drafts don't expire ("Widget, draft card: No expiry found",
-`~/code/grok-re/system-prompt/cards/CARD-STATES-AND-RELIABILITY.md:324`). The user chose otherwise
-for Atlas's own work: a draft ends once its moment has passed, as every other card does. A chat's
-drafts keep Grok Bot's rule and never expire.
+For Atlas's own work, the user chose that a draft ends once its moment has passed, as every other
+card does. A chat's drafts never expire.
 
 Why: on the live profile `jordanatlas` (2026-11-11) a draft to Phil about a policy renewal had
 waited 342 hours. The policy lapsed on 31 October, and the tidy-up withdrew the card on

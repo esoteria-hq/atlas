@@ -10,9 +10,8 @@ file (`main/index.ts`). A new call edited three or four shared files. Now each f
 the main module that answers it. The preload builds `window.atlas` from every edge file it finds
 (`preload/edge.ts`). Main answers an edge with `answer(edge, { member: handler })` and tells a
 window with `tell(contents, event, value)` (`desktop/src/main/answer.ts`), both typed by the member.
-A new call adds to its feature's file; a new feature adds a file. This is Dune's typed edge per
-owner, declared once and read by both sides (`~/code/atlas-studies/grokbot/DUNE.md`, sections 3 and
-5), without its machinery.
+A new call adds to its feature's file; a new feature adds a file. Each edge is typed, has one
+owner, and is declared once and read by both sides.
 
 Mistakes fail where they are made, each naming the fix. Lint keeps Electron's IPC to `answer.ts` and
 the preload (`desktop/lint/config.mjs`). Two edges declaring one channel or member fail as the
@@ -29,6 +28,6 @@ member sends main and gets back, and a change to it asks to be recorded again.
 
 - **Keep one shape, one table and the wiring in main's start.** Rejected: every new call edited
   shared files, the reason for the change.
-- **Dune's edge machinery as it is.** Rejected: Atlas took the idea (one declaration per owner, read
-  by both sides, checked at start) and kept `window.atlas` as it was, rather than a new bridge the
+- **A new bridge with edge machinery of its own.** Rejected: Atlas keeps the idea (one declaration
+  per owner, read by both sides, checked at start) and keeps `window.atlas` as it was, rather than a new bridge the
   renderer would have to move to.

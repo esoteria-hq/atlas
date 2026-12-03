@@ -4,7 +4,7 @@
     "instruction": "reply saying Thursday at 2 works for the call",
     "screen": {
       "app": "Google Chrome",
-      "title": "Pricing for Q4 - vivek@esoteria.ai - Gmail",
+      "title": "Pricing for Q4 - rowan@example.com - Gmail",
       "url": "https://mail.google.com/mail/u/0/#inbox/FMfcgzQXKkWdcwVbCxTVVdQ"
     },
     "picture": "globex-pricing.png",
@@ -15,7 +15,7 @@
     "instruction": "reply that we can do 15% past 50 seats",
     "screen": {
       "app": "Google Chrome",
-      "title": "Pricing for Q4 - vivek@esoteria.ai - Gmail",
+      "title": "Pricing for Q4 - rowan@example.com - Gmail",
       "url": "https://mail.google.com/mail/u/0/#inbox/FMfcgzQXKkWdbXNpTvZsRmL"
     },
     "picture": "acme-pricing.png",
@@ -26,7 +26,7 @@
     "instruction": "what does she need from me?",
     "screen": {
       "app": "Google Chrome",
-      "title": "Renewal timeline - vivek@esoteria.ai - Gmail",
+      "title": "Renewal timeline - rowan@example.com - Gmail",
       "url": "https://mail.google.com/mail/u/0/#inbox/FMfcgzQXKkWdcPqLmNbVcXz"
     },
     "picture": "initech-renewal.png",
@@ -37,7 +37,7 @@
     "instruction": "reply saying Thursday at 3 is fine",
     "screen": {
       "app": "Google Chrome",
-      "title": "Renewal timeline - vivek@esoteria.ai - Gmail",
+      "title": "Renewal timeline - rowan@example.com - Gmail",
       "url": "https://mail.google.com/mail/u/0/#inbox/FMfcgzQXKkWdcRtYuIoPaSd",
       "selection": "can we push our renewal call from Tuesday to Thursday at 3?"
     },
@@ -48,7 +48,7 @@
     "instruction": "answer his questions: yes to HubSpot, and SSO is included",
     "screen": {
       "app": "Google Chrome",
-      "title": "Demo follow-up - vivek@esoteria.ai - Gmail",
+      "title": "Demo follow-up - rowan@example.com - Gmail",
       "url": "https://mail.google.com/mail/u/0/#inbox/FMfcgzQXKkWdcZxCvBnMqWe"
     },
     "expect": "t-demo-globex"
@@ -58,7 +58,7 @@
     "instruction": "reply saying yes",
     "screen": {
       "app": "Google Chrome",
-      "title": "Pricing for Q4 - vivek@esoteria.ai - Gmail",
+      "title": "Pricing for Q4 - rowan@example.com - Gmail",
       "url": "https://mail.google.com/mail/u/0/#inbox/FMfcgzQXKkWdcLkJhGfDsAa"
     },
     "expect": "ask"

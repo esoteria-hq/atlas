@@ -7,7 +7,7 @@ import {
 } from "../contract/generated";
 
 export const DESKTOP_VERSION = version;
-/** A build this many days old must update once a newer one is out, as Grok Bot's does, so no
+/** A build this many days old must update once a newer one is out, so no
  * computer runs an old Atlas for long after a release. */
 export const MAX_BUILD_AGE_DAYS = 14;
 /** A socket's subprotocols: the key, then this version; the website's has no key, which rides its

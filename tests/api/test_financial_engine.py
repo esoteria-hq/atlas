@@ -11,12 +11,12 @@ from fastapi.testclient import TestClient
 from pytest import MonkeyPatch
 
 from tests.api.atlas_card_results import settled
-from tests.api.grok_words import grok_words
 from tests.api.rpc import Rpc
 from tests.api.test_atlas_card_contract import routine_run
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
 from tests.fakes.fake_tavily import FakeTavily
+from tests.outside_words import outside_words
 from tests.waits import HANG_GUARD
 
 
@@ -635,13 +635,13 @@ def test_financial_checkpoint_and_prompt_refresh_keep_the_research_role(
     for request in requests:
         assert "# Financial research" in prompt_sent(request)
         assert "# Rules that always hold" in prompt_sent(request)
-        # Grok Bot's routine-run layout: the run first, ahead of the rules and the role.
+        # The routine-run layout: the run first, ahead of the rules and the role.
         run = prompt_sent(request).index("# Financial run")
         assert run < prompt_sent(request).index("# Rules that always hold")
         assert "End by recording your assessment with SubmitFinancialFindings" in (
             prompt_sent(request)
         )
-        assert grok_words(prompt_sent(request)) == []
+        assert outside_words(prompt_sent(request)) == []
         assert "# Work involving a sale" not in prompt_sent(request)
         assert "SendEmail" not in str(request["tools"])
         assert "WriteFile" not in str(request["tools"])

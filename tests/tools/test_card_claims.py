@@ -1,5 +1,5 @@
-"""A message that points at a card no tool made is refused, as Grok Bot refuses a card id no tool
-gave this turn (docs/adr/2026-11-07-words-about-a-card-need-a-card.md)."""
+"""A message that points at a card no tool gave this turn is refused
+(docs/adr/2026-11-07-words-about-a-card-need-a-card.md)."""
 
 import asyncio
 import json

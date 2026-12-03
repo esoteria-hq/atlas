@@ -125,16 +125,14 @@ _DECLINED = (
     "step or find another way. If the task cannot proceed without it, send the user a brief "
     "message saying what is blocked, then stop and wait for their reply."
 )
-# Grok Bot's RequestTakeOver resume (grok-re `system-prompt/tools-all/TOOLS.md:243`), said on
-# every way back: a helper told of a Skip reported a password box "empty" from its look before
-# the user typed (live run 2026-11-17-07-41-04-32650).
+# Said on every way back: a helper told of a Skip reported a password box "empty" from its look
+# before the user typed (live run 2026-11-17-07-41-04-32650).
 _LOOK_AGAIN = (
     "Start by looking at the page again (read it, or take a screenshot) to see what they "
     "changed, and say nothing about the page or act on it before that look: what you saw before "
     "is out of date. When the user signs in on the screen, you never see their password or code."
 )
-# What Atlas reads as the user gives the screen back, Grok Bot's three hand-back prompts (PR #166,
-# `cards/CARD-PRESSES.md` 2.12).
+# What Atlas reads as the user gives the screen back, one for each way.
 HANDED_BACK = {
     "done": (
         f"The user handed the screen back to you. Please continue your task. {_LOOK_AGAIN} This "
@@ -150,8 +148,8 @@ HANDED_BACK = {
         "the task. If you can't tell, ask the user whether they finished."
     ),
 }
-# A Skip once the user had taken the screen: Grok Bot words every Skip as a dismissed request,
-# which told after a Take over read as one never taken (live run 2026-11-16-20-25-09-31054).
+# A Skip once the user had taken the screen: a Skip worded only as a dismissed request,
+# when told after a Take over read as one never taken (live run 2026-11-16-20-25-09-31054).
 SKIPPED_AFTER_TAKING_IT = (
     "The user took the screen, then pressed Skip: they declined the step you asked for, and may "
     f"have changed the page while they held it. {_LOOK_AGAIN} {_DECLINED}"
@@ -176,8 +174,8 @@ async def hand_back(connection: RpcConnection, params: ScreenHandBackParams) -> 
     computer = _computer(connection)
     heard_in = _heard_in(connection, params.session_id, task)
     screen = _screen_of(connection, task)
-    # A step the user never took the Screen for ends here alone, as Grok Bot's
-    # EndGrokBotBoxHandoff does: the cloud computer's Hand back would only check a page Atlas
+    # A step the user never took the Screen for ends here alone: the cloud
+    # computer's Hand back would only check a page Atlas
     # never gave up (cloud_computer/tests/test_hand_back_while_atlas_holds.py).
     took_it = _user_holds(connection, computer, heard_in, screen)
     if took_it:
@@ -252,8 +250,7 @@ async def hand_back(connection: RpcConnection, params: ScreenHandBackParams) -> 
                 now=now,
             )
     # Only the hand-over this Hand back ended wakes Atlas, once, to check the pages the user sent
-    # themselves: one already ended, or a card no hand-over holds, wakes nothing (Grok Bot's
-    # EndGrokBotBoxHandoff, PR #166 `cards/CARD-PRESSES.md` 2.12).
+    # themselves: one already ended, or a card no hand-over holds, wakes nothing.
     if result.continuation == "not_waiting" and to_check:
         chat_wakes.after_sending_it_yourself(
             connection.agent, database, to_check, params.ending, now=now
@@ -295,8 +292,7 @@ async def presence(
 ) -> ComputerPresenceResult:
     """The user is typing in a chat that used its cloud computer: wake it early
     (`MachineWake.present`, which never passes the month's hours and tells the chat's windows
-    the start it sets off) and answer what that did, as Grok Bot's server answers its app's
-    presence reports (~/code/atlas-studies/grokbot/changelog/trace-D.md:124-129)."""
+    the start it sets off) and answer what that did."""
     computer = connection.accounts.cloud_computer
     if computer is None:
         return ComputerPresenceResult(action="refused", reason="unavailable")

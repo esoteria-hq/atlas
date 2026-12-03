@@ -166,7 +166,7 @@ export const waitsOnAnswer = (task: TaskView) =>
   task.status === "waiting" && task.wait_reason === "answer" && !task.superseded;
 
 /** The wait of a job whose run ended while a coding job it launched still works: the coding job's
- * card says how it stands, as Grok Bot's cloud agent card does while the bot's turn is over. */
+ * card says how it stands. */
 const CODING_JOB_WAIT = "coding-job";
 
 /** The session's job is still Atlas at work: running, queued for its next run, or waiting on its
@@ -199,9 +199,8 @@ export function useSessionsWaitingOnUser(sessionIds: readonly string[]): Readonl
   return new Set(sessionIds.filter((_, i) => jobWaitsOnUser(reads[i]?.data?.tasks ?? [])));
 }
 
-/** The Status line while a turn has ended on its helpers and they still work, Grok Bot's words
- * then (~/code/atlas-studies/grokbot/SUBAGENTS.md:203-213): the orb and dots alone left the
- * user asking "what's happening?" (live 2026-11-09). */
+/** The Status line while a turn has ended on its helpers and they still work: the orb and dots
+ * alone left the user asking "what's happening?" (live 2026-11-09). */
 const HELPERS_LINE = "is running background tasks";
 
 /** What the Status line says while no run goes: `HELPERS_LINE` while the job waits on its

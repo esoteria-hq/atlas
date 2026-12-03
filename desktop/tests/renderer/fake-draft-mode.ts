@@ -1,4 +1,4 @@
-// The fake engine's draft card menu, as the engine keeps it: approval.drafts_off (Grok's Send
+// The fake engine's draft card menu, as the engine keeps it: approval.drafts_off (Send
 // without a draft from now on) turns an email or Slack draft card's account's drafts off
 // (`draft_mode` "send"), and approval.save_send_rule saves the card's `draft_rule` to Allow
 // automatically as from a draft card (`draft_rule_saved`); either way the card still waits for the

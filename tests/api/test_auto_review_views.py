@@ -1,4 +1,4 @@
-"""An Auto Review card's title and app as the user reads them: Grok's "Allow Atlas to …?" naming
+"""An Auto Review card's title and app as the user reads them: "Allow Atlas to …?" naming
 the app the blocked action acts in and what it does there (.scratch/approvals-auto-review/spec.md,
 Q15)."""
 

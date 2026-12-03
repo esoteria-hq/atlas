@@ -130,7 +130,7 @@ def test_a_send_key_names_who_it_reaches(shown: ApprovalCard, key: str) -> None:
     assert yes_key(shown, lambda address: ROLODEX.get(address, address)) == key
 
 
-OWN = frozenset({"dana@acme.com", "dana.ruiz@gmail.com"})
+OWN = frozenset({"dana@acme.com", "dana.ruiz@example.com"})
 
 
 @pytest.mark.parametrize(
@@ -138,7 +138,7 @@ OWN = frozenset({"dana@acme.com", "dana.ruiz@gmail.com"})
     [
         (card("email.send", email=email(["sam@acme.com"], ["dana@acme.com"])), "Send to Sam"),
         (
-            card("email.send", email=email(["sam@acme.com"], [], ["Dana <DANA.RUIZ@gmail.com>"])),
+            card("email.send", email=email(["sam@acme.com"], [], ["Dana <DANA.RUIZ@example.com>"])),
             "Send to Sam",
         ),
         (

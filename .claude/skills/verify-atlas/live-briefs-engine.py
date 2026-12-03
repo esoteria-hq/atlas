@@ -1,12 +1,12 @@
 """The configured model's live judgment of a repeating meeting's briefs over a synthetic Google
-account and a clock the driver moves: a daily catch-up with Akash on three days running, a first
+account and a clock the driver moves: a daily catch-up with Sasha on three days running, a first
 call with Priya at Acme (outside the user's company) three hours before day 1's catch-up, mail
-from Akash only when `news` says so, and a stand-in transcriber for a recording. No real provider
+from Sasha only when `news` says so, and a stand-in transcriber for a recording. No real provider
 is reached. Scenarios (`$V fixture <words>`): `setup`; `before <day> <minutes>` moves the
 engine's clock to that many minutes before day 0, 1 or 2's catch-up (only forward); `news` puts
-Akash's mail about the launch in the inbox at the engine's now; `tentative` puts two Acme invites
+Sasha's mail about the launch in the inbox at the engine's now; `tentative` puts two Acme invites
 the user answered Maybe on the calendar, one at day 2's catch-up and one alone three hours
-after it; `reconnect` connects Vivek's Google again after he disconnected it, a new connection
+after it; `reconnect` connects Rowan's Google again after he disconnected it, a new connection
 of the same account."""
 
 import argparse
@@ -46,8 +46,8 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.google_calendar import Event
 from tests.fakes.google_data import Mail
 
-USER = "vivek@example.com"
-AKASH = "akash@example.com"
+USER = "rowan@example.com"
+SASHA = "sasha@example.com"
 PRIYA = "priya@acme.com"
 TITLE = "Daily Catch-Up"
 # What the stand-in transcriber hears of any recording.
@@ -120,13 +120,13 @@ class BriefsFixture:
             self.google.mailbox(USER).add(
                 Mail(
                     "launch-moved",
-                    f"Akash <{AKASH}>",
+                    f"Sasha <{SASHA}>",
                     "Launch moves to Friday",
                     text=(
-                        "Vivek, the partner asked for two more days, so the launch moves to "
+                        "Rowan, the partner asked for two more days, so the launch moves to "
                         "Friday. Can you have the release notes ready for tonight's catch-up?"
                     ),
-                    to=f"Vivek <{USER}>",
+                    to=f"Rowan <{USER}>",
                     date=format_datetime(now),
                     received=int(now.timestamp() * 1000),
                 )
@@ -151,8 +151,8 @@ class BriefsFixture:
         return {"with_catch_up": self.start(2).isoformat(), "alone": alone.isoformat()}
 
     def _setup(self) -> dict[str, object]:
-        """Vivek's Google connected, in Kolkata, with the catch-up on three days running, a first
-        call with Priya at Acme three hours before day 1's, and one thread with Akash from before
+        """Rowan's Google connected, in Kolkata, with the catch-up on three days running, a first
+        call with Priya at Acme three hours before day 1's, and one thread with Sasha from before
         them."""
         now = self.clock()
         config.save_rep_timezone("Asia/Kolkata")
@@ -164,8 +164,8 @@ class BriefsFixture:
                     TITLE,
                     self.start(day),
                     self.start(day) + timedelta(hours=1),
-                    attendees=[(USER, "accepted"), (AKASH, "accepted")],
-                    organizer=AKASH,
+                    attendees=[(USER, "accepted"), (SASHA, "accepted")],
+                    organizer=SASHA,
                     meet_link="https://meet.google.com/abc-defg-hij",
                 )
             )
@@ -185,10 +185,10 @@ class BriefsFixture:
         self.google.mailbox(USER).add(
             Mail(
                 "launch-plan",
-                f"Akash <{AKASH}>",
+                f"Sasha <{SASHA}>",
                 "Launch plan",
                 text="The launch stays on Wednesday. Main needs to be green before then.",
-                to=f"Vivek <{USER}>",
+                to=f"Rowan <{USER}>",
                 date=format_datetime(earlier),
                 received=int(earlier.timestamp() * 1000),
             )
@@ -200,7 +200,7 @@ class BriefsFixture:
         }
 
     def _connect(self) -> str:
-        """Vivek's Google signed in and connected, as Connectors' Connect does; its connection's
+        """Rowan's Google signed in and connected, as Connectors' Connect does; its connection's
         id, a new one when he disconnected it."""
         tokens = self.google.signed_in(USER)
         with closing(connect()) as database:
@@ -208,7 +208,7 @@ class BriefsFixture:
                 database,
                 provider="google",
                 address=USER,
-                name="Vivek",
+                name="Rowan",
                 scopes=tokens.scopes,
                 now=self.clock().timestamp(),
             )

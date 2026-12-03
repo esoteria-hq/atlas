@@ -1,5 +1,5 @@
-"""A coding job's screenshots and recordings in its pull request, as Cursor's cloud agent puts its
-artifacts in its own as cursor.com links: each one its report names, read from the cloud computer
+"""A coding job's screenshots and recordings in its pull request, as links: each one
+its report names, read from the cloud computer
 by the server, kept as a file Atlas made in the job's chat (shown on no reply) and linked by a
 share of it that ends in `file_shares.MOST_DAYS`, at the server's public address, which GitHub
 shows the picture from. The pull request is the user's launch's, so its links need no card, as the
@@ -24,8 +24,8 @@ def kept(
     database: sqlite3.Connection, job: Job, found: list[tuple[str, bytes]], *, now: float
 ) -> list[published_files.PublishedFile]:
     """Each of `found` (its path on the cloud computer and its bytes) kept as a file Atlas made in
-    the job's chat, shown on no reply: its card's tiles and chips show it from there, as Grok
-    Bot's card shows its box copies. None when the job's task is gone; one too big to keep is
+    the job's chat, shown on no reply: its card's tiles and chips show it from there.
+    None when the job's task is gone; one too big to keep is
     left out. Keeping the same bytes again gives the same file."""
     task = tasks.find(database, job.task_id)
     if task is None:

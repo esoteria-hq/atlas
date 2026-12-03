@@ -8,7 +8,8 @@
 // (connection.update); a link for the rep's admin to sign in with instead (connection.invite);
 // removing a connection (connection.remove); switching the rep's one mailbox to another account
 // (a sign-in beside it, then the old one removed); and the health line: Atlas's AI model when it
-// can't be called (model.health), else the first connection that stopped working.
+// can't be called (model.health), else the first connection that stopped working, else Atlas's
+// Chrome that can't start (browser.health).
 import { answerOf } from "../../shared/engine-client";
 import { RPC_ERROR_CODES } from "../../contract/generated";
 import type {
@@ -24,6 +25,7 @@ import type {
 } from "../../contract/generated";
 import type { OwnSignIn } from "../../preload/bridge";
 import { EngineError } from "../../shared/engine-client";
+import { heldOn, NO_AI } from "../../shared/no-ai";
 import type { EngineClient } from "./index";
 import {
   type Connector,
@@ -385,7 +387,8 @@ export function engineConnectors(
     disconnect: async (id) => {
       await engine.once("connection.remove", { connection_id: id });
     },
-    health: async () => (await modelHealth(engine)) ?? healthOf(await list()),
+    health: async () =>
+      (await modelHealth(engine)) ?? healthOf(await list()) ?? (await browserHealth(engine)),
   };
 }
 
@@ -416,13 +419,12 @@ async function modelHealth(engine: EngineClient): Promise<HealthAlert | null> {
         kind: "model",
         startsPlan: true,
       };
-    // The user's own key is theirs to add or fix, in Settings › Model; the rest is Esoteria's.
-    const yours = fix === "yours";
+    // The user's own AI is theirs to choose or fix, in Settings › Model; the rest is Esoteria's.
+    if (fix === "yours")
+      return { ...(await heldOnYours(engine, problem)), others: 0, kind: "model" };
     return {
-      text: yours ? "Atlas needs your AI key" : "Atlas can't reach its AI model",
-      detail: yours
-        ? `${problem} Atlas holds its work meanwhile and carries on by itself once a key works.`
-        : `${problem} Atlas holds its work meanwhile and carries on by itself once it's fixed.`,
+      text: "Atlas can't reach its AI model",
+      detail: `${problem} Atlas holds its work meanwhile and carries on by itself once it's fixed.`,
       others: 0,
       kind: "model",
     };
@@ -431,6 +433,49 @@ async function modelHealth(engine: EngineClient): Promise<HealthAlert | null> {
       return null;
     throw error;
   }
+}
+
+/** A Self-hosted Atlas whose own Chrome can't start: Atlas can't browse on this computer, why, what
+ * fixes it and the command to run. It comes after the model and any lost connection, as Atlas's
+ * other work goes on without it. An engine from before browser.health has none to tell. */
+async function browserHealth(engine: EngineClient): Promise<HealthAlert | null> {
+  try {
+    const { why, fix, command } = await engine.request("browser.health", {});
+    if (!why) return null;
+    return {
+      text: `Atlas can't browse here: ${why.replace(/\.$/, "")}`,
+      detail: fix ?? "",
+      others: 0,
+      kind: "browser",
+      command: command ?? undefined,
+    };
+  } catch (error) {
+    if (error instanceof EngineError && error.code === RPC_ERROR_CODES.METHOD_NOT_FOUND)
+      return null;
+    throw error;
+  }
+}
+
+/** The line for a model held on the user's own AI, in the words for what Settings › Model offers on
+ * this Atlas (`heldOn`): with nothing chosen, its choices; on a subscription that can't run, the
+ * engine's words naming it, split at their colon; else their key. Its key opens Settings › Model. */
+async function heldOnYours(
+  engine: EngineClient,
+  problem: string,
+): Promise<Pick<HealthAlert, "text" | "detail" | "opensModel">> {
+  const view = await engine.request("model_key.get", {}).catch(() => null);
+  const on = view ? heldOn(view) : "key";
+  const carriesOn = "Atlas holds its work meanwhile and carries on by itself once it can.";
+  if (on === "no-ai")
+    return { text: NO_AI.title, detail: `${NO_AI.choices} ${carriesOn}`, opensModel: true };
+  const [named, why] = problem.split(/: (.*)/s);
+  if (on === "subscription" && why)
+    return { text: named ?? problem, detail: `${why} ${carriesOn}`, opensModel: true };
+  return {
+    text: "Atlas needs your AI key",
+    detail: `${problem} Atlas holds its work meanwhile and carries on by itself once a key works.`,
+    opensModel: true,
+  };
 }
 
 /** The first connection that stopped working, by its connector and account, with what the engine

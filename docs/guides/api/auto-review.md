@@ -5,7 +5,7 @@ Settings → Auto-review (its rules, Apps on your Mac, Texts), the "Add rule?" c
 - Settings → Auto-review is `auto_review_handlers.py` (`registry_auto_review.py`): `auto_review.read`
   answers the user's Auto Review rules in two lists, Allow automatically and Ask first, each
   oldest first with its source (`settings`, `card`, `chat`, `draft_card`), where its words came
-  from (Grok's `text_source`: `USER_TYPED`, `SERVER_PROPOSAL` from Always allow, `RECIPIENTS_RULE`
+  from (`text_source`: `USER_TYPED`, `SERVER_PROPOSAL` from Always allow, `RECIPIENTS_RULE`
   from a draft card, `CHAT_REQUEST` from an "Add rule?" card; an edit in Settings makes it
   `USER_TYPED`, an "Update rule?" card `CHAT_REQUEST`) and when it was made
   (`atlas.store.auto_review_rules`, which Auto Review reads through `auto_review_rules(database)`;
@@ -16,9 +16,9 @@ Settings → Auto-review (its rules, Apps on your Mac, Texts), the "Add rule?" c
   user's own requests: a rule added here is always `settings` (the params carry no source), and no
   tool writes a rule. Same words in the same
   list add nothing; a rule with no words, an edit of one that is gone, or a rule added or moved into
-  a list already holding 20 (Grok Bot's cap, `MOST_RULES`, `RulesFull`) is refused (invalid
+  a list already holding 20 (the cap, `MOST_RULES`, `RulesFull`) is refused (invalid
   params); removing one already gone changes nothing. Always allow on an Auto Review card whose
-  sentence rewords a saved Allow rule (the card's `replaces`, Grok Bot's
+  sentence rewords a saved Allow rule (the card's `replaces`, the verdict's
   `proposed_allow_rule_replaces`) edits that rule in place, its words `SERVER_PROPOSAL`, so it never
   needs room; one whose new sentence finds Allow automatically full is refused before anything
   runs (`ALLOW_FULL`), and so is a draft card's rule (`approval.save_send_rule`, and a Send
@@ -37,7 +37,7 @@ Settings → Auto-review (its rules, Apps on your Mac, Texts), the "Add rule?" c
   carries `auto_review` on the wire (`AutoReviewBlock`: the reviewer's reason, the rule Always
   allow saves or null, whether the review failed, where it acts (the app its tool's card names,
   an `RunAppAction`'s HubSpot or Copper, never "Atlas" for one), the call's arguments as lines);
-  its heading Grok's title naming the app and what the action does there (`auto_review_title`:
+  its heading a title naming the app and what the action does there (`auto_review_title`:
   "Allow Atlas to make changes in Copper?", "… to act on calendly.com?"); yes word Allow once beside Always allow (a rule to save), else Allow, not click-only, no edits. `approval.decide` `always_allow` saves its rule
   (`add_rule`, source `card`; requires a pressed decision, and is refused with nothing changed
   when it has none) and runs it as
@@ -51,7 +51,7 @@ Settings → Auto-review (its rules, Apps on your Mac, Texts), the "Add rule?" c
   automatically, null on any other card), and `approval.decide` `always_allow_next_time` saves it
   through the same rule save (source `card`), runs nothing and wakes nobody; it is click-only
   (spoken: `NEEDS_A_CLICK`), and refused with nothing changed on a card that waits, was decided,
-  isn't a chat's, has no rule or finds Allow automatically full (Grok Bot's expired card).
+  isn't a chat's, has no rule or finds Allow automatically full.
 
 - A connector page's actions are `permission_level_handlers.py` (`registry_permission_levels.py`):
   `permission_levels.read` answers the account's actions (`atlas.tools.connector_actions`), each
@@ -59,11 +59,12 @@ Settings → Auto-review (its rules, Apps on your Mac, Texts), the "Add rule?" c
   on one that makes drafts, `drafts_off` (`atlas.store.permission_levels`); `permission_levels.set`
   changes one row. Off also fences cards already waiting and every later provider request
   (`store.action_permissions`, `action_reviews.check`), including after a readback or retry.
-  A level on a row that only reads or keeps a private draft (effect `drafts`), Drafts off on
+  A level on a row that only reads or keeps a private draft (effect `drafts`), or that always asks
+  (`always_asks`: `leveled` false, the floor keeping its every card), Drafts off on
   one that makes none, or an
   action the account lacks is refused; a custom MCP tool's toggle is its selection, and switching
-  one on must name the `revision` the page read. `approval.drafts_off` is Grok's Send without a
-  draft from now on on an email or Slack draft card: Drafts off for that account's send action,
+  one on must name the `revision` the page read. `approval.drafts_off` is Send without a
+  draft from now on, on an email or Slack draft card: Drafts off for that account's send action,
   the card still waiting for Send; any other card is refused. A card outlives its account, so
   Send without a draft or Always allow on a card whose account isn't connected any more is
   refused with nothing changed, in words that say to connect it again on the Connectors page
@@ -79,8 +80,8 @@ Settings → Auto-review (its rules, Apps on your Mac, Texts), the "Add rule?" c
   card in "draft" mode its `draft_rule` (an Allow automatically sentence for exactly its
   recipients, "Send emails from rep@acme.com to sam@acme.com without a draft card"; null past the <!-- allow-word: rep -->
   floor's 10 people or with no one to name) and `draft_rule_saved`. The desktop's Needs approval
-  menu offers it as Allow these recipients, which rides with the Send (Grok Bot's draft,
-  `.scratch/card-parity/issues/07-draft-card.md`): `approval.decide` `approve` with
+  menu offers it as Allow these recipients, which rides with the Send
+  (`.scratch/card-parity/issues/07-draft-card.md`): `approval.decide` `approve` with
   `allow_recipients` keeps the rule for exactly who the send goes to, its edits applied
   (`draft_mode.send_rule_to_carry`, `store.draft_rule_choices`), and adds it to Allow
   automatically (source `draft_card`) only once that send settles `sent`; failed, or unknown once

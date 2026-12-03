@@ -21,8 +21,8 @@ The Settings page and its sections, the Vault's contact details and the Account'
   puts its label in one 120 px column with the value right beside it. A row that only states a
   fact isn't shown. Auto-review keeps the key `reach` it had as Atlas's reach, Voice and keys
   `keys`, This Mac `permissions`, so `#atlas/settings/reach/<row>` links and a card's
-  `tab: "reach"` still open them. Auto-review (`ReachTab.tsx`, Grok Bot's Settings → General →
-  Auto-review, "What Atlas can do without asking you."): Your rules (`app/settings/AutoReview.tsx`
+  `tab: "reach"` still open them. Auto-review (`ReachTab.tsx`,
+  "What Atlas can do without asking you."): Your rules (`app/settings/AutoReview.tsx`
   through `api/auto-review.ts`: no switch, Auto Review is always on), a table of the user's rules,
   each tagged Allow or Ask first with Edit and Remove, the add box under it (placeholder "e.g.
   Allow updating deal stages in HubSpot", Allow or Ask first, Add), each change saved through
@@ -34,7 +34,7 @@ The Settings page and its sections, the Vault's contact details and the Account'
   asks." and the last 30 days' numbers (`AutoReviewNumbers.tsx`, `api/auto-review-numbers.ts`,
   `auto_review.numbers`); Always asks you, the floor as tags (payments and purchases, deleting for
   good, access changes, campaigns, sends to more than 10 people, attachments and private links);
-  then Texts, `TextSends.tsx` through `api/text-sends.ts`, Grok Bot's way (every text asks first),
+  then Texts, `TextSends.tsx` through `api/text-sends.ts` (every text asks first),
   two rows: Text anyone without asking, a switch off by default ("Every text goes without a
   card.", `text_sends.without_asking`), and People Atlas can text without asking ("Added when you
   press Always allow on a text.", "No one yet"), each person listed under it with Remove
@@ -169,7 +169,7 @@ build): the user's saved contact details listed with their "When to use" line, a
 a drawer (addresses, phones and emails one a line; an edit replaces the whole entry, so an emptied
 field is cleared) and removed behind a confirm. Website logins (`app/settings/VaultLogins.tsx`)
 list their sites, username and "When to use" line with the password always hidden ("Saved
-password, hidden", Grok Bot's words): nothing shows or copies it, since no engine method answers
+password, hidden"): nothing shows or copies it, since no engine method answers
 one. A login is added
 or edited in its own drawer (sites one a line; an empty New password keeps the saved one) and
 removed behind the same confirm. A Vault the engine can't open shows its reason; an entry it lists

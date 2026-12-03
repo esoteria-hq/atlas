@@ -1,4 +1,4 @@
-"""A connector skill, one of Grok Bot's plugin skills for a connector Atlas has, is listed only
+"""A connector skill, a plugin skill for a connector Atlas has, is listed only
 while that connector is connected, as its connector guide is: a chat with nothing connected lists
 none of Notion's, connecting Notion mid-chat names them in the skills-changed note with the frozen
 prompt as it was, and each loads by name and is found by a query whatever is connected."""

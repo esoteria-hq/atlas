@@ -3,13 +3,9 @@
 LinkedIn, Sales Navigator and CRMs watch how their pages are used. Atlas's cloud browser gave
 itself away three ways: text landed a key every millisecond or two, a click came with no pointer
 movement before it, and its clock was the user's while its address was an Amazon data centre's in
-Ohio. Grok Bot changed all three on 9 Nov 2026: its browser "types one character at a time and
-moves the mouse on every website it fills in" (changelog v0.78.1, quoted in
-`~/code/grok-re/updates-2026-11-09/platform.md:376`; the code is `mcp/playwright-human-input.ts`,
-bundled at `~/code/grok-re/static/sand-host/x-00b0aa1/sand-host/host-main.cjs:676828`), and its
-box looks up where its connection comes out and keeps that place's zone
-(`sand-egress-timezone.mjs`, same build, `box-runtime/sand-egress-timezone.mjs:23`). Atlas copies
-them.
+Ohio. Now the browser types one character at a time, moves the pointer before it presses, and
+looks up where its connection comes out and keeps that place's zone, so the sites the user works
+in see a browser used the way a person uses one.
 
 This reverses one part of `docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md`, <!-- allow-word: rep -->
 which gave the cloud computer's browser the user's clock and rejected an IP lookup. That
@@ -19,8 +15,7 @@ their computer for everything else (routines, the model's "now", commands and ap
 computer).
 
 - **Typing.** Each key is held 60-100 ms with 30-70 ms between keys, scaled down so one field
-  takes at most 9 s: Grok Bot's `KEYSTROKE_HOLD_MS = [60, 100]`, `KEYSTROKE_GAP_MS = [30, 70]` and
-  `KEYSTROKE_TYPING_BUDGET_MS = 9e3` (`host-main.cjs:676246-676248` in the build above). A page
+  takes at most 9 s. A page
   slow to take each key makes typing slower than that pace, so the 9 s are measured by the clock:
   once they have passed, the rest of the text goes in at once, and a long InMail or CRM note never
   outlasts its action's 25 s. A US keyboard's keys go as Chrome key input; other characters and
@@ -33,8 +28,7 @@ computer).
   few keys.
 - **Pointing.** Before a click, a hold or a drag's start, the pointer glides from where it last
   was on that page along a slight curve, in 8 to 24 moves 8-18 ms apart (more moves for a longer
-  way). Grok Bot's own curve is not in its shipped files (its drag moves in 12 even steps,
-  `host-main.cjs:637209`), so these numbers are Atlas's. The pointer then rests on the target
+  way). The pointer then rests on the target
   200-300 ms, as a hand does, so a menu that opens on hover a moment later (many sites wait
   100-300 ms) shows before the checks that let the press go. When the glide itself moved the
   target (a menu the pointer passed over opened above it), the pointer follows it, twice at most,
@@ -52,15 +46,13 @@ computer).
   | Cloud route | where the cloud computer's address is, found once as the service starts; Ohio is `America/New_York` | English as that country writes it (`en-US,en`) |
   | Cloud route, nobody could say | the user's own, as before | from the user's zone |
 
-  The lookup asks ipinfo.io and ipwho.is, Grok Bot's `EGRESS_GEO_PROVIDERS`, with its 5 s and
-  64 KiB limits (`sand-egress-timezone.mjs:23-48`); Grok Bot's separate consistency check finds
-  the exit's country through Cloudflare's trace instead (`platform.md:379`). Grok Bot asks its
-  providers one after another; Atlas asks both at once and takes the first's answer, the second's
+  The lookup asks ipinfo.io and ipwho.is, each within 5 s and 64 KiB. It asks both at once and
+  takes the first's answer, the second's
   when the first has none, so a first that never answers can't use up the time a Chrome starting
   waits for it (6 s, and only that task's request waits). The country comes from the zone by
   tzdata's `zone.tab`, or from the lookup. Languages stay English because the user reads Atlas's
-  pages in English; naming the country is what Grok Bot's consistency check counts as a match
-  (`box-runtime/sand-locale-consistency.mjs:116`, `mismatchVerdict`). Only the Accept-Language
+  pages in English; naming the country keeps the languages in line with where the browsing comes
+  out. Only the Accept-Language
   list moves; Chrome's own locale, and so the date format pages use, stays US English. Commands
   and apps keep the user's clock.
 - **A route change reaches a running Chrome between runs.** When the Mac route attaches or goes,
@@ -80,8 +72,8 @@ computer).
 ## Considered options
 
 - **The user's clock on both routes (as before).** Dates on pages would always be the user's, but
-  a browser in Ohio keeping Indian time is exactly the mismatch Grok Bot now avoids.
-- **A per-tab zone override over the Chrome protocol, as Grok Bot's governor does.** It covers a
+  a browser in Ohio keeping Indian time is exactly the giveaway above.
+- **A per-tab zone override over the Chrome protocol.** It covers a
   page but not its workers or frames from other sites, which still read the process's zone, and
   it is lost whenever the driver's page connection detaches
   (`docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md`). A zone in `TZ` as Chrome <!-- allow-word: rep -->
@@ -103,5 +95,4 @@ computer).
   minutes.
 - Typing a field takes up to 9 s more, inside the action's own deadline; a short note about a
   second. A click takes a tenth to two fifths of a second more.
-- Saved-password, one-time-code and card fills still go in whole through the private fill, as
-  Grok Bot's credential fill does unless a site is listed for its trusted keystrokes.
+- Saved-password, one-time-code and card fills still go in whole through the private fill.

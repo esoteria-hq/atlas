@@ -299,8 +299,7 @@ def _screen_constants() -> list[str]:
 
 def _card_constants() -> list[str]:
     return [
-        "/** The approval cards holding one action Atlas wants to take"
-        " (atlas.card_kinds), read as Grok Bot's approval card. */",
+        "/** The approval cards holding one action Atlas wants to take (atlas.card_kinds). */",
         "export const HELD_ACTIONS: readonly ApprovalKind[] = [",
         *(f"  {_literal(kind)}," for kind in sorted(in_family("held_action"))),
         "];\n",

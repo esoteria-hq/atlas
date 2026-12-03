@@ -1,4 +1,4 @@
-"""Playing a voice memo over the socket, Grok Bot's way: `voice_memo.segments` cuts the memo's
+"""Playing a voice memo over the socket: `voice_memo.segments` cuts the memo's
 words into stretches (a short first one so it starts soon, then longer ones, at most five; the
 words past them aren't spoken), and `voice_memo.audio` answers one stretch's speech, made by
 Deepgram's Aura-2 the first time it is asked for, costed then, and kept, so an unplayed memo costs
@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 
     from atlas.api.ws import RpcConnection
 
-# Grok Bot's stretches (its renderer's Qge and Xm): the first at most 280 characters, so speech
+# The stretches: the first at most 280 characters, so speech
 # starts soon; each after it at most 1,500, inside Deepgram's 2,000; five in all.
 FIRST_CHARACTERS = 280
 LATER_CHARACTERS = 1_500

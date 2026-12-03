@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 import websockets
 
+from atlas.browsing_place import chrome_refused, chrome_started, note_chrome_cant_start
 from atlas.integrations import cloud_computer_screen as screens
 from atlas.integrations.cloud_computer_answers import (
     ACTS_ON_PAGE,
@@ -125,6 +126,9 @@ from atlas.integrations.machine_broker import ComputerUsage, Waker
 
 logger = logging.getLogger(__name__)
 
+# What Atlas's Chrome on the user's own computer answers when its Chrome couldn't start
+# (cloud_computer's `ChromeCantStart`): kept for the health line until a page opens again.
+CHROME_CANT_START = 424
 _STOP_PENDING = "Cloud Stop delivery is pending; it will be retried."
 _CLEANUP_PENDING = "Computer cleanup is pending until it answers again."
 
@@ -260,9 +264,9 @@ class CloudComputer:
         return await self._page("snapshot", asker, {})
 
     async def _page(self, action: str, asker: Asker, body: dict[str, Any]) -> Page:
-        return self._using(
-            asker, page_from_response(await self._post(f"/browser/{action}", asker, body))
-        )
+        page = page_from_response(await self._post(f"/browser/{action}", asker, body))
+        chrome_started()
+        return self._using(asker, page)
 
     async def click(
         self,
@@ -601,7 +605,7 @@ class CloudComputer:
         self, session_id: str | None, task_id: str | None = None, *, declined: bool = False
     ) -> None:
         """The user gives them back to Atlas; `session_id` hears it. `declined`: they skipped the
-        step, and the cloud computer checks no page (Grok Bot's Skip)."""
+        step, and the cloud computer checks no page."""
         await self._control("/screen/hand-back", task_id, session_id, declined=declined)
 
     async def _control(
@@ -741,6 +745,8 @@ class CloudComputer:
         )
         if path.startswith(("/browser/", "/computer/")) and response.status_code != 401:
             self._holding[asker.session_id] = asker  # past the key, it had its turn
+        if response.status_code == CHROME_CANT_START:
+            note_chrome_cant_start(chrome_refused())
         if response.status_code == 409 and path in SCREEN_ON_REFUSAL:
             # On the task's Screen still, for private Take over, or as the user holds it.
             held = await screens.screen_holder(self._http, asker.task_id)

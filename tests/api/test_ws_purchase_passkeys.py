@@ -1,4 +1,4 @@
-"""A purchase is approved with Approve plus the user's passkey (Grok's spend approval,
+"""A purchase is approved with Approve plus the user's passkey (the spend approval,
 `.scratch/approvals-auto-review/issues/11-purchases-need-a-passkey.md`): the card shows the shop,
 the exact amount and the payment method; a computer with no passkey is offered to add one; the
 engine pays only for a pressed Approve carrying a signature, by the passkey registered on that

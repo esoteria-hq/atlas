@@ -1,6 +1,6 @@
 """When a waiting card leaves Needs you, as the card says it: only a real time, the moment its
 work set or its Open item's deadline (`card_expiry`), never the end of the working day every card
-has (V62; Grok Bot shows time left only on an offer with a real limit)."""
+has (V62: time left shows only on an offer with a real limit)."""
 
 import sqlite3
 

@@ -1,4 +1,4 @@
-"""An "Add rule?" card (`rule.change`, Grok's ProposeRuleChange): one Auto Review rule the user
+"""An "Add rule?" card (`rule.change`, ProposeRuleChange): one Auto Review rule the user
 said in chat, to add, update or remove, showing the exact sentence and its list. Proposing it
 writes nothing; only the user's click on it does (`save`), through `store.auto_review_rules`,
 a new rule saved from chat. It acts in no connection: the rules are Atlas's own."""
@@ -22,7 +22,7 @@ HEADINGS: dict[RuleAction, str] = {
     "remove": "Remove rule?",
 }
 YES: dict[RuleAction, str] = {"add": "Add rule", "update": "Update rule", "remove": "Remove rule"}
-# Its no, Grok Bot's word: the user leaves their rules as they are.
+# Its no: the user leaves their rules as they are.
 NOT_NOW = "Not now"
 
 GONE = "That rule is no longer in Settings, so nothing was changed."

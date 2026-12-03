@@ -1,6 +1,6 @@
 // A card group (GLOSSARY: Card group): the waiting cards the engine says are one kind of action,
-// in one account, from one chat or piece of work, as one card, Grok Bot's queued approvals
-// stacked on one card with "Allow all {count}". Each card is a line, opened in place to read or
+// in one account, from one chat or piece of work, as one card.
+// Each card is a line, opened in place to read or
 // decide it on its own; one press of Send all (or Allow all) or Dismiss all decides every card
 // still waiting through `approval.decide_all`, which checks each as any yes is. Only a click:
 // there is no spoken "approve all" (NeedsLine.tsx), so the group offers no words to say and

@@ -27,7 +27,7 @@ Nothing was added.
 
 ## The chat dispatches again
 
-- When this guide was first imported, Atlas's main agent drove the cloud computer's browser itself, so Grok's dispatch wording (dispatch a computerUse subagent, paste the Dispatch snippet into the Task text, the subagent, the parent, MessageSubagent, StopSubagent, Task with resume) was renamed to "your own browser tools", "this job" and "you", and lines about steering the subagent were deleted. Since 1 Nov Atlas's chat sends every browser step to a computerUse Subagent with Task and puts a site guide's steps in its prompt (atlas/harness/delegating_prompt.py, the Screen rule; .scratch/grokbot-subagents/spec.md), so that wording is true about Atlas and is copied as captured.
+- When this guide was first imported, Atlas's main agent drove the cloud computer's browser itself, so Grok's dispatch wording (dispatch a computerUse subagent, paste the Dispatch snippet into the Task text, the subagent, the parent, MessageSubagent, StopSubagent, Task with resume) was renamed to "your own browser tools", "this job" and "you", and lines about steering the subagent were deleted. Since 1 Nov Atlas's chat sends every browser step to a computerUse Subagent with Task and puts a site guide's steps in its prompt (atlas/harness/delegating_prompt.py, the Screen rule; docs/specs/2026-11-01-subagents.md), so that wording is true about Atlas and is copied as captured.
 - Four lines Atlas added for the old way are gone with it: "In a snippet, "report" means the facts you keep for your reply. …" (a report goes to the parent again), "The ground rules' one tab gives way after ProposeElementClick, …" and "A snippet's screenshot is Screenshot, …" (both spoke to the agent driving the browser, which now reads only the snippet; its own prompt covers clicks that need a card and screenshots). The Mac route line stays, since the parent says it to the user.
 
 ## Page scripts shipped
@@ -36,7 +36,7 @@ Nothing was added.
 
 ## The Vault shipped
 
-- When this guide was first imported, Atlas had no Vault or Secure Form, so an added line sent every secret to Take over: "Today that means Take over (RequestTakeOver, purpose sign-in or verification); never type a password, code or card number." The Vault, the Secure Form and password managers have shipped (.scratch/cloud-computer-grok/issues/15-turn-on-imported-sign-in-skills.md), so that line is gone and a secret comes through `RequestUserForm` as Grok's text says.
+- When this guide was first imported, Atlas had no Vault or Secure Form, so an added line sent every secret to Take over: "Today that means Take over (RequestTakeOver, purpose sign-in or verification); never type a password, code or card number." The Vault, the Secure Form and password managers have shipped (docs/specs/2026-10-29-sign-in-skills.md), so that line is gone and a secret comes through `RequestUserForm` as Grok's text says.
 
 ## Tool names in v2
 

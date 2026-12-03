@@ -31,7 +31,7 @@ def asleep_email(thread: str, *, at: float, scores: dict[str, float]) -> str:
                 {
                     "message_id": version,
                     "sender": "Ana Cruz <ana@acme.com>",
-                    "to": "Vivek <vivek@acme.com>",
+                    "to": "Rowan <rowan@acme.com>",
                     "date": "Mon, 16 Nov 2026 09:00:00 +0000",
                     "subject": "Board pack",
                     "text": ASKED,
@@ -103,7 +103,7 @@ def test_a_change_left_asleep_that_the_user_handled_becomes_a_case_the_gate_load
     assert case["thread"] == [
         {
             "sender": "Ana Cruz <ana@acme.com>",
-            "to": "Vivek <vivek@acme.com>",
+            "to": "Rowan <rowan@acme.com>",
             "subject": "Board pack",
             "text": ASKED,
         }

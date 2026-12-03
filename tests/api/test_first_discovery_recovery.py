@@ -290,7 +290,7 @@ def test_an_item_first_discovery_keeps_is_checked_at_its_next_check(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    """Live 2026-11-11 (your.name): four items first discovery kept had a Next check 39
+    """Live 2026-11-11 (rowanvholland10): four items first discovery kept had a Next check 39
     hours overdue and nothing set to run it. Every Open item is checked at its Next check, however
     it was made."""
     quote = "We approved the pilot. Please send the order form."

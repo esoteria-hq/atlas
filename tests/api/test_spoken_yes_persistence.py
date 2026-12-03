@@ -21,7 +21,7 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.waits import HANG_GUARD
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 
 
 def _application(model: FakeOpenAI, google: FakeGoogle, clock: MovableClock) -> TestClient:

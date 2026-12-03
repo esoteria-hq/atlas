@@ -130,7 +130,7 @@ describe("catching up", () => {
   });
 
   // The real-app run 2026-11-10-18-51-52-20 showed a second line under it: "Atlas couldn't read how
-  // this is going. Reconnecting will try again." Grok Bot shows one.
+  // this is going. Reconnecting will try again." One is enough.
   it("a chat opened again while Atlas is out of reach says one line: that it may be out of date", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");

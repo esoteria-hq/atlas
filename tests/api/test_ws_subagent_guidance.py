@@ -4,10 +4,10 @@ Subagent's instructions."""
 import json
 
 from atlas.harness.delegating_prompt import DELEGATE_NOW, HANDED_OFF
-from tests.api.grok_words import grok_words
 from tests.api.rpc import Json, Rpc
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent
 from tests.fakes.side_calls import is_side_call
+from tests.outside_words import outside_words
 
 
 def _child(body: Json) -> bool:
@@ -25,7 +25,7 @@ def test_atlas_is_told_when_to_use_subagents_and_how_to_hand_work_off(
     rpc.submit(rpc.call("session.create")["session_id"], "Hi")
 
     request = fake_openai.requests[-1]
-    # v2's "Delegating and multitasking" (Grok Bot's), and its Subagent types block.
+    # v2's "Delegating and multitasking", and its Subagent types block.
     for rule in (
         "## Delegating and multitasking",
         "if an ask would take more than two rounds of tool calls, it must go to an executor",
@@ -37,7 +37,7 @@ def test_atlas_is_told_when_to_use_subagents_and_how_to_hand_work_off(
         "\n- executor: Your workhorse: a background Subagent",
         "Reuse or resume an idle executor for new work in the same workstream",
         "four is a soft maximum",
-        # Grok Bot's executor line: it reports to Atlas.
+        # The executor line: it reports to Atlas.
         "cannot talk to the user; it reports its result back to you, and you deliver it.",
         # What knowledgeWork makes, and that document work goes to it.
         "Send document and deck work here, not to executor.",
@@ -50,7 +50,7 @@ def test_atlas_is_told_when_to_use_subagents_and_how_to_hand_work_off(
     ):
         assert rule in prompt_sent(request), rule
     spawn = next(t for t in request["tools"] if t["name"] == "Task")
-    # Grok Bot's `Task` description, in Atlas's words; a chat lists the types once, in its block.
+    # The `Task` description; a chat lists the types once, in its block.
     for rule in (
         "It cannot see this conversation or the user. Its prompt must be self-contained",
         "Its final message comes back to you, not the user. Trust it.",
@@ -60,7 +60,7 @@ def test_atlas_is_told_when_to_use_subagents_and_how_to_hand_work_off(
     ):
         assert rule in spawn["description"], rule
     assert "four is a soft maximum" not in spawn["description"]
-    # Grok Bot's arguments, with Atlas's own beside them.
+    # The arguments.
     assert set(spawn["parameters"]["properties"]) >= {
         *("description", "prompt", "subagent_type", "resume", "run_in_background"),
         *("file_attachments", "readonly"),
@@ -88,8 +88,7 @@ def test_each_subagent_is_told_to_report_rather_than_act_or_ask(
     rpc.events_until_complete(session_id=session)
 
     told = prompt_sent(next(r for r in fake_openai.requests if _child(r)))
-    # Grok Bot's executor prompt word for word in Atlas's words, and none of the main
-    # instructions.
+    # The executor prompt word for word, and none of the main instructions.
     assert told.startswith("You are Atlas running as the executor Subagent.\n")
     for section in (
         "Only that final assistant message is relayed back to the parent agent as your result",
@@ -112,9 +111,9 @@ def test_each_subagent_is_told_to_report_rather_than_act_or_ask(
         "Where this comes from: The user asked:",
     ):
         assert section in told, section
-    # As Grok Bot's helpers aren't, a Subagent isn't told what it can't change: it lacks the tools.
+    # A Subagent isn't told what it can't change: it lacks the tools.
     assert "You cannot change memory" not in told
-    assert grok_words(told) == []
+    assert outside_words(told) == []
     main = prompt_sent(next(r for r in fake_openai.requests if _parent(r)))
     for part in ("## How a turn works", "## When your action needs approval", main[:200]):
         assert part in main and part not in told, part
@@ -170,6 +169,6 @@ def test_once_a_subagent_is_doing_the_work_atlas_is_told_not_to_do_it_too(
 
 
 def test_the_hand_off_note_asks_for_one_holding_line() -> None:
-    # Grok Bot's "after dispatching, tell the user you started", once: a turn that already said it
+    # "After dispatching, tell the user you started", once: a turn that already said it
     # is on it doesn't send a second holding message.
     assert "If you haven't told the user this turn that you're on it" in HANDED_OFF

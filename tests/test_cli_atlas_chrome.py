@@ -37,6 +37,19 @@ def test_set_up_gives_the_profile_atlas_chrome_and_the_service_its_keys_hash() -
     assert paths.atlas_chrome_dir() == paths.atlas_home() / "atlas-chrome"
 
 
+def test_off_points_the_engine_at_no_chrome_and_set_up_brings_it_back_on_the_same_key() -> None:
+    main(["chrome", "set-up", "--port", "8791"])
+    key, key_hash, _ = _files()
+
+    main(["chrome", "off"])
+
+    assert where_atlas_browses() == "none"
+    assert _files()[:2] == (key, key_hash)
+    main(["chrome", "set-up", "--port", "8791"])
+    assert _files() == (key, key_hash, "atlas_chrome: http://127.0.0.1:8791\n")
+    assert where_atlas_browses() == "atlas_chrome"
+
+
 def test_set_up_twice_ends_the_same_as_once() -> None:
     main(["chrome", "set-up", "--port", "8791"])
     once = _files()

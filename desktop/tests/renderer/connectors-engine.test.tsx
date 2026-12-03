@@ -298,9 +298,9 @@ describe("Connectors from the engine", () => {
   it("Connected shows each real connection as whom it reads, what needs reconnecting first", async () => {
     const engine = new FakeEngine();
     engine.connect("priya@acme.com");
-    engine.connect("priya@gmail.com");
+    engine.connect("priya@example.com");
     engine.signedOut(
-      "priya@gmail.com",
+      "priya@example.com",
       "Google no longer accepts Atlas's sign-in. Press Reconnect.",
     );
     engine.connectSlack("priya@acme.com", "Priya", { name: "Acme", address: "acme.slack.com" });
@@ -314,12 +314,12 @@ describe("Connectors from the engine", () => {
     expect(screen.getByText("3 connected, and 1 needs you.")).toBeInTheDocument();
 
     expect(tilesIn(connected())).toEqual([
-      "Google, priya@gmail.com, needs you",
+      "Google, priya@example.com, needs you",
       "Google, priya@acme.com",
       "Slack",
     ]);
     const lost = within(connected()).getByRole("article", {
-      name: "Google, priya@gmail.com, needs you",
+      name: "Google, priya@example.com, needs you",
     });
     expect(within(lost).getByText("Needs reconnecting")).toBeInTheDocument();
     expect(within(connected()).getByRole("article", { name: "Slack" })).toHaveAccessibleDescription(

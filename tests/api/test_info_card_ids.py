@@ -1,4 +1,4 @@
-"""Info cards shown by id, Grok Bot's way (docs/adr/2026-11-07-info-cards-show-by-id.md): a tool
+"""Info cards shown by id (docs/adr/2026-11-07-info-cards-show-by-id.md): a tool
 that found a story gives the model its headline card's id, and the chat shows the card under the
 message that lists the id, the message's words its lead and then the card's line."""
 
@@ -86,7 +86,7 @@ def test_a_story_the_search_found_shows_as_its_card_under_the_message_listing_it
     for name in ("SearchHackerNews", "ListHackerNewsStories", "ReadFeed"):
         assert "pick and rank the stories yourself" in described[name], name
     found = _output(fake_openai.requests[1], "find")
-    # The model is told the card's id and how to show it, as Grok Bot's tools tell it.
+    # The model is told the card's id and how to show it.
     assert len(found["items"][0]["card"]) == 5
     assert "list its id in SendToUser cards" in found["cards"]
     # The message is its lead, then the card's line; the chat shows the lead and the card.

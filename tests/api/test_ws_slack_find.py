@@ -15,7 +15,7 @@ from tests.fakes.slack_content import SlackChannel
 ACME = SlackWorkspace("T0ACME", "Acme", "acme")
 PRIYA = SlackMember("U0PRIYA", "priya@acme.com", real_name="Priya Rao", display_name="Priya")
 GLOBEX = SlackWorkspace("T0GLOBEX", "Globex", "globex")
-VIVEK = SlackMember("U0VIVEK", "vivek@globex.com", real_name="Vivek K", handle="vivek")
+ROWAN = SlackMember("U0ROWAN", "rowan@globex.com", real_name="Rowan K", handle="rowan")
 RAJ = SlackMember(
     "U0RAJ",
     "raj@acme.com",
@@ -30,7 +30,7 @@ RAJ = SlackMember(
 @pytest.fixture
 def two_workspaces(rpc: Rpc, browser: TestClient, fake_slack: FakeSlack) -> None:
     connect_slack(rpc, browser, fake_slack, ACME, PRIYA)
-    connect_slack(rpc, browser, fake_slack, GLOBEX, VIVEK)
+    connect_slack(rpc, browser, fake_slack, GLOBEX, ROWAN)
 
 
 @pytest.mark.usefixtures("two_workspaces")

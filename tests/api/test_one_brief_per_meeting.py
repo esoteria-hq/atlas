@@ -1,6 +1,6 @@
 """A meeting gets one brief, a repeating one is briefed against its last brief and kept out of
 Documents when Atlas judges nothing new, and a recording made during a calendar meeting is written
-up under that meeting's name (live 2026-11-07 to 11-10, profile your.name: a daily
+up under that meeting's name (live 2026-11-07 to 11-10, profile rowanvholland10: a daily
 catch-up made a 24-hour brief and a 30-minute refresh every day, the Coordinator dropped four of
 them as nothing new yet each stayed an unread Document, and the call's write-up was titled
 "Unscheduled meeting")."""
@@ -28,7 +28,7 @@ from tests.fakes.holds import Hold
 from tests.fakes.side_calls import is_coordinator_call
 from tests.waits import HANG_GUARD, until
 
-USER = "vivek@example.com"
+USER = "rowan@example.com"
 
 
 @pytest.fixture
@@ -37,7 +37,7 @@ def app_options() -> dict[str, Any]:
 
 
 def catch_up(fake_google: FakeGoogle, day: int) -> datetime:
-    """The daily catch-up with Akash on 10 November 2026 plus `day` days, at 15:00 UTC."""
+    """The daily catch-up with Sasha on 10 November 2026 plus `day` days, at 15:00 UTC."""
     start = datetime(2026, 11, 10, 15, tzinfo=UTC) + timedelta(days=day)
     fake_google.calendar(USER).add(
         Event(
@@ -45,7 +45,7 @@ def catch_up(fake_google: FakeGoogle, day: int) -> datetime:
             "Daily Catch-Up",
             start,
             start + timedelta(hours=1),
-            attendees=[(USER, "accepted"), ("akash@example.com", "accepted")],
+            attendees=[(USER, "accepted"), ("sasha@example.com", "accepted")],
         )
     )
     return start
@@ -134,7 +134,7 @@ def test_a_meeting_gets_one_brief_an_hour_before_it_not_a_day_ahead_and_a_refres
     assert pre_briefs() == [], "a day ahead is too early: the meeting before it hasn't happened"
 
     coordinator_decides(fake_openai, "ShowReport")
-    fake_openai.reply("Catch-up: main is red; ask Akash about the launch.")
+    fake_openai.reply("Catch-up: main is red; ask Sasha about the launch.")
     clock.now = start - timedelta(minutes=59)
     [brief] = wait_documents(rpc, 1)
     asked = len(fake_openai.requests)
@@ -159,7 +159,7 @@ def test_a_repeating_meeting_is_briefed_against_its_last_brief_and_a_dropped_one
     starts = [catch_up(fake_google, day) for day in range(3)]
 
     coordinator_decides(fake_openai, "ShowReport")
-    fake_openai.reply("Catch-up: main is red; ask Akash about the launch.")
+    fake_openai.reply("Catch-up: main is red; ask Sasha about the launch.")
     clock.now = starts[0] - timedelta(minutes=59)
     [first] = wait_documents(rpc, 1)
 
@@ -169,14 +169,14 @@ def test_a_repeating_meeting_is_briefed_against_its_last_brief_and_a_dropped_one
     clock.now = starts[1] - timedelta(minutes=59)
     quiet = wait_task_after(first["task_id"])
     until(lambda: len(fake_openai.requests) > asked)
-    assert "Catch-up: main is red; ask Akash about the launch." in str(
+    assert "Catch-up: main is red; ask Sasha about the launch." in str(
         conversation(fake_openai.requests[-1])
     ), "the brief run reads the last brief of this meeting"
     assert wait_decided(quiet) == "drop"
     assert [d["id"] for d in rpc.call("document.list")["documents"]] == [first["id"]]
 
     coordinator_decides(fake_openai, "ShowReport")
-    fake_openai.reply("Akash moved the launch to Friday; settle the release notes tonight.")
+    fake_openai.reply("Sasha moved the launch to Friday; settle the release notes tonight.")
     asked = len(fake_openai.requests)
     clock.now = starts[2] - timedelta(minutes=59)
     news = wait_task_after(quiet)
@@ -202,7 +202,7 @@ def test_a_repeating_meetings_brief_that_finds_nothing_new_is_quiet_and_reaches_
     connect_google(rpc, browser, fake_google, USER)
     starts = [catch_up(fake_google, day) for day in range(2)]
     coordinator_decides(fake_openai, "ShowReport")
-    fake_openai.reply("Catch-up: main is red; ask Akash about the launch.")
+    fake_openai.reply("Catch-up: main is red; ask Sasha about the launch.")
     clock.now = starts[0] - timedelta(minutes=59)
     [first] = wait_documents(rpc, 1)
     # The document can appear before its Coordinator's final model call finishes.
@@ -244,7 +244,7 @@ def test_a_brief_asked_for_in_chat_on_a_quiet_day_is_written_not_the_quiet_one_h
     connect_google(rpc, browser, fake_google, USER)
     starts = [catch_up(fake_google, day) for day in range(2)]
     coordinator_decides(fake_openai, "ShowReport")
-    fake_openai.reply("Catch-up: main is red; ask Akash about the launch.")
+    fake_openai.reply("Catch-up: main is red; ask Sasha about the launch.")
     clock.now = starts[0] - timedelta(minutes=59)
     [first] = wait_documents(rpc, 1)
     fake_openai.reply(
@@ -266,7 +266,7 @@ def test_a_brief_asked_for_in_chat_on_a_quiet_day_is_written_not_the_quiet_one_h
     fake_openai.reply(
         ToolCall("GenerateBrief", {"kind": "pre", "meeting_id": "catch-up-1"}, call_id="brief")
     )
-    fake_openai.reply("Catch-up brief: Akash, the launch, main's status.")
+    fake_openai.reply("Catch-up brief: Sasha, the launch, main's status.")
     fake_openai.reply("Here it is.")
     rpc.submit(rpc.call("session.create")["session_id"], "Brief me on today's catch-up")
 
@@ -413,7 +413,7 @@ def test_a_first_meetings_brief_cant_be_quiet_with_nothing_to_compare_it_with(
             {"category": "answer", "reason": "Nothing changed.", "quiet": True},
         )
     )
-    fake_openai.reply("Catch-up: main is red; ask Akash about the launch.")
+    fake_openai.reply("Catch-up: main is red; ask Sasha about the launch.")
     clock.now = start - timedelta(minutes=59)
     until(lambda: len(fake_openai.requests) >= 2)
 
@@ -435,7 +435,7 @@ def test_a_brief_atlas_wrote_is_in_documents_before_the_coordinator_decides(
     busy = Hold()
     fake_openai.reply(busy, ToolCall("ShowReport", {"report": 1}), when=is_coordinator_call)
     fake_openai.reply("Decided.", when=is_coordinator_call)
-    fake_openai.reply("Catch-up: main is red; ask Akash about the launch.")
+    fake_openai.reply("Catch-up: main is red; ask Sasha about the launch.")
     clock.now = start - timedelta(minutes=59)
     busy.wait_reached()
 
@@ -457,7 +457,7 @@ def test_a_brief_the_user_asks_for_is_not_set_against_the_last_one(
     connect_google(rpc, browser, fake_google, USER)
     starts = [catch_up(fake_google, day) for day in range(2)]
     coordinator_decides(fake_openai, "ShowReport")
-    fake_openai.reply("Catch-up: main is red; ask Akash about the launch.")
+    fake_openai.reply("Catch-up: main is red; ask Sasha about the launch.")
     clock.now = starts[0] - timedelta(minutes=59)
     wait_documents(rpc, 1)
 
@@ -466,7 +466,7 @@ def test_a_brief_the_user_asks_for_is_not_set_against_the_last_one(
         "calendar.list",
         {"start": starts[1].isoformat(), "end": (starts[1] + timedelta(hours=1)).isoformat()},
     )["meetings"]
-    fake_openai.reply("Catch-up brief: Akash, the launch, main's status.")
+    fake_openai.reply("Catch-up brief: Sasha, the launch, main's status.")
     asked = len(fake_openai.requests)
     rpc.call("brief.generate", {"kind": "pre", "meeting_id": tomorrow["id"]})
     until(lambda: len(fake_openai.requests) > asked)
@@ -487,7 +487,7 @@ def test_quiet_left_empty_is_not_quiet_and_quiet_taken_back_reaches_the_user(
     connect_google(rpc, browser, fake_google, USER)
     starts = [catch_up(fake_google, day) for day in range(2)]
     coordinator_decides(fake_openai, "ShowReport")
-    fake_openai.reply("Catch-up: main is red; ask Akash about the launch.")
+    fake_openai.reply("Catch-up: main is red; ask Sasha about the launch.")
     clock.now = starts[0] - timedelta(minutes=59)
     [first] = wait_documents(rpc, 1)
 
@@ -500,10 +500,10 @@ def test_quiet_left_empty_is_not_quiet_and_quiet_taken_back_reaches_the_user(
     fake_openai.reply(
         ToolCall(
             "SetBriefCategory",
-            {"category": "answer", "reason": "Akash moved the launch.", "quiet": None},
+            {"category": "answer", "reason": "Sasha moved the launch.", "quiet": None},
         )
     )
-    fake_openai.reply("Changed since last time: Akash moved the launch to Friday.")
+    fake_openai.reply("Changed since last time: Sasha moved the launch to Friday.")
     coordinator_decides(fake_openai, "ShowReport")
     clock.now = starts[1] - timedelta(minutes=59)
     news = wait_task_after(first["task_id"])

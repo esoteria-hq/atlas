@@ -37,7 +37,7 @@ NEEDS_THE_USER = {
     "EnterSignInCode",
     "UsePasswordManager",
     "FillSentValue",
-    # Handing the user the Screen: the chat's, as Grok Bot's main agent's; a run leaves a login
+    # Handing the user the Screen: the chat's, the main agent's; a run leaves a login
     # card (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md).
     "RequestTakeOver",
 }

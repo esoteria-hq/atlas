@@ -2,7 +2,10 @@
 
 Files Atlas makes: SearchPublishedFiles, Docs, PublishFile, spreadsheets, documents and decks as Drive files, follow-up changes to them, and a published file's handle. Moved from `atlas/tools/AGENTS.md`.
 
-`ShareFile` shares a file Atlas made: `atlas/tools/file_shares.py` says how.
+`ShareFile` shares a file Atlas made: `atlas/tools/file_shares.py` says how. Where no gateway
+serves the profile (`config.routed_name` is None: a self-hosted Atlas), its call is refused before
+any card (`file_shares.refusal`, in the action decision's first rules): a link would open for
+nobody else, so the model offers the file itself, attached to a draft or downloaded by the user.
 
 - `made_files.py`: `SearchPublishedFiles` lists the files Atlas made in any of the user's chats or routine
   runs (`published_files.made_in_chats`, `made_by_routines`), newest first, by a case-blind
@@ -13,8 +16,7 @@ Files Atlas makes: SearchPublishedFiles, Docs, PublishFile, spreadsheets, docume
   (every file tool, `CopyToCloudComputer`'s `from`). A read of Atlas's own record, in `_CHAT` beside
   `SearchPastChats`.
 
-- `docs.py`: `WriteDoc`, `ReadDoc`, `ListDocs` (Grok Bot's WriteDocument, ReadDocument,
-  ListDocuments): a Doc is Markdown the user and Atlas both edit
+- `docs.py`: `WriteDoc`, `ReadDoc`, `ListDocs`: a Doc is Markdown the user and Atlas both edit
   (`docs/adr/2026-11-02-docs-are-edited-by-the-user-and-atlas-in-versions.md`). A write publishes
   `<title>.doc.md` (kind `doc`, which only `WriteDoc` gives: `publish(doc=True)`) as its card;
   an update needs the version `ReadDoc` answered and is refused when the user saved since
@@ -28,7 +30,7 @@ retained from its session and cloud machine lifetime. It, `WriteDocument` and `W
 file says, kept beside it (`store/document_summaries.py`, not a column, as the release before
 inserts `published_files` by position) and shown under its title on its Documents card. Ownership is rechecked after transfer;
 transient vision observations are not published by this tool. A cloud computer file `SendToUser`
-attaches goes as it is at that send, as Grok Bot reads the file at each send: a version this task
+attaches goes as it is at that send: a version this task
 published that is still the file (the same digest, read with `published_results.cloud_file_digest`)
 goes again, checks and all, and a file changed since is published anew; a file rewritten and sent
 again in one turn went out as its first version. Each published file records the
@@ -52,8 +54,8 @@ the same checks `WriteDocument`'s do (`publish_checks.check_published`: the docu
 print render, a deck's as a slide, and any other's as a printed document page, which blank space
 below its text never fails). Every slide of a deck is looked at and each failing one named in
 the warnings ("Slide 3: …"), so a deck's fix pass knows every slide to fix; any other file's
-look stops at its first failed page. A slide is looked at alone and asked about the defects Grok
-Bot's slides executor checks for that one slide's picture shows (overflow, overlap and text over
+look stops at its first failed page. A slide is looked at alone and asked about the defects the
+`slides-executor` skill checks for that one slide's picture shows (overflow, overlap and text over
 the title, contrast, crowding, small text, an empty table row or band, leftover template text);
 a storyboard's slides (`storyboard`) are never failed for their plan text. Whatever the look says,
 a deck's slide text (its title, placeholders, text boxes and table cells, read back by the worker

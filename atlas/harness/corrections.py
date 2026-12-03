@@ -22,9 +22,8 @@ async def take_corrections(run: "RunContext") -> list[CorrectionTaken]:
     """Store every correction waiting, in the order they came, each as a user message whose sent
     copy carries the [Now: …] line, and tell each waiting submitter its id.
 
-    A correction is a plain user message wherever it lands, as Grok Bot delivers a message sent
-    while it works: tool results are their own wrapped items (`source_evidence.tool_result`), so
-    nothing in them can pass for the user's words.
+    A correction is a plain user message wherever it lands: tool results are their own wrapped
+    items (`source_evidence.tool_result`), so nothing in them can pass for the user's words.
     """
     corrections = run.control.take_corrections()
     if not corrections:

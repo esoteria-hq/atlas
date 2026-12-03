@@ -3,7 +3,7 @@
 // ("Sending…", "Sent · $14,000 Grow", "Dismissed") and when it was decided
 // (.scratch/home-today-output/issues/05-card-state-in-the-pill.md). Needs you keeps those still in
 // flight and the receipts of the last few minutes, so a yes always shows what became of it
-// (`recentOnly`); older receipts are on What Atlas did (Akash 2026-10-30).
+// (`recentOnly`); older receipts are on What Atlas did.
 import { useStore } from "@nanostores/react";
 import { useId, useState } from "react";
 import type { ApprovalCard } from "../../../contract/generated";

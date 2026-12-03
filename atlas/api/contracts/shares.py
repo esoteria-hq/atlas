@@ -45,10 +45,14 @@ class ShareCreateResult(BaseModel):
 
 
 class ShareListResult(BaseModel):
-    """The shares open now, the newest first."""
+    """The shares open now, the newest first, and whether anyone but the user can reach this Atlas.
+
+    `reachable` is False on a self-hosted Atlas, which its app reaches at its own computer's
+    address: no share is made or listed there, and Share offers Download instead."""
 
     model_config = ConfigDict(extra="forbid")
     shares: list[ShareView]
+    reachable: bool
 
 
 class ShareRevokeParams(Keyed):

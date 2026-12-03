@@ -1,4 +1,4 @@
-// The free blocks a meeting can go in (Akash, 2026-10-11: scheduling is picking a time block, not
+// The free blocks a meeting can go in (scheduling is picking a time block, not
 // typing one): working hours on the next working days, on the half hour, long enough for the
 // meeting, clear of the rep's own meetings and, where Atlas can see them, every guest's.
 
@@ -78,13 +78,6 @@ export function unnamedBusy(spans: readonly Busy[], meetings: readonly Busy[]): 
     }
     return true;
   });
-}
-
-/** "2:30 pm", "10 am". */
-export function clock(d: Date): string {
-  const h = d.getHours() % 12 || 12;
-  const m = d.getMinutes();
-  return `${h}${m ? `:${String(m).padStart(2, "0")}` : ""} ${d.getHours() < 12 ? "am" : "pm"}`;
 }
 
 /** "Tue, Oct 13". */

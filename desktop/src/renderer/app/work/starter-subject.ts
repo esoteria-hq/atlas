@@ -6,11 +6,14 @@
 //   the user (`waiting_on_user`), as faces, two at most (see `MOST_SUBJECT_FACES`).
 // - `A plan for a call`: the next meeting today with someone from outside the user's team, as its
 //   time.
+// A tile with a subject names it on its line in words (ESO-168, `subjectLines`).
 import type { RolodexPageEntry } from "../../../contract/generated";
 import type { Meeting } from "../../api/meetings";
 import { clockOf } from "../../lib/time";
-import { startOf } from "../calendar";
+import { meetingName, startOf } from "../calendar";
+import { firstNameOf, nameOf } from "../rolodex";
 import { meetingsToday } from "./board/MeetingTile";
+import { forMeeting, waitOnYou } from "./work-words";
 
 /** The most faces a subject shows: two whole 24 px faces, side by side (W-2), beside the 22 px
  * glyph; the table's three would overlap or cut it. */
@@ -49,7 +52,20 @@ export function subjectOf(starterId: string, reads: SubjectReads): Subject | nul
     const next = meetingsToday(reads.meetings, reads.now).find(
       (m) => !m.internal && m.attendees.length > 0 && startOf(m) >= reads.now,
     );
-    return next ? { kind, time: clockOf(startOf(next)), title: next.title } : null;
+    return next ? { kind, time: clockOf(startOf(next)), title: meetingName(next) } : null;
   }
   return null;
+}
+
+/** The lines that name `subject` on its tile, longest first: its people by their whole names, as
+ * the Rolodex spells them, then by their first when no two share one; its meeting by its name. */
+export function subjectLines(subject: Subject): string[] {
+  if (subject.kind === "time") return [forMeeting(subject.title)];
+  const whole = subject.names.map((name) =>
+    name.includes("@") ? name : nameOf({ name, email: name }),
+  );
+  const firsts = subject.names.map(firstNameOf);
+  const lines = [waitOnYou(whole)];
+  if (new Set(firsts).size === firsts.length) lines.push(waitOnYou(firsts));
+  return [...new Set(lines)];
 }

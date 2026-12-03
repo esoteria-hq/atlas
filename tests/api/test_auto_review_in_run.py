@@ -1,5 +1,5 @@
 """Allow once on the Auto Review card of a tool that runs only inside Atlas's run (a Subagent
-launch, a routine saved, a skill saved), done Grok's way (.scratch/approvals-auto-review/issues/08):
+launch, a routine saved, a skill saved) (.scratch/approvals-auto-review/issues/08):
 what runs on Allow is Atlas's next turn. The turn that made the card waits on it; Allow once (or
 Always allow) carries that work on, told the user allowed the exact call and to make it again
 now, and that identical call then runs without another review. Allow once lasts the turn: later
@@ -137,7 +137,7 @@ def test_allowing_an_in_run_call_carries_the_turn_on_and_the_same_call_runs_unre
 def test_allow_once_lasts_the_turn_for_calls_of_the_same_kind(
     fake_openai: FakeOpenAI, rpc: Rpc, handed: Handed, during_helper_report: bool
 ) -> None:
-    """Grok's "Allow lasts for this turn": once the user allowed one routine save, the turn's
+    """The "Allow lasts for this turn": once the user allowed one routine save, the turn's
     other routine saves go without review; another kind of call is still reviewed, and the
     user's next message ends the allowance, including during a helper's report continuation."""
     session_id, card = _carded(fake_openai, rpc, "UpdateRoutine")

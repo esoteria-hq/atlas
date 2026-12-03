@@ -4,8 +4,9 @@ current one only what compression compacted.
 Hermes's `tools/session_search_tool.py` (commit 517b5e1, see THIRD_PARTY_NOTICES.md): its four
 shapes, picked by the arguments (a query discovers matching sessions, a session id reads one, a
 session id with a message id scrolls around it, nothing browses recent sessions), its limits,
-content caps and wording, without profiles, session links, lineage or the title match. Results
-are stored messages as the rep saw them, read through the full-text index; no model call.
+content caps and wording, without profiles, session links, lineage or Hermes's own title match:
+here the full-text index reads each message together with its chat's title. Results are stored
+messages as the user saw them; no model call.
 """
 
 import json
@@ -14,7 +15,6 @@ from datetime import UTC, datetime, tzinfo
 from typing import Any
 
 from atlas.config import rep_timezone
-from atlas.store.search import match_expression
 from atlas.store.session_search import (
     MessageMatch,
     PastMessage,
@@ -164,17 +164,12 @@ def session_search(args: JsonObject, context: ToolContext) -> str:
 def _discover(context: ToolContext, zone: tzinfo, query: str, limit: int) -> str:
     """Matching sessions, best first: the top one with the messages around its match and the
     session's first and last words, the rest with their matching message only."""
-    expression = match_expression(query)
-    matches = (
-        matching_messages(
-            context.database,
-            expression,
-            roles=_SEARCHED_ROLES,
-            leave_out=context.session_id,
-            limit=_SCAN_LIMIT,
-        )
-        if expression
-        else []
+    matches = matching_messages(
+        context.database,
+        query,
+        roles=_SEARCHED_ROLES,
+        leave_out=context.session_id,
+        limit=_SCAN_LIMIT,
     )
     if not matches:
         return _ok(mode="discover", query=query, results=[], count=0, message=_NO_MATCH)

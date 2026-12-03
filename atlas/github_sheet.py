@@ -5,8 +5,7 @@ on its exact card; a merge runs only in work the user asked for, once its checks
 (`connections.github_mcp`), and one with no checks at all only when the user named it and said to
 merge it anyway (`merges_anyway`); anything else, and any tool GitHub adds that this sheet doesn't
 name, is never run. Atlas never writes a Repository's files itself: any change to them, however
-small, goes through a coding job, as Grok Bot's "There is no inline tool that commits files"
-(`~/code/atlas-studies/grokbot/skills/managed/source-control/SKILL.md`, line 13), and a branch
+small, goes through a coding job, since no inline tool commits files, and a branch
 for a job to start from (`create_branch`) is the one exception.
 
 Every call names only Repositories the user picked: by its `owner` and `repo`, or, for a search,

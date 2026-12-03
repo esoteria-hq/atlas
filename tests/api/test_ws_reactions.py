@@ -1,4 +1,4 @@
-"""Atlas reacts to one of the user's messages with an emoji, Grok Bot's tapback: each user message a
+"""Atlas reacts to one of the user's messages with an emoji, a tapback: each user message a
 chat's run sees starts with its address, ReactToMessage names it by that, the same emoji again
 takes the reaction off, one of Atlas's own messages takes none, and with end_turn a reaction added
 is the whole reply (one taken off isn't). The chat shows it as a pill on the user's message, kept

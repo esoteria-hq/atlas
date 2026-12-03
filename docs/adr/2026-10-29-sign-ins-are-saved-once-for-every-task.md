@@ -3,9 +3,8 @@
 Supersedes `docs/adr/2026-10-10-site-sign-ins-are-explicit-private-selections.md`.
 
 Making the user pick a sign-in for each task meant a new chat started signed out, and every
-password or code meant Take over. Grok Bot signs the user in once for every bot and reaches for
-saved logins, a password manager, an inbox code or a Secure Form before handing over the screen.
-Atlas does the same:
+password or code meant Take over. Now Atlas signs the user in once for every task and reaches for
+saved logins, a password manager, an inbox code or a Secure Form before handing over the screen:
 
 - **Saved sign-ins.** Each task keeps its own Chrome profile for tabs and history, but loads one
   per-user store of cookies and local storage when its browser starts, and writes back to it. The
@@ -28,11 +27,11 @@ little safety for a lot of friction. The real boundaries stay:
 
 ## Considered options
 
-- **Grok's linked cookie files**, where every profile's cookie database is a link to one shared
+- **Linked cookie files**, where every profile's cookie database is a link to one shared
   file. Rejected for now: Chrome keeps its cookie database locked while it runs. Atlas uses
   browser-use's storage-state load and save instead.
-- **Use once only, with no password store.** Rejected because the user wanted Grok's convenience.
-- **Cards in the Vault**, as Grok has. Rejected because storing card numbers brings PCI scope.
+- **Use once only, with no password store.** Rejected because the user wanted to sign in once.
+- **Cards in the Vault.** Rejected because storing card numbers brings PCI scope.
   One-time cards and Use once cover payments.
 
 ## Consequences
@@ -43,17 +42,17 @@ little safety for a lot of friction. The real boundaries stay:
   stored version it last saw; where another browser wrote first, it takes the stored one. So a
   task whose session expired can't sign the others out after a newer sign-in, but a sign-out made
   in a browser that hadn't seen that newer sign-in is undone in that browser too.
-- A break-in on the cloud computer as the browser's user reaches every saved session at once, as
-  it would on Grok. The Vault itself stays on the server.
-- Routines, Atlas's own work and helpers start signed in to every saved site too, as Grok's bots
-  and helpers share one set of logins. What guards them is Grok's: Auto Review checks each of
+- A break-in on the cloud computer as the browser's user reaches every saved session at once.
+  The Vault itself stays on the server.
+- Routines, Atlas's own work and helpers start signed in to every saved site too: they
+  share one set of logins. What guards them: Auto Review checks each of
   their clicks, typing, uploads and commands on the cloud computer, and each fill of a Vault
   login, an emailed code or a password manager, against what the user asked, under the code
-  floor (`docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md`). Like Grok's,
-  it leaves reads and browsing alone, so a run misled by a page or an email can still open and
+  floor (`docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md`). Auto Review
+  leaves reads and browsing alone, so a run misled by a page or an email can still open and
   read any signed-in site; only what it then changes or sends is checked. A routine's toolset
   never holds the Secure Form, Vault fills, emailed codes, the password manager or Vault edits
   (`toolsets.USERS_SIGN_INS`).
 - The AGENTS.md sign-in invariant names the Secure Form, the Vault and password managers next to
   Take over.
-- Spec: `.scratch/cloud-computer-grok/spec.md`.
+- Spec: `docs/specs/2026-10-29-cloud-computer.md`.

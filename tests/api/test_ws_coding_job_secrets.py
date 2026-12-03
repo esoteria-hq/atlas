@@ -29,7 +29,7 @@ OWN: dict[UsersAgent, dict[str, str]] = {
     },
     "codex": {"OPENAI_API_KEY": "sk-proj-dana-0123456789", "OPENAI_BASE_URL": "https://o"},
 }
-UNRELATED = {"GH_TOKEN": "ghp_dana0123456789", "STRIPE_API_KEY": "sk_live_dana0123456789"}
+UNRELATED = {"GH_TOKEN": "ghp_dana0123456789", "STRIPE_API_KEY": "sk_test_fake0123456789"}
 
 
 @pytest.fixture(autouse=True)

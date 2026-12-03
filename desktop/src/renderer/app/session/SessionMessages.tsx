@@ -229,7 +229,7 @@ export function SessionMessages({
       // Relative, so what sits absolutely inside a message (a step's "(done)" for screen readers)
       // scrolls with the log: placed by the page instead, it hung below the chat and gave the
       // page a long empty scroll (live 2026-10-20).
-      // The last message ends 56px above the box with the composer's 12px (Grok Bot's gap), and
+      // The last message ends 56px above the box with the composer's 12px, and
       // what scrolls under that edge fades over the last 32px instead of meeting the box.
       // It scrolls up and down only: a lit card's dot light reaches 38px past the card's sides,
       // past the log's 20px edge on a narrow window, and scrolled the log sideways (1024x720); its

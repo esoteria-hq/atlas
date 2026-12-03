@@ -24,6 +24,7 @@ export const LOOK: Record<
   working: { pill: "working", settled: null },
   cant_tell: { pill: "failure", settled: null },
   went: { pill: "success", settled: "success" },
+  handed_back: { pill: "handed", settled: "handed" },
   saved: { pill: "success", settled: "success" },
   failed: { pill: "failure", settled: "failure" },
   expired: { pill: "quiet", settled: "quiet" },

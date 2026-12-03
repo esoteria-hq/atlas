@@ -1,5 +1,5 @@
-"""Gemini's own API for the two video Subagent types, which Grok Bot runs on Gemini
-(.scratch/grokbot-subagents/spec.md): Gemini doesn't take Responses API requests, so its one call,
+"""Gemini's own API for the two video Subagent types, which run on Gemini
+(docs/specs/2026-11-01-subagents.md): Gemini doesn't take Responses API requests, so its one call,
 the instructions, the history and any video or picture sent with a message, goes to its
 `generateContent`. A video Subagent has no tools, so a call is one reply of text. Each call is
 traced as an OpenAI call is (`traces.begin`, `traces.ended`), its video kept only as its media type,

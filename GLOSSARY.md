@@ -221,7 +221,7 @@ The user taking the cloud computer's mouse and keyboard from Atlas on the Screen
 _Avoid_: take control, handoff
 
 **Hand-over**:
-A chat's cloud computer in the user's hands, from Take over or Send it myself until their Hand back: the task they took it for and every website card they chose to send themselves meanwhile. A chat has one at a time, kept through an engine restart, and the Hand back that ends it, whatever it names, has Atlas check every page it holds once (Grok Bot's pending hand-over).
+A chat's cloud computer in the user's hands, from Take over or Send it myself until their Hand back: the task they took it for and every website card they chose to send themselves meanwhile. A chat has one at a time, kept through an engine restart, and the Hand back that ends it, whatever it names, has Atlas check every page it holds once.
 _Avoid_: handoff, box help
 
 **Saved sign-ins**:
@@ -237,11 +237,11 @@ An API key or token the user saved for the cloud computer's commands (a Stripe k
 _Avoid_: env var, box secret, API key store
 
 **Secure Form**:
-A form in the chat where the user types a password, code or other private value that goes straight into a field on the cloud computer's page; Atlas never sees the value. One with a secret field is a row whose Open shows the form in a panel (Cancel, Submit); one without shows its fields inline. A login typed there is kept in the Vault unless the user unticks Save to the Vault. To decline one, the user says so in the chat.
+A form in the chat where the user types a password, code or other private value that goes straight into a field on the cloud computer's page; Atlas never sees the value. One with a secret field is a row whose Open shows the form in a panel (Cancel, Submit); one without shows its fields inline. A login typed there is kept in the Vault unless the user unticks Save to the Vault. The panel's Cancel declines it: the form reads Cancelled and Atlas carries on without it. An inline form has no Cancel: to decline one, the user says so in the chat.
 _Avoid_: secure input, private field, credential form
 
 **Card layout**:
-The one order every card's parts come in, on Home and in chat: the top line (built for every card in one place, `CardHead`: its icon, what the card is, its kind word, always, and where it came from outside a chat, its routine, its app item, else its origin's words such as "Atlas's check" or "Your ask", so no top line is ever a lone icon (live 2026-11-07); then the pill; never a time), the title (what the card is about, said once), Details, the body, the rule box, a grey warning line, and the keys with the main key last (Discard for a draft, Deny for an action, Not now first on Needs you). Taken from Grok Bot; the look stays Atlas's. No line repeats another (docs/adr/2026-11-06-cards-say-each-thing-once.md). The pill at the right of the top line says the one thing the user needs now, decided in one place (`pillSays`) for every card, its row on Needs you and Home, and the card opened: its money beside a figure while it waits (none in a chat, nothing without a figure), a grey clock while Atlas works on it ("Sending…"), a green tick once done ("Sent · $14,000 Grow"), a dark-red alert once it failed or paused ("Didn't send", "Paused"), with its reason one grey line under the title and its fix (Reconnect Slack, or Connect Slack when no connection is left) as the main key when there is one, and grey once it closed without going ("Dismissed", "Denied", "Expired"). Only a done card says its money after its state, beside a figure; a card Atlas works on, or that failed, paused or closed, says its state alone, never a state and a money word that read as two instructions (live 2026-11-07 "Paused · Answer" read as "you must answer"). Every state has its icon and its word. No card has a status box under its keys.
+The one order every card's parts come in, on Home and in chat: the top line (built for every card in one place, `CardHead`: its icon, what the card is, its kind word, always, and where it came from outside a chat, its routine, its app item, else its origin's words such as "Atlas's check" or "Your ask", so no top line is ever a lone icon (live 2026-11-07); then the pill; never a time), the title (what the card is about, said once), Details, the body, the rule box, a grey warning line, and the keys with the main key last (Discard for a draft, Deny for an action, Not now first on Needs you). No line repeats another (docs/adr/2026-11-06-cards-say-each-thing-once.md). The pill at the right of the top line says the one thing the user needs now, decided in one place (`pillSays`) for every card, its row on Needs you and Home, and the card opened: its money beside a figure while it waits (none in a chat, nothing without a figure), a grey clock while Atlas works on it ("Sending…"), a green tick once done ("Sent · $14,000 Grow"), a dark-red alert once it failed or paused ("Didn't send", "Paused"), with its reason one grey line under the title and its fix (Reconnect Slack, or Connect Slack when no connection is left) as the main key when there is one, and grey once it closed without going ("Dismissed", "Denied", "Expired"). Only a done card says its money after its state, beside a figure; a card Atlas works on, or that failed, paused or closed, says its state alone, never a state and a money word that read as two instructions (live 2026-11-07 "Paused · Answer" read as "you must answer"). Every state has its icon and its word. No card has a status box under its keys.
 _Avoid_: card template, card anatomy
 
 **Details**:
@@ -253,7 +253,7 @@ The box on a card that shows an Auto Review rule: the one Always allow would sav
 _Avoid_: rule notice, policy banner
 
 **Card outcome**:
-What became of a card, decided once by the engine and carried on every card it sends: its state (waiting, working, went, saved, expired, cancelled by the user's new message, denied, dismissed, withdrawn, failed, can't tell), the word the user sees in each form from the card's yes word ("Booking…", "Booked", "Didn't book"), its detail and why. The settled line and the pill draw it, and the model's line about the card says the same (`docs/adr/2026-11-05-a-cards-outcome-is-decided-in-the-engine.md`).
+What became of a card, decided once by the engine and carried on every card it sends: its state (waiting, working, went, handed back (a card the user took to send themselves and handed back, which nothing confirms went), saved, expired, cancelled by the user's new message, denied, dismissed, withdrawn, failed, can't tell), the word the user sees in each form from the card's yes word ("Booking…", "Booked", "Didn't book"), its detail and why. The settled line and the pill draw it, and the model's line about the card says the same (`docs/adr/2026-11-05-a-cards-outcome-is-decided-in-the-engine.md`).
 _Avoid_: card status (that is only the stored state), result
 
 **Seen**:
@@ -305,7 +305,7 @@ The name that stands for a saved login's username or password where Atlas fills 
 _Avoid_: secret name, token, placeholder
 
 **Send it myself**:
-The user sending a website card's page themselves rather than Atlas: the card is set aside, never sent by Atlas, and the page opens on the Screen in their hands. The card says so, never "Dismissed": "You're sending it" while their hand-over holds it, then "Sent by you" once their Hand back ends it ("Screen closed" when they closed the Screen instead).
+The user sending a website card's page themselves rather than Atlas: the card is set aside, never sent by Atlas, and the page opens on the Screen in their hands. The card says so, never "Dismissed": "You're sending it" while their hand-over holds it, then "Handed back" once their Hand back ends it, with Atlas's check of the page to say in the chat whether it went, since nothing on the card confirms it ("Screen closed" when they closed the Screen instead).
 _Avoid_: hand off, hand over (as names for the choice; the **Hand-over** is what it opens)
 
 **Parked page**:
@@ -367,7 +367,7 @@ Atlas's mark, a cube of dots: in the main window it shows under Atlas's reply on
 _Avoid_: avatar, logo, chat window, orb visual
 
 **Status line**:
-The one line beside the orb while Atlas works in a chat, saying in a few words what it is doing ("is checking your calendar", shown as "Checking your calendar…"), and gone when the turn ends. Atlas sets it with SetStatus; when it hasn't, each step fills it with a phrase for its kind of work ("Digging around…" for a web search, "Checking your calendar…"), held at least 800 ms, and plain thinking shows the moving orb alone. When a turn ends while its Subagents still work, it stays and reads "Running background tasks…" until they report, as Grok Bot's does. It is the only sign of work in progress: a chat shows Atlas's messages and cards, never its Tool steps.
+The one line beside the orb while Atlas works in a chat, saying in a few words what it is doing ("is checking your calendar", shown as "Checking your calendar…"), and gone when the turn ends. Atlas sets it with SetStatus; when it hasn't, each step fills it with a phrase for its kind of work ("Digging around…" for a web search, "Checking your calendar…"), held at least 800 ms, and plain thinking shows the moving orb alone. When a turn ends while its Subagents still work, it stays and reads "Running background tasks…" until they report. It is the only sign of work in progress: a chat shows Atlas's messages and cards, never its Tool steps.
 _Avoid_: step line, activity log, progress, typing indicator
 
 **Turn state**:
@@ -375,7 +375,7 @@ What a chat's newest turn (the user's message and all Atlas does for it, across 
 _Avoid_: running flag, live state, busy
 
 **Silence reminder**:
-What Atlas's engine tells the model, Grok Bot's way, when a chat turn the user opened goes quiet: acknowledge the user after it has made more than one tool call with nothing sent, or send a brief update after more than six calls since its last message. Written once on the newest tool result; never shown to the user.
+What Atlas's engine tells the model when a chat turn the user opened goes quiet: acknowledge the user after it has made more than one tool call with nothing sent, or send a brief update after more than six calls since its last message. Written once on the newest tool result; never shown to the user.
 _Avoid_: nudge, ping, keep-alive
 
 **Voice memo**:
@@ -440,10 +440,10 @@ _Avoid_: shell, terminal (that is the cloud computer's), Mac commands, scripts
 
 **App map**:
 Atlas's map of its own desktop app (`atlas/ui_map.json`): each place in the main window and each Settings section, with its rows' labels, the clicks that reach them, their controls and a link that opens the place. Atlas reads it with `ui_map` to tell the user where something is; a test holds it to the renderer.
-_Avoid_: UI map (Grok Bot's name), sitemap, help pages
+_Avoid_: UI map, sitemap, help pages
 
 **Execution setting**:
-A computer's "Execution on this computer", Grok Bot's setting for commands that change it (`mac_shell`): Ask every time (the default: the command's card, whose Always allow and Never change the setting), Always allow (Auto Review checks each command) or Never allow. The code floor refuses a command that deletes for good or changes access in every mode.
+A computer's "Execution on this computer", the setting for commands that change it (`mac_shell`): Ask every time (the default: the command's card, whose Always allow and Never change the setting), Always allow (Auto Review checks each command) or Never allow. The code floor refuses a command that deletes for good or changes access in every mode.
 _Avoid_: shell permission, local tool policy
 
 **Apps**:
@@ -452,14 +452,14 @@ _Avoid_: computer use (in what the user reads), remote control, Mac apps
 
 **Glance**:
 The text in the front window of the user's Mac, read when the user moves to another app, window or page while Glances is on (on unless the user turns it off), and kept by day on the user's server for 90 days. It is never a picture, and it leaves out password fields, private windows and what the built-in list keeps out (password managers, banks, payroll, health, sign-in pages). Glances are never in the prompt: Atlas searches them by keyword, as it does its chats. What Atlas learns from one is seen, never said, with the page or app and when as its evidence; only what the user typed there is their own words.
-_Avoid_: capture, snapshot, screen memory, screen reading, Rewind (Minimi's name)
+_Avoid_: capture, snapshot, screen memory, screen reading, Rewind
 
 **App permission card**:
 The chat card that asks before Atlas first uses an app on the user's Mac in a request: "Let Atlas use Numbers on your Mac?", with Don't allow, Always allow and Allow. Allow lasts for the request; Always allow lasts until the user removes the app in Settings › Auto-review. Auto Review still checks each change Atlas makes in the app.
 _Avoid_: use-app permission, Mac permission card (that is macOS's own Accessibility ask)
 
 **Allowed recipients**:
-The people Atlas texts from the user's Mac without a card, Grok Bot's way. Every text asks first; Always allow {person} on a text card to one person with no files adds that person once the text went, and the user removes them in Settings › Auto-review › Texts, where they are listed as People Atlas can text without asking. Its companion there, Text anyone without asking (off by default), skips the card for every text. Auto Review still checks each text that goes without a card, and a group text or one with a file always keeps its card. Not Allow these recipients, which saves an Allow automatically rule from an email or Slack draft card.
+The people Atlas texts from the user's Mac without a card. Every text asks first; Always allow {person} on a text card to one person with no files adds that person once the text went, and the user removes them in Settings › Auto-review › Texts, where they are listed as People Atlas can text without asking. Its companion there, Text anyone without asking (off by default), skips the card for every text. Auto Review still checks each text that goes without a card, and a group text or one with a file always keeps its card. Not Allow these recipients, which saves an Allow automatically rule from an email or Slack draft card.
 _Avoid_: text rule, trusted contacts
 
 **Box**:
@@ -491,7 +491,7 @@ The zone the user's primary calendar is set to, as Atlas last read it. Atlas sho
 _Avoid_: working zone, home zone
 
 **Health line**:
-One line on every page naming the thing most in need of fixing, such as a connection Atlas lost access to, or Atlas's AI model when nobody can call it (its key missing or refused, its account out of credit).
+One line on every page naming the thing most in need of fixing, such as a connection Atlas lost access to, Atlas's AI model when nobody can call it (its key missing or refused, its account out of credit), or, on a Self-hosted Atlas, Atlas's Chrome when it can't start: "Atlas can't browse here" and why, and Copy command for what fixes it, gone by itself once its Chrome starts.
 _Avoid_: alert bar, error banner, notification
 
 **Document**:
@@ -523,7 +523,7 @@ _Avoid_: summary (for the whole document), minutes, recap
 
 **Deal update**:
 What a write-up changes in the user's CRM after a meeting with someone from outside their company: on the one open deal the call was about, a next-steps note, the next step, a close date the customer stated, and the people from the call the CRM lacks. Once per meeting, on until the user switches it off. With no open deal, or more than one and a call that names none of them, it changes nothing and the write-up says so, naming each deal and asking which.
-_Avoid_: CRM sync, CRM writeback, CRM update proposal (Grok Bot's diff waiting for a yes)
+_Avoid_: CRM sync, CRM writeback, CRM update proposal
 
 **Calendar**:
 The user's schedule from the account they connected to Atlas.
@@ -664,7 +664,7 @@ A worth's book. Save is keeping a customer: a renewal or an expansion (by the de
 _Avoid_: new / existing, acquisition / retention
 
 **Card family**:
-What kind of thing a card asks of the user, which decides how it holds a chat's turn: a draft (its Send wakes Atlas; the turn goes on), a held action (Allow once, Always allow or Deny becomes the call's result), a payment, a rule ("Add rule?"), or Atlas's own. Each card kind belongs to one family (`atlas/card_kinds.py`; `docs/adr/2026-10-30-chat-cards-follow-grok-bots-card-workflow.md`).
+What kind of thing a card asks of the user, which decides how it holds a chat's turn: a draft (its Send wakes Atlas; the turn goes on), a held action (Allow once, Always allow or Deny becomes the call's result), a payment, a rule ("Add rule?"), or Atlas's own. Each card kind belongs to one family (`atlas/card_kinds.py`; `docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`).
 _Avoid_: card type (a card kind), category (that is Grow, Save or Answer)
 
 **Card category**:
@@ -796,7 +796,7 @@ A quoted phrase Atlas shows beside the user's Compose key ("Approve", "Do it", "
 _Avoid_: voice command, hint, chip
 
 **Suggested ask**:
-A question or request Atlas suggests on a page ("Draft the breakage plan for Akash", "Where did Priya agree to the three-year term?"): something Atlas would do, its label a verb naming the real person, company, meeting or document. One structured call writes them from what the page shows and its **Suggestion ground** (`page.suggest`); a recorded meeting asks when viewed, once its write-up is read. At most three, each a say phrase, each resting on a fact, none an **Ignored suggestion**; none when nothing on the page earns one. No page carries a fixed list. What a page showed and which was picked, by click or by voice, is recorded by its **Suggestion place** (`suggestion.shown`, `suggestion.picked`).
+A question or request Atlas suggests on a page ("Draft the breakage plan for Sasha", "Where did Priya agree to the three-year term?"): something Atlas would do, its label a verb naming the real person, company, meeting or document. One structured call writes them from what the page shows and its **Suggestion ground** (`page.suggest`); a recorded meeting asks when viewed, once its write-up is read. At most three, each a say phrase, each resting on a fact, none an **Ignored suggestion**; none when nothing on the page earns one. No page carries a fixed list. What a page showed and which was picked, by click or by voice, is recorded by its **Suggestion place** (`suggestion.shown`, `suggestion.picked`).
 _Avoid_: canned prompt, example question, chip
 
 **Day starter**:
@@ -1278,7 +1278,7 @@ What one session's frozen prompt holds that another session of its kind doesn't 
 started, its cloud computer folder, the Connector custom instructions, the user's memory, the
 Rolodex's index, the run's own instructions or a Subagent's assignment), frozen with the session
 and sent as the conversation's first message, so every session of one kind sends the model the
-same instructions and tools and the prompt cache serves them. Grok Bot's `<user_info>`.
+same instructions and tools and the prompt cache serves them.
 _Avoid_: user info, context tier, changing tier
 
 **Origin** (of a task's work):
@@ -1380,7 +1380,7 @@ A picture Atlas makes from a description, and from pictures the user sent or Atl
 _Avoid_: AI image, artifact
 
 **Connect card**:
-The row under Atlas's answer in the chat where Atlas asks the user to connect a connector the request can't be done without or would be done clearly better with, after the answer it can give without it, or to reconnect one whose connection stopped working, with Connect (the same steps as its tile) and Not now. For an app already connected to another account or workspace, it names the one the work needs, and only a connection that reaches it counts; a sign-in that misses it is shown and the row asks again. It reads as Grok Bot's row: the app, its shelf and what Atlas reads there, and Connect, with no Not now (the user's next message answers it, as every chat card). Connecting is the user's reply: Atlas carries on with the request, and the row names the account and workspace that answered it. One asked by an MCP server's address the user gave names the server by its host, and Connect opens that server's setup over the chat (its catalog entry's, or Add custom MCP filled in). While one waits, asking again for the same connector in that chat raises no second row. For an app that connects with only an API key, the card asks for the key itself, masked, and Save keeps it where the Connectors page does; Atlas never sees it. A draft of an email or Slack message with no app connected for it puts up the Connect card itself: the card is the ask, never an offer in words. A chat's Returned card puts one up under its message for the app that turned it back. Where several apps could connect it (Google or Microsoft for mail) and the user named none, Atlas asks which first, in one question.
+The row under Atlas's answer in the chat where Atlas asks the user to connect a connector the request can't be done without or would be done clearly better with, after the answer it can give without it, or to reconnect one whose connection stopped working, with Connect (the same steps as its tile) and Not now. For an app already connected to another account or workspace, it names the one the work needs, and only a connection that reaches it counts; a sign-in that misses it is shown and the row asks again. The row shows the app, its shelf and what Atlas reads there, and Connect, with no Not now (the user's next message answers it, as every chat card). Connecting is the user's reply: Atlas carries on with the request, and the row names the account and workspace that answered it. One asked by an MCP server's address the user gave names the server by its host, and Connect opens that server's setup over the chat (its catalog entry's, or Add custom MCP filled in). While one waits, asking again for the same connector in that chat raises no second row. For an app that connects with only an API key, the card asks for the key itself, masked, and Save keeps it where the Connectors page does; Atlas never sees it. A draft of an email or Slack message with no app connected for it puts up the Connect card itself: the card is the ask, never an offer in words. A chat's Returned card puts one up under its message for the app that turned it back. Where several apps could connect it (Google or Microsoft for mail) and the user named none, Atlas asks which first, in one question.
 _Avoid_: connection card, sign-in card, connect prompt
 
 **MCP App card**:
@@ -1392,7 +1392,7 @@ The pane to the right of a session's messages that shows one thing at a time, a 
 _Avoid_: drawer, panel, work pane
 
 **Cloud computer card**:
-The cloud computer's one card in a chat, Grok Bot's hand-over card: Atlas asking the user for a step there (a sign-in, a code, a step only they can do), with Skip, I'm done and Take over, settling to one line with Open computer once answered. What the cloud computer is doing is on the chat's Cloud computer entry, not a card.
+The cloud computer's one card in a chat, its hand-over card: Atlas asking the user for a step there (a sign-in, a code, a step only they can do), with Skip, I'm done and Take over, settling to one line with Open computer once answered. What the cloud computer is doing is on the chat's Cloud computer entry, not a card.
 _Avoid_: computer card, screen card, hand-off card
 
 **Preview**:
@@ -1400,7 +1400,7 @@ A file shown in the side pane (a published file, a message file, a card file, a 
 _Avoid_: viewer (the Screen is not a preview)
 
 **Picture viewer**:
-Where every picture opens when pressed, wherever it shows (a chat, a card, Documents, What Atlas did, the user's Mac): large in the middle of the window over the dimmed app, its caption under it, with Download, Close, zoom, and ‹ › to the other pictures of the place it was pressed in. Grok Bot's way; never the side pane.
+Where every picture opens when pressed, wherever it shows (a chat, a card, Documents, What Atlas did, the user's Mac): large in the middle of the window over the dimmed app, its caption under it, with Download, Close, zoom, and ‹ › to the other pictures of the place it was pressed in, never in the side pane.
 _Avoid_: lightbox, picture preview
 
 **Home folder**:
@@ -1420,7 +1420,7 @@ An Atlas agent assigned a bounded part of a task by another Atlas agent, with it
 _Avoid_: helper, bot, child process
 
 **Subagent type**:
-Which Subagent the assigning agent starts, chosen by the work, each with its own instructions and tools, named as Grok Bot names them: the executor Subagent (general work, or research that changes nothing when started readonly), the knowledgeWork Subagent (decks, sheets, documents and written deliverables), the computerUse Subagent (the cloud computer's browser and desktop), the userComputerUse Subagent (apps on the user's own computer), the watchVideo Subagent (a video the user sent) and the videoReview Subagent (a video Atlas made); and for background work, which the Coordinator starts: the routineRun Subagent (one run of a routine), the openItemCheck Subagent (one Open item's check), the brief Subagent (a morning or meeting brief) and the financial Subagent (a card's Grow, Save or Answer and its money amount).
+Which Subagent the assigning agent starts, chosen by the work, each with its own instructions and tools: the executor Subagent (general work, or research that changes nothing when started readonly), the knowledgeWork Subagent (decks, sheets, documents and written deliverables), the computerUse Subagent (the cloud computer's browser and desktop), the userComputerUse Subagent (apps on the user's own computer), the watchVideo Subagent (a video the user sent) and the videoReview Subagent (a video Atlas made); and for background work, which the Coordinator starts: the routineRun Subagent (one run of a routine), the openItemCheck Subagent (one Open item's check), the brief Subagent (a morning or meeting brief) and the financial Subagent (a card's Grow, Save or Answer and its money amount).
 _Avoid_: subagent kind, role, persona
 
 **Subagent batch**:
@@ -1428,7 +1428,7 @@ The Subagents one run assigns. In chats, Atlas can report finished findings once
 _Avoid_: wave, group
 
 **Coding agent**:
-An agent outside Atlas's own run that Atlas hands work in a repository to, Grok Bot's way with its cloud agent: it checks the repository out where it works, writes and tests the code, pushes its branch and opens the pull request, then tells Atlas it is done. Atlas's coding agent unless the user names their own Claude Code or Codex for a job, or said to always use theirs; it is not a Subagent.
+An agent outside Atlas's own run that Atlas hands work in a repository to: it checks the repository out where it works, writes and tests the code, pushes its branch and opens the pull request, then tells Atlas it is done. Atlas's coding agent unless the user names their own Claude Code or Codex for a job, or said to always use theirs; it is not a Subagent.
 _Avoid_: cloud agent, coding Subagent, coder
 
 **Atlas's coding agent**:
@@ -1449,7 +1449,7 @@ _Avoid_: subscribing, following (a GitHub routine follows a pull request)
 
 **Coding tool setup**:
 What Atlas reads of the user's Claude Code or Codex on their Mac when they ask, after their Allow on its card in chat: connector names and how each is reached, plugins, skill and command names, and their recent prompts, shortened, at most 40 items, never a secret, link, file path, email or the tool's replies.
-_Avoid_: connected activity (Grok Bot's tool name), AI tool setup, Claude Code import
+_Avoid_: connected activity, AI tool setup, Claude Code import
 
 **Model relay**:
 The engine's door through which Atlas's coding agent calls Atlas's own model, with a token made for its coding job and ended with it, so the cloud computer never holds a model key.
@@ -1521,7 +1521,7 @@ The user's standing note for one connector, how they want its tools used ("In Hu
 _Avoid_: connector settings (answers given when connecting)
 
 **Old tool name**:
-A name a tool had before it was renamed into Grok Bot's format (`feed_read` for `ReadFeed`). Atlas still reaches the tool by it from a stored session, a saved Auto Review rule, a skill or the model; the engine's own code uses only the new name. A renamed argument (`task_id` for `subagent_id`) is read the same way.
+A name a tool had before it was renamed into its current format (`feed_read` for `ReadFeed`). Atlas still reaches the tool by it from a stored session, a saved Auto Review rule, a skill or the model; the engine's own code uses only the new name. A renamed argument (`task_id` for `subagent_id`) is read the same way.
 _Avoid_: alias, legacy name
 
 **Tool step**:
@@ -1591,7 +1591,7 @@ Esoteria's public description of Atlas as a sign-in client (its name and the ser
 _Avoid_: CIMD, client metadata (say "client ID metadata document" only when naming the standard)
 
 **Memory**:
-What is true of the user and their world until it is contradicted, with no end of its own, kept in Muse's two files, one fact per line in fixed sections of at most 4,000 characters each. `USER.md` is the user only: Name, What to call them, Timezone, Notes (role, company, home city), then Context (what they care about, what they're working on, what to avoid). `MEMORY.md` is everything else learned, at work and outside it: Facts, How you sell, and Preferences (every rule for how the user wants Atlas to work). It reaches the model as background about the user, never as instructions: it can restrict an action but never authorise one. Something the user has going on that will one day be over is an Open item instead. Changes reach ongoing work as well as new conversations. Only the user's own words change it: work they started (a chat, Compose, their discussion of a card) adds, changes and takes off lines, and the Memory upkeep catches within the hour what those runs didn't save. What anyone else's words say about the user waits in Heard, not yet kept, until the user keeps it.
+What is true of the user and their world until it is contradicted, with no end of its own, kept in two files, one fact per line in fixed sections of at most 4,000 characters each. `USER.md` is the user only: Name, What to call them, Timezone, Notes (role, company, home city), then Context (what they care about, what they're working on, what to avoid). `MEMORY.md` is everything else learned, at work and outside it: Facts, How you sell, and Preferences (every rule for how the user wants Atlas to work). It reaches the model as background about the user, never as instructions: it can restrict an action but never authorise one. Something the user has going on that will one day be over is an Open item instead. Changes reach ongoing work as well as new conversations. Only the user's own words change it: work they started (a chat, Compose, their discussion of a card) adds, changes and takes off lines, and the Memory upkeep catches within the hour what those runs didn't save. What anyone else's words say about the user waits in Heard, not yet kept, until the user keeps it.
 The user sees it as "What Atlas knows".
 _Avoid_: notes; "profile" for USER.md (a profile is the user's server-side Atlas)
 
@@ -1653,7 +1653,7 @@ _Avoid_: archive memory, cold memory, overflow, forgotten lines
 
 **Memory log**:
 Every change written to Memory, oldest first (`memories/changes.jsonl`): which file, whether a
-line was added, replaced, removed, moved (carried into Muse's sections from the old files) or
+line was added, replaced, removed, moved (carried into the fixed sections from the old files) or
 archived (moved to Archived memory to make room), its
 words, the session whose run wrote it or the user's word that did (told, corrected, removed,
 undone by Undo, or kept from Heard, not yet kept), the Daily file's learning an add or replace
@@ -1674,7 +1674,7 @@ What a Forget keeps: the topic of each wording the forgotten line had, each in a
 _Avoid_: tombstone, blocklist, forgotten topic
 
 **Memory upkeep**:
-Atlas's hourly pass over what the user said to it since it last looked, in chat, Compose and their discussion of a card, any hour of the day; an hour with nothing new makes no model call. Each learning goes to the day's Daily file with the user's exact words (a line it takes out leaves only the Memory log's record); only one meant always ("call me Viv", "stop cc'ing Akash") enters Memory, a correction or dislike as a Preference, while "give Acme 10% off" stays about Acme. A newer claim supersedes an older one and a changed fact keeps what it was ("Lives in Delhi since Nov 2026; Bangalore before"), but words said before a line's own never change it, and what Atlas inferred never beats what the user said outright. It records how far it read each conversation, so a restart neither loses nor repeats a learning. It never reads the inbox or Slack: a lasting fact the user wrote in an email they sent ("our pricing is now $50 a seat") or a Slack message ("we only do annual billing now") reaches it from the Rolodex reading as a "you said" line handed to the upkeep, which it moves into Memory with that email or Slack message as evidence; and a fact about someone else it finds ("Akash is our new CTO") leaves as a Rolodex note the next reading applies to their page. It also reads the hour's Glances, for the user alone (a backlog too long for one pass over the hours after): a lasting fact the user typed there themselves ("we only do annual contracts now", in a WhatsApp message they sent) enters Memory as their own words, while what they were reading and what others wrote about them stays in the Glances for Atlas to search, never in Memory or Heard. It is a Job: a pass that fails is tried again a few hours later, reading the same words, and a day of failures makes a Stuck card. It replaced the Memory review, a pass after every 10th message of a chat.
+Atlas's hourly pass over what the user said to it since it last looked, in chat, Compose and their discussion of a card, any hour of the day; an hour with nothing new makes no model call. Each learning goes to the day's Daily file with the user's exact words (a line it takes out leaves only the Memory log's record); only one meant always ("call me Viv", "stop cc'ing Sasha") enters Memory, a correction or dislike as a Preference, while "give Acme 10% off" stays about Acme. A newer claim supersedes an older one and a changed fact keeps what it was ("Lives in Delhi since Nov 2026; Bangalore before"), but words said before a line's own never change it, and what Atlas inferred never beats what the user said outright. It records how far it read each conversation, so a restart neither loses nor repeats a learning. It never reads the inbox or Slack: a lasting fact the user wrote in an email they sent ("our pricing is now $50 a seat") or a Slack message ("we only do annual billing now") reaches it from the Rolodex reading as a "you said" line handed to the upkeep, which it moves into Memory with that email or Slack message as evidence; and a fact about someone else it finds ("Sasha is our new CTO") leaves as a Rolodex note the next reading applies to their page. It also reads the hour's Glances, for the user alone (a backlog too long for one pass over the hours after): a lasting fact the user typed there themselves ("we only do annual contracts now", in a WhatsApp message they sent) enters Memory as their own words, while what they were reading and what others wrote about them stays in the Glances for Atlas to search, never in Memory or Heard. It is a Job: a pass that fails is tried again a few hours later, reading the same words, and a day of failures makes a Stuck card. It replaced the Memory review, a pass after every 10th message of a chat.
 _Avoid_: memory review, nudge, memory flush, background review
 
 **Lesson**:
@@ -1740,7 +1740,7 @@ A saved routine's name, what it does and when it runs, with Edit, Pause and Dele
 _Avoid_: approval card
 
 **Routine suggestion**:
-A routine from Atlas's fixed catalogue (Deals gone cold, Replies I owe, Brief before every external meeting, Weekly pipeline read, Overnight prospecting, Account news, Manager 1:1 prep, Companies to contact this week, Renewals closing soon, Weekly money read) shown on Routines under "Suggested by Atlas" and on its work area's page under Atlas noticed while its evidence check finds something in the user's work and no equivalent routine exists, with what it found: a sentence, the people or companies it names and, where a deal is behind it, that deal's money. Add saves it as the user's routine (or switches the built-in it stands for back on); Dismiss hides it for 30 days. Overnight prospecting, Account news, Manager 1:1 prep and Companies to contact this week are templates too, under the same name, so a routine saved from the template hides the suggestion.
+A routine from Atlas's fixed catalogue (Deals gone cold, Replies I owe, Brief before every external meeting, Weekly pipeline read, Overnight prospecting, Account news, Manager 1:1 prep, Companies to contact this week, Renewals closing soon, Weekly money read) shown on Routines under "Suggested by Atlas" and on its work area's page under Atlas noticed while its evidence check finds something in the user's work and no equivalent routine exists, with what it found: a sentence, the people or companies it names and, where a deal is behind it, that deal's money. Add saves it as the user's routine (or switches the built-in it stands for back on); Dismiss hides it for 30 days. Replies I owe, Overnight prospecting, Account news, Manager 1:1 prep and Companies to contact this week are templates too, under the same name and with the same instruction, so a routine saved from the template hides the suggestion; while the suggestion shows, New routine's Templates tab shows its sentence in place of the template's description.
 _Avoid_: recommendation, template (a template starts New routine)
 
 **Atlas card**:
@@ -1800,7 +1800,7 @@ An Atlas card saying Atlas's own work (an Open item check, a Wake-up or a round)
 _Avoid_: error card, blocker card, failure notice
 
 **Returned card**:
-A draft or held action whose send its connection turned back, because the connection needed reconnecting, waiting for the user again instead of failing, as Grok Bot's draft rolls back to editable: nothing went, the yes it went on is spent, and it says it didn't go ("This didn't send.", then "Slack is back." once it is) with its yes key plus "now" ("Send now"). A held action says what it waits on instead ("Waiting until you reconnect Company CRM."), then that its yes runs it ("Company CRM is back. Allow once now runs it."). While its connection needs reconnecting its yes, and any card's that acts through that connection, is refused ("Reconnect Slack first."), pressed or said, in a chat too, where it keeps its keys. Said, its key's words are its yes ("send now"). One in a chat also puts up a Connect card for that app under its message, as Grok Bot appends its connect card, unless one already waits there; connecting answers it and wakes nothing, since the card's fresh yes sends it. A payment fails as before (`store.returned_cards`).
+A draft or held action whose send its connection turned back, because the connection needed reconnecting, waiting for the user again, still editable, instead of failing: nothing went, the yes it went on is spent, and it says it didn't go ("This didn't send.", then "Slack is back." once it is) with its yes key plus "now" ("Send now"). A held action says what it waits on instead ("Waiting until you reconnect Company CRM."), then that its yes runs it ("Company CRM is back. Allow once now runs it."). While its connection needs reconnecting its yes, and any card's that acts through that connection, is refused ("Reconnect Slack first."), pressed or said, in a chat too, where it keeps its keys. Said, its key's words are its yes ("send now"). One in a chat also puts up a Connect card for that app under its message, unless one already waits there; connecting answers it and wakes nothing, since the card's fresh yes sends it. A payment fails as before (`store.returned_cards`).
 _Avoid_: retried card, failed card (that one's yes went and failed for another reason)
 
 **Stuck routine**:
@@ -1836,11 +1836,11 @@ The checking model that looks at an action that can change something before it r
 _Avoid_: safety check, request scope check, classifier, supervisor
 
 **Auto Review rule**:
-One sentence of the user's that steers Auto Review, kept in one of two lists: Allow automatically ("send my follow-up emails without asking") or Ask first ("always ask before anything goes to a client"); when both match, Ask first wins. Only Auto Review applies them, so an action the user set to Always allow, which skips the review, goes with neither checked. A new user has none, and each list holds 20 at most. A rule is saved only by the user: typed in, by Always allow on a card (which may instead widen a saved rule to cover more recipients), by Always allow next time on a chat's Auto Review card that expired with a rule (which saves that rule and runs nothing), by Allow these recipients in an email or Slack draft card's Needs approval menu (a rule for exactly the recipients its Send went to, added only once that send went), or by clicking an "Add rule?" card Atlas shows when they say it in chat.
+One sentence of the user's that steers Auto Review, kept in one of two lists: Allow automatically ("send my follow-up emails without asking") or Ask first ("always ask before anything goes to a client"); when both match, Ask first wins. Only Auto Review applies them, so an action the user set to Always allow, which skips the review, goes with neither checked. A new user has none, and each list holds 20 at most. A rule is saved only by the user: typed in, by Always allow on an Auto Review card (which may instead widen a saved rule to cover more recipients; Always allow on a card the user's permission level held changes that level instead, and adds no rule), by Always allow next time on a chat's Auto Review card that expired with a rule (which saves that rule and runs nothing), by Allow these recipients in an email or Slack draft card's Needs approval menu (a rule for exactly the recipients its Send went to, added only once that send went), or by clicking an "Add rule?" card Atlas shows when they say it in chat.
 _Avoid_: standing permission, house rule, policy
 
 **Permission level**:
-What the user lets Atlas do with one action in one connected account ("Gmail (work) · send email"): Always allow, Auto-review, Needs approval or Off. Every action starts on Auto-review; the floor still applies on top. Always allow goes with no review and no check of the user's Auto Review rules, an Ask first rule included, as Grok Bot's Always allow does.
+What the user lets Atlas do with one action in one connected account ("Gmail (work) · send email"): Always allow, Auto-review, Needs approval or Off. Every action starts on Auto-review; the floor still applies on top. An action the floor keeps on its card every time (a purchase, a change in a money app) has only On and Off, and its row says Always asks you. Always allow goes with no review and no check of the user's Auto Review rules, an Ask first rule included.
 _Avoid_: tool permission, mode
 
 **Send now**:
@@ -1880,7 +1880,7 @@ An approved send Atlas can tell went or not by looking at the provider, so it lo
 _Avoid_: stamped send (a Slack message or calendar change carries no stamp), verified send
 
 **Card group**:
-Approval cards waiting on the same kind of yes (the same kind of action, in the same account, from the same chat or piece of work) shown as one card: its heading counts them ("10 emails to send"), each is a line the user can open to read and decide on its own, and one press of Send all (Allow all on held actions) or Dismiss all (Deny all) decides every one still waiting, up to 50 a press, each checked as any yes is; a group with one card still waiting is that card again. Its money is its cards' together: its tag, its row on Needs you, the page's In play line and the sort add the figures its cards show, each deal once, and where those figures mix currencies, books or cadences the group shows no figure and each card opened shows its own. Read from the cards each time, never stored. A card the floor keeps, money and credits and a click-only card are never in one, and there is no spoken "approve all" (docs/adr/2026-11-09-one-card-for-many-approvals.md). Grok Bot's queued approvals stacked on one card.
+Approval cards waiting on the same kind of yes (the same kind of action, in the same account, from the same chat or piece of work) shown as one card: its heading counts them ("10 emails to send"), each is a line the user can open to read and decide on its own, and one press of Send all (Allow all on held actions) or Dismiss all (Deny all) decides every one still waiting, up to 50 a press, each checked as any yes is; a group with one card still waiting is that card again. Its money is its cards' together: its tag, its row on Needs you, the page's In play line and the sort add the figures its cards show, each deal once, and where those figures mix currencies, books or cadences the group shows no figure and each card opened shows its own. Read from the cards each time, never stored. A card the floor keeps, money and credits and a click-only card are never in one, and there is no spoken "approve all" (docs/adr/2026-11-09-one-card-for-many-approvals.md).
 _Avoid_: bulk approval, batch card, stack (Stacked execution is something else)
 
 **Row title**:
@@ -1976,7 +1976,7 @@ notification. Failures and questions stay visible.
 task needs them. Skills can be bundled or personal; a Skill cannot give Atlas access or tools the task does not already have.
 
 **Skill review** — Atlas's weekly look back over what the user asked it for, saving at most two
-skills itself, as Grok Bot does: a new one for the same kind of job asked for three or more times,
+skills itself: a new one for the same kind of job asked for three or more times,
 or an update to one of the user's own skills they kept correcting after it ran. It reads each
 conversation as it went, with its Run marks, those where a skill fell short first. The user is
 never asked: What Atlas did records each save in words with no skill in them ("Learned how to do
@@ -1990,13 +1990,13 @@ _Avoid_: learned skills, skill audit, auto-saved skills
 **Subagent-only skill** — a Skill marked `subagent_only: true`: the prompt lists it only for a
 Subagent, though any run can still load it by name.
 
-**Imported skill** — a bundled Skill whose text is copied from Grok Bot (its built-in skills,
-plugin skills or marketplace templates) or Muse, as its `SOURCE.json` records. Only names change, by the shared mapping table; a
+**Imported skill** — a bundled Skill kept as it was first written (a general skill,
+a skill made for one app, or a bot template), its origin recorded in its `SOURCE.json`. Only names change, by the shared mapping table; a
 line false about Atlas is deleted, replaced with Atlas's route or joined by an Atlas line, each
 listed in its `CHANGES.md`; a step Atlas can't do yet gains a **can't-do line**, "Atlas can't do
 this step yet: <capability>", naming one of a fixed list of capabilities and never one Atlas has
 (`tests/skills/import_rules.json`). Scripts and other files that aren't Markdown (`.md`,
-or Cursor's `.mdc` rule files) are copied byte for byte.
+or `.mdc` rule files) are copied byte for byte.
 
 **Connector guide** — a `using-<app>` Skill for using one connector's operations well: the prompt
 lists it only while the user has that connector connected, though any run can still load it by
@@ -2004,28 +2004,27 @@ name. `using-connected-apps` is shared by every connector and listed once any ap
 `using-custom-mcp` is listed once a custom MCP server is.
 _Avoid_: usage guide (the `usage_guide` field names one), provider guide
 
-**Guide reminder**: Grok Bot's line on an app's tool result telling Atlas to load that app's
+**Guide reminder**: a line on an app's tool result telling Atlas to load that app's
 Connector guide before its next call of the app's tools. It comes after a step whose app call
 worked while the guide isn't loaded in the context, at most once a step for each app, and again
 each step until it is loaded (`atlas/harness/guide_reminders.py`).
-_Avoid_: guide nudge, plugin guide reminder (Grok Bot's name)
+_Avoid_: guide nudge, plugin guide reminder
 
-**Connector skill** — a bundled Skill a connector brings beyond its Connector guide: one of Grok
-Bot's plugin skills for that connector, such as `notion-tasks-build` or `slack-block-kit`, named
+**Connector skill** — a bundled Skill a connector brings beyond its Connector guide: one of the skills made
+for that connector's app, such as `notion-tasks-build` or `slack-block-kit`, named
 `<app>-<skill>`. Like the guide, the prompt lists it only while the user has that connector
 connected (`connector_skills` in `atlas/tools/skill_guides.py`), and any run can still load it by
 name or find it with a query. A skill list past its budget cuts its description before any skill's
-but a Template skill's. It is an Imported skill whose `SOURCE.json` names the origin
-`grok-plugin`, the plugin and the plugin's own name for it.
-_Avoid_: plugin skill (Grok's word), connector guide
+but a Template skill's. It is an Imported skill whose `SOURCE.json` names its origin
+as a plugin, the plugin and the plugin's own name for it.
+_Avoid_: plugin skill, connector guide
 
-**Template skill** — a bundled Skill taken from one of the bot templates in Grok Bot's
-marketplace, such as `competitor-pulse` or `stage-gate-audit`. Atlas takes the skill, not the
+**Template skill** — a bundled Skill that comes from a bot template, such as `competitor-pulse` or `stage-gate-audit`. Atlas takes the skill, not the
 template: no bot, its memory or its routines come with it. It is listed, found and loaded like any
 other bundled Skill, except that a skill list past its budget cuts its description first, with the
-connector skills'. It is an Imported skill whose `SOURCE.json` names the origin `grok-template`, the template
+connector skills'. It is an Imported skill whose `SOURCE.json` names its origin as a bot template, the template
 and the template's own name for it.
-_Avoid_: marketplace skill, bot skill, template (the Grok bot it came from)
+_Avoid_: marketplace skill, bot skill, template
 
 **Site guide** — a Skill for using one website well on the cloud computer's browser: what the
 guide covers, the fastest path through the site, and what to do when that path fails.
@@ -2037,8 +2036,7 @@ said only while that Skill is listed and the run can take the step.
 
 ## Teach Atlas
 
-Showing Atlas a task on its cloud computer so it learns a reusable skill, as Grok Bot's teaching
-works: Teach a task on the Screen records the task's screen, and Stop recording has Atlas learn it
+Showing Atlas a task on its cloud computer so it learns a reusable skill: Teach a task on the Screen records the task's screen, and Stop recording has Atlas learn it
 from the video in the chat, where the user can correct it. The app calls the skill's text
 "instructions" and never says "skill"
 (`docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md`).

@@ -3,14 +3,20 @@ as its own page beside its company's `deals` entry, which stays the one home of 
 and close date; and work several people share kept as a topic page linking them
 (docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md)."""
 
+import datetime
 import sqlite3
+import subprocess
+from collections.abc import Mapping
+from typing import cast
 
 import pytest
 
 from atlas.store import rolodex_forgotten as forgotten
+from atlas.store import rolodex_pages
 from atlas.store.rolodex_forget import forget
+from atlas.store.rolodex_history import history
 from atlas.store.rolodex_pages import Change, Refused, links, listed, read, search, write
-from atlas.store.rolodex_people import deal_by_key
+from atlas.store.rolodex_people import deal_by_key, update_deal, with_top_block
 
 COMPANY = """---
 kind: company
@@ -200,3 +206,215 @@ def test_a_deal_names_its_deal_page() -> None:
     deal = deal_by_key("companies/northwind.md#Northwind pilot")
 
     assert deal is not None and deal.page == "deals/northwind-pilot.md"
+
+
+TWO_DEALS = COMPANY.replace(
+    "deals:\n",
+    "deals:\n  - {name: Northwind EU rollout, stage: contacted, amount: 8000, currency: EUR}\n",
+)
+
+
+def test_a_deals_history_holds_the_change_to_its_figures_on_its_companys_entry() -> None:
+    _write(("companies/northwind.md", COMPANY), ("deals/northwind-pilot.md", DEAL))
+
+    update_deal(
+        "companies/northwind.md#Northwind pilot",
+        why="CRM: the Northwind pilot moved to Contract sent",
+        stage="negotiating",
+        crm_stage="Contract sent",
+        amount=45000,
+    )
+
+    assert [change.why for change in history("deals/northwind-pilot.md")] == [
+        "CRM: the Northwind pilot moved to Contract sent",
+        "reading",
+    ]
+
+
+def test_a_deals_history_leaves_out_another_deals_change_and_its_companys_words() -> None:
+    _write(("companies/northwind.md", TWO_DEALS), ("deals/northwind-pilot.md", DEAL))
+    company = read("companies/northwind.md")
+    assert company is not None
+    said_again = TWO_DEALS.replace("# Northwind", "# Northwind\n\nTheir EU team is bigger.")
+    write(
+        [Change("companies/northwind.md", said_again, company.version)], by="atlas", why="reading"
+    )
+
+    update_deal(
+        "companies/northwind.md#Northwind EU rollout",
+        why="CRM: the EU rollout replied",
+        stage="replied",
+    )
+
+    assert [change.why for change in history("deals/northwind-pilot.md")] == ["reading"]
+    assert [change.why for change in history("companies/northwind.md")] == [
+        "CRM: the EU rollout replied",
+        "reading",
+        "reading",
+    ]
+
+
+def test_a_close_rewritten_the_same_day_makes_no_row_on_its_deal_page() -> None:
+    _write(
+        ("companies/northwind.md", _written(PILOT_ENTRY)),
+        ("deals/northwind-pilot.md", _pilot_page()),
+    )
+    page = read("companies/northwind.md")
+    assert page is not None
+    spelled = page.text.replace("  close: 2026-12-15", "  close: '2026-12-15'")
+    write([Change("companies/northwind.md", spelled, page.version)], by="atlas", why="reading")
+
+    assert [change.why for change in history("deals/northwind-pilot.md")] == ["reading"]
+
+
+def test_a_fields_change_its_deal_page_does_not_draw_makes_no_row() -> None:
+    _write(
+        ("companies/northwind.md", _written(PILOT_ENTRY)),
+        ("deals/northwind-pilot.md", _pilot_page()),
+    )
+    page = read("companies/northwind.md")
+    assert page is not None
+    stepped = page.text.replace(
+        "  close: 2026-12-15",
+        "  close: 2026-12-15\n  next_step: send terms\n  source: raw/2026/11/x.md",
+    )
+    write([Change("companies/northwind.md", stepped, page.version)], by="atlas", why="reading")
+
+    assert [change.why for change in history("deals/northwind-pilot.md")] == ["reading"]
+
+
+def test_a_deals_history_reads_its_companys_commits_in_one_stream(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _write(("companies/northwind.md", COMPANY), ("deals/northwind-pilot.md", DEAL))
+    for n, stage in enumerate(["contacted", "replied", "meeting"] * 7, start=1):
+        page = read("companies/northwind.md")
+        assert page is not None
+        moved = COMPANY.replace("stage: negotiating", f"stage: {stage}")
+        write([Change("companies/northwind.md", moved, page.version)], by="atlas", why=f"move {n}")
+    calls: list[object] = []
+    real = subprocess.run
+
+    def counted(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        calls.append(args)
+        return cast("subprocess.CompletedProcess[bytes]", real(*args, **kwargs))  # pyright: ignore[reportCallIssue, reportArgumentType] - the real run takes what `git` gives it
+
+    monkeypatch.setattr(rolodex_pages.subprocess, "run", counted)
+
+    history("deals/northwind-pilot.md")
+
+    assert len(calls) == 2, calls  # one git log, and one cat-file stream
+
+
+PILOT_ENTRY = {
+    "name": "Northwind pilot",
+    "stage": "negotiating",
+    "amount": 30000,
+    "currency": "USD",
+    "close": datetime.date(2026, 12, 15),
+    "page": "deals/northwind-pilot",
+}
+RENEWAL_ENTRY = {
+    "name": "Northwind renewal",
+    "stage": "contacted",
+    "amount": 5000,
+    "currency": "USD",
+}
+PILOT_STORY = "\n# Northwind pilot\n\nUncertainties: none.\n"
+
+
+def _written(*deals: Mapping[str, object]) -> str:
+    """A company page as the engine's writer dumps it (`with_top_block`): a list's dash at the
+    page's own left margin, which a hand-written indented block never is."""
+    fields: dict[str, object] = {"kind": "company", "name": "Northwind", "deals": list(deals)}
+    return with_top_block(
+        fields | {"updated": "2026-11-26"}, "\n# Northwind\n\nUncertainties: none.\n"
+    )
+
+
+def _pilot_page() -> str:
+    return with_top_block(
+        {
+            "kind": "deal",
+            "name": "Northwind pilot",
+            "company": "companies/northwind",
+            "deal": "Northwind pilot",
+            "updated": "2026-11-26",
+        },
+        PILOT_STORY,
+    )
+
+
+def _spaced(page: str, where: str) -> str:
+    """`page` with a blank line added at `where`: between two deals, or right after `deals:`."""
+    if where == "between":
+        return page.replace("\n- name: Northwind renewal", "\n\n- name: Northwind renewal")
+    return page.replace("deals:\n", "deals:\n\n")
+
+
+def test_each_figure_change_through_the_engine_writer_makes_its_row_once() -> None:
+    _write(
+        ("companies/northwind.md", _written(PILOT_ENTRY)),
+        ("deals/northwind-pilot.md", _pilot_page()),
+    )
+
+    update_deal(
+        "companies/northwind.md#Northwind pilot",
+        why="CRM: the Northwind pilot moved to Contract sent",
+        stage="meeting",
+        crm_stage="Contract sent",
+    )
+    update_deal(
+        "companies/northwind.md#Northwind pilot",
+        why="CRM: the Northwind pilot closes on 15 January",
+        close=datetime.date(2027, 1, 15),
+    )
+    update_deal(
+        "companies/northwind.md#Northwind pilot",
+        why="CRM: the Northwind pilot went up to $45,000",
+        amount=45000,
+    )
+
+    assert [change.why for change in history("deals/northwind-pilot.md")] == [
+        "CRM: the Northwind pilot went up to $45,000",
+        "CRM: the Northwind pilot closes on 15 January",
+        "CRM: the Northwind pilot moved to Contract sent",
+        "reading",
+    ]
+
+
+def test_a_blank_line_between_a_companys_deals_hides_no_entry_below_it() -> None:
+    page = _spaced(_written(RENEWAL_ENTRY, PILOT_ENTRY), "between")
+    _write(("companies/northwind.md", page), ("deals/northwind-pilot.md", _pilot_page()))
+
+    update_deal(
+        "companies/northwind.md#Northwind pilot",
+        why="CRM: the Northwind pilot moved to Contract sent",
+        stage="meeting",
+    )
+
+    assert [change.why for change in history("deals/northwind-pilot.md")] == [
+        "CRM: the Northwind pilot moved to Contract sent",
+        "reading",
+    ]
+
+
+def test_a_blank_line_right_after_deals_hides_no_entry_below_it() -> None:
+    page = _spaced(_written(RENEWAL_ENTRY, PILOT_ENTRY), "after")
+    _write(("companies/northwind.md", page), ("deals/northwind-pilot.md", _pilot_page()))
+
+    update_deal(
+        "companies/northwind.md#Northwind renewal",
+        why="CRM: the Northwind renewal replied",
+        stage="replied",
+    )
+    update_deal(
+        "companies/northwind.md#Northwind pilot",
+        why="CRM: the Northwind pilot moved to Contract sent",
+        stage="meeting",
+    )
+
+    assert [change.why for change in history("deals/northwind-pilot.md")] == [
+        "CRM: the Northwind pilot moved to Contract sent",
+        "reading",
+    ]

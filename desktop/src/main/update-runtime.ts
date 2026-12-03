@@ -150,11 +150,11 @@ function answerUpdates(updater: ReturnType<typeof createUpdater>) {
   });
 }
 
-/** The oldest desktop version the server takes and the version it runs itself, or null when it
- * can't say. */
+/** The oldest desktop version the server takes, or null when it can't say; with the version it
+ * runs itself, null when it doesn't say, which the updater never needs. */
 export async function readCompatibility(
   server: Connection | null = readConnection(),
-): Promise<Pick<Compatibility, "min_version" | "version"> | null> {
+): Promise<(Pick<Compatibility, "min_version"> & { version: string | null }) | null> {
   if (!server) return null;
   try {
     const response = await fetch(server.serverUrl + "/client/compatibility", {
@@ -165,10 +165,8 @@ export async function readCompatibility(
     const body: unknown = await response.json();
     if (!isRecord(body)) return null;
     const { min_version, version } = body;
-    return typeof min_version === "string" &&
-      isDesktopVersion(min_version) &&
-      typeof version === "string"
-      ? { min_version, version }
+    return typeof min_version === "string" && isDesktopVersion(min_version)
+      ? { min_version, version: typeof version === "string" ? version : null }
       : null;
   } catch {
     return null;

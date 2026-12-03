@@ -32,7 +32,11 @@ The Rolodex's pages and methods, `rolodex.changed`, the Rolodex's readings, and 
   `first_fill` (`rolodex_reading.first_fill`: begun, done,
   `reached_back_to` of the sources still reading back, and `people_left`, the people left to
   read, those waiting and those a reading at work holds, once a mail and calendar source's
-  envelopes are all read back, when its read-back day stops moving); a person's entry carries
+  envelopes are all read back, when its read-back day stops moving, and `stopped_by`
+  (`rolodex_reading.stopped_by`), the first connection that needs reconnecting with no first fill
+  done since it was connected, by its id, app and, when the user has another of that app, its
+  address, which keeps the fill from reading done, and `going_on`, whether a source not stopped
+  is still owed its fill); a person's entry carries
   `open_deal`, their largest open deal with an amount (theirs by name, else their company's), a
   deal page's entry its own while it is open. An entry's `kind` is person, company, deal or topic
   (`SHOWN_KINDS`; a group page stays out of every list and `rolodex.page` answers it null); a

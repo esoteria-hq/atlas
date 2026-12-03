@@ -260,7 +260,7 @@ export function createPageCopy(
  * draw is each read's own shape (`shapeOf`): an update keeps every read it didn't reshape (live
  * 2026-11-07 the update to 0.1.5, keyed by version, drew every page's grey lines again, and one
  * digest of the wire contract dropped the whole copy at every release after) and drops the rest
- * unread, as Grok Bot drops a kept slice whose own `schemaVersion` changed. */
+ * unread. */
 export async function ownerOf(connection: ServerConnection): Promise<string> {
   const said = new TextEncoder().encode(`${connection.serverUrl} ${connection.token}`);
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", said));

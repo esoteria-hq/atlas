@@ -49,12 +49,11 @@ The desktop shows what it is told, and reports one thing back: that the user is 
   start's stage instead of sleeping, so it never wakes the machine itself. The engine wakes only for a chat that used the computer since it started. Opening a chat, focusing
   the window or the message box, and opening the Screen (Show included) only watch and never wake
   it (`docs/guides/desktop/screen.md`; `desktop/tests/renderer/screen-presence.test.tsx`).
-- **The answer says what the engine did, and why** (Grok Bot's `intent_action` and
-  `intent_reason`, `~/code/atlas-studies/grokbot/changelog/trace-D.md:124-129`), declared once as
+- **The answer says what the engine did, and why**, declared once as
   `PresenceAction` and `PresenceReason` in `atlas/computer_lifecycle.py` and read from what the
   gate did: `none` when the computer is awake already (`awake`: known awake, the broker answering
   ready, or no broker at all), the chat never used it (`unused`), or a report less than a minute
-  ago asked the broker already (`too_soon`, a report's lifetime, Grok Bot's 60 s for typing;
+  ago asked the broker already (`too_soon`, a report's lifetime, 60 s for typing;
   within it a refusal, the last answer's or the one a start it set off ended in, is said again
   rather than hidden behind `too_soon`);
   `in_flight` while an early wake it set off is still following its start, or the broker answers
@@ -66,20 +65,11 @@ The desktop shows what it is told, and reports one thing back: that the user is 
 
 ## Why
 
-Grok Bot's computer never takes control by itself. A hand-off is a request its server holds in the
-chat's live state (`box_handoff_request_id`, `box_handoff_instruction`,
-`~/code/grok-re/static/wire-schema.txt:6637-6638`), and it ends by its own call with a trigger
-(`EndGrokBotBoxHandoffRequest {agent_id, request_id, trigger}`, `wire-schema.txt:4390-4398`). That
-state is pushed to every window on the chat stream (`~/code/atlas-studies/grokbot/changelog/trace-D.md:82`).
-Its computer has one run state, `SandBoxRunState {ABSENT, HIBERNATED, STARTING, RUNNING}`, carried in
-`GrokBotBoxState` (`wire-schema.txt:6838-6846`; `~/code/atlas-studies/grokbot/COMPUTER.md:115-118`).
-Its server decides sleep. The app only reports presence intents (typing among them, lasting 60 s),
-and the server answers whether it prethaws (`changelog/trace-D.md:124-129`).
-
-In Atlas the cloud computer took control by itself in three places, and the engine heard only at the
+The cloud computer took control by itself in three places, and the engine heard only at the
 next Screen open (`.scratch/state-machines/issues/08-who-holds-the-screen.md`, Comments). The
 stages were spread over the broker's records, the service's sleep hold and its recovery phase, and
 each layer spelled the list again. Only the window whose work woke the machine heard it start.
+With both held by the engine, every window on the task shows the same holder and the same stage.
 
 ## Considered options
 
@@ -92,7 +82,7 @@ each layer spelled the list again. Only the window whose work woke the machine h
 - **The engine asks `/screen/control` after any call that might have moved control.** That is one
   more round trip per call, and it relies on each caller remembering to ask. The answer can't be
   forgotten.
-- **Fewer stages, Grok Bot's four.** Recovering and updating, out of hours and unavailable each show
+- **Fewer stages: absent, asleep, starting and running.** Recovering and updating, out of hours and unavailable each show
   the user different words, so the set keeps them. The desktop reads it whole rather than in
   copied groups.
 - **Presence from opening the Screen too.** Opening it only watches, by an earlier decision. A look
@@ -112,9 +102,7 @@ each layer spelled the list again. Only the window whose work woke the machine h
   answer carries a stamp the next ask names, so a stage decided between two asks, while the
   line was down or while the engine restarted, is answered at once; it stands until the
   profile's next wake or status read. The broker holds one follow per profile, the newest, and
-  drops one whose engine hangs up. No poll of AWS or of the broker: the one ask waits, as Grok
-  Bot's server pushes its computer's run state on the live state it streams
-  (`~/code/grok-re/static/wire-schema.txt:6629-6646`, `6838-6846`). A stop the broker makes to
+  drops one whose engine hangs up. No poll of AWS or of the broker: the one ask waits. A stop the broker makes to
   heal a silent machine is not told.
 - A new path on the cloud computer that moves the holder must say it in its answer, or go through
   Take over and Hand back. A browser that closes retires its control.

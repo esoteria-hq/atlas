@@ -95,7 +95,7 @@ async def decide_card(card: Card | None, proposed: str, context: ToolContext) ->
     site_send = run_rules.sends_its_own(card, run)
     if (goes := await _goes_at_once(card, context)) is not None:
         if site_send and isinstance(goes, WaitsOnCard) and goes.card_id == card.id:
-            # Auto Review blocked it: it goes Grok Bot's way, as one that didn't go now.
+            # Auto Review blocked it: it goes as one that didn't go now.
             return _site_send_waits(card, context)
         return goes
     if run_rules.brings_no_card(run) and not run.subagent:
@@ -175,7 +175,7 @@ async def _goes_at_once(card: Card, context: ToolContext) -> GoesNow | Review | 
 def _site_send_waits(card: Card, context: ToolContext) -> WaitsInParentChat | Withheld:
     """A computerUse Subagent's website send that didn't go now. One the floor keeps (it pays,
     buys, deletes or changes access) waits on its card in the parent's chat, where the user is, and
-    Approve presses it in the parent's browser. Any other is let go, Grok Bot's way: the Subagent
+    Approve presses it in the parent's browser. Any other is let go: the Subagent
     reports it, Atlas asks the user in chat, and on their yes continues it to press it."""
     assert context.task is not None
     if not site_send_clear(card.payload):

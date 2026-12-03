@@ -1,4 +1,4 @@
-"""The Secret request through the chat socket, Grok Bot's `secret-request`: a chat's run asks for a
+"""The Secret request through the chat socket: a chat's run asks for a
 secret for the cloud computer's commands with request_secret, and the card waits; the user's value
 goes on its own request, is saved for every later command, and carries the chat on told only the
 name; it reaches no model message, history, event, log line or plain file
@@ -23,7 +23,7 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
 type Json = dict[str, Any]
 
-VALUE = "sk_live_51HqSecretRequestValue77"
+VALUE = "sk_test_fakeSecretRequestValue77"
 ASK: Json = {
     "name": "STRIPE_API_KEY",
     "label": "Stripe API key",

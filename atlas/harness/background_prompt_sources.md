@@ -7,7 +7,7 @@ sections in `rolodex_prompt.py`, `surface="rolodex"`) and the hourly tidy-up
 (`background_prompts.tidy_up`, `surface="tidy_up"`). The settle before new cards ring
 (`surface="settle"`) and the one-time Open items cleanup (`surface="items_cleanup"`) read the
 tidy-up's prompt with their own role (`SETTLE`, `ITEMS_CLEANUP`) in place of its hourly one. v2's shared sections come from
-`chat_sections.py` by name, never copied; `chat_prompt_sources.md` records where those came from.
+`chat_sections.py` by name, never copied; `chat_prompt_sources.md` records their changes from v2.
 None of the three reads SOUL.md or the main instructions' Rules that always hold.
 
 ## v2's shared sections, as each job takes them

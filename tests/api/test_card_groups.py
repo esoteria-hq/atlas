@@ -29,7 +29,7 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.waits import quiet_for, until
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 MEMO = {
     "app": "Brex",
     "action": "memo_set",

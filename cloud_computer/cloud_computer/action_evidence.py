@@ -1,6 +1,5 @@
 """Bounded action evidence from the live element and form, hashed for dispatch-time checks. A
-password or payment field's value is "<redacted>" when it holds anything, as Grok Bot's driver
-writes it (sand-browser-driver.mjs:1686-1702)."""
+password or payment field's value is "<redacted>" when it holds anything."""
 
 from cloud_computer.credential_fields import SECRET
 

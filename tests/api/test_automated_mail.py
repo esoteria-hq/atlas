@@ -48,7 +48,7 @@ GITHUB = {
 }
 CI_RUN = Mail(
     "ci-run",
-    sender="Vivek V Kashyap <notifications@github.com>",
+    sender="Rowan V Holland <notifications@github.com>",
     subject=f"[{REPO}] PR run failed: ci - One writer per stored desktop value (feadfc4)",
     text=f"[{REPO}] ci workflow run\r\n\r\nRepository: {REPO}\r\nWorkflow: ci\r\n"
     "Duration: 7 min\r\nStatus: Failure\r\nView results: https://github.com/esoteria-hq/x",
@@ -79,7 +79,7 @@ PERSON = Mail(
 )
 MERGED = Mail(
     "merged",
-    sender="Vivek V Kashyap <notifications@github.com>",
+    sender="Rowan V Holland <notifications@github.com>",
     subject=f"Re: [{REPO}] One writer per stored desktop value (PR #248)",
     text="Merged #248 into main.\r\n\r\n-- \r\nReply to this email directly, view it on GitHub.",
     to=f'"{REPO}" <atlas-agent@noreply.github.com>',
@@ -128,7 +128,7 @@ PAYMENT_FAILED = Mail(
 )
 CHECK_PASSED = Mail(
     "check-passed",
-    sender="Vivek V Kashyap <notifications@github.com>",
+    sender="Rowan V Holland <notifications@github.com>",
     subject=f"[{REPO}] PR run succeeded: ci - One writer per stored desktop value (c0ffee1)",
     text=f"[{REPO}] ci workflow run\r\n\r\nRepository: {REPO}\r\nWorkflow: ci\r\n"
     "Duration: 6 min\r\nStatus: Success",

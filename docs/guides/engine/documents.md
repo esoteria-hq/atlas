@@ -13,8 +13,7 @@ heading), each the newest of its name in its chat, routine or piece of work. Onl
 reached the user is a document (`published_files.delivered`): one a chat sent them (SendToUser
 attached it, `sent_files`), one a background run's result linked (its card's prepared files), or a
 Doc or Canvas the chat's own work made, whose card shows in the chat as it is made; a draft made on
-the way stays its work's own, as Grok Bot keeps scratch work in the task's workspace and delivers
-only the result (~/code/atlas-studies/grokbot/official-docs/files-and-results.md:133-134). A deck's
+the way stays its work's own, and only the result is delivered. A deck's
 storyboard is never a document, sent or not (`document_sources.storyboards`): it is the work asking
 whether its plan works, a step on the way to the deck, so Documents lists only the deck, and
 nothing when the user never approves the plan. A file a Subagent

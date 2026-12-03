@@ -1,4 +1,4 @@
-"""An approval card in a chat follows Grok Bot: nothing new starts while it waits, and the user's
+"""An approval card in a chat: nothing new starts while it waits, and the user's
 Allow once, Always allow or Deny comes back to Atlas as that action's result, which it replies to
 (`.scratch/chat-cards/issues/05-approval-cards-wait-in-place.md`)."""
 

@@ -78,6 +78,51 @@ describe("one flag", () => {
     await openMainWindow({ engine });
     expect(await screen.findByText("Atlas needs your AI key.")).toBeInTheDocument();
   });
+
+  it("on a self-hosted Atlas with no AI chosen, the line names the subscriptions and the key, and opens Settings › Model", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.noKeyFile();
+    engine.modelProblem = {
+      problem:
+        "Atlas has no AI to run on yet. Add your own AI key, or choose your Claude or ChatGPT subscription, in Settings › Model.",
+      since: 1,
+      fix: "yours",
+    };
+    await openMainWindow({ engine });
+
+    expect(await screen.findByText("Atlas has no AI to run on yet.")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Atlas's health" })).toHaveTextContent(
+      "Atlas has no AI to run on yet. Choose your Claude or ChatGPT subscription, or add your own AI key, in Settings › Model.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open Settings › Model" }));
+    expect(await screen.findByRole("region", { name: "Model" })).toBeInTheDocument();
+  });
+
+  it("on a Claude subscription that can't run, the line names it and what fixes it", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.noKeyFile();
+    engine.modelKey.view = {
+      ...engine.modelKey.view,
+      use: "claude-subscription",
+      subscription: { name: "claude", since: 1, token: false, in_config: false, note: null },
+    };
+    engine.modelProblem = {
+      problem:
+        "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Model.",
+      since: 1,
+      fix: "yours",
+    };
+    await openMainWindow({ engine });
+
+    expect(
+      await screen.findByText("Atlas can't use your Claude subscription."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Atlas's health" })).toHaveTextContent(
+      "Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Model.",
+    );
+    expect(screen.queryByText(/AI key/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Open Settings › Model" })).toBeInTheDocument();
+  });
 });
 
 describe("a guest's used-up free week allowance", () => {
@@ -178,7 +223,7 @@ describe("the examples need the model", () => {
 describe("the engine says the model changed", () => {
   it("the line comes and goes as the engine names the model page, with no chat, focus or timer", async () => {
     const engine = new FakeEngine();
-    engine.pages.follows = ["connections", "model"];
+    engine.pages.follows = ["connections", "model", "browser"];
     await openMainWindow({ engine });
     await waitFor(() => expect(healthReads(engine)).toBeGreaterThan(0));
     expect(document.querySelector("[data-model-off]")).toBeNull();

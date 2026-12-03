@@ -1,11 +1,11 @@
-"""Every action of Grok Bot's CloudAgent that `CodingAgent` keeps, through the chat socket with the
+"""Every action `CodingAgent` keeps, through the chat socket with the
 pretend cloud computer and pretend GitHub: list (this chat's jobs or all, archived ones only when
 asked), find_by_pr, models, repositories, places, get with change counts, a follow-up's mode,
 rename, archive and unarchive, delete only after the user's yes, watch and adopt a job another
 chat launched, list_artifacts, a launch's starting_ref, model and secret_names, the coding agent's
 question coming back for a question card, the runaway notice, the GitHub connect card a launch on
 an unreachable Repository names, and a profile with only a Mac
-(.scratch/coding-agents/issues/20-the-coding-agent-tool-does-what-grok-bot-s-does.md)."""
+(docs/specs/2026-11-11-the-coding-agent-tool.md)."""
 
 import base64
 import json

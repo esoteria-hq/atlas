@@ -1,5 +1,5 @@
-"""A Mac tool macOS keeps Atlas out of waits for the user's permission, as Grok Bot's Messages
-tool does: its step says "Waiting for permission on <Mac>" (the card's Open settings), Atlas asks
+"""A Mac tool macOS keeps Atlas out of waits for the user's permission: its step says
+"Waiting for permission on <Mac>" (the card's Open settings), Atlas asks
 the Mac again now and then, and the call carries on once it is allowed, or tells the model the
 Mac "has not granted" it (`.scratch/chat-cards/issues/12-mac-cards.md`)."""
 

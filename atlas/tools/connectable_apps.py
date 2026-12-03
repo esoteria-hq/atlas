@@ -1,10 +1,7 @@
 """AskToConnect's search: the apps Atlas can connect (its connectors and the hosted MCP catalog)
 that best match some words, each connected or not for the user and available in this build or
-not, like Grok's catalog search (`installed=yes/no` there is `connected` here). An app is found by
-its name, its products' ("gmail") or what it does ("email", "crm"), as Grok's is by "what you're
-after in natural language — the service name works"
-(~/code/atlas-studies/grokbot/skills/managed/add-connector/SKILL.md:10); among equal matches the
-ones this server offers come first."""
+not. An app is found by its name, its products' ("gmail") or what it does ("email", "crm"); among
+equal matches the ones this server offers come first."""
 
 from dataclasses import dataclass
 

@@ -144,11 +144,11 @@ class RunContext:
     own_rounds: int = 0
     handed_off: bool = False
     delegate_note: str = ""
-    # Grok Bot's silence reminder its newest tool result gets (`silence_reminders`).
+    # The silence reminder its newest tool result gets (`silence_reminders`).
     reminder: str = ""
-    # Grok Bot's guide reminders its newest tool result gets (`guide_reminders`).
+    # The guide reminders its newest tool result gets (`guide_reminders`).
     guide_reminders: list[str] = field(default_factory=list[str])
-    # The Grok Bot undelivered-reply reminder the next call's note carries (`undelivered_reply`).
+    # The undelivered-reply reminder the next call's note carries (`undelivered_reply`).
     owes_send: str = ""
     # Hermes's loop guardrails for the run's Task, and the run's web searches.
     guard: LoopGuard = field(init=False)
@@ -271,7 +271,7 @@ async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[Run
     # The answer a to-do reminder followed: its files are published too, and it stands when the
     # last call wrote nothing (Hermes keeps it as the fallback).
     held = ""
-    # The words a run ended on before Grok Bot's undelivered-reply reminder, which goes once, and
+    # The words a run ended on before the undelivered-reply reminder, which goes once, and
     # the reminder.
     owed: tuple[str, undelivered_reply.Due] | None = None
     while True:

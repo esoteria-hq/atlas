@@ -29,7 +29,7 @@ from tests.fakes.holds import Hold
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 LOOKUP: Json = {"words": "Dana"}
 ANSWER = "I couldn't find Dana in your Rolodex yet."
 TO_SAM: Json = {
@@ -150,7 +150,7 @@ def test_the_second_message_tells_claude_what_the_first_turn_found(
 def test_a_draft_claude_writes_waits_on_its_card_and_nothing_is_sent(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_claude: FakeClaude
 ) -> None:
-    connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
     fake_claude.turn(
         Step(_atlas("DraftExternalMessage", TO_SAM, "toolu_draft")),
         Step(_said("It waits for your Send.")),
@@ -167,7 +167,7 @@ def test_a_draft_claude_writes_waits_on_its_card_and_nothing_is_sent(
 def test_a_send_to_many_people_is_held_on_its_card_whatever_claude_asks(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_claude: FakeClaude
 ) -> None:
-    connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
     many = {"to": [f"buyer{n}@acme.com" for n in range(12)], "send_now": True}
     send = {"namespace": "atlas", "toolName": "email_send", "arguments": {**TO_SAM, **many}}
     fake_claude.turn(

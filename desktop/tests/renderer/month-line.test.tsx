@@ -158,7 +158,7 @@ describe("What makes it up", () => {
     const line = await screen.findByRole("group", {
       name: "Realized this month · Grow $5,000 · 3 answers",
     });
-    // Akash's line: each book's coloured mark (its word heard) and the figure in bold.
+    // The month line: each book's coloured mark (its word heard) and the figure in bold.
     expect(line).toHaveTextContent("Grow: Grow $5,000");
     expect(within(line).getByText("$5,000").tagName).toBe("B");
     expect(line).not.toHaveTextContent("3 answers");

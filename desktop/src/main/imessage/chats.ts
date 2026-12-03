@@ -1,4 +1,4 @@
-// The user's conversations in Messages as Grok Bot lists them (FindIMessageChats, IMessageActivity):
+// The user's conversations in Messages (FindIMessageChats, IMessageActivity):
 // each with when its newest row came, found by words of the name the user gave it (any case) or by
 // a person in it;
 // and each conversation's texts counted over a window, tapbacks and group events left out.

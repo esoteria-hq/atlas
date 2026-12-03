@@ -1,5 +1,5 @@
 """The cloud computer's desktop outside the browser: `OpenCloudComputerApp` opens an app and
-`Computer` (Grok Bot's) looks at the screen or applies one input to it, with observations shown
+`Computer` looks at the screen or applies one input to it, with observations shown
 only to the vision call."""
 
 import json
@@ -106,13 +106,13 @@ def _schema(description: str, properties: JsonObject, required: list[str]) -> Js
     }
 
 
-# What Computer does, Grok Bot's actions as Atlas's cloud computer takes them: a look, or one input.
+# What Computer does, as Atlas's cloud computer takes it: a look, or one input.
 SCREENSHOT = "screenshot"
 _INPUTS = ["click", "double_click", "right_click", "drag", "type", "key", "scroll"]
 
 
 async def computer(args: JsonObject, context: ToolContext) -> str:
-    """Grok Bot's `Computer`: a look at the screen (`screenshot`), or one input on it."""
+    """`Computer`: a look at the screen (`screenshot`), or one input on it."""
     if args.get("action") == SCREENSHOT:
         return await observe(args, context)
     return await action({key: value for key, value in args.items() if key != "question"}, context)

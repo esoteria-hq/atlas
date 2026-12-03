@@ -10,8 +10,10 @@ The Calendar, a meeting's page, the main process's meeting recorder and a meetin
   in the browser through the bridge (`window.atlas.links.open`, which only lets web and mail links
   out) and notes it in `store/joined.ts`, so the Calendar and the meeting's page both say In the
   call until it ends. Its view (month, day, open meeting) is remembered for Back. Find a time
-  (`FindTime.tsx`) offers free blocks only from a read of the user's own calendar: a failed read
-  (an error, `calendar_problem`, no calendar) shows no blocks, says so and offers Try again; an
+  (`FindTime.tsx`) is an open thing on the page (`OpenLayer`, Rule B): one Escape closes it or the
+  by-hand form wherever focus is (a field gives up focus first), and closing leaves focus on New
+  meeting (Rule C.5). It offers free blocks only from a read of the user's own calendar: a failed
+  read (an error, `calendar_problem`, no calendar) shows no blocks, says so and offers Try again; an
   `incomplete` one shows what it found under a note that a time may clash. A meeting the user
   declined holds no time (`holdsTime`, as free/busy counts it): its slots are offered and the
   week doesn't draw it. Its Who field (`GuestsField.tsx`) searches the Rolodex as the user types

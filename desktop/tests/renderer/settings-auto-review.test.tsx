@@ -1,4 +1,4 @@
-// Settings → Auto-review (Grok Bot's Settings → General → Auto-review; once Atlas's reach): always
+// Settings → Auto-review (once Atlas's reach): always
 // on, with no switch; Your rules, where the user adds, edits and removes rules, each tagged Allow
 // or Ask first, saved as the engine keeps them; what always asks; and where each app's own
 // actions are set.
@@ -99,6 +99,22 @@ describe("Settings → Auto-review", () => {
       ["Send my follow-up emails without asking", "Allow"],
       ["Ask first before anything goes to a client", "Ask first"],
     ]);
+  });
+
+  // The third column holds only Edit and Remove: a heading over them would describe words that
+  // aren't there, so it keeps its height with nothing on it and a name only a screen reader hears
+  // (ESO-893).
+  it("names the actions column for a screen reader, with no heading of its own", async () => {
+    const engine = new FakeEngine();
+    engine.autoReview.seed("Email Sam without asking", "allow_automatically");
+    await openAutoReview(engine);
+
+    const headers = within(table()).getAllByRole("columnheader");
+    expect(headers.map((header) => header.textContent)).toEqual(["List", "Rule", "Actions"]);
+    const actions = headers[2];
+    if (!actions) throw new Error("no actions column");
+    expect(actions).toHaveAccessibleName("Actions");
+    expect(within(actions).getByText("Actions")).toHaveClass("sr-only");
   });
 
   // A pasted link has no spaces: unless its words may break anywhere, the row can't wrap, the

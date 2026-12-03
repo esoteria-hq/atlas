@@ -9,7 +9,7 @@ import pytest
 from atlas.credential_values import remember
 from atlas.text_security import redact, redact_screen
 
-GITHUB = "ghp_" + "Ab3" * 12
+GITHUB = "gho_FakeGitHubTokenForTests0000000000000"
 
 
 @pytest.mark.parametrize(

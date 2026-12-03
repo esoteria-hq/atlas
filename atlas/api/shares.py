@@ -45,15 +45,21 @@ class _Clocked(Protocol):
 
 
 class Connection(Protocol):
-    """What the share calls use of a socket: its database, clock, and the address the user's
-    browser reaches this server at, which a share's link starts with."""
+    """What the share calls use of a socket: its database, clock, and the address people other
+    than the user reach this server at, which a share's link starts with (None where there is
+    none: a self-hosted Atlas's app reaches its engine at its own computer's address)."""
 
     @property
     def database(self) -> sqlite3.Connection: ...
     @property
     def accounts(self) -> _Clocked: ...
     @property
-    def public_url(self) -> str: ...
+    def public_address(self) -> str | None: ...
+
+
+# Where nobody else can reach Atlas, a link would open only on the user's own computer, so none is
+# made: Share offers Download there.
+UNREACHABLE = "Links need Atlas to be reachable from the internet."
 
 
 # A share's page loads nothing and runs nothing.
@@ -70,18 +76,21 @@ def _target(database: sqlite3.Connection, target: ShareTarget) -> file_shares.Ta
     return file_shares.target_of(database, target.file_id)
 
 
-def view(share: file_shares.Share, public_url: str) -> ShareView:
+def view(share: file_shares.Share, public_address: str) -> ShareView:
     return ShareView(
         id=share.id,
         kind=share.kind,
         people=share.people,
-        url=f"{public_url}{SHARE_PREFIX}{share.token}",
+        url=f"{public_address}{SHARE_PREFIX}{share.token}",
         created_at=share.created_at,
         expires_at=share.expires_at,
     )
 
 
 async def create(connection: Connection, params: ShareCreateParams) -> ShareCreateResult:
+    public_address = connection.public_address
+    if public_address is None:
+        raise RpcError(RpcErrorCode.NOTHING_CHANGED, UNREACHABLE)
     try:
         share = file_shares.make(
             connection.database,
@@ -94,18 +103,22 @@ async def create(connection: Connection, params: ShareCreateParams) -> ShareCrea
     except file_shares.Refused as refused:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(refused)) from refused
     connection.database.commit()
-    return ShareCreateResult(share=view(share, connection.public_url))
+    return ShareCreateResult(share=view(share, public_address))
 
 
 async def listing(connection: Connection, params: ShareTarget) -> ShareListResult:
     target = _target(connection.database, params)
+    public_address = connection.public_address
+    if public_address is None:
+        return ShareListResult(shares=[], reachable=False)
     now = _now(connection)
     return ShareListResult(
         shares=[
-            view(share, connection.public_url)
+            view(share, public_address)
             for share in file_shares.of(connection.database, target)
             if share.opens_at(now)
-        ]
+        ],
+        reachable=True,
     )
 
 

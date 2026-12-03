@@ -159,7 +159,7 @@ def test_claude_is_given_t3_codes_rules(rule: str) -> None:
 @pytest.mark.parametrize(
     ("subjects", "numbers"),
     [
-        (["Merge pull request #548 from esoteria-hq/vivek/eso-414-two"], [548]),
+        (["Merge pull request #548 from esoteria-hq/rowan/eso-414-two"], [548]),
         (["ESO-414: the rerun tests keep to their fixed date (#548)"], [548]),
         (
             ["ESO-402: Atlas 0.1.8", "Merge pull request #546 from x", "Merge pull request #546"],

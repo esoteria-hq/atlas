@@ -7,7 +7,7 @@
 // the sites it is saved for, the lookalike warning as its caption, and Don't allow · Allow, by
 // click only (no spoken word answers it). Allow makes it the fill's row; Don't allow, or the work
 // ending first, shrinks it to its settled line
-// (docs/adr/2026-11-02-cards-take-grok-bots-layout-in-atlas-look.md).
+// (docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md).
 import { answerOf } from "../../api";
 import type { SavedLoginRow as Row, SavedLoginState } from "../../../contract/generated";
 import { useKeepAskedCard } from "../../api/asked-cards";
@@ -29,7 +29,7 @@ import { ConnectorMark } from "../connectors/connector-parts";
 import { siteName, siteOf } from "./SecureFormCard";
 import { useCardRequest } from "./use-card-request";
 
-/** Grok Bot's warning, under the card that asks for a new website. */
+/** The warning under the card that asks for a new website. */
 export const LOOKALIKE =
   "Only allow this if it's the same service as the saved site. A lookalike site could take your password.";
 

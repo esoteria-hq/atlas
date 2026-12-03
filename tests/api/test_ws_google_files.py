@@ -17,7 +17,7 @@ from tests.fakes.google_data import GOOGLE_DOC, DriveFile
 
 type Json = dict[str, Any]
 
-REP = "vivek@esoteria.ai"
+REP = "rowan@example.com"  # allow-word: rep
 DOC = "doc-1"
 DOCS = "docs.googleapis.com"
 EDIT = f"/v1/documents/{DOC}:batchUpdate"

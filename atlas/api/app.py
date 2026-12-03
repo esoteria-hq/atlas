@@ -127,7 +127,7 @@ def create_app(
     names the optional concerns of its own work it runs (`atlas serve`: all; `api.own_work`), and
     `systemd` the watchdog it pings. Stopping, it waits `restart_within` seconds for its steps."""
     connection = _profile_database(clock().timestamp())
-    profile = profile or config.profile_name()
+    link_name, profile = profile or config.link_name(), profile or config.profile_name()
     providers = providers or providers_from_config()
     cloud_computer = cloud_computer or cloud_computer_from_config()
     paid = (_web(web, connection), blitz or blitz_from_config())
@@ -191,8 +191,8 @@ def create_app(
         restart_within,
         followers,
         paid[1],
-        HostedMcp(connection, providers, clock, profile),
-        (sign_ins := _sign_ins(using, profile, voice, instant, sessions)),
+        HostedMcp(connection, providers, clock, link_name),
+        (sign_ins := _sign_ins(using, link_name, voice, instant, sessions)),
     )
     app = _app(EngineWork(loops, concerns(engine, own_work, systemd), clock))
     heard = device_bootstrap.listener(using, _not_listening) if observe_sources else _not_listening

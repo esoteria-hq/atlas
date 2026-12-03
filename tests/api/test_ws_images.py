@@ -1,5 +1,5 @@
-"""Pictures Atlas makes with OpenAI's image model when the user asks for one, as Grok Bot's
-GenerateImage does: published as the task's file, shown in the chat, costed as a model call
+"""Pictures Atlas makes with OpenAI's image model when the user asks for one: published as
+the task's file, shown in the chat, costed as a model call
 (.scratch/image-and-video/spec.md)."""
 
 import io

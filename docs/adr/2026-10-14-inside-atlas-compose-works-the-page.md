@@ -4,7 +4,7 @@ When Atlas's own window is in front, the Compose key no longer asks about a pict
 window tells Atlas which page is open, which card is lit and which say phrases show. Words that
 match a say phrase do what clicking it does. Card words act on the lit card. Anything else goes
 into the window itself: the open chat, the page ask, or a new chat that knows what was on screen.
-Akash's brand v5 quotes a phrase to say on every screen. Old Atlas worked the page the same way
+The brand v5 design quotes a phrase to say on every screen. Old Atlas worked the page the same way
 (its ADR-1822). A capsule answer about a screenshot of Atlas guessed at what the rep meant and
 was gone once the capsule closed. Over every other app Compose is unchanged.
 

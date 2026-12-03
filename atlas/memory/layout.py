@@ -1,6 +1,6 @@
-"""USER.md and MEMORY.md in Muse's layout: the sections each holds in their fixed order, a file's
+"""USER.md and MEMORY.md in their layout: the sections each holds in their fixed order, a file's
 text read into lines and written back, and the rules every save keeps
-(docs/adr/2026-10-30-memory-follows-muses-files.md).
+(docs/adr/2026-10-30-memory-is-two-files.md).
 
 USER.md is the user's card (Name, What to call them, Timezone, Notes), then ## Context. MEMORY.md
 is ## Facts, ## How you sell and ## Preferences. One fact per bullet line. A line may end with its
@@ -83,7 +83,7 @@ SELLING_LABELS: dict[str, str] = {
 RETIRED_PREFERS = "Prefers"
 
 _TITLE: dict[Target, str] = {"user": "# USER.md", "memory": "# MEMORY.md"}
-# Muse's guidance lines, kept as the template shows them.
+# The guidance lines, kept as the template shows them.
 _USER_GUIDANCE = (
     "_What you know about the person you're helping. Build this up over time, and don't assume "
     "what they haven't told you._"

@@ -175,8 +175,8 @@ it("a job working between runs keeps the orb and Status line under its reply, as
 
 it("a turn that ended on its helpers says so on the Status line while they work", async () => {
   // Live 2026-11-09 the Nike research ran 4.5 minutes behind the orb and dots alone, until the
-  // user asked "what's happening?". Grok Bot's line reads "is running background tasks" then
-  // (~/code/atlas-studies/grokbot/SUBAGENTS.md:203-213).
+  // user asked "what's happening?". Now the Status line
+  // reads "is running background tasks".
   const engine = new FakeEngine();
   engine.tasks.set("job", job({ status: "waiting", wait_reason: "children" }));
   await openAcme(engine);

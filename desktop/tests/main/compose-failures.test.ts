@@ -1,7 +1,7 @@
-// A press whose run failed says why, with the one key that fixes it (V13, Grok Bot's failed turn
-// kinds): Atlas's model off, busy or too slow, else that Atlas couldn't finish it.
+// A press whose run failed says why, with the one key that fixes it (V13):
+// Atlas's model off, busy or too slow, else that Atlas couldn't finish it.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OPEN_ATLAS } from "../../src/main/compose/capsule-words";
+import { OPEN_ATLAS, OPEN_MODEL } from "../../src/main/compose/capsule-words";
 import { composeHarness } from "./compose-harness";
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -32,6 +32,39 @@ describe("a press whose run failed", () => {
 
     expect(compose.capsule.view).toEqual(view);
   });
+
+  it.each([
+    [
+      "no AI chosen on a self-hosted Atlas",
+      { use: "needs-key", plan: null },
+      "Atlas has no AI to run on yet. Choose a subscription or add a key in Settings › Model.",
+    ],
+    [
+      "a subscription that can't run",
+      { use: "claude-subscription", plan: null },
+      "Atlas can't use your Claude subscription: Claude Code isn't signed in.",
+    ],
+    [
+      "the Own-key plan",
+      { use: "needs-key", plan: "own-key" },
+      "Atlas needs your AI key. Add it in Settings › Model.",
+    ],
+  ] as const)(
+    "a run held on the user's AI with %s says what Settings › Model offers, and opens it",
+    async (_, use, text) => {
+      const compose = composeHarness();
+      compose.engine.modelUse = use;
+      await press(compose, "reply yes");
+      compose.engine.answer("", "error", {
+        reason: "your_key",
+        error:
+          "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Model.",
+      });
+      await settle();
+
+      expect(compose.capsule.view).toEqual({ kind: "notice", text, act: OPEN_MODEL });
+    },
+  );
 
   it("from an engine that sends no reason says only that Atlas couldn't finish", async () => {
     const compose = composeHarness();

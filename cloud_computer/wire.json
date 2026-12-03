@@ -4209,7 +4209,7 @@
     },
     "HandBack": {
       "additionalProperties": false,
-      "description": "The user gives the task back. `declined`: they skipped the step Atlas asked for (Grok\nBot's Skip), and control returns without checking the page, as Grok Bot's does: every read,\npicture and input checks the page itself as it asks.",
+      "description": "The user gives the task back. `declined`: they skipped the step Atlas asked for (a\nSkip), and control returns without checking the page: every read,\npicture and input checks the page itself as it asks.",
       "properties": {
         "declined": {
           "default": false,
@@ -6958,7 +6958,7 @@
     },
     "RunCodeFailure": {
       "additionalProperties": false,
-      "description": "Grok Bot's failure codes: policy_denied names the blocked call; job_failed is the script's\nown exception; timed_out ran past 30 seconds; limit_exceeded returned too much.",
+      "description": "The failure codes: policy_denied names the blocked call; job_failed is the script's\nown exception; timed_out ran past 30 seconds; limit_exceeded returned too much.",
       "properties": {
         "code": {
           "enum": [
@@ -8197,7 +8197,7 @@
     },
     "TeachingDelete": {
       "additionalProperties": false,
-      "description": "Delete a demonstration and its recording. The user's Discard leaves the task with whoever\nholds it, as Grok Bot's does; `give_back`, the engine's restart dropping one it cut off,\nalso gives back the task a demonstration still recording gave the user, as the service's own\nrestart does.",
+      "description": "Delete a demonstration and its recording. The user's Discard leaves the task with whoever\nholds it; `give_back`, the engine's restart dropping one it cut off,\nalso gives back the task a demonstration still recording gave the user, as the service's own\nrestart does.",
       "properties": {
         "epoch": {
           "minimum": 0,

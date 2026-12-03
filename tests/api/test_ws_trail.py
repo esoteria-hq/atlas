@@ -477,7 +477,7 @@ def test_what_atlas_learned_comes_from_the_memory_log_and_the_rolodexs_pages(
 
 
 def test_a_page_atlas_named_by_an_address_shows_the_persons_name(rpc: Rpc, database: Any) -> None:
-    # Live 2026-11-04 Behind the scenes read "Updated pranita@example.com's page".
+    # Live 2026-11-04 Behind the scenes read "Updated <someone>@gmail.com's page".
     page("people/pranita.md", name="pranita@example.com", handles=["pranita@example.com"])
     page("people/utkarsh.md", name="utkarsh@example.com", handles=["utkarsh@example.com"])
     mail = save_connection(
@@ -598,6 +598,22 @@ def test_pages_go_back_newest_first_without_repeating_a_record(rpc: Rpc, databas
     assert third["next"] is None
     assert first["counts"] == {"made": 0, "did": 5, "learned": 0}
     assert first["today"]["did"] >= 1
+
+
+def test_the_month_line_counts_the_whole_month_whatever_page_or_words_were_read(
+    rpc: Rpc, database: Any
+) -> None:
+    session = seed.chat(database, None, now=NOW)
+    for n in range(3):
+        seed.decided(database, session, "email.send", EMAIL, now=NOW - n)
+    seed.decided(database, session, "email.send", EMAIL, now=NOW - 40 * 24 * HOUR)
+
+    first = trail(rpc, limit=1)
+    found = trail(rpc, words="nothing matches this")
+
+    month = [{"by": {"kind": "yes", "name": None}, "count": 3}]
+    assert len(first["records"]) == 1
+    assert (first["month"], found["month"]) == (month, month)
 
 
 def test_words_and_kind_narrow_the_trail_but_not_its_counts(rpc: Rpc, database: Any) -> None:

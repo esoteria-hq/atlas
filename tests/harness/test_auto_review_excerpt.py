@@ -1,4 +1,4 @@
-"""The excerpt Auto Review reads, chosen as Grok's reviewer chooses it: the user's last 2 messages
+"""The excerpt Auto Review reads: the user's last 2 messages
 and last 2 question-card answers (trusted), Atlas's last 4 messages (untrusted), each cut at 4,000
 characters, and nothing an email, a page or Atlas wrote in the user's place."""
 
@@ -104,8 +104,7 @@ def test_computer_steps_run_from_the_users_latest_request_through_answers_to_que
 
 
 def test_only_the_newest_ten_computer_steps_are_kept() -> None:
-    """Grok Bot's latest `SAND_AUTO_REVIEW_CLASSIFIER_MAX_COMPUTER_MESSAGES`: 10, inputs and
-    outputs counted apart."""
+    """At most 10 computer steps, inputs and outputs counted apart."""
     messages = [Message("user", "Fill in the demo form")]
     for n in range(6):
         messages += [

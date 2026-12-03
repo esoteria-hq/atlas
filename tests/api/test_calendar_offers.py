@@ -47,7 +47,7 @@ def app_options() -> dict[str, Any]:
 @pytest.fixture(autouse=True)
 def rep(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
     config.save_rep_timezone("America/New_York")
-    return connect_google(rpc, browser, fake_google, REP, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, REP, name="Rowan Holland")  # allow-word: rep
 
 
 def block(start: datetime, minutes: int = 30) -> Json:
@@ -189,7 +189,7 @@ def test_offering_times_drafts_the_email_as_a_card_with_each_time_on_the_reps_cl
     assert email["subject"] == "Times for a 30-minute call"
     assert "- Tue, Oct 13, 10:00 am to 10:30 am EDT\n" in email["body"]
     assert "- Wed, Oct 14, 11:00 am to 11:30 am EDT\n" in email["body"]
-    assert email["body"].endswith("Best,\nVivek")
+    assert email["body"].endswith("Best,\nRowan")
     assert proposed(rpc)["id"] == card["id"]
     assert waiting_kinds(rpc) == ["email.send"]
 
@@ -240,7 +240,7 @@ def test_the_side_call_writes_the_words_around_the_times_in_the_reps_voice(
 ) -> None:
     written = (
         "Hi Elena,\n\nGreat speaking today. Could you do one of these?\n\n"
-        "Tue, Oct 13, 10:00 am to 10:30 am EDT\nWed, Oct 14, 11:00 am to 11:30 am EDT\n\nVivek"
+        "Tue, Oct 13, 10:00 am to 10:30 am EDT\nWed, Oct 14, 11:00 am to 11:30 am EDT\n\nRowan"
     )
     fake_openai.reply({"subject": "Next step", "body": written}, when=is_offer_email_call)
 
@@ -250,7 +250,7 @@ def test_the_side_call_writes_the_words_around_the_times_in_the_reps_voice(
     [asked] = [r for r in fake_openai.side_requests if is_offer_email_call(r)]
     said = str(conversation(asked))
     assert "The user's note: Great speaking today." in said
-    assert "The user: Vivek Kashyap" in said
+    assert "The user: Rowan Holland" in said
 
 
 def test_a_written_email_that_drops_a_time_gives_way_to_the_plain_draft(
@@ -352,7 +352,7 @@ def test_the_reps_own_mail_on_the_thread_is_no_reply(
     rpc: Rpc, clock: MovableClock, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> None:
     sent(rpc, offered(rpc, clock))
-    reply(fake_google, "Following up on these times.", sender=f"Vivek <{REP}>")
+    reply(fake_google, "Following up on these times.", sender=f"Rowan <{REP}>")  # allow-word: rep
 
     next_run(clock)
 
@@ -508,7 +508,7 @@ def test_the_side_call_is_told_who_picks_and_an_email_that_never_says_gives_way(
     keep(person("Elena Ruiz", ELENA))
     silent = (
         "Hi both,\n\nCould one of these work?\n\n"
-        "Tue, Oct 13, 10:00 am to 10:30 am EDT\nWed, Oct 14, 11:00 am to 11:30 am EDT\n\nVivek"
+        "Tue, Oct 13, 10:00 am to 10:30 am EDT\nWed, Oct 14, 11:00 am to 11:30 am EDT\n\nRowan"
     )
     fake_openai.reply({"subject": "Next step", "body": silent}, when=is_offer_email_call)
 

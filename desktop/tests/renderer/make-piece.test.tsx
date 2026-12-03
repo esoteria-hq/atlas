@@ -33,7 +33,7 @@ async function makeTwoVersions(engine: FakeEngine) {
     created_at: now - 10,
   });
   // The window learns of new files only by its own read every 3 s while a piece is made (push is
-  // engine ask 5a, needs Vivek: V31). The clock is driven to that read; waiting on the wall clock
+  // engine ask 5a, V31). The clock is driven to that read; waiting on the wall clock
   // raced it against waitFor's own 3 s and failed when the read landed a few ms late.
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS + 100));
   return { ...window, run };

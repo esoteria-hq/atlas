@@ -1,5 +1,4 @@
-"""SendToUser's info cards by id, at the tool's interface: what a send listing ids is refused for,
-as Grok Bot's `resolveRenderCards` and `renderCardMessageBody` refuse it
+"""SendToUser's info cards by id, at the tool's interface: what a send listing ids is refused for
 (docs/adr/2026-11-07-info-cards-show-by-id.md)."""
 
 import asyncio

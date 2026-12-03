@@ -1,5 +1,5 @@
 """`RunMacCommand`, `CheckMacCommand` and `StopMacCommand`: commands that change the user's own
-computer, Grok Bot's Shell and AwaitShell with a `machineId`, run as the user over `mac_commands`
+computer, run as the user over `mac_commands`
 (`commands.shell`, `.check`, `.stop`). Each computer's Execution setting (`store.mac_execution`)
 decides the card: Ask every time raises the command's card (its Always allow and Never change the
 setting), Always allow lets it through to Auto Review, which checks it as it runs

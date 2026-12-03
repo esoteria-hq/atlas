@@ -152,9 +152,9 @@ One history format and two transports (the Responses API's, and the Messages API
   fails a call whose model hasn't begun answering (its first reasoning or words) within
   `model_first_token_seconds` (150) of sending, a deadline nothing heard moves: DeepSeek keeps a
   request queued for the model alive with `: keep-alive` lines for up to 10 minutes, and a chat
-  sat on one for 5 (live 2026-11-07); Grok Bot's `firstTokenDeadlineMs` is the same deadline.
+  sat on one for 5 (live 2026-11-07).
   After the model begins, it times only real silence, any event or keep-alive line putting it
-  back, and fails a call silent for `model_idle_seconds` (90, Grok Bot's `idleDeadlineMs`). Both
+  back, and fails a call silent for `model_idle_seconds` (90). Both
   fail as retryable ("Atlas's model took too long to answer"), traced `stalled:first-token` or
   `stalled:idle`. While a reasoning item is open on an API that
   keeps its thinking to itself (OpenAI: summaries come now and then, or never once refused) a
@@ -202,16 +202,40 @@ One history format and two transports (the Responses API's, and the Messages API
   reason `your_key`): the health line's `fix` is `yours`, and a held chat reply says to add the
   key in Settings › Model. So does a call with no key at all where no gateway names a Plan and the
   key file has none (a self-hosted Atlas, `responses_errors.no_key`): its words say to add a key
-  or choose a Claude or ChatGPT subscription there.
+  or choose a Claude or ChatGPT subscription there, and the held chat reply names the same
+  choices when `model_key.get` has no plan and no working key or subscription (`needs-key` or
+  `key-refused`). A subscription the user chose that can't run (its program missing, not signed
+  in, or the engine's `claude` extra missing) is theirs to fix too: a run's turn ends `error`
+  with reason `your_key`, and a call beside a run raises `YourKeyNeeded`, so it holds the same
+  way; its words name the subscription and what fixes it ("Atlas can't use your Claude
+  subscription: Claude Code isn't signed in. …, or choose another in Settings › Model."). The
+  desktop decides each line by one rule over `model_key.get` (`shared/no-ai.ts`, `heldOn`): the
+  choices with nothing chosen, the engine's words on a subscription, the key on a plan; the chat's
+  ending line (`app/session/HeldOnYourKey.tsx`), the health line and a Compose press's notice
+  each carry a button that opens Settings › Model.
 
 - **A failed run says why.** A model error ends a run `error` with its reason
   (`ModelError.failure`, the one place; the wire's `MessageCompletePayload.reason`):
   `model_off` (`ModelNotSetUp`), `allowance_used` (`AllowanceUsedUp`), `your_key`
   (`YourKeyNeeded`), `model_busy` (429, 503, 529), `too_slow` (408, 504, a stall,
   `ModelTooSlow`), else `other`; an ending `error` with none says `other`. A Compose press, or a
-  helper of one (`Run.in_compose`), never waits, as Grok Bot's failed turn ends and says why: a
+  helper of one (`Run.in_compose`), never waits; its failed turn ends and says why: a
   retryable error ends it at once instead of trying later, and a model nobody can call is noted
   for the health line (`model_holds.noted`, kept a minute though nothing is held, so the pill's
   Open Atlas finds it) without holding its task. Its pill says each reason
   (`desktop/src/main/compose/press-phase.ts` `FAILED`). Chat and background work keep holding
   and trying again.
+
+- **The user's plan at its usage limit holds its work until it resets.** A run's turn on the
+  user's Claude or ChatGPT subscription that meets the plan's usage limit (Claude Code's
+  `rate_limit`, Codex's `usageLimitExceeded` or `rateLimitExceeded`) ends as a busy model's call
+  does in work nobody is waiting on (a routine's run, a Wake-up, the Round's, a Subagent, the
+  Coordinator, a turn of Atlas's own in a chat such as a Comeback): it yields, nothing it did lost or done again, and its task waits `plan-limit`
+  (`plan_limit.waits`, `task_progress.wait_for_plan`) until the reset the plan named (Claude
+  Code's `rate_limit_event` `resetsAt`, Codex's used-up window in `account/rateLimits/updated`),
+  up to a minute past it, or, when it named none, a minute doubling to ten; it never pauses as
+  stuck, and the run's line reads "Waiting for your plan's usage limit to reset". The user's own
+  chat turn or Compose press ends `error` (`model_busy`) saying the plan is at its limit, as
+  before. Claude Code's own words at the limit are never kept as the run's reply. A call beside a
+  run at the limit fails retryable (`claude_once`, `codex_once`), so Auto Review fails safe into
+  its card and a title is tried again later.

@@ -10,7 +10,7 @@ import { engineDoes, openSessionPage, sessionLog } from "./open-session";
 
 function saved(routine: Partial<RoutineView> & Pick<RoutineView, "id" | "name">): RoutineView {
   return {
-    instruction: "Review Vivek's pipeline and write Vivek a PDF of it.",
+    instruction: "Review Rowan's pipeline and write Rowan a PDF of it.",
     description: "Reviews your pipeline and writes you a PDF of it.",
     trigger: { kind: "schedule", cron: "0 7 * * MON", timezone: "Asia/Kolkata" },
     enabled: true,

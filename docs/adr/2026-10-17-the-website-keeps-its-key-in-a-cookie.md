@@ -13,7 +13,7 @@ sends the cookie with any request to that address, the gateway accepts a cookie 
 
 ## Considered Options
 
-- **Everything at `esoteria.ai`, as Town does**: the marketing host would have to carry or pass
+- **Everything at `esoteria.ai`**: the marketing host would have to carry or pass
   through the app's traffic, tying marketing changes to the server.
 - **A separate host for the website**: the engine would need CORS and its pages would drift from
   the server's release.

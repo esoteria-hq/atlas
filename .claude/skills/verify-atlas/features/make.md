@@ -24,5 +24,5 @@ Make is the page where the user asks Atlas for a picture, deck, document, sheet 
 
 ## Gotchas
 
-- A make whose turn ended leaving a card for the user's yes (its task `completed`, the card `pending`: `fixture share-file-chat`, then "Share the Acme notes with Dana" in Make) still shows as ended, its words with Try again: the task waits on nothing, and Make doesn't follow the chat's turn state. Seen 2026-11-25, run `2026-11-25-15-52-41-35`.
+- A make whose turn ended leaving a card for the user's yes (its task `completed`, the card `pending`: `fixture share-file-chat` on a profile a gateway would serve, as [Atlas cards](./cards.md) sets up, then "Share the Acme notes with Dana" in Make) still shows as ended, its words with Try again: the task waits on nothing, and Make doesn't follow the chat's turn state. Seen 2026-11-25, run `2026-11-25-15-52-41-35`.
 - Make reads its gallery once and keeps it: after seeding, go Home and `$V reload` before opening Make, or it shows the empty page.

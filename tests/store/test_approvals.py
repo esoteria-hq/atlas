@@ -44,7 +44,7 @@ def test_cards_made_before_slack_are_kept_when_the_table_is_rebuilt(tmp_path: Pa
             "INSERT INTO approvals (id, session_id, tool_call_id, connection_id, account, kind,"
             " payload, proposed_payload, summary, status, problem, result_id, created_at,"
             " decided_at, reported_at, reported_in) VALUES"
-            " (?, 's1', ?, 'c1', 'vivek@esoteria.ai', ?, ?, ?, ?, ?, ?, ?, 1.0, ?, ?, ?)",
+            " (?, 's1', ?, 'c1', 'rowan@example.com', ?, ?, ?, ?, ?, ?, ?, 1.0, ?, ?, ?)",
             [
                 ("a-1", "call-1", "email.send", json.dumps(EMAIL), json.dumps(PROPOSED),
                  "Email to priya@acme.com: Contract", "sent", None, "m-1", 2.0, 3.0, 7),
@@ -62,7 +62,7 @@ def test_cards_made_before_slack_are_kept_when_the_table_is_rebuilt(tmp_path: Pa
             session_id="s1",
             tool_call_id="call-3",
             connection_id="c2",
-            account="vivek@esoteria.ai",
+            account="rowan@example.com",
             kind="slack.send",
             payload={"text": "Thursday works."},
             summary="Slack message to #deals in Esoteria",
@@ -112,7 +112,7 @@ def test_mac_cards_made_before_crm_changes_are_kept_and_every_kind_fits(tmp_path
         database.execute(
             "INSERT INTO approvals (id, session_id, tool_call_id, connection_id, account, kind,"
             " payload, summary, created_at) VALUES ('note-1', 's1', 'call-1', 'device-1',"
-            " 'Vivek''s MacBook', 'notes.append', ?, 'Add to the note Acme', 1.0)",
+            " 'Rowan''s MacBook', 'notes.append', ?, 'Add to the note Acme', 1.0)",
             (json.dumps(NOTE),),
         )
 
@@ -124,7 +124,7 @@ def test_mac_cards_made_before_crm_changes_are_kept_and_every_kind_fits(tmp_path
                 session_id="s1",
                 tool_call_id=f"call-{kind}",
                 connection_id="c1",
-                account="vivek@esoteria.ai",
+                account="rowan@example.com",
                 kind=kind,
                 payload={},
                 summary=kind,
@@ -158,7 +158,7 @@ def test_a_spends_outcome_is_kept_when_the_table_takes_finance_cards(tmp_path: P
         database.execute(
             "INSERT INTO approvals (id, session_id, tool_call_id, connection_id, account, kind,"
             " payload, summary, status, outcome, created_at) VALUES ('spend-1', 's1', 'call-1',"
-            " 'c1', 'vivek@esoteria.ai', 'credits.spend', '{}', 'Get emails', 'sent', ?, 1.0)",
+            " 'c1', 'rowan@example.com', 'credits.spend', '{}', 'Get emails', 'sent', ?, 1.0)",
             (json.dumps(SPENT),),
         )
 
@@ -208,7 +208,7 @@ def _cards_then(database: sqlite3.Connection, *, campaign_cards: bool) -> None:
     columns = _COLUMNS if campaign_cards else _BEFORE_OUTCOME
     for at, kind in enumerate(kinds):
         row: list[Any] = [
-            f"card-{at}", "s1", f"call-{at}", f"c{at}", "vivek@esoteria.ai", kind,
+            f"card-{at}", "s1", f"call-{at}", f"c{at}", "rowan@example.com", kind,
             json.dumps(EMAIL), json.dumps(PROPOSED), f"Card {at}", "sent", None, f"r-{at}",
             f"https://example.com/{at}", float(at), at + 0.5, at + 0.7, at, "JPEG",
         ]  # fmt: skip
@@ -259,7 +259,7 @@ def test_every_card_is_kept_whole_when_the_table_takes_app_launches(
             session_id="s1",
             tool_call_id="call-launch",
             connection_id="c-hunter",
-            account="vivek@esoteria.ai",
+            account="rowan@example.com",
             kind="app.launch",
             payload={"app": "Hunter", "action": "Start-Sequence"},
             summary="Start-Sequence in Hunter",
@@ -294,7 +294,7 @@ def test_a_failed_app_launches_rebuild_leaves_every_card_as_it_was(tmp_path: Pat
                 session_id="s1",
                 tool_call_id="call-launch",
                 connection_id="c-hunter",
-                account="vivek@esoteria.ai",
+                account="rowan@example.com",
                 kind="app.launch",
                 payload={},
                 summary="Start-Sequence in Hunter",

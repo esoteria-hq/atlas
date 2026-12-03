@@ -174,7 +174,7 @@ def _by(
             return By("always_allow", account)
         if allowed.by == "auto_review":
             # What the user asked for went because they asked; Auto Review is named only for
-            # Atlas's own work and a routine's (Grok Bot's reviewer, PERMISSIONS.md:164).
+            # Atlas's own work and a routine's.
             return By("auto_review") if own or routine else By("asked")
         if allowed.by == "allowed_once":
             return By("allowed_once")

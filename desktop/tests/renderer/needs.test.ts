@@ -235,7 +235,7 @@ describe("one lost connection is one blocker", () => {
     expect(items.every((need) => !need.heldBy)).toBe(true);
   });
 
-  // V17, Grok Bot's way: a card waiting on the lost connection can only go once it is back, so it
+  // V17: a card waiting on the lost connection can only go once it is back, so it
   // is held like a failed one, out of any group, counted nowhere.
   it("holds a card still waiting on the lost connection, a returned one saying it didn't go", () => {
     const waits = (id: string, extra: Partial<ApprovalCard> = {}) =>

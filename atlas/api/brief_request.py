@@ -144,7 +144,7 @@ _NO_CALENDAR = "Briefs follow a connected calendar; ask the user to connect one 
 
 
 def _not_on(account: str) -> str:
-    """Said as Grok Bot's refusals are, what didn't happen and the next step (live 2026-11-11: a
+    """Said as a refusal is, what didn't happen and the next step (live 2026-11-11: a
     refusal read as a setting to change was worked around with a brief written inline, and the
     user was never told none was saved)."""
     return (

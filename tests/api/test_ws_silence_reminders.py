@@ -1,7 +1,7 @@
-"""A chat turn the user opened is reminded, as Grok Bot reminds it, to acknowledge them before it
+"""A chat turn the user opened is reminded to acknowledge them before it
 works and to send an update after several calls of silence; the answer then goes through
 SendToUser, not the unsent-answer fallback
-(docs/adr/2026-11-04-a-silent-turn-is-reminded-to-send-as-grok-bot-does.md)."""
+(docs/adr/2026-11-04-a-silent-turn-is-reminded-to-send.md)."""
 
 import json
 from contextlib import closing

@@ -1,6 +1,6 @@
 """The desktop tells the engine the user is typing in a chat that used the cloud computer, and
-the engine decides whether to wake it ahead and answers what it did and why, as Grok Bot's server
-answers its app's presence reports (`intent_action`, `intent_reason`;
+the engine decides whether to wake it ahead and answers what it did and why
+(`intent_action`, `intent_reason`;
 docs/adr/2026-11-10-the-cloud-computers-state-is-the-engines.md)."""
 
 import time
@@ -88,7 +88,7 @@ def test_a_chat_that_never_used_the_cloud_computer_wakes_nothing(
 def test_a_report_within_a_minute_of_the_last_asks_nothing_again(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """A report lasts a minute (Grok Bot's typing lifetime), so another window's report inside it
+    """A report lasts a minute (a typing lifetime), so another window's report inside it
     leaves the broker alone; one after it asks again."""
     session = used_it(fake_openai, rpc, fake_cloud_computer)
     typing(rpc, session)

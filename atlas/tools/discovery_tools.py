@@ -49,7 +49,7 @@ from atlas.tools.word_ranking import Entry, ranked
 
 logger = logging.getLogger(__name__)
 
-# Pattern-search and catalog results shorten a description to this many characters (Grok Bot's).
+# Pattern-search and catalog results shorten a description to this many characters.
 _SHORT = 200
 _PATTERN_CHARS = 256
 # How long a pattern may take over one name.
@@ -245,7 +245,7 @@ def _namespace_of(tool: JsonObject) -> str:
 
 
 def _short(tool: JsonObject) -> JsonObject:
-    """A tool's name and its description cut to 200 characters, as Grok Bot's catalog lists it."""
+    """A tool's name and its description cut to 200 characters, as the catalog lists it."""
     about: str = tool["description"]
     if len(about) > _SHORT:
         about = about[:_SHORT] + "... [truncated]"

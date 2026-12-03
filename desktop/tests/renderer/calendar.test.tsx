@@ -93,7 +93,7 @@ describe("the Calendar", () => {
       // R125 (D11): the line says the brief is ready, so the stats do not say it again.
     ).toEqual(["2 today"]);
     expect(
-      await screen.findByText(whole("Globex renewal call at 2:30 today. The brief is ready.")),
+      await screen.findByText(whole("Globex renewal call at 2:30 pm today. The brief is ready.")),
     ).toBeInTheDocument();
     // R97: the day head says no "Today" when the day is today: the grid's day and the date say it.
     expect(day()).toHaveTextContent("9FridayOct 2026");
@@ -290,22 +290,39 @@ describe("the Calendar", () => {
     const { user } = await openCalendar(meetings);
     await user.click(screen.getByRole("button", { name: "Later month" }));
 
-    expect(await screen.findByText(whole("Dana Kim, on Tue Nov 10 at 10:00."))).toBeInTheDocument();
+    expect(await screen.findByText(whole("Dana Kim, on Tue Nov 10 at 10 am."))).toBeInTheDocument();
     const read = (from: Date) => meetings.reads.some(([start]) => start === from.getTime());
     expect(read(new Date(2026, 9, 1))).toBe(true);
     expect(read(new Date(2026, 10, 1))).toBe(true);
   });
 
-  it("when the calendar can't be read, says so beside the month", async () => {
+  it("a month it couldn't read draws no day as free, and Try again reads it again", async () => {
     const meetings = new FakeMeetings([GLOBEX]);
     meetings.failing = true;
-    await openCalendar(meetings);
+    const { user } = await openCalendar(meetings);
     expect(
-      await screen.findByText(
-        "Atlas can't reach your calendar right now. It tries again on its own.",
-      ),
+      await screen.findByText(whole("Atlas couldn't read your calendar. Nothing was changed.")),
     ).toBeInTheDocument();
+    // ESO-951: a day never borrows a free day's words while the read has failed.
+    expect(screen.queryAllByRole("button", { name: /nothing scheduled/ })).toHaveLength(0);
     expect(within(day()).getByText("Atlas can't reach your calendar")).toBeInTheDocument();
+    meetings.failing = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(
+      await screen.findByRole("button", { name: "Tuesday, October 13, nothing scheduled" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a month still being read keeps its skeleton, and no day's words", async () => {
+    const meetings = new FakeMeetings([GLOBEX]);
+    const release = meetings.hold();
+    await openCalendar(meetings);
+    expect(screen.queryAllByRole("button", { name: /nothing scheduled/ })).toHaveLength(0);
+    expect(document.querySelectorAll(".month-days .day i").length).toBeGreaterThan(0);
+    release();
+    expect(
+      await screen.findByRole("button", { name: "Friday, October 9, today, 1 meeting" }),
+    ).toBeInTheDocument();
   });
 
   it("where this Atlas reads no calendar, says so", async () => {

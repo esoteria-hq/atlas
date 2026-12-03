@@ -94,7 +94,7 @@ user only walked past.
   line and comes first when it has one; no other file types
   an area's label. An area is drawn (on the rail, in ⌘K, the phrases, the links and the Go menu)
   only while its `rail` is true, which is all five today (R208). Where the engine cannot yet place
-  work in an area (needs Vivek, V29) its page says `Atlas has nothing to show here yet.`, which is
+  work in an area (an engine ask, V29) its page says `Atlas has nothing to show here yet.`, which is
   never false; turning `rail` false is the whole change that takes an area off every door. An
   area in the Work menu shows no count, only the pause mark while Atlas is stopped on something there
   (`app/work/area-of.ts`, which places cards, acts, files and connectors in an area). The Go keys
@@ -162,10 +162,15 @@ user only walked past.
   invited guest whose free week's AI allowance is used up, `allowance_used`, "Your free week's AI
   allowance is used up" with Start a plan, which opens the Plan's page offering each Plan in the
   week's place (`account.startPlan`: from the app with `?from=app`, ending on Payment received,
-  back to the app; at the website `/plan`); on the own-key Plan, or a self-hosted Atlas with no key,
-  `fix` `yours`, "Atlas needs your AI key" with the engine's reason; else the
+  back to the app; at the website `/plan`); with `fix` `yours`, Atlas held on the user's own AI,
+  the words for what Settings › Model offers there (`shared/no-ai.ts`): "Atlas has no AI to run on
+  yet" with the subscriptions and the key on a self-hosted Atlas with nothing chosen, "Atlas can't
+  use your Claude subscription" with the engine's reason on a subscription that can't run, else
+  "Atlas needs your AI key" with the engine's reason, each with Open Settings › Model; else the
   engine's first connection that needs reconnecting, `engine-connectors.ts`'s `healthOf` over
-  `connector.list`, its Reconnect opening that connection's drawer) sits under the banner, above the top bar. Takeovers draw no rail or bar and sit in
+  `connector.list`, its Reconnect opening that connection's drawer; else, on a Self-hosted Atlas
+  whose own Chrome can't start, `browser.health`'s "Atlas can't browse here" and why,
+  its fix in the title, Copy command putting the command on the clipboard) sits under the banner, above the top bar. Takeovers draw no rail or bar and sit in
   `components/takeover.tsx`'s frame; a newer Atlas shows on them as the update note at the top
   right (`UpdateNote`), since they have no rail for its card.
 

@@ -16,37 +16,39 @@ import { engineDoes, openSessionPage } from "./open-session";
 afterEach(() => vi.useRealTimers());
 
 const DRAFT: ApprovalCard = { ...structuredClone(PRICING_DRAFT), session_id: "compose-1" };
-const BACK = /^Set aside\. Back (tomorrow |\w+day )?at 8am\.$/;
+const BACK = /^Set aside\. Back (tomorrow |\w+day )?at 8 am\.$/;
 /** The set-aside toast's Undo, named for its words: every Not now's toast has one (ESO-157). */
 const undoSetAside = () =>
-  screen.findByRole("button", { name: /^Undo: Set aside\. Back (tomorrow |\w+day )?at 8am$/ });
+  screen.findByRole("button", { name: /^Undo: Set aside\. Back (tomorrow |\w+day )?at 8 am$/ });
 
 it("says when a set-aside card comes back: the morning's clock, and its day when not today", () => {
   const at = (day: number, hour: number, minute = 0) =>
     new Date(2026, 9, day, hour, minute).getTime();
-  expect(setAsideWords(at(16, 8) / 1000, at(16, 6))).toBe("Set aside. Back at 8am.");
-  expect(setAsideWords(at(17, 8) / 1000, at(16, 21))).toBe("Set aside. Back tomorrow at 8am.");
-  expect(setAsideWords(at(19, 8, 30) / 1000, at(16, 21))).toBe("Set aside. Back Monday at 8:30am.");
+  expect(setAsideWords(at(16, 8) / 1000, at(16, 6))).toBe("Set aside. Back at 8 am.");
+  expect(setAsideWords(at(17, 8) / 1000, at(16, 21))).toBe("Set aside. Back tomorrow at 8 am.");
+  expect(setAsideWords(at(19, 8, 30) / 1000, at(16, 21))).toBe(
+    "Set aside. Back Monday at 8:30 am.",
+  );
 });
 
 it("says when it comes back on the rep's own clock, not this computer's", () => {
   const morningInKolkata = Date.UTC(2026, 9, 17, 2, 30) / 1000;
   const eveningInKolkata = Date.UTC(2026, 9, 16, 15, 0);
   expect(setAsideWords(morningInKolkata, eveningInKolkata, "Asia/Kolkata")).toBe(
-    "Set aside. Back tomorrow at 8am.",
+    "Set aside. Back tomorrow at 8 am.",
   );
   const morningInNewYork = Date.UTC(2026, 9, 17, 12, 0) / 1000;
   const nightInNewYork = Date.UTC(2026, 9, 17, 3, 0);
   expect(setAsideWords(morningInNewYork, nightInNewYork, "America/New_York")).toBe(
-    "Set aside. Back tomorrow at 8am.",
+    "Set aside. Back tomorrow at 8 am.",
   );
   expect(setAsideWords(morningInNewYork, nightInNewYork, "Asia/Kolkata")).toBe(
-    "Set aside. Back at 5:30pm.",
+    "Set aside. Back at 5:30 pm.",
   );
 });
 
 it("an approval card's Not now says when it would come back on the rep's clock", async () => {
-  // 6:30am in Kolkata: the card would be back at 8am today there.
+  // 6:30 am in Kolkata: the card would be back at 8 am today there.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(Date.UTC(2026, 9, 16, 1, 0));
   const engine = new FakeEngine();
@@ -57,7 +59,7 @@ it("an approval card's Not now says when it would come back on the rep's clock",
   const card = within(await shownCard(DRAFT.summary));
 
   await waitFor(() =>
-    expect(card.getByRole("button", { name: "Not now" })).toHaveAttribute("title", "Back at 8am"),
+    expect(card.getByRole("button", { name: "Not now" })).toHaveAttribute("title", "Back at 8 am"),
   );
 });
 
@@ -141,10 +143,10 @@ it("Needs you lists what is set aside, and Bring it back now puts each back (liv
     expect(screen.queryByRole("region", { name: DRAFT.summary })).not.toBeInTheDocument(),
   );
 
-  // Once set aside, a card was nowhere until 8am: Needs you now lists it apart.
+  // Once set aside, a card was nowhere until 8 am: Needs you now lists it apart.
   const aside = within(await screen.findByRole("region", { name: "Set aside" }));
   const row = within(await aside.findByRole("listitem", { name: DRAFT.heading ?? DRAFT.summary }));
-  expect(row.getByText(/^Back (tomorrow |\w+day )?at 8am\.$/)).toBeVisible();
+  expect(row.getByText(/^Back (tomorrow |\w+day )?at 8 am\.$/)).toBeVisible();
   await user.click(row.getByRole("button", { name: "Bring it back now" }));
 
   expect(await screen.findByRole("region", { name: DRAFT.summary })).toBeVisible();

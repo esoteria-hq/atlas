@@ -1,8 +1,8 @@
 """The user's command-line logins: one folder on the data disk that every command sees, where any
-CLI keeps its sign-in, so `gh auth login` or `vercel login` is done once for every later task, as
-Grok Bot's computer keeps its `cli-config`. gh, glab and npm are sent to their places by their own
+CLI keeps its sign-in, so `gh auth login` or `vercel login` is done once for every later task.
+gh, glab and npm are sent to their places by their own
 variables; every other CLI keeps its sign-in where it always does, in the home folder's `.config`,
-`.local` or one of the dot-folders Grok Bot keeps (`HOME_FOLDERS`), which a command's sandbox binds
+`.local` or one of the dot-folders kept here (`HOME_FOLDERS`), which a command's sandbox binds
 from here over the home folder (`prepare_home`, `home_folders`); git's global settings and stored
 credentials go in that `.config`, and the home folder's `.netrc` (the machine logins curl, git and
 pip read) is a link to the logins' own (`link_netrc`). A coding job's commands see none of it but
@@ -14,7 +14,7 @@ It is used only while it is still that: the browser's user owns `/data` and coul
 folder in. Each CLI's settings live beside its login, so a command could name a program there
 for every later signed-in command to run; for gh, glab and npm the variables they read before
 their own settings fix those programs (pager, browser, editor, npm's script shell). For any other
-CLI, Auto Review, which checks every command, is the guard, as on Grok Bot's computer.
+CLI, Auto Review, which checks every command, is the guard.
 See `docs/adr/2026-10-29-the-cloud-computer-may-hold-the-users-command-line-logins.md`.
 """
 
@@ -32,7 +32,7 @@ IN_SANDBOX = Path("/cli-logins")
 # The folder inside it holding the home folder's sign-in folders, under their own names.
 HOME = "home"
 # The home folder's folders where CLIs keep their sign-ins: XDG's config and data, and the
-# dot-folders Grok Bot keeps in its cli-config (`box-scripts/persist-cli-auth`). Folders only: a
+# dot-folders CLIs commonly use. Folders only: a
 # file bound alone breaks every CLI that saves by writing a new file and renaming it over.
 HOME_FOLDERS = (
     ".config",

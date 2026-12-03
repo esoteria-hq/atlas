@@ -1,4 +1,4 @@
-// A card returned to waiting after its connection turned its send back (V17 the Grok Bot way;
+// A card returned to waiting after its connection turned its send back (V17;
 // FIX-SPEC-QUEUE Q3, Q-R8 to Q-R10): it comes up as a reminder that it didn't go, and asks for the
 // yes again with "{Yes} now". The engine marks it `failed_before` (atlas/store/returned_cards.py).
 import { act, screen, waitFor, within } from "@testing-library/react";
@@ -312,7 +312,7 @@ describe("a returned card in a chat while its app is still lost (V18)", () => {
 describe("a returned card in a chat beside a newer lit thing (R189)", () => {
   it("is unlit: its Send now is quiet, in the same place, with no say line", async () => {
     const engine = new FakeEngine();
-    const google = engine.connect("vivek@esoteria.ai");
+    const google = engine.connect("rowan@example.com");
     const page = await openMainWindow({ engine });
     await page.user.type(messageBox(), "Follow up with Lee and Priya{Enter}");
     const run = await engine.nextRun();
@@ -320,7 +320,7 @@ describe("a returned card in a chat beside a newer lit thing (R189)", () => {
       ...structuredClone(PRICING_DRAFT),
       id,
       kind: "email.send",
-      account: "vivek@esoteria.ai",
+      account: "rowan@example.com",
       summary: `Email to ${to}: Following up`,
       heading: `Email ${to}`,
       place: "chat",

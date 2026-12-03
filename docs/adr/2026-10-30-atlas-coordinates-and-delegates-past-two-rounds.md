@@ -1,6 +1,6 @@
 # Atlas coordinates and delegates past two rounds of tool calls
 
-In every run but Compose, Atlas's main instructions carry Grok Bot's "Delegating and multitasking"
+In every run but Compose, Atlas's main instructions carry the "Delegating and multitasking"
 rules (`atlas/harness/delegating_prompt.py`). Anything that would take more than two rounds of tool
 calls goes to an executor Subagent. Atlas keeps one executor per workstream, resumed or steered for
 follow-ups, with one or two running and four at most. Its to-do list is the queue. A stop request
@@ -16,7 +16,7 @@ coordination cost", so a long piece of research held the user's chat for its who
 - **Delegate only for independent parallel pieces (Atlas before this, Hermes).** Rejected by the
   developer: the user waits on every long job, and the chat can't take the next request.
 - **Coordinate in chat only, and let background runs work inline.** Rejected by the developer: a
-  routine's long research gets the same care as a chat's, as Grok Bot's routine runs do.
+  routine's long research gets the same care as a chat's.
 
 ## Consequences
 

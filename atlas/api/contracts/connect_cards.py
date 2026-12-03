@@ -36,7 +36,7 @@ class ConnectCard(BaseModel):
     category: ProductivityCategory
     category_reason: str
     # Once connected, the account that answered it and its workspace or CRM account
-    # ("akash@esoteria.ai", "Esoteria"), so the user sees which one Atlas will use; empty otherwise.
+    # ("sasha@example.com", "Esoteria"), so the user sees which one Atlas will use; empty otherwise.
     connected_account: str = ""
     connected_workspace: str = ""
     # The account and workspace the work needs, when the app is connected to another; "" for any.

@@ -1,5 +1,5 @@
 """Chat runs a read-only command on the user's Mac: Shell with the Mac's machineId first asks the
-user (Grok Bot's "Allow this on your computer?" card, `.scratch/chat-cards/issues/12-mac-cards.md`),
+user (the "Allow this on your computer?" card, `.scratch/chat-cards/issues/12-mac-cards.md`),
 then asks the Mac over the device line (`commands.run`), where it runs in a sealed box, and gives
 what it printed as other people's words, a long output kept whole for the session
 (.scratch/mac-commands/issues/04-chat-runs-a-command-on-the-mac.md). The call goes the way
@@ -61,7 +61,7 @@ def test_the_command_runs_on_the_mac_and_the_model_reads_what_it_printed(
         result = what_it_gave(rpc)
 
     assert (ask["method"], ask["params"]) == ("commands.run", {"command": QUERY, "seconds": 30})
-    assert result["mac"] == "Vivek's MacBook Pro"
+    assert result["mac"] == "Rowan's MacBook Pro"
     assert result["machineId"] == "mac-1"
     assert result["exit_code"] == 0
     assert result["output"] == "Annapurna USA\n"
@@ -177,7 +177,7 @@ def test_list_machines_gives_each_computer_its_machine_id_and_whether_it_is_conn
 
     [machine] = listed["machines"]
     assert machine["machineId"] == "mac-1"
-    assert machine["label"] == "Vivek's MacBook Pro"
+    assert machine["label"] == "Rowan's MacBook Pro"
     assert machine["kind"] == "desktop"
     assert machine["connected"] is True
     assert set(machine["switched_on"]) == {"Commands", "Files"}

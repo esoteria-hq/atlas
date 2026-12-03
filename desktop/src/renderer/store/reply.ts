@@ -240,7 +240,9 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
     case "message.complete": {
       const calls = (event.payload.call_ids ?? []).filter((call) => !reply.callIds.includes(call));
       const named = calls.length ? { callIds: [...reply.callIds, ...new Set(calls)] } : {};
-      return event.payload.status === "yielded" ? { note: "Continuing…", ...named } : named;
+      const yours = event.payload.status === "error" && event.payload.reason === "your_key";
+      const ended = yours ? { ...named, heldOnYourKey: true } : named;
+      return event.payload.status === "yielded" ? { note: "Continuing…", ...ended } : ended;
     }
     // A card from a call sits under the reply whose call asked for it: the run going's, while it
     // still asks. Settled, it stays under the reply that holds its call already.

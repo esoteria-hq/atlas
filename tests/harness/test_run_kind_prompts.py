@@ -130,7 +130,7 @@ def test_each_kind_reads_its_own_prompt(database: sqlite3.Connection, name: str)
     assert speaks == ("SendToUser" in tools) == (name == "chat")
 
 
-# The runs that may hand repository work to a coding job read Grok Bot's Code changes section
+# The runs that may hand repository work to a coding job read the Code changes section
 # (coding agents ticket 07); only the user's chat acknowledges it in a message, and a run nobody
 # watches starts one only on work someone asked for.
 CODING_RUNS = {"chat", "routine_run", "wake_up", "coordinator"}

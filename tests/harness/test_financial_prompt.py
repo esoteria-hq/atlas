@@ -7,7 +7,7 @@ from tests.harness.test_prompt import RULES, headings, prompt, section
 def test_the_financial_evaluator_reads_the_same_rules_after_its_identity() -> None:
     text = prompt("financial", zone=None)
 
-    # Grok Bot's routine-run layout: the run first, then the rules and the role.
+    # The routine-run layout: the run first, then the rules and the role.
     assert headings(text)[:3] == ["# Financial run", RULES, "# Financial research"]
     run = section(text, "# Financial run")
     assert "You never carry out the card's work, change the user's records, or send" in run

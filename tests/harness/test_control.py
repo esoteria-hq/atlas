@@ -1,6 +1,6 @@
-"""A message sent while a model call works waits for it, unless the call is stuck: as Grok Bot
-ends a step stuck on an unresponsive model for a new message, never one still answering or
-thinking quietly (docs/adr/2026-11-07-a-message-sent-to-a-stuck-model-call-cuts-it-short.md)."""
+"""A message sent while a model call works waits for it, unless the call is stuck: a step stuck on
+an unresponsive model ends for a new message, never one still answering or thinking quietly
+(docs/adr/2026-11-07-a-message-sent-to-a-stuck-model-call-cuts-it-short.md)."""
 
 import asyncio
 from collections.abc import AsyncGenerator

@@ -21,8 +21,7 @@ type RecoveryAuthority = Callable[[list[str]], list[dict[str, Any]]]
 
 _ASLEEP = "The cloud computer is asleep; this read doesn't wake it. Try again while it's awake."
 
-# How long a presence report lasts: Grok Bot's typing lifetime, 60 s
-# (~/code/atlas-studies/grokbot/changelog/trace-D.md:124-129), the desktop's once a minute.
+# How long a presence report lasts, 60 s, the desktop's once a minute.
 _PRESENCE_LASTS = 60.0
 
 # What the early wake answers a presence report, by the stage it found: a stage on the way to

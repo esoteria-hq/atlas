@@ -19,9 +19,7 @@
   (`SessionUpdates.told`, no broker call), on the route, holder and stage now, without its page or
   task so it never opens the Screen, or null for a chat not told since the engine started; a
   window following the chat again takes its stage from it until the next push. Each chat has one
-  hand-over, Grok Bot's pending box hand-over
-  (`~/code/atlas-studies/grokbot/prompts/real-system-prompt/cards/CARD-PRESSES.md:432`), a row in
-  the profile (`store/screen_hand_overs.py`), so an engine restart keeps it
+  hand-over, a row in the profile (`store/screen_hand_overs.py`), so an engine restart keeps it
   (`docs/adr/2026-11-11-the-hand-over-is-kept-in-the-profile.md`): `take_over` (and a Secure Form
   done on the Screen) opens it with the task the user took the computer for, each Send it myself
   (`approval_cards.rep_sends_it`) adds its website card to its `asks`, whichever comes first, and
@@ -36,7 +34,8 @@
   yourself, so it never replaces the ending of the Hand back that did. A card the user sent themselves says where its
   hand-over stands, never "Dismissed" (`card_outcomes.sent_yourself`, worded in
   `outcome_views`): "You're sending it" while the hand-over holds it, then by the ending its Hand
-  back kept, "Sent by you" (done), "Screen closed" or "Skipped"; the Hand back republishes each
+  back kept, "Handed back" (done, `handed_back`: nothing confirms it went, so the card never says
+  it did and the Hand back's check says so in the chat), "Screen closed" or "Skipped"; the Hand back republishes each
   card it ended (`ApprovalDesk.restate`), so the chat changes as it happens and reads the same
   after a reload. The model's line about it stays the set-aside reason. The wake doesn't wait on the card being unheard: the Subagent's
   report usually wakes the chat first, and its Task note tells the model of the choice but not
@@ -56,7 +55,7 @@
   watches, so it is no presence): the engine wakes it early (`MachineWake.present`, the early
   wake's gate, gated by the month's hours, telling the chat's windows each stage of a start it
   sets off) only when that chat used it since the engine started, and answers what it did and
-  why, Grok Bot's shape: `{action, reason}` (`PresenceAction`, `PresenceReason`, declared in
+  why: `{action, reason}` (`PresenceAction`, `PresenceReason`, declared in
   `atlas/computer_lifecycle.py`): `none` (`awake`, `unused`, or `too_soon`: a report less than a
   minute ago asked already), `in_flight` or `woken` with the start's stage, `refused`
   (`out_of_hours`, `unavailable`). Within that minute the broker isn't asked again, but a refusal

@@ -435,7 +435,7 @@ describe("more of the rule's edges", () => {
 
   it("a card waiting on a lost connection, with an ask: Reconnect first, no question", async () => {
     const engine = new FakeEngine();
-    const slack = engine.connectSlack("vivek@esoteria.ai", "Vivek", {
+    const slack = engine.connectSlack("rowan@example.com", "Rowan", {
       name: "Esoteria",
       address: "esoteria.slack.com",
     });
@@ -548,7 +548,7 @@ describe("one lit thing with a question open (Q4)", () => {
 describe("the second yes, when the card changed under its question", () => {
   async function postAsked() {
     const engine = new FakeEngine();
-    const slack = engine.connectSlack("vivek@esoteria.ai", "Vivek", {
+    const slack = engine.connectSlack("rowan@example.com", "Rowan", {
       name: "Esoteria",
       address: "esoteria.slack.com",
     });

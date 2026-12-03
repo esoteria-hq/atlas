@@ -25,7 +25,7 @@ from tests.waits import until
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 READ_ON = datetime(2026, 10, 3, 9, tzinfo=UTC).timestamp()
 
 
@@ -43,7 +43,7 @@ def atlas_said() -> Json:
 
 @pytest.fixture(autouse=True)
 def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 @pytest.fixture

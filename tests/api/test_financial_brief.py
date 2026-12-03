@@ -74,8 +74,8 @@ def test_a_money_check_starts_from_a_short_brief_and_reads_the_rest_of_a_source(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_tavily: FakeTavily, monkeypatch: MonkeyPatch
 ) -> None:
     # Live 2026-11-05..10: the first message carried the work's last 12 results whole, ~80K
-    # characters typically and up to 533K. Grok Bot's reviewer reads a capped slice of each
-    # message instead (sand-eval-runner.cjs:545051-545056).
+    # characters typically and up to 533K. The reviewer reads a capped slice of each
+    # message instead.
     monkeypatch.setenv("TAVILY_API_KEY", "tvly-test-key")
     filler = "Acme's quarterly notes cover onboarding, security reviews and the roadmap. " * 50
     pages = {

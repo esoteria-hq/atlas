@@ -2,7 +2,7 @@
 // hold Atlas's work up and lists the first few (the Dock's menu too, app-menu.ts), each with Open,
 // while the icon itself stays alone, no number beside it (the user, 2026-11-07), and an everyday
 // card's own yes and Not now. A yes or a Not now from here is the window's to carry out, at once,
-// as a click on the card goes (no Undo since 2026-10-30, as Grok's decisions go). Main never
+// as a click on the card goes (no Undo since 2026-10-30). Main never
 // decides a card itself and never works the list out: the window hands it over as it changes.
 import type { MenuItemConstructorOptions } from "electron";
 import type { NotificationTarget } from "../contract/generated";
@@ -66,7 +66,7 @@ export function createNeeds(ports: NeedsPorts) {
     },
     /** The menu bar's lines for what needs the user; none when nothing does. */
     menu: () => needsMenu({ summary, ports, decide }),
-    /** Whether a card's notice rings: only a card under Now does (Akash 2026-10-26), and of a
+    /** Whether a card's notice rings: only a card under Now does, and of a
      * card group only the first to ring, the group being one thing to the user. A card the
      * window hasn't placed yet waits for its next list, briefly; still unplaced, it stays
      * quiet. */

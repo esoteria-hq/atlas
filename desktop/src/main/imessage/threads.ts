@@ -1,4 +1,4 @@
-// A conversation read whole, as Grok Bot reads one: each text's guid, its tapbacks folded onto it
+// A conversation read whole: each text's guid, its tapbacks folded onto it
 // (2000–2999 adds one, 3000–3999 takes the matching one back), the text it replies to, its edit and
 // unsend times, the handles it mentions, and a group's events (someone added, removed or leaving,
 // the group renamed) as what happened. Columns an older macOS's Messages lacks read as none.

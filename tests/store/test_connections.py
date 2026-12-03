@@ -124,9 +124,9 @@ def test_connections_made_before_slack_are_kept_in_order_when_the_table_is_rebui
             "INSERT INTO connections (id, provider, address, name, scopes, state, problem,"
             " connected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             [
-                ("c-b", "microsoft", "vivek@contoso.com", "Vivek K", "Mail.ReadWrite", "connected",
+                ("c-b", "microsoft", "rowan@contoso.com", "Rowan K", "Mail.ReadWrite", "connected",
                  None, 1.0),
-                ("c-a", "google", "vivek@esoteria.ai", "Vivek", "openid", "needs_reconnect",
+                ("c-a", "google", "rowan@example.com", "Rowan", "openid", "needs_reconnect",
                  "Google no longer accepts Atlas's sign-in. Press Reconnect.", 2.0),
             ],
         )  # fmt: skip
@@ -135,23 +135,23 @@ def test_connections_made_before_slack_are_kept_in_order_when_the_table_is_rebui
         migrate(database)
         kept = list_connections(database)
         again = save_connection(
-            database, provider="google", address="Vivek@Esoteria.ai", name="", scopes=(), now=3.0
+            database, provider="google", address="Rowan@Example.com", name="", scopes=(), now=3.0
         )
         slack = save_connection(
             database,
             provider="slack",
-            address="vivek@esoteria.ai",
-            name="Vivek",
+            address="rowan@example.com",
+            name="Rowan",
             scopes=("search:read",),
             now=4.0,
-            key="T0ESO:U0VIVEK",
+            key="T0ESO:U0ROWAN",
             workspace=Workspace("T0ESO", "Esoteria", "esoteria.slack.com"),
         )
         after = list_connections(database)
 
     assert [(c.id, c.provider, c.address, c.name, c.scopes, c.state) for c in kept] == [
-        ("c-b", "microsoft", "vivek@contoso.com", "Vivek K", ("Mail.ReadWrite",), "connected"),
-        ("c-a", "google", "vivek@esoteria.ai", "Vivek", ("openid",), "needs_reconnect"),
+        ("c-b", "microsoft", "rowan@contoso.com", "Rowan K", ("Mail.ReadWrite",), "connected"),
+        ("c-a", "google", "rowan@example.com", "Rowan", ("openid",), "needs_reconnect"),
     ]
     assert kept[1].problem == "Google no longer accepts Atlas's sign-in. Press Reconnect."
     assert [c.workspace for c in kept] == [None, None]

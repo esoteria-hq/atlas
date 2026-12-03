@@ -7,7 +7,7 @@ allow answer a Vault login's ask before it fills a website it isn't saved for, b
 spoken approve reaches them): Allow claims the ask, adds that website to the login, and fills the
 page in front if it is still on that website; Don't allow fills and saves nothing. Either carries
 the chat on with the outcome only, never a value (`sign_in_answers.carry_on`)
-(docs/adr/2026-11-02-cards-take-grok-bots-layout-in-atlas-look.md)."""
+(docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md)."""
 
 from __future__ import annotations
 

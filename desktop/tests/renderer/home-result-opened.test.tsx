@@ -125,8 +125,8 @@ describe("a Result opened on Home", () => {
     [{ kind: "rule", name: RULE }, "Edit rule", true],
     [{ kind: "auto_review", name: null }, "Auto Review", true],
     [
-      { kind: "always_allow", name: "vivek@esoteria.ai" },
-      "Always allow on vivek@esoteria.ai",
+      { kind: "always_allow", name: "rowan@example.com" },
+      "Always allow on rowan@example.com",
       true,
     ],
   ] as const)(

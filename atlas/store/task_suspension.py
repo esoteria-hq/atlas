@@ -22,8 +22,8 @@ class _Pause:
 
 
 # An allowance used up (the month's cloud computer hours, an app's usage limit) fences only
-# Atlas's own work, leaving all work held aside (`waits.SET_ASIDE`), and never mid-turn: Grok
-# Bot's cap "does not stop a Bot in the middle of a run". A routine's pause leaves less
+# Atlas's own work, leaving all work held aside (`waits.SET_ASIDE`), and never mid-turn: a
+# cap doesn't stop a run in its middle. A routine's pause leaves less
 # (`waits.KEPT_BY_A_ROUTINE_PAUSE`).
 _PAUSES: dict[str, _Pause] = {
     **{allowance: _Pause(waits.SET_ASIDE, between_turns=True) for allowance in waits.ALLOWANCES},

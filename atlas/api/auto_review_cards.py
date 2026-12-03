@@ -1,7 +1,7 @@
 """What the user's decision on a card Auto Review made or kept does beyond any card's (GLOSSARY:
 Auto Review): Always allow first saves the reviewer's suggested sentence to Allow automatically,
-in place of the saved rule it rewords when the reviewer named one (Grok Bot's
-`proposed_allow_rule_replaces`);
+in place of the saved rule it rewords when the reviewer named one
+(`proposed_allow_rule_replaces`);
 each decision is kept beside its block (`store.auto_review_blocks`), and a Deny keeps the action
 refused until the user's next message (`tools.auto_review_gate.denied`); an Auto Review card's
 Allow carries out the card it holds, or (a call only Atlas's run makes: `carry_run_on`) tells the
@@ -89,7 +89,7 @@ def record(database: sqlite3.Connection, card: Card, decision: Decision, *, now:
 def allow_alike(
     database: sqlite3.Connection, card: Card, *, now: float, by: DecidedBy | None
 ) -> list[Card]:
-    """Allow once lasts the turn (Grok's "Allow lasts for this turn"): the other Auto Review cards
+    """Allow once lasts the turn: the other Auto Review cards
     still waiting in `card`'s task for calls of the same tool, account and effect, allowed once
     as the user allowed `card`, each checked as any yes is; one that can't be stays waiting. The
     caller carries each out."""

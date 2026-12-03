@@ -15,7 +15,7 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 type Json = dict[str, Any]
 
-OUTLOOK = "vivek@contoso.com"
+OUTLOOK = "rowan@contoso.com"
 
 
 @pytest.fixture(autouse=True)
@@ -150,7 +150,7 @@ def test_a_google_account_cant_be_used_for_a_microsoft_call(
         fake_openai,
         rpc,
         "RunMicrosoftMethod",
-        {"method": "me.todo.ListLists", "account": "someone@gmail.com"},
+        {"method": "me.todo.ListLists", "account": "someone.example@gmail.com"},
     )
 
     assert "isn't connected" in result["error"]

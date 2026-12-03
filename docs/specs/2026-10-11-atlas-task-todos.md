@@ -13,7 +13,7 @@ order and omitted items; cancel an item explicitly. Changing a completed/cancell
 or its text requires a reason in its note. When the user's answer resumes a Task waiting on it,
 Atlas marks its blocked items in progress, noted "The user answered; carrying on.", before the
 model reads the list again; the model re-blocks any still held up by something else (live
-2026-10-21 a step read "Akash's choice is needed" for 25 minutes after he answered).
+2026-10-21 a step read that the user's choice was needed for 25 minutes after they answered).
 
 A list holds at most 200 items. IDs are at most 64 characters, text 300 and notes 1,000. Larger
 work uses batches. Credential redaction applies to decoded item text/notes before checklist calls enter history,

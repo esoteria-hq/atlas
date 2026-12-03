@@ -250,7 +250,7 @@ describe("an everyday card's keys (ESO-101)", () => {
   });
 });
 
-describe("what rings (Akash 2026-10-26)", () => {
+describe("what rings", () => {
   beforeEach(() => {
     native.shown = [];
   });

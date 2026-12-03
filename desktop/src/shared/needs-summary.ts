@@ -30,8 +30,8 @@ export interface NeedsSummary {
   now: number;
   /** The first few, Now first, for the menu bar. */
   items: NeedsMenuItem[];
-  /** Every approval card under Now: the only cards whose notice rings (Akash 2026-10-26: a
-   * banner and the red number only for what holds Atlas's work up). */
+  /** Every approval card under Now: the only cards whose notice rings (a banner and the red
+   * number only for what holds Atlas's work up). */
   ringing: string[];
   /** Every other approval card waiting (Today, Whenever): its notice stays in the window. */
   quiet: string[];

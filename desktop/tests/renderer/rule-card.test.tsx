@@ -1,4 +1,4 @@
-// The "Add rule?" card in the chat (Grok's ProposeRuleChange): the exact sentence the user said and
+// The "Add rule?" card in the chat (ProposeRuleChange): the exact sentence the user said and
 // the list it goes in, saved only by the user's press, which then says where it now is; an update
 // shows the rule as it stands, and Settings → Auto-review reads the rules again once it went.
 import { screen, waitFor, within } from "@testing-library/react";

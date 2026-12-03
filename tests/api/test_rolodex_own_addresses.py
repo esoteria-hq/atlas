@@ -24,8 +24,8 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.google_data import Mail
 
-SECOND = "dana.home@gmail.com"
-VAULT_KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+SECOND = "dana.home.example@gmail.com"
+VAULT_KEY = "FakeVaultKey1ForTestsOnlyFakeVaultKey1ForT0="
 
 
 @pytest.fixture

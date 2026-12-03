@@ -44,7 +44,7 @@ const SHADOWS = new Set([
   "ask-lit",
 ]);
 
-// Main's own files, merged in at B1 and not restyled (merge rule: main's code is listed for Vivek,
+// Main's own files, merged in at B1 and not restyled (merge rule: main's code is listed in
 // V57, not fixed by the FE pass). Each is held to the hits it came with: one more fails.
 const MAIN_AS_IS = new Map([
   ["src/renderer/app/files/CanvasFrame.tsx", 6],

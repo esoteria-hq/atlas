@@ -387,7 +387,7 @@ def _chart(slide: Any, chart: SlideChart, place: tuple[int, int, int, int]) -> N
     if drawn.has_legend:
         drawn.legend.include_in_layout = False
     if chart.kind != "pie":
-        # LibreOffice may start an axis below zero otherwise (Grok Bot's office-pptx skill).
+        # LibreOffice may start an axis below zero otherwise.
         drawn.value_axis.minimum_scale = 0
     if len(chart.series) == 1:
         drawn.plots[0].has_data_labels = True

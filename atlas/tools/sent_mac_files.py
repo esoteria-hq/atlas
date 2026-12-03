@@ -1,8 +1,6 @@
-"""A file on the user's Mac that SendToUser attaches, looked for on that Mac as it is sent, as Grok
-Bot reads each attachment at send and fails the send when it can't
-(~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/src/runner/tools/
-send-message-tool.ts:138-158). The model wrote a coding job's `~/Atlas/coding-jobs/…` paths out
-as `/Users/vivek/…`, a user that Mac doesn't have, or as `file:///Users/<user>/…`, and the chat
+"""A file on the user's Mac that SendToUser attaches, looked for on that Mac as it is sent, failing
+the send when it can't. The model wrote a coding job's `~/Atlas/coding-jobs/…` paths out
+as `/Users/other/…`, a user that Mac doesn't have, or as `file:///Users/<user>/…`, and the chat
 showed "This file isn't available" for 8 of 9 images (live run 2026-11-12-23-39-36-5395).
 
 A file in a Mac coding job's folder is looked for through the job itself (`coding.status`, the

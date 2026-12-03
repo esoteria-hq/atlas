@@ -1,22 +1,21 @@
-"""Grok Bot's undelivered-reply step reminder, for a chat turn the user opened, by typing or by a
+"""The undelivered-reply step reminder, for a chat turn the user opened, by typing or by a
 click on a chat card, and for a chat run a helper's report woke, whose turn is what it wrote since
 it woke: when the run sent a message that didn't end the turn and then ended on plain words with
 no call, it is told once that nobody saw them and makes one more call to send them or end quietly
-(`createUndeliveredReplyStepReminder`, `turnEndedOnTextAfterProgress`; Atlas reminds with no work
-after the message too, since a correction written straight after one is news). A click's wake
-that ended on words with nothing sent is told the same way, as Grok Bot's
-`hiddenClickReplyReminder` says such a turn needs a SendToUser reply, and so is a woken run that
+(also with no work after the message, since a correction written straight after one is news).
+A click's wake that ended on words with nothing sent is told the same way, since such a turn
+needs a SendToUser reply, and so is a woken run that
 sent nothing. A wake for news (`for_news`: a Comeback, a command's, a coding job's or GitHub's)
 isn't told once it sent a message: it owes no reply, so its closing words stay its own. A
-Comeback that sent nothing and ended on words is told once with Grok Bot's stay-quiet wording
+Comeback that sent nothing and ended on words is told once with the stay-quiet wording
 (`UNSENT_COMEBACK`), since they may be its news, and only its own send reaches the user after it.
 Words a turn the user opened still ends on after the other reminders are delivered for it
 (`speaking`), so a result is never lost silently
-(docs/adr/2026-11-07-an-undelivered-result-is-reminded-once-as-grok-bot-does.md), except where
+(docs/adr/2026-11-07-an-undelivered-result-is-reminded-once.md), except where
 the model judges better than a fallback: after a message with no work since, and while the turn's
 Subagents still work, when the reminder also says they wake it, only a SendToUser reaches the
 user (docs/adr/2026-11-11-a-chat-tells-every-update-and-never-narrates-a-wait.md). After any
-reminder to a woken run too: its plain words are its own notes, as Grok Bot's are
+reminder to a woken run too: its plain words are its own notes
 (docs/adr/2026-11-16-a-woken-runs-words-reach-the-user-only-through-send-to-user.md)."""
 
 import json
@@ -41,9 +40,7 @@ from atlas.tools.registry import (
     waits_on_its_card,
 )
 
-# Grok Bot's UNDELIVERED_REPLY_STEP_STAY_QUIET_REMINDER_MESSAGE
-# (~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/src/runner/reminders/
-# undelivered-reply-step-reminder.ts:2,7-10).
+# The undelivered-reply reminder, with its stay-quiet wording.
 UNDELIVERED_REPLY = (
     "You sent a progress update, kept working, and then wrote your result as plain assistant "
     f"text instead of a {SEND_TO_USER} call. Nobody saw that text, and a progress update does "
@@ -52,7 +49,7 @@ UNDELIVERED_REPLY = (
     f"end your turn now with no text and no {SEND_TO_USER}."
 )
 
-# Grok Bot's stay-quiet wording for words written straight after a message, with no work between:
+# The stay-quiet wording for words written straight after a message, with no work between:
 # not "kept working", and a correction named as news (the F1 chat, run 72d03f1c, 2026-11-07: the
 # right race time was written after the wrong one went out, and kept private).
 UNDELIVERED_AFTER_MESSAGE = (
@@ -63,10 +60,9 @@ UNDELIVERED_AFTER_MESSAGE = (
     f"now with no text and no {SEND_TO_USER}."
 )
 
-# For a run a helper's report woke that sent nothing: Grok Bot's stay-quiet reminder above, its
-# opening for a run that sent nothing, and its revival rule that only a SendToUser tells the user
-# (GENERIC_REVIVAL_INSTRUCTION, ~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/src/
-# runner/subagent-revival-prompt.ts:112). Untold, a woken run wrote "Nothing further to add, so
+# For a run a helper's report woke that sent nothing: the stay-quiet reminder above, its
+# opening for a run that sent nothing, and the rule that only a SendToUser tells the user.
+# Untold, a woken run wrote "Nothing further to add, so
 # I'll stay quiet." and the user saw it (verify runs 2026-11-11-05-58-10-22847 and
 # 2026-11-16-10-22-33-50641).
 UNSENT_REPORT_REPLY = (
@@ -77,10 +73,8 @@ UNSENT_REPORT_REPLY = (
     f"{SEND_TO_USER}."
 )
 
-# For a click's wake that sent nothing: Grok Bot's hidden-click reply reminder ("This hidden turn
-# is the user's own click on your card … it needs a reply", wake-outcomes.ts:5-11) with its
-# undelivered-text nudge (UNDELIVERED_TEXT_NUDGE_BODY, ~/code/grok-re/static/sand-host/x-ce1748b/
-# sand-host/sand-eval-runner.cjs:664412), less its shopping field.
+# For a click's wake that sent nothing: the click's reply reminder ("This hidden turn is the
+# user's own click on your card … it needs a reply") with the undelivered-text nudge.
 UNSENT_WAKE_REPLY = (
     "This turn is the user's own click on your card, so it needs a reply, and you wrote it as "
     f"plain assistant text instead of a {SEND_TO_USER} call. Plain assistant text is NEVER shown "
@@ -90,8 +84,8 @@ UNSENT_WAKE_REPLY = (
     f"{SEND_TO_USER} tool invocation reaches them."
 )
 
-# For a Comeback that sent nothing and ended on words: Grok Bot's stay-quiet wording above, with
-# nothing sent before it (undelivered-reply-step-reminder.ts:9). A Comeback owes no reply, but
+# For a Comeback that sent nothing and ended on words: the stay-quiet wording above, with
+# nothing sent before it. A Comeback owes no reply, but
 # its news written as words reached nobody (live re-drive 2026-11-16, P2 GHEN-cb1-forced: "One
 # thing changed since my take, and it flips it…").
 UNSENT_COMEBACK = (
@@ -134,15 +128,15 @@ _NEWS_REQUESTS = (
     comeback_news.WOKEN,
 )
 
-# Added to either reminder above while the turn's Subagents still work: Grok Bot's "You are revived
-# when it finishes" (latest-ce1748b/system-prompt.md:115). Told their words reached nobody, the
+# Added to either reminder above while the turn's Subagents still work: "You are revived when it
+# finishes". Told their words reached nobody, the
 # live chats wrote "Waiting on the research run to come back." (2026-11-08 and 09).
 HELPERS_WAKE_YOU = (
     "Your Subagents are still working and wake you when they finish: send only news, such as a "
     "correction or an answer, and never tell the user you are waiting on them."
 )
 
-# Grok Bot's AFTER_DELIVERY_BOOKKEEPING_TOOL_NAMES with its delivery tools: every other call is
+# The delivery and bookkeeping tools: every other call is
 # work whose result the words after it may report.
 _NOT_WORK = frozenset({SEND_TO_USER, REACT_TO_MESSAGE, SET_STATUS, "TodoWrite"})
 
@@ -252,7 +246,7 @@ def reminder(
     # A wake for news is a turn Atlas opened itself, which owes no reply. Once it spoke (a
     # message, a reaction, a card), words after are its own: told, its closing words went out as
     # a message. A Comeback that said nothing is told once that its words reached nobody, since
-    # they may be its news; another kind of news ends on them, as Grok Bot's revival does.
+    # they may be its news; another kind of news ends on them.
     if opener is not None and for_news(opener):
         told = _woken_by(opener, comeback_news.WOKEN) and not _spoke(turn, failed, carded)
         return UNSENT_COMEBACK if told else ""
@@ -314,9 +308,7 @@ def _turn(history: Sequence[Message]) -> tuple[Sequence[Message], Message] | Non
 def for_news(wake: Message) -> bool:
     """Whether a hidden wake brought a background command's, a coding job's or GitHub's news, or
     is a Comeback (its Task note carries the request a run woken for news reads), not a click:
-    news owes no reply, as Grok Bot's finished cloud agent owes none (`owesSubagentRevivalReply`,
-    ~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/src/runner/
-    subagent-revival-prompt.ts, lines 64-70), so words it ends on alone are its own."""
+    news owes no reply, so words it ends on alone are its own."""
     return wake.display_metadata.hidden and any(_woken_by(wake, woken) for woken in _NEWS_REQUESTS)
 
 

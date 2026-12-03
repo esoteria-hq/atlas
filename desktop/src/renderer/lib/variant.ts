@@ -1,4 +1,4 @@
-// Taste sets for Akash's review (REDESIGN-R5 16, FIX-SPEC-R5 R30): a few resolved variants of one
+// Taste sets for a design review (REDESIGN-R5 16, FIX-SPEC-R5 R30): a few resolved variants of one
 // screen, picked by a value in this computer's storage, so each can be captured and rated. Only a
 // build that is not packaged reads it (a development build, or a verify-atlas run, which alone has
 // `window.atlas.verify`); every packaged build is "a", and no variant code path runs there. The one

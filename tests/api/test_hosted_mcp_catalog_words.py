@@ -1,5 +1,5 @@
 """Every app Connectors › Add an app offers reads as a plain name with one short line under it, and
-its guide says the same (V38: `docs/handoff/fe-pass-2026-11/VIVEK-HANDOFF.md` on PR #304)."""
+its guide says the same (V38: `docs/handoff/fe-pass-2026-11/ROWAN-HANDOFF.md` on PR #304)."""
 
 import re
 from collections import Counter

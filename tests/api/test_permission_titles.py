@@ -1,4 +1,4 @@
-"""A card holding one action asks a question naming the app and the change, Grok Bot's way
+"""A card holding one action asks a question naming the app and the change
 ("Allow Atlas to update 3 HubSpot contacts?"); its summary stays the one line under it
 (`.scratch/card-parity/issues/02-one-card-layout.md`)."""
 

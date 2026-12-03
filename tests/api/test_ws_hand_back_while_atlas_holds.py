@@ -1,5 +1,5 @@
-"""A Hand back on a step the user never took the Screen for, Grok Bot's `EndGrokBotBoxHandoff`
-(PR #166 `cards/CARD-PRESSES.md` 2.12): Skip, I'm done or closing the Screen ends the step and
+"""A Hand back on a step the user never took the Screen for: Skip, I'm done or closing the Screen
+ends the step and
 resumes Atlas with that ending's words, and asks nothing of the cloud computer, whose own Hand
 back would check a page Atlas never handed over. Once the user holds the Screen, their Hand back
 goes to the cloud computer as before, its page check included. Its steps are a helper's own
@@ -24,10 +24,9 @@ FILLED = (
     "This page contains filled credential or payment fields. "
     "Use Take over to handle private input, then explicitly Hand back."
 )
-# Grok Bot's Skip prompt (PR #166 `cards/CARD-PRESSES.md` 2.12), its box Atlas's screen.
-# Grok Bot's Skip, with the look again after every way back between its two parts
+# The Skip prompt, with the look again after every way back between its two parts
 # (`screen_control._LOOK_AGAIN`).
-GROK_BOTS_SKIP = (
+SKIP_WORDS = (
     "The user dismissed your request for the screen without doing the step you asked for. ",
     "Treat it as declined: do not assume the step happened, and do not immediately request the "
     "screen again for the same step. Continue the task without it if you can — skip the step or "
@@ -119,7 +118,7 @@ def test_a_hand_back_the_user_never_took_the_screen_for_ends_the_step_without_th
     )
 
 
-def test_a_skip_resumes_atlas_with_grok_bots_declined_words(
+def test_a_skip_resumes_atlas_with_the_declined_words(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     helper = _waiting_helper(fake_openai, rpc)
@@ -128,8 +127,8 @@ def test_a_skip_resumes_atlas_with_grok_bots_declined_words(
 
     rpc.call("screen.hand_back", _hand_back(helper, "skipped"))
 
-    assert all(_told_the_helper(fake_openai, part) for part in GROK_BOTS_SKIP), (
-        "the Skip's words aren't Grok Bot's"
+    assert all(_told_the_helper(fake_openai, part) for part in SKIP_WORDS), (
+        "the Skip's words changed"
     )
 
 
@@ -153,7 +152,7 @@ def test_once_the_user_holds_the_screen_their_hand_back_still_has_the_page_check
 def test_a_skip_after_the_user_took_the_screen_gives_it_back_unchecked_and_resumes_atlas(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Grok Bot's Skip ends the hand-over and checks no page, whoever holds the screen."""
+    """Skip ends the hand-over and checks no page, whoever holds the screen."""
     helper = _waiting_helper(fake_openai, rpc)
     rpc.call("screen.take_over", {"session_id": helper["session_id"], "task_id": helper["id"]})
     fake_openai.reply("Status: blocked\nThe user declined the step.", when=_helper)

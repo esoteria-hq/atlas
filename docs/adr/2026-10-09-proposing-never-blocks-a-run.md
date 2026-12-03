@@ -2,8 +2,8 @@
 
 The blanket approval-card requirement is superseded by
 `docs/adr/2026-10-10-the-reps-request-authorizes-execution.md`.
-In a chat, it is replaced by `docs/adr/2026-10-30-chat-cards-follow-grok-bots-card-workflow.md`:
-a chat card holds Atlas's turn as Grok Bot's does, and the user's click wakes Atlas.
+In a chat, it is replaced by `docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`:
+a chat card holds Atlas's turn, and the user's click wakes Atlas.
 The text below records the original decision and currently implemented workflow.
 
 A tool that wants something to reach another person creates an approval card and returns at

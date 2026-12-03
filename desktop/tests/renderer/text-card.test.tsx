@@ -13,7 +13,7 @@ const TEXT: ApprovalCard = {
   id: "card-1",
   session_id: "session-1",
   kind: "imessage.send",
-  account: "Vivek's MacBook Pro",
+  account: "Rowan's MacBook Pro",
   summary: "Text to Acme deal",
   status: "pending",
   edited: false,
@@ -26,7 +26,7 @@ const TEXT: ApprovalCard = {
   crm: null,
   note: null,
   text_message: {
-    mac: "Vivek's MacBook Pro",
+    mac: "Rowan's MacBook Pro",
     to: "Acme deal",
     group: true,
     people: ["+15551234567", "sam@acme.com"],
@@ -85,7 +85,7 @@ describe("the text card", () => {
     expect(card()).toHaveTextContent("To Acme deal (a group of 2)");
     expect(card()).not.toHaveTextContent("+15551234567");
     expect(card()).toHaveTextContent("Replying to sam@acme.com: Can someone send pricing?");
-    expect(card()).not.toHaveTextContent("Messages on Vivek's MacBook Pro");
+    expect(card()).not.toHaveTextContent("Messages on Rowan's MacBook Pro");
     expect(within(card()).getByText("Sending it now.")).toBeInTheDocument();
   });
 

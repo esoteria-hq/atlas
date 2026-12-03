@@ -120,6 +120,13 @@ function lineOf(card: OlderCard, yes: YesForms): Line {
   return closedLine(card);
 }
 
+/** What a held card's Always allow kept, as its settled line says it: an Auto Review card's rule,
+ * else the account's action on Connectors. */
+function alwaysKept(card: OlderCard): string {
+  if (card.kind === "auto_review.action") return "Added to your Allow rules";
+  return "Set to Always allow in Connectors";
+}
+
 function wentLine(card: OlderCard, yes: YesForms): Line {
   const accepted = card.provider_accepted
     ? `${card.provider_accepted} accepted it · delivery not yet verified`
@@ -130,8 +137,7 @@ function wentLine(card: OlderCard, yes: YesForms): Line {
   if (app) return at("went", "Allowed", accepted, `${app} for this request`);
   if (accepted) return at("went", "Sent", accepted, accepted);
   const held = HELD.has(card.kind);
-  if (held && card.always_allowed)
-    return at("went", "Always allowed", null, "Added to your Allow rules");
+  if (held && card.always_allowed) return at("went", "Always allowed", null, alwaysKept(card));
   if (held && card.kind in OWN_YES) return at("went", yes.went, null, card.summary);
   if (held) return at("went", card.always_allow ? "Allowed once" : "Allowed", null, card.summary);
   if (SENDS.has(card.kind))

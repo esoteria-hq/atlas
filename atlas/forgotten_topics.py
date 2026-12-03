@@ -8,8 +8,8 @@ line's order: "Priya is moving to Lisbon in May." is "Priya moving Lisbon May". 
 topic when it holds most of them (both of two, two of three, three of four), each as a word of
 its own in any of its forms (`_FORMS`), so "moved" holds "moving" and "Priya's" holds "Priya", but
 "Daniel" doesn't hold "Dan" and one "Salesforce" never holds both "sales" and "Salesforce". A
-topic of one word ("Vivek", from "Name: Vivek") is only a line that says no other telling word
-("It's Vivek" is on it), so forgetting a name never takes every line that mentions it; memory and
+topic of one word ("Rowan", from "Name: Rowan") is only a line that says no other telling word
+("It's Rowan" is on it), so forgetting a name never takes every line that mentions it; memory and
 the Rolodex's stores read it by one pattern (`Topic.line_pattern`). A whole window's text (a Glance)
 is on it when it mentions it (`Topic.mentioned_in`): most of its words anywhere, a one-word
 topic's word alone enough.

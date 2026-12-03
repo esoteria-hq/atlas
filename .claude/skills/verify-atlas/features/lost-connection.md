@@ -1,7 +1,7 @@
 # A lost connection is one thing to do
 
-When Slack stops accepting Atlas's sign-in, a send it turned back waits again instead of failing
-(Grok Bot's draft that rolls back to editable). The connection's own card is the one thing on
+When Slack stops accepting Atlas's sign-in, a send it turned back waits again instead of failing,
+its draft editable again. The connection's own card is the one thing on
 Needs you: every card waiting on Slack sits under it, counted and notified once. A yes on such a
 card is refused with `Reconnect Slack first.` and sends nothing. After Reconnect the turned-back
 card says `This didn't send. Slack is back.` and `Send now` posts it once.

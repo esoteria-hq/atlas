@@ -96,7 +96,7 @@ _KEY_NAMES = {
 
 # Commands that delete something or change who has access through the CLI logins the cloud
 # computer keeps for the user (gh, glab, npm): the floor refuses them, whatever Auto Review, a rule
-# or an Allow says (Grok's shell has an admin command denylist).
+# or an Allow says.
 _COMMAND_FLOOR = re.compile(
     # `delete` as a subcommand, after any `-R owner/repo` style flags.
     r"\b(?:gh|glab)\s+(?:-{1,2}[\w-]+(?:[\s=]+[^\s-]\S*)?\s+)*(?:\S+\s+)?delete\b"

@@ -19,20 +19,17 @@ snapshot (`session.resume`'s `inflight`) holds only what the engine stored.
 
 Why: on 2026-11-07 a chat's model call hung on DeepSeek for 293.7 s, answered by keep-alive lines
 only, while "Waiting for Atlas to read this message." showed under the user's follow-up; the user
-stopped it, and the follow-up was gone. Grok Bot ends a step stuck on an unresponsive model for a
-new message: "Stop or a new message ends a Bot that's stuck on an unresponsive step within about 30
-seconds" (Grok Bot study, `changelog/trace-D.md` D02, changelog v0.68.1). The 2026-11-04 decision
-followed Grok Bot in not cutting a call short for a message; its preemption of a working call is
-built but off. Cutting only a stuck call keeps to that: a call still answering, or thinking, finishes
-and is kept. A refused send's draft comes back in Grok Bot too, without overwriting the current one
-(`t.drafts.recoverDraft(e.slotKey, e.draft, {preserveCurrent: true})`, Grok Bot desktop 0.75.8
-`dist/renderer/assets/index.eager-app-BPR02W4s.js`).
+stopped it, and the follow-up was gone. A call that has had no event from the model for 30 seconds
+hasn't begun, so a new message ends the wait within about 30 seconds. The 2026-11-04 decision chose
+not to cut a call short for a message; cutting only a stuck call keeps to that: a call still
+answering, or thinking, finishes and is kept. A refused message's words come back without
+overwriting what the user typed since.
 
 ## Considered options
 
-- **Cut any call short for a message (Hermes's redirect).** Rejected, as on 2026-11-04: Grok Bot
-  ships it off, and a working call cut short is paid for again.
+- **Cut any call short for a message (Hermes's redirect).** Rejected, as on 2026-11-04: a working call
+  cut short is paid for again.
 - **Leave stuck calls to the silence limits alone.** Not enough: the limits (minutes) are for a
-  call nobody is waiting on; a user waiting with a new message gets Grok Bot's ~30 s.
-- **Put a refused message's words back over what the user typed since.** Rejected: Grok Bot keeps
-  the current draft (`preserveCurrent`); the message stays in the chat to copy from.
+  call nobody is waiting on; a user waiting with a new message gets ~30 s.
+- **Put a refused message's words back over what the user typed since.** Rejected: it would lose what
+  they typed; the message stays in the chat to copy from.

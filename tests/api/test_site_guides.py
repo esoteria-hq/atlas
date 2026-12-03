@@ -1,4 +1,4 @@
-"""Grok Bot's site playbooks come in as site guides (`site-<site>`): a real run loads one by name,
+"""Site playbooks come in as site guides (`site-<site>`): a real run loads one by name,
 with steps for the browser subagent, and finds it by what the user asks about."""
 
 from tests.api.rpc import Rpc

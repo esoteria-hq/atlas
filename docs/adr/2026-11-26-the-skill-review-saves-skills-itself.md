@@ -36,15 +36,13 @@ A "Save as a skill?" card made before this change still waits and still saves on
 Why:
 
 - The user decided Atlas should never ask them about skills.
-- Grok Bot saves skills itself: "Saving a skill is a normal autonomous action, the same way you
-  manage memory and routines: … just write it and then mention it to the user"
-  (`~/code/atlas-studies/grokbot/skills/managed/skill-authoring/SKILL.md:14`). Its review card
-  was the one place Atlas asked about a skill.
+- Saving a skill is a normal action Atlas takes itself, the same way it manages memory and
+  routines: it writes the skill and then mentions it to the user. The review card was the one
+  place Atlas asked about a skill.
 - The Undo is the user's control. A skill changes only how Atlas does work for the user, reaches
   nobody and is put back in one press, so a card before it costs more than it protects.
 
-The review's instructions also take Grok Bot's rule from the same line ("Keep
-assistant-specific details … OUT of the recipe"), in sales words: the details of one chat (which
+The review's instructions also say, in sales words, that the details of one chat (which
 customer, which deal, which amount, which person, which date) stay out of the recipe. A live run
 had copied them into a new skill.
 

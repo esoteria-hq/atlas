@@ -1,7 +1,7 @@
 // Share on a file: private until the user shares it, with named people or a link that ends;
 // every share listed with who or which link, when it ends, and Revoke
 // (.scratch/files-and-documents/issues/20).
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
@@ -23,8 +23,7 @@ const NOTES: ArtifactView = {
 
 const sharing = () => screen.findByRole("region", { name: "Sharing Acme notes.docx" });
 
-async function openNotes() {
-  const engine = new FakeEngine();
+async function openNotes(engine = new FakeEngine()) {
   engine.publishedFiles.set(NOTES.id, NOTES);
   const page = await openMainWindow({ engine });
   await searchTo(page.user, "What Atlas did");
@@ -74,6 +73,34 @@ it("makes a link that ends in the days the user picks", async () => {
   });
 });
 
+// A self-hosted Atlas's app reaches its engine at its own computer's address, so a link would open
+// for nobody else: Share offers the file itself instead.
+it("offers Download and no link on an Atlas nobody else can reach", async () => {
+  const engine = new FakeEngine();
+  engine.handlers["share.list"] = (_params, { answer }) => answer({ shares: [], reachable: false });
+  engine.publishedBytes.set(NOTES.id, new TextEncoder().encode("bytes of the notes"));
+  const { user, computer } = await openNotes(engine);
+  const panel = await sharing();
+
+  expect(
+    await within(panel).findByText("Links need Atlas to be reachable from the internet."),
+  ).toBeInTheDocument();
+  expect(within(panel).queryByRole("button", { name: "Make link" })).not.toBeInTheDocument();
+  expect(
+    within(panel).queryByRole("textbox", { name: "Share with people" }),
+  ).not.toBeInTheDocument();
+  expect(within(panel).queryByText("Only you can open it.")).not.toBeInTheDocument();
+
+  await user.click(within(panel).getByRole("button", { name: "Download" }));
+
+  await waitFor(() =>
+    expect(computer.downloads).toEqual([
+      { name: "Acme notes.docx", bytes: [...new TextEncoder().encode("bytes of the notes")] },
+    ]),
+  );
+  expect(engine.requests.some((r) => r.method === "share.create")).toBe(false);
+});
+
 // 2026-11-04: the developer took Share off a chat's file card and its preview; a file is shared
 // from its own page (What Atlas did, Documents).
 it("offers no Share on a chat's file card or its preview", async () => {
@@ -112,4 +139,20 @@ it("says it can't read who it's shared with, rather than that only the user can 
     await within(panel).findByText("Atlas can't read who it's shared with right now."),
   ).toBeInTheDocument();
   expect(within(panel).queryByText("Only you can open it.")).not.toBeInTheDocument();
+  expect(within(panel).queryByRole("button", { name: "Make link" })).not.toBeInTheDocument();
+});
+
+// Until the engine says whether anyone else can reach Atlas, the panel offers no link: a
+// self-hosted Atlas would otherwise flash a Make link it refuses.
+it("offers no way to share while it reads whether anyone else can reach Atlas", async () => {
+  const engine = new FakeEngine();
+  engine.handlers["share.list"] = () => undefined;
+  await openNotes(engine);
+  const panel = await sharing();
+
+  expect(await within(panel).findByText("Reading who it's shared with")).toBeInTheDocument();
+  expect(within(panel).queryByRole("button", { name: "Make link" })).not.toBeInTheDocument();
+  expect(
+    within(panel).queryByRole("textbox", { name: "Share with people" }),
+  ).not.toBeInTheDocument();
 });

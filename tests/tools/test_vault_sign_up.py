@@ -3,7 +3,7 @@ model: SaveVaultEntry with kind login generates a password that follows the page
 saves it as a login and answers with its fill references only, so the password reaches no model
 message, event, log line or file under ATLAS_HOME (Traces included); a password the page
 rejected before the account existed is replaced, and never once the sign-up went through
-(.scratch/cloud-computer-grok/spec.md, The Vault)."""
+(docs/specs/2026-10-29-cloud-computer.md, The Vault)."""
 
 import base64
 import json

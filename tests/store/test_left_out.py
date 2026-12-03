@@ -16,7 +16,7 @@ from atlas.store.rolodex_people import left_out_pages
 PRIYA = """---
 kind: person
 name: Priya Shah
-handles: [priya@northwind.com, p.shah@gmail.com, "+1 (415) 555-0100", "linkedin:in/priya-shah"]
+handles: [priya@northwind.com, ps.example@gmail.com, "+1 (415) 555-0100", "linkedin:in/priya-shah"]
 company: companies/northwind
 left_out: {by: them, source: raw/2026/10/r.md, why: Please stop emailing me}
 updated: 2026-10-23
@@ -76,7 +76,7 @@ def test_everyone_left_out_comes_from_their_pages_and_the_campaign_list() -> Non
             LeftOutPerson("", "Lena Berg", "Fabrikam"),
             LeftOutPerson("", "Dan Ortiz", ""),
             LeftOutPerson("priya@northwind.com", "Priya Shah", "Northwind"),
-            LeftOutPerson("p.shah@gmail.com", "Priya Shah", "Northwind"),
+            LeftOutPerson("ps.example@gmail.com", "Priya Shah", "Northwind"),
         ]
 
 

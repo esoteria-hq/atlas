@@ -235,7 +235,7 @@ class RunCodeOutput(_Contract):
 
 
 class RunCodeFailure(_Contract):
-    """Grok Bot's failure codes: policy_denied names the blocked call; job_failed is the script's
+    """The failure codes: policy_denied names the blocked call; job_failed is the script's
     own exception; timed_out ran past 30 seconds; limit_exceeded returned too much."""
 
     code: Literal[

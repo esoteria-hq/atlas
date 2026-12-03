@@ -2,7 +2,7 @@
 
 Status: superseded (2026-11-26) by `docs/adr/2026-11-26-the-skill-review-saves-skills-itself.md`:
 the user decided Atlas should never ask them about skills, so the review saves each skill itself,
-as Grok Bot does, and What Atlas did's Undo is the user's control. Was accepted (2026-11-03).
+and What Atlas did's Undo is the user's control. Was accepted (2026-11-03).
 
 Once a week Atlas looks back over what the user asked it for and offers skills
 (`atlas/api/skill_review.py`). One model call, like the memory upkeep's, is given the week's
@@ -19,20 +19,16 @@ offered once; an update the user dismissed isn't offered again. A week with fewe
 requests makes no model call. The chat's in-the-moment offer stays (the `skill-authoring` skill:
 "When you notice a task worth saving, offer it in one line").
 
-Why: Muse runs a daily skill review that turns recurring workflows into skills and retires changes
-that don't help, but saves them itself, and in the study its folder was still empty after three
-days of runs at about 141,000 tokens each. Grok Bot has no review; its bot saves a reusable task as
-a skill in the moment, on its own. Atlas saves a skill only at the user's word, so it takes Muse's
-look back and Grok Bot's noticing, and lets the user decide on a card, as an "Add rule?" card is
-decided.
+Why: a look back over a week finds the jobs the user keeps asking for, which no one conversation
+shows. Atlas saves a skill only at the user's word, so the review offers each one on a card, and the
+user decides it as an "Add rule?" card is decided.
 
 ## Considered options
 
-- **Save skills on its own, as Grok Bot and Muse do.** Rejected: only the user's word saves a
+- **Save skills on its own.** Rejected: only the user's word saves a
   skill in Atlas.
-- **A daily review, as Muse runs.** Rejected: a week shows a repeat; a day rarely does, and
-  Muse's daily run found nothing.
+- **A daily review.** Rejected: a week shows a repeat; a day rarely does.
 - **An agent run over the week's conversations.** Rejected: one model call over the week's
-  requests is enough to see a repeat, and costs a fraction of Muse's run.
-- **Retiring skills that don't help, as Muse does.** Rejected: the review offers an update to a
+  requests is enough to see a repeat, and costs a fraction of an agent run.
+- **Retiring skills that don't help.** Rejected: the review offers an update to a
   skill the user keeps correcting, and never removes one.

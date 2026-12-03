@@ -131,8 +131,7 @@ class Delegations:
                     with contextlib.suppress(TimeoutError):
                         await asyncio.wait_for(asyncio.shield(steered.taken), READ_WITHIN_SECONDS)
             except HandedOver:
-                # It asked for Take over before it read the words: they are dropped, as Grok
-                # Bot drops a steer not yet delivered when a hand-over ends its turn.
+                # It asked for Take over before it read the words: they are dropped.
                 return tool_error(_not_sent(child.id))
             except CorrectionRefused:
                 steered = None
@@ -360,7 +359,7 @@ class Delegations:
 
     def _driving(self, parent: tasks.Task, resumed: tasks.Task | None) -> tasks.Task | None:
         """The computerUse Subagent still working in `parent`'s browser, other than one being
-        resumed: only one drives a task's browser at a time, as one drives Grok Bot's desktop."""
+        resumed: only one drives a task's browser at a time."""
         return next(
             (
                 child
@@ -472,8 +471,7 @@ def _runs_commands(database: sqlite3.Connection) -> bool:
     """Whether a command has somewhere to run: a cloud computer, or one of the user's
     registered computers with Commands switched on, where Shell takes its machineId. With
     neither, a helper offered Shell only spends a call learning it
-    can't run one (issue 74 of `.scratch/verification-2026-11-03/issues/`); Grok Bot's
-    helpers always have their computer."""
+    can't run one (issue 74 of `.scratch/verification-2026-11-03/issues/`)."""
     return config.has_cloud_computer() or bool(devices.with_connector(database, _MAC_COMMANDS))
 
 
@@ -516,15 +514,12 @@ _NO_BROWSER = (
 
 _FINISHED = "That Subagent has finished: continue it with Task and resume."
 
-# The steps `CheckSubagent` shows of each Subagent: Grok Bot's "recent actions".
+# The steps `CheckSubagent` shows of each Subagent: its recent actions.
 _RECENT_STEPS = 5
 
-# A hand-over ends only on the user's press (Hand back, Skip, I'm done, or closing the Screen),
-# as Grok Bot's ends only on its "button", "viewer-closed" or "dismissed"
-# (~/code/grok-re/updates-2026-11-13/server/work/host-656edf6/src__shared__box__forever-box.ts:2):
-# a Subagent waiting on it takes no message and no stop from the chat, refused in the words of
-# Grok Bot's "not-running" answer (`sand-subagent-management-tools.ts:33-38`). Live run
-# 2026-11-17-07-41-04-32650: a message woke such a Subagent and its card went.
+# A hand-over ends only on the user's press (Hand back, Skip, I'm done, or closing the Screen):
+# a Subagent waiting on it takes no message and no stop from the chat, refused as not running.
+# Live run 2026-11-17-07-41-04-32650: a message woke such a Subagent and its card went.
 _REVIVED = "You're revived automatically with its result when it finishes, so don't wait on it."
 
 
@@ -573,7 +568,7 @@ def _started(
     return subagent_type, description.strip(), prompt.strip(), readonly
 
 
-# A tool's name, as Grok Bot tells one from a word: two capitalised parts or more (SendEmail).
+# A tool's name, told from a word: two capitalised parts or more (SendEmail).
 _TOOL_SHAPED = re.compile(r"^[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*$")
 
 
@@ -593,7 +588,7 @@ def _hands_off_code(prompt: str, offered: frozenset[str]) -> str | None:
 def _lacks(
     prompt: str, subagent_type: SubagentType, readonly: bool, withheld: frozenset[str]
 ) -> dict[str, str]:
-    """Grok Bot's dispatch notice, as `notice`: the `withheld` tools (the parent's that the
+    """The dispatch notice, as `notice`: the `withheld` tools (the parent's that the
     Subagent lacks) its prompt names, each with why it lacks it, and that the parent does those
     steps; {} when the prompt names none."""
     manifest = subagent_manifest(subagent_type, readonly=readonly)

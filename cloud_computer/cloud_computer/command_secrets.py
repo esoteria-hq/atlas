@@ -1,8 +1,8 @@
 """The user's secrets for commands, as one command's request carries them from the engine: each set
-in that command's environment, with `ATLAS_SECRET_NAMES` naming them, as Grok Bot's box secrets
-reach its commands. The machine keeps none at rest: a managed command's receipt leaves them out of
+in that command's environment, with `ATLAS_SECRET_NAMES` naming them.
+The machine keeps none at rest: a managed command's receipt leaves them out of
 its fingerprint, and nothing logs them. A name the runtime sets itself, or one no variable can
-have, is refused, as are Grok Bot's limits passed: 100 secrets, 32 KiB each, 96 KiB together,
+have, is refused, as are these limits passed: 100 secrets, 32 KiB each, 96 KiB together,
 and a value under 8 characters, which masking would miss
 (docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md). The engine's
 `store.cloud_secrets` holds the same rules. `hidden` keeps them out of what is saved to disk."""

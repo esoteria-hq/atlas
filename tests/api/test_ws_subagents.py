@@ -282,7 +282,7 @@ def test_default_child_capabilities_are_narrowed_without_requiring_a_tools_argum
     offered = {tool["name"] for tool in request["tools"]}
     assert "GetDynamicTools" in offered
     assert "CallDynamicTool" in offered
-    # As Grok Bot's executor, it reads memory and never changes it.
+    # As an executor, it reads memory and never changes it.
     assert "RecallMemory" in offered and "UpdateMemory" not in offered
     assert "llm_wiki_write" not in offered
     assert not any(name.startswith("subagent_") for name in offered)

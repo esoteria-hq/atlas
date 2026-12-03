@@ -13,14 +13,14 @@ panel and showing it again loses its all-Spaces behaviour on macOS 26 (old Atlas
 is never ordered out. The window is made once the main window has shown, or by the first press
 before then; it is never closed.
 
-**The capsule is hidden from screen recordings and screenshots** (`setContentProtection(true)`;
-Akash, 2026-10-14). Compose screenshots the window in front to understand what the rep is
+**The capsule is hidden from screen recordings and screenshots** (`setContentProtection(true)`).
+Compose screenshots the window in front to understand what the user is
 looking at, and the capsule must never be in that picture. The cost: the rep's own screen
 recordings, demos and tester captures don't show the capsule either. Showing it would mean
 taking Compose's picture another way (a capture that excludes the capsule's window by id), which
 can be revisited if demos need it.
 
-Amended 2026-11-17 (Akash's ruling D4, 2026-11-10). Compose's picture was already taken by window
+Amended 2026-11-17. Compose's picture was already taken by window
 id (`screencapture -l` on a Mac, `PrintWindow` on Windows), which holds that window alone, so the
 capsule is never in it whether or not it hides from recordings
 (`desktop/native/conformance/mac_capture_context.py` proves it on a Mac with an always-on-top

@@ -10,7 +10,7 @@ const ADDITION: ApprovalCard = {
   id: "card-1",
   session_id: "session-1",
   kind: "notes.append",
-  account: "Vivek's MacBook Pro",
+  account: "Rowan's MacBook Pro",
   summary: "Add to “Acme call” in Notes",
   status: "pending",
   edited: false,
@@ -22,7 +22,7 @@ const ADDITION: ApprovalCard = {
   slack: null,
   crm: null,
   note: {
-    mac: "Vivek's MacBook Pro",
+    mac: "Rowan's MacBook Pro",
     title: "Acme call",
     folder: "Deals",
     account: "iCloud",
@@ -64,7 +64,7 @@ describe("the note card", () => {
     expect(card()).toHaveTextContent(/^Notes/);
     expect(within(card()).getByRole("heading", { name: ADDITION.summary })).toBeVisible();
     expect(card()).not.toHaveTextContent("Note Acme call (Deals, iCloud)");
-    expect(card()).not.toHaveTextContent("On Vivek's MacBook Pro");
+    expect(card()).not.toHaveTextContent("On Rowan's MacBook Pro");
     expect(within(card()).getByText("Next: send pricing by Friday.")).toBeInTheDocument();
     expect(within(card()).getByRole("list", { name: "Before you say yes" })).toHaveTextContent(
       "Other people can see this note",

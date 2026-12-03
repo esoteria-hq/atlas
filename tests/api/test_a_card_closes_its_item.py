@@ -25,7 +25,7 @@ from tests.api.test_ws_linear import linear as linear
 from tests.api.tracked_items import TRACKED
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
-MERGED = "Vivek merged PR #512 into main at 01:55, so the watch on it is over."
+MERGED = "Rowan merged PR #512 into main at 01:55, so the watch on it is over."
 OVER = {**RESULT, "category": "answer", "title": "PR #512 merged", "text": MERGED}
 
 

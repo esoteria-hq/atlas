@@ -198,7 +198,7 @@ async def group_dm_with(reach: Reach, people: Sequence[SlackPerson]) -> SlackCha
 
 
 def _handles(group_dm_name: str) -> set[str]:
-    """The handles in a group DM's name as Slack makes it: `mpdm-priya--sam--vivek-1`."""
+    """The handles in a group DM's name as Slack makes it: `mpdm-priya--sam--rowan-1`."""
     named = re.fullmatch(r"mpdm-(.+)-\d+", group_dm_name)
     return set(named.group(1).split("--")) if named else set()
 

@@ -35,7 +35,7 @@ _READ_PAGE = (
     " Answer with the page's text alone, or say that the page is blank."
 )
 _PAGES = re.compile(r"(\d+)(?:\s*[-–]\s*(\d*))?")
-# The pictures `Read` looks at rather than reads (Grok Bot's jpeg, png, gif and webp, and an
+# The pictures `Read` looks at rather than reads (jpeg, png, gif and webp, and an
 # iPhone's HEIC); a tool result carries no picture, so a look's words come back instead.
 _PICTURES = frozenset({".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif"})
 _LOOK = "Describe what this picture shows in detail, quoting any words in it exactly."

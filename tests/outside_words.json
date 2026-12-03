@@ -1,0 +1,29 @@
+{
+  "about": "The words each guard keeps out of what Atlas says, beyond its own, and the import rules' extra mapping entries (tests/outside_words.py reads them). The public copy leaves this file out, and every guard passes without it.",
+  "words": {
+    "prompts": ["Grok", "Cursor"],
+    "auto_review": ["Cursor", "Grok"],
+    "auto_review_sections": ["Cursor"],
+    "coding_changes": ["Cursor", "cursor-github"],
+    "life_skills": ["Muse"],
+    "work_skills": ["Use Muse Mail when no account", "Muse"],
+    "selling_skills": ["muse."],
+    "sites": ["cursor", "devin"]
+  },
+  "mapping": [
+    {"imported": "Skill / muse.skill_search / read /opt/muse/skills/<x>/SKILL.md", "atlas": "Skill (name or query)", "names": ["muse.skill_search", "/opt/muse/"]},
+    {"imported": "GetMcpTools / GetDynamicTools / CallDynamicTool / muse.connector_search / CONNECTOR.md links", "atlas": "GetDynamicTools, CallDynamicTool, the using-<app> guide", "names": ["muse.connector_search"]},
+    {"imported": "SendToUser question widget / muse.create_options", "atlas": "SendToUser (type widget)", "names": ["muse.create_options"]},
+    {"imported": "UpdateMemory, RecallMemory, SetMcpInstructions, muse.memory_*", "atlas": "UpdateMemory", "names": ["muse.memory_"]},
+    {"imported": "muse.read", "atlas": "ReadMessageFile for a file the user sent, Read for a text file", "names": ["muse.read"]},
+    {"imported": "muse.exec", "atlas": "Shell", "names": ["muse.exec"]},
+    {"imported": "WriteCanvas and the grok/canvas kit", "atlas": "WriteCanvas, EditCanvas, ReadCanvas and ListCanvases, and the atlas/canvas kit (useCanvasTheme, CanvasTheme)", "names": ["grok/canvas", "useGrokTheme", "GrokTheme", "GrokTextStyle", "GrokPalette", "GrokWeightScale", "GrokDataViz"]},
+    {"imported": "cursor-github-* and cursor-origin-* tools, RequestScmConnect", "atlas": "GitHub's own tools through SearchAppActions app=github, CloneGitHubRepository, PublishGitHubBranch, the Connect card", "names": ["cursor-github", "cursor-origin"]},
+    {"imported": "a hosted cloud coding agent, its run and its cursor-agent attachment", "atlas": "a coding agent and its coding job, shown as the coding job card", "names": ["cursor-agent"]},
+    {"imported": "cursor.com links (the coding host's own pages: Origin, agents, pricing)", "atlas": "nothing: the line is deleted, since Atlas reaches GitHub only", "names": ["cursor.com"]},
+    {"imported": "Cursor, Cursor-managed (the plugin host's own name)", "atlas": "Atlas, built-in", "names": ["Cursor"], "english": ["Copilot / Cursor config file", "(Copilot, Claude, Cursor, or Codex)", "For Copilot/Cursor JSON configs", "**For Cursor:**", "**Reload the Cursor window**", "Cursor: reload the window", "Cursor and Copilot may use PowerShell", "GitHub Copilot, Claude Code, Cursor, or Codex", "> 3. **Cursor**", "the Copilot / Cursor JSON configs", "**reload the Cursor window**", "the Claude / Cursor stdio proxy", "## Claude Code, Codex, and Cursor", "- Cursor: `.cursor/mcp.json`", "hosted AgentMail MCP server for Codex, Claude Code, Cursor,", "### Cursor/Claude Desktop config", "`\"Cursor with Claude Sonnet 4.5\"`", "`\"Cursor\"`", "for Cursor, Claude Code, Gemini, Codex, and Copilot CLI", "Claude Code, Cursor, and others", "`Cursor`, `CursorAgent`"]},
+    {"imported": "muse.write, an exec tool", "atlas": "WriteFile, Shell", "names": ["muse.write"]},
+    {"imported": "Cursor Canvas and its cursor/canvas kit (the plugin host's live pages)", "missing": "the live page kit", "names": ["Cursor Canvas", "cursor/canvas", "skills-cursor/canvas", "Cursor canvases"]},
+    {"imported": "Grok, Grok Bot, the bot, Muse", "atlas": "Atlas", "names": ["Grok Bot", "Grok", "Muse"]}
+  ]
+}

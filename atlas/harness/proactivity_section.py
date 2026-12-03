@@ -6,9 +6,9 @@ come back to (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that
 from atlas.harness.prompt_sentences import STANDING_JOB_BEYOND_EACH_REQUEST
 
 # Atlas's standing job from its main instructions ("Acting before you're asked") in four beats:
-# notice (its list of what to look for), Muse's thoughtful follow-through (the extra step when it
-# fits, not every turn), Atlas's own records kept without asking with Muse's "never promise a
-# follow-up that nothing will deliver", then the bar for what is said after the answer; Muse's
+# notice (its list of what to look for), thoughtful follow-through (the extra step when it
+# fits, not every turn), Atlas's own records kept without asking with "never promise a
+# follow-up that nothing will deliver", then the bar for what is said after the answer;
 # "you may not have the full picture" and Atlas's dismissal rules; one worked example; then the
 # preference lines as they were.
 _PROACTIVITY_TO_RECORDS = (

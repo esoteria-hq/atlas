@@ -15,13 +15,13 @@ from tests.fakes.google_data import Mail
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 TAYLOR = "Taylor Kim <taylor@monk.com>"
 
 
 @pytest.fixture(autouse=True)
 def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 def drafted(fake_openai: FakeOpenAI, rpc: Rpc) -> list[Json]:
@@ -47,7 +47,7 @@ def test_a_reply_after_the_users_own_note_to_nobody_goes_to_whom_it_answers(
     mailbox.add(Mail("t1", TAYLOR, "Come run with us", text="Wednesday?", received=1))
     # The user's own newest message went to nobody it names (a Bcc to themselves).
     mailbox.add(
-        Mail("t1", f"Vivek <{ACCOUNT}>", "Re: Come run with us", text="noted", to="", received=2)
+        Mail("t1", f"Rowan <{ACCOUNT}>", "Re: Come run with us", text="noted", to="", received=2)
     )
 
     events = drafted(fake_openai, rpc)
@@ -62,7 +62,7 @@ def test_a_reply_that_reaches_nobody_makes_no_card_and_says_why(
 ) -> None:
     # Only the user wrote in it, to nobody it names.
     fake_google.mailbox(ACCOUNT).add(
-        Mail("t1", f"Vivek <{ACCOUNT}>", "Notes", text="noted", to="", received=1)
+        Mail("t1", f"Rowan <{ACCOUNT}>", "Notes", text="noted", to="", received=1)
     )
 
     events = drafted(fake_openai, rpc)

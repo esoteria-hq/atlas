@@ -1,7 +1,7 @@
 """A login typed into the Secure Form, through the chat socket with the scripted model: saved to the
 Vault unless the user picks Use once, the receipt the run gets saying which, and neither value
 reaching a model message, event, history, log line or file under ATLAS_HOME; the Vault's own
-sealed row aside (.scratch/cloud-computer-grok/spec.md, The Vault and The Secure Form)."""
+sealed row aside (docs/specs/2026-10-29-cloud-computer.md, The Vault and The Secure Form)."""
 
 import base64
 import json

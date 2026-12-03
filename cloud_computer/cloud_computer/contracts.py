@@ -581,8 +581,8 @@ class TaskSelection(_Contract):
 
 
 class HandBack(TaskSelection):
-    """The user gives the task back. `declined`: they skipped the step Atlas asked for (Grok
-    Bot's Skip), and control returns without checking the page, as Grok Bot's does: every read,
+    """The user gives the task back. `declined`: they skipped the step Atlas asked for (a
+    Skip), and control returns without checking the page: every read,
     picture and input checks the page itself as it asks."""
 
     declined: bool = False

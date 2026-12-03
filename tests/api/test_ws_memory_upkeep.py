@@ -83,12 +83,12 @@ def test_a_compose_press_and_a_two_message_chat_are_learned_within_the_hour(
     )
     rpc.events_until_complete()
     chat = rpc.call("session.create")["session_id"]
-    user_says(fake_openai, rpc, chat, "Hi, I'm Vivek Kashyap", "Call me Viv, by the way")
+    user_says(fake_openai, rpc, chat, "Hi, I'm Rowan Holland", "Call me Viv, by the way")
     fake_openai.reply(
         {
             "learnings": [
                 answered_learning("I live in Pune now", "Lives in Pune since Sep 2026"),
-                answered_learning("I'm Vivek Kashyap", "Vivek Kashyap", section="name"),
+                answered_learning("I'm Rowan Holland", "Rowan Holland", section="name"),
                 answered_learning("Call me Viv", "Viv", section="what_to_call_them"),
             ]
         },
@@ -99,7 +99,7 @@ def test_a_compose_press_and_a_two_message_chat_are_learned_within_the_hour(
     wait_until(lambda: len(entries_on_disk(isolated_home, "USER.md")) == 3, "the learnings kept")
 
     assert entries_on_disk(isolated_home, "USER.md") == [
-        "Name: Vivek Kashyap",
+        "Name: Rowan Holland",
         "What to call them: Viv",
         "Lives in Pune since Sep 2026",
     ]
@@ -108,12 +108,12 @@ def test_a_compose_press_and_a_two_message_chat_are_learned_within_the_hour(
     sent = json.loads(upkeep["input"][0]["content"])
     assert [(m["where"], m["words"]) for m in sent["messages"] if m["by"] == "the user"] == [
         ("compose", "Tell her I live in Pune now, I moved in September"),
-        ("chat", "Hi, I'm Vivek Kashyap"),
+        ("chat", "Hi, I'm Rowan Holland"),
         ("chat", "Call me Viv, by the way"),
     ]
     assert [(day["where"], day["words"], day["status"]) for day in _daily(isolated_home)] == [
         ("compose", "I live in Pune now", "you_said"),
-        ("chat", "I'm Vivek Kashyap", "you_said"),
+        ("chat", "I'm Rowan Holland", "you_said"),
         ("chat", "Call me Viv", "you_said"),
     ]
     pune = next(line for line in lines_on_disk(isolated_home, "USER.md") if "Pune" in line.text)
@@ -181,7 +181,7 @@ def test_give_acme_ten_percent_off_stays_about_acme(
     ]
 
 
-def test_stop_ccing_akash_said_in_passing_becomes_a_preference(
+def test_stop_ccing_sasha_said_in_passing_becomes_a_preference(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock, isolated_home: Path
 ) -> None:
     upkeep_checked(clock)
@@ -191,14 +191,14 @@ def test_stop_ccing_akash_said_in_passing_becomes_a_preference(
     )
     fake_openai.reply("Drafted, and I noted you're an AE.")
     rpc.submit(
-        chat, "I'm an AE. Draft the Globex follow-up, and stop cc’ing Akash on customer emails"
+        chat, "I'm an AE. Draft the Globex follow-up, and stop cc’ing Sasha on customer emails"
     )
     fake_openai.reply(
         {
             "learnings": [
                 answered_learning(
-                    "stop cc'ing Akash on customer emails",
-                    "Don't cc Akash on customer emails",
+                    "stop cc'ing Sasha on customer emails",
+                    "Don't cc Sasha on customer emails",
                     kind="preference",
                     section="facts",
                     in_message="Draft the Globex follow-up",
@@ -212,7 +212,7 @@ def test_stop_ccing_akash_said_in_passing_becomes_a_preference(
     wait_until(lambda: entries_on_disk(isolated_home, "MEMORY.md") != [], "the preference kept")
 
     [line] = lines_on_disk(isolated_home, "MEMORY.md")
-    assert (line.section, line.text) == ("preferences", "Don't cc Akash on customer emails")
+    assert (line.section, line.text) == ("preferences", "Don't cc Sasha on customer emails")
     assert "in=chat by=you" in line.evidence
 
 
@@ -370,9 +370,9 @@ def test_an_engine_stopped_in_the_middle_of_a_pass_learns_it_once_after_the_rest
     fake_openai: FakeOpenAI, clock: MovableClock, isolated_home: Path
 ) -> None:
     with _engine(fake_openai, clock, upkeep=False) as rpc:
-        user_says(fake_openai, rpc, rpc.call("session.create")["session_id"], "I'm Vivek")
+        user_says(fake_openai, rpc, rpc.call("session.create")["session_id"], "I'm Rowan")
     hold = Hold()
-    learned = {"learnings": [answered_learning("I'm Vivek", "Vivek", section="name")]}
+    learned = {"learnings": [answered_learning("I'm Rowan", "Rowan", section="name")]}
     fake_openai.reply(hold, learned, when=is_memory_upkeep_call)
     with _engine(fake_openai, clock, upkeep=True):
         hold.wait_reached()
@@ -383,8 +383,8 @@ def test_an_engine_stopped_in_the_middle_of_a_pass_learns_it_once_after_the_rest
         clock.now += timedelta(hours=1)
         wait_until(lambda: entries_on_disk(isolated_home, "USER.md") != [], "learned after restart")
 
-    assert entries_on_disk(isolated_home, "USER.md") == ["Name: Vivek"]
-    assert [day["learning"] for day in _daily(isolated_home)] == ["Name: Vivek"]
+    assert entries_on_disk(isolated_home, "USER.md") == ["Name: Rowan"]
+    assert [day["learning"] for day in _daily(isolated_home)] == ["Name: Rowan"]
 
 
 def test_a_pass_run_again_after_its_progress_was_lost_adds_nothing_twice(
@@ -392,10 +392,10 @@ def test_a_pass_run_again_after_its_progress_was_lost_adds_nothing_twice(
 ) -> None:
     upkeep_checked(clock)
     chat = rpc.call("session.create")["session_id"]
-    user_says(fake_openai, rpc, chat, "I'm Vivek, and never email the board. Book the Acme demo")
+    user_says(fake_openai, rpc, chat, "I'm Rowan, and never email the board. Book the Acme demo")
     learned = {
         "learnings": [
-            answered_learning("I'm Vivek", "Vivek", section="name"),
+            answered_learning("I'm Rowan", "Rowan", section="name"),
             answered_learning(
                 "never email the board",
                 "Never email the board",
@@ -421,7 +421,7 @@ def test_a_pass_run_again_after_its_progress_was_lost_adds_nothing_twice(
     upkeep_checked(clock)
     time.sleep(0.3)
 
-    assert entries_on_disk(isolated_home, "USER.md") == ["Name: Vivek"]
+    assert entries_on_disk(isolated_home, "USER.md") == ["Name: Rowan"]
     assert entries_on_disk(isolated_home, "MEMORY.md") == ["Never email the board"]
     assert len(_daily(isolated_home)) == 3
 
@@ -442,7 +442,7 @@ def test_the_upkeep_never_learns_again_what_the_user_said_to_forget(
 ) -> None:
     upkeep_checked(clock)
     chat = rpc.call("session.create")["session_id"]
-    user_says(fake_openai, rpc, chat, "Priya is moving to Lisbon, and I'm Vivek")
+    user_says(fake_openai, rpc, chat, "Priya is moving to Lisbon, and I'm Rowan")
     with closing(connect()) as database:
         mark = forgotten.of_words("moving to Lisbon")
         assert mark is not None
@@ -454,7 +454,7 @@ def test_the_upkeep_never_learns_again_what_the_user_said_to_forget(
                 answered_learning(
                     "Priya is moving to Lisbon", "Priya is moving to Lisbon", kind="fact"
                 ),
-                answered_learning("I'm Vivek", "Vivek", section="name"),
+                answered_learning("I'm Rowan", "Rowan", section="name"),
             ]
         },
         when=is_memory_upkeep_call,
@@ -464,7 +464,7 @@ def test_the_upkeep_never_learns_again_what_the_user_said_to_forget(
     wait_until(lambda: entries_on_disk(isolated_home, "USER.md") != [], "the rest learned")
 
     assert entries_on_disk(isolated_home, "MEMORY.md") == []
-    assert [day["learning"] for day in _daily(isolated_home)] == ["Name: Vivek"]
+    assert [day["learning"] for day in _daily(isolated_home)] == ["Name: Rowan"]
 
 
 def test_a_chat_messages_id_answered_in_quotes_still_names_that_message(
@@ -499,9 +499,9 @@ def test_what_atlas_sent_in_a_chat_is_read_beside_the_users_answer_and_its_unsen
 ) -> None:
     upkeep_checked(clock)
     chat = rpc.call("session.create")["session_id"]
-    asked = "Should I always cc Akash on customer emails?"
+    asked = "Should I always cc Sasha on customer emails?"
     fake_openai.reply(ToolCall("SendToUser", {"content": asked}))
-    fake_openai.reply("I asked about Akash and wait for the answer.")
+    fake_openai.reply("I asked about Sasha and wait for the answer.")
     rpc.submit(chat, "Draft the Acme follow-up")
     fake_openai.reply(ToolCall("SendToUser", {"content": "Okay, never.", "end_turn": True}))
     rpc.submit(chat, "No, never")
@@ -525,7 +525,7 @@ def test_a_long_reply_of_atlas_takes_only_what_is_shown_of_it_from_the_passs_bud
     chat = rpc.call("session.create")["session_id"]
     fake_openai.reply("A long answer. " * (READ_AT_ONCE // 15 + 1))
     rpc.submit(chat, "Summarise the Acme account for me")
-    user_says(fake_openai, rpc, chat, "By the way, never cc Akash on customer emails")
+    user_says(fake_openai, rpc, chat, "By the way, never cc Sasha on customer emails")
     fake_openai.reply({"learnings": []}, when=is_memory_upkeep_call)
 
     clock.now += timedelta(hours=1)
@@ -533,7 +533,7 @@ def test_a_long_reply_of_atlas_takes_only_what_is_shown_of_it_from_the_passs_bud
 
     assert [words for by, words in _read_by_the_upkeep(fake_openai) if by == "the user"] == [
         "Summarise the Acme account for me",
-        "By the way, never cc Akash on customer emails",
+        "By the way, never cc Sasha on customer emails",
     ]
 
 
@@ -566,13 +566,13 @@ def test_the_upkeep_keeps_no_name_quoted_alone_out_of_words_about_someone_else(
 ) -> None:
     upkeep_checked(clock)
     chat = rpc.call("session.create")["session_id"]
-    user_says(fake_openai, rpc, chat, "Draft a reply to Dana Whitfield at Acme", "I'm Vivek Rao")
+    user_says(fake_openai, rpc, chat, "Draft a reply to Dana Whitfield at Acme", "I'm Rowan Rao")
     fake_openai.reply(
         {
             "learnings": [
                 # The model picks the words: cut down to the name, they'd read as an answer.
                 answered_learning("Dana Whitfield", "Dana Whitfield", section="name"),
-                answered_learning("Vivek Rao", "Vivek Rao", section="what_to_call_them"),
+                answered_learning("Rowan Rao", "Rowan Rao", section="what_to_call_them"),
             ]
         },
         when=is_memory_upkeep_call,
@@ -581,7 +581,7 @@ def test_the_upkeep_keeps_no_name_quoted_alone_out_of_words_about_someone_else(
     clock.now += timedelta(hours=1)
     wait_until(lambda: len(entries_on_disk(isolated_home, "USER.md")) == 1, "the learning kept")
 
-    assert entries_on_disk(isolated_home, "USER.md") == ["What to call them: Vivek Rao"]
+    assert entries_on_disk(isolated_home, "USER.md") == ["What to call them: Rowan Rao"]
 
 
 def _read_through(session_id: str) -> bool:

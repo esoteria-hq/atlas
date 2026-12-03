@@ -91,8 +91,8 @@ def test_a_chat_request_carries_exactly_the_24_always_sent_tools(
     assert set(_sent_tools(request)) == ALWAYS_SENT | HACKER_NEWS
     listed = catalog_tools(prompt_sent(request))
     assert {"AskToConnect", "TodoWrite", "ReadTranscript"} <= listed
-    # With no mail account connected, the mail tools aren't listed, as Grok Bot lists only the
-    # connectors installed.
+    # With no mail account connected, the mail tools aren't listed: only the connectors
+    # installed are.
     assert "SaveEmailDraft" not in listed
     assert not listed & ALWAYS_SENT
 
@@ -138,7 +138,7 @@ def test_the_per_turn_blocks_are_filled_for_the_user(
     rpc.submit(rpc.call("session.create")["session_id"], "Hi")
 
     instructions = prompt_sent(fake_openai.requests[-1])
-    # The name and the zone, each where Grok Bot says it; no <user_info> block holds them again.
+    # The name and the zone, each said once; no <user_info> block holds them again.
     assert "<user_info>" not in instructions
     assert "Your user is Dana Reyes;" in instructions
     assert "## Time\nThe user lives in Europe/Berlin" in instructions
@@ -202,7 +202,7 @@ def test_a_routine_saved_elsewhere_mid_chat_reaches_the_next_turn(
     rpc.submit(session, "And now?")
     deleted = fake_openai.requests[-1]
 
-    # Grok Bot's reminder, never in the prompt: sent when it differs from the last one heard.
+    # A reminder, never in the prompt: sent when it differs from the last one heard.
     assert "routines are in the latest <automation_status> reminder" in prompt_sent(first)
     assert "<automation_status>\n" not in prompt_sent(first)
     assert "<automation_status>" not in task_note(first)

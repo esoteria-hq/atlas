@@ -772,7 +772,7 @@ def family_sessions(database: sqlite3.Connection, task: Task) -> list[str]:
 
 def browser_owner(database: sqlite3.Connection, task: Task) -> Task:
     """The task whose cloud browser and Screen `task` uses, as it stands now: a computerUse
-    Subagent drives its parent's, as Grok Bot's computerUse drives the bot's own desktop
+    Subagent drives its parent's
     (docs/adr/2026-10-30-computeruse-drives-its-parents-browser.md); any other task, its own."""
     if task.subagent_type == "computerUse" and task.parent_id:
         parent = find(database, task.parent_id)

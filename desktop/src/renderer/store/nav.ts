@@ -54,8 +54,15 @@ const RETURNS_TO: ReadonlySet<string> = new Set<Section>([
 const textOrNull = (value: unknown): value is string | null =>
   value === null || typeof value === "string";
 
-/** What `keepPlace` wrote, as long as it still names a screen a reload may come back to. */
-function isPlace(kept: unknown): kept is NavEntry {
+/** Where the window was, and the screen it was opened from: a reload keeps both, so the crumb and
+ * Back still name where the user came from (a brief opened from Home says Home, never Documents). */
+interface KeptPlace {
+  at: NavEntry;
+  from: NavEntry | null;
+}
+
+/** A kept entry, as long as it still names a screen a reload may come back to. */
+function isEntry(kept: unknown): kept is NavEntry {
   if (typeof kept !== "object" || kept === null) return false;
   const field = (name: string): unknown => Reflect.get(kept, name);
   const section = field("section");
@@ -69,19 +76,32 @@ function isPlace(kept: unknown): kept is NavEntry {
   );
 }
 
-function placeBeforeReload(): NavEntry | null {
+function placeBeforeReload(): KeptPlace | null {
   try {
     const kept: unknown = JSON.parse(sessionStorage.getItem(PLACE) ?? "null");
-    return isPlace(kept) ? kept : null;
+    if (!isEntry(kept)) return null;
+    const from: unknown = Reflect.get(kept, "from");
+    const { section, id, tab, view } = kept;
+    return { at: { section, id, tab, view }, from: isEntry(from) ? from : null };
   } catch {
     return null;
   }
 }
 
-function keepPlace({ section, id, tab, view }: NavState): void {
+function keepPlace({ section, id, tab, view, history }: NavState): void {
   if (!RETURNS_TO.has(section)) return;
+  const cameFrom = history.at(-1);
   try {
-    sessionStorage.setItem(PLACE, JSON.stringify({ section, id, tab, view }));
+    sessionStorage.setItem(
+      PLACE,
+      JSON.stringify({
+        section,
+        id,
+        tab,
+        view,
+        from: cameFrom && RETURNS_TO.has(cameFrom.section) ? cameFrom : null,
+      }),
+    );
   } catch {
     // Storage refused (a private window): a reload lands on Home, as it did before.
   }
@@ -90,7 +110,11 @@ function keepPlace({ section, id, tab, view }: NavState): void {
 /** The window's navigator, opening where the window was before a reload, else on `start`. */
 export function createNavigator(start: Section = "home"): Navigator {
   const kept = placeBeforeReload();
-  const $nav = atom<NavState>(kept ? { ...navInit(start), ...kept } : navInit(start));
+  const $nav = atom<NavState>(
+    kept
+      ? { ...navInit(start), ...kept.at, history: kept.from ? [kept.from] : [] }
+      : navInit(start),
+  );
   $nav.listen(keepPlace);
   return {
     $nav,

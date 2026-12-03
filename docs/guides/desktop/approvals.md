@@ -176,7 +176,7 @@ Legacy `WorthLine` remains for compatibility records that have no financial proj
 Home shows one line from `financial.summary` (`FinancialLine` in `app/home/HomeScreen.tsx`):
 Realized this month when anything was realized this month, else In play when anything is, else
 none; each with Grow and Save in their currencies, a book with nothing left out (`moneyBasis`,
-`moneyLine` in `api/financial.ts`), drawn as Akash's month line (each book's mark, its figure in
+`moneyLine` in `api/financial.ts`), drawn as the month line (each book's mark, its figure in
 ink) and ending with the month's answers from `worth.tally`; with answers but no money, "This
 month · 7 answers". What makes it up opens What Atlas did, whose Grow, Save and
 Answers doors say the same money (a money door with nothing in it isn't shown); Grow or Save pressed lists, in place of the rows, the benefits
@@ -201,7 +201,7 @@ by hand. A yes or no goes at once, with no Undo
 screen is finished through the window's decide (`finishOffScreen`, `setDecideOffScreen`), which
 decides only an approval card; a proposal or suggestion whose card left mid-Undo (a routine
 suggestion's Add, a meeting promise's Do it) is carried out by its own `onVerb`. An email, a
-Slack message or a text is edited in place while it waits, Grok Bot's way (`in-place.tsx`,
+Slack message or a text is edited in place while it waits (`in-place.tsx`,
 `.scratch/card-parity/issues/07-draft-card.md`): its fields are inputs (an email's To, Cc, Bcc
 when it has one, Subject unless it is a reply, and Body: the words as they will arrive, drawn by
 `email-words.tsx` and named Body (`InPlacePreview`), until a click or Enter turns them into text
@@ -270,7 +270,7 @@ is saved until you press it." while it waits and where the rule now is once it w
 `NeedsApprovalMenu.tsx`: above the keys of any waiting card reaching people, Auto Review's reason
 when a block brought it ("Auto Review held it: …", `auto_review_reason`; unsaid on a card the
 user's own rule paused, whose rule box says it, `HeldReason`); and on an email or Slack draft card
-(`draft_mode`) no Ask first rule paused, Grok Bot's approval menu at the left of its keys, its
+(`draft_mode`) no Ask first rule paused, an approval menu at the left of its keys, its
 trigger reading the choice ("Needs approval ▾"), its choices ticked: Allow these recipients (only
 while the engine offers `draft_rule` and it isn't saved), Needs approval (the default), Send
 without a draft (`approval.drafts_off` through `api/draft-mode.ts`; the trigger then reads it and
@@ -340,8 +340,8 @@ the card paying (the Ramp Agent Card or a Link card), "Pay with" listing the oth
 pay with (another is chosen by asking Atlas), Link's test mode, and a status line; paid with
 Link it follows Link ("Waiting for you in Link", "Allowed in Link: paying on the site", "Paid",
 "Denied in Link"), with Cancel (dismiss) and no Approve, since the user allows it in Link; paid
-with the Ramp Agent Card it waits for Buy and Dismiss with no status line (the key says it, as
-Grok Bot's order card shows none above its Pay; V20), as Ramp asks nobody, its key naming the amount (the engine's `yes_key`, "Buy $399.00") and no sub under
+with the Ramp Agent Card it waits for Buy and Dismiss with no status line (the key says it;
+V20), as Ramp asks nobody, its key naming the amount (the engine's `yes_key`, "Buy $399.00") and no sub under
 its title, its body already naming what, from whom and with what card; then why it ended, or once paid what the site said, the confirmation page's words and
 its picture (`approval.picture`). In a chat a paid purchase, or a paid Sales quote once its work is
 done and it charged something, is followed under its settled line by its receipt card

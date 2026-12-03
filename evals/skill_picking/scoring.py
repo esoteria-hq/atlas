@@ -98,7 +98,7 @@ def _bare(name: str) -> str:
 def summary(results: list[Json]) -> Json:
     """Passes overall, by setup and by group, as `passed/total`, the stricter count before any
     read, and `guided`: the skill loaded by the next call of the case's own app after its first
-    (Grok Bot's bar for a guide, `run.run_case`)."""
+    (the bar for a guide, `run.run_case`)."""
 
     def rate(rows: list[Json], key: str = "passed") -> str:
         return f"{sum(bool(row.get(key)) for row in rows)}/{len(rows)}"

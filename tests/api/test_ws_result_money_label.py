@@ -27,7 +27,7 @@ from tests.waits import HANG_GUARD
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 LEADS = "https://crm.test/leads/priya"
 LEADS_PAGE = "[7]<input id=title />\n[21]<button />Save title"
 TO_SAM: Json = {
@@ -50,7 +50,7 @@ ASSESSMENT: Json = {
 @pytest.fixture(autouse=True)
 def gmail(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
     config.save_rep_timezone("America/New_York")
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 def _until(check: Callable[[], bool]) -> None:

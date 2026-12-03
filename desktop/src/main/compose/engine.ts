@@ -90,6 +90,7 @@ export function composeEngine(client: EngineClient): ComposeEngine {
     interrupt: (sessionId) => {
       client.once("session.interrupt", { session_id: sessionId }).catch(() => undefined);
     },
+    modelKey: () => client.request("model_key.get", {}),
     onEvent: (listener) => {
       let active = true;
       const timers = new Map<string, ReturnType<typeof setTimeout>>();

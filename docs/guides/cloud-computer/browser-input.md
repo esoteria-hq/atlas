@@ -2,7 +2,7 @@
 
 Typing and pointing like a person (`human_input.py`), pixel observations and clicks (`browser_pixels.py`), field edits, structured input references, click modes, `checked`, `/browser/select`, held presses, and the canvas, range and slider paths. Moved from `cloud_computer/AGENTS.md`.
 
-- `human_input.py` types and points like a person, as Grok Bot does: `browser_forms.edit_field`
+- `human_input.py` types and points like a person: `browser_forms.edit_field`
   types one key at a time (held 60-100 ms, 30-70 ms apart, scaled so a field takes at most 9 s,
   and once 9 s have passed by the clock the rest is inserted at once; a US keyboard's keys as key
   input, other characters and line breaks as inserted text, never Enter; date, time, colour and

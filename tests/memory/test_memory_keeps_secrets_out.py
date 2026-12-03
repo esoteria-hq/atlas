@@ -33,7 +33,7 @@ def test_threats_and_service_credentials_are_never_saved() -> None:
 
 PASTED_KEYS = (
     "Our GitHub token is ghp_abcdefghijklmnopqrstuvwxyz0123456789",
-    "My Stripe key is sk_live_51Habcdefghijklmnopqrstuvwxyz0123456789ABCD",
+    "My Stripe key is sk_test_fakebcdefghijklmnopqrstuvwxyz0123456789ABCD",
     "The AWS key id is AKIAIOSFODNN7EXAMPLE.",
 )
 
@@ -190,7 +190,7 @@ def test_a_key_in_where_a_learning_came_from_never_reaches_the_daily_file() -> N
         SAID_AT,
         app="Google Chrome",
         title="Settings ghp_abcdefghijklmnopqrstuvwxyz0123456789",
-        url="https://example.test/?token=sk_live_51Habcdefghijklmnopqrstuvwxyz",
+        url="https://example.test/?token=sk_test_fakebcdefghijklmnopqrstuvwxyz",
     )
     MemoryStore(said=lambda: glance).add("memory", "Only does annual contracts.")
 

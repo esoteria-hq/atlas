@@ -183,9 +183,9 @@ class AskedQuestion(BaseModel):
     # How the rep answers: one of the options, their own words, or a file they attach. A question
     # kept from before answer kinds reads as a choice with options, text without.
     answer_kind: Literal["choice", "text", "file"] = "text"
-    # Grok Bot's "Choose all that apply": the rep picks several options, sent one per line.
+    # "Choose all that apply": the user picks several options, sent one per line.
     multi_select: bool = False
-    # The option that destroys something (Grok Bot's `style: danger`), shown in red; null for none.
+    # The option that destroys something, shown in red; null for none.
     danger: str | None = None
     # A chat's widget (SendToUser type widget): a short line under the question, null for none;
     # whether the user may type their own answer (allowCustom); and whether a newer message of

@@ -524,8 +524,8 @@ FIND_PEOPLE_APPS: tuple[App, ...] = (
             link="https://www.signalhire.com/apiIntegrations",
         ),
         key_check=KeyCheck("check_balance"),
-        # Switched on with SignalHire's written approval to Esoteria's Akash, by email
-        # (2026-10-20; PR #92), over its Terms' 3.2, 4.1 and 7.3.
+        # Switched on with SignalHire's written approval to Esoteria, by email (2026-10-20;
+        # PR #92), over its Terms' 3.2, 4.1 and 7.3.
         # Its 11 tools (docs.signalhire.com/mcp-server, 2026-10-12): its searches and profiles
         # without contacts use a daily search quota, no credits; finding a company by name, the
         # two balances and its three lists of filter values are free. None of the 11 is one Atlas

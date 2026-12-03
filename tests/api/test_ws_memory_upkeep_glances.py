@@ -49,9 +49,9 @@ PAGE = {
     "taken_at": EVENING + 60,
     "app": "Dia",
     "bundle_id": "company.thebrowser.dia",
-    "title": "Vivek Kashyap | Esoteria",
-    "url": "https://news.example/people/vivek",
-    "text": "Vivek Kashyap is moving to Bangalore next month, sources say.",
+    "title": "Rowan Holland | Esoteria",
+    "url": "https://news.example/people/rowan",
+    "text": "Rowan Holland is moving to Bangalore next month, sources say.",
 }
 DANA_ABOUT_THE_USER = {
     "id": "g-dana",
@@ -60,7 +60,7 @@ DANA_ABOUT_THE_USER = {
     "bundle_id": "com.tinyspeck.slackmacgap",
     "title": "Dana Reyes (DM)",
     "url": None,
-    "text": "Dana: Vivek hates calls before 10am, and Dana is leaving Globex in December",
+    "text": "Dana: Rowan hates calls before 10am, and Dana is leaving Globex in December",
 }
 
 
@@ -251,7 +251,7 @@ def test_a_pages_claim_and_what_others_wrote_about_the_user_never_reach_memory_h
             "learnings": [
                 _from_glance(
                     "g-dana",
-                    "Vivek hates calls before 10am",
+                    "Rowan hates calls before 10am",
                     "Hates calls before 10am",
                     kind="heard",
                     section="preferences",

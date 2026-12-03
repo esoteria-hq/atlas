@@ -16,7 +16,8 @@
 # 10 installed and running, but Atlas's Chrome didn't start.
 #
 # With --machine, every line on stdout is tab-separated, its first field its kind:
-#   step <id> <words> | note <words> | next <words> | done <engine address> | failed <code> <words>
+#   step <id> <words> | note <words> | next <words> | done <engine address> |
+#   failed <code> <words> [<a command that fixes it, for the user to run>]
 
 UV_VERSION=0.11.2
 DEFAULT_SOURCE=https://github.com/esoteria-hq/atlas
@@ -29,6 +30,9 @@ CHROME_LABEL=ai.esoteria.atlas.chrome
 CHROME_UNIT="atlas-chrome.service"
 CHROME_PORT=8791
 CHROME_VERSION=158.0.8127.88
+# The Codex the app installs for the ChatGPT plan, into ~/.local/bin as Codex's own installer does
+# (codex_program.KNOWN_GOOD, desktop/src/main/self-hosting/plan-installs.ts).
+CODEX_VERSION=0.172.0
 
 set -u
 set -o pipefail
@@ -478,7 +482,18 @@ claude_code_found() {
   return 1
 }
 
+# A profile whose chats already run on a model that works gets that said (`atlas model`) and no
+# first install's steps.
 next_steps() {
+  runs_on=$(cd "$atlas_home" && env ATLAS_HOME="$atlas_home" "$atlas" model </dev/null 2>>"$log") || runs_on=""
+  if [ -n "$runs_on" ]; then
+    if [ -n "$machine" ]; then
+      printf 'note\t%s\n' "$runs_on"
+    else
+      printf '\nAtlas is running on this computer at http://127.0.0.1:%s.\n%s %s\n' "$port" "$runs_on" "There's nothing more to do."
+    fi
+    return 0
+  fi
   if [ -n "$machine" ]; then :; else printf '\nAtlas is running on this computer at http://127.0.0.1:%s.\n\nNext:\n' "$port"; fi
   if [ "$os" = macos ]; then
     if [ -n "$app_place" ]; then
@@ -500,7 +515,7 @@ next_steps() {
   else
     say_next "Choose a model: install Claude Code (curl -fsSL https://claude.ai/install.sh | bash), run claude once to sign in, then in Atlas choose Settings › Model › Use my Claude subscription."
   fi
-  say_next "Or your ChatGPT plan: npm install -g @openai/codex, run codex login, then Settings › Model › Use my ChatGPT subscription."
+  say_next "Or your ChatGPT plan: install Codex (curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release $CODEX_VERSION), run codex login, then Settings › Model › Use my ChatGPT subscription."
   if [ "$os" = linux ] && [ ! -e "/var/lib/systemd/linger/$(id -un)" ]; then
     say_next "To keep Atlas running while you're logged out, run: loginctl enable-linger $(id -un)"
   fi
@@ -509,8 +524,8 @@ next_steps() {
 
 # Atlas's Chrome (.scratch/eso-621/spec.md): the cloud computer's own service run on this
 # computer, browser only, headless on a profile of its own in $atlas_home/atlas-chrome, on
-# 127.0.0.1:$CHROME_PORT behind the key `atlas chrome set-up` makes. It starts before the engine,
-# which reads its config line at start. A failure leaves the engine to run without it (exit 10).
+# 127.0.0.1:$chrome_port (choose_chrome_port) behind the key `atlas chrome set-up` makes. It
+# starts before the engine, which reads its config line at start. A failure leaves the engine to run without it (exit 10).
 
 # Chrome for Testing's build for this computer and its zip's SHA-256 (measured 2026-11-30).
 # There is none for ARM64 Linux.
@@ -522,17 +537,60 @@ chrome_for_testing() {
   esac
 }
 
-# The service finds an installed Google Chrome or Chromium itself; only a fetched one is named.
+# Ubuntu 23.10 and later let only a program its AppArmor names make an unprivileged user
+# namespace, which Chrome's sandbox needs: Chrome for Testing aborts there ("No usable sandbox!").
+# Ubuntu names Google Chrome's own package, which also brings a setuid sandbox, so that starts.
+userns_restricted() {
+  [ "$os" = linux ] &&
+    [ "$(PATH="$PATH:/usr/sbin:/sbin" sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]
+}
+
+# Ubuntu's Chromium is a snap (its chromium-browser a script that runs the snap), and a snap can't
+# write Atlas's Chrome's profile in the hidden ~/.atlas.
+snap_chrome() {
+  case "$(readlink -f "$1" 2>/dev/null)" in /snap/* | */bin/snap) return 0 ;; esac
+  [ "$(head -c 2 "$1" 2>/dev/null)" = '#!' ] && grep -q '/snap/' "$1" 2>/dev/null
+}
+
+# Whether Chrome $1 starts with its sandbox on: headless, on a throwaway profile, never with
+# --no-sandbox, since Atlas browses pages nobody checked. chrome_said is this trial's: empty when
+# it starts, else the line it stopped on (a fatal error, or a library it couldn't load), a missing
+# sandbox's without Chrome's advice to turn it off. It runs in a subshell that writes no core file
+# and keeps the shell's own "Aborted" line off the screen.
+chrome_starts() {
+  chrome_said=""
+  trial=$(mktemp -d "${TMPDIR:-/tmp}/atlas-chrome-trial.XXXXXX") || return 1
+  (
+    ulimit -c 0
+    timeout 60 "$1" --headless --no-first-run --user-data-dir="$trial/profile" --dump-dom about:blank
+    exit $?
+  ) </dev/null >"$trial/said" 2>&1
+  started=$?
+  cat "$trial/said" >>"$log"
+  if [ "$started" -ne 0 ]; then
+    chrome_said=$(sed -n -e 's/^\[[^]]*:FATAL:[^]]*\] *//p' -e '/error while loading shared libraries/p' \
+      "$trial/said" | tail -n 1 | sed 's/^\(No usable sandbox!\).*/\1/' | tr '\t' ' ' | cut -c1-300)
+  fi
+  rm -rf "$trial"
+  return "$started"
+}
+
+# Sets chrome to the first installed Google Chrome or Chromium Atlas can use: never a snap, and
+# on Linux only one that starts.
 installed_chrome_found() {
   if [ "$os" = macos ]; then
     for place in "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
       "$HOME/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"; do
-      [ -x "$place" ] && return 0
+      [ -x "$place" ] && { chrome=$place; return 0; }
     done
     return 1
   fi
   for name in google-chrome-stable google-chrome chromium chromium-browser; do
-    command -v "$name" >/dev/null 2>&1 && return 0
+    place=$(command -v "$name" 2>/dev/null) || continue
+    snap_chrome "$place" && continue
+    chrome_starts "$place" || continue
+    chrome=$place
+    return 0
   done
   return 1
 }
@@ -555,17 +613,30 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
   fi
 }
 
-# Sets fetched_chrome to the Chrome to name to the service, or nothing for an installed one. A
-# fetched copy is unpacked beside its folder and moved in only once its zip matched the pinned
-# SHA-256, so a folder that's there was checked. On Linux the fetched Chrome may not start where
-# unprivileged user namespaces are restricted (Ubuntu 24.04 and later), which the host's packaged
-# Chrome or Chromium is set up for.
+# Google Chrome for Linux from Google, for a computer whose AppArmor stops Chrome for Testing.
+GOOGLE_CHROME_COMMAND="cd /tmp && curl -fLO https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && sudo apt update && sudo apt install -y ./google-chrome-stable_current_amd64.deb"
+CHROME_BLOCKED_WORDS="Atlas can't browse the web yet: this computer's security settings (AppArmor) stop the Chrome Atlas downloads from using its sandbox, and Atlas never browses without one. Install Google Chrome, which they let use it, with this command:"
+CHROME_CANT_START_WORDS="Atlas can't browse the web yet: Atlas's Chrome can't start on this computer. Chrome said:"
+
+# Sets chrome to the Chrome the service runs: an installed one, else Chrome for Testing, fetched
+# once. Where user namespaces are restricted none is fetched, since it couldn't start, and
+# chrome_blocked says so for exit 10's words. On Linux the one chosen has started once
+# (chrome_starts), so a Chrome that can't start here is said at install with Chrome's reason, or
+# as chrome_blocked when its sandbox stopped it, never found by the user's first web ask. Where
+# Chrome for Testing has no build (ARM64 Linux), an installed Chrome's reason is the last word.
 get_chrome() {
-  fetched_chrome=""
+  chrome=""
+  chrome_said=""
   installed_chrome_found && return 0
   build=$(chrome_for_testing)
   if [ -z "$build" ]; then
-    say_note "Chrome for Testing has no build for this computer. Install Chromium (such as: sudo apt install chromium), then run this again."
+    [ -n "$chrome_said" ] ||
+      say_note "Chrome for Testing has no build for this computer. Install a Chromium that isn't a snap (such as Debian's: sudo apt install chromium), then run this again."
+    return 1
+  fi
+  chrome_said=""
+  if userns_restricted; then
+    chrome_blocked=yes
     return 1
   fi
   platform=${build% *}
@@ -575,10 +646,16 @@ get_chrome() {
   else
     chrome="$folder/chrome-$platform/chrome"
   fi
-  if [ -x "$chrome" ]; then
-    fetched_chrome=$chrome
-    return 0
-  fi
+  [ -x "$chrome" ] || fetch_chrome_for_testing || return 1
+  [ "$os" = macos ] && return 0
+  chrome_starts "$chrome" && return 0
+  case "$chrome_said" in *"No usable sandbox"*) chrome_blocked=yes ;; esac
+  return 1
+}
+
+# Fetches Chrome for Testing into $folder: unpacked beside it and moved in only once its zip
+# matched the pinned SHA-256, so a folder that's there was checked.
+fetch_chrome_for_testing() {
   if [ "$os" = macos ] && ! command -v unzip >/dev/null 2>&1; then
     say_note "Atlas's Chrome needs unzip, which this Mac doesn't have. Install Apple's command line tools, then run this again."
     return 1
@@ -595,7 +672,6 @@ get_chrome() {
   elif quietly unpack_zip "$scratch/chrome.zip" "$scratch/unpacked" &&
     mv "$scratch/unpacked" "$folder" && [ -x "$chrome" ]; then
     rm -rf "$scratch"
-    fetched_chrome=$chrome
     return 0
   fi
   rm -rf "$scratch" "$folder"
@@ -606,12 +682,12 @@ get_chrome() {
 chrome_plist() { echo "$HOME/Library/LaunchAgents/$CHROME_LABEL.plist"; }
 chrome_unit() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$CHROME_UNIT"; }
 
-# The service's command, one word to a line.
+# The service's command, one word to a line. It names the Chrome chosen here, so the service never
+# picks one of its own (a snap Chromium).
 chrome_command() {
   printf '%s\n' "$code/cloud_computer/.venv/bin/cloud-computer" serve --this-computer \
     --data-dir "$atlas_home/atlas-chrome" --key-hash-file "$atlas_home/atlas-chrome/key.sha256" \
-    --port "$CHROME_PORT"
-  [ -z "$fetched_chrome" ] || printf '%s\n' --chrome "$fetched_chrome"
+    --port "$chrome_port" --chrome "$chrome"
 }
 
 write_chrome_mac_service() {
@@ -692,12 +768,33 @@ start_chrome_service() {
   fi
 }
 
-# Up once /activity gives any answer: it refuses a caller without the key.
+# What port $1's /activity answers this profile's key: 200 from its own Atlas's Chrome, another
+# code from anything else there (another user's Atlas's Chrome refuses it), 000 with nothing there.
+chrome_answer() {
+  curl -s -o /dev/null -w '%{http_code}' \
+    -H "Authorization: Bearer $(cat "$atlas_home/credentials/atlas-chrome.key" 2>/dev/null)" \
+    "http://127.0.0.1:$1/activity" 2>/dev/null
+}
+
+# Sets chrome_port to where Atlas's Chrome listens: the port this install chose before, else
+# $CHROME_PORT, or, while something but this profile's own Chrome answers there (another user's
+# Atlas on this computer), the next one, remembered in the settings.
+choose_chrome_port() {
+  wanted=${saved_chrome_port:-$CHROME_PORT}
+  chrome_port=$wanted
+  while [ "$chrome_port" -lt $((wanted + 100)) ]; do
+    case "$(chrome_answer "$chrome_port")" in "" | 000 | 200) break ;; esac
+    chrome_port=$((chrome_port + 1))
+  done
+  [ "$chrome_port" = "$wanted" ] ||
+    say_note "Another Atlas on this computer has port $wanted, so this one's Chrome listens on $chrome_port."
+}
+
+# Up once /activity answers this profile's key: another user's Atlas's Chrome on the port refuses it.
 wait_for_chrome() {
   tries=0
   while [ "$tries" -lt 30 ]; do
-    status=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$CHROME_PORT/activity" 2>/dev/null)
-    case "$status" in "" | 000) ;; *) return 0 ;; esac
+    [ "$(chrome_answer "$chrome_port")" = 200 ] && return 0
     tries=$((tries + 1))
     sleep 1
   done
@@ -711,16 +808,68 @@ wait_for_chrome() {
 
 run_atlas_chrome() {
   say_step chrome "Setting up Atlas's own Chrome on this computer"
+  choose_chrome_port
+  write_settings
   if (cd "$code/cloud_computer" && quietly uv_env sync --locked --no-dev) &&
     [ -x "$code/cloud_computer/.venv/bin/cloud-computer" ] &&
     get_chrome &&
-    (cd "$atlas_home" && quietly env ATLAS_HOME="$atlas_home" "$atlas" chrome set-up --port "$CHROME_PORT") &&
+    (cd "$atlas_home" && quietly env ATLAS_HOME="$atlas_home" "$atlas" chrome set-up --port "$chrome_port") &&
     start_chrome_service && wait_for_chrome; then
     say_note "Atlas's Chrome runs hidden on this computer, with its own profile in $atlas_home/atlas-chrome."
+  elif [ -n "$chrome_blocked" ]; then
+    say_note "$CHROME_BLOCKED_WORDS"
+    say_note "    $GOOGLE_CHROME_COMMAND"
+    say_note "Then run this again, and Atlas uses it."
+    chrome_failed=yes
+  elif [ -n "$chrome_said" ]; then
+    say_note "$CHROME_CANT_START_WORDS"
+    say_note "    $chrome_said"
+    say_note "Fix that, then run this again."
+    chrome_failed=yes
   else
     say_note "Atlas's Chrome didn't start, so Atlas can't browse the web yet; install.log says why. Run this again to try once more."
     chrome_failed=yes
   fi
+  [ -n "$chrome_failed" ] || return 0
+  serving=$(service_chrome)
+  if [ -n "$serving" ] && ! still_runs "$serving"; then stop_atlas_chrome; fi
+}
+
+# The Chrome Atlas's Chrome's service names (its --chrome), as this run left it, or nothing when
+# there is no service.
+service_chrome() {
+  if [ "$os" = macos ]; then
+    [ -f "$(chrome_plist)" ] &&
+      sed -n '/<string>--chrome<\/string>/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$(chrome_plist)"
+  else
+    [ -f "$(chrome_unit)" ] && sed -n 's/^ExecStart=.*"--chrome" "\([^"]*\)".*/\1/p' "$(chrome_unit)"
+  fi
+  return 0
+}
+
+# Whether Chrome $1 can still run here: there, and on Linux it starts (chrome_starts), keeping
+# this run's chrome_said for exit 10's words.
+still_runs() {
+  [ -x "$1" ] || return 1
+  [ "$os" = macos ] && return 0
+  said=$chrome_said
+  chrome_starts "$1"
+  runs=$?
+  chrome_said=$said
+  return "$runs"
+}
+
+# A run that fails to set Atlas's Chrome up while its service names a Chrome that can no longer
+# run (Google Chrome removed since) takes that service away, so nothing serves from a Chrome
+# that's gone, and points the engine at no Atlas's Chrome (`atlas chrome off`), as a first install
+# whose Chrome failed leaves it; --no-browser does too, service or none. A service whose Chrome
+# still runs (a download or a set-up that failed this once, or a service this run just set up that
+# was slow to answer) stays for systemd or launchd to retry. The profile and key stay, so a run
+# once Chrome works sets it up again with the user's sign-ins.
+stop_atlas_chrome() {
+  remove_atlas_chrome
+  (cd "$atlas_home" && quietly env ATLAS_HOME="$atlas_home" "$atlas" chrome off) ||
+    fail 1 "couldn't point the engine away from Atlas's Chrome (atlas chrome off failed)."
 }
 
 # Its service goes; its profile (the user's sign-ins) and key stay with the data.
@@ -736,9 +885,32 @@ remove_atlas_chrome() {
   fi
 }
 
+# The machine line carries the words the app shows, and the command when one fixes it. Atlas keeps
+# why for the health line (`atlas chrome cant-start`) until its Chrome is set up again.
 exit_chrome_failed() {
-  [ -n "$machine" ] && printf 'failed\t10\t%s\n' "Atlas's Chrome didn't start"
+  if [ -n "$chrome_blocked" ]; then
+    note_chrome_cant_start "AppArmor blocks its Chrome" \
+      "This computer's security settings (AppArmor) stop the Chrome Atlas downloads from using its sandbox, and Atlas never browses without one. Install Google Chrome with the command Copy command copies, then run Atlas's install command again." \
+      "$GOOGLE_CHROME_COMMAND"
+  elif [ -n "$chrome_said" ]; then
+    note_chrome_cant_start "its Chrome can't start. Chrome said: $chrome_said" \
+      "Fix what Chrome said, then run Atlas's install command again."
+  else
+    note_chrome_cant_start "its Chrome didn't start" \
+      "Run Atlas's install command again to try once more: install.log says why."
+  fi
+  if [ -n "$machine" ] && [ -n "$chrome_blocked" ]; then
+    printf 'failed\t10\t%s\t%s\n' "$CHROME_BLOCKED_WORDS" "$GOOGLE_CHROME_COMMAND"
+  elif [ -n "$machine" ] && [ -n "$chrome_said" ]; then
+    printf 'failed\t10\t%s %s\n' "$CHROME_CANT_START_WORDS" "$chrome_said"
+  elif [ -n "$machine" ]; then
+    printf 'failed\t10\t%s\n' "Atlas's Chrome didn't start, so Atlas can't browse the web yet."
+  fi
   exit 10
+}
+
+note_chrome_cant_start() {
+  (cd "$atlas_home" && quietly env ATLAS_HOME="$atlas_home" "$atlas" chrome cant-start --why "$1" --fix "$2" --run "${3:-}")
 }
 
 read_settings() {
@@ -746,6 +918,7 @@ read_settings() {
   saved_ref=""
   saved_port=""
   saved_browser=""
+  saved_chrome_port=""
   [ -f "$install_dir/settings" ] || return 0
   while IFS='=' read -r key value; do
     case "$key" in
@@ -753,12 +926,14 @@ read_settings() {
       ref) saved_ref=$value ;;
       port) saved_port=$value ;;
       browser) saved_browser=$value ;;
+      chrome_port) saved_chrome_port=$value ;;
     esac
   done <"$install_dir/settings"
 }
 
 write_settings() {
   printf 'source=%s\nref=%s\nport=%s\nbrowser=%s\n' "$source" "$ref" "$port" "$browser" >"$install_dir/settings"
+  [ -z "$chrome_port" ] || printf 'chrome_port=%s\n' "$chrome_port" >>"$install_dir/settings"
 }
 
 install() {
@@ -780,6 +955,7 @@ install() {
   fi
   port=${port_flag:-${saved_port:-$DEFAULT_PORT}}
   browser=${browser_flag:-${saved_browser:-yes}}
+  chrome_port=$saved_chrome_port
   code="$install_dir/code"
   client="$atlas_home/client.json"
 
@@ -790,7 +966,7 @@ install() {
   set_up_profile
   make_vault_key
   [ "$cloud_computer" = docker ] && run_cloud_computer
-  if [ "$browser" = yes ]; then run_atlas_chrome; else remove_atlas_chrome; fi
+  if [ "$browser" = yes ]; then run_atlas_chrome; else stop_atlas_chrome; fi
   start_service
   wait_for_engine
   say_note "The engine answers on 127.0.0.1:$port."
@@ -896,6 +1072,9 @@ main() {
   app_place=""
   cloud_failed=""
   chrome_failed=""
+  chrome_blocked=""
+  chrome_said=""
+  chrome=""
   detect_system
   if [ "$mode" = uninstall ]; then uninstall; else install; fi
 }

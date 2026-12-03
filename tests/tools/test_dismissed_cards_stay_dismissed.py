@@ -85,7 +85,7 @@ def _context(
     )
 
 
-def _proposed(context: ToolContext, payload: JsonObject, *, account: str = "vivek") -> Card:
+def _proposed(context: ToolContext, payload: JsonObject, *, account: str = "rowan") -> Card:
     return create_card(
         context.database,
         session_id=context.session_id,
@@ -209,7 +209,7 @@ def test_the_same_reply_from_another_account_waits_for_the_user(
 ) -> None:
     _dismissed(database, _reply(), "pressed")
     context = _context(database, "event")
-    again = _proposed(context, _reply(), account="vivek-work")
+    again = _proposed(context, _reply(), account="rowan-work")
 
     assert _decide(again, context) == WaitsOnCard(PROPOSED, again.id)
 

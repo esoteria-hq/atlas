@@ -20,7 +20,6 @@ from atlas.harness.coordinator_prompt import ROUND_OPENING
 from atlas.store.db import connect
 from tests.api.fake_mac import mac_on_the_line
 from tests.api.google_accounts import connect_google
-from tests.api.grok_words import grok_words
 from tests.api.memory_calls import write_entries
 from tests.api.open_item_cards import an_open_item
 from tests.api.rpc import Rpc
@@ -28,6 +27,7 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
 from tests.fakes.side_calls import is_coordinator_call
+from tests.outside_words import outside_words
 from tests.waits import HANG_GUARD
 
 
@@ -420,10 +420,10 @@ def test_a_rounds_request_carries_the_standing_job_and_v2s_sections_and_no_turn_
     assert "Paused is not dismissed" in instructions
     assert "These show the judgment to use, not a shape to copy." in instructions
     assert "## Work Atlas starts on its own" in instructions
-    # Muse's lines.
+    # The full-picture lines.
     assert "## You may not have the full picture" in instructions
     assert "Give the user an easy way to tell you they have already handled it." in instructions
-    # v2's shared sections, Grok Bot's safety preamble word for word.
+    # v2's shared sections, the safety preamble word for word.
     assert chat_sections.SAFETY in instructions
     for heading in (
         "## Never fabricate data",
@@ -444,7 +444,7 @@ def test_a_rounds_request_carries_the_standing_job_and_v2s_sections_and_no_turn_
     # It brings no card and has no turn to give the user.
     assert "SendToUser" not in instructions and "How a turn works" not in instructions
     assert "end_turn" not in instructions
-    assert grok_words(instructions) == []
+    assert outside_words(instructions) == []
 
 
 def test_a_due_round_starts_before_the_coordinator_takes_the_reports_that_waited_for_it(

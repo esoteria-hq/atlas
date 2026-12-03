@@ -1,9 +1,9 @@
 """The Vault on the wire: Settings › Vault's methods (vault.list, vault.save, vault.update,
 vault.save_login, vault.update_login, vault.delete) and the arguments of the model's vault tools.
 The shapes are `atlas.vault_entries`'s, declared here so the desktop's types come from them; the
-tools check calls against the same models (.scratch/cloud-computer-grok/spec.md, The Vault). A
+tools check calls against the same models (docs/specs/2026-10-29-cloud-computer.md, The Vault). A
 login's password crosses the wire only into the engine (saving or changing it), never out of it:
-no answer holds one, as Grok Bot's Vault shows a saved password to nobody."""
+no answer holds one: the Vault shows a saved password to nobody."""
 
 from typing import Annotated, Literal
 

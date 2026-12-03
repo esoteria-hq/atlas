@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>IndexedDB sign-in</title></head>
+<body>
+  <p id="state">Reading</p>
+  <script>
+    // A site that keeps its sign-in in IndexedDB only: ?sign-in stores it as the page loads.
+    const opening = indexedDB.open("site-auth", 1);
+    opening.onupgradeneeded = () => opening.result.createObjectStore("users");
+    opening.onsuccess = () => {
+      const store = opening.result.transaction("users", "readwrite").objectStore("users");
+      if (new URLSearchParams(location.search).has("sign-in")) store.put("dana", "current");
+      const read = store.get("current");
+      read.onsuccess = () => {
+        document.getElementById("state").textContent = read.result
+          ? "IndexedDB: signed in as Dana" : "IndexedDB: signed out";
+      };
+    };
+  </script>
+</body>
+</html>

@@ -7,6 +7,7 @@ import { Fragment, useSyncExternalStore } from "react";
 import { Icon } from "../../components/icon";
 import { TalkKey } from "../../components/voice-keys";
 import { Button } from "../../components/ui/button";
+import { toast } from "../../components/toast";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { sectionLabel } from "./nav";
@@ -120,8 +121,9 @@ export function TopBar({
  * first lost connection, by its app's name alone ("Atlas lost access to Slack."), with Reconnect,
  * which opens that connector's own drawer, and a × that puts that problem away until it is fixed
  * (live 2026-10-22: a lost Slack sat over every page until reconnected); a different one shows,
- * and so does the same one once it was fixed and comes back. Its whole words are its title and
- * its description. */
+ * and so does the same one once it was fixed and comes back; else, on a Self-hosted Atlas, that
+ * Atlas can't browse on this computer and why, with Copy command and the same ×, gone by itself
+ * once its Chrome starts. Its whole words are its title and its description. */
 export function BarLine() {
   const health = useHealth();
   const alert = health.data;
@@ -144,7 +146,12 @@ export function BarLine() {
         act={
           alert.startsPlan
             ? { label: "Start a plan", run: () => void window.atlas.account.startPlan() }
-            : undefined
+            : alert.opensModel
+              ? {
+                  label: "Open Settings › Model",
+                  run: () => navigator.go("settings", { tab: "model" }),
+                }
+              : undefined
         }
       />
     );
@@ -162,6 +169,20 @@ export function BarLine() {
     );
   if (!alert) return null;
   if (words === dismissed) return null;
+  // A Self-hosted Atlas's own Chrome can't start: why on the line, what fixes it in its title, and
+  // its key copies the command to run, as nothing in the window can run it.
+  if (alert.kind === "browser") {
+    const command = alert.command;
+    return (
+      <TopBarLine
+        text={`${alert.text}.`}
+        detail={alert.detail}
+        yields
+        act={command ? { label: "Copy command", run: () => void copyCommand(command) } : undefined}
+        onClose={() => dismiss(words)}
+      />
+    );
+  }
   const connector = alert.connector;
   // A loss is said once on a page (R80): not on Connectors, whose line and tile say it with their
   // own key, nor on Needs you or Home while the lost connection's own card is listed there (R70);
@@ -197,6 +218,12 @@ export function BarLine() {
       onClose={() => dismiss(words)}
     />
   );
+}
+
+/** Puts the command that lets Atlas browse again on the clipboard, and says where to run it. */
+async function copyCommand(command: string): Promise<void> {
+  const copied = (await window.atlas.clipboard?.writeText(command).catch(() => false)) ?? false;
+  toast(copied ? "Command copied. Run it in a terminal on this computer." : command);
 }
 
 /** The slot itself: a line of words, an optional key and an optional ×. Named "Atlas's health"

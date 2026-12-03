@@ -1,7 +1,7 @@
 // What an area's openings and starters are (FIX-SPEC-R6 S6, R160; since FIX-SPEC-AREAS, `Atlas
 // noticed` draws the openings and `Start something` the starters, so the starter rows are gone). An Opening is about this person's
 // work and carries what Atlas saw; today its one source is `routine.suggestions` (engine ask 4,
-// `can.suggestions`, adds the rest; needs Vivek, V28). A Starter is what a test proves Atlas does
+// `can.suggestions`, adds the rest; V28). A Starter is what a test proves Atlas does
 // here (S1). The two never share the section: with any opening, the first is the row and the rest
 // wait their turn; with none, the starters are the rows. `can.list` and `can.suggestions` are not
 // in the generated contract yet, so the interim reads below are the only ones (S24).

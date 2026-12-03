@@ -104,7 +104,7 @@ class NothingBrought:
 
 type Facts = ApprovalFacts | AtlasFacts | NothingBrought
 
-_WENT: frozenset[OutcomeState] = frozenset({"went", "saved", "working", "cant_tell"})
+_WENT: frozenset[OutcomeState] = frozenset({"went", "handed_back", "saved", "working", "cant_tell"})
 
 
 def fate(facts: Facts, *, now: float) -> Fate:

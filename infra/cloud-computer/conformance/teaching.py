@@ -71,8 +71,8 @@ def verify_teaching(ask: Callable[..., tuple[int, dict[str, Any]]], key: str) ->
 
 
 def verify_discard_keeps_control(ask: Callable[..., tuple[int, dict[str, Any]]], key: str) -> None:
-    """Discard while recording deletes the video and leaves the user holding the task, as Grok
-    Bot's Discard does; the engine's restart delete (`give_back`) gives it back to Atlas."""
+    """Discard while recording deletes the video and leaves the user holding the task;
+    the engine's restart delete (`give_back`) gives it back to Atlas."""
     identity = f"discard-{time.time_ns()}"
     owner = {"session_id": identity, "task_id": identity, "trigger": "chat", "epoch": 1}
     ask("/tasks/claim", owner, key, expect=200)

@@ -1,4 +1,4 @@
-// An email or Slack draft card's approval menu, Grok Bot's "Needs approval ▾" at the left of its
+// An email or Slack draft card's approval menu, "Needs approval ▾" at the left of its
 // keys (`.scratch/card-parity/issues/07-draft-card.md`; words from the design page): Allow these
 // recipients rides with the user's Send and is added to the Allow rules only once the send went,
 // the card saying which; Send without a draft turns the account's drafts off and leaves this card
@@ -12,14 +12,14 @@ import { FakeSettings } from "./fake-settings";
 import { engineDoes, messageBox } from "./open-session";
 import { openMainWindow, settingsTo } from "./open-main-window";
 
-const RULE = "Send emails from vivek@esoteria.ai to sam@acme.com without a draft card";
+const RULE = "Send emails from rowan@example.com to sam@acme.com without a draft card";
 
 const DRAFT: ApprovalCard = {
   id: "card-1",
   session_id: "session-1",
   place: "chat",
   kind: "email.send",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: "Email to sam@acme.com: Follow-up",
   status: "pending",
   edited: false,
@@ -145,7 +145,7 @@ describe("a draft card's Needs approval menu", () => {
   it("shows the rule for the recipients typed, and saves exactly that sentence once it went", async () => {
     const { engine, user } = await proposed();
     const typed =
-      "Send emails from vivek@esoteria.ai to sam@acme.com and priya@acme.com without a draft card";
+      "Send emails from rowan@example.com to sam@acme.com and priya@acme.com without a draft card";
     await user.click(menu());
     await user.click(screen.getByRole("menuitemradio", { name: "Allow these recipients" }));
 
@@ -247,7 +247,7 @@ describe("a draft card's Needs approval menu", () => {
 });
 
 describe("why a draft card waits", () => {
-  it("says no Auto Review reason on a card a block brought the user, as Grok Bot's draft says none", async () => {
+  it("says no Auto Review reason on a card a block brought the user", async () => {
     await proposed({
       auto_review_reason: "Nobody asked to send this to Sam without a draft.",
     });

@@ -17,8 +17,8 @@ class ApprovalReviseParams(Keyed):
     # The change, in the rep's words, spoken or typed: "make it shorter", "say Thursday instead".
     words: str = Field(min_length=1, max_length=2000)
     # The fields the user changed on the card and hasn't sent, as approval.decide takes them: the
-    # change is made over them, and the new version keeps them, as Grok Bot's card edits travel
-    # with its Send (~/code/grok-re/system-prompt/cards/CARD-STATES-AND-RELIABILITY.md:337).
+    # change is made over them, and the new version keeps them, as a card's edits travel
+    # with its Send.
     edits: ApprovalEdits | None = None
 
 

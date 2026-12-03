@@ -1,7 +1,7 @@
 // The chat socket's lifecycle, declared once (docs/adr/2026-11-10-every-lifecycle-is-declared-once.md):
 // every state the engine client's connection can be in, the moves between them, and what each
 // says to its listeners. How long it waits before dialling again is the rule every line to Atlas
-// keeps (redial.ts); a socket silent for 60 s is dropped (Grok Bot's stall watchdog).
+// keeps (redial.ts); a socket silent for 60 s is dropped.
 import { CLOSED_BY_THE_ENGINE } from "./redial";
 
 /** What the connection says it is: `not-set-up`, main has no server for Atlas (no client.json)
@@ -125,7 +125,7 @@ export function leave(link: Link, next: Link): void {
 
 export const HEARTBEAT_INTERVAL_MS = 15_000;
 /** An open socket the engine has said nothing on for this long, a ping unanswered, is dropped
- * and dialled again (Grok Bot's stall watchdog). */
+ * and dialled again. */
 export const SILENT_MS = 60_000;
 export const CONNECT_TIMEOUT_MS = 15_000;
 

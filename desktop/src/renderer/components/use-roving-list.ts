@@ -1,5 +1,5 @@
 // A list the keyboard walks (HIG focus-and-selection, keyboards, lists-and-tables; Apple audit item
-// 10, Akash 2026-10-14): Tab reaches the list once, on one row, and the arrows move within it.
+// 10): Tab reaches the list once, on one row, and the arrows move within it.
 // ArrowUp and ArrowDown go row to row, Home and End to the ends; Return opens the row (a row that
 // is a button opens itself; `onOpen` is for one that isn't, and none means Return does nothing);
 // with `typeSelect`, typing a name's first letters goes to it. Rows are the elements marked

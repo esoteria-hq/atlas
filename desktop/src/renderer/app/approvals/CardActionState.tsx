@@ -16,9 +16,9 @@ export function useCardState(card: ApprovalCard): CardState | null {
 }
 
 /** What a decided card's pill says (`now` in milliseconds, for a rate limit's countdown), and the
- * line of why under its heading, as the engine decided them: Atlas working on it ("Sending…",
- * "Checking…", "Retrying in 12 s"), not knowing whether it went, its yes failed with nothing
- * gone, else how it settled. */
+ * line of why under its heading (a failed one's reason under it), as the engine decided them:
+ * Atlas working on it ("Sending…", "Checking…", "Retrying in 12 s"), not knowing whether it went,
+ * its yes failed with nothing gone, else how it settled. */
 export function cardState(card: ApprovalCard, now: number): CardState | null {
   const outcome = outcomeOf(card);
   const look = LOOK[outcome.state];
@@ -32,7 +32,11 @@ export function cardState(card: ApprovalCard, now: number): CardState | null {
       why,
     };
   }
-  return outcome.word === null ? null : { tone: look.pill, word: outcome.word, why };
+  if (outcome.word === null) return null;
+  // A failed card's line is the engine's own sentence for its kind when it has one
+  // (`stopped_on`); the reason it came back with is said under it, once.
+  const failedWith = outcome.state === "failed" && card.problem !== why ? card.problem : null;
+  return { tone: look.pill, word: outcome.word, why, reason: failedWith };
 }
 
 /** "Open in Gmail" (or wherever its link goes), once it went there; nothing otherwise. */

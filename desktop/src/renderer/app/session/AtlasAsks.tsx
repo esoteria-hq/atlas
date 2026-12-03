@@ -274,7 +274,7 @@ function TaskAsks({
       }
       inChat={!task.parent_id}
       problem={problem}
-      // The chat's own question has Grok Bot's Dismiss alone (`QuestionCard`'s): Atlas carries on
+      // The chat's own question has Dismiss alone (`QuestionCard`'s): Atlas carries on
       // without an answer. A helper job's keeps Not now and Dismiss, which stops that work.
       notNow={
         task.optional_question_id || !task.parent_id

@@ -1,6 +1,6 @@
 // Which connections' views the user switched off (FIX-SPEC-R6 S35, Manage's `Show its views in
 // Atlas`): kept on this computer, by the connection's name, since a view's card names its
-// connection only so (views ask 34; needs Vivek: V45 for the id; views ask 38, not yet on the
+// connection only so (views ask 34; V45 for the id; views ask 38, not yet on the
 // list, to keep it in the engine and not fetch the page at all). On by default. Off: no card and no row is drawn for that
 // connection's views in any chat, a pane showing one closes, and its frames are let go.
 import { useStore } from "@nanostores/react";

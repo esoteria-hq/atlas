@@ -1,4 +1,4 @@
-// Speaking to Atlas inside its own window (Akash, 2026-10-10: voice first on every screen; this
+// Speaking to Atlas inside its own window (voice first on every screen; this
 // reverses compose spec's "nothing approves by voice"). Two pieces of shared state:
 // - the target: the one card a spoken "approve", "make it shorter" or "not now" acts on. It is
 //   the newest waiting card until the rep points at or focuses another, or "next" or a click
@@ -282,8 +282,8 @@ export const undoHeard = (target: string) => {
   $heard.set(Object.fromEntries(Object.entries($heard.get()).filter(([id]) => id !== target)));
 };
 
-/** How long `heard` waits for Undo before it goes: an approval card's decision goes at once, as
- * Grok's does (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md); a yes on a
+/** How long `heard` waits for Undo before it goes: an approval card's decision goes at once
+ * (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md); a yes on a
  * card Atlas proposed waits for its Undo. */
 export const undoFor = (heard: Heard) =>
   heard.reviewedCard ? 0 : heard.pressed ? pressedUndoMs : UNDO_MS;

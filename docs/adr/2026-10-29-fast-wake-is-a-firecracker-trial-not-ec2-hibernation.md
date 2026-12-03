@@ -3,8 +3,8 @@
 Supersedes the rollout plan in
 `docs/adr/2026-10-16-ec2-cloud-computers-preserve-running-state-during-idle-sleep.md`.
 
-The goal was a cloud computer that wakes in seconds with its open pages still there, as Grok Bot's
-Firecracker machine does. EC2 hibernation keeps memory but doesn't wake faster:
+The goal was a cloud computer that wakes in seconds with its open pages still there.
+EC2 hibernation keeps memory but doesn't wake faster:
 
 - our own AWS run measured 66.85 s for a memory restore against 51.28 s for a cold start
   (`.scratch/ec2-hibernation/aws-acceptance-2026-10-17.md`);

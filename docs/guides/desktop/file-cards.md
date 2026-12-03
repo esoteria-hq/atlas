@@ -77,7 +77,7 @@ name, as Atlas writes a file again under its name: a deck's storyboard, then the
 takes the pane's place and the switcher's line (`follow`). A card pressed always shows its own
 version, an older one included.
 
-A picture never opens in the pane (developer, 2026-11-04, Grok Bot's way): wherever it is pressed
+A picture never opens in the pane (developer, 2026-11-04): wherever it is pressed
 (a chat's picture, a sent one, a card's file, a Mac picture, a result card's file, a document's
 files, a row on What Atlas did) it opens in the picture viewer (`app/files/PictureViewer.tsx`):
 large in the middle of the window over the dimmed app, its caption (its name) under it, Download
@@ -94,7 +94,9 @@ and published files, and opening one never wakes the cloud computer.
 
 A card's and the pane's keys also have Share (a file Atlas made and kept): `SharePanel.tsx` under
 the preview, the shares open now with Copy link and Revoke, and Share with people or a link that
-ends (`share.create`, `share.list`, `share.revoke`). Which file's panel is open is one atom,
+ends (`share.create`, `share.list`, `share.revoke`). On an Atlas nobody else can reach
+(`share.list`'s `reachable` false: a self-hosted one) it shows only `Links need Atlas to be
+reachable from the internet.` and Download instead. Which file's panel is open is one atom,
 `store/sharing.ts`'s `$sharingNext`, for the card's key, the pane's and What Atlas did's alike.
 
 A Doc's card (kind `doc`, `<title>.doc.md`, its word "Doc") opens in the pane as
@@ -138,7 +140,7 @@ reads the file and the Canvas into the queries the pane reads. The pane shows a 
 first render (`CanvasFrames.drawn`), moved in with `moveBefore`, which keeps its page (an iframe
 moved any other way loads again), and back out when it closes, kept `KEEP_MS` for the pane to
 show it again; one Canvas has one frame, a newer version's taking its place. A frame not drawn
-yet shows a page's outline (Grok Bot's page skeleton) until it loads.
+yet shows a page's outline until it loads.
 
 GitHubRepositories selects repositories after connection. Published Trail sources preview bounded
 Office text and original image/PDF/video without cloud wake; downloads still pass through main.

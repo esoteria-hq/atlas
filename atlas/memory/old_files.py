@@ -1,5 +1,5 @@
 """The files' lines whatever shape they are in, and the one-time move of Hermes's `§` files into
-Muse's layout (`convert`), under both files' locks, every line moved in the memory log.
+sections (`convert`), under both files' locks, every line moved in the memory log.
 
 A converted file's old text is kept beside it as `<file>.bak.<time>`. A file Atlas can't decode is
 kept the same way and started again empty; one it can't open at all is left alone until the next

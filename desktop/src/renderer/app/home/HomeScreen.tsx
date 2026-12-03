@@ -1,6 +1,6 @@
 // Home (brand v5, from old Atlas apps/desktop/src/renderer/views/atlas/HomeScreen.tsx): Atlas's
 // orb on the greeting's line, one line of what the day holds, the ask box, then Today's output
-// (what Atlas wrote, found and did for the day, the morning brief open; Akash 2026-10-30) and what
+// (what Atlas wrote, found and did for the day, the morning brief open) and what
 // stops Atlas (its questions and stuck cards, the first open and the rest a line each), what stops
 // Atlas first whenever anything does (A-R18), then today's meetings. Nothing here is only a link to
 // somewhere else: the work itself is on the first screen.
@@ -15,13 +15,11 @@ import { useRep } from "../../api/rep";
 import { needCounts, useNeeds } from "../../api/needs";
 import { useModelOff } from "../../api/health";
 import { Orb } from "../../components/orb/Orb";
-import { READ_COLUMN } from "../../components/page";
+import { ReadFailed, READ_COLUMN } from "../../components/page";
 import { cn } from "../../lib/utils";
 import { variant } from "../../lib/variant";
 import { greetingDraw, rememberGreeted, useGreetedHere } from "../../store/home-greeted";
 import { useNavigator } from "../../store/nav";
-import { useReachNow } from "../../store/reach";
-import { REACH_WORDS } from "../../../shared/reach";
 import { needsSentence } from "../needs/NeedsLine";
 import { useScreenMeta } from "../shell/screen-meta";
 import { AskBox } from "./AskBox";
@@ -53,12 +51,16 @@ export function HomeScreen() {
   const discovering = discoveryWords(discovery);
   const greeting = useGreeting(rep.isPending, rep.data?.name ?? null);
   // Everything that needs the user, wherever it was asked, said in the words Needs you says it.
-  const { items, loaded: needsRead, failed: needsFailed } = useNeeds();
+  const {
+    items,
+    loaded: needsRead,
+    failed: needsFailed,
+    retry: needsRetry,
+    busy: needsBusy,
+  } = useNeeds();
   const needs = needsSentence(items);
   // D-b8: a sentence that says nothing waits is drawn only from a read of what needs the user that
-  // arrived. While that read has failed, the line says so: in the top bar's words while Atlas is
-  // out of reach, else that it couldn't read what needs you.
-  const offline = useReachNow() === "offline";
+  // arrived. While that read has failed, the line says so in the pages' own shape, with Try again.
   const output = useStore($homeOutput);
   // One list the arrows walk across Today's output, what stops Atlas and the meetings (REDESIGN-R5
   // 3.3): from rest ArrowDown enters it.
@@ -139,35 +141,37 @@ export function HomeScreen() {
               {greeting}
             </h1>
           </div>
-          <p className="m-0 min-h-[22px] text-row leading-[1.55] text-ink-3">
-            {firstRun === "connect"
-              ? "Connect your email and Atlas starts looking."
-              : day.length
-                ? // What stops Atlas is said in ink, as Needs you says it (R59).
-                  day.map((words, i) => (
-                    <Fragment key={i}>
-                      {i > 0 && " "}
-                      {i === 0 && needs?.stopped ? (
-                        <span className="font-medium text-ink">{words}</span>
-                      ) : (
-                        words
-                      )}
-                    </Fragment>
-                  ))
-                : (discovering ??
-                  (!greeting || discoveryQuery.isPending
-                    ? ""
-                    : needsFailed
-                      ? offline
-                        ? REACH_WORDS.offline.banner?.words
-                        : "Atlas couldn't read what needs you."
+          {needsFailed && !firstRun ? (
+            <div className="flex justify-center">
+              <ReadFailed what="what needs you" onRetry={needsRetry} busy={needsBusy} />
+            </div>
+          ) : (
+            <p className="m-0 min-h-[22px] text-row leading-[1.55] text-ink-3">
+              {firstRun === "connect"
+                ? "Connect your email and Atlas starts looking."
+                : day.length
+                  ? // What stops Atlas is said in ink, as Needs you says it (R59).
+                    day.map((words, i) => (
+                      <Fragment key={i}>
+                        {i > 0 && " "}
+                        {i === 0 && needs?.stopped ? (
+                          <span className="font-medium text-ink">{words}</span>
+                        ) : (
+                          words
+                        )}
+                      </Fragment>
+                    ))
+                  : (discovering ??
+                    (!greeting || discoveryQuery.isPending
+                      ? ""
                       : !needsRead
                         ? ""
                         : // With nothing today either, Home's empty state is this one line (R29).
                           output === "empty"
                           ? "Atlas hasn't found anything yet today."
                           : "Nothing needs you right now."))}
-          </p>
+            </p>
+          )}
           {!day.length && asksForMail && <ConnectMail main={firstRun === "connect"} />}
           {!firstRun && <FinancialLines />}
         </div>
@@ -190,7 +194,7 @@ export function HomeScreen() {
       >
         {/* A-R18 (FIX-SPEC-AREAS): what stops Atlas comes first whenever Atlas is stopped, then
             Today; with no stop it draws nothing, so Today is first. Only what holds Atlas's work
-            up: the rest waits on Needs you (Akash 2026-10-30; issue 76). Neither is drawn in a
+            up: the rest waits on Needs you (issue 76). Neither is drawn in a
             second place, so a stop coming or going leaves what the user has open in Today. */}
         <HomeNeeds onShut={onShut} showMe={invitation === "show-me" ? openFirst : null} />
         <HomeOutput />

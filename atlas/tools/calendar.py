@@ -334,7 +334,7 @@ class _Change:
 
 
 async def _day_around(context: ToolContext, payload: JsonObject, zone: tzinfo) -> JsonObject:
-    """Grok Bot's invite "with the user's day around it": the user's other events on the day the
+    """An invite "with the user's day around it": the user's other events on the day the
     meeting starts (in `zone`), across their calendars, soonest first; none where they can't be
     read, as the card stands without them."""
     starts = _parsed(payload["start"]).astimezone(zone)

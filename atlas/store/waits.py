@@ -1,8 +1,8 @@
 """Every wait a task can wait on (`tasks.wait_reason`), declared once: a closed set, each wait with
 its kind (on the user, on a limit, on Atlas's own work) and what it means for the user, and the
 named groups readers ask instead of listing waits. A limit stays a wait: it resumes by itself, or
-on the user's Try again, never as a failure (Grok Bot's limits are failure codes,
-~/code/atlas-studies/grokbot/changelog/trace-B.md:334). What each wait means is the one table the
+on the user's Try again, never as a failure.
+What each wait means is the one table the
 engine and the desktop read (generated into `desktop/src/contract/generated.ts` as
 `WAIT_MEANINGS`): Atlas still at work, held by something the user already has in front of them, or
 needing them as an approval card's yes, a question card's answer or a stuck card's fix. Only the
@@ -37,6 +37,7 @@ type Wait = Literal[
     "routine-pause",
     "lost-access",
     "model",
+    "plan-limit",
     "approval",
     "answer",
     "reconciliation",
@@ -100,6 +101,9 @@ WAITS: dict[Wait, Declared] = {
     "lost-access": Declared("user", "held"),
     # Held: the model can't be called for anyone, which the health line says once (`model_holds`).
     "model": Declared("limit", "held"),
+    # Held: the user's own Claude or ChatGPT plan is at its usage limit; the work tries again once
+    # it resets (`task_progress.wait_for_plan`), which the run's own line says.
+    "plan-limit": Declared("limit", "held"),
     "approval": Declared("user", "approval"),
     "answer": Declared("user", "question"),
     "reconciliation": Declared("user", "question"),
@@ -159,7 +163,7 @@ SET_ASIDE = frozenset(of(meanings=("held", "approval", "question", "stuck")))
 ENDED_BY_THE_REP = frozenset[Wait]({"sign-in", "answer", "approval", "reconciliation"})
 # A run that ended on one of these was still the user's own turn in their chat: their answer or
 # Secure Form, their Hand back, their yes on a card, or the chat's own helpers doing what the user
-# asked, whose reports wake it as Grok Bot's do its chat (`tools.users_chat`;
+# asked, whose reports wake it (`tools.users_chat`;
 # docs/adr/2026-11-18-the-chat-its-helpers-wake-is-still-the-users-turn.md).
 STILL_THE_USERS_TURN = (ENDED_BY_THE_REP - {"reconciliation"}) | {CHILDREN}
 # Work going on by itself: its helpers, or a command, report back without the user's Continue.
@@ -204,6 +208,7 @@ TAKES_A_MESSAGE = frozenset[Wait](
         "provider",
         "provider-exhausted",
         "model",
+        "plan-limit",
         "mailboxes",
         "sign-in",
     }

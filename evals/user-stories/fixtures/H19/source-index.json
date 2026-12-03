@@ -1,0 +1,11 @@
+{
+  "account_files": [
+    "01-cedar-account.md",
+    "02-cedar-usage.md",
+    "03-cedar-security.md",
+    "04-birch-account.md",
+    "05-ash-account.md",
+    "06-elm-account.md"
+  ],
+  "appendix": "appendix-a.pdf"
+}

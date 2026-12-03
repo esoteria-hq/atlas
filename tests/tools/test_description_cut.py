@@ -1,4 +1,4 @@
-"""A skill description cut to a length the way Grok Bot cuts one: its "Use when…" sentence kept,
+"""A skill description cut to a length: its "Use when…" sentence kept,
 else ended at a sentence, clause or word end, never mid-word or on a dangling word, never past its
 length."""
 

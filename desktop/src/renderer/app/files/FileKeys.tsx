@@ -180,7 +180,7 @@ export function FileKeys({
           </Button>
         )}
       </div>
-      {showingShares && file.retained && <SharePanel fileId={file.id} name={file.name} />}
+      {showingShares && file.retained && <SharePanel file={file} />}
       {offline && !drive && !driveFile && (
         <p className="m-0 flex items-center gap-1.5 text-faint text-ink-3">
           <Icon name="globe" size="xs" />

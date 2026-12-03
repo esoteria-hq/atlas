@@ -415,7 +415,7 @@ const REMOVAL: ApprovalCard = {
   ...PRICING_DRAFT,
   id: "rosa-card",
   // A card in Rosa's chat is a chat card, as the engine places it: the FE pass keeps a chat card's
-  // keys as Grok Bot's are, never behind More (FIX-SPEC-R5 R4; merge B1).
+  // keys as they are, never behind More (FIX-SPEC-R5 R4; merge B1).
   place: "chat",
   kind: "browser.send",
   account: "www.linkedin.com",

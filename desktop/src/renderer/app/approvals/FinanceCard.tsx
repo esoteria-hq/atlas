@@ -65,7 +65,7 @@ export function PurchaseShown({
   const more = items.length - shownItems.length;
   return (
     <div className="flex flex-col gap-1">
-      {/* Its title says what and how much, as Grok Bot's "{purchase} · {amount}" (the user,
+      {/* Its title says what and how much, "{purchase} · {amount}" (the user,
           2026-11-06): the body says only how it is paid. */}
       <Lines
         // The amount is in the title; how it pays and what it buys stay in sight (R198): every

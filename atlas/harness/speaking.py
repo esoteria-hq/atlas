@@ -5,9 +5,9 @@ message the user sent into the run, are sent for it and its Trace marked `unsent
 they repeat a message it sent; a step that only kept Atlas's own records (its to-do list, its
 Open items) changes neither, and a call whose card waits on the user answered as a message does
 (the card is the ask: words after it are the run's own). So are a Check-in and words it still
-ends on after Grok Bot's undelivered-reply reminder (`undelivered_reply`), unless they repeat or
+ends on after the undelivered-reply reminder (`undelivered_reply`), unless they repeat or
 the reminder kept them private (after a message with no work since, or while the turn's Subagents
-work: Grok Bot never narrates a wait,
+work: a wait is never narrated,
 docs/adr/2026-11-11-a-chat-tells-every-update-and-never-narrates-a-wait.md; and in a run a
 helper's report woke, reminded even when it sent nothing,
 docs/adr/2026-11-16-a-woken-runs-words-reach-the-user-only-through-send-to-user.md). None of
@@ -189,7 +189,7 @@ async def _spoken(
                 # under it). A Check-in is the closing call's answer, which can't call
                 # SendToUser; words written after being told they reached nobody are meant for
                 # the user, unless the reminder left sending them to the model alone. A wake for
-                # news may end in silence (Grok Bot's revival), so its words alone are its own.
+                # news may end in silence, so its words alone are its own.
                 ended = turn.ended_on(text, jobs_worked_on(connection, session_id))
                 yield MessageSent(None, ended)
                 keep_sent(ended)
@@ -311,14 +311,16 @@ class _Turn:
 
 # How the run before ended when its task carries on mid-turn with no new message from the user:
 # it yielded (a checkpoint, a clean restart); its model call failed and the task waits on the
-# model API to try it again (`task_progress.defer`), on the model to be callable for anyone
-# (`model_holds`), or on the user's Try again once the API's tries ran out; or its checkpoint
+# model API to try it again (`task_progress.defer`) or on the user's plan to reset
+# (`task_progress.wait_for_plan`), on the model to be callable for anyone (`model_holds`), or on
+# the user's Try again once the API's tries ran out; or its checkpoint
 # couldn't be saved and Atlas picks the work up itself (`resumes`).
 _CUT_OFF: frozenset[tuple[runs.Ending | None, str | None]] = frozenset(
     {
         ("yielded", None),
         ("waiting", "provider"),
         ("waiting", "provider-exhausted"),
+        ("waiting", "plan-limit"),
         ("waiting", model_holds.MODEL),
         ("waiting", resumes.LOST_PLACE),
     }
@@ -425,10 +427,8 @@ class _Status:
     phrase for the kind of work its last step is (`status_line`), kept while the steps stay that
     kind and drawn in turn from the kind's phrases when they change to it; a message or reaction
     leaves it as it is, so a step never clears it. Beside it, whether a step on the cloud computer
-    runs now (`on_the_cloud_computer`), whatever the line says, so a line Atlas set never hides it
-    (Grok Bot lights its header from the chat's running computerUse helpers, not its status words:
-    `~/code/grok-re/static/v0793/extracted/dist/renderer/assets/index.eager-app-Bpx4jnxc.js`
-    app@2914148, app@2914728). Each change of either is a StatusLine to send. A message the user
+    runs now (`on_the_cloud_computer`), whatever the line says, so a line Atlas set never hides it.
+    Each change of either is a StatusLine to send. A message the user
     sends into the run changes nothing: only the run's end clears it."""
 
     def __init__(self) -> None:

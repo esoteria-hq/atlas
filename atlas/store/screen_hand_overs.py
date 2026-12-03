@@ -1,8 +1,7 @@
 """Each chat's hand-over: its cloud computer given to the user, from Take over or Send it myself
-until their Hand back (Grok Bot's pending hand-over, which its server keeps in the agent's live
-state): whether they hold the computer now and the task they took it for, and its asks, the
-website cards whose pages they chose to send themselves, oldest first. The Hand back that ends
-it, whatever it names, has Atlas check them all once (`api.screen_control.hand_back`).
+until their Hand back: whether they hold the computer now and the task they took it for, and its
+asks, the website cards whose pages they chose to send themselves, oldest first. The Hand back
+that ends it, whatever it names, has Atlas check them all once (`api.screen_control.hand_back`).
 Kept in the profile, so an engine restart loses neither who holds the Screen nor what its Hand
 back wakes (docs/adr/2026-11-11-the-hand-over-is-kept-in-the-profile.md)."""
 

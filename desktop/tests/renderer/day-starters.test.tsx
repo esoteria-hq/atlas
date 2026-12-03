@@ -86,7 +86,7 @@ describe("what a new chat offers once Atlas has written the day's starters", () 
 describe("an empty new chat with the day's starters", () => {
   async function openNewChat(engine: FakeEngine) {
     const page = await openMainWindow({ engine });
-    await page.user.click(screen.getByRole("button", { name: "New chat" }));
+    await page.user.click(screen.getByRole("button", { name: "Start a new chat" }));
     const invite = await screen.findByRole("region", { name: "What should we work on?" });
     return { ...page, invite };
   }
@@ -181,7 +181,7 @@ describe("with the model off", () => {
     engine.modelProblem = { problem: "Atlas can't reach its AI model.", since: 1 };
     const { user } = await openMainWindow({ engine });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
-    await user.click(screen.getByRole("button", { name: "New chat" }));
+    await user.click(screen.getByRole("button", { name: "Start a new chat" }));
     const invite = await screen.findByRole("region", { name: "What should we work on?" });
 
     expect(within(invite).queryByText(PREP.words)).toBeNull();
@@ -310,7 +310,7 @@ describe("the starters report what they showed and which was picked", () => {
       engine,
       sources: { reportSuggestions: reports.reportSuggestions },
     });
-    await user.click(screen.getByRole("button", { name: "New chat" }));
+    await user.click(screen.getByRole("button", { name: "Start a new chat" }));
     const invite = await screen.findByRole("region", { name: "What should we work on?" });
     await user.click(await within(invite).findByRole("button", { name: /^Prep me for the 14:00/ }));
     await user.click(within(invite).getByRole("button", { name: "Draft an investor update" }));
@@ -340,7 +340,7 @@ describe("the starters report what they showed and which was picked", () => {
       engine,
       sources: { reportSuggestions: reports.reportSuggestions },
     });
-    await user.click(screen.getByRole("button", { name: "New chat" }));
+    await user.click(screen.getByRole("button", { name: "Start a new chat" }));
     const invite = await screen.findByRole("region", { name: "What should we work on?" });
     await user.click(within(invite).getByRole("button", { name: /^Who has gone quiet/ }));
 

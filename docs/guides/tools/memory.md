@@ -2,7 +2,7 @@
 
 UpdateMemory and RecallMemory, a fact the user wrote handed to the memory upkeep, SearchPastChats and the Glance tools. Moved from `atlas/tools/AGENTS.md`.
 
-- `memory.py` is Grok Bot's `UpdateMemory` and `RecallMemory` over `atlas.memory`
+- `memory.py` holds `UpdateMemory` and `RecallMemory` over `atlas.memory`
   (.scratch/atlas-harness-v2/spec.md, Memory tools). `UpdateMemory {action: write|forget, fact,
   section, words?, users_word?}` writes or forgets one fact, one line in the `section` named
   (USER.md: Name, What to call them, Timezone, Notes, Context; MEMORY.md: Facts, How you sell,
@@ -10,8 +10,8 @@ UpdateMemory and RecallMemory, a fact the user wrote handed to the memory upkeep
   names the fact by its recorded text (`atlas.memory.matching`, typography folded, and the
   prompt's "(you said in chat, …)" after a line copied whole dropped), active or
   archived; a correction is a forget, then a write, which the store logs as the line replaced. A
-  save that breaks the layout is refused with what to do instead. Its description is Grok Bot's
-  with Atlas's sections: save without asking and mention it in passing. Each file is 4,000
+  save that breaks the layout is refused with what to do instead. Its description names
+  Atlas's sections and says: save without asking and mention it in passing. Each file is 4,000
   characters: a save past that succeeds, the lines moved to Archived memory to make room named
   in its result's `archived` (`docs/guides/engine/memory.md`); only a line too long to fit alone is
   refused. `memory`, the old name (`atlas.tool_names`), resolves to `UpdateMemory`, which

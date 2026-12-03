@@ -62,8 +62,8 @@ function noticeMs(text: string, act: boolean): number {
   return Math.min(9_000, Math.max(act ? 6_000 : 2_600, words * 300));
 }
 
-/** The views that may open the capsule with no press (FIX-SPEC-PILL P13; Akash's D1, 2026-11-10:
- * meetings exempt): a call's offer to record and the two-hour "Still in the meeting?". With them,
+/** The views that may open the capsule with no press (FIX-SPEC-PILL P13; meetings exempt): a
+ * call's offer to record and the two-hour "Still in the meeting?". With them,
  * a recording's own view (`rest`) and the meeting controller's notices. Every other view opens the
  * capsule only inside a press the user started: the key, the menu bar's Talk to Atlas or
  * Dictate, or a verify run. */

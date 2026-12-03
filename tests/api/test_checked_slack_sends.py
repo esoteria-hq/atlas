@@ -67,7 +67,7 @@ def _posted(fake_slack: FakeSlack, channel: str) -> list[str]:
     return [
         post.text
         for post in fake_slack.content(ESOTERIA).posts
-        if post.channel_id == channel and post.user == "U0VIVEK"
+        if post.channel_id == channel and post.user == "U0ROWAN"
     ]
 
 
@@ -193,7 +193,7 @@ def test_try_again_on_a_slack_post_that_went_after_all_posts_nothing_more(
     fake_slack.answer_again("chat.postMessage")
     # Slack posted it after all, and lists it only now.
     fake_slack.content(ESOTERIA).add(
-        SlackPost("C0DEALS", "U0VIVEK", "1791558030.000009", AS_SLACK_KEEPS_THEM)
+        SlackPost("C0DEALS", "U0ROWAN", "1791558030.000009", AS_SLACK_KEEPS_THEM)
     )
     clock.now += timedelta(minutes=3)
 

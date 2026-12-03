@@ -15,13 +15,9 @@ finished item and report the outcome on a card.
 
 Why: in three live passes the model kept a finished item open and rewrote it as a new goal, its
 trace saying "If I close the item, its card leaves." The rule made closing an item and telling the
-user about it pull against each other, and the model chose to tell. Grok Bot keeps the two apart.
-A card is its own chat row with its own state ("Every card is a `send-message` transcript entry",
-`~/code/grok-re/system-prompt/cards/CARD-STATES-AND-RELIABILITY.md:56`), and finishing a task
-never touches it. A task is marked done only when the work is finished ("Set status: done only
-when the work is actually finished", `~/code/grok-re/system-prompt/tools-all/TOOLS.md:1489`), and
-completing it comes after the result is delivered ("complete it only after delivering the result",
-`~/code/grok-re/system-prompt/latest-ce1748b/system-prompt.md:120`).
+user about it pull against each other, and the model chose to tell. Keeping the two apart lets it do both: a card that
+reports is its own thing with its own state, closing the item never touches it, and the model
+closes a finished item and reports its outcome.
 
 ## Considered options
 

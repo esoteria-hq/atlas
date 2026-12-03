@@ -17,8 +17,8 @@ const KEY = "atlas.sessions.seen";
 const FRESH_START: Seen = { since: null, at: {} };
 
 /** Atlas has something for the user there they haven't seen, and it isn't the one in front of them:
- * a message it sent or a reply it finished, while it still works there too, as Grok Bot marks a Bot
- * unread on each new message; or, where it waits on them, its question or card. Its steps never
+ * a message it sent or a reply it finished, while it still works there too;
+ * or, where it waits on them, its question or card. Its steps never
  * count: they move `last_activity_at`, never `last_reply_at`. `waits` is the session's mark, null
  * where this Atlas doesn't mark sessions. */
 export function isFresh(

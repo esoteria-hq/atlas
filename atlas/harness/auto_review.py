@@ -1,7 +1,6 @@
 """Auto Review: one side call that checks an action that can change something before it runs, with
-Grok Bot's reviewer prompt (`auto_review_prompt.txt`, copied from its host bundle ce1748b with tool
-and product names swapped for Atlas's; THIRD_PARTY_NOTICES.md) on the reviewer model models.yaml's
-`llm.reviewer` names. It reads Grok's inputs: the trusted excerpt apart from Atlas's untrusted
+the reviewer prompt (`auto_review_prompt.txt`; THIRD_PARTY_NOTICES.md) on the reviewer model
+models.yaml's `llm.reviewer` names. It reads: the trusted excerpt apart from Atlas's untrusted
 narration (with, for work on the cloud computer, its earlier computer steps), the proposed action
 (with, for a routine, trigger or standing check save, where the write came from; for a change
 to a saved routine, the routine as saved and what the call changes; and the names the tool had
@@ -52,14 +51,13 @@ __all__ = [
 ]
 
 INSTRUCTIONS = (Path(__file__).parent / "auto_review_prompt.txt").read_text(encoding="utf-8")
-# Grok Bot's: one try of 15 seconds, then the action waits on the user's card
-# (`SAND_AUTO_REVIEW_CLASSIFIER_TIMEOUT_MS`, `_MAX_ATTEMPTS`; Cursor's engine default is 10 s, two).
+# One try of 15 seconds, then the action waits on the user's card.
 TIMEOUT_SECONDS = 15.0
 TRIES = 1
 # The answer is a handful of short fields; the transport adds the reasoning headroom.
 _ANSWER_TOKENS = 1024
 
-# Grok's `write_provenance` of a routine or trigger save: `user` on a live turn of the user's own
+# The `write_provenance` of a routine or trigger save: `user` on a live turn of the user's own
 # request, `untrusted` on any run processing outside content (an event, a routine's run, work
 # Atlas started on what it noticed).
 type WriteProvenance = Literal["user", "untrusted"]
@@ -81,14 +79,13 @@ class ProposedAction:
     # For a call through one of the user's apps or MCP servers: that app's own tool (its server,
     # name, description and MCP annotations), the definition the reviewer judges.
     app_tool: dict[str, Any] | None = None
-    # For a command on the cloud computer: Grok's Shell call (the command, folder, surface).
+    # For a command on the cloud computer: the Shell call (the command, folder, surface).
     command: dict[str, Any] | None = None
     # Whether Atlas started the work itself (a Wake-up, a check, a round), so no request of the
     # user's asked for this action (.scratch/proactivity/spec.md, approvals).
     started_by_atlas: bool = False
     # For a change to a saved routine (an update, a resume, a run now): the routine as saved,
-    # read by the engine, and each field the call changes, as Grok's automation write carries
-    # the saved spec's diff.
+    # read by the engine, and each field the call changes: the saved spec's diff.
     saved_routine: dict[str, Any] | None = None
     saved_routine_diff: dict[str, Any] | None = None
 
@@ -208,7 +205,7 @@ def _input(
     invoked_skills: Sequence[str],
     firing_routine: FiringRoutine | None,
 ) -> str:
-    """The review's one message: Grok's labelled sections, each holding JSON, so no text inside
+    """The review's one message: labelled sections, each holding JSON, so no text inside
     one (an email quoted by Atlas, a tool argument) can open or close another."""
     trusted: list[dict[str, str]] = [
         *({"role": "user", "content": words} for words in excerpt.user_messages),
@@ -218,7 +215,7 @@ def _input(
         trusted.append({"role": "firing_routine", "content": firing_routine.instruction})
     definition: dict[str, Any] = {"description": action.description}
     if action.app_tool is not None:
-        # Grok's MCP call: the server's own tool and annotations, beside Atlas's tool it runs in.
+        # An MCP call: the server's own tool and annotations, beside Atlas's tool it runs in.
         definition = {
             **action.app_tool,
             "called_through": {"tool": action.tool, "description": action.description},

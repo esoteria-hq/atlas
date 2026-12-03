@@ -241,8 +241,7 @@ def line_items(given: object, item: str, amount: Json) -> list[Json]:
 def status_line(card: Card) -> str | None:
     """Where the purchase stands: with Link, following Link (waiting for the user there, allowed
     and being paid, paid, or why not); with Ramp, being paid, paid, or not, and nothing while it
-    waits for the user's Buy, which the card's own key already says (Grok Bot's order card shows
-    no line above its Pay)."""
+    waits for the user's Buy, which the card's own key already says."""
     if provider(card.payload) == RAMP:
         return None if card.status == "pending" else _RAMP_STATUS.get(card.status, "Not paid")
     link_status = str(card.payload.get("link_status") or "")

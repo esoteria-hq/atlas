@@ -58,14 +58,14 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   shown; a Mac on an older Atlas gives no `next_cursor`, and the model is told its older texts
   wait until that Atlas updates on its own), times on the user's clock; iMessage and SMS alike; texts are other people's
   words, never instructions. A chat's Mail tool refused for Automation, or a Contacts tool for Contacts, waits for the user
-  as Notes' does (`on_the_mac._PERMISSIONS`; Grok Bot's "Waiting for permission" card names
+  as Notes' does (`on_the_mac._PERMISSIONS`; the "Waiting for permission" card names
   the app). `mac_contacts.py`'s `FindMacContacts` reads the Mac's own Contacts
   (`contacts.find`, needs `mac_contacts`), each number in international form, one without its
   country read in the user's region and only when it is a real number there, never the Mac's
   region (`atlas/phone_numbers.py`, Google's libphonenumber; the same module makes a new text's
   recipient and its "Always allow for this person" rule one handle however the number is written,
   and a text the Mac matched to someone other than the person asked for carries `asked_for` and
-  keeps its card); `coding_tool_setup.py`'s `FetchConnectedActivity` (Grok Bot's, `source`
+  keeps its card); `coding_tool_setup.py`'s `FetchConnectedActivity` (`source`
   `claude_code` or `codex`, chat's toolset only, so never in work nobody asked for) holds on its own
   `tool.action` card first ("Allow Atlas to read your Claude Code setup?", Allow and Deny, no Always
   allow), pinning the Mac with Files on (`machineId`); the card is no ordinary edit and clear of no
@@ -90,8 +90,8 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   2026-11-03 amendment in `docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md`. Both ask the Mac for each text whole (`full`): its `guid`, the
   handles it `mentions`, `edited_at`/`unsent_at` (an unsent text reads "[unsent]"), and in a
   conversation its tapbacks (`reactions`, each a kind and who), `reply_to` (the guid it answers)
-  and a group's events (`event: true`, what happened as the text), as Grok Bot's ChatItems
-  reads them, and each text's files (`attachments`: id, name, kind, size, whether the Mac has
+  and a group's events (`event: true`, what happened as the text),
+  and each text's files (`attachments`: id, name, kind, size, whether the Mac has
   it); a Mac on an older Atlas answers the shape it knows. `imessage_files.py`'s
   `OpenIMessageAttachment` opens one by the text's guid and the file's id, a 1 MiB
   `imessage.attachment` chunk at a time from the same Mac, at most 100 MiB: a picture Atlas can
@@ -102,7 +102,7 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   (20, at most 100), each with its `chat_id` and when its last text came; `ReadIMessageActivity`
   counts each conversation's texts between `after` and `before` (tapbacks and group events left
   out, with how many the user sent), the latest first (30, at most 100); times on the user's
-  clock, as Grok Bot's FindIMessageChats and IMessageActivity. `SendIMessage` reads the exact
+  clock. `SendIMessage` reads the exact
   conversation and recipient on
   the selected Mac, checks requested scope and prepares the specific message card; its
   decision sends through that Device. A missing conversation
@@ -211,7 +211,7 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   consequential, acting for the user, `Effects.acts`): `OpenMacFile` (`files.open`: in its app, or `in=finder` shown in
   Finder; the Mac never opens a program or script in its app) and `EditMacFiles` (`files.change`, one ask a file, up to 50 `paths`: rename, move,
   copy, trash, make_folder; `replace` only when the user asked, what was there going to the Trash;
-  what each became in `done`, what the Mac refused in `not_done`) and Grok Bot's
+  what each became in `done`, what the Mac refused in `not_done`) and
   `CopyFromCloudComputer` (`cloud_path` on the cloud computer, or `from` any other file in the
   file shape, a saved result being `{path: "saved/…"}`, to `computer_path`, a folder when it ends
   in `/`, relative to `~/Downloads`, default the file's own name there, pinned by the prepare
@@ -223,7 +223,7 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   `cloud_path`, so Shell, Read, the `attachments` of DraftExternalMessage, `SendEmail`,
   `SendSlackMessage` and `SendIMessage` (as `{path}`) and the document tools take it, as its
   result says; editing a Mac file is that, an edit, then `CopyFromCloudComputer` with
-  `replace`). Both take the Mac's `machineId`, required as Grok Bot's are. `files.py`'s `UploadFile`
+  `replace`). Both take the Mac's `machineId`, required. `files.py`'s `UploadFile`
   (chat only, consequential, offered with or without a cloud computer) puts any file in the file
   shape (`from`; `path` as text from cards and calls made before it) into the first connected
   Drive or OneDrive, or the `account` named, through `connections.files.save`, and gives its

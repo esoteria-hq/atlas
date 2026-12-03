@@ -3,7 +3,7 @@
 One sign-in asks for every Workspace product at once, so a rep never signs in again when Atlas
 starts using another (docs/adr/2026-10-09-google-and-microsoft-through-their-own-apis.md). Each
 scope is the narrowest that still gives full use of its product. Drive is read-only plus the
-files Atlas makes, as Grok Bot asks, and Docs, Sheets and Slides are edited through their own
+files Atlas makes, and Docs, Sheets and Slides are edited through their own
 scopes (docs/adr/2026-11-05-google-drive-is-read-only-plus-atlas-files.md).
 """
 

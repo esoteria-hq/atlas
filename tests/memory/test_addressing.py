@@ -40,9 +40,9 @@ SHOWN_AS_YOU = [
     ("User prefers concise replies.", "You prefer concise replies."),
     # "Their" later in a sentence about the user, with nobody else named, is the user's.
     (
-        "The user holds an esoteria.ai address ([vivek@esoteria.ai](mailto:vivek@esoteria.ai))"
+        "The user holds an esoteria.ai address ([rowan@example.com](mailto:rowan@example.com))"
         " beside their personal Gmail and works on the desktop app frontend.",
-        "You hold an esoteria.ai address ([vivek@esoteria.ai](mailto:vivek@esoteria.ai))"
+        "You hold an esoteria.ai address ([rowan@example.com](mailto:rowan@example.com))"
         " beside your personal Gmail and work on the desktop app frontend.",
     ),
     ("The user and their wife live in Pune.", "You and your wife live in Pune."),
@@ -67,7 +67,7 @@ SHOWN_AS_YOU = [
     ),
     # "The user" after a word that opens a clause, or right before a verb, is its subject.
     ("Nothing yet says how the user knows Priya.", "Nothing yet says how you know Priya."),
-    ("Akash runs the company the user works at.", "Akash runs the company you work at."),
+    ("Sasha runs the company the user works at.", "Sasha runs the company you work at."),
     ("Lint: no source says the user owns Esoteria", "Lint: no source says you own Esoteria"),
     ("Atlas knows why the user wants it.", "Atlas knows why you want it."),
     # After a verb that gives the user something, "the user" is its object.

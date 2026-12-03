@@ -1,4 +1,4 @@
-// Voice and keys' Capsule group: Show the capsule in recordings (Akash's D4), off by default, the
+// Voice and keys' Capsule group: Show the capsule in recordings, off by default, the
 // user's to turn on for a demo or a tester's video (`window.atlas.capsuleRecordings`,
 // main/capsule-recordings.ts). It hides at the website, which has no capsule.
 import { Switch } from "../../components/ui/switch";

@@ -58,9 +58,9 @@ async def test_tool_using_surfaces_share_optional_checklist_context(
         i for i in conversation(fake_openai.requests[-1]) if i["type"] == "function_call_output"
     ]
     assert "Review source" in json.dumps(result["output"])
-    # A background run that delegates keeps its to-do list as its queue, as Grok Bot's TodoWrite
-    # is; the user's chat keeps what they have going on in Open items, so it is told of no second
-    # list, and a Compose press, one request with one result, of no list at all.
+    # A background run that delegates keeps its to-do list as its queue; the user's chat keeps
+    # what they have going on in Open items, so it is told of no second list, and a Compose
+    # press, one request with one result, of no list at all.
     told = prompt_sent(fake_openai.requests[0])
     if trigger == "compose":
         assert "TodoWrite" not in told

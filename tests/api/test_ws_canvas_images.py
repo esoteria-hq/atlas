@@ -1,5 +1,5 @@
 """Pictures in a Canvas: `canvas_image` copies one into the Canvas's own store, by its bytes'
-kind and within its limits, as Grok Bot's WriteCanvasAsset does, and the Canvas shows it as
+kind and within its limits, and the Canvas shows it as
 `asset:<name>`, carried inside its page (.scratch/live-pages/issues/03)."""
 
 import base64

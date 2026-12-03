@@ -1,5 +1,5 @@
-"""A computerUse Subagent's website card shows in the chat that started it, as Grok Bot's helpers
-pass their approval cards up to the chat (`~/code/grok-re/system-prompt/cards/CARD-TYPES.md:327`):
+"""A computerUse Subagent's website card shows in the chat that started it, as a helper passes its
+approval cards up to the chat:
 its request goes out on the chat's session, the one the chat page follows, and the chat's history
 places it under the Task call that started the Subagent."""
 

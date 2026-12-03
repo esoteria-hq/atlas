@@ -70,8 +70,8 @@ def found_list(companies: int, *, each: int = 2) -> Json:
 def connect_clay(
     rpc: Rpc, fake_clay: FakeClay, *, balance: float = 100, credits_per_company: str = "1"
 ) -> None:
-    """Vivek connects Acme Research's Clay with his key and his Atlas research function."""
-    fake_clay.add_workspace("ws-acme", "Acme Research", key=KEY, user="u-vivek")
+    """Rowan connects Acme Research's Clay with his key and his Atlas research function."""
+    fake_clay.add_workspace("ws-acme", "Acme Research", key=KEY, user="u-rowan")
     fake_clay.add_function("ws-acme", FUNCTION)
     fake_clay.set_balance("ws-acme", balance)
     settings = {"function_id": FUNCTION, "credits_per_company": credits_per_company}

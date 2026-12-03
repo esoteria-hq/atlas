@@ -124,8 +124,8 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
         return GitHubEventReceipt(accepted=True, duplicate=not kept)
 
 
-# What a pull_request delivery's action makes the request, for its job's card (Grok Bot's PR
-# lane: draft, open, merged, closed); a closed one is merged when GitHub says so.
+# What a pull_request delivery's action makes the request, for its job's card (its pull
+# request's state: draft, open, merged, closed); a closed one is merged when GitHub says so.
 _PULL_REQUEST_NOW = {
     "opened": "open",
     "reopened": "open",

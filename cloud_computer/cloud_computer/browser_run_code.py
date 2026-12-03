@@ -1,4 +1,4 @@
-"""browser_run_code, Grok Bot's computerUse tool: one async Playwright function on the task's page,
+"""browser_run_code, a computerUse tool: one async Playwright function on the task's page,
 run by `run_code/worker.mjs` in a Node process of its own, through an allow-list.
 
 The worker connects to the task's Chrome, finds the page in front by its target, and gives the

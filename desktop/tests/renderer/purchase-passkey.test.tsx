@@ -1,4 +1,4 @@
-// Approving a purchase with this computer's passkey (Grok's spend approval): every card that
+// Approving a purchase with this computer's passkey: every card that
 // spends says what it spends once, with its yes and Deny. Its yes
 // with no passkey here offers to add one, then asks Touch ID; Touch ID signs the engine's challenge
 // and the yes goes with the signature; cancelling Touch ID pays nothing; and at the website, which
@@ -32,7 +32,7 @@ const SPEND: ApprovalCard = {
   id: "card-1",
   session_id: "session-1",
   kind: "credits.spend",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: "Get emails from Apollo for “Sustainability heads”",
   status: "pending",
   edited: false,

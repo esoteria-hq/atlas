@@ -175,7 +175,7 @@ def admit(
                 zone=str(zone) if zone else None,
             )
             + json.dumps(source, ensure_ascii=False),
-            # Every brief is a brief Subagent, as Grok Bot's Run now runs an automation as its
+            # Every brief is a brief Subagent, and Run now runs one as its
             # schedule does: nobody is in the run either way. An automatic one reports to the
             # Coordinator (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md); one the
             # user asked for is their own work and shows at once.

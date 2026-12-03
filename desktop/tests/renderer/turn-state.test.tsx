@@ -1,7 +1,7 @@
 // A chat's turn as the engine says it (`turn.state`): the composer, the Stop key, the Status line
 // and the replies read it alone; a refused Stop gives the key back; a turn waiting on a card is
 // waiting, not at work; a chat opened again or reconnected shows the turn the engine says afresh;
-// and a turn at work the engine goes quiet about drops back to idle, Grok Bot's staleness timer
+// and a turn at work the engine goes quiet about drops back to idle
 // (.scratch/state-machines/issues/12-one-turn-state.md).
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";

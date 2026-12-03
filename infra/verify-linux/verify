@@ -109,7 +109,9 @@ if [ "$1" = up ] && { ! running "$name" ||
   fi
   docker rm -f "$name" >/dev/null 2>&1 || true
   mkdir -p .verify/linux
-  docker run -d --name "$name" --rm --shm-size=1g --init \
+  # No core dumps: a desktop process that dies at a run's end ("GPU process isn't usable") would
+  # otherwise write a ~1 GB core into /repo, this checkout, under whatever ran it.
+  docker run -d --name "$name" --rm --shm-size=1g --init --ulimit core=0 \
     -v "$root:/repo" \
     -v /repo/.verify \
     -v "$root/.verify/linux:/verify-shared" \

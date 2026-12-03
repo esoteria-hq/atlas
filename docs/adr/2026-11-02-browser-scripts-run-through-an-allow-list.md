@@ -4,14 +4,14 @@ Replaces `docs/adr/2026-10-29-page-scripts-run-with-the-pages-sends-refused.md`.
 
 That decision held page scripts back because the proposed tool ran JavaScript inside the
 signed-in page: its callbacks, frames and workers could send after the script returned, past the
-interception meant to stop them. Grok Bot's computerUse has a script tool built the other way, and
-Atlas now has it: `browser_run_code` runs one async Playwright function, `async (page) => { …;
+interception meant to stop them. A script tool can be built the other way, and Atlas now has
+one: `browser_run_code` runs one async Playwright function, `async (page) => { …;
 return value }`, outside the page, and every call it makes on the page passes an allow-list
 (`cloud_computer/run_code/worker.mjs`, `cloud_computer/cloud_computer/browser_run_code.py`).
 
 - **No JavaScript the script writes runs in the page.** `evaluate` and its kin, element handles,
   page listeners, routes, cookies and storage, direct HTTP requests, file paths and new contexts
-  are refused (`policy_denied`), as Grok Bot refuses them. Nothing of the script outlives the call.
+  are refused (`policy_denied`). Nothing of the script outlives the call.
 - **Each input is checked as the step tools check theirs.** A click, Enter or Space is checked with
   the cloud computer's own `PRESSES` and `pressed_send` before it happens: one that would press a
   control reading as a send, pay, buy, book or delete is refused, and the Subagent presses that
@@ -36,7 +36,7 @@ needs nothing new.
 
 - **Keep page scripts unavailable:** the site playbooks keep their "can't do" steps and repetitive
   pages keep costing dozens of model rounds.
-- **Auto Review of the script alone, as Grok Bot's harness relies on:** the review reads code, not
+- **Auto Review of the script alone:** the review reads code, not
   the page; Atlas keeps its per-press send check too, so a send is held whether or not the review
   saw it coming.
 - **In-page JavaScript with send interception (the earlier proposal):** what the replaced decision
@@ -52,6 +52,6 @@ needs nothing new.
   after each script (`Transfers.reassert`).
 - Not offered in the first version: screenshots, PDFs and uploads inside a script
   (`browser_vision`, `browser_save_pdf`, `browser_upload` do those), other tabs
-  (`page.context()`), and Grok Bot's read-only fast path past Auto Review.
+  (`page.context()`), and a read-only fast path past Auto Review.
 - The cloud computer installs `playwright-core` with `npm ci` beside the service
   (`provision.sh`); CI's cloud-computer job runs the worker on Node 24.

@@ -35,4 +35,4 @@ fills, so a field the user then types in is protected as before.
   value is anywhere in its address, markup, text or fields too, since a form sent by GET carries
   it into the next address and a page may echo it; until then its pictures refuse. A username
   alone doesn't keep it, as signed-in pages show the account's name.
-- Spec: `.scratch/cloud-computer-grok/spec.md` (The Vault, The Secure Form).
+- Spec: `docs/specs/2026-10-29-cloud-computer.md` (The Vault, The Secure Form).

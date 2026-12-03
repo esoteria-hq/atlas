@@ -12,8 +12,8 @@ from atlas.tools.action_context import Refused
 from atlas.tools.cloud_computer_asks import ask_cloud_computer, run_asker
 from atlas.tools.registry import JsonObject, ToolContext
 
-# What the model is told when an input names no look of its own, Grok Bot's way: "Take a fresh
-# browser_snapshot and use a ref from it" (grok-re sand-browser-driver.mjs:1186-1193).
+# What the model is told when an input names no look of its own: "Take a fresh
+# browser_snapshot and use a ref from it".
 LOOK_FIRST = {
     "browser": (
         "That observation_id isn't from your latest look at this page. Look at the page with "

@@ -1,4 +1,4 @@
-// The coding job card (GLOSSARY: Coding job), Grok Bot's cursor-agent card in Atlas's look: under
+// The coding job card (GLOSSARY: Coding job): under
 // the words of a message that lists the job, which it never replaces; the coding agent and its kind
 // on the top line, its state in the pill, where it runs, its Repository or "New project", a branch
 // that reads as words, its change counts, its pull request's state and View PR, the files it saved,
@@ -435,7 +435,7 @@ describe("the coding job card", () => {
     expect(work).not.toHaveTextContent("hasn't taken a step");
   });
 
-  it("shows a job's changes as Grok Bot's card does, a count of none left out", async () => {
+  it("shows a job's changes, a count of none left out", async () => {
     await launched({ jobs: [{ state: "done", changes: { added: 1742, removed: 0, files: 14 } }] });
 
     const card = await theCard();

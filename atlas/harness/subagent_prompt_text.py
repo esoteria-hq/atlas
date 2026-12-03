@@ -1,7 +1,5 @@
-"""The words of every Subagent type's prompt: Grok Bot's helper prompts (builder `ce1748b`,
-PR #166's .scratch/grokbot-architecture/prompts/real-system-prompt/helpers/), word for word with
-product words and names swapped, and the run sections of Atlas's own background types, written in
-the layout of Grok Bot's routine run. Each swap and drop is listed in subagent_prompt_sources.md;
+"""The words of every Subagent type's prompt, and the run sections of the background types,
+written in the routine run's layout. Each change is listed in subagent_prompt_sources.md;
 `subagent_prompt` assembles them."""
 
 from collections.abc import Collection
@@ -95,7 +93,7 @@ _STAYING_SAFE = (
 
 
 def staying_safe(names: Collection[str], *, cloud_computer: bool) -> str:
-    """Grok Bot's Staying safe while you work, its public-web fallback naming only the routes
+    """Staying safe while you work, its public-web fallback naming only the routes
     the run has: the browser with its browser tools, curl with a shell on a cloud computer."""
     has = (("the browser", "OpenUrl" in names), ("curl", cloud_computer and "Shell" in names))
     routes = [route for route, offered in has if offered]
@@ -117,7 +115,7 @@ _WORKS_A_SCREEN = frozenset({"ClickElement", "ClickInMacApp"})
 
 
 def no_drafts(names: Collection[str]) -> str:
-    """Grok Bot's no-DraftExternalMessage handoff, naming the mailbox draft tool when the run has
+    """The no-DraftExternalMessage handoff, naming the mailbox draft tool when the run has
     it, the mail app's own screen when it works one, and otherwise the parent, which saves it."""
     saves = "SaveEmailDraft" in names
     draft_tools = "SaveEmailDraft or another app's draft tool" if saves else "an app's draft tool"
@@ -163,11 +161,10 @@ _NO_NAME = (
 
 
 def user_line(name: str | None, addresses: Collection[str] = ()) -> str:
-    """Grok Bot's user line (`user-identity-prompt.ts`) with the name Account shows
+    """The user line with the name Account shows
     (`store.users_name`); with none, that the name is unknown and never guessed (D1 bug 13). Then
     the user's own email `addresses` (`store.own_addresses`), so an address of theirs is never
-    taken for someone else's: Grok Bot's model finds them in the Vault first
-    (~/code/atlas-studies/grokbot/skills/managed-served/vault/SKILL.md:3, :13)."""
+    taken for someone else's."""
     who = f"Your user is {name}" if name else _NO_NAME
     line = (
         f"{who}; when acting through their accounts and apps, such as Slack, speak as them and "
@@ -182,9 +179,9 @@ def user_line(name: str | None, addresses: Collection[str] = ()) -> str:
 
 
 def time_section(zone: str | None, offset: str, started: str = "", *, cloud_computer: bool) -> str:
-    """Grok Bot's Time, for the user's `zone` (None while unknown, when the cloud computer keeps
+    """Time, for the user's `zone` (None while unknown, when the cloud computer keeps
     UTC) at its `offset` from UTC when the prompt was built, then the day the session `started`
-    (`rep_time.started_line`) when given: Grok Bot's date line, in the section about time. The
+    (`rep_time.started_line`) when given: the date line, in the section about time. The
     clock's words come only for a profile with a `cloud_computer`."""
     clock = ""
     if cloud_computer:
@@ -231,8 +228,8 @@ def no_cloud_computer(names: Collection[str]) -> str:
 
 
 def cloud_computer(names: Collection[str]) -> str:
-    """Grok Bot's Your box, for one agent per user; the lines on the user's computers come only
-    with ListMachines, and each copy tool only with itself."""
+    """The cloud computer section, for one agent per user; the lines on the user's computers come
+    only with ListMachines, and each copy tool only with itself."""
     copies = [
         text
         for tool, text in (
@@ -284,7 +281,7 @@ FILES_STAY = (
     "only when your assignment says the user asked for that; then say in your report where it "
     "went."
 )
-# knowledgeWork's report: Grok Bot's slides skill's return (`status`, and each defect fixed or
+# knowledgeWork's report: its return (`status`, and each defect fixed or
 # left with its reason), with the check every published file gets
 # (docs/adr/2026-10-29-files-atlas-makes-stay-in-atlas.md, `Verification.outcome`).
 KNOWLEDGE_WORK = (

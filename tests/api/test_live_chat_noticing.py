@@ -40,7 +40,7 @@ pytestmark = pytest.mark.skipif(
     reason="live model check, run by hand (module docstring)",
 )
 
-USER = "vivek@esoteria.ai"
+USER = "rowan@example.com"
 
 
 class _RealModel:
@@ -109,7 +109,7 @@ def _seed(fake_google: FakeGoogle, clock: MovableClock) -> None:
         "acme-1",
         "Priya Rao <priya@acme.com>",
         "Security review next week",
-        "Hi Vivek, before our security review on the 16th could you send over your SOC 2 "
+        "Hi Rowan, before our security review on the 16th could you send over your SOC 2 "
         "Type II report? Our team needs it to sign off. Thanks, Priya",
         days_ago=6,
     )
@@ -117,7 +117,7 @@ def _seed(fake_google: FakeGoogle, clock: MovableClock) -> None:
         "globex-1",
         "Marta Lind <marta.lind@globex.com>",
         "Revised quote for 40 seats",
-        "Vivek, thanks for the call. Could you send a revised quote for 40 seats with the "
+        "Rowan, thanks for the call. Could you send a revised quote for 40 seats with the "
         "annual prepay discount we discussed? I'd like to take it to our budget meeting. Marta "
         "(CFO, Globex)",
         days_ago=5,
@@ -177,7 +177,7 @@ def test_live_chat_noticing(
     fake_google: FakeGoogle,
     clock: MovableClock,
 ) -> None:
-    connect_google(rpc, browser, fake_google, USER, name="Vivek")
+    connect_google(rpc, browser, fake_google, USER, name="Rowan")
     _seed(fake_google, clock)
     session = rpc.call("session.create")["session_id"]
     started = time.monotonic()

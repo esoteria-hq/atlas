@@ -1,6 +1,6 @@
 # Tool declarations
 
-How a tool is registered and what it declares where it registers: the handler, its gates (`Effects`), how a run counts it, step words, results and their words, `ToolContext`, Grok Bot's one format and old names, merged and split tools, `ToolOutcome`, the registry's facades, `needs`, credits and files, `ends_run` (with Connect cards and AskUserQuestion) and reading arguments. Moved from `atlas/tools/AGENTS.md`.
+How a tool is registered and what it declares where it registers: the handler, its gates (`Effects`), how a run counts it, step words, results and their words, `ToolContext`, the one format and old names, merged and split tools, `ToolOutcome`, the registry's facades, `needs`, credits and files, `ends_run` (with Connect cards and AskUserQuestion) and reading arguments. Moved from `atlas/tools/AGENTS.md`.
 
 - A tool is `registry.register(name, schema, handler, check_fn=None, needs=None)` at the bottom of
   its module (`declarations`, which keeps each tool's `Declaration`; the registry re-exports it),
@@ -131,15 +131,15 @@ How a tool is registered and what it declares where it registers: the handler, i
   keeps Slack's error code on the error as `said`, and logs the `warning` of an answer it gave,
   never passing it on.
 
-- Every tool takes Grok Bot's one format
-  (`docs/adr/2026-11-02-every-tool-takes-grok-bots-format.md`): named PascalCase with the verb
+- Every tool takes one format
+  (`docs/adr/2026-11-02-every-tool-takes-one-format.md`): named PascalCase with the verb
   first (`ReadFeed`) or one of the bare nouns `Shell`, `Read`, `Skill`, `Screenshot`, `Task`,
   `Computer`; described, saying when not to use it and what it returns; every argument described.
-  The check reads the description in Grok Bot's words: when not to use it is a sentence that
+  The check reads the description this way: when not to use it is a sentence that
   opens "Not" ("Not for an issue's comments (ListLinearComments).") or says "not for", "don't
   use", "instead" or "prefer", naming the sibling tool to use or what this one can't do; what it
   returns is a sentence that says "returns" ("Returns the rows with their properties."), read
-  from the handler, never guessed. Only Grok Bot's own words taken whole that already say what
+  from the handler, never guessed. Only descriptions taken whole that already say what
   comes back another way are excepted (`Task`, `StopSubagent`).
   A new tool is named so; renaming one registers it under its new name only, adds its old name to
   `atlas.tool_names.OLD_TOOL_NAMES` (a leaf, so the skills read it too) and names it the new way
@@ -163,7 +163,7 @@ How a tool is registered and what it declares where it registers: the handler, i
   one still matches. A tool merged into one `Update…` tool keeps, by each old name, the action
   it stands for (`OLD_TOOL_ACTIONS`: `rolodex_edit` is `UpdateRolodex` with action `edit`), which
   `current_arguments` and `current_call` add to a call by that old name, so dispatch and the
-  bridge are handed the name the call used, not the name now. Tools merged into one Grok Bot
+  bridge are handed the name the call used, not the name now. Tools merged into one
   tool do the same (`MacReadNotes` is `MacReadNotes` with action `read`). Stored names read as the
   tools now: a card's payload as `store.approvals` loads it (its tool and that call's arguments),
   a permission level kept under the old name of Atlas's own action (`permission_levels.permissions`
@@ -236,21 +236,20 @@ How a tool is registered and what it declares where it registers: the handler, i
   `stuck_cards.connector_refusal`, `connect_cards.reaches`; any other refusal, and an app this server can't connect, lists
   the apps that can be, by provider id; whether this server offers an app is
   `connectable_apps.offered`, the one answer the card and the search give); its task waits for an answer, which connecting it or Not now
-  gives (`atlas/api/connect_cards.py`). One card per connector while it waits, as Grok Bot's
+  gives (`atlas/api/connect_cards.py`). One card per connector while it waits, as the
   reconnect guard keeps it (`reconnect_guard.py`): asking again in the same chat for the same
   connector, account and workspace within 30 minutes of a card still waiting raises none and tells
   Atlas it is up, unless the user's own words since then asked to reconnect. Asked with
-  `server_url` instead of `connector` (Grok Bot's AddMcpServer, catalog first:
+  `server_url` instead of `connector` (catalog first:
   `connect_by_address.py`): a hosted catalog entry at that host is the card's server (switched off
   here, a finding with no card), one of Atlas's own apps reached through MCP at that host is its
   connector's card, and any other address must pass Add custom MCP's checks
   (`integrations.custom_mcp.endpoint`) and waits on a `custom_mcp` card carrying it, named by its
-  host, which only a custom MCP connection at that address settles. Asked with `query` instead of `connector`, it is Grok's
-  gives (`atlas/api/connect_cards.py`). For an app that connects with only a key (Instantly), the
+  host, which only a custom MCP connection at that address settles. For an app that connects with only a key (Instantly), the
   same call's card asks for the key in the chat and its Save connects it as the Connectors page
   does (`connect_card.save_key`); the model hears only "I connected Instantly: carry on.", never
   the key. One tool, not a second: the ask, its refusals, the waiting task and the reply are the
-  Connect card's. Asked with `query` instead of `connector`, it is Grok's
+  Connect card's. Asked with `query` instead of `connector`, it is a
   catalog search (`connectable_apps.py`): up to 10 of the apps Atlas can connect (its connectors
   and the hosted MCP catalog), ranked by `word_ranking`: an app is found by its name, its tile's
   name, its products' names ("gmail", "outlook") or the words for the kinds of work Atlas reaches
@@ -258,7 +257,7 @@ How a tool is registered and what it declares where it registers: the handler, i
   and Microsoft above an email finder that only mentions email), then by its line and its
   Connectors shelf or catalog category; among equal matches the ones this server offers come
   first. Its `next` says to ask which in one question widget when the user named no service and
-  several available apps fit (Grok Bot's add-connector step 3). Each match has `id`, `name`, `about` (the tile
+  several available apps fit. Each match has `id`, `name`, `about` (the tile
   line, `atlas.connector_lines`), `connected` and `available` (`yes`/`no`; one switched off for the
   profile or that this server can't connect says `reason: "not available in this build"`, never
   hidden), a hosted one with `connects_on` its Connectors tile; no card, and the run carries on

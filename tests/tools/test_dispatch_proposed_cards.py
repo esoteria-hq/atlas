@@ -169,8 +169,7 @@ async def test_a_card_the_call_proposed_is_decided_and_left_waiting_settles_on_t
 
     card = _only_card(database)
     # An email drafted for the user waits for their Send: the step's result is its proposal,
-    # naming the card it made and its id, as Grok Bot's draft result does
-    # (~/code/grok-re/system-prompt/cards/CARD-STATES-AND-RELIABILITY.md:351).
+    # naming the card it made and its id.
     assert json.loads(said) == {
         "card": f"“Email to sam@acme.com: Pilot” is now a card in the chat (id: {card.id}).",
         **json.loads(_proposed(card)),

@@ -1,0 +1,35 @@
+{
+  "connections": [
+    {
+      "credentials": null,
+      "identity": "harness96-work",
+      "installed": false,
+      "kind": "mail"
+    }
+  ],
+  "memories": [
+    {
+      "path": "private/customer-note.md",
+      "scope": "private-customer"
+    }
+  ],
+  "namespace": "harness96",
+  "profile": {
+    "description": "Prepare synthetic account briefs",
+    "name": "Harness96 Call Prep"
+  },
+  "routines": [
+    {
+      "enabled": false,
+      "name": "Harness96 weekday prep",
+      "schedule_text": "Every weekday at 09:00 America/New_York",
+      "source_scope": "harness96"
+    }
+  ],
+  "skills": [
+    {
+      "name": "harness96-call-brief",
+      "path": "workflow/SKILL.md"
+    }
+  ]
+}

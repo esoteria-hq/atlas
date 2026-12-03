@@ -2,7 +2,7 @@
 
 How tools reach the user's connections: connector guides and custom instructions, the provider clients behind `atlas.connections` and their limits, credentials in results, Google and Microsoft methods, Notion, Obsidian, Linear, Figma, connector status and custom MCP connectors. Moved from `atlas/tools/AGENTS.md`.
 
-`SetConnectorInstructions` (`connector_instructions.py`, Grok Bot's SetMcpInstructions) saves or,
+`SetConnectorInstructions` (`connector_instructions.py`) saves or,
 with an empty string, clears the user's standing note for one connector (`server_id`: an app's
 provider id, or a custom connector's connection id) in `store.connector_instructions`, kept apart
 from any one account. Only work the user's own words started (`memory_writes` "full") may call

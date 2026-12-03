@@ -201,6 +201,41 @@ describe("sessions in the rail", () => {
     expect(session("New chat")).toHaveAttribute("aria-current", "page");
   });
 
+  it("a first message still goes to its own chat when New chat is pressed while that chat is made", async () => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    const newChat = () =>
+      within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
+        name: "Start a new chat",
+      });
+    await user.click(newChat());
+    // A slow server: the chat is made only when the test lets it go.
+    const create = engine.handlers["session.create"];
+    const held: (() => void)[] = [];
+    engine.handlers["session.create"] = (params, exchange) =>
+      void held.push(() => create(params, exchange));
+
+    await user.type(messageBox(), "Compare SQLite and Postgres{Enter}");
+    await waitFor(() => expect(held).toHaveLength(1));
+    await user.click(newChat());
+    engine.handlers["session.create"] = create;
+    await engineDoes(() => held[0]?.());
+
+    await waitFor(() => expect(engine.calls).toContain("prompt.submit"));
+    const run = await engine.nextRun();
+    expect(run.prompt).toBe("Compare SQLite and Postgres");
+    expect(
+      screen.queryByRole("log", { name: "Messages" })?.querySelector("article") ?? null,
+    ).toBeNull();
+    await waitFor(() => expect(listed()).toEqual(["New chat"]));
+    expect(session("New chat")).not.toHaveAttribute("aria-current");
+
+    await user.type(messageBox(), "Compare Redis and Memcached{Enter}");
+    const second = await engine.nextRun();
+    expect(second.prompt).toBe("Compare Redis and Memcached");
+    expect(second.sessionId).not.toBe(run.sessionId);
+  });
+
   it("opening a session Atlas is still answering shows the reply as it finishes", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [

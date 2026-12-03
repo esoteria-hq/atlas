@@ -620,7 +620,7 @@ it("names the rail's rows for the fade, and the folded Chats mark while it is he
   const { user } = await openMainWindow({ engine });
   for (const name of ["Search or ask", "Home", "Work", "Routines"])
     expect(within(rail()).getByRole("button", { name }), name).toHaveAttribute("data-fade-row", "");
-  expect(within(rail()).getByRole("button", { name: "New chat" })).toHaveAttribute(
+  expect(within(rail()).getByRole("button", { name: "Start a new chat" })).toHaveAttribute(
     "data-fade-row",
     "",
   );

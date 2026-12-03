@@ -1,4 +1,4 @@
-"""Skill as Grok Bot's Skill tool: a query finds skills listed in the prompt or not, a name
+"""The Skill tool: a query finds skills listed in the prompt or not, a name
 loads one (its SKILL.md body without the frontmatter, and its own files, never the import records
 kept for the developer), and a name that isn't a skill's gets the closest ones."""
 

@@ -1,7 +1,7 @@
-"""Every tool in one format, Grok Bot's (.scratch/atlas-harness-v2/spec.md, Tools: One format):
-named PascalCase with the verb first or one of Grok Bot's bare nouns, described, and every
+"""Every tool in one format (.scratch/atlas-harness-v2/spec.md, Tools: One format): named
+PascalCase with the verb first or one of the bare nouns, described, and every
 argument described, every registered tool with none excepted
-(docs/adr/2026-11-02-every-tool-takes-grok-bots-format.md). Every old tool name (`atlas.tool_names`)
+(docs/adr/2026-11-02-every-tool-takes-one-format.md). Every old tool name (`atlas.tool_names`)
 reaches a registered tool, none is registered, and engine code names none."""
 
 import ast
@@ -35,7 +35,7 @@ BARE_NOUNS = frozenset({"Shell", "Read", "Skill", "Screenshot", "Task", "Compute
 ALSO_A_WORD = frozenset({"routine"})
 # The verb, then the rest of the name a capitalised word at a time ("ReadFeed", "ReadXPost").
 _VERB_FIRST = re.compile(r"[A-Z][a-z]+(?:[A-Z][a-z0-9]*)+")
-# When not to use it, as Grok Bot says it: a sentence that opens "Not" ("Not URLs (WebFetch,
+# When not to use it: a sentence that opens "Not" ("Not URLs (WebFetch,
 # curl)"), or says "not for", "don't use", "instead" or "prefer" ("Prefer this tool over
 # grepping memory folders.").
 _WHEN_NOT = re.compile(
@@ -45,10 +45,10 @@ _WHEN_NOT = re.compile(
 # What it returns: a sentence that says "returns" ("Returns its status, how long it has been
 # running, …").
 _RETURNS = re.compile(r"\breturns?\b", re.IGNORECASE)
-# Grok Bot's own words, taken whole, which say what comes back without the word: Task's "Its final
+# Descriptions that say what comes back without the word: Task's "Its final
 # message comes back to you", StopSubagent's "this tool's result is the confirmation, and it lists
 # exactly which ids were stopped".
-_GROK_SAYS_WHAT_COMES_BACK = frozenset({"Task", "StopSubagent"})
+_SAYS_WHAT_COMES_BACK = frozenset({"Task", "StopSubagent"})
 
 
 def _in_format(name: str) -> bool:
@@ -64,7 +64,7 @@ def _problems(name: str) -> Iterator[str]:
         yield f"{name}: no description"
     if not _WHEN_NOT.search(description):
         yield f"{name}: its description never says when not to use it"
-    if not _RETURNS.search(description) and name not in _GROK_SAYS_WHAT_COMES_BACK:
+    if not _RETURNS.search(description) and name not in _SAYS_WHAT_COMES_BACK:
         yield f"{name}: its description never says what it returns"
     properties: dict[str, Any] = schema.get("parameters", {}).get("properties", {})
     for argument, spec in properties.items():

@@ -1,6 +1,6 @@
-"""Subagent types, named as Grok Bot names them, and each type's manifest: the tools it gets and,
-for every tool it lacks, the reason (.scratch/grokbot-subagents/spec.md, from Grok Bot's
-`tools-by-agent.md`). Every tool of the catalog is in exactly one group of every manifest."""
+"""Subagent types and each type's manifest: the tools it gets and, for every tool it lacks, the
+reason (docs/specs/2026-11-01-subagents.md). Every tool of the catalog is in exactly one group of
+every manifest."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -40,7 +40,7 @@ SUBAGENT_TYPES: tuple[SubagentType, ...] = (
     "videoReview",
 )
 # The types whose work is on the cloud computer's screen: a hand-off to one is Atlas on its
-# computer, as Grok Bot's Status line says ("On its computer"), and the desktop's chat follows
+# computer, as the Status line says, and the desktop's chat follows
 # it (`scripts/gen_contracts.py` sends it as `SCREEN_STEPS.helpers`).
 ON_THE_CLOUD_COMPUTER: frozenset[SubagentType] = frozenset({"computerUse"})
 
@@ -52,7 +52,7 @@ def _work_tools(cloud_computer: bool) -> str:
 
 
 def _executor(cloud_computer: bool, browser: bool) -> str:
-    """Grok Bot's executor, saying only what it has on this profile, and where the work it lacks
+    """The executor, saying only what it has on this profile, and where the work it lacks
     the tools for goes: browser work to computerUse wherever Atlas browses, desktop work too on a
     cloud computer."""
     browser_work = (
@@ -101,8 +101,8 @@ def _knowledge_work(cloud_computer: bool) -> str:
     )
 
 
-# The types the model may start, each with what the main agent is told it is for (Grok Bot's
-# `Task` descriptions, .scratch/grokbot-subagents/spec.md), as a profile with a cloud computer
+# The types the model may start, each with what the main agent is told it is for (`Task`'s
+# descriptions, docs/specs/2026-11-01-subagents.md), as a profile with a cloud computer
 # reads them; `offered_in` says each as this profile has it.
 OFFERED_TYPES: dict[SubagentType, str] = {
     "executor": _executor(cloud_computer=True, browser=True),
@@ -165,7 +165,7 @@ MOST_ATTACHED_BYTES = 20_000_000
 # The arguments' key the tool hands delegation the attachments under, read and checked.
 MEDIA = "_media"
 # The types offered only in the user's own chat, where they are there to confirm what it does:
-# never a routine, a round, a Wake-up or an Open item's check (.scratch/grokbot-subagents/spec.md).
+# never a routine, a round, a Wake-up or an Open item's check (docs/specs/2026-11-01-subagents.md).
 ONLY_IN_CHAT: frozenset[SubagentType] = frozenset({"userComputerUse"})
 
 
@@ -208,8 +208,8 @@ class Manifest:
 
 
 # The catalog in groups by what the tools are for; a manifest gives or withholds whole groups.
-# Handing the user the screen is talking to them: Grok Bot's computerUse "can't talk to the user
-# or hand off the box" (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md).
+# Handing the user the screen is talking to them: computerUse can't talk to the user
+# or hand off the screen (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md).
 _TALKS_TO_THE_USER = frozenset(
     {
         *TALKS_IN_CHAT,
@@ -310,9 +310,8 @@ _USER_COMPUTER_CHANGES = frozenset(
         "DraftMacMail",
     }
 )
-# Canvases stay knowledgeWork's, unlike Grok Bot's executor manifest: Atlas's WriteCanvas says to
-# load the canvas skill first, and only knowledgeWork carries skills (Grok Bot's WriteCanvas holds
-# its whole guide in its own description instead).
+# Canvases stay knowledgeWork's: Atlas's WriteCanvas says to load the canvas skill first, and
+# only knowledgeWork carries skills.
 _DOCUMENTS = frozenset(
     {
         *("WriteDocument", "CheckDocument"),
@@ -561,8 +560,8 @@ _LEAVES_SOMETHING = frozenset(
     }
 )
 _READONLY = "A readonly Subagent changes nothing; the main agent makes any change itself."
-# What a readonly Subagent keeps though it could change something, as Grok Bot's readonly
-# executor keeps Shell, told in its prompt to modify nothing: its commands look (on the user's
+# What a readonly Subagent keeps though it could change something, told in its prompt to modify
+# nothing: its commands look (on the user's
 # Mac only ever, in its sealed box), and Auto Review still checks each on the cloud computer.
 _READONLY_KEEPS = frozenset({"Shell", "AwaitShell"})
 

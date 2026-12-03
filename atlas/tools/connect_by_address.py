@@ -1,4 +1,4 @@
-"""ask_to_connect by a server's address (Grok Bot's AddMcpServer, which runs SearchPlugins first):
+"""ask_to_connect by a server's address:
 what Atlas's catalog already has at that address comes first, a hosted entry or one of Atlas's own
 apps reached through MCP; any other address must pass Add custom MCP's own checks."""
 

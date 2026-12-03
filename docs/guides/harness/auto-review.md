@@ -16,42 +16,39 @@ What the harness gives the action decision, and Auto Review's side call: its pro
 
 - **Auto Review** (`auto_review.py`, `docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md`,
   `.scratch/approvals-auto-review/`): `auto_review.check(reviewer, action, excerpt, rules, *,
-  invoked_skills=(), firing_routine=None) -> Verdict | ReviewFailed` is one side call with Grok's
-  reviewer prompt (`auto_review_prompt.txt`, Grok Bot's 30 Oct build from its host bundle ce1748b
-  with Atlas's names, less what Atlas has no counterpart for: the Cursor cloud agent, the
-  presence-status updates its memory rule required, page addresses read from Chrome, several
-  computer inputs sent as one, and a call asking for a rule (THIRD_PARTY_NOTICES.md); the firing
+  invoked_skills=(), firing_routine=None) -> Verdict | ReviewFailed` is one side call with the
+  reviewer prompt (`auto_review_prompt.txt`; the firing
   routine carries no provenance, as every routine save is reviewed when made; edit it only to
   swap a name, and keep it whole through `text_security.redact`, which the transport runs
-  on every instruction) and Grok's answer tool (`auto_review_answer.py`). Its one input message is
+  on every instruction) and the answer tool (`auto_review_answer.py`). Its one input message is
   labelled sections each holding JSON (`<` escaped, so no quoted text closes a section): trusted
   user instructions (`auto_review_excerpt.excerpt_of(messages)`: the user's last 2 messages and
   last 2 question-card answers, never a tool result, a `from_atlas` message, a summary or the
   model text sent in place of the user's words; the firing routine's saved instruction, which only
   the engine names), Atlas's last 4 messages as untrusted narration and, for a call working the
   cloud computer, entries labelled `computer`: every earlier `browser_*`/`computer_*` input and
-  text output since the user's request, the newest 10 (Grok Bot's), each cut at 4,000 characters
+  text output since the user's request, the newest 10, each cut at 4,000 characters
   (`auto_review_excerpt.computer_steps`, the call under review left out), the whole excerpt cut
-  to Grok's sand budget of 32,000 characters as Grok cuts it, oldest first, Atlas's messages
+  to a budget of 32,000 characters, oldest first, Atlas's messages
   before computer steps, question answers and the user's words (`within_budget`), the proposed
   call (tool, description, arguments, Atlas's effect class, account; for an app or MCP call its
   `tool_definition` is the app's own tool, its server, name, description and MCP annotations,
-  beside the Atlas tool it is `called_through`; for a cloud computer command Grok's Shell
+  beside the Atlas tool it is `called_through`; for a cloud computer command,
   `command`: the command, folder, `isolated_box`, and for a skill helper its script; and for
-  `UpdateRoutine` create/update Grok's
+  `UpdateRoutine` create/update
   `write_provenance`: `user` when the user's own words started the work,
-  the call's run, `run_kind.Run.users_words`, else `untrusted`), the user's rules as Grok's
+  the call's run, `run_kind.Run.users_words`, else `untrusted`), the user's rules as
   `project_permissions.auto_run` allow and block instructions (`RuleSentences`: Allow
-  automatically, Ask first) and invoked skills. The verdict is normalised as Grok's is: a BLOCK
+  automatically, Ask first) and invoked skills. The verdict is normalised: a BLOCK
   naming no effect, a trusted destination or nobody who sees it is an ALLOW; an answer applying
   one of the user's Ask first rules is a BLOCK whatever it decided (Ask first wins, in code), its
   reason the user's card's ("Your Ask first rule “…” asks you first.") and the rule kept as
   `paused_by_rule`, as on a BLOCK the reviewer made by that rule; a
   proposed allow rule comes only with a BLOCK not made by an Ask first rule, and names the saved
-  Allow rule it rewords (Grok Bot's `proposed_allow_rule_replaces`) only when it keeps that rule's
+  Allow rule it rewords (`proposed_allow_rule_replaces`) only when it keeps that rule's
   words in order and adds to them (`isInsertionOnlyRuleEdit`); applied rules are the
   `matched_allow_instruction` and `matched_block_instruction` the reviewer copied, only when they
-  are the user's own sentences; and `action_description` says what a blocked call does. It gets one try of 15 seconds, then `ReviewFailed` (Grok's words), which
+  are the user's own sentences; and `action_description` says what a blocked call does. It gets one try of 15 seconds, then `ReviewFailed`, which
   the caller turns into a card. It runs on models.yaml `llm.reviewer` (`config.reviewer_model()`,
   `auto_review.reviewer(openai, database)` given a client of that model's API), is recorded under
   usage task `auto_review`, and each review is an `auto_review` entry among the run's traced tool

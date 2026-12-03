@@ -5,12 +5,14 @@ import {
   type AskedQuestion,
   type ConnectCard,
   type MessageCompletePayload,
+  type ModelKeyView,
   RPC_ERROR_CODES,
   type RunFailure,
   type SessionEvent,
 } from "../../contract/generated";
 import type { NoticeAct, PressOutcome, SeenRow } from "../../preload/bridge";
-import { OPEN_ATLAS } from "./capsule-words";
+import { OPEN_ATLAS, OPEN_MODEL } from "./capsule-words";
+import { type HeldOn, heldOn, NO_AI } from "../../shared/no-ai";
 import type { Seen } from "./seen";
 import type { AnswerVisual } from "../../shared/answer-visual";
 import { OUT_OF_REACH } from "../../shared/reach";
@@ -38,21 +40,63 @@ export const NOTICES = {
 };
 
 /** Why a press's run failed, as the capsule says it, with the key that fixes it when there is one
- * (V13, Grok Bot's failed turn kinds). An engine that sends no reason fails as "other". */
+ * (V13). An engine that sends no reason fails as "other". */
 export const FAILED: Record<RunFailure, { text: string; act?: NoticeAct }> = {
   model_off: { text: "Atlas's model is off.", act: OPEN_ATLAS },
-  allowance_used: { text: "Your free week's AI allowance is used up.", act: OPEN_ATLAS },
-  your_key: { text: "Atlas needs your AI key. Add it in Settings › Model.", act: OPEN_ATLAS },
+  allowance_used: {
+    text: "Your free week's AI allowance is used up.",
+    act: OPEN_ATLAS,
+  },
+  your_key: {
+    text: "Atlas needs your AI key. Add it in Settings › Model.",
+    act: OPEN_MODEL,
+  },
   model_busy: { text: "Atlas's model is busy. Try again in a moment." },
   too_slow: { text: "Atlas's model took too long. Try again." },
   other: { text: NOTICES.failed },
 };
 
+/** A press held on the user's own AI, in the words for what Settings › Model offers on this Atlas
+ * (`heldOn`): with nothing chosen, its choices; on a subscription that can't run, the engine's
+ * first sentence, which names it and what is wrong; else the key. Its key opens Settings › Model. */
+export function heldOnYourAi(
+  on: HeldOn,
+  said: string | null | undefined,
+): { text: string; act?: NoticeAct } {
+  if (on === "no-ai")
+    return {
+      text: `${NO_AI.title}. Choose a subscription or add a key in Settings › Model.`,
+      act: OPEN_MODEL,
+    };
+  const first = said?.match(/^.*?\.(?=\s|$)/)?.[0];
+  return on === "subscription" && first ? { text: first, act: OPEN_MODEL } : FAILED.your_key;
+}
+
+/** Says through `fail` why a press's run failed: at once, or, held on the user's own AI, once
+ * Settings › Model's read says what that page offers (`heldOnYourAi`). */
+export function sayFailed(
+  done: MessageCompletePayload,
+  engine: { modelKey(): Promise<Pick<ModelKeyView, "use" | "plan">> },
+  fail: (text: string, act?: NoticeAct) => void,
+): void {
+  if (done.reason !== "your_key") {
+    const failed = FAILED[done.reason ?? "other"];
+    return fail(failed.text, failed.act);
+  }
+  void engine
+    .modelKey()
+    .then(heldOn, () => "key" as const)
+    .then((on) => {
+      const failed = heldOnYourAi(on, done.error);
+      fail(failed.text, failed.act);
+    });
+}
+
 /** The words heard, before the press reaches Atlas: the orb thinks, with no line. */
 export const THINKING = { kind: "working", going: false, line: null } as const;
 
-/** Whether the capsule shows what it heard once, on release, until the first Status line (D2,
- * Akash 2026-11-10: Compose only). A different ruling is this one line. */
+/** Whether the capsule shows what it heard once, on release, until the first Status line
+ * (Compose only). A different ruling is this one line. */
 export const HEARD_LINE = true;
 /** The heard line stays at least this long before a Status line replaces it. */
 export const HEARD_MS = 600;
@@ -157,7 +201,12 @@ export type Phase =
   | Working
   /** What the press heard, held in the capsule for the user's Send before it goes anywhere as
    * their words: `decide` sends it (true; the press goes on as `then`) or drops it (false). */
-  | { kind: "review"; words: string; then: Working; decide: (send: boolean) => void }
+  | {
+      kind: "review";
+      words: string;
+      then: Working;
+      decide: (send: boolean) => void;
+    }
   | Answer
   | {
       kind: "questions";
@@ -250,7 +299,12 @@ export function workingView(working: Working): CapsuleView {
   return shown === null && heard
     ? { kind: "working", going, line: null, heard }
     : // The key pressed while Atlas works is told how to stop it at once (P37).
-      { kind: "working", going, line: shown, ...(still && { escNow: true as const }) };
+      {
+        kind: "working",
+        going,
+        line: shown,
+        ...(still && { escNow: true as const }),
+      };
 }
 
 /** The capsule showing an answer, its card's view with it. */

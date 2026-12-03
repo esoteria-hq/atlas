@@ -60,7 +60,7 @@
       "prefix": true,
       "in": "localStorage",
       "owner": "src/renderer/lib/variant.ts",
-      "what": "A taste set's variant for Akash's review (\"b\" or \"c\"), read only in a build that isn't packaged; a packaged build reads nothing."
+      "what": "A taste set's variant for a design review (\"b\" or \"c\"), read only in a build that isn't packaged; a packaged build reads nothing."
     },
     {
       "key": "atlas.health-line.put-away",

@@ -1,5 +1,5 @@
-"""A Canvas's live sources, as its leading `atlas-canvas-sources` block declares them, the way Grok
-Bot's canvas declares its own (`cursor-canvas-sources`): each source an id with a `kind` and a
+"""A Canvas's live sources, as its leading `atlas-canvas-sources` block declares them:
+each source an id with a `kind` and a
 `snapshot`. A "connector" source names one of Atlas's tools that reads through one of the user's
 connections and its arguments, which the engine runs when the Canvas opens and on its Refresh; a
 "routine" source is a slot a routine fills with `canvas_set_data`, every value keeping its

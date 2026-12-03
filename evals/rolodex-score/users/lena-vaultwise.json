@@ -17,6 +17,7 @@
     "tessa": "Tessa Lindqvist <tessa@quillstone.io>",
     "felix": "Felix Andersen <felix.andersen@quillstone.io>",
     "darius": "Darius Webb <darius.webb@callowayinsurance.com>",
+    "ingrid": "Ingrid Solberg <ingrid.solberg@brackenridgefinancial.com>",
     "news": "The Security Ledger <newsletter@securityledger.news>",
     "rides": "Skyway Rides <receipts@skywayrides.com>",
     "air": "Northline Air <tickets@northlineair.com>",
@@ -535,6 +536,257 @@
       "description": "Migration from Quillstone's self-hosted open-source vault, Kubernetes injection, dynamic database credentials."
     }
   ],
+  "chats": [
+    {
+      "id": "lena-brackenridge-pricing",
+      "title": "Brackenridge pricing for Ingrid",
+      "days_ago": 14,
+      "messages": [
+        {
+          "role": "user",
+          "text": "She asked what we'd do if they sign for two years."
+        },
+        {
+          "role": "assistant",
+          "text": "You could open below list, or keep list and add something of value. Which way do you want to go?"
+        },
+        {
+          "role": "user",
+          "text": "Below list. Send it at 15% off, and throw in the migration workshop."
+        },
+        {
+          "role": "assistant",
+          "text": "Got it: 15% off list on a two-year term, with the migration workshop thrown in."
+        }
+      ]
+    },
+    {
+      "id": "lena-msa-follow-up",
+      "title": "Harborline MSA follow-up",
+      "days_ago": 18,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Celeste still hasn't sent the signed MSA. Should I chase her again?"
+        },
+        {
+          "role": "assistant",
+          "text": "It's been a while since the 3x cap was agreed, so a short, friendly check-in is reasonable."
+        },
+        {
+          "role": "user",
+          "text": "OK. Unrelated: Darius can't do the Quillstone reference call after all, he's on leave for a month."
+        },
+        {
+          "role": "assistant",
+          "text": "Do you want someone else who moved off a self-hosted vault?"
+        },
+        {
+          "role": "user",
+          "text": "Yes. Use Fern Abara at Tidewell Credit Union instead."
+        },
+        {
+          "role": "assistant",
+          "text": "Noted: Fern Abara at Tidewell Credit Union replaces Darius for the reference call."
+        }
+      ]
+    },
+    {
+      "id": "lena-board-prep",
+      "title": "Committee prep",
+      "days_ago": 25,
+      "messages": [
+        {
+          "role": "user",
+          "text": "For Harborline's risk committee, lead with Calloway's zero-downtime rotation numbers, not the feature list."
+        },
+        {
+          "role": "assistant",
+          "text": "Makes sense, they care about operational risk. I'll put Calloway's zero-downtime rotation results first."
+        }
+      ]
+    },
+    {
+      "id": "lena-expense",
+      "title": "Northline Air receipt",
+      "days_ago": 1,
+      "messages": [
+        {
+          "role": "user",
+          "text": "File the Northline Air e-ticket under travel for CloudSec World."
+        },
+        {
+          "role": "assistant",
+          "text": "Filed under travel, CloudSec World."
+        }
+      ]
+    },
+    {
+      "id": "lena-forecast",
+      "title": "Weekly forecast",
+      "days_ago": 1,
+      "messages": [
+        {
+          "role": "user",
+          "text": "What goes in this week's forecast?"
+        },
+        {
+          "role": "assistant",
+          "text": "Harborline at $352,000 a year, pending the MSA. Nothing else is close to signing."
+        }
+      ]
+    },
+    {
+      "id": "lena-harborline-status",
+      "title": "Harborline deal status",
+      "days_ago": 2,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Where's Harborline at?"
+        },
+        {
+          "role": "assistant",
+          "text": "The revised quote, $352,000 a year for 1,600 seats, is with the approval committee. The MSA waits on their General Counsel's signature, and Owen needs the pen-test report first."
+        }
+      ]
+    },
+    {
+      "id": "lena-questionnaire",
+      "title": "Security questionnaire template",
+      "days_ago": 2,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Do we have a standard security questionnaire answer set?"
+        },
+        {
+          "role": "assistant",
+          "text": "Yes, last updated after the pen-test; Raj keeps it."
+        }
+      ]
+    },
+    {
+      "id": "lena-roundtable",
+      "title": "CloudSec roundtable seating",
+      "days_ago": 3,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Who's confirmed for the roundtable?"
+        },
+        {
+          "role": "assistant",
+          "text": "Darius, with Ingrid Solberg from Brackenridge, and Nadia in Owen's place."
+        }
+      ]
+    },
+    {
+      "id": "lena-pentest",
+      "title": "Pen-test report for Owen",
+      "days_ago": 4,
+      "messages": [
+        {
+          "role": "user",
+          "text": "What does Owen need before his committee meets?"
+        },
+        {
+          "role": "assistant",
+          "text": "The latest third-party pen-test report and its remediation summary, under NDA."
+        }
+      ]
+    },
+    {
+      "id": "lena-mainframe",
+      "title": "Mainframe beta addendum",
+      "days_ago": 5,
+      "messages": [
+        {
+          "role": "user",
+          "text": "What does Pinecrest need before joining the mainframe beta?"
+        },
+        {
+          "role": "assistant",
+          "text": "A legal addendum covering their test mainframe partition, since production stays on KeyForge for three years."
+        }
+      ]
+    },
+    {
+      "id": "lena-grace-floor",
+      "title": "Grace's floor",
+      "days_ago": 6,
+      "messages": [
+        {
+          "role": "user",
+          "text": "What's the lowest Grace approved for Harborline?"
+        },
+        {
+          "role": "assistant",
+          "text": "$220 a seat on a three-year term. Anything lower goes back to her."
+        }
+      ]
+    },
+    {
+      "id": "lena-diagram",
+      "title": "Data-flow diagram chase",
+      "days_ago": 7,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Has Nadia sent the data-flow diagram?"
+        },
+        {
+          "role": "assistant",
+          "text": "Not yet; it's still with their architecture review board."
+        }
+      ]
+    },
+    {
+      "id": "lena-brackenridge-intro",
+      "title": "Meeting Ingrid",
+      "days_ago": 8,
+      "messages": [
+        {
+          "role": "user",
+          "text": "How am I meeting Ingrid at Brackenridge?"
+        },
+        {
+          "role": "assistant",
+          "text": "Darius is bringing her to CloudSec World and will introduce you there."
+        }
+      ]
+    },
+    {
+      "id": "lena-vendorbridge",
+      "title": "VendorBridge upload",
+      "days_ago": 9,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Is the revised quote in VendorBridge?"
+        },
+        {
+          "role": "assistant",
+          "text": "Yes: 1,600 seats at $352,000 a year, and the old quote is withdrawn."
+        }
+      ]
+    },
+    {
+      "id": "lena-deepdive",
+      "title": "Quillstone deep dive agenda",
+      "days_ago": 10,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Draft an agenda for the Quillstone deep dive."
+        },
+        {
+          "role": "assistant",
+          "text": "Their self-hosted setup, Felix's migration plan, rotation at their scale, then questions."
+        }
+      ]
+    }
+  ],
   "questions": [
     {
       "id": "harborline-group",
@@ -695,6 +947,30 @@
       "must": [["darius", "webb"], ["ingrid", "solberg"], ["owen", "pritchard"], ["nadia", "farouk"]],
       "evidence": ["roundtable-owen", "roundtable-darius"],
       "about": ["owen.pritchard@harborlinebank.com", "darius.webb@callowayinsurance.com"]
+    },
+    {
+      "id": "brackenridge-chat-offer",
+      "kind": "chat title",
+      "ask": "What did I agree to offer Brackenridge on price in one of our chats, and what's included?",
+      "must": [["15%", "15 percent", "fifteen percent"], ["workshop"]],
+      "evidence": ["lena-brackenridge-pricing"],
+      "about": ["ingrid.solberg@brackenridgefinancial.com"]
+    },
+    {
+      "id": "quillstone-chat-reference",
+      "kind": "chat drift",
+      "ask": "Who's doing the Quillstone reference call now, from what we said in one of our chats?",
+      "must": [["fern", "abara"], ["tidewell"]],
+      "evidence": ["lena-msa-follow-up"],
+      "about": ["tessa@quillstone.io"]
+    },
+    {
+      "id": "harborline-chat-board",
+      "kind": "past chat",
+      "ask": "What did I want to put first for Harborline's board, in one of our chats?",
+      "must": [["zero-downtime", "zero downtime"], ["calloway"]],
+      "evidence": ["lena-board-prep"],
+      "about": ["owen.pritchard@harborlinebank.com"]
     }
   ]
 }

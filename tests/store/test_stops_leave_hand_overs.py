@@ -1,10 +1,9 @@
 """The user's own Stop leaves a hand-over alone: a helper waiting on the user's Hand back keeps
 waiting, and the work above it keeps waiting on it, whether the user's Stop of the chat or a
 parent's StopSubagent reaches it from above (`keeping_hand_overs`). Only the user's press ends a
-hand-over, as Grok Bot's ends only on its "button", "viewer-closed" or "dismissed"
-(~/code/grok-re/updates-2026-11-13/server/work/host-656edf6/src__shared__box__forever-box.ts:2-12).
-A stop aimed at the helper itself still ends it, and every stop of Atlas's own (a withdrawn card,
-a retired profile, deleted work) ends everything, as Grok Bot's deletion forgets the hand-over."""
+hand-over. A stop aimed at the helper itself still ends it, and every stop of Atlas's own (a
+withdrawn card, a retired profile, deleted work) ends everything, a deletion forgetting the
+hand-over."""
 
 import sqlite3
 from collections.abc import Iterator

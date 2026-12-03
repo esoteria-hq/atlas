@@ -49,7 +49,7 @@ export function useSteps({
   answer: (reply: QuestionReply) => void;
   disabled: boolean;
   /** A pick on the last question answers them all at once, as a single question's pick does: a
-   * card whose answer waits out the click's Undo (Akash 2026-10-19, ESO-101 C4: one tap answers,
+   * card whose answer waits out the click's Undo (ESO-101 C4: one tap answers,
    * with the 5-second Undo). Inside a chat, with no Undo, the last one waits for Done. */
   tapAnswers?: boolean;
 }) {

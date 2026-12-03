@@ -6,8 +6,7 @@ returned or never pressed, the card is held by it (`held_by`): its yes is refuse
 (`approvals.approval_authority`), and the connection's stuck card is its one notice and count
 (`api.stuck_connections`, `api.connection_holds`); one in a chat also puts up a Connect card there
 for that app (`_ask_to_connect`). A payment keeps failing as before: it keeps its
-own records. Grok Bot's draft rolls back to editable on a sign-in the same way
-(`~/code/atlas-studies/grokbot/prompts/real-system-prompt/cards/CARD-STATES-AND-RELIABILITY.md:72`)."""
+own records."""
 
 import sqlite3
 from collections.abc import Collection
@@ -69,8 +68,8 @@ _WHY: Final[dict[Family, str]] = {
 def _ask_to_connect(
     database: sqlite3.Connection, card: Card, lost: connections.Connection, *, now: float
 ) -> None:
-    """A chat's returned card gets Grok Bot's connect card in that chat, under the reply holding
-    the card's call (`draft-sends.ts` `appendConnectCard`), one waiting per app in a chat: a
+    """A chat's returned card gets a connect card in that chat, under the reply holding
+    the card's call, one waiting per app in a chat: a
     custom connection's asks to reconnect that connection, named as the user named it. It carries
     no task: connecting settles it and wakes nothing, since the card's own fresh yes is what sends
     it."""

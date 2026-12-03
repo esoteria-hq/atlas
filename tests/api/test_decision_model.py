@@ -350,7 +350,7 @@ def test_the_decision_model_reads_why_a_service_says_it_sent_the_email(
     fake_google.mailbox("user@acme.com").add(
         Mail(
             "ci-thread",
-            sender="Vivek V Kashyap <notifications@github.com>",
+            sender="Rowan V Holland <notifications@github.com>",
             subject="[acme/app] PR run failed: ci - Pilot pricing (9b1c2e7)",
             text="ci workflow run. Status: Failure.",
             received=int(clock().timestamp() * 1000),
@@ -374,7 +374,7 @@ def test_an_invitations_event_is_read_beside_its_words() -> None:
     thread = {
         "messages": [
             {
-                "sender": "akash@northwind.io",
+                "sender": "sasha@northwind.io",
                 "date": "2026-10-27T15:45:02+05:30",
                 "text": "Daily from 9:30pm to 10:30pm",
                 "invitation": invitation,

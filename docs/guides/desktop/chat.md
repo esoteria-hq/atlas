@@ -22,10 +22,10 @@ you report theirs picked by click or by voice (`useDayPhrase`).
 is named, as in Claude, then the name fades in; the window title and crumbs say "New chat") and
 "Atlas · You asked" over a rule, with the Cloud computer entry beside the title once the chat used
 it (The Screen), its messages in one 760px column (`SessionMessages.tsx`), and the
-composer at its foot: the last message ends 56px above it (Grok Bot's gap), and what scrolls under
+composer at its foot: the last message ends 56px above it, and what scrolls under
 the column's foot fades over 32px instead of meeting the box. Message words (an answer's markdown,
 the user's bubble) show the text cursor, though the window's chrome keeps the arrow. Send is a bare
-arrow until words are in the box, then solid ink, as Grok Bot's fills. A session opens from the rail, ⌘K, Home's ask box or ⌘K's "Ask Atlas"
+arrow until words are in the box, then solid ink. A session opens from the rail, ⌘K, Home's ask box or ⌘K's "Ask Atlas"
 (`startSession`); there is no new-session button, as in old Atlas. The page is on the session its
 navigation names (`id`), and a new session names itself once the engine gives it an id. A
 background ask (`askInBackground`: the Rolodex's and a person's check-ins and Do it, a promise's Ask Atlas to do it) starts a session of its own
@@ -68,7 +68,7 @@ cards) are Copy,
 Good answer and Bad answer (`reply.rate` through
 `store/chat-rating.ts`: shown at once, taken back if the engine refuses; pressing the pressed one
 takes the rating off) and Ask it again; beside a reply's messages they show while the user points
-at or tabs into one (Grok Bot's): Copy for that message's words, and on the last message the
+at or tabs into one: Copy for that message's words, and on the last message the
 thumbs and Ask it again (`AnswerKeys` with `beside`; a reply from before SendToUser keeps them
 under it). The user's own message has Edit, Copy and Send again. Old
 Atlas's pins, progress panel and cost quote are gone.
@@ -85,9 +85,9 @@ Atlas's pins, progress panel and cost quote are gone.
   to `onState`, `connecting` before `start()` and `closed` after `close()`), and one `move`
   changes it. It pings
   every 15 s (the engine's answer is the heartbeat; the engine sends none of its own), drops a
-  socket the engine has said nothing on for 60 s, a ping unanswered (Grok Bot's stall watchdog),
-  and dials again on the rule every line to Atlas keeps (`shared/redial.ts`, Grok Bot's waits):
-  1 s doubling to 60 s after a failure, exactly (Grok Bot's failure backoff has no jitter), 0.5
+  socket the engine has said nothing on for 60 s, a ping unanswered (the stall watchdog),
+  and dials again on the rule every line to Atlas keeps (`shared/redial.ts`):
+  1 s doubling to 60 s after a failure, exactly (no jitter), 0.5
   to 3 s at random after the engine closed an open socket (1000, 1001, 1012), and within 250 ms
   once Atlas
   looks reachable again (`reachable()`: the window's `online` event, a signed-in answer to the
@@ -168,8 +168,7 @@ Atlas's pins, progress panel and cost quote are gone.
   while Atlas was out of reach, the one already open included: the page opens it on every
   `navigate` to it, `nav.opened`, or a reload after a drop too long to replay that was cut off)
   sets `refreshWhenBack`: the chat says "This chat may be out of date. It will refresh when Atlas
-  is back." (Grok Bot's "This conversation may be out of date and will refresh when the
-  connection returns") until the connection opens and it loads. It is the chat's one line: the
+  is back." until the connection opens and it loads. It is the chat's one line: the
   job's "Atlas couldn't read how this is going. Reconnecting will try again."
   (`ChatTaskProgress.tsx`) shows only for a read that failed while the chat is connected.
   A reply is its `parts` in the order they happened: text, and tool steps (`tool.start` adds
@@ -197,7 +196,10 @@ Atlas's pins, progress panel and cost quote are gone.
   reach the streaming reply and which change the transcript), `chat-history.ts`
   (`session.history` into messages, `inflight` into the streaming reply),
   `chat-session.ts` (the open session: follow, open, start new, reload when stale) and
-  `chat-send.ts` (send, correct, edit, regenerate, stop). Both stores change their atom through
+  `chat-send.ts` (send, correct, edit, regenerate, stop; a first message goes to the chat made
+  for it even when the user opened another chat while it was being made, and the window stays
+  where they went; a message that fails in a chat the user has left says so in a toast, with its
+  words). Both stores change their atom through
   `store/updater.ts` and word a failed request with the api's `reason(error)`.
 
 - Corrections: while a run is going the composer stays usable, files included (the + key, a
@@ -214,8 +216,8 @@ Atlas's pins, progress panel and cost quote are gone.
   still ends the request, and reconnect never resubmits it. A correction Atlas will never read
   (refused: the run stopped, ended or is restarting first; or it never reached Atlas) stays in
   the reply with why, and its words go back into its chat's box only when the box is empty
-  (`chat`'s `onUnread` → `Unsent.recover`, which `Composer` follows), as Grok Bot recovers a
-  refused send's draft without overwriting the current one
+  (`chat`'s `onUnread` → `Unsent.recover`, which `Composer` follows), so a
+  refused send's draft comes back without overwriting the current one
   (docs/adr/2026-11-07-a-message-sent-to-a-stuck-model-call-cuts-it-short.md). A correction the
   engine hasn't stored, waiting or refused, also survives the run's snapshot when the chat is
   opened again or reconnects (`reply.withSnapshot`): the snapshot holds only what was stored.
@@ -241,7 +243,7 @@ Atlas's pins, progress panel and cost quote are gone.
   check, a sign-in or Hand back; `docs/adr/2026-11-10-the-engine-sends-each-chats-turn-state.md`),
   with this window's ask over it until the engine says again (a message sent is working, a Stop
   stopping). A turn at work the engine says nothing more of within its `fresh_for` drops back to
-  idle, Grok Bot's staleness timer. A chat the engine never told of (an engine from before turn
+  idle. A chat the engine never told of (an engine from before turn
   states) is read as before (`fallbackTurn`): a reply streaming or `useChatJob`'s `working` is at
   work, its `held` held, its reconciliation wait waiting on a check. The chat store keeps no
   `running` flag: a reply streaming is the run going, which a message corrects.
@@ -365,8 +367,7 @@ Atlas's pins, progress panel and cost quote are gone.
   `useNameLanded`, held still under reduced motion), and ⌘K finds it by its first message. Its
   name is bold, with no dot and no word beside it, once something of Atlas's
   waits there unseen: a reply it finished or a message it sent (`last_reply_at`, so a step still
-  calling a tool never counts, nor a Comeback's words it never sent), even while Atlas still works there, as Grok Bot marks a Bot unread
-  on each new message; or, where the session's mark says it waits on the user, its question or
+  calling a tool never counts, nor a Comeback's words it never sent), even while Atlas still works there; or, where the session's mark says it waits on the user, its question or
   card (`store/seen.ts`, kept on this computer, comparing the engine's own times). Only a chat whose
   mark says Atlas is stopped on the user (`needsYou`) also wears the pause bars and is named
   "waits on you"; bold alone is something new (ESO-415). The list is read

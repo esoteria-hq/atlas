@@ -42,8 +42,7 @@ class AccountGone(ValueError):
 
 def account_gone(account: str) -> str:
     """What the user is told when a choice names an account that isn't connected any more: how to
-    connect it again (Grok Bot's "Connect the account to send",
-    ~/code/grok-re/system-prompt/cards/CARD-STATES-AND-RELIABILITY.md:86)."""
+    connect it again."""
     return (
         f"{account} isn't connected any more, so Atlas can't keep this choice for it. Connect it "
         "again on the Connectors page, then choose again."

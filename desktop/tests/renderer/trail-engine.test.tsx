@@ -307,6 +307,30 @@ describe("What Atlas did, from the engine", () => {
     ).toBeInTheDocument();
   });
 
+  it("counts the whole month in the month line, not only the rows read so far", async () => {
+    const engine = new FakeEngine();
+    engine.trail.records = Array.from({ length: 60 }, (_, n) =>
+      wireRecord({
+        id: `card:bulk-${n}`,
+        kind: "did",
+        at: now() - n * 60,
+        text: `Emailed bulk${n}@example.com: Note`,
+        origin: "email_draft",
+        out: true,
+        by: { kind: "yes", name: null },
+      }),
+    );
+    const { user } = await openTrail(engine);
+
+    const line = "This month Atlas acted in your name 60 times, every one on your yes.";
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    expect(within(list()).getAllByRole("button", { name: /^Emailed bulk/ })).toHaveLength(50);
+
+    await user.click(screen.getByRole("button", { name: "Show earlier" }));
+    await within(list()).findByRole("button", { name: /^Emailed bulk59@/ });
+    expect(screen.getByText(line)).toBeInTheDocument();
+  });
+
   it("raises what the rep hasn't seen for the visit, and leaving tells the engine", async () => {
     const engine = new FakeEngine();
     engine.trail.records = records();

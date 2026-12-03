@@ -14,19 +14,19 @@ The first call of one of the case's own apps is let through, answered as a fresh
 and, as the engine does, with the reminder to load the app's guide when it isn't loaded
 (`guide_reminders.due`). The case then ends at that app's next call or other work.
 
-A case passes when one of its `expected` skills was loaded by name before that step: a look at
-the person first, then the skill, then the work, is how Atlas should go. `first_passed` keeps the
+A case passes when one of its `expected` skills was loaded by name before that step: a look at the
+person first, then the skill, then the work, is how Atlas should go. `first_passed` keeps the
 stricter count, the skill before any read, which every run before 2026-11-05's `fair-*` scored
-(their `passed` is that count). `guided` is the count that lets the app's first call through:
-the skill loaded by that app's next call, Grok Bot's bar for a guide; a case with no app of its
-own is guided exactly when it passes. Runs before 2026-11-16 have no `guided`, ended a case on
-asking which apps are connected, and counted a dropped connection to the model as a miss (a case
-is now run up to three times before it is an error). Cases are
-grouped by where the expected skill came from (Muse, Anthropic's and the marketing skills, Atlas's
-own, Grok Bot's built-in skills, Template skills, connector guides, connector skills, site
-guides, whose cases give the chat a cloud computer: `cloud_computer`). The requests were written
-from each skill's instructions, never its description, so a rewritten description is tested
-against words it was not written from: keep it that way, and don't tune a description to a case.
+(their `passed` is that count). `guided` is the count that lets the app's first call through: the
+skill loaded by that app's next call, the bar for a guide; a case with no app of its own is guided
+exactly when it passes. Runs before 2026-11-16 have no `guided`, ended a case on asking which apps
+are connected, and counted a dropped connection to the model as a miss (a case is now run up to
+three times before it is an error). Cases are grouped by where the expected skill came from (the
+assistant skills, Anthropic's and the marketing skills, Atlas's own, the managed built-in skills,
+Template skills, connector guides, connector skills, site guides, whose cases give the chat a cloud
+computer: `cloud_computer`). The requests were written from each skill's instructions, never its
+description, so a rewritten description is tested against words it was not written from: keep it
+that way, and don't tune a description to a case.
 
 Each case runs in two setups: `quiet`, with only the case's own apps connected, and `busy`, with
 eight more (`BUSY_APPS`), whose connector skills and guides push the list past its budget on the
@@ -58,6 +58,6 @@ on deepseek-flash and 96% on gpt-5.6-luna.
 
 [2026-11-16](results/2026-11-16-findings.md): with 26 more requests and the count that lets an
 app's first call through, deepseek-flash picks right 80% of the time (186.5 of 234, four runs).
-Grok Bot's guide reminder, its sentence-aware cut and the line under a cut list hold that (191.5,
+The guide reminder, the sentence-aware cut and the line under a cut list hold that (191.5,
 two runs) without a gain the runs' spread can show; the reminder's effect shows in the real app,
 on mail and calendar tools the model calls without asking for them first.

@@ -422,7 +422,7 @@
 .cal-grid .day-more {
   display: none;
 }
-/* No dots (Akash, round 9): a day with meetings shows by its date in full ink and weight. */
+/* No dots: a day with meetings shows by its date in full ink and weight. */
 .cal-grid .day.has-meetings:not(.today) .day-number {
   color: var(--color-ink);
   font-weight: 700;

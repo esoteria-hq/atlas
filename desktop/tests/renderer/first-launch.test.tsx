@@ -9,6 +9,7 @@ import type { ServerConnection } from "../../src/preload/bridge";
 import type { SetUp } from "../../src/shared/self-hosting";
 import { eventually } from "./eventually";
 import { FakeEngine } from "./fake-engine";
+import { brought } from "../../src/renderer/lib/scroll-into-view";
 import { FakeComputer } from "./fake-grants";
 import { FakeSelfHosting } from "./fake-self-hosting";
 import { main, openMainWindow, signIn, statuses } from "./open-main-window";
@@ -223,6 +224,56 @@ describe("Setting up Atlas on this Mac", () => {
     expect([...said]).not.toContain("Atlas is back.");
   });
 
+  it("Atlas set up but unable to browse says why and the command that fixes it, with Try again beside Next", async () => {
+    const { user, fake, reopen } = await welcome({ platform: "linux" });
+    await user.click(screen.getByRole("button", { name: "Skip, and run Atlas on this Mac" }));
+    await user.click(await screen.findByRole("button", { name: "On this Mac" }));
+    const command =
+      "cd /tmp && curl -fLO https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && sudo apt update && sudo apt install -y ./google-chrome-stable_current_amd64.deb";
+
+    await tell(fake, {
+      phase: "done",
+      browser: { says: "Atlas can't browse the web yet: install Google Chrome.", command },
+    });
+
+    const note = screen.getByRole("region", { name: "Atlas can't browse yet" });
+    expect(note).toHaveTextContent("Atlas can't browse the web yet: install Google Chrome.");
+    expect(within(note).getByText(command)).toBeVisible();
+    await user.click(within(note).getByRole("button", { name: "Copy" }));
+    expect(await navigator.clipboard.readText()).toBe(command);
+    expect(note).toHaveTextContent("Then Try again, and Atlas uses it.");
+    await user.click(within(note).getByRole("button", { name: "Try again" }));
+    expect(fake.runs).toBe(2);
+    expect(screen.queryByRole("region", { name: "Atlas can't browse yet" })).toBeNull();
+
+    await tell(fake, { phase: "done" });
+    expect(screen.queryByRole("region", { name: "Atlas can't browse yet" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(reopen).toHaveBeenCalledTimes(1);
+  });
+
+  it("Atlas set up but its Chrome didn't start, with nothing to run, offers Try again and Next", async () => {
+    const { user, fake } = await welcome();
+    await user.click(screen.getByRole("button", { name: "Skip, and run Atlas on this Mac" }));
+    await user.click(await screen.findByRole("button", { name: "On this Mac" }));
+
+    await tell(fake, {
+      phase: "done",
+      browser: {
+        says: "Atlas's Chrome didn't start, so Atlas can't browse the web yet.",
+        command: null,
+      },
+    });
+
+    const note = screen.getByRole("region", { name: "Atlas can't browse yet" });
+    expect(note).toHaveTextContent(
+      "Atlas's Chrome didn't start, so Atlas can't browse the web yet.",
+    );
+    expect(within(note).queryByRole("button", { name: "Copy" })).toBeNull();
+    expect(within(note).getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Next" })).toBeVisible();
+  });
+
   it("a Mac without Apple's command line tools asks macOS for them", async () => {
     const { user, fake } = await welcome();
     await user.click(screen.getByRole("button", { name: "Run on this Mac" }));
@@ -299,6 +350,21 @@ describe("Which AI should Atlas use?", () => {
 
     expect(await heading("Let Atlas in on this Mac.")).toBeVisible();
     expect(engine.modelKey.view.use).toBe("own-key");
+  });
+
+  it("Add a key brings its form into view, Save included, with the cursor in Provider", async () => {
+    const { user } = await openedOnThisMac();
+    const asked: { element: HTMLElement; smooth: boolean }[] = [];
+    brought.watch = (element, smooth) => asked.push({ element, smooth });
+    try {
+      await user.click(await screen.findByRole("button", { name: "Add a key" }));
+
+      expect(asked).toHaveLength(1);
+      expect(asked[0]?.element).toContainElement(screen.getByRole("button", { name: "Save" }));
+      expect(screen.getByRole("combobox", { name: "Provider" })).toHaveFocus();
+    } finally {
+      brought.watch = null;
+    }
   });
 });
 

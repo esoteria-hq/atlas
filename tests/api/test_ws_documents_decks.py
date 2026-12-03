@@ -20,8 +20,8 @@ pytestmark = pytest.mark.usefixtures("streaming_chat")
 def test_a_decks_result_lists_the_layouts_its_slides_can_go_on(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The storyboard picks each slide's layout from the start deck's own (Grok Bot's slides
-    # executor, "The storyboard phase"); a replacement reaches a slide's placeholders and notes.
+    # The storyboard picks each slide's layout from the start deck's own ("The storyboard
+    # phase"); a replacement reaches a slide's placeholders and notes.
     deck = run_tool(
         fake_openai,
         rpc,

@@ -1,9 +1,9 @@
-// A draft edited in place, Grok Bot's way (`.scratch/card-parity/issues/07-draft-card.md`): an
+// A draft edited in place (`.scratch/card-parity/issues/07-draft-card.md`): an
 // email's, a Slack message's or a text's fields are inputs while the card waits, with no Edit key
 // and no editor of their own; each reports what the card's keys would send now (the fields the
 // user changed, whether it can go), and ⌘/Ctrl+Enter sends it. An email's words show as they will
-// arrive until clicked into (`InPlacePreview`, Grok Bot's preview and edit). A field the newest
-// revision changed keeps its mark (Grok Bot's "Changed in this revision").
+// arrive until clicked into (`InPlacePreview`). A field the newest revision
+// changed keeps its mark ("Changed in this revision").
 import {
   type FocusEvent,
   type KeyboardEvent,

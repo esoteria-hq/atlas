@@ -1,8 +1,8 @@
-"""Grok's retry fields (`request_approval`, `block_reason`) are offered on every tool Auto Review
+"""The retry fields (`request_approval`, `block_reason`) are offered on every tool Auto Review
 checks but those that work a screen, added in one place (the registry's definitions), and on no
 other tool: the direct sends take them, and DraftExternalMessage, whose card waits for the user,
 doesn't. A click, a page opened or typing raises its card on its own when blocked, so it takes no
-fields to ask with, as Grok Bot's browser tools take none."""
+fields to ask with."""
 
 from typing import Any
 
@@ -60,7 +60,7 @@ def test_hovering_and_scrolling_are_never_checked() -> None:
 
 
 def test_a_page_the_browser_opens_and_notes_on_the_users_mac_are_checked() -> None:
-    # Grok's browser reviews every page it goes to: an address can carry data out.
+    # Every page the browser goes to is reviewed: an address can carry data out.
     assert isinstance(effects("OpenUrl").auto_review, AsItRuns)
     assert not only_looks("OpenUrl", {"url": "https://acme.com/"})
     # Notes on the user's own computer are checked as its files are, when their card runs.

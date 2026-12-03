@@ -71,7 +71,6 @@ import json
 import logging
 import math
 import os
-import pwd
 import re
 import tempfile
 import zoneinfo
@@ -90,6 +89,10 @@ from atlas.config_file import load as _load
 from atlas.config_file import section as _section
 from atlas.config_proactivity import ProactivitySettings as ProactivitySettings
 from atlas.config_proactivity import WritingFirst as WritingFirst
+from atlas.config_profile import link_name as link_name
+from atlas.config_profile import profile_name as profile_name
+from atlas.config_profile import routed_name as routed_name
+from atlas.config_profile import serve_as as serve_as
 from atlas.config_supplies import MODEL_ALLOWANCE_USED_UP
 from atlas.config_supplies import BlitzShare as BlitzShare
 from atlas.config_supplies import PriceEntry as PriceEntry
@@ -257,14 +260,14 @@ def language_model() -> LanguageModelConfig:
     )
 
 
-# The video Subagents' model unless models.yaml names another: Grok Bot runs them on Gemini.
+# The video Subagents' model unless models.yaml names another.
 VIDEO_MODELS = {"watchVideo": "gemini-3.1-pro", "videoReview": "gemini-3.1-pro"}
 
 
 def subagent_models() -> dict[str, str]:
     """The model each Subagent type runs on, models.yaml's `llm.subagents` (`executor: kimi-k3`);
     a type it doesn't name runs on `llm.model`, but the video types on `VIDEO_MODELS`
-    (.scratch/grokbot-subagents/spec.md). An unlisted video model disables its type; another
+    (docs/specs/2026-11-01-subagents.md). An unlisted video model disables its type; another
     explicitly configured model needs an entry under `apis:` or this raises."""
     llm = _section(_load(paths.models_file()), "llm")
     named = {
@@ -360,34 +363,6 @@ def minimum_desktop_version() -> str:
         raise ValueError("config.yaml desktop.min_version must be a stable version, such as 0.5.0")
     stable_version(value)
     return value
-
-
-# The name `atlas serve --profile` gave this process (`serve_as`); None in any other process.
-_served_as: str | None = None
-
-
-def serve_as(name: str) -> None:
-    """Names this engine's profile as `atlas serve --profile` does, the name the gateway routes
-    its links and sign-ins by, over any other (live 2026-11-07: a share link named the Mac's user
-    and never opened)."""
-    global _served_as
-    _served_as = name
-
-
-def profile_name() -> str:
-    """This profile's name, the one the gateway routes its links and sign-ins by: the engine's
-    `--profile` (`serve_as`); otherwise `profile:` in config.yaml; otherwise, on the server, the
-    name its units give it (ATLAS_HOME `<profile homes>/<name>/.atlas`, as `--profile <name>`),
-    never its Linux user's (`atlas-<name>`); otherwise the OS user name."""
-    if _served_as:
-        return _served_as
-    configured = _load(paths.config_file()).get("profile")
-    if configured:
-        return str(configured)
-    home = paths.atlas_home()
-    if home == paths.profile_atlas_home(home.parent.name, paths.PROFILE_HOMES):
-        return home.parent.name
-    return pwd.getpwuid(os.getuid()).pw_name
 
 
 def cloud_computer_address() -> str | None:
@@ -494,8 +469,8 @@ def save_model_allowance(*, used_up: bool) -> None:
     save_line(MODEL_ALLOWANCE_USED_UP, "true" if used_up else "false")
 
 
-# A no-account public source on until the user switches it off, as Grok Bot's no-account search
-# tools are (docs/adr/2026-11-07-hacker-news-starts-on.md); every other source starts off.
+# A no-account public source on until the user switches it off
+# (docs/adr/2026-11-07-hacker-news-starts-on.md); every other source starts off.
 _ON_UNTIL_SWITCHED_OFF = frozenset({"hacker_news"})
 
 
@@ -593,7 +568,7 @@ class ExecutionPolicy(BaseModel):
     check_in_calls: int = Field(default=500, ge=1, le=10_000)
     subagent_calls: int = Field(default=250, ge=1, le=10_000)
     # How long a Subagent started with run_in_background false is waited for before its result
-    # comes as a message instead (.scratch/grokbot-subagents/spec.md).
+    # comes as a message instead (docs/specs/2026-11-01-subagents.md).
     subagent_wait_seconds: float = Field(default=300, gt=0, le=1800)
     # Hermes's loop guardrails: a note from the 2nd identical result or failure, refusal after
     # the 5th; one tool failing with different arguments, a note at the 3rd failure, set aside
@@ -619,8 +594,7 @@ class ExecutionPolicy(BaseModel):
     # call past one fails as worth trying again. DeepSeek and Kimi stream their thinking, so
     # silence there is a stall at the idle limit; OpenAI keeps its reasoning to itself (summaries
     # come now and then, or never once refused), so while it reasons it may stay quiet for the
-    # thinking limit. Grok Bot's live deadlines are 150 s to begin and 90 s idle
-    # (`sand_stream_deadline_config`, atlas-studies grokbot changelog/trace-D.md:57); Hermes
+    # thinking limit. Hermes
     # waits 180 s for a stream's first chunk and up to 600 s for reasoning models.
     model_connect_seconds: float = Field(default=10, gt=0, le=120)
     model_first_token_seconds: float = Field(default=150, gt=0, le=1800)

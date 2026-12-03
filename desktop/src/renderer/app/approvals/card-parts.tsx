@@ -76,7 +76,7 @@ function LineList({ lines, marked }: { lines: [string, ReactNode][]; marked: rea
   );
 }
 
-/** What this revision of a card changed, marked (Grok Bot's "Changed in this revision"). */
+/** What this revision of a card changed, marked ("Changed in this revision"). */
 export function Changed({ children, block = false }: { children: ReactNode; block?: boolean }) {
   return (
     <mark className={`rounded-[4px] bg-paper-3 text-ink ${block ? "block" : "px-0.5"}`}>

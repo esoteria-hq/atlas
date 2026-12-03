@@ -55,8 +55,8 @@ def worked_on(database: sqlite3.Connection, card_id: str) -> str | None:
 
 def draft_waits(database: sqlite3.Connection, card_id: str) -> bool:
     """Whether a draft the card's work prepared waits for the user's yes. Such a card is never
-    redone, so the same draft never comes back re-dated as new (Grok Bot doesn't redraft unasked,
-    `~/code/grok-re/system-prompt/cards/CARD-PRESSES.md:617`): it ends at its own end time
+    redone, so the same draft never comes back re-dated as new (no
+    redraft unasked): it ends at its own end time
     (`card_expiry`), or is withdrawn once it no longer applies."""
     return any(
         (found := approvals.find_card(database, review)) is not None and found.status == "pending"

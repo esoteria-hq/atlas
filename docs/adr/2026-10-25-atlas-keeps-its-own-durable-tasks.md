@@ -2,7 +2,7 @@
 
 Status: accepted (2026-10-25).
 
-Grok Bot runs its agents on Temporal, a durable workflow engine: every step is recorded, so a new
+Temporal is a durable workflow engine agents can run on: every step is recorded, so a new
 server picks up from the last one after a crash instead of starting over, and timers, retries and
 cancellation come built in. Atlas already does each of these with its own task store in the
 profile's database: leased, epoch-fenced Tasks re-claimed after a crash (`atlas/store/tasks.py`),

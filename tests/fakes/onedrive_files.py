@@ -223,7 +223,7 @@ def file_json(found: OneDriveFile) -> Json:
         "lastModifiedDateTime": found.modified,
         "webUrl": found.web_url,
         "parentReference": {"driveId": found.drive_id, "id": found.parent or "root"},
-        "createdBy": {"user": {"email": "vivek@contoso.com"}},
+        "createdBy": {"user": {"email": "rowan@contoso.com"}},
         "size": len(found.content),
         **({"folder": {}} if found.folder else {"file": {"mimeType": "application/octet-stream"}}),
     }

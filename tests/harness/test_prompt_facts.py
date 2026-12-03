@@ -1,12 +1,11 @@
-"""The rules every run on the main instructions reads say Grok Bot's line on made-up facts and
-names (its system prompt, line 45, ~/code/grok-re/system-prompt/latest-ce1748b/system-prompt.md)."""
+"""The rules every run on the main instructions reads say the line on made-up facts and names."""
 
 from tests.harness.test_prompt import RULES, prompt, section
 
 
-def test_the_rules_never_invent_a_fact_or_a_persons_name_as_grok_bot_says() -> None:
-    # Grok Bot's system prompt, line 45 (~/code/grok-re/system-prompt/latest-ce1748b): an address
-    # is no name, so a run on the main instructions (first discovery's drafts) writes the handle.
+def test_the_rules_never_invent_a_fact_or_a_persons_name() -> None:
+    # An address is no name, so a run on the main instructions (first discovery's drafts) writes
+    # the handle.
     rules = section(prompt(), RULES)
 
     assert (

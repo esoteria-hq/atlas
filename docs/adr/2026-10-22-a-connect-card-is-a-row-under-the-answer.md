@@ -19,7 +19,7 @@ answer (`loop.run_turns`, `prompt_text.ANSWER_BEFORE_THE_CARD`).
 - Keep the card frame, fix its words (no "Stuck", a title saying what the user gets): rejected,
   because a full card for a one-line offer stays heavier than the answer it follows.
 - A Connect card only for an app not yet connected: rejected the same day. An app connected to
-  the wrong account or workspace (Akash's Linear) left Atlas only words. A card may now name the
+  the wrong account or workspace (a user's Linear) left Atlas only words. A card may now name the
   account or workspace the work needs, for an app already connected; only a connection whose
   address, workspace or CRM account (or the account's email domain, for an app with no
   workspace) matches it in full answers the card, never a part of a name (a resource's own read is not

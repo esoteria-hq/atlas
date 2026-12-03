@@ -70,7 +70,7 @@ it("one question: a card in the answer above its keys; a click on a lettered opt
   const asks = await screen.findByRole("region", { name: "Which contract version?" });
   expect(within(asks).getByText("Which contract version?")).toBeInTheDocument();
   expect(within(asks).queryByText(/of 1/)).toBeNull();
-  // In a chat the question is the card, as Grok Bot's: no top line, so no kind word and no tag
+  // In a chat the question is the card: no top line, so no kind word and no tag
   // (the user, 2026-11-06).
   expect(within(asks).queryByText("Answer")).toBeNull();
   expect(within(asks).queryByText("Question")).toBeNull();

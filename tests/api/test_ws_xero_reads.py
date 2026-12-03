@@ -20,7 +20,7 @@ from tests.fakes.fake_xero import FakeXero, Organisation, XeroUser
 type Json = dict[str, Any]
 
 ESOTERIA = Organisation("e5e5e5e5-0000-4000-8000-0000000e5o71", "Esoteria Ltd", currency="NZD")
-MAYA = XeroUser("xero-maya", "maya@esoteria.ai", "Maya", "Patel")
+MAYA = XeroUser("xero-maya", "maya@example.com", "Maya", "Patel")
 ACME_ID = "a0a0a0a0-0000-4000-8000-00000000acme"
 PAID_ID = "1a1a1a1a-0000-4000-8000-000000000001"
 OPEN_ID = "1a1a1a1a-0000-4000-8000-000000000002"
@@ -79,7 +79,7 @@ def test_has_acme_paid_is_read_from_its_open_sales_invoices_in_their_currency(
     )
 
     [account] = result["accounts"]
-    assert account["account"] == "maya@esoteria.ai (Xero, Esoteria Ltd)"
+    assert account["account"] == "maya@example.com (Xero, Esoteria Ltd)"
     [invoice] = account["response"]["Invoices"]
     assert invoice["InvoiceNumber"] == "INV-0038"
     assert invoice["AmountDue"] == {
@@ -204,7 +204,7 @@ def test_finance_actions_lists_atlas_own_xero_reads_and_changes(
     result, _ = run_tool(fake_openai, rpc, "ListFinanceActions", {"app": "xero"})
 
     assert result["apps"] == [
-        {"app": "xero", "name": "Xero", "accounts": ["maya@esoteria.ai (Esoteria Ltd)"]}
+        {"app": "xero", "name": "Xero", "accounts": ["maya@example.com (Esoteria Ltd)"]}
     ]
     actions = {a["action"]: a["does"] for a in result["actions"]}
     assert [name for name, does in actions.items() if does == "read"] == [

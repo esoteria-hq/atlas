@@ -47,8 +47,9 @@ This replaces V2(d)'s numbered peer-update mechanism and requires the updated de
   heading, its yes word and key, its `KindPolicy` (`held_policies.py`) and whether the run's
   tools carry it out; `card_views` puts them on the card.
   What became of it is the card's `outcome` (`outcome_views.py`), on every card `cards_viewed`
-  gives: where it stands (waiting, working, went, saved, expired, cancelled by the user's new
-  message, denied, dismissed, withdrawn, failed, can't tell) as `store.card_outcomes.card_outcome`
+  gives: where it stands (waiting, working, went, handed back (`handed_back`: a card the user took
+  to send themselves and handed back, which nothing confirms went), saved, expired, cancelled by
+  the user's new message, denied, dismissed, withdrawn, failed, can't tell) as `store.card_outcomes.card_outcome`
   decided it from the stored card, with what the view knows besides (a rate limit, Atlas
   checking, a paid quote's work going, stuck, Always allow); the words its pill and settled line
   say (`word`, `why`, `detail`), the yes the user pressed in each form, as the engine names it
@@ -115,7 +116,9 @@ This replaces V2(d)'s numbered peer-update mechanism and requires the updated de
   another identity, once the card was decided (Compose and the main window each make their own),
   is answered with the card as it stands, not refused as already decided, and recorded under that
   identity too; who gave it (`by`) doesn't count, while another decision, other edits or another
-  revision is still refused (`card_decisions._decided_alike`).
+  revision is still refused (`card_decisions._decided_alike`). A `try_again` is never alike: each
+  press on a card that failed again is a new attempt, and one while the card is still going is
+  refused, saying why.
   `approval.decision_status` looks up the accepted identity without admitting any action.
   Every card carries its card group (`group`, `card_groups.group_of`, read from its fields each
   time: the same kind, account and session, and a held action's tool and effect; null for a card
@@ -201,9 +204,8 @@ This replaces V2(d)'s numbered peer-update mechanism and requires the updated de
   `approval.revise {approval_id, words, edits}` (`approval_revise.py`) changes a waiting card in
   the user's words, made over their unsent `edits` when they have some (checked as
   `approval.decide`'s are: the model rewrites what they see, the new version keeps the rest of
-  their edits, and `revised_from` holds their edited version, so Undo goes back to it, as Grok
-  Bot's card edits travel with its Send,
-  `~/code/grok-re/system-prompt/cards/CARD-STATES-AND-RELIABILITY.md:337`):
+  their edits, and `revised_from` holds their edited version, so Undo goes back to it, as a
+  card's edits travel with its Send):
   `approvals.revising.revisable` gives the fields words may change (an email's subject and body, an invite's title, times, location and description, a Slack message's, a
   note's or a text's words, a CRM card's new values and note, a web page's text fields, a
   prospect spend's count, a Sales quote's plan: who it's for and how many at most each step, 0

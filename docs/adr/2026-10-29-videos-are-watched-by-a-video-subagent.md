@@ -2,12 +2,12 @@
 
 Atlas's main model (`2026-10-25-deepseek-v4-1-flash-is-the-default-model.md`) takes no video. A
 video the user sends, or one Atlas fetches from a link, goes to the watchVideo Subagent, one of the
-Subagent types (`docs/adr/2026-10-30-subagents-come-in-grok-bots-types.md`); one Atlas made goes to
+Subagent types (`docs/adr/2026-10-30-subagents-come-in-types.md`); one Atlas made goes to
 videoReview. They have no tools, can be resumed for follow-up questions, and run on a
-video-capable model, Gemini 3.1 Pro as Grok Bot's do, through Gemini's own API
+video-capable model, Gemini 3.1 Pro, through Gemini's own API
 (`atlas/harness/gemini_transport.py`; models.yaml's `llm.subagents` can name another). For these
 two types, that replaces "one model for every call". The main model is told it can't watch videos
-and never claims it watched one. This is Grok Bot's `watchVideo` design. Hermes does the same with
+and never claims it watched one. Hermes does the same with
 `video_analyze`. Accepted 30 Oct 2026, once the Subagent types gave it its model.
 
 ## Considered options

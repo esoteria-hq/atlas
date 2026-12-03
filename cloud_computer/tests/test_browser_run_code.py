@@ -1,4 +1,4 @@
-"""browser_run_code, Grok Bot's way: one Playwright function does a page's work in one call and
+"""browser_run_code: one Playwright function does a page's work in one call and
 returns what it found, through an allow-list; a press that would send is refused for its card,
 and sign-in fields stay out of reach (.scratch/browser-run-code/issues/02-run-code-runtime.md)."""
 

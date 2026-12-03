@@ -32,7 +32,7 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   reply to one of the user's messages up, down or not at all (null): the rating rides that reply's
   first assistant row's display metadata, and nothing feeds it to the model or memory.
   A message Atlas sent as a voice memo carries `voice_memo` (`message.sent`, `session.history`);
-  `voice_memo.segments {session_id, tool_call_id}` answers its stretches (Grok Bot's: the first at
+  `voice_memo.segments {session_id, tool_call_id}` answers its stretches (the first at
   most 280 characters, then 1,500, five at most, `truncated` past them) and `voice_memo.audio`
   one stretch's MP3, base64, spoken by Deepgram's Aura-2 the first time it is asked for, costed
   then (settled in `call_allowances`, and recorded as a `speech` side call by
@@ -127,7 +127,7 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   message's do (named to the model at the run's next step, pictures shown with it, attached as
   the run stores it; `session_corrections.correct`), and messages sent while the run works reach
   it in the order their submits came, one with pictures held its turn while they are prepared
-  (`LiveSession.arriving`), as Grok Bot's queue answers every message sent, in order.
+  (`LiveSession.arriving`), so every message sent is answered, in order.
 
 - `prompt.submit`, `page.ask` and `meeting.ask` take `on_screen {page, card?: {id, kind,
   summary}}` (`contracts/compose.py` `OnScreen`; the page at most 200 characters, the kind 60,
@@ -156,7 +156,7 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   what Atlas had written). With no live run it still stops queued or waiting durable tasks and their descendants.
   It also ends every coding job the chat launched that hasn't ended, on the cloud computer or the
   user's Mac, even one allowed on its card under a turn that already completed, and tells no run
-  of it (`coding_job_cards.stop_the_chats`; Grok Bot's Stop ends the Cloud Agents a bot started):
+  of it (`coding_job_cards.stop_the_chats`):
   each is cancelled through its own driver before the answer (`coding_job_stops.send`), and one
   that can't be reached yet is tried again on each upkeep pass. `task.stop` sends its jobs' Stops
   on the cloud computer the same way, and a Mac's on the next upkeep pass.
@@ -189,8 +189,8 @@ text}`, from a user row marked `out_of_band`, never its sent copy) where the run
   (its Auto Review card, a computerUse Subagent's website send) follows the chat's Task call that
   started it (`card_lists.session_cards`, `delegating_calls.started_in`), and its
   `approval.request` goes out on the chat's session, not the Subagent's
-  (`LiveSession._publish_cards`), as Grok Bot's helpers pass their approval cards up
-  (`~/code/grok-re/system-prompt/cards/CARD-TYPES.md:327`).
+  (`LiveSession._publish_cards`), so a helper's approval cards reach the user in the chat that
+  started it.
   Discovered calls are shown using their concrete operation and arguments in both live events
   and reloaded history; model history retains the original bridge call and its call id.
 

@@ -115,6 +115,18 @@ describe("updating a Self-hosted Atlas after the app updated", () => {
     expect(kept.updatedFor).toBe("0.1.10");
   });
 
+  it("an update whose Chrome didn't start still counts: the engine is on the new version", async () => {
+    const { update, installer, kept } = world();
+    const ended = update.start();
+    await settle();
+    installer.ends({
+      phase: "done",
+      browser: { says: "Atlas's Chrome didn't start.", command: null },
+    });
+    expect(await ended).toEqual({ phase: "none" });
+    expect(kept.updatedFor).toBe("0.1.10");
+  });
+
   it("up to date, or newer than the app: nothing runs", async () => {
     for (const engine of ["0.1.10", "0.1.11", "0.2.0"]) {
       const { update, installer, seen } = world({ engine });

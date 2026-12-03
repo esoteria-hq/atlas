@@ -1,0 +1,9 @@
+{
+  "indexed_paths": [
+    "crm.json",
+    "email-preview.json"
+  ],
+  "query": "refunds",
+  "results": [],
+  "searched_at": "2026-10-26T08:00:00Z"
+}

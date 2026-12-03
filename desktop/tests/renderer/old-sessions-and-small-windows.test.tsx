@@ -96,7 +96,7 @@ describe("an old session", () => {
   it("offers to open the current cloud computer without inventing a status from history", async () => {
     const { user } = await reopenAcme();
 
-    // Its entry says no stage until the engine says one (Grok Bot's card shows none while loading).
+    // Its entry says no stage until the engine says one.
     const used = await screen.findByRole("button", { name: "Cloud computer" });
     expect(used).toHaveTextContent(/^Cloud computer$/);
     await user.click(used);

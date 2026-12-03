@@ -25,7 +25,7 @@ replies.
 - The Rolodex-first step, with the check of each person's mail, meetings and messages since the page's updated day (spec, People and companies).
 - How brief notes apply: they follow the skill and win; a lasting change is saved with UpdateBriefNotes (`docs/adr/2026-10-29-brief-notes-amend-personal-brief-skills.md`).
 - A suggested reply is drafted in chat with DraftExternalMessage and comes back as a card.
-- **Not on your calendar yet** (2026-11-04), from tradbot-2's "Family calendar briefs" (its "Find what is missing" step and its "Not on your calendar yet" list), said for meetings agreed in mail or Slack. The template isn't one of the decided merges (`tests/skills/grok_template_skills.json`), so SOURCE.json doesn't list it; its capture is in `.scratch/template-skills/capture/templates/tradbot-2.json`.
+- **Not on your calendar yet** (2026-11-04), from tradbot-2's "Family calendar briefs" (its "Find what is missing" step and its "Not on your calendar yet" list), said for meetings agreed in mail or Slack. The template isn't one of the decided merges (`tests/skills/template_skills.json`), so SOURCE.json doesn't list it; its capture is in `.scratch/template-skills/capture/templates/tradbot-2.json`.
 
 ## Deleted
 

@@ -1,7 +1,7 @@
 // The work areas (FIX-SPEC-R6 S1): the one table every area name in the desktop comes from. The
 // rail, the pages, the command menu, the phrases, the links and the Go menu read `DRAWN`: an area
 // is drawn only while `rail` is true, which is all five today (R208, reversing R158). Where the
-// engine cannot yet place work in an area (needs Vivek, V29), its page says it has nothing to show
+// engine cannot yet place work in an area (V29), its page says it has nothing to show
 // there, which can never be false (R162).
 // Starters are words a test proves start a kind of work (ruling 1): each `say` is word for word,
 // in order, from a request in evals/skill_picking/cases.json whose expected skills include the

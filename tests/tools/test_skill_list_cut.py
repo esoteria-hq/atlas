@@ -1,5 +1,5 @@
-"""An over-budget skill list cuts its descriptions as `description_cut` does and ends with Grok
-Bot's line saying so, or with the omitted line alone when skills were left out, the line counting
+"""An over-budget skill list cuts its descriptions as `description_cut` does and ends with a
+line saying so, or with the omitted line alone when skills were left out, the line counting
 against the list's room; a cut list still reads back as listing every skill unchanged, while a
 description changed since still shows."""
 
@@ -45,7 +45,7 @@ def test_an_uncut_list_has_no_line_about_cutting() -> None:
     assert SHORTENED not in skill_list(SKILLS, room=_size(WHOLE))
 
 
-def test_a_cut_list_ends_with_groks_line_about_cutting_inside_its_room() -> None:
+def test_a_cut_list_ends_with_the_line_about_cutting_inside_its_room() -> None:
     lines = skill_list(SKILLS, room=ABOUT_150)
 
     assert lines[-1] == SHORTENED
@@ -53,7 +53,7 @@ def test_a_cut_list_ends_with_groks_line_about_cutting_inside_its_room() -> None
     assert _size(lines) <= ABOUT_150
 
 
-def test_a_list_cut_to_names_alone_ends_with_groks_line_about_cutting() -> None:
+def test_a_list_cut_to_names_alone_ends_with_the_line_about_cutting() -> None:
     room = _size(HEADS) + len(SHORTENED) + 1
 
     assert skill_list(SKILLS, room=room) == [*HEADS, SHORTENED]
@@ -81,7 +81,7 @@ def test_names_alone_and_the_line_past_the_room_leave_a_skill_out() -> None:
     assert lines == [*HEADS, OMITTED]
 
 
-def test_built_in_skills_past_the_room_are_named_with_groks_line_about_cutting() -> None:
+def test_built_in_skills_past_the_room_are_named_with_the_line_about_cutting() -> None:
     # Built-in skills are never left out, so none was omitted: their descriptions were dropped.
     assert skill_list(SKILLS, room=10) == [*HEADS, SHORTENED]
 

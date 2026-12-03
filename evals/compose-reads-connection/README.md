@@ -3,10 +3,8 @@
 **The question:** with a page of an app the user connected on screen, does a Compose press read
 the figure through that connection rather than off the picture?
 
-A dashboard rounds ("$4.2K") and a picture cuts off; the connection holds the record. Grok Bot puts
-the connector first and the screen last ("prefer pulling the data through it ... over reading
-charts or tables off the screen, which you are unreliable at",
-`~/code/atlas-studies/grokbot/TOOL-ORDER.md:36-37`). The press names the connected app on screen
+A dashboard rounds ("$4.2K") and a picture cuts off; the connection holds the record, so the
+connector comes first and the screen last. The press names the connected app on screen
 beside its screen line (`atlas.compose.compose.connected_app`,
 `docs/adr/2026-11-18-a-press-reads-the-connected-app-on-screen.md`). This eval checks that the
 model acts on it.

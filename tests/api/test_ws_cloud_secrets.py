@@ -15,7 +15,7 @@ from tests.api.tool_runs import run_tool
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI
 
-STRIPE = "sk_live_51HqStripeValueForCommands"
+STRIPE = "sk_test_fakeStripeValueForCommands"
 APIFY = "apify_api_ValueForTheActorRuns99"
 
 

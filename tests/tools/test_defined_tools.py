@@ -60,8 +60,8 @@ DRIVING = {
     "ListDownloads",
     "WaitForPage",
 }
-# Handing the user the screen, defined in the user's own conversation: it holds it, as Grok Bot's
-# main agent does, and a Subagent's type withholds it
+# Handing the user the screen, defined in the user's own conversation: it holds it, and a
+# Subagent's type withholds it
 # (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md).
 HANDS_OVER = {BROWSER_ASK_USER}
 
@@ -158,7 +158,7 @@ ON_THE_CLOUD_COMPUTER = frozenset(
 )
 
 
-# Grok Bot's 21 always-sent tools, the two dynamic tools among them
+# The 21 always-sent tools, the two dynamic tools among them
 # (.scratch/atlas-harness-v2/spec.md, Tools, Always sent (21)), the web tools, which a sales
 # agent researching accounts and people reaches for in most chats, and the news tools, whose
 # stories show as headline cards only when the chat calls them itself
@@ -357,7 +357,7 @@ def test_a_routines_run_never_holds_the_users_sign_ins_and_leaves_a_login_card(
 def test_only_the_users_chat_asks_for_a_secret_and_the_rest_name_the_missing_key(
     toolset: str,
 ) -> None:
-    """Grok Bot's helpers and routine runs can't send a secret request: they carry on without the
+    """Helpers and routine runs can't send a secret request: they carry on without the
     key and name it in their result, and the user's chat asks
     (docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md)."""
     assert "RequestSecret" not in TOOLSETS[toolset]

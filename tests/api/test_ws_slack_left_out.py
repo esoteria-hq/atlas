@@ -46,7 +46,7 @@ def test_a_dm_the_user_has_with_someone_left_out_is_refused_before_any_card(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_slack: FakeSlack
 ) -> None:
     fake_slack.content(ESOTERIA).add(
-        SlackChannel("D0PRIYA", kind="im", members=("U0VIVEK", "U0PRIYA"))
+        SlackChannel("D0PRIYA", kind="im", members=("U0ROWAN", "U0PRIYA"))
     )
     left_out("priya@acme.com", by="user", why="She moved to a competitor", name="Priya Rao")
 

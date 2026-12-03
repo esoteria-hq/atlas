@@ -25,12 +25,12 @@ card comes. These are the rest:
   the card that press drafted: on the card "what needs me?" brings up, the desktop refuses both
   ("This one needs a click."), the card stays as it was, and only a click or a spoken "not now"
   decides it.
-- A card raised in a chat stays in that chat and follows Grok Bot's card workflow: a draft's Send,
+- A card raised in a chat stays in that chat: a draft's Send,
   or a decision on a held action, wakes Atlas there to reply through SendToUser (a wake that ends
   on words alone is reminded once, `atlas/harness/undelivered_reply.py`; a card group's one press
   wakes it once, when every card the press decided has its outcome, `atlas/api/group_presses.py`). A held
   action holds the chat's turn and is cancelled by the user's next message
-  (`docs/adr/2026-10-30-chat-cards-follow-grok-bots-card-workflow.md`).
+  (`docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`).
 - Ask only for a missing blocking decision or permission, after permitted retrieval and
   unaffected preparation.
 - For a sign-in, type a password or code the user sent in this chat privately on its site

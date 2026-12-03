@@ -1,6 +1,5 @@
 """How the skill list cuts a description to a length: its "Use when…" sentence kept, and the cut at
-a sentence, clause or word end, never mid-word or on a dangling word (Grok Bot's cut,
-`skill-catalog-description-truncation`)."""
+a sentence, clause or word end, never mid-word or on a dangling word."""
 
 import re
 from functools import lru_cache
@@ -8,7 +7,7 @@ from functools import lru_cache
 # The mark a cut leaves where words were dropped, which `skill_list_changes` reads.
 MARK = "…"
 
-# Grok Bot's opening of a sentence that says when to load a skill (`TRIGGER_OPENING`).
+# The opening of a sentence that says when to load a skill.
 _TRIGGER = re.compile(
     r"use (?:(?:this|it) (?:skill )?)?"
     r"(?:when|whenever|for|before|after|if|during|only|once|to|on|in)\b"
@@ -21,7 +20,7 @@ _TRIGGER = re.compile(
 )
 _SENTENCE_END = re.compile(r"[.!?][\"')\]”’]*(?= )")
 _ABBREVIATION = re.compile(r"(?:^|[\s(])(?:e\.g|i\.e|etc|vs|cf)\.$", re.IGNORECASE)
-# Grok Bot's words a cut never ends on (`DANGLING_WORDS`).
+# The words a cut never ends on.
 _DANGLING = frozenset(
     [
         "a",
@@ -184,7 +183,7 @@ def _laid_out(sentences: list[str], kept: set[int]) -> str:
 
 def _at_a_break(text: str, budget: int) -> str:
     """`text` cut at the last sentence end at most 40 characters before `budget`, else the last
-    clause end at most 25 before it (each at most a quarter of `budget` back, as Grok Bot's), else
+    clause end at most 25 before it (each at most a quarter of `budget` back), else
     the last word end before it; outside a code span, its dangling end dropped, then "…"."""
     back = budget // 4
     sentence_floor, clause_floor = budget - min(40, back), budget - min(25, back)

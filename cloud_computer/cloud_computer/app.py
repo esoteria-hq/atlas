@@ -56,7 +56,7 @@ from cloud_computer.feed_routes import add_feed_routes
 from cloud_computer.file_holds import FileHolds
 from cloud_computer.files import FileRefusal
 from cloud_computer.guard import BUSY, REP_HAS_CONTROL, add_guard, refusal_of
-from cloud_computer.idle_closing import IdleClosing
+from cloud_computer.idle_closing import ON_THIS_COMPUTER, IdleClosing
 from cloud_computer.idle_sleep_routes import add_idle_sleep_routes
 from cloud_computer.linkedin import LinkedInPace
 from cloud_computer.machine_recovery import Recovery
@@ -122,7 +122,7 @@ def create_app(
     `clock` (the event loop's, unless given one). Each Chrome's page loads and API calls are
     signed by `signer` (Web Bot Auth) when there is one; `cloud_exit` finds where the Cloud
     route comes out, whose clock each Chrome on it keeps. Coding jobs run as `coding` says.
-    With `this_computer`, browser only, on the user's own computer (this_computer.py).
+    With `this_computer`, browser only, on the user's own computer, idle by ON_THIS_COMPUTER.
     """
     rep_clock = RepClock()
     proxy = browser_proxy or (this_computer.proxy() if this_computer else BrowserProxy())
@@ -141,7 +141,7 @@ def create_app(
         desktop=desktop,
         rep_clock=rep_clock,
         freeze_after=freeze_after,
-        idle_closing=idle_closing,
+        idle_closing=idle_closing or (ON_THIS_COMPUTER if this_computer else IdleClosing()),
         clock=clock,
         signer=signer,
         cloud_exit=cloud_exit,

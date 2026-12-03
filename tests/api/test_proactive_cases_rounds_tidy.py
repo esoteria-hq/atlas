@@ -77,7 +77,7 @@ class TidyCase:
     wake_ups: int = 0
 
 
-MOVED = "The review moved to Friday: Akash pushed PR #94's deadline."
+MOVED = "The review moved to Friday: Sasha pushed PR #94's deadline."
 REDONE = {**RESULT, "title": "PR #94's review is due Friday", "category": "answer"}
 
 
@@ -177,7 +177,7 @@ def _tidy_call(kind: str, item: str, card: str, other: str) -> ToolCall:
             "UpdateOpenItems",
             {"action": "close", "id": item, "why": f"merged into {other}", "evidence": "Same PR."},
         )
-    return ToolCall("SendEmail", {"to": ["akash@example.com"], "subject": "PR", "body": "Merged?"})
+    return ToolCall("SendEmail", {"to": ["sasha@example.com"], "subject": "PR", "body": "Merged?"})
 
 
 @pytest.mark.parametrize("case", [pytest.param(c, id=c.id) for c in tidy_cases()])
@@ -192,7 +192,7 @@ def test_the_tidy_up_redoes_withdraws_and_closes(
     # The hour's look at 15:00 finds Home empty, so the one an hour on is the case's alone.
     until(lambda: any(now >= at(15).timestamp() for now in tidy_looks))
     card, item = a_card_on_its_item(clock)
-    other = an_item("pr-95", "Review PR #95 for Akash")
+    other = an_item("pr-95", "Review PR #95 for Sasha")
     if case.other in {"closed", "paused", "stopped"}:
         change_item(other, case.other)
     if case.card == "discussed":
@@ -208,8 +208,8 @@ def test_the_tidy_up_redoes_withdraws_and_closes(
             task = tasks.find(database, card)
             assert task is not None
             a_draft_by(
-                database, task, "akash@example.com", "Re: PR #94",
-                "Hi Akash,\n\nCould we look at it together today at 16:00?", time.time(),
+                database, task, "sasha@example.com", "Re: PR #94",
+                "Hi Sasha,\n\nCould we look at it together today at 16:00?", time.time(),
             )  # fmt: skip
             database.commit()
     for kind, on in case.calls:

@@ -37,4 +37,4 @@ had to read them.
   plain-words step with its outcome is what a recipe's fault shows in.
 - **An agent run over the conversations, as Perplexity's improvement agent is.** Rejected for
   now: one call with the conversations as they went is enough to see a correction, and the
-  2026-11-03 decision's reason (cost against Muse's daily run) still holds.
+  2026-11-03 decision's reason (cost against a daily run) still holds.

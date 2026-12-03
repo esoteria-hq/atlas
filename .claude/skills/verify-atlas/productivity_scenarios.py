@@ -11,7 +11,7 @@ import time
 import uuid
 from collections.abc import Callable
 from contextlib import closing
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import card_tour  # beside this file, on the path as the script's own folder
@@ -25,7 +25,7 @@ import quiet_wake  # beside this file, on the script's path
 import send_it_myself  # beside this file, on the script's path
 import stale_drafts  # beside this file, on the script's path
 
-from atlas import paths
+from atlas import config, paths
 from atlas.api import app as engine_app
 from atlas.api.background_loops import NotStopped
 from atlas.document_models import DocumentSpec, Generated, Verification
@@ -35,6 +35,7 @@ from atlas.store.db import connect
 from atlas.store.forgetting import Forgetting, Phase, Step
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
+from tests.fakes.google_calendar import Event
 from tests.fakes.google_data import Mail
 from tests.fakes.office_pages import pdf_of
 from tests.fakes.side_calls import is_app_act_call, is_side_call, is_title_call
@@ -299,6 +300,25 @@ def _refuse_invites(fixture: Scripted, given: dict[str, Any]) -> dict[str, objec
     return {"calendar": f"refuses new events with {status}" if status else "takes new events"}
 
 
+def _meeting_today(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """`{"title": "", "with": "<address>", "minutes": 60}`: a half-hour meeting that many minutes
+    from now on the calendar, with that one guest. Its title may be empty, as Google keeps an event
+    nobody named, which `calendar.create` refuses to make."""
+    start = datetime.now(UTC).replace(second=0, microsecond=0) + timedelta(
+        minutes=int(given.get("minutes", 60))
+    )
+    event_id = f"today{uuid.uuid4().hex[:12]}"
+    meeting = Event(
+        event_id,
+        str(given.get("title", "")),
+        start,
+        start + timedelta(minutes=30),
+        [(str(given["with"]), "accepted")],
+    )
+    fixture.google.calendar(fixture.address).add(meeting)
+    return {"calendar": f"{event_id} at {start.isoformat()}"}
+
+
 def _gmail_up(fixture: Scripted) -> dict[str, object]:
     fixture.google.heal_gmail(fixture.address)
     return {"gmail": "answers again"}
@@ -387,11 +407,18 @@ def _routine_send(fixture: Scripted) -> dict[str, object]:
 
 # The chat words `share-file-chat` answers.
 SHARE_ASK = "Share the Acme notes with Dana"
+# What Atlas says there once ShareFile is refused where nobody else can reach Atlas.
+NO_LINK_REPLY = (
+    "Links aren't available on this Atlas, so I didn't share it. Download Acme notes.docx from its"
+    " card and send it to Dana, or I can attach it to an email to her."
+)
 
 
 def _share_file_chat(fixture: Scripted) -> dict[str, object]:
     """A file Atlas made, and the next chat asking to share it: Atlas proposes the share
-    (ShareFile), a change of who has access, which waits on its card whatever the settings."""
+    (ShareFile), a change of who has access, which waits on its card whatever the settings. Where
+    no gateway serves the profile (a desktop run, as a self-hosted Atlas) the call is refused
+    before any card, and Atlas offers the file itself."""
     content = b"Acme renews at 48,000."
     with closing(connect()) as database:
         file = published_files.publish(
@@ -408,6 +435,9 @@ def _share_file_chat(fixture: Scripted) -> dict[str, object]:
     fixture.model.reply(
         card_tour.say("Sharing it with Dana."), ToolCall("ShareFile", share), when=asked
     )
+    if config.routed_name() is None:
+        fixture.model.reply(card_tour.say(NO_LINK_REPLY, end_turn=True), when=asked)
+        return {"file_id": file.id, "ask": SHARE_ASK}
     fixture.model.reply(card_tour.say("It waits for your Allow.", end_turn=True), when=asked)
     fixture.model.fallback_reply(card_tour.say("Shared.", end_turn=True), when=asked)
     return {"file_id": file.id, "ask": SHARE_ASK}
@@ -509,6 +539,8 @@ SCENARIOS: dict[str, Scenario] = {
     "refuse-send-to": _refuse_send_to,
     # Calendar refusing new events, for a meeting change that fails.
     "refuse-invites": _refuse_invites,
+    # A meeting later today, untitled if asked (ESO-168's Start something line).
+    "meeting-today": _meeting_today,
     # A send Gmail took whose answer was lost and whose search lists it late.
     "gmail-lists-late": _alone(_gmail_lists_late),
     "gmail-lists-now": _alone(_gmail_lists_now),

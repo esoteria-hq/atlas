@@ -1,13 +1,10 @@
 """Typing and pointing at a person's pace: sites that watch how a page is used (LinkedIn, Sales
-Navigator, CRMs) wall off text that lands whole and clicks that come from nowhere. Grok Bot
-"types one character at a time and moves the mouse on every website it fills in" (changelog
-v0.78.1; `mcp/playwright-human-input.ts`), and Atlas does the same
-(docs/adr/2026-11-09-the-cloud-browser-keeps-the-clock-of-where-it-browses-from.md, which cites
-Grok Bot's files and lines).
+Navigator, CRMs) wall off text that lands whole and clicks that come from nowhere, so Atlas
+types one character at a time and moves the mouse on every website it fills in
+(docs/adr/2026-11-09-the-cloud-browser-keeps-the-clock-of-where-it-browses-from.md).
 
 Each key is held 60-100 ms with 30-70 ms between keys, both scaled down so one field never
-takes over 9 s: Grok Bot's `KEYSTROKE_HOLD_MS`, `KEYSTROKE_GAP_MS` and
-`KEYSTROKE_TYPING_BUDGET_MS`. A page slow to take keys makes typing slower than its pace, so the
+takes over 9 s. A page slow to take keys makes typing slower than its pace, so the
 9 s are kept by the clock: once passed, the rest is inserted at once. A key on a US keyboard
 goes as Chrome input (down with its character, up); any other character, as Playwright's
 `keyboard.type` sends one, is inserted as text, and so is a line break, which is never an Enter
@@ -16,8 +13,7 @@ and stops typing when the focus left the field or the user took over.
 
 The pointer glides to where it presses along a slight curve, faster in the middle, in 8 to 24
 moves 8-18 ms apart (more moves for a longer way), from where the last press on that page left
-it, every move on the part of the page that is seen, where the page hears it. Grok Bot's own
-curve isn't in its shipped files (only its drag's 12 even steps), so these numbers are Atlas's.
+it, every move on the part of the page that is seen, where the page hears it.
 """
 
 import asyncio

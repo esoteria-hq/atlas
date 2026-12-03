@@ -22,7 +22,7 @@ from tests.waits import quiet_for
 type Json = dict[str, Any]
 
 LOCKED = (
-    "Files is on for Vivek's MacBook Pro, but no folder is open to Atlas yet, so work Atlas"
+    "Files is on for Rowan's MacBook Pro, but no folder is open to Atlas yet, so work Atlas"
     " starts on its own can't read the Mac's documents until the user allows them."
 )
 FOLDER_TOOLS = ("SearchMacFiles", "ListMacFolder", "ListChangedMacDocuments")

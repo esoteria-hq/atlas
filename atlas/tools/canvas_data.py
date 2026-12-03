@@ -1,5 +1,5 @@
-"""`SetCanvasData`: one routine slot a Canvas declares, filled in place, as Grok Bot's
-SetPageData fills a Page's (.scratch/live-pages/issues/02): the Canvas keeps its module and
+"""`SetCanvasData`: one routine slot a Canvas declares, filled in place
+(.scratch/live-pages/issues/02): the Canvas keeps its module and
 version, and the blocks reading the slot redraw with the value. A value keeps the slot's
 snapshot's shape and is at most 64 KB; anything else is refused with nothing written
 (docs/adr/2026-11-02-live-canvas-sources-only-read.md)."""

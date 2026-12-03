@@ -25,8 +25,7 @@ from atlas.harness import run_admission
 from atlas.store import sessions, tasks, waits
 from atlas.store.lifecycles import TASKS, TaskStatus
 
-# How long a client keeps a turn at work without hearing of it again: Grok Bot's 90 seconds
-# (`node-agent-coordinator`'s default `stale_after_ms`).
+# How long a client keeps a turn at work without hearing of it again: 90 seconds.
 FRESH_FOR = 90.0
 # How often the engine says again that a turn is at work, well inside `FRESH_FOR`.
 SAY_AGAIN_EVERY = 30.0
@@ -65,8 +64,7 @@ class TurnFacts:
     # Forget everything holds the queued task back.
     held_back: bool = False
     # Every helper of it still going waits on the user's Hand back: nothing of Atlas runs, as
-    # Grok Bot's app doesn't count a chat awaiting the user as running (renderer
-    # `index.eager-app-Cji2jV06.js` @3748813), so the chat offers no Stop there.
+    # a chat awaiting the user doesn't count as running, so the chat offers no Stop there.
     helpers_held: bool = False
 
 

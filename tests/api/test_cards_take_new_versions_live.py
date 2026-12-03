@@ -24,8 +24,8 @@ from tests.fakes.side_calls import revised_draft
 
 type Json = dict[str, Any]
 
-EDITED = "Hi Priya,\n\nThanks for the call. Thursday at 3 works better for the review.\n\nVivek"
-SHORTER = "Hi Priya,\n\nThursday at 3 works.\n\nVivek"
+EDITED = "Hi Priya,\n\nThanks for the call. Thursday at 3 works better for the review.\n\nRowan"
+SHORTER = "Hi Priya,\n\nThursday at 3 works.\n\nRowan"
 
 
 def _routed(body: Json) -> bool:

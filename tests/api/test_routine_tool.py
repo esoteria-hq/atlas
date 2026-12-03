@@ -1,6 +1,6 @@
 """`UpdateRoutine` in chat and Compose: create, get, update, pause, resume, delete and run, saved
 with no yes once the writing-routines skill was read in the same run
-(docs/adr/2026-10-29-routines-save-without-a-yes.md), in Grok Bot's shape: a prompt, a schedule in
+(docs/adr/2026-10-29-routines-save-without-a-yes.md), in this shape: a prompt, a schedule in
 the user's local time or a trigger, and a timing the tool reports with the saved time."""
 
 import json

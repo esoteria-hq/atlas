@@ -471,14 +471,14 @@ describe("what the rep sees of a recording", () => {
 describe("what an offer shows the rep", () => {
   const briefed: Meeting = {
     ...call,
-    attendees: ["you@esoteria.ai", "dana.ruiz@acme.com", "mark-kim@acme.com", "Priya Shah"],
+    attendees: ["you@example.com", "dana.ruiz@acme.com", "mark-kim@acme.com", "Priya Shah"],
     brief_id: "brief-1",
     brief_state: "ready",
   };
 
   it("a meeting about to start carries its times, its app, who else is on it and its brief", () => {
     const { controller, ports } = rig();
-    ports.repAddresses = () => ["You@Esoteria.ai"];
+    ports.repAddresses = () => ["You@Example.com"];
 
     controller.tick([briefed], null);
 

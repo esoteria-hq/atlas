@@ -23,7 +23,7 @@ Nothing was added.
 ## Added
 
 - Atlas frontmatter (`name`, `description`). The description is the captured `description` from the skill's `skill.yaml`; Muse's `title`, `category`, `include_in_prompt` and `availability` are dropped. It was rewritten later; Replaced gives it as it is now.
-- "Submitting a lender's quote, pre-approval or callback form sends the user's details, so get their yes on the exact request first. Hand a sign-in, an identity number or credit-check consent to the user with Take over (`RequestTakeOver`). An email to a lender goes with DraftExternalMessage." — A lender's form sends the user's details to someone, so it waits for their yes (docs/adr/2026-10-29-approvals-follow-grok-bot-above-a-code-floor.md); identity numbers and credit-check consent are the user's to give through Take over, and Atlas emails with DraftExternalMessage.
+- "Submitting a lender's quote, pre-approval or callback form sends the user's details, so get their yes on the exact request first. Hand a sign-in, an identity number or credit-check consent to the user with Take over (`RequestTakeOver`). An email to a lender goes with DraftExternalMessage." — A lender's form sends the user's details to someone, so it waits for their yes (docs/adr/2026-10-29-approvals-sit-above-a-code-floor.md); identity numbers and credit-check consent are the user's to give through Take over, and Atlas emails with DraftExternalMessage.
 - "- Mercury (the `using-mercury` skill) for balances and transactions in a connected business bank account, through RunFinanceRead." — The list named only a missing connector; Atlas reads a connected Mercury account through RunFinanceRead (skills/using-mercury).
 
 ## Replaced

@@ -99,8 +99,8 @@ describe("each start's own glyph", () => {
     );
   });
 
-  it("holds the five state glyphs, read from card-state.tsx", () => {
-    expect([...STATES].sort()).toEqual(["alert", "check", "clock", "pause", "x"]);
+  it("holds the six state glyphs, read from card-state.tsx", () => {
+    expect([...STATES].sort()).toEqual(["alert", "check", "clock", "hand", "pause", "x"]);
   });
 
   it.each(Object.entries(DRAWN_BY))("%s is still drawn by %s, so it stays held", (glyph, file) => {

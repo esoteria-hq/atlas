@@ -36,7 +36,7 @@ route = test_github_events.route
 
 INSTRUCTION = "Look over what changed on the pull request and tell Dana what needs her."
 PR = 12
-# Grok Bot's "babysit this PR" pack: merged and closed among them, so it ends itself.
+# The "babysit this PR" pack: merged and closed among them, so it ends itself.
 BABYSIT = [
     "review-requested",
     "review-approved",

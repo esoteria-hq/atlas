@@ -1,4 +1,4 @@
-"""`CodingAgent`'s actions that change only how Atlas keeps a job, never its work, Grok Bot's way:
+"""`CodingAgent`'s actions that change only how Atlas keeps a job, never its work:
 `rename` (its title, used verbatim wherever it shows), `archive` and `unarchive` (kept from lists,
 its pull request left open), and `watch` and `unwatch` (a chat told when a job it didn't launch
 ends a run: once, or, with `confirm`, every later run too, the job then this chat's own)."""
@@ -11,7 +11,7 @@ from atlas.tools.coding_job_views import named, shown
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# Grok Bot's title limit on cursor.com.
+# The longest a title may be.
 _TITLE_CHARS = 200
 
 

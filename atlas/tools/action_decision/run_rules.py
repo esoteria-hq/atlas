@@ -46,7 +46,7 @@ def left_to_check(run: Run) -> str:
 
 def sends_its_own(card: Card, run: Run) -> bool:
     """Whether `card` is a computerUse Subagent's website send, which goes as its parent's would:
-    Grok Bot's computerUse presses a send the user explicitly asked for."""
+    a computerUse Subagent presses a send the user explicitly asked for."""
     return card.kind == "browser.send" and run.subagent_type == "computerUse"
 
 

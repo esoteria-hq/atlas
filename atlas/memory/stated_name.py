@@ -1,8 +1,6 @@
 """The user's name and what to call them are kept only as the user stated them: a name read off a
-draft, an email address, a signature or a computer's name is a guess, never saved. Grok Bot keeps
-a stated value and an inferred one only when nothing is saved
-(SetUserAttribute, ~/code/grok-re/system-prompt/tools-all/TOOLS.md:1369); a name has no safe
-inferred value, so Atlas keeps only the stated one. UpdateMemory and the memory upkeep both ask
+draft, an email address, a signature or a computer's name is a guess, never saved: a name has no
+safe inferred value, so Atlas keeps only the stated one. UpdateMemory and the memory upkeep both ask
 here.
 
 Stated means the user named themself with it, which their words show in one of four ways: they

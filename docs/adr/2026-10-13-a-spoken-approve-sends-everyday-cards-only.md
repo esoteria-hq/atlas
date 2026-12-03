@@ -22,7 +22,7 @@ refuses a spoken approve on a click-only card, so the rule holds even if the app
 
 - Voice approves every card: rejected, because a misheard word or the wrong card lit would cost
   money or reach a whole list, which Undo can't reliably catch.
-- Voice never approves, only edits and dismisses: rejected, because Akash's design makes voice
+- Voice never approves, only edits and dismisses: rejected, because the design makes voice
   the first way to act everywhere, and for one message the risk is small and Undo covers it.
 - Skip click-only cards when choosing the lit card: rejected, because the rep is looking at the
   card they mean, and approving a different one silently would be worse than refusing.

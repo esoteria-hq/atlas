@@ -31,7 +31,7 @@ describe("the rail's look", () => {
     const search = within(rail()).getByRole("button", { name: "Search or ask" });
     const fold = within(rail()).getByRole("button", { name: "Collapse sidebar" });
     const account = within(rail()).getByRole("button", { name: /account and settings/ });
-    const newChat = within(rail()).getByRole("button", { name: "New chat" });
+    const newChat = within(rail()).getByRole("button", { name: "Start a new chat" });
     for (const row of [search, fold, account, newChat]) expect(allRail(row)).toEqual([]);
     expect(strokes(newChat)).toEqual(["plus 1.7"]);
   });

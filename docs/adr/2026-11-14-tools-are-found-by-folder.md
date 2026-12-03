@@ -6,9 +6,8 @@ A new tool used to mean a new file and a line in a 146-line import list in
 `atlas/tools/__init__.py`, which imported 146 of the folder's 277 modules. A tool whose module
 nothing imported never registered. Now the tools package imports every module in `atlas/tools/`, in
 name order, so a new tool is a new file and its `register` call is its whole declaration
-(`docs/adr/2026-11-05-a-tools-facts-are-declared-where-it-registers.md`). This is Dune's way: "the
-build collects them; there is no shared registry file", and "the app checks the catalog when it
-starts and each error names the fix" (`~/code/atlas-studies/grokbot/DUNE.md`, lines 60 and 74).
+(`docs/adr/2026-11-05-a-tools-facts-are-declared-where-it-registers.md`). There is no shared
+registry file to keep in step, and start checks what it found, each error naming the fix.
 
 Start refuses three mistakes, each naming the file and what to do: a module that fails to import, a
 second tool registering a taken name (both files named), and a file in a subfolder that registers a

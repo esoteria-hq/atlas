@@ -651,18 +651,18 @@ def test_mail_from_the_users_own_second_address_is_never_someone_waiting_on_them
     clock: MovableClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The user keeps their own details in the Vault as "Me" (Grok Bot's way).
-    monkeypatch.setenv("ATLAS_VAULT_KEY", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
+    # The user keeps their own details in the Vault as "Me".
+    monkeypatch.setenv("ATLAS_VAULT_KEY", "FakeVaultKey1ForTestsOnlyFakeVaultKey1ForT0=")
     with closing(connect()) as database:
         vault.save_contact(
-            database, ContactDetails(label="Me", emails=["dana.home@gmail.com"]), now=1.0
+            database, ContactDetails(label="Me", emails=["dana.home.example@gmail.com"]), now=1.0
         )
         database.commit()
     quote = "Can we find 30 minutes for a call this week?"
     fake_google.mailbox("dana@acme.com").add(
         Mail(
             "call",
-            sender="Dana Home <dana.home@gmail.com>",
+            sender="Dana Home <dana.home.example@gmail.com>",
             to="dana@acme.com",
             subject="Call times",
             text=quote,

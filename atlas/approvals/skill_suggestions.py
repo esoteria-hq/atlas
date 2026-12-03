@@ -1,6 +1,6 @@
 """A skill the weekly skill review chose (`skill.save`, `atlas.api.skill_review`): a new one from
 work the user asked for again and again, or an update to one of their own they kept correcting.
-The review saves it at once (`save_now`), as Grok Bot saves a skill, through the same install a
+The review saves it at once (`save_now`), through the same install a
 skill saved in chat goes through (`skills.management.install`, which scans it first), and keeps a
 `skill.save` row as the record of what Atlas did: made and finished in one transaction, so it never
 waits on the user, and no list of cards shows it (`store.review_visibility`). Its Undo (`undo`),

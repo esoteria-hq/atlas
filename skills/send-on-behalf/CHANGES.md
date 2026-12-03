@@ -24,7 +24,7 @@ None.
 ## Added
 
 - Atlas frontmatter (`name`, `description`). The description is the captured catalog line, renamed by the table.
-- "Other apps: an iMessage goes through DraftExternalMessage; a message on a website, such as LinkedIn, goes to a computerUse Subagent, which proposes its send button with ProposeElementClick; its card waits in the chat." — Atlas's routes for a message outside email and Slack. The audit's "which only a click approves" is left out: approvals follow Grok Bot's (docs/adr/2026-10-29-approvals-follow-grok-bot-above-a-code-floor.md).
+- "Other apps: an iMessage goes through DraftExternalMessage; a message on a website, such as LinkedIn, goes to a computerUse Subagent, which proposes its send button with ProposeElementClick; its card waits in the chat." — Atlas's routes for a message outside email and Slack. The audit's "which only a click approves" is left out: approvals follow Grok Bot's (docs/adr/2026-10-29-approvals-sit-above-a-code-floor.md).
 
 ## Replaced
 

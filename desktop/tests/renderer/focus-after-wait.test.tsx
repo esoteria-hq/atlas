@@ -61,7 +61,7 @@ async function returnOpensAcme(
 it("a new chat learning its id takes no focus: a rail chat row the user moved to keeps it", async () => {
   const engine = withAcme();
   const { user } = await openMainWindow({ engine });
-  await user.click(screen.getByRole("button", { name: "New chat" }));
+  await user.click(screen.getByRole("button", { name: "Start a new chat" }));
   const box = await screen.findByRole("textbox", { name: "Message Atlas" });
   await user.type(box, "And Globex?");
   // The new chat's id is held: the engine has not answered yet.

@@ -629,7 +629,7 @@ describe("Home's Today's output", () => {
   });
 });
 
-// D-3 (Akash 2026-11-10; FIX-SPEC-R5 R32): a returning user whose today is empty is met by what
+// D-3 (FIX-SPEC-R5 R32): a returning user whose today is empty is met by what
 // Atlas did that they have not seen, under "Since you were last here", from the unseen Results
 // Home already reads (no new read).
 describe("Home for a returning user", () => {

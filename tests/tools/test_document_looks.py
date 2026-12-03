@@ -58,7 +58,7 @@ def test_a_decks_slides_are_asked_their_question_as_slides() -> None:
 
 
 def test_a_decks_slide_is_checked_for_the_defects_a_slide_has() -> None:
-    # Grok Bot's slides executor's "Render and check" list.
+    # The slides executor's "Render and check" list.
     [question] = looked("", "Pitch.pptx")
 
     for defect in ("overflows", "cut off", "contrast", "crowded", "too small", "Click to add text"):

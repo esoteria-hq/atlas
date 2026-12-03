@@ -43,7 +43,7 @@ export const ICON: Record<ApprovalCard["kind"], IconName> = {
 
 /** Each kind's top line after its icon: the app or site it acts in alone ("Salesforce", "Ramp",
  * "Your Mac"), never its kind after it (the user, 2026-11-06: "HubSpot", not "HubSpot · CRM
- * change"); a kind with no app of its own says the one it goes through, as Grok Bot's titlebar says
+ * change"); a kind with no app of its own says the one it goes through:
  * "Mail", "Calendar", "Slack", "Messages", else what Atlas itself does there (`named`). A tool's
  * write, a website send, a raw request and an app permission card are named by their source alone. */
 const TOP_LINE: {
@@ -150,7 +150,7 @@ export function lineSource(card: ApprovalCard): string {
 }
 
 /** The kinds that go out under the user's name: their content is the card, so their summary is
- * never said again under the title, and they are put away with Discard, as Grok Bot's drafts are. */
+ * never said again under the title, and they are put away with Discard. */
 export const DRAFTS = kindsWhere((facts) => facts.family === "draft");
 
 /** A tool's write, line by line as the engine drew it from its call (before → after where it
@@ -180,7 +180,7 @@ export function RequestShown({ card }: { card: ApprovalCard }) {
   );
 }
 
-/** What the user should know before saying yes: its risk, one grey line above its keys, as Grok
- * Bot's risk line ("This shares your data outside this chat"); nothing when it has none. Why a card
+/** What the user should know before saying yes: its risk, one grey line above its keys
+ * ("This shares your data outside this chat"); nothing when it has none. Why a card
  * always asks is never said (the user, 2026-11-06: no words repeated). */
 export const risksOf = (card: ApprovalCard): string[] => (card.risk ? [card.risk] : []);

@@ -16,6 +16,25 @@ import {
   wait,
 } from "./open-session";
 
+const CLAUDE_SIGNED_OUT =
+  "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Model.";
+
+/** A self-hosted Atlas whose chats run on the user's Claude subscription. */
+function onClaude(engine: FakeEngine): void {
+  engine.modelKey.noKeyFile();
+  engine.modelKey.view = {
+    ...engine.modelKey.view,
+    use: "claude-subscription",
+    subscription: {
+      name: "claude",
+      since: 1_791_550_000,
+      token: false,
+      in_config: false,
+      note: null,
+    },
+  };
+}
+
 /** Atlas's messages in the open chat, each its own bubble, in order. */
 const atlasMessages = (): HTMLElement[] =>
   Array.from(sessionLog().querySelectorAll<HTMLElement>('[data-message="atlas"]'));
@@ -51,7 +70,7 @@ describe("the Session page's replies", () => {
   });
 
   it("no tool step, thought or step count shows in the chat while Atlas works", async () => {
-    // Grok Bot's chat shows none of Atlas's work: only its messages, and the orb while it works.
+    // The chat shows none of Atlas's work: only its messages, and the orb while it works.
     const engine = new FakeEngine();
     const { user, messageBox } = await openSessionPage(engine);
     await user.type(messageBox(), "Set up a Friday recap{Enter}");
@@ -243,6 +262,7 @@ describe("the Session page's replies", () => {
 
   it("a reply held for the user's own AI key says to add it in Settings › Model", async () => {
     const engine = new FakeEngine();
+    engine.modelKey.onPlan("own-key");
     const { user, messageBox } = await openSessionPage(engine);
     await user.type(messageBox(), "Draft the Acme follow-up{Enter}");
     const run = await engine.nextRun();
@@ -254,9 +274,130 @@ describe("the Session page's replies", () => {
       }),
     );
 
-    expect(within(sessionLog()).getByRole("alert")).toHaveTextContent(
+    // Said once Settings › Model's read says what that page offers here.
+    expect(await within(sessionLog()).findByRole("alert")).toHaveTextContent(
       /^Atlas needs your AI key to answer this\. Add it in Settings › Model\.$/,
     );
+  });
+
+  it("with no AI chosen on a self-hosted Atlas, a held reply names the subscriptions and the key, and opens Settings › Model", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.noKeyFile();
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "ok how do i make it use my chatgpt{Enter}");
+    const run = await engine.nextRun();
+
+    await engineDoes(() =>
+      run.fail(
+        "Atlas has no AI to run on yet. Add your own AI key, or choose your Claude or ChatGPT subscription, in Settings › Model.",
+        { held: true, reason: "your_key" },
+      ),
+    );
+
+    const log = within(sessionLog());
+    expect(await log.findByRole("alert")).toHaveTextContent(
+      /^Atlas has no AI to run on yet\. Choose your Claude or ChatGPT subscription, or add your own AI key, in Settings › Model\.$/,
+    );
+    await user.click(log.getByRole("button", { name: "Open Settings › Model" }));
+    expect(await screen.findByRole("region", { name: "Model" })).toBeInTheDocument();
+  });
+
+  it("on a self-hosted Atlas whose saved key was refused, a held reply still names the subscriptions and the key", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.noKeyFile();
+    engine.modelKey.view = {
+      ...engine.modelKey.view,
+      use: "key-refused",
+      provider: "openai",
+      model: "gpt-6-luna",
+      saved_at: 1_791_550_000,
+      refused: "OpenAI refused the key.",
+    };
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "use chatgpt plz{Enter}");
+    const run = await engine.nextRun();
+
+    await engineDoes(() =>
+      run.fail(
+        "Atlas has no AI to run on yet. Add your own AI key, or choose your Claude or ChatGPT subscription, in Settings › Model.",
+        { held: true, reason: "your_key" },
+      ),
+    );
+
+    expect(await within(sessionLog()).findByRole("alert")).toHaveTextContent(
+      /^Atlas has no AI to run on yet\. Choose your Claude or ChatGPT subscription, or add your own AI key, in Settings › Model\.$/,
+    );
+  });
+
+  it("a held reply shows its line and its button together, not the button while Settings › Model is read", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.noKeyFile();
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "ok how do i make it use my chatgpt{Enter}");
+    const run = await engine.nextRun();
+    let answerRead = () => {};
+    const read = engine.handlers["model_key.get"];
+    engine.handlers["model_key.get"] = (params, exchange) => {
+      answerRead = () => read(params, exchange);
+    };
+
+    await engineDoes(() =>
+      run.fail("Atlas has no AI to run on yet.", { held: true, reason: "your_key" }),
+    );
+
+    const log = within(sessionLog());
+    expect(log.queryByRole("alert")).toBeNull();
+    expect(log.queryByRole("button", { name: "Open Settings › Model" })).toBeNull();
+    await engineDoes(() => answerRead());
+    expect(await log.findByRole("alert")).toBeInTheDocument();
+    expect(log.getByRole("button", { name: "Open Settings › Model" })).toBeInTheDocument();
+  });
+
+  it("on the Own-key plan, the held reply's button opens Settings › Model too", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.onPlan("own-key");
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "Draft the Acme follow-up{Enter}");
+    const run = await engine.nextRun();
+
+    await engineDoes(() =>
+      run.fail("Atlas needs your AI key. Add one in Settings › Model.", {
+        held: true,
+        reason: "your_key",
+      }),
+    );
+
+    await user.click(
+      await within(sessionLog()).findByRole("button", { name: "Open Settings › Model" }),
+    );
+    expect(await screen.findByRole("region", { name: "Model" })).toBeInTheDocument();
+  });
+
+  it("on a Claude subscription that can't run, a failed reply names it and what fixes it, and opens Settings › Model", async () => {
+    const engine = new FakeEngine();
+    onClaude(engine);
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "ok how do i make it use my chatgpt{Enter}");
+    const run = await engine.nextRun();
+
+    await engineDoes(() => run.fail(CLAUDE_SIGNED_OUT, { reason: "your_key" }));
+
+    const log = within(sessionLog());
+    expect((await log.findByRole("alert")).textContent).toBe(CLAUDE_SIGNED_OUT);
+    await user.click(log.getByRole("button", { name: "Open Settings › Model" }));
+    expect(await screen.findByRole("region", { name: "Model" })).toBeInTheDocument();
+  });
+
+  it("a reply held on a Claude subscription that can't run names it, not a key", async () => {
+    const engine = new FakeEngine();
+    onClaude(engine);
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "Draft the Acme follow-up{Enter}");
+    const run = await engine.nextRun();
+
+    await engineDoes(() => run.fail(CLAUDE_SIGNED_OUT, { held: true, reason: "your_key" }));
+
+    expect((await within(sessionLog()).findByRole("alert")).textContent).toBe(CLAUDE_SIGNED_OUT);
   });
 
   it("dials the engine on the rep's server, carrying the token as the bearer subprotocol", async () => {

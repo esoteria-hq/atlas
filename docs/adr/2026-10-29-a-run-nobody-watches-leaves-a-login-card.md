@@ -10,7 +10,7 @@ out. Until now Atlas's own work could show the Secure Form, which ended the run 
 answered it on Approvals, and any of these runs could hand over the Screen the same way. The user
 decided (October 29, 2026) that each run is its own session. A run stuck on a login does the rest
 of its work and then leaves the login as a card on Approvals. It doesn't pause, and nothing checks
-sign-ins when the routine is set up. Grok Bot has the same rule: a routine run can't fill a saved
+sign-ins when the routine is set up. A routine run can't fill a saved
 login, card or other secret, because secure form filling needs the user.
 
 So these runs no longer have `request_user_form`. Their `browser_ask_user` refuses a sign-in, and

@@ -1,7 +1,8 @@
 // Every string an area page prints (FIX-SPEC-R6 S5 to S10, S17), word for word, each once. The
 // account says "here", once (R162): the title above already names the area. It never says Atlas
-// hasn't worked somewhere: before the engine files work by area (needs Vivek, V29) the app cannot
+// hasn't worked somewhere: before the engine files work by area (an engine ask, V29) the app cannot
 // know that. It prints no price, multiple of a price, share of Atlas used, or time saved.
+import { andList } from "../rolodex";
 import type { Area } from "./areas";
 
 const things = (n: number) => (n === 1 ? "1 thing" : `${n} things`);
@@ -69,6 +70,10 @@ export const PIN = "Pin";
 export const UNPIN = "Unpin";
 export const PINNED = "Pinned";
 export const lastMade = (date: string) => ` · last made ${date}`;
+/** A start's line naming its subject (ESO-168): the people who wait on the user, or its meeting. */
+export const waitOnYou = (names: readonly string[]) =>
+  `${andList(names)} ${names.length === 1 ? "waits" : "wait"} on you`;
+export const forMeeting = (title: string) => `For ${title}`;
 /** A not-connected app's invitation: the tile is the key, this word says what it does (ESO-170). */
 export const CONNECT = "Connect";
 export const allOf = (n: number) => `All ${n}`;

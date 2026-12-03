@@ -18,13 +18,13 @@ from tests.fakes.side_calls import revised_draft
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 PRICING: Json = {
     "to": ["priya@acme.com"],
     "cc": [],
     "bcc": [],
     "subject": "Attio pricing: four plans and what each costs per seat",
-    "body": "Hi Priya,\n\nAttio has four plans, each priced per seat per month.\n\nVivek",
+    "body": "Hi Priya,\n\nAttio has four plans, each priced per seat per month.\n\nRowan",
     "attachments": [],
 }
 REVIEW: Json = {

@@ -122,8 +122,8 @@ In order. Each step ends in what fails when it is skipped, or "No check."
    `coordinator_prompt_sources.md` every source and swap of the Coordinator's prompts, its job's
    and its hourly Round's; `background_prompt_sources.md` where each line of memory upkeep's, the
    Rolodex reading's and the tidy-up's prompts comes from (the settle's and the Open items
-   cleanup's included); `subagent_prompt_sources.md` every change from Grok Bot's helper prompts
-   to each Subagent type's, and the run sections of a routine's run, a brief, an Open item's check
+   cleanup's included); `subagent_prompt_sources.md` every change to each Subagent type's helper
+   prompt, and the run sections of a routine's run, a brief, an Open item's check
    and the financial run. No check.
 3. Every sentence of 30 characters or more that the prompt modules (`prompt_fingerprint.SOURCES`)
    write as one string is written once: a sentence two modules say is one constant in

@@ -1,4 +1,4 @@
-"""A click on a chat card carries the chat on, Grok Bot's way: Send on a chat draft is done by the
+"""A click on a chat card carries the chat on: Send on a chat draft is done by the
 engine, then wakes Atlas with exactly what went out, and Atlas replies in that chat
 (`.scratch/chat-cards/issues/02-send-wakes-atlas.md`)."""
 

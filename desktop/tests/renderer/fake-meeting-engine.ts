@@ -135,7 +135,7 @@ export class FakeMeetingEngine {
       const card = this.emailCard(
         guests,
         `Times for a ${duration_minutes}-minute call`,
-        `Hi,\n\nWould one of these times work?\n\n${times}\n\nBest,\nVivek`,
+        `Hi,\n\nWould one of these times work?\n\n${times}\n\nBest,\nRowan`,
       );
       answer({ offer_id: `offer-${card.id}`, card });
       this.engine.waiting(card);
@@ -148,7 +148,7 @@ export class FakeMeetingEngine {
       const card = this.emailCard(
         people,
         `Link for ${title}`,
-        `Hi,\n\nHere's the link for ${title}:\n${link}\n\nSee you then,\nVivek`,
+        `Hi,\n\nHere's the link for ${title}:\n${link}\n\nSee you then,\nRowan`,
       );
       answer({ card });
       this.engine.waiting(card);

@@ -74,14 +74,22 @@ async def test_the_reader_is_given_the_tools_a_routine_can_use(fake_openai: Fake
 
 
 # 2026-11-03 verification: saved instructions read "Deliver the result to the user… Home's Results…
-# delete this routine (action "delete")", and Routines shows them to the user. As Grok Bot does,
-# the instruction names the user by name and the app's pages by their names now.
+# delete this routine (action "delete")", and Routines shows them to the user. The
+# instruction names the user by name and the app's pages by their names now.
 async def test_the_reader_knows_the_users_name_to_write_the_instruction_in(
     fake_openai: FakeOpenAI,
 ) -> None:
     assert (await read(fake_openai, "Every Monday, list quiet deals"))["name"] is None
     save_rep_name("Dana Whitfield")
     assert (await read(fake_openai, "Every Monday, list quiet deals"))["name"] == "Dana Whitfield"
+
+
+# ESO-673: news about companies with connectable apps was read as needing all their apps.
+def test_the_reader_needs_an_app_only_for_the_users_own_data_there() -> None:
+    needs = INSTRUCTIONS.split("- needs:", 1)[1].split("\n- ", 1)[0]
+    assert "an app the sentence names" not in needs
+    assert "the user's own data" in needs
+    assert "Naming a company is not asking for the user's data in its app" in needs
 
 
 def test_what_teaches_a_routine_names_only_pages_the_app_has() -> None:

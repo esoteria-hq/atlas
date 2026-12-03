@@ -1,7 +1,7 @@
 // What Atlas did as the engine serves it (`trail.list`, `trail.read`, `trail.shown`, `trail.undo`): the records a test seeds, in
 // the wire's shape, and every file Atlas published (as the engine lists published files), served
 // live first and then newest first, `pageSize` at a time behind an "at|id" cursor, narrowed by
-// words as the engine narrows them; rows marked seen stay seen; the Results Home says it drew are
+// words as the engine narrows them, with the whole month's actions in the user's name; rows marked seen stay seen; the Results Home says it drew are
 // kept in order, and so is each report of the cards that were on screen (`card.seen`).
 import type {
   ArtifactView,
@@ -133,7 +133,23 @@ export class FakeTrailEngine {
       next: rest.length > records.length && last ? `${last.at}|${last.id}` : null,
       counts: { made: count("made"), did: count("did"), learned: count("learned") },
       today: { did: todays("did"), made: todays("made") },
+      month: this.month(all),
       unreadable: [...this.unreadable],
     };
+  }
+
+  /** The whole Trail's actions in the user's name this month, by say-so, as the engine counts
+   * them whatever the page. */
+  private month(all: readonly WireRecord[]): TrailListResult["month"] {
+    const now = new Date();
+    const first = new Date(now.getFullYear(), now.getMonth(), 1).getTime() / 1000;
+    const month = new Map<string, TrailListResult["month"][number]>();
+    for (const r of all) {
+      if (!r.out || r.at === null || r.at < first) continue;
+      const key = JSON.stringify(r.by);
+      const had = month.get(key);
+      month.set(key, { by: r.by, count: (had?.count ?? 0) + 1 });
+    }
+    return [...month.values()];
   }
 }

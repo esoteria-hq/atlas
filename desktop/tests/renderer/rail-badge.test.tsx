@@ -14,7 +14,7 @@ const INVITE: ApprovalCard = {
   id: "card-invite",
   session_id: "compose-1",
   kind: "calendar.change",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: "Invite priya@acme.com: Intro call",
   status: "pending",
   edited: false,

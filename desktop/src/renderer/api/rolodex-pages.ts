@@ -34,6 +34,7 @@ export type {
   PagePerson,
   ReachEntry,
   RolodexChange,
+  RolodexFillStopped,
   RolodexFirstFill,
   RolodexPage,
   RolodexPageEntry,

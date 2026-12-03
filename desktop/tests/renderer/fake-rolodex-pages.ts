@@ -288,8 +288,10 @@ export class FakeRolodexPages {
   firstFill: RolodexFirstFill = {
     begun: true,
     done: true,
+    going_on: false,
     reached_back_to: null,
     people_left: null,
+    stopped_by: null,
   };
   withinReach: ReachEntry[] = [];
   /** Every rolodex.pages read's params, in order. */

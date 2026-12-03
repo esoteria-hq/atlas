@@ -1,6 +1,6 @@
 {
   "name": "learn-from-demonstration",
-  "adaptation": "Grok Bot's learn-from-demonstration skill, adapted with the edits CHANGES.md lists to Atlas's teaching, which records the cloud computer's screen and learns in the chat as Grok Bot's does (.scratch/teach-like-grok-bot/spec.md).",
+  "adaptation": "Grok Bot's learn-from-demonstration skill, adapted with the edits CHANGES.md lists to Atlas's teaching, which records the cloud computer's screen and learns in the chat as Grok Bot's does (docs/specs/2026-11-03-teach-a-task.md).",
   "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
   "sources": [
     {

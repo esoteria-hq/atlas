@@ -1,5 +1,5 @@
 """Rewrite the tool names written inside the bundled skills (`skills/**`: Atlas's own, the site
-and connector guides, the imported Grok Bot, Muse and Template skills) from each tool's old name to
+and connector guides, the imported and Template skills) from each tool's old name to
 its name now (`atlas.tool_names`, .scratch/atlas-harness-v2/issues/13).
 
 Whole words only, in prose and code spans alike, in every Markdown file and in the frontmatter's

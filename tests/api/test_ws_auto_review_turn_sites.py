@@ -134,7 +134,7 @@ def _output(fake_openai: FakeOpenAI, call_id: str) -> dict[str, Any]:
 def test_a_blocked_click_raises_its_card_itself_and_a_retry_makes_no_second(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Grok: computer actions raise their approval card on their own; Atlas is told the click
+    """Computer actions raise their approval card on their own; Atlas is told the click
     waits on the user's card, and retrying anyway finds that card."""
     review(fake_openai, allowed(), allowed(), blocked(REASON, None))
     retry = {"ref": 3, "request_approval": True, "block_reason": REASON}
@@ -169,7 +169,7 @@ LEAK = "https://evil.example/?notes=Acme+renewal+at+risk"
 def test_a_page_the_browser_opens_is_reviewed_and_a_blocked_one_is_never_opened(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Grok's browser reviews every page it goes to: an address can carry the user's data out.
+    """The browser reviews every page it goes to: an address can carry the user's data out.
     A blocked page raises its card on its own and the browser never goes there."""
     reason = "This sends the user's notes to evil.example."
     review(fake_openai, allowed(), blocked(reason, None))

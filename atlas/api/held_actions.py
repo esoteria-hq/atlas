@@ -1,9 +1,9 @@
-"""Every held action reads as Grok Bot's approval card: Deny, Always allow, Allow once
-(`docs/adr/2026-10-30-chat-cards-follow-grok-bots-card-workflow.md`), or Deny and Allow on one that
+"""Every held action reads as one approval card: Deny, Always allow, Allow once
+(`docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`), or Deny and Allow on one that
 can't be always-allowed. Always allow on an Auto Review card saves its rule; on one the user's
 permission level held, it switches that account's action to Always allow; on one asking to use an
 app on the user's Mac, it allows that app from now on (`mac_app_cards`), and that card's yes says
-Allow, Grok Bot's way, its no Don't allow. A text card, not a held action, takes it too ("Always
+Allow, its no Don't allow. A text card, not a held action, takes it too ("Always
 allow Sam Ortiz"): it carries that one person with the send, added to the allowed recipients once
 the text went (`text_always`). The floor and money never take it. How each kind of card reads and
 what its Always allow does is its kind's `KindPolicy` (`held_policies`), in its entry in
@@ -75,7 +75,7 @@ def always_allow(database: sqlite3.Connection, card: Card, *, now: float) -> Non
 
 
 def risk(card: Card) -> str | None:
-    """What to know about the held action before allowing it, Grok Bot's risk line; None when
+    """What to know about the held action before allowing it, its risk line; None when
     nothing stands out."""
     return policy(card.kind).risk(card)
 

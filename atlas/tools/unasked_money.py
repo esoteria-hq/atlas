@@ -12,10 +12,7 @@ the user's own work, a card they decided, a routine they saved, edited or ran, w
 wrote into or pressed Try again on, an item they pressed Try again, Resume or Bring back on, and
 Atlas's own work outside the Round (a Wake-up an app's change woke, its Next checks and the
 routines either set up, which count as the user's ask)
-(docs/adr/2026-11-18-the-round-never-reads-money-apps.md).
-Grok Bot's proactive check starts a researcher that reads mail, calendar, chat, documents and
-code and no money app, and a routine it makes "must fire on an event (…), never on a schedule"
-(atlas-studies grokbot updates-2026-11-16/initiative/research/README.md:11-12 and :294-296)."""
+(docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
 from atlas import app_sites
 from atlas.config import FINANCE_SWITCHES

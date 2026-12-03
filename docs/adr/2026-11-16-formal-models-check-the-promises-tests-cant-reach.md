@@ -10,10 +10,7 @@ delete or an access change go without a card. A test checks the cases someone wr
 bounds, or a Lean proof, which holds for every input. Atlas keeps them in `formal/`, one folder
 per model.
 
-Grok Bot does the same: "TLA+ models of major flows (notifications across devices), Lean proofs
-of some algorithms (their list virtualization), and property-based testing of the UI with
-Bombadil" (`~/code/atlas-studies/grokbot/DUNE.md:175-177`, from Lauren Tan's talk "All Code Is
-Slop (Except Mine)"). Atlas already runs Bombadil (`explore.yml`).
+Beside them, Bombadil already tests the UI by its properties (`explore.yml`).
 
 Each model folder holds the model (`<Model>.tla` with its bounds in `<Model>.cfg`, or
 `<Model>.lean`), and two records `scripts/formal.py` reads:
@@ -46,13 +43,11 @@ took a write that changes access (Share a file) or puts a list into a campaign f
 edit, so on the user's request only Auto Review stood between it and no card; the share kept its
 card only because its tool isn't scope checked. `edits.ordinary` now excludes both.
 
-Grok Bot's first model is its notifications across devices; Atlas's match is the socket between a
-window and the engine, in two models. `formal/chat_events` found that a card's events and a title,
+The socket between a window and the engine has two models. `formal/chat_events` found that a card's events and a title,
 which reach every socket of the profile, could reach a window that had just reconnected before its
 catch-up did: the window moved its cursor past them and then dropped the events the drop had
 missed as seen. A window now holds an event that comes ahead of its cursor until the ones before
-it arrive (`FollowedSessions`), as Grok Bot's applies only the next one
-(`~/code/atlas-studies/grokbot/DUNE.md:127-129`). `formal/request_keys` found that a press sent
+it arrive (`FollowedSessions`), so it applies only the next one in order. `formal/request_keys` found that a press sent
 on a socket the window gave up on can reach the engine after the new socket asked about it, so
 "not received" let the key go and a press again ran it a second time. The window now keeps the
 key (`RequestKeys.unreceived`). A chat message had the same fault under its own id: sent again

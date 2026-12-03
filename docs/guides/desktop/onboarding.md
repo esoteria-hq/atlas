@@ -71,3 +71,12 @@ Onboarding, its permissions, Let Atlas back in, Welcome to Atlas and a Mac's fir
   `PlanSetUp.tsx`, which installs the pinned Claude Code or Codex (`plan-installs.ts`) and starts
   its own sign-in (`plan-programs.ts`). Tests: `tests/renderer/first-launch.test.tsx`,
   `tests/main/self-hosting-*.test.ts`, `tests/main/esoteria-sign-in.test.ts`.
+- Updating Atlas on this Mac after the app updated itself (`engine-update.ts`,
+  `docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md`): as main
+  starts, an engine the installer set up (`installedHere`) that answers a version older than the
+  app's is updated by the same installer run again, once Dictate, Compose, a recording and Device
+  work are idle, and once per app version (`engine-update.json` in the profile). While it runs the
+  window is held under the same checklist (`EngineUpdating.tsx`, `SetUpChecklist.tsx`, "Updating
+  Atlas on this Mac"); a failure says its exit code in plain words (`updateFailureOf`) with Try
+  again and Not now. Tests: `tests/main/self-hosting-engine-update.test.ts`,
+  `tests/renderer/engine-update.test.tsx`.

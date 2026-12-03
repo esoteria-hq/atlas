@@ -12,7 +12,7 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   `custom_mcp.listed` to `discovery.list_connectors_with`, so the registry's side never imports
   the connections.
 
-- `GetDynamicTools` (Grok Bot's arguments): no arguments lists the catalog by namespace; a
+- `GetDynamicTools`: no arguments lists the catalog by namespace; a
   `namespace` returns its tools' full schemas (with each tool's usage guides and availability,
   and the working rules once for the browser and computer tools); `namespace` and `toolName`
   return one tool; `pattern` (a regular expression, at most 256 characters, case-insensitive,
@@ -27,7 +27,7 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   `tool_call`'s `name` and `arguments` still name a tool.
 
 - Defined tools (sent in full with every request) are `discovery.defined(toolset)`. A chat sends
-  Grok Bot's 21 always-sent tools, the web tools and the news tools, at most 28 in all, and nothing
+  its 21 always-sent tools, the web tools and the news tools, at most 28 in all, and nothing
   else (`discovery.CHAT_ALWAYS_SENT` with the two dynamic tools: SendToUser, ReactToMessage,
   SetStatus, UpdateMemory, RecallMemory, UpdateRoutine, Shell, Read, Skill, Screenshot, Task,
   SearchRolodex, ReadRolodexFile, UpdateRolodex, UpdateOpenItems, SearchEmailThreads,
@@ -35,8 +35,8 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   `.scratch/atlas-harness-v2/spec.md`, Tools; and `discovery.NEWS_TOOLS`, whose stories show as
   headline cards only when the chat calls them itself: SearchHackerNews and ListHackerNewsStories
   while Hacker News is switched on, SearchReddit and ListSubredditPosts while Reddit is connected
-  when the chat is pinned (`registry.unserved_sent`; else they stay in the catalog), and ReadFeed; docs/adr/2026-11-07-a-chat-sends-its-news-tools.md); its prompt's `<dynamic_tool_catalog>` names the rest, with Grok Bot's line
-  that Atlas's own tools come first and a one-line hint under each tool that needs one
+  when the chat is pinned (`registry.unserved_sent`; else they stay in the catalog), and ReadFeed; docs/adr/2026-11-07-a-chat-sends-its-news-tools.md); its prompt's `<dynamic_tool_catalog>` names the rest, with a line
+  saying Atlas's own tools come first and a one-line hint under each tool that needs one
   (`catalog_hints.py`: what it is for and the mistake to avoid, never a rule its description
   lacks). The catalog lists an app's tools only while a stored connection or a Mac serves them
   (`connected_tools.tools_connected`, by each tool's `needs` and `connections.reach.does`,
@@ -179,8 +179,8 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   the run: the card of the app the user's own words in the task named (its provider, tile or
   product for the work: "Outlook"), else of the one offered app that does the work. Where several
   offered apps do it (Google and Microsoft for mail) and the user named none, it makes no card
-  and answers with them as `options`, for the model to ask which in one question widget, Grok
-  Bot's add-connector rule; any call that made a Connect card waits on the user's
+  and answers with them as `options`, for the model to ask which in one question widget;
+  any call that made a Connect card waits on the user's
   answer (`agent._waits_on_the_user`) and is the step the card resumes
   (`connect_search.ASKS_THE_USER`;
   `docs/adr/2026-11-07-a-draft-through-a-missing-app-asks-with-its-connect-card.md`,

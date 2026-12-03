@@ -1,4 +1,4 @@
-// An email or Slack draft card's approval menu, Grok Bot's "Needs approval ▾" at the left of its
+// An email or Slack draft card's approval menu, "Needs approval ▾" at the left of its
 // keys (`.scratch/card-parity/issues/07-draft-card.md`): Allow these recipients (when the engine
 // offers a rule for exactly them, `draft_rule`), which rides with the user's Send and is saved to
 // Allow automatically only once that send went (`allow_recipients`), shown meanwhile in a rule box,

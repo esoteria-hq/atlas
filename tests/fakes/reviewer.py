@@ -1,5 +1,5 @@
 """A scripted Auto Review on the fake OpenAI: each review answered with the verdict a test gives
-(Grok's answer tool, `classify_auto_review_action`), routed only to the reviewer's side calls.
+(the answer tool, `classify_auto_review_action`), routed only to the reviewer's side calls.
 Unscripted, the suite's fixture allows every action (`tests/conftest.py`)."""
 
 import json
@@ -26,8 +26,8 @@ def allowed(
     allow_rule: str | None = None,
     ask_rule: str | None = None,
 ) -> ToolCall:
-    """An ALLOW, naming the user's saved sentences it matched: `allow_rule` (Grok's
-    `matched_allow_instruction`) and `ask_rule` (`matched_block_instruction`)."""
+    """An ALLOW, naming the user's saved sentences it matched: `allow_rule`
+    (`matched_allow_instruction`) and `ask_rule` (`matched_block_instruction`)."""
     said: Json = {
         "blocked_effect": "none",
         "outbound_authorization": "not_outbound",
@@ -48,7 +48,7 @@ def blocked(
     *,
     replaces: str | None = None,
 ) -> ToolCall:
-    """A BLOCK of destroyed data, which Grok's normalisation keeps a block, suggesting `rule`, which
+    """A BLOCK of destroyed data, which normalisation keeps a block, suggesting `rule`, which
     extends the saved Allow rule `replaces` when given."""
     said: Json = {
         "blocked_effect": "destructive_data_loss",

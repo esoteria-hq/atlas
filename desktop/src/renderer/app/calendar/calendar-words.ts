@@ -2,6 +2,7 @@
 // MeetingRecord.ts `hm` and lib/today-meetings.ts `titleLine`; old Atlas ADR-638, ADR-1854): the
 // month's cells, a day's meetings, today's next call, when a meeting is said to be, and when Join
 // is offered.
+import { clockAt } from "../../../shared/clock-words";
 import type { Meeting } from "../../api/meetings";
 import { dayKeyOf, daysFrom, weekdayDateOf } from "../../lib/time";
 
@@ -89,23 +90,23 @@ export function nextToday(list: readonly Meeting[], now: number): Meeting | null
   return open.find((m) => !!m.joinUrl || m.attendees.length > 0) ?? open[0] ?? null;
 }
 
-/** "in 20 min", "at 11:00 today", "tomorrow at 10:00", "on Mon Sep 28 at 3:00". "On now" only
+/** "in 20 min", "at 11 am today", "tomorrow at 10 am", "on Mon Sep 28 at 3 pm". "On now" only
  * when the rep joined it from Atlas. */
 export function whenWord(m: Meeting, now: number, live = false): string {
   const s = startOf(m);
   const n = daysFrom(s, now);
   if (isAllDay(m))
     return n === 0 ? "all day today" : n === 1 ? "all day tomorrow" : `all day ${weekdayDateOf(s)}`;
-  if (isOn(m, now) && n < 0) return live ? "on now" : `started at ${timeOfDay(s)}`;
+  if (isOn(m, now) && n < 0) return live ? "on now" : `started at ${clockAt(s)}`;
   if (n === 0) {
-    if (isOver(m, now)) return `ended at ${timeOfDay(endOf(m))}`;
-    if (now >= s) return live ? "on now" : `started at ${timeOfDay(s)}`;
+    if (isOver(m, now)) return `ended at ${clockAt(endOf(m))}`;
+    if (now >= s) return live ? "on now" : `started at ${clockAt(s)}`;
     const mins = Math.max(1, Math.round((s - now) / 60_000));
-    return mins <= 60 ? `in ${mins} min` : `at ${timeOfDay(s)} today`;
+    return mins <= 60 ? `in ${mins} min` : `at ${clockAt(s)} today`;
   }
-  if (n === 1) return `tomorrow at ${timeOfDay(s)}`;
-  if (n === -1) return `yesterday at ${timeOfDay(s)}`;
-  return `on ${weekdayDateOf(s)} at ${timeOfDay(s)}`;
+  if (n === 1) return `tomorrow at ${clockAt(s)}`;
+  if (n === -1) return `yesterday at ${clockAt(s)}`;
+  return `on ${weekdayDateOf(s)} at ${clockAt(s)}`;
 }
 
 export const webLink = (url: string | null | undefined): url is string =>

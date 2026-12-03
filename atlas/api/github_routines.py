@@ -1,13 +1,13 @@
 """GitHub events start routines. Each kept delivery (`store.github_events`, only from a Repository
-the user picked) is read as Grok Bot names its events (`pr-opened`, `ci-failed`, ...) and starts
+the user picked) is read as a routine's event (`pr-opened`, `ci-failed`, ...) and starts
 the run of every routine whose `github` trigger it matches: its account and Repository, one of its
 events, and its filters (one pull request, the users it is about, a CI branch). A delivery starts
 a routine's run once, its occurrence `github:<delivery id>` (`scheduler.enqueue`), so a delivery
 seen again starts nothing more; one the queue can't take yet is looked at again on the next pass.
 The run is given the event's own data, labelled as data, never instructions.
 
-A routine on one pull request that watches `pr-merged` or `pr-closed` ends itself as Grok Bot's
-does: once the run the pull request's close started (or joined) has ended, it is deleted the way
+A routine on one pull request that watches `pr-merged` or `pr-closed` ends itself:
+once the run the pull request's close started (or joined) has ended, it is deleted the way
 the Routines page deletes one, its runs kept in its history and the Trail.
 
 A comment or review the GitHub App made itself starts nothing, so Atlas's own writes never start
@@ -40,7 +40,7 @@ from atlas.text_security import redact
 
 type Json = dict[str, Any]
 
-# What a pull request's action is, as Grok Bot names it; `closed` is merged or closed.
+# What a pull request's action is, as a routine's event; `closed` is merged or closed.
 _PULL_REQUEST: dict[str, GitHubEvent] = {
     "opened": "pr-opened",
     "reopened": "pr-opened",
@@ -114,7 +114,7 @@ def start(agent: Agent, database: sqlite3.Connection, now: float) -> None:
 
 async def end(connection: Connection) -> None:
     """Delete each routine on one pull request whose run that pull request's close started has
-    ended: Grok Bot's babysitting routine, done once its pull request is merged or closed."""
+    ended: a babysitting routine, done once its pull request is merged or closed."""
     database = connection.database
     for routine_id, delivery in github_events.ended_by(database):
         routine = routines.find(database, routine_id)
@@ -171,8 +171,8 @@ def matches(trigger: GitHubTrigger, kept: github_events.Kept, happened: Happened
 
 
 def read(kept: github_events.Kept) -> Happened | None:
-    """The delivery as Grok Bot names its events; None for one no routine starts on (a kind
-    Grok Bot doesn't name, or the GitHub App's own comment or review)."""
+    """The delivery as a routine's event; None for one no routine starts on (a kind
+    no event names, or the GitHub App's own comment or review)."""
     try:
         said: object = json.loads(kept.payload)
     except ValueError:

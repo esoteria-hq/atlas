@@ -1,5 +1,5 @@
-// The application menu's commands in the main window (Apple audit items 8 and 11, Akash
-// 2026-10-14): main's menu sends Back (⌘[), Forward (⌘]), Search (⌘K), Fold the rail, Undo (⌘Z)
+// The application menu's commands in the main window (Apple audit items 8 and 11): main's menu
+// sends Back (⌘[), Forward (⌘]), Search (⌘K), Fold the rail, Undo (⌘Z)
 // and Redo (⇧⌘Z) through `window.atlas.menu`, and the window tells the Edit menu what Undo would
 // take back. In a text field Undo and Redo are the field's own; elsewhere Undo takes the top of
 // `store/undo.ts`. ⌘. is Escape inside a dialog or a drawer, as on every Mac. Without the menu

@@ -89,5 +89,5 @@ def append_records(path: Path, lines: str, *, synced: bool = False) -> None:
 def records(raw: str) -> list[str]:
     """The records of a JSON-lines memory file, split at "\\n" alone, empty pieces skipped:
     `json.dumps(..., ensure_ascii=False)` leaves U+2028, U+2029 and U+0085 raw inside a record,
-    and `splitlines` would break the record at them (Grok Bot's memory parser splits on "\\n")."""
+    and `splitlines` would break the record at them."""
     return [line for line in raw.split("\n") if line]

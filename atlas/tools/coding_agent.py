@@ -1,4 +1,4 @@
-"""`CodingAgent`, Grok Bot's `CloudAgent` with Cursor made a coding job: Atlas hands work in a
+"""`CodingAgent`, a coding job: Atlas hands work in a
 repository to a coding agent (Atlas's coding agent, or the user's Claude Code or Codex; which one
 and where is `coding_agent_choice`, the drivers `integrations.coding_agents`, the Codex sign-in
 `coding_agent_sign_in`) and keeps talking to the user. This module is the tool: its actions, what
@@ -48,7 +48,7 @@ async def coding_agent(args: JsonObject, context: ToolContext) -> str:
     return await answered if inspect.isawaitable(answered) else answered
 
 
-# An attachment, as a path, Grok Bot's {"url": "file:///…"}, or a file Atlas reaches.
+# An attachment, as a path, a {"url": "file:///…"}, or a file Atlas reaches.
 _ATTACHMENT: JsonObject = {
     "anyOf": [
         {"type": "string"},
@@ -71,7 +71,7 @@ type Own = tuple[UsersAgent, ...]
 
 @dataclass(frozen=True)
 class Action:
-    """One of `CodingAgent`'s actions, Grok Bot's CloudAgent's: what runs it, what the model is
+    """One of `CodingAgent`'s actions: what runs it, what the model is
     told it does (by the user's own coding agents switched on), whether Auto Review checks it as
     it runs (a launch and a follow-up alone; every other action reads, or changes only how Atlas
     keeps a job), and the user's own coding agents it is only for (offered while one is on)."""

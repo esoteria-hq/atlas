@@ -16,11 +16,9 @@ from atlas.harness.prompt_sentences import (
 # The tools that send under the user's name, whose run reads `SENDING`.
 SENDS = frozenset({"DraftExternalMessage", "SendEmail", "SendSlackMessage", "SendIMessage"})
 
-# Grok Bot's send rules (`prompt.md` "Never send email or messages unasked", `grok-bot.md` 1.10,
-# the `send-on-behalf` skill), as-is with Atlas's names: its draft card is DraftExternalMessage's,
-# its direct send SendEmail, SendSlackMessage and SendIMessage, its saved send rules the user's
-# Auto Review rules (.scratch/approvals-auto-review/spec.md, "How a send goes out";
-# THIRD_PARTY_NOTICES.md).
+# The send rules: the draft card is DraftExternalMessage's, the direct send SendEmail,
+# SendSlackMessage and SendIMessage, the saved send rules the user's Auto Review rules
+# (.scratch/approvals-auto-review/spec.md, "How a send goes out"; THIRD_PARTY_NOTICES.md).
 SENDING = (
     "# Never send email or messages unasked\n"
     "An email, Slack message or text to anyone but the user goes out under their name and can't "
@@ -60,8 +58,7 @@ SENDING = (
     "never send it yourself."
 )
 
-# Grok Bot's "When your action needs approval" (`prompt.md` 153-158, `grok-bot.md` 1.12, and its
-# subagent's escalation paragraph), with Atlas's tools: a retry with request_approval is what makes
+# "When your action needs approval": a retry with request_approval is what makes
 # the card, the run carries on, and Deny holds until the user's next message
 # (.scratch/approvals-auto-review/spec.md, Q15, Q16; THIRD_PARTY_NOTICES.md).
 _CHECKED = (

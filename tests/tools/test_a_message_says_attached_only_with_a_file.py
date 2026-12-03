@@ -19,7 +19,7 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 SAYS_ATTACHED = (
     "Hi Dana,\n\nThe pilot order form is signed. The executed copy is attached.\n\nBest,"
 )
@@ -28,7 +28,7 @@ SAYS_IT_PLAINLY = "Hi Dana,\n\nThe pilot order form is signed in DocuSign.\n\nBe
 
 @pytest.fixture(autouse=True)
 def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 def _email(body: str) -> Json:

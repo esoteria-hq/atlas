@@ -6,8 +6,7 @@ Signing in to Atlas asks Google or Microsoft only who the user is (`openid email
 onboarding no longer connects the mail. On a Mac or Windows it is Let Atlas in with the computer's
 own permissions; at the website it asks for nothing. The mail, like every app, is connected from
 Connectors, and Home's Connect email opens it there. A first Google or Microsoft connection still
-signs in as the email the user signed in to Atlas with, so its account chooser is skipped. This
-is how Grok Bot does it.
+signs in as the email the user signed in to Atlas with, so its account chooser is skipped.
 
 Until Google verifies Atlas, connecting Gmail shows Google's "unverified app" warning. A required
 first step put that warning in a new user's first minute, before they had seen Atlas. Now the

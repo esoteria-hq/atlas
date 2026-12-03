@@ -27,7 +27,7 @@ const EMAIL: ApprovalCard = {
   id: "card-pilot",
   session_id: "session-7",
   kind: "email.send",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: "Email to priya@acme.com: Pilot",
   status: "pending",
   edited: false,
@@ -38,7 +38,7 @@ const EMAIL: ApprovalCard = {
     cc: [],
     bcc: [],
     subject: "Pilot",
-    body: "Hi Priya,\n\nThe pilot plan is attached.\n\nVivek",
+    body: "Hi Priya,\n\nThe pilot plan is attached.\n\nRowan",
     thread_id: null,
   },
   calendar: null,
@@ -102,7 +102,7 @@ const CARDS: ApprovalCard[] = [
 function engineWith(cards: ApprovalCard[] = CARDS, meetings: Meeting[] = []) {
   const engine = new FakeEngine();
   for (const card of cards) engine.cards.set(card.id, structuredClone(card));
-  engine.calendar.accounts = [{ id: "rep", address: "vivek@esoteria.ai", provider: "google" }];
+  engine.calendar.accounts = [{ id: "rep", address: "rowan@example.com", provider: "google" }];
   engine.calendar.meetings = meetings;
   return engine;
 }
@@ -223,7 +223,7 @@ describe("a meeting carries no money", () => {
     title,
     start: new Date(2026, 9, 10, hour).toISOString(),
     end: new Date(2026, 9, 10, hour, 30).toISOString(),
-    attendees: ["vivek@esoteria.ai", "priya@acme.com"],
+    attendees: ["rowan@example.com", "priya@acme.com"],
     transcript_state: "absent",
   });
   const MEETINGS = [meeting("pilot", "Pilot review", 10), meeting("lunch", "Team lunch", 12)];

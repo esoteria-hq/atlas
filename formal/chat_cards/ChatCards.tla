@@ -1,7 +1,7 @@
 ------------------------------ MODULE ChatCards ------------------------------
 (***************************************************************************)
 (* One chat card's life, as the ADR                                        *)
-(* docs/adr/2026-10-30-chat-cards-follow-grok-bots-card-workflow.md        *)
+(* docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md        *)
 (* says: a draft (an email, a checked send) or a held action               *)
 (* (Allow once, Always allow, Deny) waits in its chat; the user's yes      *)
 (* (desk.decide, or a typed "send it", desk.typed_yes) moves it to         *)

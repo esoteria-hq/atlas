@@ -1,7 +1,7 @@
 # Atlas's memory is Hermes's memory
 
-Partly superseded by `2026-10-30-memory-follows-muses-files.md`: USER.md and MEMORY.md are now
-Muse's sectioned files, 4,000 characters each, one fact per line; the memory tool, its lock and
+Partly superseded by `2026-10-30-memory-is-two-files.md`: USER.md and MEMORY.md are now
+sectioned files, 4,000 characters each, one fact per line; the memory tool, its lock and
 scans, and `SOUL.md` stay as below.
 
 The original decision below is retained for its rationale. The USER.md cap and frozen-memory

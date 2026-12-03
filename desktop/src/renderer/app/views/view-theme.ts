@@ -6,7 +6,7 @@
 // the brand face. A view is not Atlas, and the face's licence keeps its files off a third party's
 // page (REDESIGN-INTERACTIVE section 11).
 
-/** The spec's variable names, in its order (SEP-1865 draft as kept in refs-akash on 2026-11-10). */
+/** The spec's variable names, in its order (SEP-1865 draft as kept on 2026-11-10). */
 export const STYLE_VARIABLE_KEYS = [
   "--color-background-primary",
   "--color-background-secondary",

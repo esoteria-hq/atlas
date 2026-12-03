@@ -1,13 +1,10 @@
-"""Info cards shown by id, Grok Bot's render cards (CARD-TYPES.md section 2b,
-~/code/grok-re/system-prompt/cards/CARD-TYPES.md:154-175;
-docs/adr/2026-11-07-info-cards-show-by-id.md). A tool that found something (a Hacker News story,
+"""Info cards shown by id (docs/adr/2026-11-07-info-cards-show-by-id.md).
+A tool that found something (a Hacker News story,
 a Reddit post, a feed's entry) registers its card in the chat and tells the model the card's id
 (`offer_headlines`); SendToUser lists the id and the card shows under the reply, its fallback line
 in the message's words (`sent_message.with_cards`). Ids last their turn (resumed by a Subagent's
 report too) and the chat's next `RESTORE_TURNS` turns, each card shows once, at most five a
-send, and a message whose words restate a card it lists is refused (`restates`), each as Grok
-Bot's `resolveRenderCards` and `renderCardMessageBody` refuse it
-(~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/src/runner/tools/send-message-tool.ts:298-326,512-519)."""
+send, and a message whose words restate a card it lists is refused (`restates`)."""
 
 import re
 from collections.abc import Callable, Sequence
@@ -24,8 +21,7 @@ from atlas.tools.sent_message import fallback_line
 from atlas.tools.tool_context import ToolContext
 from atlas.tools.toolsets import SEND_TO_USER
 
-# What a result that registered cards tells the model, after Grok Bot's next step
-# (`cardNextStep`, sand-eval-runner.cjs:642095).
+# What a result that registered cards tells the model to do next.
 NEXT_STEP = (
     'Each item with a "card" id is a headline card: to show one, list its id in SendToUser cards '
     "(at most 5); it shows under your reply. Keep your text to a sentence or two on what matters: "
@@ -33,9 +29,8 @@ NEXT_STEP = (
     "source and link. Card ids last this turn and the later turns of this chat, so you can still "
     "show them after a Subagent reports or once the user asks to see one."
 )
-# How many of the user's turns after its own a card's id lasts: Grok Bot keeps flight cards for
-# 12 turns (`FLIGHT_CARD_RESTORE_MAX_TURNS`, `turn-render-cards.ts`, CARD-TYPES.md:165;
-# sand-eval-runner.cjs:670917), and its turn resumed by a Subagent's report is the same turn.
+# How many of the user's turns after its own a card's id lasts; its turn resumed by a
+# Subagent's report is the same turn.
 RESTORE_TURNS = 12
 # What each tool that gives headline cards says in its description: only the run that called it
 # shows them, so a news ask fetched with WebFetch or handed to a Subagent ends in links in prose
@@ -46,7 +41,7 @@ CALL_IT_YOURSELF = (
     "stories yourself from what it returns and show them in the same turn; don't hand a ranking "
     "or a pick of the top few to a Subagent, which gets no card ids."
 )
-# Grok Bot's refusals (send-message-tool.ts:298-305), in Atlas's words.
+# The refusals of a send's cards.
 UNAVAILABLE = (
     "cards are not available here, so nothing was sent. Send again without cards, with the "
     "answer in content."
@@ -76,7 +71,7 @@ def _shown_already(card_id: str) -> str:
 
 def offered(context: ToolContext) -> bool:
     """Whether this call's run can show info cards: a run that talks to the user through
-    SendToUser, as Grok Bot offers render cards only where its cards reach the user."""
+    SendToUser, where its cards reach the user."""
     return SEND_TO_USER in context.offered
 
 
@@ -178,14 +173,13 @@ def _lasts(context: ToolContext, call_id: str) -> bool:
 
 _URL = re.compile(r"https?://[^\s<>\[\]\"'`]+")
 _LIST_LINE = re.compile(r"^\s*(?:[-*+]|\d{1,2}[.)])\s+")
-# Grok Bot's limit: a lead naming this many of its cards' items restates them.
+# A lead naming this many of its cards' items restates them.
 _MOST_NAMES = 3
 
 
 def restates(lead: str, cards: Sequence[Card]) -> bool:
     """Whether `lead` restates what `cards` show: one of their fallback lines, a link to one of
-    their pages, a list line naming one of their items, or three or more of their names (Grok
-    Bot's `findRenderCardRestatement` and `findNamedItemsRepetition`)."""
+    their pages, a list line naming one of their items, or three or more of their names."""
     if any(fallback_line(card) in lead for card in cards):
         return True
     linked = {_page(url) for url in _URL.findall(lead)}

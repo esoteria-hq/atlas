@@ -24,6 +24,8 @@ export interface ApprovalsState {
   loaded: boolean;
   /** The first read was refused or failed, and nothing has been read since (D-b8). */
   failed?: boolean;
+  /** A read of the list is in flight: a failed line's Try again greys while it runs. */
+  reading?: boolean;
   /** When a read after the first one that succeeded was first seen to fail, until a read succeeds
    * again (R147): Needs you says its cards may be out of date 5 s on. Null while the last read
    * succeeded; absent before the first. */
@@ -125,6 +127,7 @@ export function createApprovals(
   // One read at a time: a refresh asked while one goes (a burst of financial.changed) reads once
   // more after it lands. A refresh that fails keeps the last list and is tried again (above).
   const refresh = oneReadAtATime(() => {
+    update(() => ({ reading: true }));
     const beganAt = eventClock;
     return engine.request("approval.list", { include_recent: true }).then(
       ({ cards }) =>
@@ -162,6 +165,7 @@ export function createApprovals(
             parts: newestFirst(waiting),
             loaded: true,
             failed: false,
+            reading: false,
             refreshFailedAt: null,
             copiedAt: null,
           };
@@ -171,7 +175,9 @@ export function createApprovals(
       // lands after a newer one.
       () => {
         update(({ loaded, refreshFailedAt }) =>
-          loaded ? { refreshFailedAt: refreshFailedAt ?? Date.now() } : { failed: true },
+          loaded
+            ? { refreshFailedAt: refreshFailedAt ?? Date.now(), reading: false }
+            : { failed: true, reading: false },
         );
         retryLater();
       },

@@ -1,5 +1,5 @@
-"""A run YouTube's project quota refuses finishes its turn and pauses before its next one, as Grok
-Bot's caps never stop a run mid-step."""
+"""A run YouTube's project quota refuses finishes its turn and pauses before its next one: a cap
+never stops a run mid-step."""
 
 import time
 from contextlib import closing

@@ -26,9 +26,13 @@ The Rolodex and a person's, a company's, a deal's or a topic's page. Moved from 
   (`usePeople(named)`, `rolodex.pages {named}`), an area's board its lists' first rows and counts
   (`useListRows`: `pipeline`, `vendors`, `waiting`), Send the link Everyone's first rows. While
   the first fill goes on
-  (`first_fill.begun && !done`) a line under the rows says how many people are left to read
+  (`first_fill.begun && going_on`) a line under the rows says how many people are left to read
   once the mail is read back (`people_left`), else how far back it has read
-  (`reached_back_to`), and nothing once done. Within reach (`within_reach`: a page the user has
+  (`reached_back_to`), and nothing once done. When a lost sign-in stopped it partway
+  (`stopped_by`), a line under it, or the empty Rolodex's line in place of its welcome, says so by
+  the app's name (and the account, when the user has more than one of that app) with Reconnect,
+  which opens that connection's drawer on Connectors; while another source goes on, its progress
+  line shows too. Within reach (`within_reach`: a page the user has
   never been in touch with, and the pages tied to it that they have, `via`) is `WithinReach.tsx`,
   its Show all reading the rest (`useWithinReach`),
   each name opening its page and Ask for the intro asked of the introducer only, in a chat of its

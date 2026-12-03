@@ -16,9 +16,8 @@ words, so rewrapping lines makes no room. `scripts/check_docs.py` fails a topic 
 names, and a pointer outside `.scratch/` to a topic file that doesn't exist, saying to point it at
 the topic's new file or at its guide's map.
 
-The order is Dune's: code first, then static checks, then verification, and prose last, because
-rules, skills and `AGENTS.md` "need judgment and can be skipped or forgotten"
-(`~/code/atlas-studies/grokbot/DUNE.md`, line 33). A rule a check can hold becomes that check and
+The order is code first, then static checks, then verification, and prose last, because rules,
+skills and `AGENTS.md` need judgment and can be skipped or forgotten. A rule a check can hold becomes that check and
 one line citing it; what a module does is its first line; only a rule that needs judgment stays as
 words (`CODING_STANDARDS.md`, Definition of done, item 4).
 

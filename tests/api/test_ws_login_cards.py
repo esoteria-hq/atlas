@@ -1,4 +1,4 @@
-"""Login cards (.scratch/cloud-computer-grok/spec.md, Routines and logins): a routine's run that
+"""Login cards (docs/specs/2026-10-29-cloud-computer.md, Routines and logins): a routine's run that
 meets a sign-in it can't pass with saved sign-ins leaves one card for that routine and site on
 Approvals and finishes the rest of its work. The card's own sign-in work starts only when the user
 acts on the card, then holds the Secure Form (or hands the user the Screen); a later run while it

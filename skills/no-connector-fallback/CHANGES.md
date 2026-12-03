@@ -30,7 +30,7 @@ The text is Grok Bot's, copied as captured (see SOURCE.json). Tool, product and 
 - Atlas frontmatter (`name`, `description`). The description is the captured catalog line with "a box CLI" renamed to "a CLI on the cloud computer".
 - "For GitHub, the GitHub connection's tools come first, for writes above all; a `gh` login on the cloud computer is for reads and for GitHub work the user asked for directly, never a way around an action those tools refused (the `using-github` skill)." — Atlas reaches GitHub through its connection (ListGitHubRepositories, CloneGitHubRepository, PublishGitHubBranch, CheckGitHubWrite) first, and the step above signs `gh` in for reads, as using-github says; the first wording ("use the GitHub connection (GitHub tools) rather than gh") contradicted that step (2026-11-03 verification, issue 63).
 - "When your instructions say this Atlas has no cloud computer yet, there is no browser or terminal of yours to reach for: say in one line what you can't reach, then offer what works now, such as connecting an app (AskToConnect), the user's own computer, or something they can send you." — The opening makes the cloud computer the default, and a profile without one had no word on what to do (2026-11-03 verification, issue 63).
-- "A send through the browser goes to a computerUse Subagent, which proposes the site's send button with ProposeElementClick; its card waits in the chat." — A site's send button is held for ProposeElementClick (atlas/tools/cloud_computer_schemas.py). The audit's "and happens only on the user's click" is left out: approvals follow Grok Bot's (docs/adr/2026-10-29-approvals-follow-grok-bot-above-a-code-floor.md).
+- "A send through the browser goes to a computerUse Subagent, which proposes the site's send button with ProposeElementClick; its card waits in the chat." — A site's send button is held for ProposeElementClick (atlas/tools/cloud_computer_schemas.py). The audit's "and happens only on the user's click" is left out: approvals follow Grok Bot's (docs/adr/2026-10-29-approvals-sit-above-a-code-floor.md).
 
 ## Replaced
 
@@ -43,7 +43,7 @@ The text is Grok Bot's, copied as captured (see SOURCE.json). Tool, product and 
 
 ## The Vault shipped
 
-- When this skill was first imported, Atlas had no Vault: the sign-in step carried "Atlas can't do this step yet: the password vault", an added line sent the sign-in to Take over until it shipped, and the typed-login path was replaced by Take over. The Vault, the Secure Form and password managers have shipped (.scratch/cloud-computer-grok/issues/15-turn-on-imported-sign-in-skills.md), so the can't-do line and the added line are gone and the step follows the `sign-in` skill's order again, as Grok wrote it.
+- When this skill was first imported, Atlas had no Vault: the sign-in step carried "Atlas can't do this step yet: the password vault", an added line sent the sign-in to Take over until it shipped, and the typed-login path was replaced by Take over. The Vault, the Secure Form and password managers have shipped (docs/specs/2026-10-29-sign-in-skills.md), so the can't-do line and the added line are gone and the step follows the `sign-in` skill's order again, as Grok wrote it.
 
 ## Tool names in v2
 

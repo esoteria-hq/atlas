@@ -3,11 +3,8 @@
 account's address; the addresses kept as the user's in an account (`rep_aliases`): its send-as
 addresses (Gmail's), and one the Rolodex's reading ruled the user's own with an `own` heading in
 log.md, kept for each account it was found in; and the emails of the Vault contact the user keeps
-as themselves, labelled "Me". Grok Bot keeps the user's own details in the Vault, labelled "Me",
-and looks there before treating an address as anyone else's
-(~/code/atlas-studies/grokbot/skills/managed-served/vault/SKILL.md:3, :13, :28); Gmail's
-send-as addresses are known as the user's
-(~/code/atlas-studies/grokbot/changelog/grok-bot-changelog-2026-10-27.md:321)."""
+as themselves, labelled "Me", looked at before an address is treated as anyone else's; Gmail's
+send-as addresses are known as the user's."""
 
 import sqlite3
 from collections.abc import Iterable

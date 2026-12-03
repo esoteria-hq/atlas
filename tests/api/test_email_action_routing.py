@@ -12,8 +12,8 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_microsoft import FakeMicrosoft
 from tests.fakes.fake_openai import FakeOpenAI
 
-GOOGLE = "vivek@esoteria.ai"
-MICROSOFT = "vivek@contoso.com"
+GOOGLE = "rowan@example.com"
+MICROSOFT = "rowan@contoso.com"
 MAIL_SENDS = [
     ("google", "gmail.users.messages.send"),
     ("google", "gmail.users.drafts.send"),

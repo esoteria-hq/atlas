@@ -1,6 +1,6 @@
 // The time card's data (FIX-SPEC-PILL P48): times offered on a question, best first, a showing-lane
 // card the chat draws too. The engine's field (the scheduling skill's time options on a question,
-// asked of Vivek on ESO-106) is not in the contract yet; until it is, this is the one seam, read
+// asked for on ESO-106) is not in the contract yet; until it is, this is the one seam, read
 // from the question with `timeOptionsOf`, held to its bounds, and drawn only when present.
 
 export interface TimeOption {

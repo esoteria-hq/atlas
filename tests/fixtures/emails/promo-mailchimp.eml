@@ -1,14 +1,14 @@
-Return-Path: <bounce-mc.us12_8f3c2a1b9d4e5f60718293a4b.c0ffee1234-vivek=esoteria.ai@mail233.atl11.mcsv.net>
+Return-Path: <bounce-mc.us12_8f3c2a1b9d4e5f60718293a4b.c0ffee1234-rowan=esoteria.ai@mail233.atl11.mcsv.net>
 Received: from mail233.atl11.mcsv.net (mail233.atl11.mcsv.net. [198.2.137.233])
         by mx.google.com with ESMTPS id x12si4417qkf.388.2026.10.13.09.15.02
-        for <vivek@esoteria.ai>; Mon, 13 Oct 2026 09:15:02 -0700 (PDT)
+        for <rowan@example.com>; Mon, 13 Oct 2026 09:15:02 -0700 (PDT)
 DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=mcsv.net; s=k2;
  h=Subject:From:Reply-To:To:Date:Message-ID:List-ID:List-Unsubscribe:Content-Type;
  bh=Zm9vYmFyYmF6; b=c2lnbmF0dXJl
 Subject: =?utf-8?Q?=F0=9F=8E=9F=EF=B8=8F=20Early-bird=20pricing=20ends=20Friday?=
 From: SaaStr Annual <events@saastr.example>
 Reply-To: SaaStr Annual <events@saastr.example>
-To: <vivek@esoteria.ai>
+To: <rowan@example.com>
 Date: Mon, 13 Oct 2026 16:15:00 +0000
 Message-ID: <a9b8c7d6e5f4.c0ffee1234.20261013161500.5b6a7c8d9e.mc@mail233.atl11.mcsv.net>
 X-Mailer: MailChimp Mailer - **CIDc0ffee1234**

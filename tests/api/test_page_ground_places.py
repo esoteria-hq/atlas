@@ -44,7 +44,7 @@ IN_CHAT = f"Draft waiting in the chat “{CHAT}”: {drafted(INTRO)}"
 def database(isolated_home: Path) -> Iterator[sqlite3.Connection]:
     with closing(connect()) as opened:
         save_connection(
-            opened, provider="google", address="me@esoteria.ai", name="Me", scopes=(), now=1.0
+            opened, provider="google", address="me@example.com", name="Me", scopes=(), now=1.0
         )
         yield opened
 
@@ -154,7 +154,7 @@ def test_a_promise_atlas_took_up_in_a_chat_is_said_waiting_in_that_chat(
         session_id=asked.session_id,
         tool_call_id="terms-1",
         connection_id=None,
-        account="me@esoteria.ai",
+        account="me@example.com",
         kind="email.send",
         payload={"to": [DANA_HANDLE], "subject": "Terms", "body": "Here."},
         summary=TERMS,

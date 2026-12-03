@@ -62,7 +62,7 @@ it("a finished brief is a document, not a result: under Atlas wrote, opening in 
 });
 
 it("a morning brief is headed by its headline on Home's raised row and in the reader, its kind in its description", async () => {
-  const headline = "Answer Akash's five questions before tonight's call";
+  const headline = "Answer Sasha's five questions before tonight's call";
   const engine = new FakeEngine();
   morningBrief(engine);
   const doc = engine.documents.get("morning-doc");

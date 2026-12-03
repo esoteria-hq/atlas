@@ -2,7 +2,7 @@
 `~/.claude.json`, `~/.codex`), and what a refused read there tells the model: the setup is read
 only with `FetchConnectedActivity`, after the user's card. Asked how the user uses Claude Code,
 Atlas read `~/.claude` itself, was refused, and set out to "work around the bits it keeps locked"
-(ticket 31); a block is not a puzzle to route around (Grok Bot's rule)."""
+(ticket 31); a block is not a puzzle to route around."""
 
 import re
 

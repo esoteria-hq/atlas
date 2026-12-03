@@ -90,9 +90,8 @@ def test_only_the_files_a_chat_sent_the_user_are_listed_never_its_drafts_on_the_
     rpc: Rpc, clock: MovableClock
 ) -> None:
     """Live 2026-11-07 (results-E, E032): one "one-page PDF" ask left 22 trial files in Documents,
-    a Subagent's among them, and the line said the user had read them all. Grok Bot keeps scratch
-    work in the task's workspace and copies only what it delivers
-    (~/code/atlas-studies/grokbot/official-docs/files-and-results.md:133-134)."""
+    a Subagent's among them, and the line said the user had read them all. Scratch work stays
+    in the task's workspace, and only what it delivers is copied."""
     clock.now = MADE
     chat = work("chat", "Acme one-pager", MADE)
     probes = [published(chat, f"probe-{n}.pdf", MADE, sent=False) for n in "abc"]

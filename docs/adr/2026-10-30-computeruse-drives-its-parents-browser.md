@@ -4,9 +4,8 @@ A computerUse Subagent's browser requests, its commands and files, and the Scree
 hands the user all name the task that started it, as that task stands now
 (`tasks.browser_owner`), not the Subagent's own task, and are asked in that task's session, so
 the chat's orb hears waking, the page, Take over and Hand back. Only one computerUse Subagent works in a
-task's browser at a time; a second start is refused with the running one's id. This is Grok Bot's
-design, where computerUse drives the bot's own desktop and "only one can run at a time, because
-they share your desktop's single screen". Before this, every task, Subagents included, got its own
+task's browser at a time; a second start is refused with the running one's id, since two would
+share one browser and one Screen. Before this, every task, Subagents included, got its own
 Chrome with an empty profile and its own display, so a Subagent started signed out of every site
 the chat had signed in to, and on the default cloud computer (two browsers on a `t3.medium`) a
 third browsing task waited two minutes and failed.

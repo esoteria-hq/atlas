@@ -227,11 +227,16 @@ def _action_routes(app: FastAPI, service: Service) -> None:
         except ValidationError as error:
             wrong = sorted({".".join(map(str, each["loc"])) for each in error.errors()})
             return JSONResponse({"error": f"Invalid fill request: {', '.join(wrong)}."}, 422)
-        return JSONResponse((await service.browser.private.fill(asked)).model_dump())
+        filled = await service.browser.private.fill(asked)
+        service.browsers.form_answered()
+        return JSONResponse(filled.model_dump())
 
     @app.post("/browser/fill-private/preflight")
     async def preflight_private(request: PrivatePreflightRequest) -> PrivatePreflight:
-        return await service.browser.private.preflight(request)
+        checked = await service.browser.private.preflight(request)
+        if all(field.status == "reachable" for field in checked.fields):
+            service.browsers.form_asked()
+        return checked
 
 
 def _tab_routes(app: FastAPI, service: Service) -> None:

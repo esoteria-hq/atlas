@@ -1,4 +1,4 @@
-"""Grok Bot's guide reminder, read from a run's history: which of a step's app calls bring a line,
+"""The guide reminder, read from a run's history: which of a step's app calls bring a line,
 and when the guide counts as opened."""
 
 import json
@@ -50,7 +50,7 @@ def _loaded(name: str, file_path: str | None = None) -> list[Message]:
     return [Message("assistant", "", tool_calls=[made]), result]
 
 
-def test_an_unopened_guide_brings_grok_bots_sentence() -> None:
+def test_an_unopened_guide_brings_its_sentence() -> None:
     assert due({"Google": "using-google"}, set()) == [
         'Before your next Google tool call, load the Google guide with Skill (name "using-google")'
         " and follow it."
@@ -102,6 +102,6 @@ def test_only_the_newest_step_counts() -> None:
 
 def test_a_guide_counts_as_opened_when_its_own_instructions_were_loaded() -> None:
     history = [*_loaded("using-google"), *_loaded("using-slack", "references/search.md")]
-    # A reference file alone is not the guide, as Grok Bot counts only a load of the guide itself.
+    # A reference file alone is not the guide: only a load of the guide itself counts.
     assert opened_guides(history) == {"using-google"}
     assert opened_guides([*_loaded("using-slack", "SKILL.md")]) == {"using-slack"}

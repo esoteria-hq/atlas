@@ -1,4 +1,4 @@
-"""Chat reads a picture on the user's Mac, as Grok Bot's Read shows one: mac_file_read takes its
+"""Chat reads a picture on the user's Mac: mac_file_read takes its
 bytes over the device line and looks at it in a side call, so only the answer reaches the model
 (.scratch/mac-run-and-change/issues/05)."""
 

@@ -1,5 +1,5 @@
 """Teach a task: recording a demonstration on the cloud computer, which Atlas then learns from in
-the chat (`.scratch/teach-like-grok-bot/spec.md`)."""
+the chat (`docs/specs/2026-11-03-teach-a-task.md`)."""
 
 from typing import Literal
 
@@ -24,7 +24,7 @@ class TeachingChangeParams(Keyed, TeachingParams):
 
 class TeachingStartParams(Keyed, TeachingParams):
     session_id: str = Field(min_length=1, max_length=128)
-    # What the user said they will show, if anything; Grok Bot's Teach a task asks nothing.
+    # What the user said they will show, if anything; Teach a task asks nothing.
     goal: str = Field(default="", max_length=4000)
 
 

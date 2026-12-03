@@ -1,7 +1,7 @@
 """What an imported skill package must hold, checked against the shared rules in
 `import_rules.json`: its SOURCE.json, its CHANGES.md (deletions, additions and replacements
-holding), no Grok or Muse name left, every "can't do this step yet" line naming a known
-capability and nothing Atlas has, and every link resolving. A Grok plugin
+holding), no name the mapping table renames left, every "can't do this step yet" line naming a
+known capability and nothing Atlas has, and every link resolving. A plugin
 skill also belongs to a connector, is named for it, and keeps every captured file but its Markdown
 byte-identical."""
 
@@ -16,11 +16,12 @@ from typing import Any, cast
 from atlas.integrations.skill_execution import HELPER_RUNTIMES
 from atlas.skills import catalog
 from atlas.tools.skill_guides import connector_skills
+from tests.outside_words import mapping
 
 # Provenance files hold the captured names on purpose; licences are upstream text.
 _PROVENANCE = {"SOURCE.json", "CHANGES.md"}
 _SKILL_LINK = re.compile(r"`([a-z0-9][a-z0-9-]*)` skills?\b")
-# A link's target is a file unless it is an address with a scheme (`https:`, Muse's
+# A link's target is a file unless it is an address with a scheme (`https:`, or
 # `sandbox://`), an anchor or a placeholder (`<url>`, `{field}`, a bare word such as `(link)`); a
 # `#section` after the file names a place in it. A bare path starts a word, so a URL's or a longer
 # name's tail isn't one ("transcripts/year", "github.com/.../templates/x"), and one ending in `*`
@@ -39,9 +40,9 @@ _REPLACEMENT = re.compile(r'^- "(.+?)" → "(.+)" — \S', re.DOTALL)
 _SOURCE_KEYS = {
     "grok-template": ("path", "template", "share_id", "creator", "skill", "appearances"),
 }
-# The categories a Template skill's source names, as Grok Bot's marketplace files its templates;
+# The categories a Template skill's source names, as the marketplace files its templates;
 # Engineering since the Engineering and Product bots' skills came in for coding jobs
-# (.scratch/coding-agents/issues/15-grok-bot-s-engineering-and-product-bot-skills.md).
+# (docs/specs/2026-11-07-engineering-skills.md).
 TEMPLATE_CATEGORIES = (
     "Sales",
     "Marketing",
@@ -53,8 +54,8 @@ TEMPLATE_CATEGORIES = (
     "Engineering",
 )
 # The origins whose captured scripts are kept byte for byte and whose capture may name a licence:
-# a Grok plugin's and a marketplace template's.
-_GROK_ORIGINS = {"grok-plugin", "grok-template"}
+# a plugin's and a marketplace template's.
+_MARKET_ORIGINS = {"grok-plugin", "grok-template"}
 
 # Atlas's skills that Template skills replaced (template ticket 2), each with its successor.
 REPLACED_BY_TEMPLATE = {
@@ -71,11 +72,13 @@ REPLACED_BY_TEMPLATE = {
 
 @cache
 def rules() -> dict[str, Any]:
-    return json.loads(Path(__file__).with_name("import_rules.json").read_text())
+    found = json.loads(Path(__file__).with_name("import_rules.json").read_text())
+    found["mapping"] += mapping()
+    return found
 
 
 def imported_files(folder: Path) -> list[str] | None:
-    """The package files copied from Grok Bot or Muse, as its SOURCE.json lists them; None for a
+    """The imported package files, as its SOURCE.json lists them; None for a
     package that imports nothing."""
     source = folder / "SOURCE.json"
     if not source.is_file():
@@ -109,15 +112,15 @@ def _plugin_sources(folder: Path) -> list[dict[str, Any]]:
 
 
 def _script_sources(folder: Path) -> list[dict[str, Any]]:
-    """The sources whose files other than Markdown are kept byte for byte: a Grok plugin's, and a
+    """The sources whose files other than Markdown are kept byte for byte: a plugin's, and a
     marketplace template skill's, whose helper scripts moved out of its Markdown unchanged."""
     record = json.loads((folder / "SOURCE.json").read_text())
-    return [e for e in record.get("sources", []) if e.get("origin") in _GROK_ORIGINS]
+    return [e for e in record.get("sources", []) if e.get("origin") in _MARKET_ORIGINS]
 
 
 def verbatim(folder: Path) -> set[str]:
-    """The files a Grok plugin skill or a Template skill copies byte for byte: every captured file
-    but Markdown (`.md`, and Cursor's `.mdc` rule files, which are Markdown too), so scripts,
+    """The files a plugin skill or a Template skill copies byte for byte: every captured file
+    but Markdown (`.md`, and `.mdc` rule files, which are Markdown too), so scripts,
     assets and data stay as the plugin shipped them or as the template's code block held them."""
     return {
         name
@@ -167,7 +170,7 @@ def problems(folder: Path, skills: set[str]) -> list[str]:
     """Every way the package breaks the import rules; `skills` are the names a link may name."""
     files = imported_files(folder)
     if files is None:
-        return ["SOURCE.json names no Grok Bot or Muse source"]
+        return ["SOURCE.json names no imported source"]
     found = _source_problems(folder, files) + _changes_problems(folder, _texts(folder))
     found += plugin_problems(folder, files) + template_script_problems(folder)
     texts = {
@@ -214,7 +217,7 @@ def has_capability(capability: str) -> str | None:
 
 
 def bundle_problems(names: set[str]) -> list[str]:
-    """Bundled skills that must not ship together: two copies of one Grok or Muse skill."""
+    """Bundled skills that must not ship together: two copies of one imported skill."""
     return [
         f"{' and '.join(rule['skills'])} both ship; Atlas keeps one copy of {rule['copy_of']}, "
         f"{rule['keep']}"
@@ -248,7 +251,7 @@ def _source_problems(folder: Path, files: list[str]) -> list[str]:
         licence = (entry.get("licence", "") + " " + record.get("licence", "")).lower()
         # A plugin or template skill whose capture holds or names a licence names it and where
         # it was found instead.
-        recovered = entry.get("origin") in _GROK_ORIGINS and entry.get("licence_from")
+        recovered = entry.get("origin") in _MARKET_ORIGINS and entry.get("licence_from")
         if not recovered and (
             "proprietary capture" not in licence or "no licence grant" not in licence
         ):
@@ -335,7 +338,7 @@ def _replaced_problems(bullets: list[str], texts: str) -> list[str]:
 
 
 def plugin_problems(folder: Path, files: list[str]) -> list[str]:
-    """How a Grok plugin skill breaks its own rules: its plugin or captured skill unnamed, no
+    """How a plugin skill breaks its own rules: its plugin or captured skill unnamed, no
     connector listing it (`skill_guides.connector_skills`), a name other than `<app>-<skill>`,
     a captured file without its sha256 or no longer byte-identical, a file the capture lacks, or
     a licence recovered from the capture that THIRD_PARTY_NOTICES.md doesn't name."""
@@ -387,7 +390,7 @@ def plugin_problems(folder: Path, files: list[str]) -> list[str]:
 
 
 def _helper_problems(folder: Path, marked: set[str]) -> list[str]:
-    """A Grok plugin script RunSkillHelper won't run, with no can't-do line saying so."""
+    """A plugin script RunSkillHelper won't run, with no can't-do line saying so."""
     if not _plugin_sources(folder) or rules()["refused_helper"] in marked:
         return []
     return [
@@ -399,7 +402,7 @@ def _helper_problems(folder: Path, marked: set[str]) -> list[str]:
 
 
 def _sibling_problems(folder: Path, name: str, text: str) -> list[str]:
-    """A Grok plugin skill naming another of its plugin's skills by the plugin's name for it."""
+    """A plugin skill naming another of its plugin's skills by the plugin's name for it."""
     plugins = {str(entry.get("plugin")) for entry in _plugin_sources(folder)}
     return [
         f"{name}: names `{original}`, the plugin's name for {atlas}"
@@ -427,8 +430,7 @@ def _plugin_names(root: Path, plugin: str) -> dict[str, str]:
 
 def _name_problems(name: str, text: str, marked: set[str]) -> list[str]:
     found: list[str] = []
-    # A name a can't-do line lets stay (`GrokTheme` in the marked kit) is not then caught by a
-    # shorter mapped name inside it (`Grok`).
+    # A name a can't-do line lets stay is not then caught by a shorter mapped name inside it.
     for old in sorted(_kept_names(marked), key=len, reverse=True):
         text = _name_pattern(old).sub(" ", text)
     for entry in rules()["mapping"]:
@@ -460,7 +462,7 @@ def _kept_names(marked: set[str]) -> list[str]:
 @cache
 def _name_pattern(name: str) -> re.Pattern[str]:
     start = r"(?<![\w])" if re.match(r"\w", name) else ""
-    # A capital after the name joins it to the next word in code (`GrokTheme`), so only a
+    # A capital after the name joins it to the next word in code, so only a
     # lowercase letter, digit or underscore makes it a different word.
     end = r"(?![a-z0-9_])" if name[-1].isalnum() else ""
     return re.compile(start + re.escape(name) + end)

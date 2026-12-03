@@ -20,7 +20,7 @@ from atlas.store import own_addresses, rolodex_envelopes, rolodex_log, rolodex_r
 from atlas.store import rolodex_to_read as to_read
 from atlas.store.connections import Connection, list_connections
 from atlas.store.db import transaction
-from atlas.store.lifecycles import TASKS
+from atlas.store.lifecycles import TASKS, ConnectionState
 from atlas.store.rolodex_pages import changed_by, page_for_handle
 from atlas.store.rolodex_to_read import Meeting, Person
 
@@ -45,14 +45,16 @@ _SAID = {
 }
 
 
-def envelope_sources(database: sqlite3.Connection) -> list[Connection]:
-    """The connections there now whose people come from their mail's and calendar's envelopes:
-    those the user let Atlas use the mail or the calendar of (a Google connected for Drive alone
-    has no envelopes to read)."""
+def envelope_sources(
+    database: sqlite3.Connection, state: ConnectionState = "connected"
+) -> list[Connection]:
+    """The connections there now, in `state`, whose people come from their mail's and calendar's
+    envelopes: those the user let Atlas use the mail or the calendar of (a Google connected for
+    Drive alone has no envelopes to read)."""
     return [
         each
         for each in list_connections(database)
-        if each.state == "connected" and from_envelopes(each.provider) and _envelopes_allowed(each)
+        if each.state == state and from_envelopes(each.provider) and _envelopes_allowed(each)
     ]
 
 

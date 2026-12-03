@@ -1,6 +1,6 @@
 """The fields some tools' calls take beyond the tool's own: a card tool's `heading`, and in work
 the user's own words didn't start its `quiet`, unless the floor keeps its card (`card_arrival`);
-and the retry fields of a tool Auto Review checks (Grok's `request_approval`, `block_reason`).
+and the retry fields of a tool Auto Review checks (`request_approval`, `block_reason`).
 Added to the parameters the model is offered, and taken back off each call before its tool runs
 (`registry`)."""
 
@@ -38,8 +38,7 @@ def _with_retry(parameters: JsonObject) -> JsonObject:
 def offered_parameters(name: str, schema: JsonObject, *, users_own: bool = False) -> JsonObject:
     """The tool's parameters as the model is offered them: a card tool's take `heading`, and
     `quiet` in work the user's own words didn't start (`users_own`), and a tool Auto Review checks
-    takes Grok's retry fields, unless it works a screen, whose block raises its card on its own
-    (Grok Bot's browser tools take none)."""
+    takes the retry fields, unless it works a screen, whose block raises its card on its own."""
     parameters = schema["parameters"]
     if makes_cards(name):
         parameters = _with_card_words(name, parameters, users_own=users_own)

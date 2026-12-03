@@ -38,8 +38,7 @@ later, so holding it kept work nobody would see. It ends at once with the reason
 `model_off`, and the pill says "Atlas's model is off." with Open Atlas. The problem is still
 noted for the health line and kept for a minute though nothing is held, so the window it opens
 says it too. A retryable error (busy, too slow) ends a press at once with its reason instead of
-trying later behind the pill, as Grok Bot's failed turn ends and says why
-(`~/code/atlas-studies/grokbot/changelog/trace-B.md:330-336`). Chat and background work keep
+trying later behind the pill. Chat and background work keep
 holding and retrying.
 
 ## Amended 2026-11-17: the user's health line waits

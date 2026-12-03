@@ -7,8 +7,8 @@ shown in the chat as a file card with Open preview and Download. Download saves 
 Mac, in their Downloads folder. Atlas puts a file in the user's Google Drive or OneDrive only when
 the user asks for it in words ("put it in my Drive") or in a routine they set up to save there, and
 makes a native Google Doc, Sheet or Slides file only when asked for one. The developer decided this
-on 2026-10-28: the user never chose to have Atlas's files land in their Drive, and Grok Bot and Muse
-both keep what they make in their own store until the user downloads or uploads it.
+on 2026-10-28: the user never chose to have Atlas's files land in their Drive, so what Atlas makes
+stays in its own store until the user downloads it or asks for it there.
 
 ## Consequences
 

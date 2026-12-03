@@ -1,7 +1,6 @@
 # One reply card waits per thread
 
-In the competitor study's live run (`.scratch/competitor-study-2026-10-24`, cards D-13 and D-132)
-one email got five reply cards and one call three different sets of proposed times, from
+In a live run one email got five reply cards and one call three different sets of proposed times, from
 different runs (the first pass, a chat, a round). Approving two would have sent contradictory
 answers to a real person. The prompt already asked Atlas to join an existing card, and nothing in
 code stopped a second one; each run saw only its own cards.

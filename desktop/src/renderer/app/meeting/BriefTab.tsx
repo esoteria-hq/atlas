@@ -4,6 +4,7 @@
 // Documents shows them; before there is one, when Atlas writes it and from whose threads, or
 // that it couldn't, with Try again.
 import { useEffect } from "react";
+import { clockAt } from "../../../shared/clock-words";
 import { type SourceRecord, useDocument, useMarkRead } from "../../api/documents";
 import type { MeetingView } from "../../api/meeting";
 import { TryAgain } from "./TryAgain";
@@ -12,16 +13,7 @@ import { Skeleton } from "../../components/page";
 import { useNavigator } from "../../store/nav";
 import { trailIdOfFile } from "../shell/links";
 import { andList, firstNameOf } from "../rolodex";
-import {
-  countOf,
-  type DocRow,
-  guestsOf,
-  lineOf,
-  ONE_BY_ONE,
-  startOf,
-  timeOfDay,
-  type Who,
-} from "../calendar";
+import { countOf, type DocRow, guestsOf, lineOf, ONE_BY_ONE, startOf, type Who } from "../calendar";
 import { SectionWords, Sources } from "../documents";
 import { Facts } from "../person";
 
@@ -88,7 +80,7 @@ export function BriefTab({
       : row.state === "drafting"
         ? `Atlas is writing it, from your threads with ${names}.`
         : row.why === "notWritten"
-          ? `Atlas didn't write a brief for it before ${timeOfDay(startOf(view.meeting))}.`
+          ? `Atlas didn't write a brief for it before ${clockAt(startOf(view.meeting))}.`
           : `Atlas writes it before the call, from your threads with ${names}.`;
   return (
     <>

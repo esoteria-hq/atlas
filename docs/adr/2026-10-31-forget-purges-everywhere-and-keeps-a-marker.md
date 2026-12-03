@@ -19,7 +19,7 @@ their id, time and file, as `forget` records. Forget keeps one thing, a **"don't
 marker is the topic as a short label, the line's telling words, at most four, in the line's order
 ("Priya moving Lisbon May", `atlas/forgotten_topics.py`). The user sees it on What Atlas knows
 and can remove it. A text is on the topic when it holds most of the label's words. A label of
-one word ("Vivek", from "Name: Vivek") is only a text that says nothing else, so forgetting the
+one word ("Rowan", from "Name: Rowan") is only a text that says nothing else, so forgetting the
 user's name doesn't take every line that mentions them.
 
 The marker is a `topic` mark in `rolodex_forgotten`, the table that already keeps forgotten

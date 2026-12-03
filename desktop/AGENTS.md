@@ -160,7 +160,7 @@ Three rules every card keeps, each in one place and held by a test:
 - Words a user reads never name the server's insides (User-facing words, above).
 
 Every card wears one frame (`components/card-frame.tsx`) and fills its parts in one order, each
-thing said once (`docs/adr/2026-11-02-cards-take-grok-bots-layout-in-atlas-look.md`,
+thing said once (`docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md`,
 `docs/adr/2026-11-06-cards-say-each-thing-once.md`). Three are rows under the reply instead, their
 keys in the same order: a chat's Connect card, a Secure Form with a secret field and a saved
 login's fill.

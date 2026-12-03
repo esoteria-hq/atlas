@@ -1,5 +1,5 @@
 """What the main agent is told of each Subagent type says only what that type has on this
-profile, as Grok Bot's executor says what it lacks, and sends sheets, documents and decks to
+profile, says what it lacks, and sends sheets, documents and decks to
 knowledgeWork (.scratch/verification-2026-11-03/issues/56-sheets-go-to-knowledgework.md)."""
 
 import pytest
@@ -71,7 +71,7 @@ def test_knowledgework_is_started_once_its_deliverables_skill_settled_what_needs
 
 @pytest.mark.parametrize("name", ["slides", "docx", "xlsx", "pdf"])
 def test_each_office_skill_says_to_read_it_before_a_knowledgework_task(name: str) -> None:
-    # Grok Bot's slides skill: "Before any deck work, read this. Read it before you start a
+    # The slides skill: "Before any deck work, read this. Read it before you start a
     # knowledgeWork Task for a deck." (issue 55).
     (skill,) = [s for s in catalog.catalog() if s.origin == "bundled" and s.name == name]
 
@@ -82,7 +82,7 @@ def test_each_office_skill_says_to_read_it_before_a_knowledgework_task(name: str
 def test_computeruse_is_said_to_attempt_every_captcha_before_handing_the_screen_over(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Grok Bot's Task description for computerUse (issue 71).
+    # The Task description for computerUse (issue 71).
     computer = _offered(monkeypatch, cloud_computer=True)["computerUse"]
 
     assert "A captcha is not a human step: it attempts every one itself" in computer

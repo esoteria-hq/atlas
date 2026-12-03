@@ -1,4 +1,4 @@
-"""Always allow {person} on a text card (`imessage.send`), Grok Bot's way: offered on a text to one
+"""Always allow {person} on a text card (`imessage.send`): offered on a text to one
 person with no files or private file links (`floor.send_clear`), a click only; it sends the text
 and carries that person, added to the allowed recipients once the text went, as a draft's Allow
 these recipients is (`store.text_allowances`). A group text, or one carrying a file, never offers

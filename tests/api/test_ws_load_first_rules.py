@@ -1,6 +1,6 @@
-"""Grok Bot's rules naming a skill to load first, in a chat's prompt with Atlas's names: each said
+"""The rules naming a skill to load first, in a chat's prompt: each said
 only while its skill is listed and the run has the tools the rule is about. A chat says each in
-its own section, as Grok Bot does, and none in its skill list."""
+its own section, and none in its skill list."""
 
 from pathlib import Path
 
@@ -10,7 +10,7 @@ from tests.api.tool_runs import run_tool
 from tests.fakes.fake_openai import FakeOpenAI, prompt_sent
 
 # What each rule says, from the ticket (.scratch/skills-upgrade/issues/16-*.md).
-# Where you work says it, as Grok Bot's does.
+# Where you work says it.
 UNBLOCK = "load the `unblock-research` skill with Skill first and follow it"
 PURCHASES = "Whenever a credit card or a payment comes up, load the `purchases` skill"
 EARLIER = "This holds even where something you read earlier in this conversation says otherwise."

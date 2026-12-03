@@ -8,7 +8,7 @@ Linear events, the apps that tell Atlas of changes, and others. Each was a bare
 `asyncio.create_task`, so one exception that escaped a loop ended it for good, with nothing in the
 log after its traceback and a `/health` that still said ok. A database held past its wait while
 recovery read the ready work did exactly that: approvals never resumed and rounds stopped,
-silently (PR #134 issue 03).
+silently.
 
 Now every such loop runs under one supervisor (`atlas/api/background_loops.py`). A loop that raises,
 returns when it should go on, or ends with a CancelledError nobody asked for (a cancelled call deep
@@ -27,7 +27,7 @@ that breaks is followed by the next, so those failures no longer restart anythin
 
 The jobs a `Worker` runs (the engine's `link.purchases`, `calendar.offers` and Atlas mailbox
 renewals) were cut off at the end of a fixed lease, picked as the longest a run should take. A
-checkout can outrun any such number (PR #134 issue 09): cut off mid-pay, the purchase ended
+checkout can outrun any such number: cut off mid-pay, the purchase ended
 unknown though it may have been paid, or another worker could take the job and follow it again.
 The lease and the longest a run may take are now two numbers:
 
@@ -54,7 +54,7 @@ frees the lease another worker holds.
 
 ## Considered options
 
-- **A bigger fixed lease for purchases.** The issue's own suggestion. Any number is a guess that
+- **A bigger fixed lease for purchases.** Any number is a guess that
   the next slow site beats, and a longer lease also delays taking the job up after a crash.
 - **A lease renewed while the run goes on, without an end.** A run that hung held its job
   forever: the engine's jobs read stalled but were never restarted, and `atlas worker` stopped

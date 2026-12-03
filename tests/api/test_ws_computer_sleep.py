@@ -1,8 +1,6 @@
 """The machine broker puts an idle cloud computer to sleep on its own; the engine hears it as it
 happens and tells every chat that used the cloud computer, so no window says Ready for a computer
-that is asleep (Grok Bot's server pushes its computer's run state on the live state it streams to
-every window: ~/code/grok-re/static/wire-schema.txt:6629-6646, 6838-6846;
-docs/adr/2026-11-10-the-cloud-computers-state-is-the-engines.md)."""
+that is asleep (docs/adr/2026-11-10-the-cloud-computers-state-is-the-engines.md)."""
 
 import pytest
 

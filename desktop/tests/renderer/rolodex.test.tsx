@@ -9,6 +9,14 @@ import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { openMainWindow, railTo } from "./open-main-window";
 import { NOW } from "./people-fixtures";
 
+const STOPPED =
+  "Atlas stopped filling your Rolodex when it lost access to Google. Reconnect Google to bring in the rest.";
+/** The stopped line with its key: the words' own box on the page. */
+async function stoppedLine(): Promise<HTMLElement> {
+  const box = (await screen.findByText(STOPPED)).parentElement;
+  if (!box) throw new Error("the stopped line has no box");
+  return box;
+}
 const panel = () => screen.getByRole("tabpanel");
 const rowNames = () =>
   within(panel())
@@ -350,8 +358,10 @@ describe("the Rolodex on its pages", () => {
     engine.rolodexPages.firstFill = {
       begun: true,
       done: false,
+      going_on: true,
       reached_back_to: "2026-08-01",
       people_left: null,
+      stopped_by: null,
     };
     await openRolodex(engine);
     expect(
@@ -363,8 +373,10 @@ describe("the Rolodex on its pages", () => {
     engine.rolodexPages.firstFill = {
       begun: true,
       done: true,
+      going_on: false,
       reached_back_to: "2026-07-01",
       people_left: null,
+      stopped_by: null,
     };
     act(() => engine.rolodexChanged());
     await waitFor(() => expect(screen.queryByText(/still filling your Rolodex/)).toBeNull());
@@ -375,8 +387,10 @@ describe("the Rolodex on its pages", () => {
     engine.rolodexPages.firstFill = {
       begun: true,
       done: false,
+      going_on: true,
       reached_back_to: null,
       people_left: 34,
+      stopped_by: null,
     };
     await openRolodex(engine);
     expect(
@@ -395,14 +409,109 @@ describe("the Rolodex on its pages", () => {
     engine.rolodexPages.firstFill = {
       begun: true,
       done: false,
+      going_on: true,
       reached_back_to: null,
       people_left: null,
+      stopped_by: null,
     };
     await openRolodex(engine);
     // One line, the engine's own words of how far it is (R29).
     expect(
       await screen.findByRole("heading", { name: /^Atlas is still filling your Rolodex/ }),
     ).toBeVisible();
+  });
+
+  it("an empty Rolodex a lost sign-in stopped says so, with Reconnect, then fills again", async () => {
+    const engine = new FakeEngine();
+    const google = engine.connect("dana@northwind.io");
+    engine.signedOut("dana@northwind.io", "Google no longer accepts Atlas's sign-in.");
+    engine.rolodexPages.firstFill = {
+      begun: true,
+      done: false,
+      going_on: false,
+      reached_back_to: null,
+      people_left: null,
+      stopped_by: { connection_id: google.id, app: "Google", account: null },
+    };
+    await openRolodex(engine);
+    expect(await screen.findByRole("heading", { name: STOPPED })).toBeVisible();
+    expect(screen.queryByText("Atlas adds people as you work with them.")).toBeNull();
+
+    engine.rolodexPages.firstFill = {
+      ...engine.rolodexPages.firstFill,
+      going_on: true,
+      people_left: 2,
+      stopped_by: null,
+    };
+    act(() => engine.rolodexChanged());
+    expect(
+      await screen.findByRole("heading", {
+        name: "Atlas is still filling your Rolodex: 2 people left to read.",
+      }),
+    ).toBeVisible();
+    expect(screen.queryByText(STOPPED)).toBeNull();
+  });
+
+  it("Reconnect on the stopped line opens Google's own drawer", async () => {
+    const engine = new FakeEngine();
+    const google = engine.connect("dana@northwind.io");
+    engine.signedOut("dana@northwind.io", "Google no longer accepts Atlas's sign-in.");
+    engine.rolodexPages.firstFill = {
+      begun: true,
+      done: false,
+      going_on: false,
+      reached_back_to: null,
+      people_left: null,
+      stopped_by: { connection_id: google.id, app: "Google", account: null },
+    };
+    const page = await openRolodex(engine);
+    await page.user.click(
+      within(await stoppedLine()).getByRole("button", { name: "Reconnect Google" }),
+    );
+    expect(await screen.findByRole("dialog", { name: "Reconnect Google" })).toBeVisible();
+  });
+
+  it("pages already added stay listed, the stopped line under them", async () => {
+    const engine = engineWith(PRIYA);
+    const google = engine.connect("dana@northwind.io");
+    engine.signedOut("dana@northwind.io", "Google no longer accepts Atlas's sign-in.");
+    engine.rolodexPages.firstFill = {
+      begun: true,
+      done: false,
+      going_on: false,
+      reached_back_to: "2026-08-01",
+      people_left: null,
+      stopped_by: { connection_id: google.id, app: "Google", account: null },
+    };
+    await openRolodex(engine);
+    const line = await stoppedLine();
+    expect(rowNames()).toEqual(["Priya Shah"]);
+    expect(screen.queryByText(/still filling your Rolodex/)).toBeNull();
+    expect(within(line).getByRole("button", { name: "Reconnect Google" })).toBeVisible();
+  });
+
+  it("with another mailbox still reading, says both and names the lost one", async () => {
+    const engine = new FakeEngine();
+    const lost = engine.connect("dana@northwind.io");
+    engine.connect("dana@example.com");
+    engine.signedOut("dana@northwind.io", "Google no longer accepts Atlas's sign-in.");
+    engine.rolodexPages.firstFill = {
+      begun: true,
+      done: false,
+      going_on: true,
+      reached_back_to: "2026-08-01",
+      people_left: null,
+      stopped_by: { connection_id: lost.id, app: "Google", account: "dana@northwind.io" },
+    };
+    await openRolodex(engine);
+    const line = await screen.findByText(
+      "Atlas stopped filling your Rolodex when it lost access to Google (dana@northwind.io). Reconnect Google to bring in the rest.",
+    );
+    expect(line).toBeVisible();
+    expect(
+      screen.getByText("Atlas is still filling your Rolodex: it has read back to Aug 1 so far."),
+    ).toBeVisible();
+    expect(screen.queryByText("Atlas adds people as you work with them.")).toBeNull();
   });
 
   it("reads the list again when the engine says the Rolodex changed", async () => {

@@ -4,11 +4,11 @@
 // each record's mark, the day it sits under, the line's account of the month, and what each store
 // Atlas couldn't read holds.
 import type { DocKind } from "../../api/documents";
-import type { TrailPage, TrailRecord } from "../../api/trail";
+import type { MonthBy, TrailPage, TrailRecord } from "../../api/trail";
 import type { IconName } from "../../components/icon";
 import { KIND } from "../documents";
 
-/** What the list shows (Akash, round 6: redesign What Atlas did): everything, or one door of the
+/** What the list shows: everything, or one door of the
  * month line, so "What makes it up" on Home has an answer. */
 export type TrailTab = "all" | "grow" | "save" | "answer";
 
@@ -60,7 +60,7 @@ const LET_GO_BY = {
 } as const satisfies Partial<Record<ByKind, (name?: string) => string>>;
 
 /** What let work go without the user's yes ("your rule “…”", "Always allow on
- * vivek@esoteria.ai", "Auto Review", "your Friday recap routine"): What Atlas did's line and a
+ * rowan@example.com", "Auto Review", "your Friday recap routine"): What Atlas did's line and a
  * Result's rule box both name it so. */
 export const letGoBy = (kind: keyof typeof LET_GO_BY, name?: string): string =>
   LET_GO_BY[kind](name);
@@ -71,7 +71,7 @@ export const letGoBy = (kind: keyof typeof LET_GO_BY, name?: string): string =>
  * recap routine", "On its own", "Started by the hourly round: …" (with the round's reason, for a
  * Wake-up the round started), "Started by the hourly tidy-up: …" (with what changed, for one the
  * tidy-up started to redo a card out of date), and for work that went with no card "Allowed by your rule “…”",
- * "Allowed by Always allow on vivek@esoteria.ai", "Allowed by Auto Review" or "Allowed by your
+ * "Allowed by Always allow on rowan@example.com", "Allowed by Auto Review" or "Allowed by your
  * Allow once earlier in this request". Never the user's yes
  * for something nobody decided. */
 export function byWords(by: TrailRecord["by"]): string | null {
@@ -160,17 +160,12 @@ export function troubleSaid({
   refetchFailed,
   writing,
   offline,
-  records = [],
-  now = new Date(),
 }: {
   first: TrailPage | undefined;
   failed: boolean;
   refetchFailed: boolean;
   writing: number;
   offline: boolean;
-  /** What is read so far, for the month's account of what went out in the rep's name. */
-  records?: readonly TrailRecord[];
-  now?: Date;
 }): { line: string; partly: string | null; cantRead: string } {
   const cantRead = offline
     ? "Atlas hasn't answered yet, so what it did can't be read right now"
@@ -195,7 +190,7 @@ export function troubleSaid({
   if (first.unreadable.length > 0)
     return { line: PARTLY, partly: unreadSaid(first.unreadable), cantRead };
   return {
-    line: monthSaid(records, now) ?? todaySaid(first.today, writing),
+    line: monthSaid(first.month) ?? todaySaid(first.today, writing),
     partly: null,
     cantRead,
   };
@@ -239,22 +234,21 @@ const MONTH_GROUPS: readonly {
  * kind of say-so counted so the parts add up. "This month Atlas acted in your name 5 times: 4 on
  * your yes and 1 by your Friday recap routine." None reached anyone: none said (the day's account
  * stands). */
-export function monthSaid(records: readonly TrailRecord[], now: Date): string | null {
-  const first = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-  const out = records.filter((r) => r.out && r.at && Date.parse(r.at) >= first);
-  if (out.length === 0) return null;
+export function monthSaid(month: readonly MonthBy[]): string | null {
+  const countOf = (these: readonly MonthBy[]) => these.reduce((sum, m) => sum + m.count, 0);
+  const total = countOf(month);
+  if (total === 0) return null;
   const parts = MONTH_GROUPS.map(({ kinds, said }) => {
-    const these = out.filter((r) => r.by && kinds.includes(r.by.kind));
+    const these = month.filter((m) => m.by && kinds.includes(m.by.kind));
     const names = [
-      ...new Set(these.map((r) => r.by?.name).filter((name): name is string => !!name)),
+      ...new Set(these.map((m) => m.by?.name).filter((name): name is string => !!name)),
     ];
-    return these.length ? said(these.length, names) : "";
+    return these.length ? said(countOf(these), names) : "";
   }).filter(Boolean);
-  const times = plural(out.length, "time", "times");
+  const times = plural(total, "time", "times");
   if (parts.length === 0) return `This month Atlas acted in your name ${times}.`;
-  const yes = out.filter((r) => r.by && YES_KINDS.includes(r.by.kind)).length;
-  if (yes === out.length)
-    return `This month Atlas acted in your name ${times}, every one on your yes.`;
+  const yes = countOf(month.filter((m) => m.by && YES_KINDS.includes(m.by.kind)));
+  if (yes === total) return `This month Atlas acted in your name ${times}, every one on your yes.`;
   return `This month Atlas acted in your name ${times}: ${andList(parts)}.`;
 }
 

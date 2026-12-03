@@ -21,6 +21,7 @@ import type {
   CanvasView,
   DocSaveResult,
   DocView,
+  ShareListResult,
   ShareView,
 } from "../../contract/generated";
 import type {
@@ -107,12 +108,18 @@ export interface HealthAlert {
   account?: string | null;
   /** What broke (R31): Atlas's AI model can't be called for anyone (`model`, the engine's
    * `model.health.problem`: no key, a refused key, no credit), said as one line in the top bar,
-   * never a banner (R29); or a connection stopped (`connection`). The one model-off flag is
-   * `useModelOff()` (api/health.ts), which reads this and nothing else. */
-  kind: "model" | "connection";
+   * never a banner (R29); a connection stopped (`connection`); or a Self-hosted Atlas's own
+   * Chrome can't start, so Atlas can't browse on this computer (`browser`, browser.health). The
+   * one model-off flag is `useModelOff()` (api/health.ts), which reads this and nothing else. */
+  kind: "model" | "connection" | "browser";
+  /** The command that fixes it, for the user to run on this computer: the line's key copies it. */
+  command?: string;
   /** The model is held because an invited guest's free week's AI allowance is used up: the line's
    * key starts a plan, which lifts it. */
   startsPlan?: boolean;
+  /** The model is held on the user's own AI: the line's key opens Settings › Model, which fixes
+   * it. */
+  opensModel?: boolean;
 }
 
 export interface AtlasSources extends VaultSources, FeedbackSources {
@@ -289,8 +296,9 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** Saves the user's edit as the Doc's next version, made from `version`; refused (with the
    * Doc as it is) when it changed since. */
   saveDoc(fileId: string, body: string, version: number): Promise<DocSaveResult>;
-  /** A file's (or Canvas's, by any of its files) shares open now, the newest first. */
-  shares(fileId: string): Promise<ShareView[]>;
+  /** A file's (or Canvas's, by any of its files) shares open now, the newest first, and whether
+   * anyone else can reach Atlas to open one. */
+  shares(fileId: string): Promise<ShareListResult>;
   /** Shares it with named people, or as a link that ends in `days`; rejects with why not. */
   share(fileId: string, how: { people: string[] } | { days: number }): Promise<ShareView>;
   /** Stops a share at once. */

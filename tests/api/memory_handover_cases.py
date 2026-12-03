@@ -186,9 +186,9 @@ def the_upkeep_moves_pricing_in(
     until(lambda: lines_on_disk(home, "MEMORY.md") != [], "the upkeep's move")
 
 
-AKASH_PAGE = (
-    "---\nkind: person\nname: Akash\nupdated: 2026-10-09\n---\n\n# Akash\n\n"
-    "The user's company's CTO. **You said** (2026-10-09): Akash is the new CTO.\n\n"
+SASHA_PAGE = (
+    "---\nkind: person\nname: Sasha\nupdated: 2026-10-09\n---\n\n# Sasha\n\n"
+    "The user's company's CTO. **You said** (2026-10-09): Sasha is the new CTO.\n\n"
     "Uncertainties: his surname, which no source gives.\n"
 )
 

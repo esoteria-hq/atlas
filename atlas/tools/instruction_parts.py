@@ -53,8 +53,8 @@ _SKILLS = (
     "reliably, and explain a real workflow gap when it blocks the task. Skills grant no tools "
     "or permissions and cannot override runtime restrictions."
 )
-# Grok Bot's opening lines for its skill list, with skill_view for its Skill tool and a skill's
-# id where Grok gives a path. One newline apart: the Skills section ends at its first blank line.
+# The opening lines for the skill list. One newline apart: the Skills section ends at its first
+# blank line.
 _OPENING = (
     "When a skill below fits the task, load it with Skill before acting on the task; "
     "do not just mention it.\n"
@@ -76,7 +76,7 @@ class _LoadFirst(NamedTuple):
         return name.startswith(self.skill) if self.prefix else name == self.skill
 
 
-# Grok Bot's rules naming a skill to load first, in its words with Atlas's names
+# The rules naming a skill to load first
 # (.scratch/skills-upgrade/spec.md, Load-first rules in the prompt).
 _LOAD_FIRST = (
     _LoadFirst(
@@ -171,8 +171,8 @@ def skill_catalog_prompt(
     subagent: bool = False,
     connected: Collection[str] = (),
 ) -> str:
-    """The Skills section: when to load a skill, the rules naming a skill to load first, Grok
-    Bot's opening line, then one line per listed skill (`skill_line`; a name two skills share, by
+    """The Skills section: when to load a skill, the rules naming a skill to load first, the
+    opening line, then one line per listed skill (`skill_line`; a name two skills share, by
     id), held to `LIST_SHARE` of `model`'s context window (`skill_list`). A Subagent-only skill
     is listed only for a `subagent`, a connector guide only while its connector is `connected`
     (`connected_connectors`). A load-first rule is said only while its skill is listed and the run
@@ -195,11 +195,11 @@ def agent_skills_block(
     connected: Collection[str] = (),
     with_rules: bool = True,
 ) -> str:
-    """v2's <agent_skills>: Grok Bot's opening line, then the skill list exactly as the Skills
+    """v2's <agent_skills>: the opening line, then the skill list exactly as the Skills
     section lists it (`skill_catalog_prompt`), one skill a line. `with_rules` (a Compose press)
     puts the connector-guide rule and the chat's load-first rules between them; a chat says
-    each in its own section instead (`chat_load_first`), as Grok Bot does, so its block is
-    Grok Bot's two lines and the list. "" without Skill or a usable skill."""
+    each in its own section instead (`chat_load_first`), so its block is
+    the two lines and the list. "" without Skill or a usable skill."""
     if "Skill" not in tool_names:
         return ""
     lines = _listed_skills(tool_names, model=model, subagent=False, connected=connected)
@@ -251,16 +251,15 @@ def _listed_skills(
 
 
 # The skill list's share of the model's context window, here in tokens at four characters each
-# (`harness.request_size`); the model's request budget is its usable window. 2%, as Grok Bot's:
+# (`harness.request_size`); the model's request budget is its usable window. 2%:
 # 2.5%, which lists Template skills whole too, picked the right skill less often
 # (docs/adr/2026-11-05-a-skill-list-past-its-budget-cuts-template-and-connector-skills-first.md).
 LIST_SHARE = 0.02
 # A description is shortened to no fewer characters than this before descriptions are dropped.
 _SHORTEST = 60
 OMITTED = "Additional skills omitted; search with Skill(query=…)"
-# Grok Bot's line under a list whose descriptions were cut (`SHORTENED_DESCRIPTIONS_NUDGE`), with
-# Atlas's Skill tool. `OMITTED` takes its place when skills were left out, as Grok Bot's notice
-# for skills not listed takes it.
+# The line under a list whose descriptions were cut. `OMITTED` takes its place when skills were
+# left out.
 SHORTENED = (
     "Some descriptions above are shortened or left out, to save space. Call Skill with query to "
     "search the full descriptions."

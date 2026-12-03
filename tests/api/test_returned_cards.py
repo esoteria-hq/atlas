@@ -1,7 +1,6 @@
 """A send its connection turned back, because the connection needs reconnecting, waits again: never
 failed, never sent on the old yes, its yes refused until the user reconnects, then sent once on a
-fresh one (Grok Bot's draft that rolls back to editable on a sign-in,
-`~/code/atlas-studies/grokbot/prompts/real-system-prompt/cards/CARD-STATES-AND-RELIABILITY.md:72`)."""
+fresh one (a draft that rolls back to editable on a sign-in)."""
 
 from contextlib import closing
 from typing import Any
@@ -13,7 +12,7 @@ from atlas.approvals.checked_sends import LANDS_WITHIN
 from atlas.store import approvals
 from atlas.store.db import connect
 from tests.api.rpc import Rpc, RpcError
-from tests.api.slack_cards import ESOTERIA, VIVEK, card_of, connect_esoteria, decide
+from tests.api.slack_cards import ESOTERIA, ROWAN, card_of, connect_esoteria, decide
 from tests.api.slack_chat import connect_slack
 from tests.api.spoken_decisions import challenge, voice
 from tests.fakes.clock import MovableClock
@@ -71,7 +70,7 @@ def test_a_send_slack_signed_atlas_out_of_waits_again_marked_with_its_connection
 ) -> None:
     card = drafted(fake_openai, rpc)
     asked = len(fake_openai.requests)
-    fake_slack.refuse(VIVEK.member_id, "token_revoked")
+    fake_slack.refuse(ROWAN.member_id, "token_revoked")
 
     back = turned_back(rpc, card)
 
@@ -88,7 +87,7 @@ def test_the_chat_hears_a_connect_card_for_slack_under_the_message_at_once(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_slack: FakeSlack
 ) -> None:
     card = drafted(fake_openai, rpc)
-    fake_slack.refuse(VIVEK.member_id, "token_revoked")
+    fake_slack.refuse(ROWAN.member_id, "token_revoked")
 
     turned_back(rpc, card)
 
@@ -108,7 +107,7 @@ def test_a_yes_while_its_connection_is_lost_is_refused_and_sends_nothing(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_slack: FakeSlack
 ) -> None:
     card = drafted(fake_openai, rpc)
-    fake_slack.refuse(VIVEK.member_id, "token_revoked")
+    fake_slack.refuse(ROWAN.member_id, "token_revoked")
     back = turned_back(rpc, card)
     tried = len(fake_slack.calls("chat.postMessage"))
 
@@ -128,14 +127,14 @@ def test_after_reconnecting_a_fresh_yes_sends_it_once(
     clock: MovableClock,
 ) -> None:
     card = drafted(fake_openai, rpc)
-    fake_slack.refuse(VIVEK.member_id, "token_revoked")
+    fake_slack.refuse(ROWAN.member_id, "token_revoked")
     back = turned_back(rpc, card)
     lost = slack(rpc)["id"]
 
     asked = len(fake_openai.requests)
 
     clock.now = clock.now + LANDS_WITHIN
-    connect_slack(rpc, browser, fake_slack, ESOTERIA, VIVEK)
+    connect_slack(rpc, browser, fake_slack, ESOTERIA, ROWAN)
 
     assert (slack(rpc)["id"], slack(rpc)["state"]) == (lost, "connected")
     assert posted(fake_slack) == []
@@ -166,7 +165,7 @@ def test_a_returned_cards_confirmed_spoken_yes_is_spent_and_a_fresh_one_is_asked
     clock: MovableClock,
 ) -> None:
     card = drafted(fake_openai, rpc)
-    fake_slack.refuse(VIVEK.member_id, "token_revoked")
+    fake_slack.refuse(ROWAN.member_id, "token_revoked")
     first = challenge(rpc, voice(card))
     rpc.call("approval.decide", voice(card, confirm_id=first["confirm_id"]))
     back = ended(rpc, card)
@@ -181,7 +180,7 @@ def test_a_returned_cards_confirmed_spoken_yes_is_spent_and_a_fresh_one_is_asked
     assert (refused.value.message, refused.value.data) == ("Reconnect Slack first.", None)
 
     clock.now = clock.now + LANDS_WITHIN
-    connect_slack(rpc, browser, fake_slack, ESOTERIA, VIVEK)
+    connect_slack(rpc, browser, fake_slack, ESOTERIA, ROWAN)
     again = listed(rpc, card["id"])
     assert again["spoken_confirm"] is not None
     with pytest.raises(RpcError):

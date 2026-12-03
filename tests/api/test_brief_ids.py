@@ -134,7 +134,7 @@ def test_a_meeting_brief_hands_the_model_no_internal_ids(
     # Open-item tracking could not be verified", and quoted the calendar's "needsAction".
     assert "leave out sources the user hasn't connected" in prompt_sent(request)
     assert "never its raw value" in prompt_sent(request)
-    # What it couldn't read ends it, as Grok Bot's research report does (V41): from the engine, so
+    # What it couldn't read ends it, as a research report does (V41): from the engine, so
     # a user's own version of the skill keeps it.
     assert "End the brief with **Couldn't check:**" in prompt_sent(request)
     assert "or none" in prompt_sent(request)

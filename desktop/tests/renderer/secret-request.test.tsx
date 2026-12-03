@@ -1,4 +1,4 @@
-// The Secret request card in a chat (GLOSSARY: Secret), Grok Bot's secret-request: under Atlas's
+// The Secret request card in a chat (GLOSSARY: Secret): under Atlas's
 // reply, a masked box to paste a key into, "Stored securely, never shown to Atlas", and Dismiss and
 // Submit. The value goes only on `secret_request.submit`, never into the chat, and the box is
 // emptied once it is sent; the card then says the key is saved and how commands use it. Settings
@@ -10,7 +10,7 @@ import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
 import { engineDoes, openSessionPage } from "./open-session";
 
-const KEY = "sk_live_51HqDesktopSecretValue1";
+const KEY = "sk_test_fakeDesktopSecretValue1";
 
 const STRIPE = (sessionId: string): Omit<SecretRequest, "state" | "asked_at"> => ({
   id: "secret-1",

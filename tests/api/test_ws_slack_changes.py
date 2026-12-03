@@ -1,4 +1,4 @@
-"""Slack's small extras, as Grok Bot has them (.scratch/ui-map-and-slack-extras/): Atlas fixes the
+"""Slack's small extras (.scratch/ui-map-and-slack-extras/): Atlas fixes the
 words of a message it sent, reacts to a message, and sets the user's status, each going once Auto
 Review lets it; it takes back a message it sent only on the user's yes on its card, whatever the
 action's level (docs/adr/2026-11-02-taking-back-a-slack-message-keeps-its-card.md); it never edits
@@ -18,8 +18,8 @@ from tests.api.slack_cards import (
     ASKED,
     ASKED_LINK,
     ESOTERIA,
+    ROWAN,
     TEAM,
-    VIVEK,
     connect_esoteria,
     propose,
 )
@@ -178,7 +178,7 @@ def test_a_reaction_goes_on_a_message_and_comes_off_again(
     )
 
     assert "error" not in added and "error" not in taken
-    assert on == {("C0ACME", ASKED): [("eyes", VIVEK.member_id)]}
+    assert on == {("C0ACME", ASKED): [("eyes", ROWAN.member_id)]}
     assert fake_slack.content(ESOTERIA).reactions == {("C0ACME", ASKED): []}
 
 
@@ -192,13 +192,13 @@ def test_the_users_status_is_set_until_a_time_and_cleared(
         "SetSlackStatus",
         {"text": "At the Acme offsite", "emoji": ":palm_tree:", "minutes": 90},
     )
-    status = dict(fake_slack.content(ESOTERIA).statuses[VIVEK.member_id])
+    status = dict(fake_slack.content(ESOTERIA).statuses[ROWAN.member_id])
     _, cleared = _chat(fake_openai, rpc, "SetSlackStatus", {"clear": True})
 
     assert "error" not in set_ and "error" not in cleared
     assert (status["status_text"], status["status_emoji"]) == ("At the Acme offsite", ":palm_tree:")
     assert int(status["status_expiration"]) > 0
-    assert fake_slack.content(ESOTERIA).statuses[VIVEK.member_id] == {
+    assert fake_slack.content(ESOTERIA).statuses[ROWAN.member_id] == {
         "status_text": "",
         "status_emoji": "",
         "status_expiration": 0,
@@ -229,7 +229,7 @@ def test_a_workspace_connected_before_the_new_scopes_is_told_to_connect_again(
 ) -> None:
     older = [s for s in SLACK_SCOPES if s not in ("reactions:write", "users.profile:write")]
     code = "code-older"
-    fake_slack.accept_code(code, ESOTERIA, VIVEK, scopes=older)
+    fake_slack.accept_code(code, ESOTERIA, ROWAN, scopes=older)
     state = slack_state(rpc)
     browser.get("/oauth/callback", params={"code": code, "state": state})
     fake_slack.content(ESOTERIA).add(*TEAM)
@@ -263,7 +263,7 @@ def test_a_call_that_could_never_run_is_refused_before_any_card(
 
 
 GLOBEX = SlackWorkspace("T0GLOBEX", "Globex", "globex")
-VIVEK_AT_GLOBEX = SlackMember("U0VK", "vivek@globex.com", real_name="Vivek K")
+ROWAN_AT_GLOBEX = SlackMember("U0VK", "rowan@globex.com", real_name="Rowan K")
 
 
 def _connection_of(rpc: Rpc, workspace: str) -> str:
@@ -278,7 +278,7 @@ def _connection_of(rpc: Rpc, workspace: str) -> str:
 @pytest.fixture
 def two_workspaces(rpc: Rpc, browser: TestClient, fake_slack: FakeSlack) -> None:
     connect_esoteria(rpc, browser, fake_slack)
-    connect_slack(rpc, browser, fake_slack, GLOBEX, VIVEK_AT_GLOBEX)
+    connect_slack(rpc, browser, fake_slack, GLOBEX, ROWAN_AT_GLOBEX)
     fake_slack.content(GLOBEX).add(SlackChannel("C0GENERAL", "general", members=("U0VK",)))
 
 
@@ -309,7 +309,7 @@ def test_a_reaction_named_by_channel_follows_its_own_workspaces_switch(
     assert "error" not in went
     assert "switched" in refused["error"] and "Esoteria" in refused["error"]
     assert fake_slack.content(ESOTERIA).reactions == {
-        ("C0ACME", ASKED): [("eyes", VIVEK.member_id)]
+        ("C0ACME", ASKED): [("eyes", ROWAN.member_id)]
     }
 
 
@@ -320,7 +320,7 @@ def test_a_reaction_named_by_channel_follows_its_own_workspaces_switch(
 def test_a_channel_in_both_workspaces_or_neither_is_refused_before_any_card(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_slack: FakeSlack, channel: str, said: str
 ) -> None:
-    fake_slack.content(ESOTERIA).add(SlackChannel("C0BOTH1", "general-both", members=("U0VIVEK",)))
+    fake_slack.content(ESOTERIA).add(SlackChannel("C0BOTH1", "general-both", members=("U0ROWAN",)))
     fake_slack.content(GLOBEX).add(SlackChannel("C0BOTH2", "general-both", members=("U0VK",)))
 
     events, answer = _chat(
@@ -350,7 +350,7 @@ def test_a_change_card_names_the_conversation_and_the_message_not_their_ids(
         {"label": "Conversation", "value": "#acme-deal", "before": None},
         {
             "label": "Message",
-            "value": "“Can we meet @Vivek Kashyap on Thursday?” Priya Rao, Oct 9, 7:30 pm",
+            "value": "“Can we meet @Rowan Holland on Thursday?” Priya Rao, Oct 9, 7:30 pm",
             "before": None,
         },
         {"label": "Emoji", "value": "eyes", "before": None},
@@ -358,5 +358,5 @@ def test_a_change_card_names_the_conversation_and_the_message_not_their_ids(
     decide(rpc, card, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
     assert fake_slack.content(ESOTERIA).reactions == {
-        ("C0ACME", ASKED): [("eyes", VIVEK.member_id)]
+        ("C0ACME", ASKED): [("eyes", ROWAN.member_id)]
     }

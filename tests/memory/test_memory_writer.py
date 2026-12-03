@@ -1,5 +1,5 @@
-"""The memory writer's own rules, through its public interface (`atlas.memory.store`): Muse's
-layout for USER.md and MEMORY.md, their 4,000-character caps, the saves it refuses, and the
+"""The memory writer's own rules, through its public interface (`atlas.memory.store`): the
+layout of USER.md and MEMORY.md, their 4,000-character caps, the saves it refuses, and the
 daily files every save the user's words made writes to, with the evidence each line points to."""
 
 import json

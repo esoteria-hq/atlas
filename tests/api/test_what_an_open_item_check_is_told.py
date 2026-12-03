@@ -5,13 +5,13 @@ message Atlas's own words naming the item, why it is due and what to do by whose
 from datetime import UTC, datetime
 
 from tests.api.atlas_card_results import RESULT
-from tests.api.grok_words import grok_words
 from tests.api.open_item_steps import into_an_ask_box, perform
 from tests.api.rpc import Rpc
 from tests.api.test_a_due_next_check_starts_a_wake_up import is_check, wait_until
 from tests.api.tracked_items import TRACKED
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_sent
+from tests.outside_words import outside_words
 
 # The run section of a check routine's run of the release before.
 OLD_RUN = "\n## Open item check\n"
@@ -41,4 +41,4 @@ def test_a_due_next_check_is_told_its_item_and_how_to_act_on_it(
         "when nothing changed, finish quietly",
     ):
         assert line in opening, line
-    assert grok_words(told) == []
+    assert outside_words(told) == []

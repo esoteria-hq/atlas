@@ -5,7 +5,7 @@ belong somewhere else reads as a machine
 
 Through the user's Mac the browsing comes out where the user is, so it keeps the user's own zone.
 From the cloud it comes out where the cloud computer is, which `CloudExit` finds once by asking
-where its own address is, from Grok Bot's providers in `sand-egress-timezone.mjs` (ipinfo.io and
+where its own address is, from two providers (ipinfo.io and
 ipwho.is, asked at once, 5 s and 64 KiB at most); until it knows, or when nobody could say, the
 user's zone stays. A Chrome keeps the place it started with until it next starts, which
 `Browsers` brings about between runs when the place changed."""
@@ -39,8 +39,8 @@ class Place:
     @property
     def languages(self) -> tuple[str, ...]:
         """English as people in `country` write it, then plain English: the user reads Atlas's
-        pages in English, and Grok Bot counts a language as matching the exit when one of them
-        names its country (`sand-locale-consistency.mjs`, `mismatchVerdict`). US English when the
+        pages in English, and a language counts as matching the exit when one of them
+        names its country. US English when the
         country is unknown, as Chrome's own default."""
         return (f"en-{self.country or 'US'}", "en")
 
@@ -72,8 +72,7 @@ def at(zone: str | None) -> Place:
 
 Look = Callable[[], Awaitable[Place | None]]
 
-# Grok Bot's providers and limits (`EGRESS_GEO_PROVIDERS`, `EGRESS_GEO_REQUEST_TIMEOUT_MS`,
-# `EGRESS_GEO_MAX_BODY_BYTES`): each answers JSON naming the asking address's zone and country.
+# The providers and limits: each answers JSON naming the asking address's zone and country.
 _PROVIDERS = (
     ("https://ipinfo.io/json", ("timezone",), ("country",)),
     ("https://ipwho.is/", ("timezone", "id"), ("country_code",)),

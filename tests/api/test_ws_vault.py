@@ -1,7 +1,7 @@
 """Settings › Vault over the wire (vault.list, vault.save, vault.update, vault.delete): contact
 entries added, edited (a field may be cleared here, unlike the model's update) and removed; the
 profile database never holds one in plain text; and without its key the Vault says it is
-unavailable rather than keeping anything (.scratch/cloud-computer-grok/spec.md, The Vault)."""
+unavailable rather than keeping anything (docs/specs/2026-10-29-cloud-computer.md, The Vault)."""
 
 import base64
 from collections.abc import Iterator

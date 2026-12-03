@@ -457,8 +457,8 @@ EMAIL_FIELDS: JsonObject = {
     },
 }
 
-# Grok Bot's SendEmail (its tool sends from the bot's own inbox; this one from the user's
-# connected mail), with Atlas's draft card and floor; THIRD_PARTY_NOTICES.md.
+# SendEmail, from the user's connected mail, with Atlas's draft card and floor;
+# THIRD_PARTY_NOTICES.md.
 _SEND_SCHEMA: JsonObject = {
     "description": (
         "Send an email, new or a reply, from one of the user's connected mail accounts, as the"

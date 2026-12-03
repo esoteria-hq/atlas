@@ -1,6 +1,6 @@
 """The user's Auto Review rules, none for a new profile, each one sentence in Allow
-automatically or Ask first with where the user saved it and where its words came from (Grok's
-`text_source`), at most `MOST_RULES` in each list (`RulesFull`). Auto Review itself is always
+automatically or Ask first with where the user saved it and where its words came from
+(`text_source`), at most `MOST_RULES` in each list (`RulesFull`). Auto Review itself is always
 on: the `auto_review_switch` table an earlier release wrote is no longer read. Only the user's own
 click writes here (Settings → Auto-review over /ws, Always allow and "Add rule?" cards, and a
 draft card's rule for its recipients, `api.draft_mode`, and a Lessons offer's yes);
@@ -20,7 +20,7 @@ type RuleKind = Literal["allow_automatically", "ask_first"]
 # Typed in Settings, Always allow on a card, an "Add rule?" card from chat, or a draft card's
 # menu for exactly that card's recipients (`api.draft_mode`).
 type RuleSource = Literal["settings", "card", "chat", "draft_card"]
-# Where its words came from (Grok's `text_source`): typed by the user (in Settings, or edited
+# Where its words came from (`text_source`): typed by the user (in Settings, or edited
 # there), the reviewer's suggestion an Always allow saved, a draft card's sentence for its
 # recipients, or an "Add rule?" card drawn from the user's request in chat.
 type RuleTextSource = Literal["USER_TYPED", "SERVER_PROPOSAL", "RECIPIENTS_RULE", "CHAT_REQUEST"]
@@ -38,7 +38,7 @@ LIST_NAMES: dict[RuleKind, str] = {
     "allow_automatically": "Allow automatically",
     "ask_first": "Ask first",
 }
-# Grok Bot's `SAND_AUTO_REVIEW_INSTRUCTION_MAX_ENTRIES`: the rules ride in every review's prompt.
+# The most rules in each list: the rules ride in every review's prompt.
 MOST_RULES = 20
 
 

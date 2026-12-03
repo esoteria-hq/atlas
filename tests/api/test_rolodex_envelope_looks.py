@@ -154,7 +154,7 @@ def test_the_guests_of_a_meeting_the_user_declined_are_no_one_to_read(
             attendees=[
                 ("host@webinars.io", "accepted"),
                 ("dana@example.com", "declined"),
-                ("stranger@gmail.com", "accepted"),
+                ("stranger.example@gmail.com", "accepted"),
             ],
         )
     )

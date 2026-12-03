@@ -1,7 +1,7 @@
-"""Auto Review checks the cloud computer's commands as they run, as Grok's reviews every Shell
+"""Auto Review checks the cloud computer's commands as they run, every Shell
 call, over /ws with a scripted reviewer: a Shell command is reviewed with the command, its
 folder and its surface (`isolated_box`, the cloud computer) and, allowed, runs as Atlas's own
-working, no line on What Atlas did; a block runs nothing and goes back to Atlas with Grok's
+working, no line on What Atlas did; a block runs nothing and goes back to Atlas with its
 reminder, and its retry asking for approval makes the Auto Review card, whose Allow once runs
 exactly that command; reading a background command's output is never reviewed; and a skill's
 helper (`RunSkillHelper`) is reviewed once, with its script, never again for the command it runs
@@ -242,7 +242,7 @@ def _parent(body: Json) -> bool:
 def test_a_subagents_blocked_command_reaches_the_user_and_allow_runs_it_in_the_subagent(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Grok's helpers raise approval cards: the Subagent's retry makes an Auto Review card on
+    """Helpers raise approval cards: the Subagent's retry makes an Auto Review card on
     Approvals in the user's chat, and Allow once wakes the Subagent to make that exact call,
     which then runs with no second review."""
     review(fake_openai, allowed(), blocked(REASON, None))

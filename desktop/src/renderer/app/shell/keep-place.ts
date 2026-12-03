@@ -1,5 +1,5 @@
 // Where focus and the scroll go as the window moves between pages (RULINGS-R5-VERDICT Rule C.1,
-// C.2, C.6; Akash's ruling 2 as FABLE-CRITERIA item 3 sets it out, R1 to R7).
+// C.2, C.6; as FABLE-CRITERIA item 3 sets it out, R1 to R7).
 // - A page you open starts at its top, and a page you come back to at the scroll it was left at:
 //   keep-place names the start as the page changes, and
 //   `lib/starting-scroll.ts` puts `main` there as the page is first drawn, before the paint and

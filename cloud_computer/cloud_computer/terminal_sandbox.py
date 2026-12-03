@@ -7,8 +7,8 @@ The home folder appears at its own path (`/data/home`), so a path a command prin
 file routes and the engine know, which the engine shows the model as `~/...`. No command sees
 the saved sign-ins or the password managers' state, which the browser alone uses
 (`docs/adr/2026-11-15-commands-never-read-the-saved-sign-ins.md`). A coding job's commands see
-only its coding agents' own folders of the logins (`seen_logins`), as Grok Bot's cloud agent
-works on its own machine, away from the bot's logins."""
+only its coding agents' own folders of the logins (`seen_logins`), away from
+the user's other logins."""
 
 import os
 from dataclasses import dataclass, field

@@ -8,8 +8,8 @@ Atlas's own steps on its cloud computer, its commands, its deletes there and the
 opened, are its working, read inside the work they belong to, never a line here: live 2026-11-07
 a profile's What Atlas did and Today's output were 16 "Ran commands on the cloud computer" and an
 "Acted on github.com" that only opened pages, and "acted in your name 18 times" counted them, with
-nothing sent anywhere. Grok Bot keeps a step's words in that run's own activity list (atlas-studies
-grokbot prompts/real-system-prompt/tools-all/TOOLS.md:3066). Only what acted on a website or app
+nothing sent anywhere. A step's words stay in that run's own activity list.
+Only what acted on a website or app
 with nobody deciding it is a Result in Home's Today's output (`went_without_card`): a routine or
 skill saved, a Subagent launch, is Atlas's own work, and what the user allowed on its card is
 theirs. A coding job's launch keeps no record here: the job is its own (`trail_coding_jobs`). No
@@ -126,7 +126,7 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
             entry = _entry(call, text=text, origin="subagent", link=link, result=False)
         entries.append(entry)
     # In the user's own chat or Compose press, what Auto Review let go went because they asked
-    # (Grok Bot's reviewer lets through what the user asked for, PERMISSIONS.md:164); only work
+    # (the reviewer lets through what the user asked for); only work
     # Atlas started itself says Auto Review let it go.
     asked = {REVIEWED + call.id for call in calls if sources.get(call.session_id) in _ASKED_IN}
     return [

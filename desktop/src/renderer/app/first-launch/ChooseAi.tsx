@@ -17,6 +17,7 @@ import { Icon } from "../../components/icon";
 import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
+import { bringIntoView } from "../../lib/scroll-into-view";
 import { Commands, KeyForm } from "../settings";
 import { PLAN_WORDS, PlanSetUp, type Stage } from "./PlanSetUp";
 
@@ -29,6 +30,8 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
   const [problem, setProblem] = useState<string | null>(null);
   // The set-up a stage belongs to: Back or a new set-up leaves the last one's late answers unshown.
   const run = useRef(0);
+  // Add a key's press, until the form it opens is drawn.
+  const opening = useRef(false);
 
   /** Runs the plan's subscription in Atlas: the engine checks the program again and keeps the
    * choice, and onboarding goes on once it says Atlas has an AI. */
@@ -112,7 +115,13 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
           title="An AI key"
           says={`${PROVIDERS.format(model.providers.map((each) => each.shown))}. You pay that provider for what Atlas uses.`}
         >
-          <Button variant="quiet" onClick={() => setKeyShown(true)}>
+          <Button
+            variant="quiet"
+            onClick={() => {
+              opening.current = !keyShown;
+              setKeyShown(true);
+            }}
+          >
             Add a key
           </Button>
         </Row>
@@ -123,7 +132,17 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
         </p>
       )}
       {keyShown && (
-        <div className="w-full max-w-[560px] text-left">
+        <div
+          // The form opens below the plans: it comes into view, Save included, with the cursor in
+          // its first field, so the press shows its result where the user is looking.
+          ref={(box) => {
+            if (!box || !opening.current) return;
+            opening.current = false;
+            bringIntoView(box, { smooth: true });
+            box.querySelector<HTMLElement>("select, input")?.focus({ preventScroll: true });
+          }}
+          className="w-full max-w-[560px] text-left"
+        >
           <KeyForm shown={model} />
         </div>
       )}

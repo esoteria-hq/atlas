@@ -228,7 +228,7 @@ Files a tool reads or carries: a file the user sent, a file's words, connected d
   opens its moved files. A cloud computer still on the release before the home folder refuses
   the `folder` field unread, and the request is sent again without it
   (`cloud_computer_http.send_request`). Any other path, `..`
-  included, is refused before anything is asked. `Read` (Grok Bot's, once `read_file` and
+  included, is refused before anything is asked. `Read` (once `read_file` and
   `mac_file_read`; always sent) answers `N|text` lines from `offset`, back from the end when
   negative (2,000 lines and 32,000 characters at most, `total_lines`, `next_offset`,
   `line_pages.py`), what a look at a picture on the cloud computer sees, or with a `machineId`

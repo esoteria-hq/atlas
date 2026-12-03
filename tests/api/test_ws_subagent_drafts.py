@@ -24,7 +24,7 @@ from tests.fakes.reviewer import allowed, blocked, review
 from tests.fakes.side_calls import is_side_call
 from tests.waits import HANG_GUARD
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 TO_PRIYA = {"to": ["priya@acme.com"], "subject": "Renewal", "body": "Hi Priya,\n\nThursday?"}
 TAG_ANNA = {"app": "hunter", "action": "Tag-Lead", "arguments": {"id": "9", "tag": "Berlin"}}
 
@@ -85,7 +85,7 @@ def hunter(rpc: Rpc, browser: TestClient, fake_hunter: FakeMcpVendor) -> FakeMcp
 
 @pytest.fixture
 def google(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> FakeGoogle:
-    connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
     return fake_google
 
 

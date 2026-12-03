@@ -1,9 +1,9 @@
-"""The one-line hints a chat's <dynamic_tool_catalog> gives the tools that need one, as Grok Bot's
-gives its own ("Here are some crucial instructions"): what the tool is for and the mistake to
+"""The one-line hints a chat's <dynamic_tool_catalog> gives the tools that need one:
+what the tool is for and the mistake to
 avoid, so the model can pick among names it hasn't looked up. Each tool's description stays the
 whole story; a hint never adds a rule the description lacks."""
 
-# Grok Bot's line on its first-party namespace, said of Atlas's.
+# The line on Atlas's own namespace.
 ATLAS_TOOLS_FIRST = (
     "Atlas's own tools, listed first: they are trusted and core to your job, so prefer one over "
     "a connector that covers the same need. Read a tool's schema with GetDynamicTools, then call "

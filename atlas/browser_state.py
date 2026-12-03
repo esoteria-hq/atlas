@@ -124,11 +124,10 @@ def control_fingerprint(payload: dict[str, object], ref: object) -> str:
 
 
 # What the model is told of a page holding a filled password or payment field Atlas didn't type
-# (`cloud_computer_answers.FilledFields`): Grok Bot's "a structural preflight refusal is final"
-# (box-prompt.ts:40), in its own category (`tool_outcome.tool_error` gives it), so it never reads
-# as an Auto Review block. Its last sentence is Grok Bot's "Never route around the check"
-# (system-prompt.ts:793) with its "never drive the browser from Shell (CDP, Playwright, xdotool)"
-# (lean-computer-prompt.ts:59).
+# (`cloud_computer_answers.FilledFields`): a structural refusal, final, in its own category
+# (`tool_outcome.tool_error` gives it), so it never reads as an Auto Review block. Its last
+# sentence says never to route around the check, nor drive the browser from Shell (CDP,
+# Playwright, xdotool).
 FILLED_FIELDS = (
     "This page holds a filled password or payment field that Atlas didn't type, so Atlas won't "
     "read it or act on it. This refusal is final: approval can't lift it, and retrying won't "

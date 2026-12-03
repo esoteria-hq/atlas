@@ -1,0 +1,13 @@
+{
+  "account": "Cedar Labs",
+  "contact": "Maya Sen",
+  "legal_review": "open",
+  "namespace": "harness96",
+  "owner": "Harness96 User",
+  "renewal_due": "2026-11-12",
+  "source_scope": [
+    "mail",
+    "calendar",
+    "crm"
+  ]
+}

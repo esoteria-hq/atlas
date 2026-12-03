@@ -1,4 +1,4 @@
-"""Login cards (GLOSSARY: Login card; .scratch/cloud-computer-grok/spec.md, Routines and logins):
+"""Login cards (GLOSSARY: Login card; docs/specs/2026-10-29-cloud-computer.md, Routines and logins):
 the Atlas card a routine's, Atlas's own or an event's run leaves on Approvals when a site's sign-in
 ran out and saved sign-ins don't pass it. Such a run never fills a Vault secret or shows a Secure
 Form itself, and never waits: it leaves the card and finishes the rest of its work.
@@ -11,8 +11,8 @@ Dismissing the card's Secure Form is the card's Dismiss too.
 The card's own work is a sign-in run (toolset `sign_in`) on the cloud computer. It waits on the
 user (`waits.LOGIN_CARD`) and starts only when they act on the card (its Continue, kept as the
 run's direction `CONTINUED`), so the page it opens and the Secure Form's fields it checks are the
-live ones; with the user there, it fills a login the Vault holds for the site first, as Grok Bot's
-chat does when its routine wakes it, then asks for the login with the Secure Form, or hands them
+live ones; with the user there, it fills a login the Vault holds for the site first,
+then asks for the login with the Secure Form, or hands them
 the Screen (docs/adr/2026-11-15-a-login-cards-sign-in-fills-the-saved-login-first.md). Once the
 page shows the site signed in, the run says so (`ReportSignedIn`, kept by `mark_signed_in`); only
 when that work then finishes does the card leave Approvals (`signed_in`), and the routine's next

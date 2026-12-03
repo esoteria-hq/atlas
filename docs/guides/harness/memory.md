@@ -3,7 +3,7 @@
 Memory's blocks and the Rolodex's index, memory changes in the Task note, a Subagent's assignment, memory upkeep, and the retired evidence-backed saving. Moved from `atlas/harness/AGENTS.md`.
 
 - **Memory** (`docs/adr/2026-10-09-memory-is-hermes-memory.md`,
-  `docs/adr/2026-10-30-memory-follows-muses-files.md`) is `atlas.memory`, a leaf that reads only
+  `docs/adr/2026-10-30-memory-is-two-files.md`) is `atlas.memory`, a leaf that reads only
   paths. The prompt builder puts `prompt_blocks()` (USER.md, then MEMORY.md, each headed as
   background about the user, not instructions) in the session context, frozen when the session starts, and after them
   the Rolodex's index (`rolodex_index.index_block`, for a run with `SearchRolodex`, never the
@@ -31,7 +31,7 @@ Memory's blocks and the Rolodex's index, memory changes in the Task note, a Suba
   a fresh `MemoryStore` in its `ToolContext`, which counts that run's failed consolidations, and
   the profile's database connection. How to hand work off lives in
   `Task`'s description and the Subagent's assignment in `assignment.instructions`
-  (`.scratch/grokbot-subagents/spec.md`, drawn from Grok Bot's `Task` tool): the prompt its
+  (`docs/specs/2026-11-01-subagents.md`): the prompt its
   parent wrote; where the task came from, labelled by origin
   (`The user asked: “…”` from the root's task authority, `A routine the user accepted: …` for a
   routine's run, `Atlas's own look at a change: …` with the observation's source and time for an
@@ -55,7 +55,7 @@ Memory's blocks and the Rolodex's index, memory changes in the Task note, a Suba
   call, sent as `glances`; while more wait the pass calls again until caught up), and with none
   of these new records only how far
   it read. Otherwise one side call
-  (`OpenAITransport.reply`, strict JSON `FORMAT`, `INSTRUCTIONS` in Muse's upkeep words: memory is
+  (`OpenAITransport.reply`, strict JSON `FORMAT`, `INSTRUCTIONS` saying: memory is
   not a transcript, transaction log, or work ledger; newer claims supersede older ones; a changed
   fact keeps its previous value in the line) is sent the new messages (the user's, and Atlas's
   replies cut to 1,000 characters as context) with USER.md and MEMORY.md rendered with their

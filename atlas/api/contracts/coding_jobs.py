@@ -1,5 +1,5 @@
-"""The coding job card on the wire (GLOSSARY: Coding job), Grok Bot's `cursor-agent` card (0.79.3's
-`ElevatedCloudAgentCard`) in Atlas's look: under any message of Atlas's that lists the job
+"""The coding job card on the wire (GLOSSARY: Coding job): under any message of
+Atlas's that lists the job
 (SendToUser `coding_jobs`), never in place of its words. It names the coding agent and where it
 runs, how the job stands, the Repository or "New project", a branch that reads as words (never
 Atlas's own `atlas/job-<id>`), its change counts, its pull request and that request's state, and
@@ -22,7 +22,7 @@ type CodingJobState = Literal[
 ]
 # Where the coding agent runs: the user's cloud computer, or their Mac.
 type CodingJobPlace = Literal["cloud_computer", "mac"]
-# A pull request's state as GitHub last told it (Grok Bot's PR lane icon).
+# A pull request's state as GitHub last told it.
 type CodingJobPullRequestState = Literal["draft", "open", "merged", "closed"]
 # A file the job saved: a picture or recording shows as a tile, anything else as a file chip.
 type CodingJobArtifactKind = Literal["image", "video", "file"]

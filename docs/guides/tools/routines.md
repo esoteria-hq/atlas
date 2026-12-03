@@ -7,8 +7,8 @@ UpdateRoutine and the routine controls, routine memory, reusing a chat's work, b
 `routines.py` offers `UpdateRoutine` (old name `routine`; create, get, update, pause, resume,
 delete, and run, which only the user's own conversations may use) in chat, Compose, a card's
 discussion and every run of Atlas's own, and `ReadRoutineSource` in chat
-(.scratch/routines-rework/issues/06-runs-manage-routines.md). It takes Grok Bot's shape and
-description (.scratch/atlas-harness-v2/spec.md, Routine tool): `prompt` (the routine's instruction;
+(.scratch/routines-rework/issues/06-runs-manage-routines.md). Its arguments
+(.scratch/atlas-harness-v2/spec.md, Routine tool): `prompt` (the routine's instruction;
 old argument `instruction`), `schedule` (a 5-field cron in the user's local time, or @hourly,
 @daily, @weekly or "@every 2h", kept as its cron, `schedules.cron_of`) or `trigger` (`type` event,
 an app event as the old `event` argument wrote it, which a trigger with no type is read as; or

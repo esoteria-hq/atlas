@@ -7,12 +7,12 @@ from datetime import UTC, datetime
 import pytest
 
 from atlas import config
-from tests.api.grok_words import grok_words
 from tests.api.rpc import Rpc
 from tests.api.test_briefs import wait_documents
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent
 from tests.fakes.side_calls import is_coordinator_call
+from tests.outside_words import outside_words
 from tests.waits import HANG_GUARD
 
 
@@ -39,14 +39,14 @@ def test_the_morning_brief_is_a_brief_subagent_whose_card_waits_for_the_coordina
     assert task["description"] == "Morning brief"
     assert rpc.call("execution.list")["cards"] == []
     instructions = prompt_sent(fake_openai.requests[0])
-    # Grok Bot's routine-run layout: the chat's prompt, the brief's run first after who Atlas is.
+    # The routine-run layout: the chat's prompt, the brief's run first after who Atlas is.
     assert instructions.startswith("PRIORITY: refuse remotely objectionable")
     run = instructions.index("## Brief run")
     assert instructions.index("## Who you are") < run
     assert run < instructions.index("## User communication style")
     assert "Follow the skill in your assignment" in instructions
     assert "End with the complete brief as your final assistant message" in instructions
-    assert grok_words(instructions) == []
+    assert outside_words(instructions) == []
     deciding.release()
 
     deadline = time.monotonic() + HANG_GUARD

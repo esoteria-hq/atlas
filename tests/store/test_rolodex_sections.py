@@ -25,16 +25,16 @@ def test_each_heading_is_a_section_with_its_markdown_word_for_word() -> None:
 
 
 def test_a_prose_page_splits_where_a_paragraph_opens_with_a_bold_label_kept_whole() -> None:
-    # Akash's page, live 2026-11-07: one long story of labelled paragraphs.
+    # A user's page, live 2026-11-07: one long story of labelled paragraphs.
     body = (
-        "Akash works with you on Atlas.\n\n"
+        "Sasha works with you on Atlas.\n\n"
         "**Whose move it is: yours.** He filed another engine ticket on 30 Oct.\n\n"
         "**What changed overnight.** On 1 Nov he moved ESO-101 to Done.\n\n"
         "Earlier: on 26 Oct he ruled in the PR #94 thread.\n"
     )
 
     assert sections(body, "person") == [
-        Section("About them", "Akash works with you on Atlas."),
+        Section("About them", "Sasha works with you on Atlas."),
         Section(
             "Whose move it is: yours",
             "**Whose move it is: yours.** He filed another engine ticket on 30 Oct.",

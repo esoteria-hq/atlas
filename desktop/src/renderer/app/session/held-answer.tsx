@@ -19,7 +19,7 @@ import {
   type QuestionAnswer,
   type QuestionReply,
 } from "../../store/question-answers";
-import { clock } from "../calendar";
+import { clockAt } from "../../../shared/clock-words";
 
 interface Said {
   words: string;
@@ -84,7 +84,7 @@ export function HeldAnswer({
   if (!said) return null;
   return (
     <p role="status" className="m-0 text-meta text-ink-3">
-      You said “{said.words}”, {clock(new Date(said.at))}
+      You said “{said.words}”, {clockAt(said.at)}
     </p>
   );
 }

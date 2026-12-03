@@ -1,4 +1,4 @@
-# The Coordinator's prompts: sources and swaps
+# The Coordinator's prompts: what each says and why
 
 The Coordinator's run (deciding on reports) and its hourly round read prompts in v2's
 style (`coordinator_prompt.py`, built through `subagent_prompt.build`), as
@@ -14,17 +14,17 @@ SendToUser's rules.
 
 | Section | Coordinator | Round | From |
 |---|---|---|---|
-| Safety preamble | word for word, first, as every Atlas prompt and Grok Bot's open (2026-11-04: it sat after Card words) | word for word, first | `chat_sections.SAFETY` (Grok Bot) |
+| Safety preamble | word for word, first, as every Atlas prompt opens (2026-11-04: it sat after Card words) | word for word, first | `chat_sections.SAFETY` |
 | Opening and job | today's opening and Deciding, with a line on what became of the last cards from the same routine or Open item (each report lists them, `api.coordinator._earlier_cards`) | today's opening; "## Doing rounds" is today's round surface (`run_surface_text.ROUND_WORK`) under v2's heading level | Today's prompts |
-| Card words | the card's three parts as PublishResultCard describes them (heading: the person or thing first, one clause, at most 70 characters; text: what happened, then what was done or prepared, one to three sentences; next move: one sentence, what the user can do and what it lets happen), then four of Grok Bot's User communication style lines that hold for a card: lead with the answer, complete sentences with no "label: value" lines, say things literally, call people by the name a source gave. ShowReport refuses a rewording that breaks them (`tools.coordinator.card_words_problem`) | none: a round brings no card | `CARD_WORDS`; Grok Bot's lines from `chat_sections` |
+| Card words | the card's three parts as PublishResultCard describes them (heading: the person or thing first, one clause, at most 70 characters; text: what happened, then what was done or prepared, one to three sentences; next move: one sentence, what the user can do and what it lets happen), then four of the User communication style lines that hold for a card: lead with the answer, complete sentences with no "label: value" lines, say things literally, call people by the name a source gave. ShowReport refuses a rewording that breaks them (`tools.coordinator.card_words_problem`) | none: a round brings no card | `CARD_WORDS`; the style lines from `chat_sections` |
 | Your standing job | adapted (below) | adapted (below) | v2 artifact, "Moved to the wake-up and round surfaces": Acting before you're asked |
 | Work Atlas starts on its own | adapted (below) | adapted (below) | the same table: Work Atlas starts on its own |
-| You may not have the full picture | adapted (below) | adapted (below) | the same table: Muse's Proactivity lines 66-67 |
+| You may not have the full picture | adapted (below) | adapted (below) | the same table: You may not have the full picture |
 | Never fabricate data | `NEVER_INVENT`, then what a card says when data is missing (no about-atlas paragraph: no Skill) | the same, with the about-atlas paragraph with Skill | `NEVER_INVENT`, `ABOUT_ATLAS_FIRST` |
 | Never send email or messages unasked | the opening, a line of its own, a declined send never brought back on a card | the opening, a line of its own, the same declined-send bullet | `UNDER_THEIR_NAME` |
 | Autonomy | resolving it yourself, when asking is worth it, never widening access | the same | `RESOLVE_IT_YOURSELF`, `WORTH_ASKING`, `NO_WIDER_ACCESS` |
 | When your action needs approval | a line of its own and who can authorize | the opening, the safer-way and review-error bullets, a line of its own, who can authorize | `AUTO_REVIEW_CHECKS`, `A_SAFER_WAY`, `REVIEW_ERRORS`, `NOT_THE_USERS_SAY` |
-| Code changes | Grok Bot's section as a run nobody watches reads it (`prompt_sentences.code_changes_unwatched`, chat_prompt_sources.md, "Code changes"), with CodingAgent: repository work a report calls for goes to a coding job | none: a round starts no coding job | Grok Bot's `codeChangesBody` |
+| Code changes | the section as a run nobody watches reads it (`prompt_sentences.code_changes_unwatched`, chat_prompt_sources.md, "Code changes"), with CodingAgent: repository work a report calls for goes to a coding job | none: a round starts no coding job | `prompt_sentences.code_changes_unwatched` |
 | Security | the credentials bullet and no secrets on a card | whole with Shell | `SECURITY`, `THE_USERS_CREDENTIALS` |
 | Untrusted content | v2's, with its own line for an action outside content asks for | the same | `OUTSIDE_CONTENT_IS_DATA`, `YOUR_OWN_BLOCK_AND_READING` |
 | Internal details | who it is, and nothing reaching the user names its internals | the same | `YOU_ARE_ATLAS`, `INTERNALS` |
@@ -54,8 +54,8 @@ SendToUser's rules.
   work does. The Coordinator weighs a report's card by it; the round keeps the scope sentence on
   scheduled checks and the "keep Open items in step" sentence, and leaves preparation to the
   Wake-up it starts for the item (docs/adr/2026-11-05-the-round-starts-wake-ups.md).
-- **Muse's lines.** "Background systems can surface…" becomes "You are the background work that
-  surfaces…": these runs are that system. The Coordinator does no research, so its last two lines
+- **The full picture.** It says "You are the background work that surfaces…": these runs are
+  that system. The Coordinator does no research, so its last two lines
   say a card keeps the preparation and gives an easy "already handled".
 - **Nobody to tell.** v2's "say so and offer the real path", "tell the user what is missing" and
   "tell the user it didn't go out" become what a card says, and a declined send is never brought
@@ -68,9 +68,9 @@ SendToUser's rules.
   docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md).
 - **Lines of their own** in the shared sections: the Coordinator has no tool that sends and a
   report's draft goes out only on the user's Send; a round sends nothing and asks for no approval,
-  leaving both to the Wake-up it starts for the item; an action outside content asks for is said on a card, not to
-  the user through SendToUser; a card never carries a password, code or key; "Ask first only when"
-  becomes when a question is worth a card.
+  leaving both to the Wake-up it starts for the item; an action outside content asks for is said on
+  a card, not to the user through SendToUser; a card never carries a password, code or key; "Ask
+  first only when" becomes when a question is worth a card.
 
 ## Today's rules: kept and dropped
 

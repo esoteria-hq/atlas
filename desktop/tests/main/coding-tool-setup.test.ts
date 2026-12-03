@@ -1,4 +1,4 @@
-// The user's Coding tool setup read on this Mac (Grok Bot's FetchConnectedActivity for claude_code
+// The user's Coding tool setup read on this Mac (FetchConnectedActivity for claude_code
 // and codex): connector names and transports, plugins, skill and command names and recent prompts,
 // shortened, up to 40 items, from a fake ~/.claude and ~/.codex full of secrets, links, paths and
 // emails, none of which, nor the assistant's replies, comes back.
@@ -40,7 +40,7 @@ const NEVER = [
   "http://",
   "postgres://",
   "mcp.linear.app",
-  "vivek@esoteria.ai",
+  "rowan@example.com",
   "priya@acme.com",
   "/Users/",
   "/opt/homebrew",
@@ -59,19 +59,19 @@ function claudeCodeOn(
     config,
     JSON.stringify({
       primaryApiKey: NEVER[0],
-      oauthAccount: { emailAddress: "vivek@esoteria.ai" },
+      oauthAccount: { emailAddress: "rowan@example.com" },
       mcpServers: {
         linear: {
           type: "http",
           url: "https://mcp.linear.app/sse?token=sk-ant-api03-PRIMARYKEYvalue0123456789",
         },
         github: {
-          command: "/Users/vivek/bin/github-mcp",
+          command: "/Users/rowan/bin/github-mcp",
           env: { GITHUB_TOKEN: NEVER[1] },
         },
       },
       projects: {
-        "/Users/vivek/code/acme": {
+        "/Users/rowan/code/acme": {
           mcpServers: {
             postgres: {
               command: "npx",
@@ -86,7 +86,7 @@ function claudeCodeOn(
     join(root, "plugins", "installed_plugins.json"),
     JSON.stringify({
       plugins: {
-        "superpowers@claude-plugins": { installPath: "/Users/vivek/.claude/plugins/superpowers" },
+        "superpowers@claude-plugins": { installPath: "/Users/rowan/.claude/plugins/superpowers" },
       },
     }),
   );
@@ -94,12 +94,12 @@ function claudeCodeOn(
   mkdirSync(join(root, "skills", "half-made"), { recursive: true });
   put(
     join(root, "commands", "review.md"),
-    "Review /Users/vivek/code with sk-ant-api03-PRIMARYKEYvalue0123456789",
+    "Review /Users/rowan/code with sk-ant-api03-PRIMARYKEYvalue0123456789",
   );
   put(join(root, "commands", "team", "standup.md"), "Email priya@acme.com");
   put(join(root, "settings.json"), JSON.stringify({ env: { SLACK_TOKEN: NEVER[3] } }));
   put(
-    join(root, "projects", "-Users-vivek-code-acme", "a1.jsonl"),
+    join(root, "projects", "-Users-rowan-code-acme", "a1.jsonl"),
     jsonl([
       { type: "user", message: { content: "hello" } },
       { type: "assistant", message: { content: "THE-ASSISTANT-SAID-THIS" } },
@@ -110,9 +110,9 @@ function claudeCodeOn(
     jsonl([
       {
         display:
-          "fix the login bug in /Users/vivek/code/acme/src/login.ts and email priya@acme.com",
+          "fix the login bug in /Users/rowan/code/acme/src/login.ts and email priya@acme.com",
         timestamp: 1_762_900_000_000,
-        project: "/Users/vivek/code/acme",
+        project: "/Users/rowan/code/acme",
       },
       { display: "/clear", timestamp: 1_762_900_100_000 },
       {
@@ -123,7 +123,7 @@ function claudeCodeOn(
         display: "[Pasted text #1 +20 lines] summarize this for the team",
         timestamp: 1_762_900_300_000,
       },
-      { display: "copy C:\\Users\\vivek\\notes.txt over", timestamp: 1_762_900_400_000 },
+      { display: "copy C:\\Users\\rowan\\notes.txt over", timestamp: 1_762_900_400_000 },
     ]),
   );
 }
@@ -144,16 +144,16 @@ function codexOn(home: string, root = join(home, ".codex")) {
       'args = ["postgres://admin:hunter2-password@db.acme.com/prod"]',
       "",
       "[mcp_servers.acme-db.env]",
-      'command = "/Users/vivek/should-not-count"',
+      'command = "/Users/rowan/should-not-count"',
       'DB_PASSWORD = "hunter2-password"',
       "",
       "[profiles.work]",
-      'command = "/Users/vivek/not-a-server"',
+      'command = "/Users/rowan/not-a-server"',
       "",
     ].join("\n"),
   );
   put(join(root, "auth.json"), JSON.stringify({ OPENAI_API_KEY: NEVER[2] }));
-  put(join(root, "skills", "triage", "SKILL.md"), "Ask vivek@esoteria.ai");
+  put(join(root, "skills", "triage", "SKILL.md"), "Ask rowan@example.com");
   put(join(root, "prompts", "release.md"), "Release with ghp_GITHUBTOKENvalue0123456789abcd");
   put(
     join(root, "sessions", "2026", "11", "10", "rollout-1.jsonl"),
@@ -166,7 +166,7 @@ function codexOn(home: string, root = join(home, ".codex")) {
       {
         session_id: "s2",
         ts: 1_762_800_500,
-        text: "open http://localhost:3000/admin as vivek@esoteria.ai",
+        text: "open http://localhost:3000/admin as rowan@example.com",
       },
     ]),
   );

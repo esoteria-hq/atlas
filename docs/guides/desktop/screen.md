@@ -28,11 +28,11 @@ newer card, and the engine's one hand-over holds both, so the one Hand back wake
 check both. After a reload, or an engine restart, the read's `ask` brings the name back, so that
 Hand back still wakes Atlas once, and a later Take over and Hand back names nothing. The card's
 pill says the engine's word for each stage (its `outcome`): "You're sending it" while the user
-holds the Screen, the card whole with the line to press Hand back, then a settled "Sent by you"
-(or "Screen closed") once the Hand back ends it.
+holds the Screen, the card whole with the line to press Hand back, then a settled "Handed back"
+(or "Screen closed") once the Hand back ends it: Atlas's check of the page says in the chat
+whether it went.
 A chat that used the cloud computer has a **Cloud computer entry** beside its title
-(`app/session/CloudComputerEntry.tsx`, Grok Bot's info-pane "Bot's computer" card and lit header
-name; Atlas has no info pane, so the entry opens the side pane's Screen). Used means a stored or
+(`app/session/CloudComputerEntry.tsx`), which opens the side pane's Screen. Used means a stored or
 streaming reply part on it, a computerUse helper job of the chat's job, or a `computer.update`
 for the chat; so it stays after the work ends, after the Screen is closed and after a reload.
 Which parts are on the computer is one helper, `onCloudComputer` in `screen-words.ts`: Atlas's own
@@ -52,8 +52,8 @@ has none. It is lit
 exactly while the engine says a step on the cloud computer runs (`status_line.set`'s
 `on_cloud_computer`, kept on the reply as `onCloudComputer`, and `inflight.on_cloud_computer`
 after a reload mid-run): Atlas's own screen step or a hand-off to a computerUse helper, whatever
-words Atlas set on the Status line (Grok Bot's `isComputerUseActive`, from the agent's running
-computerUse helpers, not its status words) and for 2.5 s after (Grok Bot's `computer-active-hold`), its description then
+words Atlas set on the Status line (`isComputerUseActive`, from the agent's running
+computerUse helpers, not its status words) and for 2.5 s after (`computer-active-hold`), its description then
 "Atlas is using its cloud computer right now"; once lit, the chat counts as having used the
 computer, so the entry shows from a chat's first message. A
 click opens the Screen, or hides it while shown (`aria-expanded`); it only watches. The reply
@@ -89,8 +89,8 @@ Atlas wakes it when requested work needs it. What stage of its lifecycle the clo
 `computer.update` `lifecycle`, kept as `ScreenState.lifecycle` (from an engine before it, the stage
 the state names, else ready); `stageWords`, `routeWords` and `screenTrouble` read it, every
 window the same. The user typing in a chat whose cloud computer worked is told to the engine (`Composer` →
-`screen.present`, `computer.presence`), at most once a minute, as Grok Bot's app reports
-presence; an edit that leaves the message box empty (clearing it) is not typing. The engine
+`screen.present`, `computer.presence`), at most once a minute;
+an edit that leaves the message box empty (clearing it) is not typing. The engine
 decides whether to wake it early and answers what it did, which the desktop doesn't read. Opening
 a chat, focusing the window or the message box, Show and opening the Screen tell nothing
 (`docs/adr/2026-11-10-the-cloud-computers-state-is-the-engines.md`). In the pane the Screen has Take over or Hand back,
@@ -128,7 +128,7 @@ session's task waits on a sign-in (`useTasks`). Tests draw through
 and drive `computer.update` through `engine.publish`.
 
 - `app/teaching/` owns Teach a task on the Screen, a chat's cloud computer and the only place the
-  user teaches, as Grok Bot's teach recording works (`.scratch/teach-like-grok-bot/spec.md`).
+  user teaches (`docs/specs/2026-11-03-teach-a-task.md`).
   Teach a task beside Take over starts recording at once (no goal, no dialog) and gives the user
   control; while it records, the header shows `Recording · m:ss` (with "Less than a minute left"
   in its last minute), Stop recording and Discard recording. Stop recording has Atlas learn the

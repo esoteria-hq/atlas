@@ -281,7 +281,7 @@ def _as_it_starts(engine: Engine) -> list[Concern]:
     jobs = engine.engine_jobs
     return [
         Concern("skill_catalog", start=lambda: asyncio.to_thread(skill_catalog.catalog)),
-        # Memory files still in Hermes's shape move into Muse's sections once, before any run.
+        # Memory files still in Hermes's shape move into today's sections once, before any run.
         Concern("old_memory_files", start=lambda: asyncio.to_thread(convert_old_files)),
         # Brief notes kept before they were retired move into the user's own brief skills once.
         Concern("brief_notes_moved", start=lambda: brief_notes_moved.move(database)),

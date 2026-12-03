@@ -56,7 +56,7 @@ def test_frontend_design_guidance_loads_with_its_license(rpc: Rpc, fake_openai: 
         ("vault", "# The user's vault"),
     ],
 )
-def test_each_skill_taken_from_grok_bot_loads_in_a_real_run(
+def test_each_managed_skill_loads_in_a_real_run(
     name: str, opening: str, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     loaded = run_tool(fake_openai, rpc, "Skill", {"name": name}).result
@@ -427,7 +427,7 @@ def test_windows_line_endings_import_as_a_normal_skill(rpc: Rpc, fake_openai: Fa
         "skill.import", {"files": {"SKILL.md": base64.b64encode(content.encode()).decode()}}
     )["id"]
     loaded = run_tool(fake_openai, rpc, "Skill", {"name": identity})
-    # Its body, without the frontmatter, as Grok Bot's Skill returns it.
+    # Its body, without the frontmatter, as Skill returns it.
     assert loaded.result["content"] == "Use the saved procedure."
 
 

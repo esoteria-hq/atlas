@@ -1,8 +1,8 @@
-// Needs you (Akash 2026-10-17, ESO-101 decision D1; was Approvals, .scratch/card-system/spec.md
+// Needs you (ESO-101 decision D1; was Approvals, .scratch/card-system/spec.md
 // decision 10): everything that needs the user, wherever it was asked (a routine, Atlas's own work,
 // a chat, a Compose press), grouped by who's waiting: Now (Atlas's work waits on them), Today,
 // Whenever. One thing open at a time, as its own card; the rest a line each (app/needs). Only what
-// waits on the user is here (Akash 2026-10-30, option A): what Atlas finished is on Home and What
+// waits on the user is here: what Atlas finished is on Home and What
 // Atlas did, one footer line away (DoneToday). A result card only ever shows here when a notice or
 // a routine's runs open that work (`approvals/{id}`). A notice opens one card
 // (`approvals/{work}` with that card as its tab), opened, brought into view and focused.

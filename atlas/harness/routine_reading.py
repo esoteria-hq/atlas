@@ -81,10 +81,14 @@ user in one sentence, and the bare site names to look on only when the sentence 
 schedule. Don't turn a one-off report into a watch.
 - ends_at: the local date and time the routine stops (YYYY-MM-DDTHH:MM) when the sentence gives \
 one ("this week", "until Friday"), else null.
-- needs: every app the routine's runs must reach, by its id from the enum: an app the sentence \
-names (Gmail, Google Calendar and Google Drive are google; Outlook, Teams and OneDrive are \
-microsoft), or email or calendar for mail or a calendar in no app the sentence names. [] when \
-it reaches none (the web, the Rolodex). Code checks each is connected.
+- needs: every app whose records the routine's runs must read or change, by its id from the \
+enum: an app the sentence asks for the user's own data in ("my deals in HubSpot", "our \
+Salesforce pipeline", "my Gmail inbox"; Gmail, Google Calendar and Google Drive are google; \
+Outlook, Teams and OneDrive are microsoft), or email or calendar for mail or a calendar in no app \
+the sentence names. Naming a company is not asking for the user's data in its app: news, \
+launches, pricing or anything else public about HubSpot, Salesforce or any company whose app \
+Atlas can connect comes from the public web with no connection needed; don't ask which was \
+meant. [] when it reaches none (the web, the Rolodex). Code checks each is connected.
 - problem: null, or the one thing the user must decide before this can be saved, asked in plain \
 words: a missing time for timed work, an unclear source, unclear watch criteria, or which account \
 to use when more than one fits (name the accounts by their names or addresses, never by id). Ask \

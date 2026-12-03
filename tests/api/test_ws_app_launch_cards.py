@@ -36,7 +36,7 @@ pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 type Json = dict[str, Any]
 
-VIVEK = VendorUser("vivek@esoteria.ai", name="Vivek K", team="1001")
+ROWAN = VendorUser("rowan@example.com", name="Rowan K", team="1001")
 START = {"app": "hunter", "action": "Start-Sequence", "arguments": {"id": "42"}}
 ADD_THREE = {
     "app": "hunter",
@@ -47,7 +47,7 @@ ADD_THREE = {
 
 @pytest.fixture
 def hunter(rpc: Rpc, browser: TestClient, fake_hunter: FakeMcpVendor) -> FakeMcpVendor:
-    """Vivek's Hunter, connected, its server listing some of Hunter's tools, adding recipients to
+    """Rowan's Hunter, connected, its server listing some of Hunter's tools, adding recipients to
     a sequence among them; its requests start empty after."""
     serve_hunter_tools(fake_hunter)
     fake_hunter.add_tool(
@@ -55,7 +55,7 @@ def hunter(rpc: Rpc, browser: TestClient, fake_hunter: FakeMcpVendor) -> FakeMcp
         {"data": {"recipients_added": 3, "skipped_recipients": None}},
         description="Add recipients to a sequence. The email might be sent shortly after.",
     )
-    connect_app(rpc, browser, fake_hunter, VIVEK)
+    connect_app(rpc, browser, fake_hunter, ROWAN)
     fake_hunter.requests.clear()
     return fake_hunter
 
@@ -86,7 +86,7 @@ def test_starting_a_sequence_proposes_a_launch_card_and_sends_nothing(
     card = card_of(events)
     assert card["kind"] == "app.launch"
     assert card["session_id"] == session_id
-    assert card["account"] == "vivek@esoteria.ai"
+    assert card["account"] == "rowan@example.com"
     assert card["summary"] == "Run start sequence in Hunter"
     assert card["status"] == "pending"
     assert card["app_action"] is None

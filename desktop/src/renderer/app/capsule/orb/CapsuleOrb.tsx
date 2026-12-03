@@ -1,5 +1,5 @@
 // The capsule's orb (brand v5): the one orb engine the logo, the website and the main window use
-// (components/orb/atlas-orb.js, "one engine for every render, no deviation", Akash 2026-10-09),
+// (components/orb/atlas-orb.js: one engine for every render, no deviation),
 // drawn on the capsule's void (the engine's `ink` ground, as the website's void pill). At 22px it
 // speaks the small orb's light language: the sphere holds still and light passing over its dots says
 // what Atlas is doing. The engine follows Reduce Motion and the screen's pixel ratio live; held (not

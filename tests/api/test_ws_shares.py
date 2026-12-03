@@ -12,7 +12,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import paths
+from atlas import config_profile, paths
+from tests.api.conftest import CADDY
 from tests.api.rpc import Rpc, RpcError
 from tests.api.test_ws_approvals import decide, updates_until_settled
 from tests.api.test_ws_canvases import PIPELINE
@@ -21,6 +22,18 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 
 NOTES: dict[str, Any] = {"name": "Acme notes.docx", "blocks": [{"text": "Acme renews at 48,000."}]}
+
+
+@pytest.fixture
+def served(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A profile the gateway serves, as the server's `atlas serve --profile` names it."""
+    monkeypatch.setattr(config_profile, "_served_as", "dana")
+
+
+@pytest.fixture
+def rpc(hosted_rpc: Rpc) -> Rpc:
+    """Shares are made where others can reach Atlas: on a hosted profile, through the gateway."""
+    return hosted_rpc
 
 
 def made(fake_openai: FakeOpenAI, rpc: Rpc) -> str:
@@ -34,8 +47,31 @@ def path_of(url: str) -> str:
 def test_a_new_file_has_no_shares(fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient) -> None:
     file_id = made(fake_openai, rpc)
 
-    assert rpc.call("share.list", {"file_id": file_id}) == {"shares": []}
+    assert rpc.call("share.list", {"file_id": file_id}) == {"shares": [], "reachable": True}
     assert browser.get("/shared/x.y").status_code == 404
+
+
+def test_a_self_hosted_atlas_hands_out_no_link_nobody_else_can_open(
+    fake_openai: FakeOpenAI, rpc: Rpc, client: TestClient
+) -> None:
+    # A self-hosted Atlas's app reaches its engine at its own computer's address, which no proxy
+    # names: a link there would be 127.0.0.1's, and its last part would carry the login name.
+    file_id = made(fake_openai, rpc)
+    earlier = rpc.call("share.create", {"file_id": file_id, "expires_in_days": 7})["share"]
+
+    with client.websocket_connect("/ws") as socket:
+        direct = Rpc(socket)
+        for how in ({"expires_in_days": 7}, {"people": ["dana@acme.com"]}):
+            with pytest.raises(RpcError) as refused:
+                direct.call("share.create", {"file_id": file_id, **how})
+            assert refused.value.message == "Links need Atlas to be reachable from the internet."
+        listed = direct.call("share.list", {"file_id": file_id})
+
+    assert listed == {"shares": [], "reachable": False}
+    assert earlier["url"].startswith(f"https://{CADDY['x-forwarded-host']}/shared/")
+    assert [s["id"] for s in rpc.call("share.list", {"file_id": file_id})["shares"]] == [
+        earlier["id"]
+    ]
 
 
 def test_a_share_with_named_people_opens_only_for_them_signed_in(
@@ -75,7 +111,7 @@ def test_a_link_opens_for_anyone_until_it_ends(
     assert browser.get(page).status_code == 200
     clock.now = clock.now + timedelta(days=7, seconds=1)
     assert browser.get(page).status_code == 404
-    assert rpc.call("share.list", {"file_id": file_id}) == {"shares": []}
+    assert rpc.call("share.list", {"file_id": file_id}) == {"shares": [], "reachable": True}
 
 
 def test_a_shared_file_gone_from_disk_answers_that_the_share_has_ended(
@@ -147,6 +183,26 @@ def test_revoke_stops_a_share_at_once_and_every_share_is_listed_until_then(
     ]
 
 
+def test_atlas_offers_the_file_itself_where_nobody_else_can_reach_atlas(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    # A self-hosted Atlas: no gateway serves it, so a share's link would open for nobody else.
+    file_id = made(fake_openai, rpc)
+
+    asked = run_tool(
+        fake_openai,
+        rpc,
+        "ShareFile",
+        {"file_id": file_id, "file_name": "Acme notes.docx", "people": ["dana@acme.com"]},
+    ).result
+
+    assert "Links aren't available on this Atlas" in asked["error"]
+    assert "DraftExternalMessage" in asked["error"] and "download" in asked["error"]
+    assert rpc.call("approval.list")["cards"] == []
+    assert rpc.call("share.list", {"file_id": file_id})["shares"] == []
+
+
+@pytest.mark.usefixtures("served")
 def test_atlas_shares_a_file_only_on_the_user_s_yes_on_its_card(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
@@ -160,7 +216,7 @@ def test_atlas_shares_a_file_only_on_the_user_s_yes_on_its_card(
     ).result
 
     assert asked["approval_id"] and "Nothing has changed yet" in asked["message"]
-    assert rpc.call("share.list", {"file_id": file_id}) == {"shares": []}
+    assert rpc.call("share.list", {"file_id": file_id}) == {"shares": [], "reachable": True}
     [card] = rpc.call("approval.list")["cards"]
     assert card["kind"] == "tool.action"
     assert card["yes_word"] == "Allow"
@@ -233,6 +289,7 @@ def test_a_shared_canvas_shows_its_newest_version_sealed_until_revoked(
     assert browser.get(page, headers={"x-atlas-viewer": "dana@acme.com"}).status_code == 404
 
 
+@pytest.mark.usefixtures("served")
 @pytest.mark.skipif(shutil.which("node") is None, reason="Canvases compile with Node")
 def test_atlas_sharing_a_canvas_s_older_file_shares_the_canvas_listed_on_its_newest_card(
     fake_openai: FakeOpenAI, rpc: Rpc

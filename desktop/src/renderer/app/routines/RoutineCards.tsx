@@ -1,4 +1,4 @@
-// Routines, rethought (brand v5, Akash 2026-10-10: "Don't just mimic the previous variant"). A
+// Routines, rethought (brand v5: a new design, not a copy of the previous one). A
 // routine is said, not filled in: the page opens on a box that takes one sentence ("every Friday
 // at 5, recap my pipeline"), spoken with the Compose key or typed. The week is a strip, so when
 // Atlas works is seen, not read. Every routine, the rep's own and Atlas's built-in ones alike, is a
@@ -16,6 +16,7 @@ import { createScreen, type Screen } from "../../store/screen";
 import { createSidePane } from "../../store/side-pane";
 import { ScreenPane } from "../screen";
 import "../screen/screen.css";
+import { clockAt } from "../../../shared/clock-words";
 import { ENDED_WORDS, type Routine } from "../../api/routines";
 import { figure } from "../../api/worth";
 import { BOOK, BookMark } from "../../components/book-mark";
@@ -155,12 +156,10 @@ export function WeekStrip({
     d.setDate(d.getDate() + i);
     return d;
   });
-  const clock = (d: Date) =>
-    `${d.getHours() % 12 || 12}${d.getMinutes() ? `:${String(d.getMinutes()).padStart(2, "0")}` : ""} ${d.getHours() < 12 ? "am" : "pm"}`;
   // A day's runs of one routine: two say both times ("6 am and 12:56 pm"; live 2026-10-22 a Run it
   // now read "6 am ×2"), more the first and how many.
   const times = (m: { at: Date; ats: readonly Date[] }) =>
-    m.ats.length <= 2 ? m.ats.map(clock).join(" and ") : `${clock(m.at)} ×${m.ats.length}`;
+    m.ats.length <= 2 ? m.ats.map(clockAt).join(" and ") : `${clockAt(m.at)} ×${m.ats.length}`;
   const strip = (
     <ol className="m-0 grid list-none grid-cols-7 overflow-hidden rounded-[14px] p-0 shadow-(--shadow-line) max-[760px]:grid-cols-1">
       {days.map((d) => {

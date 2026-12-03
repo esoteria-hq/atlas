@@ -16,9 +16,10 @@ export function useHealth() {
   return useQuery({
     queryKey: HEALTH_KEY,
     queryFn: () => sources.health(),
-    // Read again when the engine names the connections or the model changed (followed pages), not
-    // on every page the top bar is drawn on (merge B1); an engine that names both needs no timer.
-    ...followed(["connections", "model"], ({ state }: Query<HealthAlert | null>) =>
+    // Read again when the engine names the connections, the model or Atlas's Chrome changed
+    // (followed pages), not on every page the top bar is drawn on (merge B1); an engine that names
+    // them all needs no timer.
+    ...followed(["connections", "model", "browser"], ({ state }: Query<HealthAlert | null>) =>
       state.data?.kind === "model" ? MODEL_OFF_EVERY_MS : false,
     ),
     // Fresh (R31): read again when the window regains focus. A failed reply reads it again too

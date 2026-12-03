@@ -1,4 +1,4 @@
-"""Mail.app on the user's Mac, as Grok Bot's MacReadMail and MacDraftMail reach it: mac_mail_search
+"""Mail.app on the user's Mac: mac_mail_search
 and mac_mail_read read every account set up there without marking anything read, times on the
 user's clock and the mail marked as other people's words; mac_mail_draft saves a draft in Drafts
 and says whether it showed there, never sending."""
@@ -49,7 +49,7 @@ def test_mac_mail_search_finds_recent_mail_on_the_users_clock(
 def test_mac_mail_read_reads_a_message_up_to_twenty_thousand_characters(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    message = {**FOUND, "to": ["vivek@icloud.com"], "cc": [], "body": "Hi", "truncated": False}
+    message = {**FOUND, "to": ["rowan@example.com"], "cc": [], "body": "Hi", "truncated": False}
     with mac_on_the_line(client, "apple_mail") as mac:
         start_run(fake_openai, rpc, "ReadMacMail", {"id": FOUND["id"]})
         ask = mac.next_ask()

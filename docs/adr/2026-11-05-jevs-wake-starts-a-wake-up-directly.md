@@ -22,8 +22,7 @@ change twice, and mail the mailbox put in spam or the bin, which Atlas reads now
 Promotions now reach Jev, which reads that Gmail filed the email there.
 
 A change a routine owns, whether the user set the routine up or Atlas did, skips Jev and runs
-that routine, whose report still goes to the Coordinator, as Grok Bot's routine runs reach the
-user only through their parent agent. Changes on one thread still start one Wake-up at a time:
+that routine, whose report still goes to the Coordinator. Changes on one thread still start one Wake-up at a time:
 one that waits for a busy thread starts from the background upkeep once the thread is free
 (`api.thread_waits`), its account's fence checked again. Linear, which tells Atlas through its
 own webhook, takes the same way: Jev decides its change, then the thread is checked. Before, the

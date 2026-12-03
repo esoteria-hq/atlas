@@ -1,4 +1,4 @@
-"""Following up on a Subagent, as Grok Bot's Task does: resuming a finished one with its context,
+"""Following up on a Subagent through Task: resuming a finished one with its context,
 waiting for a short one inside the run, and checking one's recent steps."""
 
 import json
@@ -408,8 +408,8 @@ def _calls(body: Json) -> dict[str, Json]:
 def test_a_chat_stored_with_the_old_subagent_tools_steers_resumes_and_replays_as_named_now(
     fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A chat whose model called the Subagent tools by their names and arguments before Grok
-    Bot's (as a session stored before the rename holds them) keeps working."""
+    """A chat whose model called the Subagent tools by their old names and arguments (as a
+    session stored before the rename holds them) keeps working."""
     # The helper is held mid-step until the chat's turn has ended, so MessageSubagent's wait
     # for it to read the words always runs out: a fifth of a second, not ten.
     monkeypatch.setattr(delegation, "READ_WITHIN_SECONDS", 0.2)

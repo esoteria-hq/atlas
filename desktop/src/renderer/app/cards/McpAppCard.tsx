@@ -1,6 +1,6 @@
 // MCP App cards in a chat (GLOSSARY: MCP App card;
 // docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md): the view a
-// custom or hosted MCP step answered with, under that reply's words, as Grok Bot shows one. Main
+// custom or hosted MCP step answered with, under that reply's words. Main
 // serves its page sealed, opened to just the https origins it declared; the frame's sandbox lets
 // its scripts run without Atlas's window, socket or `window.atlas`; and what it says comes only
 // from this frame (`mcp-app-host.ts`). Its tool calls go to the engine, which runs a read of its

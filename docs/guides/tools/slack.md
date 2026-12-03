@@ -2,7 +2,7 @@
 
 The Slack tools: edits, deletes, reactions and status after a send, and searching and reading Slack. Moved from `atlas/tools/AGENTS.md`.
 
-- Slack after a send (`slack_changes.py`, Grok Bot's edit, delete, react and status tools):
+- Slack after a send (`slack_changes.py`):
   `EditSlackMessage`, `DeleteSlackMessage`, `ReactToSlackMessage` and `SetSlackStatus` are writes reviewed on a card (`slack_changes.slack_changes()`). Before the card,
   `action_review.prepare` calls `slack_changes.pinned`, which fixes the workspace and, for a
   message, its conversation and ts (from its link, or channel and ts), and refuses an edit or delete

@@ -51,7 +51,7 @@ LOGIN_HOST = "login.link.com"
 API_HOST = "api.link.com"
 CLIENT_ID = "esoteria-link-client"
 CLIENT_SECRET = "link-secret"
-PUBLISHABLE_KEY = "pk_live_esoteria"
+PUBLISHABLE_KEY = "pk_test_fakeeria"
 SCOPES = "payment_methods.agentic userinfo:read"
 TOKEN_LIFE = timedelta(hours=1)
 APPROVAL_WINDOW = timedelta(minutes=30)

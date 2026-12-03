@@ -10,7 +10,12 @@
 // left.
 import { useStore } from "@nanostores/react";
 import { type FormEvent, useEffect, useState } from "react";
-import { type RolodexPagesResult, useRolodexFind, useRolodexList } from "../../api/rolodex-pages";
+import {
+  type RolodexFillStopped,
+  type RolodexPagesResult,
+  useRolodexFind,
+  useRolodexList,
+} from "../../api/rolodex-pages";
 import { Icon } from "../../components/icon";
 import { Empty, Page, ReadFailed, Skeleton, Tabs } from "../../components/page";
 import { Button } from "../../components/ui/button";
@@ -33,7 +38,7 @@ import {
   tabForFind,
   tabsFor,
 } from "./rolodex-tabs";
-import { firstFillLine, introAsk } from "./rolodex-words";
+import { firstFillLine, introAsk, stoppedLine } from "./rolodex-words";
 import { WithinReach } from "./WithinReach";
 import { after } from "../../lib/timers";
 
@@ -66,6 +71,8 @@ function usePlace() {
     ask: (text: string) => startSession(chat, navigator, text),
     /** Drafted in a chat of its own; the user stays on the Rolodex. */
     background: (text: string, said: string) => askInBackground(background, text, said),
+    /** The lost connection's own drawer on Connectors, which signs in again. */
+    reconnect: (connection: string) => navigator.go("connectors", { id: connection }),
     open: useOpenPage(),
   };
 }
@@ -80,6 +87,7 @@ export function RolodexPage() {
   const now = new Date().getTime();
   const first = list.data?.pages[0];
   const filling = firstFillLine(first?.first_fill ?? NOT_BEGUN, now);
+  const stopped = first?.first_fill.stopped_by ?? null;
 
   return (
     // R53: no head count; the Everyone tab carries it.
@@ -88,6 +96,12 @@ export function RolodexPage() {
         <>
           <Everyone list={list} place={place} />
           {filling && <p className="m-0 text-meta text-ink-3">{filling}</p>}
+          {stopped && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="m-0 text-meta text-ink-3">{stoppedLine(stopped)}</p>
+              <Reconnect stop={stopped} place={place} />
+            </div>
+          )}
           <WithinReach
             first={first.within_reach}
             count={first.within_reach_count}
@@ -101,7 +115,7 @@ export function RolodexPage() {
           />
         </>
       ) : (
-        <NoOne read={list} filling={filling} place={place} />
+        <NoOne read={list} filling={filling} stopped={stopped} place={place} />
       )}
     </Page>
   );
@@ -109,14 +123,49 @@ export function RolodexPage() {
 
 type ListRead = ReturnType<typeof useRolodexList>;
 
-const NOT_BEGUN = { begun: false, done: false, reached_back_to: null, people_left: null };
+const NOT_BEGUN = {
+  begun: false,
+  done: false,
+  going_on: false,
+  reached_back_to: null,
+  people_left: null,
+  stopped_by: null,
+};
 
-/** A Rolodex with no page to show: opening, unread, still filling, or empty. */
-function NoOne({ read, filling, place }: { read: ListRead; filling: string | null; place: Place }) {
+/** Reconnect, by the app's name, for the first fill a lost sign-in stopped. */
+function Reconnect({ stop, place }: { stop: RolodexFillStopped; place: Place }) {
+  return (
+    <Button variant="ghost" onClick={() => place.reconnect(stop.connection_id)}>
+      Reconnect {stop.app}
+    </Button>
+  );
+}
+
+/** A Rolodex with no page to show: opening, unread, stopped partway, still filling, or empty. */
+function NoOne({
+  read,
+  filling,
+  stopped,
+  place,
+}: {
+  read: ListRead;
+  filling: string | null;
+  stopped: RolodexFillStopped | null;
+  place: Place;
+}) {
   if (read.isPending) return <Skeleton rows={5} height={56} lines={1} />;
   if (read.isError)
     return (
       <ReadFailed what="your people" busy={read.isFetching} onRetry={() => void read.refetch()} />
+    );
+  // Stopped partway by a lost sign-in: why, and Reconnect, never the welcome of a Rolodex done;
+  // under them how far the rest has got, while another source goes on.
+  if (stopped)
+    return (
+      <Empty title={stoppedLine(stopped)}>
+        <Reconnect stop={stopped} place={place} />
+        {filling && <p className="m-0 text-meta text-ink-3">{filling}</p>}
+      </Empty>
     );
   // Still filling: the engine's own line of how far it is, one line (R29).
   if (filling) return <Empty title={filling} />;

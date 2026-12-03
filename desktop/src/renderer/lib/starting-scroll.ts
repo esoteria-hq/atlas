@@ -1,5 +1,5 @@
-// Where the window's page pane (`main`) stands as a page is first drawn in it (Akash's ruling 2,
-// FABLE-CRITERIA item 3: R1, R2, R5, R6). keep-place names the start for the visit now arriving
+// Where the window's page pane (`main`) stands as a page is first drawn in it (FABLE-CRITERIA
+// item 3: R1, R2, R5, R6). keep-place names the start for the visit now arriving
 // (`startAt`): 0 for a page opened, the scroll it was left at for a come-back.
 // `useStartingScroll` puts the pane there once the page's elements are in, before the paint and
 // before the page's own effects, so a page that sets its own scroll as it arrives does so after

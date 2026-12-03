@@ -9,7 +9,7 @@ billed per three days once ci.yml's Linux checks ran on our machine. Each of its
 (isolation, deploys, migrations) needs a fresh Ubuntu 24.04 machine with root and systemd: it
 installs the server, creates users and units, and proves from outside that profiles can't reach
 each other. Our machine's runner slots have no root, by design (`infra/ci-runner/README.md`).
-Vivek asked on 30 Nov for the job to move (Linear ESO-618).
+The job should move there all the same (Linear ESO-618).
 
 A try-out that day ran each part inside a QEMU/KVM virtual machine, started by a user who could
 open `/dev/kvm` and nothing else, and all three passed. On a stock Ubuntu cloud image they took

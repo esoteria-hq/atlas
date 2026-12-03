@@ -80,7 +80,7 @@ it("a single pick immediately goes as the user's next message", async () => {
   expect(engine.calls).toContain("task.answer");
 });
 
-// The own-answer box opens from "Something else…", as Grok Bot's (the user, 2026-11-06).
+// The own-answer box opens from "Something else…" (the user, 2026-11-06).
 it("with allowCustom the user may write their own answer behind Something else", async () => {
   const { card, engine, user } = await asked({ ...WHO_FIRST, allow_custom: true });
 

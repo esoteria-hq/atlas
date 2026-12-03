@@ -146,7 +146,7 @@ it("searches the Rolodex as the user types who, and adds the person they pick by
   ];
   for (const [path, name, email] of [
     ["people/adam-price.md", "Adam Price", "adam@price.com"],
-    ["people/vivek-kashyap.md", "Vivek Kashyap", "vivek@esoteria.ai"],
+    ["people/rowan-holland.md", "Rowan Holland", "rowan@example.com"],
   ] as const)
     engine.rolodexPages.add(pageOf(entryOf({ path, name, emails: [email] })));
 
@@ -157,15 +157,15 @@ it("searches the Rolodex as the user types who, and adds the person they pick by
   expect(await find.findByRole("button", { name: "Adam Price" })).toBeInTheDocument();
 
   await user.click(find.getByRole("textbox", { name: "Guests" }));
-  await user.paste("vive");
+  await user.paste("rowa");
 
-  const vivek = await find.findByRole("button", { name: "Vivek Kashyap" });
+  const rowan = await find.findByRole("button", { name: "Rowan Holland" });
   expect(find.queryByRole("button", { name: "Adam Price" })).toBeNull();
-  await user.click(vivek);
-  expect(find.getByRole("button", { name: "Remove Vivek Kashyap" })).toBeInTheDocument();
+  await user.click(rowan);
+  expect(find.getByRole("button", { name: "Remove Rowan Holland" })).toBeInTheDocument();
   expect(find.getByRole("textbox", { name: "Guests" })).toHaveValue("");
   const read = engine.requests.filter((r) => r.method === "calendar.free_busy").at(-1);
-  expect(read?.params).toMatchObject({ attendees: ["vivek@esoteria.ai"] });
+  expect(read?.params).toMatchObject({ attendees: ["rowan@example.com"] });
 });
 
 it("adds the person part of an address finds on Enter, and a whole address as typed", async () => {
@@ -206,18 +206,18 @@ it("clears the field on Enter when the name typed is a guest already, adding nob
   engine.rolodexPages.add(
     pageOf(
       entryOf({
-        path: "people/vivek-kashyap.md",
-        name: "Vivek Kashyap",
-        emails: ["vivek@esoteria.ai"],
+        path: "people/rowan-holland.md",
+        name: "Rowan Holland",
+        emails: ["rowan@example.com"],
       }),
     ),
   );
 
-  const find = await findATime(engine, "vive", "vive");
+  const find = await findATime(engine, "rowa", "rowa");
 
-  expect(await find.findByRole("button", { name: "Remove Vivek Kashyap" })).toBeInTheDocument();
+  expect(await find.findByRole("button", { name: "Remove Rowan Holland" })).toBeInTheDocument();
   await eventually(() => expect(find.getByRole("textbox", { name: "Guests" })).toHaveValue(""));
-  expect(find.queryByRole("button", { name: "Remove vive" })).toBeNull();
+  expect(find.queryByRole("button", { name: "Remove rowa" })).toBeNull();
 });
 
 it("still suggests people for typed words once four guests are in", async () => {
@@ -225,17 +225,17 @@ it("still suggests people for typed words once four guests are in", async () => 
   engine.rolodexPages.add(
     pageOf(
       entryOf({
-        path: "people/vivek-kashyap.md",
-        name: "Vivek Kashyap",
-        emails: ["vivek@esoteria.ai"],
+        path: "people/rowan-holland.md",
+        name: "Rowan Holland",
+        emails: ["rowan@example.com"],
       }),
     ),
   );
   const find = await findATime(engine, "a@x.test", "b@x.test", "c@x.test", "d@x.test");
 
-  fireEvent.change(find.getByRole("textbox", { name: "Guests" }), { target: { value: "vive" } });
+  fireEvent.change(find.getByRole("textbox", { name: "Guests" }), { target: { value: "rowa" } });
 
-  expect(await find.findByRole("button", { name: "Vivek Kashyap" })).toBeInTheDocument();
+  expect(await find.findByRole("button", { name: "Rowan Holland" })).toBeInTheDocument();
 });
 
 it("adds the Rolodex's best match on Enter, waiting for the Rolodex when it hasn't answered yet", async () => {
@@ -243,9 +243,9 @@ it("adds the Rolodex's best match on Enter, waiting for the Rolodex when it hasn
   engine.rolodexPages.add(
     pageOf(
       entryOf({
-        path: "people/vivek-kashyap.md",
-        name: "Vivek Kashyap",
-        emails: ["vivek@esoteria.ai"],
+        path: "people/rowan-holland.md",
+        name: "Rowan Holland",
+        emails: ["rowan@example.com"],
       }),
     ),
   );
@@ -256,15 +256,15 @@ it("adds the Rolodex's best match on Enter, waiting for the Rolodex when it hasn
   const answer = engine.rolodexPages.holdAnswers();
 
   await user.click(find.getByRole("textbox", { name: "Guests" }));
-  await user.paste("vive");
+  await user.paste("rowa");
   await user.keyboard("{Enter}");
   answer();
 
-  expect(await find.findByRole("button", { name: "Remove Vivek Kashyap" })).toBeInTheDocument();
-  expect(find.queryByRole("button", { name: "Remove vive" })).toBeNull();
+  expect(await find.findByRole("button", { name: "Remove Rowan Holland" })).toBeInTheDocument();
+  expect(find.queryByRole("button", { name: "Remove rowa" })).toBeNull();
   expect(find.getByRole("textbox", { name: "Guests" })).toHaveValue("");
   const read = engine.requests.filter((r) => r.method === "calendar.free_busy").at(-1);
-  expect(read?.params).toMatchObject({ attendees: ["vivek@esoteria.ai"] });
+  expect(read?.params).toMatchObject({ attendees: ["rowan@example.com"] });
 });
 
 it("lights Atlas's pick only until the user picks a time, then only the times they picked", async () => {

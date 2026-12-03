@@ -100,7 +100,7 @@ health reports engine `version` and actual `build`. The desktop's blocking notic
 which can differ from the newest desktop version. Publish and verify supported packages before
 raising a floor. A floor change affects new requests and sockets, not an already-open socket.
 
-A build also has a most it may age, as Grok Bot's does: once it is `MAX_BUILD_AGE_DAYS` (14) days
+A build also has a most it may age: once it is `MAX_BUILD_AGE_DAYS` (14) days
 old and the feed offers a newer version, the same blocking notice takes the window until it
 updates ("This version (…) is more than 14 days old, and Atlas … is out."). A build's age runs
 from `builtAt` in `atlas-release.json`, the time `scripts/package-desktop.mjs` built it; a build

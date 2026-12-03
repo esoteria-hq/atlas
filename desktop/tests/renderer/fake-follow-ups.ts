@@ -11,7 +11,7 @@ export const followUp = (id: string, to: string, minutesAgo: number): ApprovalCa
   id,
   session_id: "routine-run-1",
   kind: "email.send",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: `Email to ${to}: Following up`,
   status: "pending",
   edited: false,

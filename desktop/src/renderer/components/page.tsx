@@ -157,7 +157,7 @@ export interface LineKey {
   run: () => void;
 }
 
-/** One sentence the page offers to ask (N1, Akash 2026-11-10): printed at the line's right end,
+/** One sentence the page offers to ask (N1): printed at the line's right end,
  * said or clicked it starts a new chat with those words. */
 export interface LineExample {
   words: string;

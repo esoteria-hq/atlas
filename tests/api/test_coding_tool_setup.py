@@ -1,4 +1,4 @@
-"""Grok Bot's FetchConnectedActivity for the user's Claude Code and Codex: asked in chat, it holds
+"""FetchConnectedActivity for the user's Claude Code and Codex: asked in chat, it holds
 on its card ("Allow Atlas to read your Claude Code setup?") and reads nothing; on Allow it asks the
 Mac with Files on (`coding_tools.read`) and gives the model the items it found, an empty result
 saying why. Only a chat has it: no routine, Wake-up, Round or Coordinator is offered it
@@ -70,11 +70,11 @@ def test_the_read_waits_on_the_users_allow_then_gives_what_the_mac_found(
     assert not asked_before_allow, "the Mac was asked before the user allowed it"
     assert card["heading"] == "Allow Atlas to read your Claude Code setup?"
     assert (card["yes_word"], card["no_word"]) == ("Allow", "Deny")
-    assert card["account"] == "Vivek's MacBook Pro"
+    assert card["account"] == "Rowan's MacBook Pro"
     assert (ask["method"], ask["params"]) == ("coding_tools.read", {"source": "claude_code"})
     assert result["found"] is True
     assert result["session_count"] == 12
-    assert result["mac"] == "Vivek's MacBook Pro"
+    assert result["mac"] == "Rowan's MacBook Pro"
     assert result["items"] == [
         {"kind": "mcp_server", "title": "linear", "excerpt": "http"},
         {"kind": "skill", "title": "deploy"},
@@ -139,7 +139,7 @@ def test_a_tool_not_set_up_says_so(client: TestClient, rpc: Rpc, fake_openai: Fa
 
     assert result["found"] is False
     assert result["items"] == []
-    assert result["note"] == "Codex isn't set up on Vivek's MacBook Pro."
+    assert result["note"] == "Codex isn't set up on Rowan's MacBook Pro."
 
 
 def test_a_setup_with_nothing_to_show_says_so(
@@ -153,7 +153,7 @@ def test_a_setup_with_nothing_to_show_says_so(
         result = what_it_gave(rpc)
 
     assert result["note"] == (
-        "Claude Code is set up on Vivek's MacBook Pro, with no connectors, plugins, skills,"
+        "Claude Code is set up on Rowan's MacBook Pro, with no connectors, plugins, skills,"
         " commands or recent prompts to show."
     )
 

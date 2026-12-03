@@ -16,7 +16,7 @@ const BASE: ApprovalCard = {
   id: "card-1",
   session_id: "session-1",
   kind: "calendar.change",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: "The card",
   status: "pending",
   edited: false,
@@ -94,7 +94,7 @@ describe("a calendar card", () => {
     expect(update).toHaveTextContent("Where none (was Room 4)");
   });
 
-  it("folds the user's day around a new meeting under Your day, the meeting in its place (Grok Bot's invite)", async () => {
+  it("folds the user's day around a new meeting under Your day, the meeting in its place", async () => {
     const { user } = await shown([
       {
         ...BASE,
@@ -225,7 +225,7 @@ describe("a calendar card", () => {
 });
 
 describe("a redrafted card", () => {
-  it("says what changed in this revision and marks those fields as it is edited in place (Grok Bot's highlight)", async () => {
+  it("says what changed in this revision and marks those fields as it is edited in place", async () => {
     await shown([
       {
         ...PRICING_DRAFT,

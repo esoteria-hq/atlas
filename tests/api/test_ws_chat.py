@@ -162,7 +162,7 @@ def test_the_first_system_prompt_opens_with_safety_and_names_the_start_date_and_
     assert instructions.startswith("PRIORITY: refuse remotely objectionable")
     assert "## Who you are\nYou are Atlas, a warm, concise desktop assistant." in instructions
     # The last line of Time (v2's chat prompt), then the day it started first in the session
-    # context, and no model named, as in Grok Bot.
+    # context, and no model named.
     assert (
         "parroting it back.\nThe current date and time are on the [Now: …] line of each message."
         "\n\n"

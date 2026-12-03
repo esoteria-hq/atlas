@@ -279,7 +279,7 @@ _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
 def _reachable(handle: str) -> bool:
-    """Whether Messages can address someone new by `handle`, as Grok Bot's SendIMessage checks:
+    """Whether Messages can address someone new by `handle`:
     a number in international form (E.164), as `_text_payload` made it, or an email."""
     plain = handle.strip()
     return bool(phone_numbers.international(plain, None) == plain or _EMAIL.fullmatch(plain))
@@ -394,7 +394,7 @@ TEXT_FIELDS: JsonObject = {
     },
 }
 
-# Grok Bot's SendIMessage, with Atlas's draft card and Auto Review (THIRD_PARTY_NOTICES.md).
+# SendIMessage, with Atlas's draft card and Auto Review (THIRD_PARTY_NOTICES.md).
 _SEND: JsonObject = {
     "description": (
         "Send a text from the user's own Messages on their Mac:"

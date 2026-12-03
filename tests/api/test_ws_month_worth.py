@@ -19,7 +19,7 @@ from tests.waits import HANG_GUARD
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 TO_PRIYA = {"to": ["priya@acme.com"], "subject": "Pilot", "body": "Thursday works."}
 PILOT = {
     "book": "grow",
@@ -33,7 +33,7 @@ PILOT = {
 
 @pytest.fixture(autouse=True)
 def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 @pytest.fixture(autouse=True)

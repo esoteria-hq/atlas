@@ -189,7 +189,7 @@ monday.com 7, X 1). ActiveCampaign, Airtable, Dataverse and FullEnrich are MIT a
 skills Apache-2.0 (THIRD_PARTY_NOTICES.md). The only scripts are Atlassian's: `jql_builder.py`
 (stdlib, runs under `RunSkillHelper`) and the Forge skills' helpers, which need a signed-in `forge` CLI.
 
-`tests/skills/grok_plugin_skills.json` lists every skill of each built connector's plugin with its
+`tests/skills/plugin_skills.json` lists every skill of each built connector's plugin with its
 captured files and hashes, from the capture's manifest; the import tests check each is imported as
 its connector's connector skill with exactly those files (a file left out under `not_copied`
 still by its hash), so no skill of a built connector's plugin goes missing.
@@ -227,7 +227,7 @@ templates are captured in `.scratch/template-skills/capture/`.
   (launch-planning) and office-ops-ledger (operations). lead-qualification keeps its name, since
   campaigns pin it and select it by name, with leadsworth's "Score and qualify leads" as its text.
 - The Engineering and Product bots' skills came in with coding jobs
-  (`.scratch/coding-agents/issues/15-grok-bot-s-engineering-and-product-bot-skills.md`), Cursor's
+  (`docs/specs/2026-11-07-engineering-skills.md`), Cursor's
   cloud agent read as a coding job: engineering-playbook; engineering-loop-setup,
   decompose-into-coding-jobs, chase-coding-work, pr-attribution and engineering-digest (Engineering
   Lead); software-engineering-router, triage-and-reproduce, smallest-code-change,
@@ -239,7 +239,7 @@ templates are captured in `.scratch/template-skills/capture/`.
   nightly-code-audit, and QA bot's post-merge check is a section merged into
   enterprise-ac-fail-gate.
 
-`tests/skills/grok_template_skills.json` holds the decided outcome of every one of the 446 captured
+`tests/skills/template_skills.json` holds the decided outcome of every one of the 446 captured
 skills in scope: imported under a name, merged, waiting for a capability, or left out. The import
 tests hold the bundled skills to it for each ticket that has landed.
 

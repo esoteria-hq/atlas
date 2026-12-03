@@ -20,12 +20,12 @@ from tests.store.work_origins import NOW, asked
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 
 
 @pytest.fixture(autouse=True)
 def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
-    connected = connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    connected = connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
     fake_google.mailbox(ACCOUNT).add(
         Mail("t9", "Daniel Ross <daniel@brightwater.com>", "Renewal", text="Can we talk terms?")
     )
@@ -87,8 +87,8 @@ def test_a_newer_reply_on_the_same_thread_replaces_the_one_still_waiting(
 def test_a_newer_reply_says_what_changed_in_this_revision(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """Grok Bot's "Changed in this revision" on a redraft
-    (`.scratch/chat-cards/issues/15-grok-bot-draft-details.md`): the fields the newer reply
+    """The "Changed in this revision" on a redraft
+    (`docs/specs/2026-10-30-details-on-draft-cards.md`): the fields the newer reply
     changed from the one it replaced; none on a first draft."""
     first = proposed(run(fake_openai, rpc, reply("call-1", "Tuesday at 10 works.")))
     [drafted] = rpc.call("approval.list")["cards"]

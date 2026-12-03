@@ -218,7 +218,7 @@ def test_matching_discoveries_reuse_one_routine_and_retain_both_origins(
 def test_a_subagent_cannot_schedule_and_the_routine_run_schedules_itself(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    """Routines change only through the main agent, as Grok Bot's helpers can't change them."""
+    """Routines change only through the main agent: a helper can't change them."""
 
     def is_child(body: Json) -> bool:
         return "Your assignment:" in prompt_sent(body)

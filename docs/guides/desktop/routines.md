@@ -16,7 +16,9 @@ The Routines page, routine cards, routine memory and monitoring, reusing a chat'
   (`routine-templates.ts`, each sentence written by the writing-routines recipe: the goal at its
   time, then who gets the result and where, then what happens when nothing is new). The template
   list shows each by its short `description` (when it runs and what you get, under three lines),
-  never that sentence, which picking it hands to Atlas. A picked template keeps its own name (the
+  never that sentence, which picking it hands to Atlas; while Atlas suggests a routine of the
+  same name (`routine.suggestions`), the row shows that suggestion's evidence in place of the
+  description (`Templates` in `NewRoutine.tsx`). A picked template keeps its own name (the
   user's to change), not the reading's: a template Atlas also suggests goes by the suggestion's
   name and says its instruction, so saving it hides that suggestion
   (`tests/store/test_routine_suggestions.py` holds the two copies together).

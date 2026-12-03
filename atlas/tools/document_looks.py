@@ -38,10 +38,10 @@ _WORKBOOK = _Look(
     "Check spreadsheet text for unreadable content, clipping, overlap and misaligned data. "
     "Tall rows for wrapped text and print pagination alone are not layout defects.",
 )
-# A slide is checked for the defects Grok Bot's slides executor checks each slide for: "text that
+# A slide is checked for these defects: "text that
 # overflows its box or is cut off", "low contrast between the text and the background", "empty
-# space, or a crowded slide", "small text that a room cannot read", "template text that is left"
-# (~/code/atlas-studies/grokbot/skills/managed/slides-executor/SKILL.md:295-300). Its emptiness is
+# space, or a crowded slide", "small text that a room cannot read", "template text that is left".
+# Its emptiness is
 # no defect: asked to fail a slide "left mostly empty", the look failed every title slide and every
 # slide of three bullets (run 2026-11-09-13-32-04-8373), as a printed page's blank space below its
 # text once failed every short document. Its template fit and fallback fonts (:299, :301) aren't

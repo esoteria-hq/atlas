@@ -1,5 +1,5 @@
 """Mail.app on the user's Mac over the device line (`apple_mail`; `desktop/src/main/apple-mail/`),
-as Grok Bot's MacReadMail and MacDraftMail reach it: every account set up in Mail.app (iCloud,
+read and drafted there: every account set up in Mail.app (iCloud,
 IMAP, Exchange), searched and read without marking anything read, and drafts saved, never sent."""
 
 from typing import Annotated

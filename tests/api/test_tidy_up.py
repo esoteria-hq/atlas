@@ -71,7 +71,7 @@ def test_the_tidy_up_reads_and_changes_nothing_outside_open_items(
 ) -> None:
     a_card_on_its_item(clock)
     fake_openai.reply(
-        ToolCall("SendEmail", {"to": ["akash@example.com"], "subject": "PR", "body": "Merged?"}),
+        ToolCall("SendEmail", {"to": ["sasha@example.com"], "subject": "PR", "body": "Merged?"}),
         when=tidying,
     )
     fake_openai.reply("Nothing to tidy.", when=tidying)

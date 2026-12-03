@@ -196,10 +196,12 @@ def test_a_call_on_codex_signed_out_says_run_codex_login(fake_codex: FakeCodex) 
         "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title"
     )
 
-    with pytest.raises(ModelNotSetUp, match="Run `codex login` once"):
+    with pytest.raises(ModelNotSetUp, match="Run `codex login` once") as failed:
         _reply(request)
 
     assert fake_codex.calls == []
+    assert failed.value.failure == "your_key"
+    assert str(failed.value).startswith("Atlas can't use your ChatGPT subscription: ")
 
 
 def test_a_look_at_a_picture_still_needs_an_api_key(fake_codex: FakeCodex) -> None:

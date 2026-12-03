@@ -40,6 +40,7 @@ const STATES: Record<CardStateTone, { word: string; money: boolean }> = {
   failure: { word: "Didn't send", money: false },
   stopped: { word: "Paused", money: false },
   quiet: { word: "Dismissed", money: false },
+  handed: { word: "Handed back", money: false },
 };
 
 describe("a card's pill", () => {

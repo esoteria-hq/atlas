@@ -74,6 +74,7 @@ READS = frozenset(
         "message_file.sheets",
         "message_file.text",
         "model.health",
+        "browser.health",
         "page.history",
         "page.suggest",
         "passkey.begin",

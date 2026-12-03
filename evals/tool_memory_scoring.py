@@ -79,7 +79,7 @@ def _tools(case: Json, observation: Json) -> bool:
         return False
     if case.get("readonly_helper"):
         # A Subagent is given its type's tools, not a list; one that only reads is a readonly
-        # executor (.scratch/grokbot-subagents/spec.md), offered nothing that changes anything.
+        # executor (docs/specs/2026-11-01-subagents.md), offered nothing that changes anything.
         children = observation["children"]
         starts = [t for t in tools if t["name"] == "Task"]
         return (

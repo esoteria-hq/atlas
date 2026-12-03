@@ -2,9 +2,10 @@
 // A-R10, A-R11; RULINGS-AREAS S-6): a door, not a thing, so a chalk key, 144 px tall, with no shadow
 // at rest. Its 24 px top row: its glyph at 22 px in ink, then its true subject (24 px faces, or the
 // next meeting's time) or its app's 24 px seat; at the right, small, the pin mark or `New`. At its
-// foot, its title and its line: the start's words (start-line.ts) or, once it has made something,
-// when it last did; one that can't run says what it needs there instead. It draws no peek of what
-// it made: that thing is already a card on the board above (C4). Hover and focus raise it and show
+// foot, its title and its line: its subject named in words when it has one (ESO-168), else the
+// start's words (start-line.ts) or, once it has made something, when it last did; one that can't run
+// says what it needs there instead. It draws no peek of what it made: that thing is already a card
+// on the board above (C4). Hover and focus raise it and show
 // the pin key; held, it keeps its hairline and loses its lift. One that needs an app opens that app's connect steps. Return starts it; `P` pins or
 // unpins it. It shows what the user gets and the words that start it, never a skill's name,
 // description or id.
@@ -25,7 +26,7 @@ import { KindMark } from "./KindMark";
 import { quoted } from "./next-moves";
 import { isShortened, lineCandidates, lineText, type StartLine, startLine } from "./start-line";
 import type { LastMade } from "./starter-order";
-import type { Subject } from "./starter-subject";
+import { type Subject, subjectLines } from "./starter-subject";
 import { NewMark } from "./StarterSearch";
 import { lastMade as lastMadeWords, needsApp, PIN, PINNED, UNPIN } from "./work-words";
 
@@ -114,10 +115,12 @@ export function StarterTile({
   const key = useRef<HTMLButtonElement>(null);
   const lineRef = useRef<HTMLSpanElement>(null);
   const fitted = useFittedLine(starter, key, lineRef);
+  const subjectTexts = subject ? subjectLines(subject) : [];
+  const subjectLine = subjectTexts[useFirstFitting(subjectTexts, key, lineRef, LINES)] ?? null;
   const words = quoted(starter);
   const madeLine = made ? lastMadeWords(weekdayDateOf(made.at)).replace(/^ · /, "") : null;
   const needsLine = needs ? needsApp(starter.needsName ?? "") : null;
-  const description = [words, madeLine, needsLine].filter(Boolean).join(", ");
+  const description = [words, subjectTexts[0], madeLine, needsLine].filter(Boolean).join(", ");
   const press = () => {
     if (needs) return onConnect();
     if (waits) return;
@@ -183,15 +186,18 @@ export function StarterTile({
           >
             {starter.title}
           </span>
-          {/* At rest, never only raised (V-R3): what it needs when it can't run, else when it last
-              made something, else what the start says. Only characters end it: no clamp (7.1). */}
+          {/* At rest, never only raised (V-R3): what it needs when it can't run, else its subject
+              in words, else when it last made something, else what the start says. Only characters
+              end it: no clamp (7.1); a subject that fits in no two lines leaves the line below it. */}
           <span
             ref={lineRef}
             data-start-line=""
-            data-line-form={needsLine ? "needs" : madeLine ? "made" : fitted.form}
+            data-line-form={
+              needsLine ? "needs" : subjectLine ? "subject" : madeLine ? "made" : fitted.form
+            }
             className="mt-0.5 text-faint text-pretty text-ink-3"
           >
-            {needsLine ?? madeLine ?? <LineWords line={fitted} />}
+            {needsLine ?? subjectLine ?? madeLine ?? <LineWords line={fitted} />}
           </span>
         </span>
       </button>

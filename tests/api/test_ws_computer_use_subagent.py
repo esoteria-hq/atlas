@@ -1,5 +1,5 @@
 """A computerUse Subagent drives the browser of the task that started it, one at a time, with
-Grok Bot's computerUse instructions: it reports a human step blocked, and never hands the user
+the computerUse instructions: it reports a human step blocked, and never hands the user
 the screen itself. A helper's own hand-over a profile kept from before (`helpers_hand_over`)
 hands the user that task's Screen."""
 
@@ -8,17 +8,17 @@ import time
 import pytest
 
 from tests.api.cloud_computers import name_cloud_computer
-from tests.api.grok_words import grok_words
 from tests.api.model_calls import at_rest
 from tests.api.rpc import Json, Rpc
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
 from tests.fakes.side_calls import is_side_call
+from tests.outside_words import outside_words
 from tests.waits import HANG_GUARD
 
-# Grok Bot's words (sign-in-guidance.ts:66, `fieldLabelsNotValues`).
+# Field labels, never values.
 LABEL_NEVER_VALUE = "name the site/step and each field's visible label, never its value"
-# Grok Bot: "quote the host's reason as written" (grok-re system-prompt/tools-all/TOOLS.md:243).
+# "Quote the host's reason as written."
 REFUSAL_AS_WRITTEN = (
     "If a tool refused, quote its reason as written, never a cause it didn't give, such as who "
     "filled a field or when."
@@ -79,7 +79,7 @@ def test_a_computeruse_subagent_drives_its_parents_browser_with_its_own_instruct
         "## Working fast",
         "Every tool call costs a model step of a few seconds",
         "## Workflow",
-        # Grok Bot's helper (grok-re system-prompt/helpers/computerUse.md:55): the chat hands over.
+        # The helper doesn't hand over: the chat does.
         "You can't talk to the user or hand off the screen.",
         "stop and say so clearly in your final report",
         "so the parent can take the next step",
@@ -87,14 +87,13 @@ def test_a_computeruse_subagent_drives_its_parents_browser_with_its_own_instruct
     ):
         assert section in prompt_sent(told), section
     assert "RequestTakeOver" not in prompt_sent(told)
-    assert grok_words(prompt_sent(told)) == []
+    assert outside_words(prompt_sent(told)) == []
     assert "`Status: done`, `Status: partial` or `Status: blocked`" in prompt_sent(told)
-    # Grok Bot's helper names a human step's fields by label, both where it stops at the step
+    # The helper names a human step's fields by label, both where it stops at the step
     # and where it reports the step blocked: a read never shows a password box's value.
     assert prompt_sent(told).count(LABEL_NEVER_VALUE) == 2, "a field's value can reach a report"
-    # The page view shows a password box as empty or as filled with its value hidden, as Grok
-    # Bot's does, so a report may say which: Grok Bot's helper has no rule against it
-    # (grok-re system-prompt/helpers/computerUse.md:45, :55).
+    # The page view shows a password box as empty or as filled with its value hidden, so a
+    # report may say which: the helper has no rule against it.
     assert "empty or filled" not in prompt_sent(told), "a report can't say a box is empty"
     # Live run 2026-11-17-08-07-23-65301 (c2): a report called the filled-password refusal an
     # Auto Review check and blamed browser autofill for a field the page's own script filled.

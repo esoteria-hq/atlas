@@ -314,7 +314,7 @@ async def test_a_job_set_due_during_its_run_runs_again_as_soon_as_it_ends(
 async def test_a_run_going_on_past_its_lease_keeps_its_job_and_is_recorded_once(
     database: sqlite3.Connection, clock: MovableClock
 ) -> None:
-    """A checkout can take longer than any lease picked for it (PR #134 issue 09): a run still
+    """A checkout can take longer than any lease picked for it: a run still
     working keeps its job, so it is never cut off, nor run a second time by another worker."""
     second_read = Recording(clock)
     with closing(connect()) as elsewhere:

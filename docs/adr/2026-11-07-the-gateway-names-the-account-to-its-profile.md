@@ -7,13 +7,8 @@ earlier today, because the user never chose it. With no typed name, Atlas had no
 although the user signed in to Atlas with Google or Microsoft and the gateway keeps that
 Account's `name` (`atlas/gateway/accounts.py`, `record_sign_in`). The engine never received it.
 
-Grok Bot names the user from the account they signed in to it with. The full name is sent with
-each request and read when the prompt is built
-(`deps.requestContext.resolve().userFullName`,
-`~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/src/runner/system-prompt-assembly.ts:641-645`),
-and the line is left out when there is none (`prompt-sections/user-identity-prompt.ts:4`).
-
-Atlas now does the same through the headers the gateway already owns:
+Now Atlas names the user from the account they signed in with, through the headers the gateway
+already owns, and leaves the name out when there is none:
 
 - **The gateway names the Account on each request it forwards with the profile's token.**
   Beside `x-atlas-device` and `x-atlas-device-kind` it sets `x-atlas-account-name`, the

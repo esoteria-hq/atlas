@@ -1,5 +1,5 @@
 """Asking first to use an app on the user's Mac (GLOSSARY: App permission card;
-.scratch/card-parity/issues/13-mac-app-permission.md, Grok Bot's "use-app" permission): a request's
+.scratch/card-parity/issues/13-mac-app-permission.md): a request's
 first `mac_app_*` call that sees into an app or acts in it, for an app the user doesn't always
 allow, raises "Let Atlas use Notes on your Mac?" in the request's chat and waits on it, the run
 ending there. Allow lets the request use that app, Always allow every request

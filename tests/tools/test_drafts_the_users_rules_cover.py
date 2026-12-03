@@ -288,7 +288,7 @@ def test_a_chats_draft_to_the_person_a_rule_covers_still_waits_for_the_users_sen
     database: sqlite3.Connection,
 ) -> None:
     """In a chat the draft card is what the user asked to see; a send the rule covers is the
-    model's SendEmail, as Grok Bot's chat does it (DraftExternalMessage's description)."""
+    model's SendEmail (DraftExternalMessage's description)."""
     answer, reviewer, context = _draft(
         database, "email.send", DANA, rules=(TO_DANA,), trigger="chat"
     )

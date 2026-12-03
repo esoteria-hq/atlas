@@ -1,7 +1,7 @@
 // Settings › Vault (vault.list, vault.save, vault.update, vault.save_login, vault.update_login,
 // vault.delete): the user's saved contact details and website logins, each with its "When to use"
 // line; adding one, editing one (a field may be cleared here), removing one behind a confirm; a
-// login's password always hidden, as Grok Bot's "Saved password, hidden", never shown or logged,
+// login's password always hidden ("Saved password, hidden"), never shown or logged,
 // and changed only here; and the engine's reason when it can't open the Vault.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";

@@ -27,8 +27,8 @@ from tests.fakes.side_calls import is_routine_description_call, routine_reading_
 from tests.waits import until
 
 DIGEST = (
-    "Go through the unread mail in Vivek's Gmail inbox and pick out the messages from real "
-    "people. Summarise each in one line. Results go to Vivek; when there is nothing new, say "
+    "Go through the unread mail in Rowan's Gmail inbox and pick out the messages from real "
+    "people. Summarise each in one line. Results go to Rowan; when there is nothing new, say "
     "nothing."
 )
 DESCRIBED = (
@@ -36,10 +36,10 @@ DESCRIBED = (
     "Stays quiet when there's nothing new."
 )
 # The side model never answers this one's description (the fake refuses an unscripted call).
-STUCK = "Every morning check the Acme renewal and tell Vivek where it stands."
+STUCK = "Every morning check the Acme renewal and tell Rowan where it stands."
 PIPELINE = {
     "name": "Monday pipeline",
-    "prompt": "Review Vivek's pipeline for deals gone quiet and tell Vivek which; say nothing "
+    "prompt": "Review Rowan's pipeline for deals gone quiet and tell Rowan which; say nothing "
     "when nothing moved.",
     "description": "Finds the deals that went quiet in your pipeline. Stays quiet when none did.",
     "schedule": "0 9 * * 1",
@@ -178,7 +178,7 @@ def test_atlas_saves_the_description_with_the_routine_and_writes_both_again_on_a
         PIPELINE["prompt"],
     )
 
-    changed = "Review Vivek's pipeline for deals gone quiet or due to close; tell Vivek which."
+    changed = "Review Rowan's pipeline for deals gone quiet or due to close; tell Rowan which."
     fake_openai.reply(READ_THE_SKILL)
     fake_openai.reply(
         ToolCall(
@@ -200,7 +200,7 @@ def test_atlas_saves_the_description_with_the_routine_and_writes_both_again_on_a
     fake_openai.reply(
         ToolCall(
             "UpdateRoutine",
-            {"action": "update", "id": saved["id"], "prompt": "Review Vivek's pipeline."},
+            {"action": "update", "id": saved["id"], "prompt": "Review Rowan's pipeline."},
         )
     )
     fake_openai.reply("Changed.")
@@ -213,7 +213,7 @@ def test_atlas_saves_the_description_with_the_routine_and_writes_both_again_on_a
         None,
     ]
     after = _listed(rpc)[saved["id"]]
-    assert (after["instruction"], after["description"]) == ("Review Vivek's pipeline.", None)
+    assert (after["instruction"], after["description"]) == ("Review Rowan's pipeline.", None)
 
 
 def test_the_routines_page_saves_its_description_and_an_edit_reads_from_the_saved_routine(
@@ -268,7 +268,7 @@ def test_each_run_is_shown_in_its_own_words_its_card_heading_and_what_it_deliver
         "routine.save",
         {
             "name": "Quiet deals",
-            "instruction": "Find Vivek's deals that went quiet and tell Vivek which.",
+            "instruction": "Find Rowan's deals that went quiet and tell Rowan which.",
             "description": "Finds the deals that went quiet.",
             "trigger": {"kind": "schedule", "cron": "0 8 * * 1-5"},
         },

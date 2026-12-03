@@ -19,9 +19,7 @@ unless the DocuSign copy already went through" (`2026-11-14-23-39-18-75358`), "I
 chased, connect GitHub and I'll hand … to a coding job" (`2026-11-15-00-00-34-6419`). The tool's
 description already said a Your move line is only what Atlas can't do and that a result asking
 the user to do something is not a result; the model wrote them anyway, so the rule moved into the
-check. Grok Bot has no such line: what needs the user is a card the model chooses or the server
-adds ("Only when a decision really needs the user; otherwise it decides and carries on", and the
-Connect card where "the connect card is the ask", `~/code/atlas-studies/grokbot/CARDS.md:22,41`).
+check.
 
 A routine's run keeps the line: the user asked for that work, and its report may name a next step
 only they take ("Call the three heads of sales this week").

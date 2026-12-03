@@ -636,7 +636,7 @@ REQUEST_TAKE_OVER = _schema(
         "idp_domain": {
             "type": "string",
             "description": "When the browser is on an SSO/IdP page, the IdP host from the URL"
-            ' bar (e.g. "anysphere.okta.com", "accounts.google.com",'
+            ' bar (e.g. "acme.okta.com", "accounts.google.com",'
             ' "login.microsoftonline.com"). Omit on a direct app login with no separate IdP.',
         },
         "url": {

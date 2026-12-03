@@ -2,7 +2,7 @@
 // Atlas wrote for the rep, today's on top and each kind under its tab, a reader with its sections
 // and the others of its kind, unread marks that clear on opening, and Home's Today's output: the
 // morning brief open as a card while unread, every other document made today a row each, read or
-// not (Akash 2026-10-30; the developer, 2026-11-04).
+// not.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeDocuments, type FakeDocument } from "./fake-documents";

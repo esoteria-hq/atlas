@@ -226,7 +226,7 @@ export class EngineClient {
 
   /** Atlas looks reachable again (the network came back, or the server answered its sign-in
    * check): a dial waiting its turn goes now (within 250 ms), its failures forgotten, rather than
-   * after a wait that grew while Atlas was out of reach (Grok Bot's network and backend return). */
+   * after a wait that grew while Atlas was out of reach. */
   reachable(): void {
     if (this.link.kind !== "waiting") return;
     this.redial("network-returned", { reconnect: this.link.reconnect, failures: 0 });

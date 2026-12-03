@@ -13,8 +13,11 @@ on:
   pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
 
+# A PR's newer event replaces its older run. A PR's number names its group, never its ref: once a PR
+# is merged, an edit to its description (the CI provider writes one as it merges) runs here with
+# the base branch as its ref, and merged PRs sharing that group would cancel each other's checks.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -25,7 +28,10 @@ jobs:
   # `changes` chooses for its own: the machine's runner label while it is up and OWN_RUNNERS is
   # `on`, else empty, and each job runs on Blacksmith. Two vCPUs for a second's work.
   where:
-    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    # A draft PR isn't checked until it's ready. A merged or closed PR isn't checked at all: an edit
+    # to its description still runs here, but checks out the base branch's tip and would judge
+    # whatever merged last, on this PR's head. In the queue there is no PR, so every job runs.
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.state != 'closed' }}
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5
     # Reads ci.yml's runs, to see whether the machine is down though its runners show online.
@@ -52,7 +58,7 @@ jobs:
   evidence:
     needs: where
     # Even when `where` failed, so a required check is never skipped into passing.
-    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && github.event.pull_request.state != 'closed' }}
     runs-on: ${{ needs.where.outputs.machine || 'blacksmith-2vcpu-ubuntu-2404' }}
     timeout-minutes: 5
     permissions:
@@ -82,20 +88,28 @@ jobs:
         env:
           QUEUED: ${{ github.event.merge_group.head_ref }}
           GH_TOKEN: ${{ github.token }}
+      # A change lands only when every check on the queue's commit passed, and `where` isn't
+      # required itself, so the required `evidence` fails when `where` didn't pass.
+      - if: ${{ !cancelled() && needs.where.result != 'success' }}
+        run: |
+          echo "::error::where ended $WHERE, and every check must pass"
+          exit 1
+        env:
+          WHERE: ${{ needs.where.result }}
 
   # The pictures a cloud session uploaded through an `evidence-upload/` branch that this PR's
   # description links move under refs/evidence/ now, not at evidence-uploads.yml's next run. Only
-  # this job may write, and only refs: the mover pushes nothing else.
+  # this job may write, and only refs: the mover pushes nothing else. A queued change has no
+  # description to read, so the queue shows it skipped. It shares no concurrency group with the
+  # other movers: GitHub keeps one waiting job per group and cancels the rest, and a mover that
+  # finds an upload already moved counts it as moved (scripts/move_evidence_uploads.py).
   move-uploads:
     needs: where
-    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.state != 'closed' }}
     runs-on: ${{ needs.where.outputs.machine || 'blacksmith-2vcpu-ubuntu-2404' }}
     timeout-minutes: 5
     permissions:
       contents: write
-    concurrency:
-      group: evidence-uploads
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
@@ -107,7 +121,7 @@ jobs:
   # title checks it again.
   linear-issue:
     needs: where
-    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && github.event.pull_request.state != 'closed' }}
     runs-on: ${{ needs.where.outputs.machine || 'blacksmith-2vcpu-ubuntu-2404' }}
     timeout-minutes: 5
     permissions:

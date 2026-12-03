@@ -26,7 +26,7 @@ from tests.waits import HANG_GUARD
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 PRICING = b"Pilot pricing: 12 seats at USD 100 per month."
 EMAIL = {"to": ["sam@acme.com"], "subject": "Pilot pricing", "body": "Here it is, Sam."}
 

@@ -2,7 +2,7 @@
 with its kind and the field on the cloud computer's page it goes in, the page's origin, the reason,
 and whether a one-field one-time code submits once filled. A leaf, so the tool
 (`tools.secure_form`), the store and the wire contracts (`api/contracts/secure_forms.py`) share one
-shape (.scratch/cloud-computer-grok/spec.md, The Secure Form)."""
+shape (docs/specs/2026-10-29-cloud-computer.md, The Secure Form)."""
 
 from collections.abc import Sequence
 from typing import Annotated, Literal, Self
@@ -88,7 +88,7 @@ class FormField(BaseModel):
 
     @model_validator(mode="after")
     def _shown_hidden_is_secret(self) -> Self:
-        """A field shown hidden is handled as a secret, as Grok Bot's masked field is one: a
+        """A field shown hidden is handled as a secret, as a masked field is: a
         plain value asked hidden is `other_secret`, so it never goes into a search box or
         stays readable on the page. A username is always shown."""
         if self.kind == "username":

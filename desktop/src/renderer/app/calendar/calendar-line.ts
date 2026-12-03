@@ -32,8 +32,8 @@ export function calendarLine(page: {
   if (thisMonth.isPending) return { text: "Reading your calendar.", acts: [] };
   if (thisMonth.isError) {
     return {
-      text: "Atlas can't reach your calendar right now. It tries again on its own.",
-      acts: [],
+      text: "Atlas couldn't read your calendar. Nothing was changed.",
+      acts: [{ label: "Try again", run: () => void thisMonth.refetch() }],
     };
   }
   const read = thisMonth.data ?? month.data;
@@ -75,7 +75,12 @@ function otherMonth(page: Parameters<typeof calendarLine>[0]): { text: string; a
   const { month, y, mo, today, now } = page;
   const back: LineAct[] = [{ label: "Back to today", run: page.toToday }];
   if (month.isPending) return { text: "Reading your calendar.", acts: back };
-  if (month.isError) return { text: "Atlas can't reach your calendar right now.", acts: back };
+  if (month.isError) {
+    return {
+      text: "Atlas couldn't read your calendar. Nothing was changed.",
+      acts: [{ label: "Try again", run: () => void month.refetch() }, ...back],
+    };
+  }
   if (!month.data) return { text: "This Atlas can't read a calendar yet.", acts: back };
   const list = month.data.meetings;
   if (month.data.calendar === "off" && list.length === 0) {

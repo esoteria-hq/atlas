@@ -1,22 +1,28 @@
 // Sharing a file or Canvas, the user's own action (.scratch/files-and-documents/issues/20): it is
 // private until they share it, with named people (who sign in at Atlas's website with those
 // emails to open it) or as a link that ends. Every share open now is listed, with who or which
-// link, when it ends, Copy link and Revoke, which stops it at once.
+// link, when it ends, Copy link and Revoke, which stops it at once. Where nobody else can reach
+// Atlas (a self-hosted one), a link would open only on the user's own computer, so it offers the
+// file itself instead: Download, with the one line why.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import type { ShareView } from "../../../contract/generated";
+import type { DriveFileView, ShareView } from "../../../contract/generated";
 import { reason } from "../../api";
 import { useSources } from "../../api/sources";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
+import { downloadFile, downloadWords } from "./download";
 
 /** How long a link may stay open, as the user picks it. */
 const LINK_DAYS = [1, 7, 30] as const;
 
 export const sharesKey = (fileId: string) => ["shares", fileId] as const;
 
-export function SharePanel({ fileId, name }: { fileId: string; name: string }) {
+type SharedFile = { id: string; name: string; kind?: string; driveFile?: DriveFileView | null };
+
+export function SharePanel({ file }: { file: SharedFile }) {
+  const { id: fileId, name } = file;
   const sources = useSources();
   const queries = useQueryClient();
   const shares = useQuery({ queryKey: sharesKey(fileId), queryFn: () => sources.shares(fileId) });
@@ -63,7 +69,8 @@ export function SharePanel({ fileId, name }: { fileId: string; name: string }) {
     }
   };
 
-  const open = shares.data ?? [];
+  if (shares.data?.reachable === false) return <DownloadInstead file={file} />;
+  const open = shares.data?.shares ?? [];
   return (
     <section
       aria-label={`Sharing ${name}`}
@@ -74,39 +81,75 @@ export function SharePanel({ fileId, name }: { fileId: string; name: string }) {
       ) : (
         <OpenShares shares={open} onRevoke={(share) => void revoke(share)} />
       )}
-      <form onSubmit={submitPeople} className="flex flex-wrap items-center gap-2">
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-faint text-ink-3">
-          Share with people
-          <input
-            value={people}
-            onChange={(event) => setPeople(event.target.value)}
-            placeholder="dana@acme.com"
-            className="rounded-[6px] bg-paper px-3 py-1.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair)]"
-          />
-        </label>
-        <Button type="submit" variant="quiet" size="sm" disabled={busy || !people.trim()}>
-          Share
+      {shares.data?.reachable === true && (
+        <>
+          <form onSubmit={submitPeople} className="flex flex-wrap items-center gap-2">
+            <label className="flex min-w-0 flex-1 flex-col gap-1 text-faint text-ink-3">
+              Share with people
+              <input
+                value={people}
+                onChange={(event) => setPeople(event.target.value)}
+                placeholder="dana@acme.com"
+                className="rounded-[6px] bg-paper px-3 py-1.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair)]"
+              />
+            </label>
+            <Button type="submit" variant="quiet" size="sm" disabled={busy || !people.trim()}>
+              Share
+            </Button>
+          </form>
+          <div className="flex flex-wrap items-center gap-2 text-faint text-ink-3">
+            <label className="flex items-center gap-2">
+              Or a link that ends in
+              <select
+                value={days}
+                onChange={(event) => setDays(Number(event.target.value))}
+                className="rounded-[6px] bg-paper px-2 py-1 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair)]"
+              >
+                {LINK_DAYS.map((count) => (
+                  <option key={count} value={count}>
+                    {count} {count === 1 ? "day" : "days"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button
+              variant="quiet"
+              size="sm"
+              disabled={busy}
+              onClick={() => void shareWith({ days })}
+            >
+              Make link
+            </Button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Share on an Atlas nobody else can reach: the file to send yourself, and why there's no link. */
+function DownloadInstead({ file }: { file: SharedFile }) {
+  const sources = useSources();
+  const [busy, setBusy] = useState(false);
+  const words = downloadWords(file);
+  const download = async () => {
+    setBusy(true);
+    await downloadFile(sources, file);
+    setBusy(false);
+  };
+  return (
+    <section
+      aria-label={`Sharing ${file.name}`}
+      className="flex flex-wrap items-center gap-3 rounded-paper px-4 py-3.5 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+    >
+      <p className="m-0 min-w-0 flex-1 text-meta text-ink-2">
+        Links need Atlas to be reachable from the internet.
+      </p>
+      {words && (
+        <Button variant="quiet" size="sm" disabled={busy} onClick={() => void download()}>
+          {words}
         </Button>
-      </form>
-      <div className="flex flex-wrap items-center gap-2 text-faint text-ink-3">
-        <label className="flex items-center gap-2">
-          Or a link that ends in
-          <select
-            value={days}
-            onChange={(event) => setDays(Number(event.target.value))}
-            className="rounded-[6px] bg-paper px-2 py-1 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair)]"
-          >
-            {LINK_DAYS.map((count) => (
-              <option key={count} value={count}>
-                {count} {count === 1 ? "day" : "days"}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button variant="quiet" size="sm" disabled={busy} onClick={() => void shareWith({ days })}>
-          Make link
-        </Button>
-      </div>
+      )}
     </section>
   );
 }

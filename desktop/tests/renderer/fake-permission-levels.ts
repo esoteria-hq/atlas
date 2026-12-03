@@ -20,7 +20,8 @@ export function action(
     effect: "changes",
     enabled: true,
     level: "auto_review",
-    leveled: !["reads", "drafts"].includes(given.effect ?? "changes"),
+    leveled: !["reads", "drafts"].includes(given.effect ?? "changes") && !given.always_asks,
+    always_asks: false,
     makes_drafts: false,
     drafts_off: false,
     ...given,
@@ -45,6 +46,11 @@ export class FakePermissionLevels {
       const revision = this.revisions.get(params.connection_id);
       if (params.enabled && revision !== undefined && params.expected_revision !== revision)
         return refuse({ code: INVALID_PARAMS, message: "Tools changed." });
+      if (params.level != null && row.always_asks)
+        return refuse({
+          code: INVALID_PARAMS,
+          message: "This action always asks you first, so it has no level.",
+        });
       if (params.level != null && !row.leveled)
         return refuse({ code: INVALID_PARAMS, message: "An action that only reads has no level." });
       if (params.drafts_off != null && !row.makes_drafts)

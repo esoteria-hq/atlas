@@ -1,8 +1,7 @@
-"""A routine's run, a brief's and an Open item's check read the chat's prompt, as Grok Bot's routine
-run reads its main prompt (`buildSandAutomationSubagentSystemPrompt`): the chat's sections without
-those only a live chat needs, their own run section first after who Atlas is, and the chat's blocks
-with the user's memory and the Rolodex's index. Task helpers keep their own short prompt, with no
-memory, as Grok Bot's do."""
+"""A routine's run, a brief's and an Open item's check read the chat's prompt: the chat's sections
+without those only a live chat needs, their own run section first after who Atlas is, and the
+chat's blocks with the user's memory and the Rolodex's index. Task helpers keep their own short
+prompt, with no memory."""
 
 import re
 from collections.abc import Callable
@@ -28,7 +27,7 @@ RUN_HEADINGS = {
     "brief": "## Brief run",
     "openItemCheck": "## Open item check",
 }
-# The chat's sections a run nobody watches leaves out, as Grok Bot's routine run leaves them out.
+# The chat's sections a run nobody watches leaves out.
 LIVE_CHAT_ONLY = ["## How a turn works", "## Files and visuals", "## Asking for decisions"]
 # The chat's sections a run reads as the chat does.
 SHARED = [

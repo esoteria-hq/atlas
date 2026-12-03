@@ -39,7 +39,7 @@ made), and a HEIC, HEIF or TIFF as the JPEG the engine draws of it, downloaded a
 an empty pane the user hasn't closed in that session. At 900px and below the pane takes the chat's
 place with Back to chat. A reopened session starts with it closed.
 
-Since 2026-11-11 a reply carries no compact cloud computer card (Grok Bot's way): a chat that used
+Since 2026-11-11 a reply carries no compact cloud computer card: a chat that used
 the cloud computer has one Cloud computer entry at its top, with the computer's stage (Sleeping,
 Waking up…, Awake), lit while Atlas or a helper is on it, whose click shows the current computer
 (`docs/guides/desktop/screen.md`). The only computer card in a reply is Atlas asking the user for a

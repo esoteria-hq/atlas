@@ -90,15 +90,15 @@ def test_a_failed_call_is_refused_not_answered_with_none_and_the_next_visit_asks
 def test_atlas_is_told_who_the_user_is_so_their_own_name_on_a_page_is_them(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """Live 2026-11-03 a meeting's suggestions asked "Who is Vivek at Esoteria?" of Vivek's own
-    meeting. The name is the one Account shows: here the Account Vivek signed in to Atlas with."""
+    """Live 2026-11-03 a meeting's suggestions asked "Who is Rowan at Esoteria?" of Rowan's own
+    meeting. The name is the one Account shows: here the Account Rowan signed in to Atlas with."""
     with closing(connect()) as database:
-        sign_in_name.remember(database, "Vivek")
+        sign_in_name.remember(database, "Rowan")
         save_connection(
             database,
             provider="google",
-            address="vivek@esoteria.ai",
-            name="Vivek",
+            address="rowan@example.com",
+            name="Rowan",
             scopes=(),
             now=1_000.0,
         )
@@ -106,14 +106,14 @@ def test_atlas_is_told_who_the_user_is_so_their_own_name_on_a_page_is_them(
     meeting = {
         "kind": "meeting",
         "title": "Daily catch-up",
-        "lines": ["Guests: Akash (akash@esoteria.ai), Vivek (vivek@esoteria.ai)"],
+        "lines": ["Guests: Sasha (sasha@example.com), Rowan (rowan@example.com)"],
     }
 
     rpc.call("page.suggest", {"page": meeting})
 
     sent = str(conversation(suggestions_asked(fake_openai)[0]))
-    assert "Name: Vivek" in sent
-    assert "Own addresses: vivek@esoteria.ai" in sent
+    assert "Name: Rowan" in sent
+    assert "Own addresses: rowan@example.com" in sent
 
 
 def test_the_wire_and_the_store_name_the_same_icons() -> None:
@@ -182,14 +182,14 @@ def test_a_page_with_a_subject_is_sent_with_what_atlas_knows_about_it_and_the_us
     rpc: Rpc, fake_openai: FakeOpenAI, isolated_home: Path
 ) -> None:
     seed_dana()
-    write_entries(isolated_home, "USER.md", "Vivek is a founder and engineer, not in sales.")
+    write_entries(isolated_home, "USER.md", "Rowan is a founder and engineer, not in sales.")
     fake_openai.reply({"asks": [NUDGE]}, when=is_page_suggestions_call)
 
     assert rpc.call("page.suggest", {"page": DANA_PAGE}) == {"asks": [NUDGE]}
 
     [asked] = suggestions_asked(fake_openai)
     sent = str(conversation(asked))
-    assert "Vivek is a founder and engineer, not in sales." in sent
+    assert "Rowan is a founder and engineer, not in sales." in sent
     assert "## The page's subject: a person" in sent
     # Live 2026-11-18 "last touch 2026-10-28" read as a call: "Find notes from my last Victor
     # Hale call", when Atlas knew of no call.
@@ -204,7 +204,7 @@ def test_a_changed_memory_line_asks_again_and_a_new_chat_alone_does_not(
     rpc: Rpc, fake_openai: FakeOpenAI, isolated_home: Path
 ) -> None:
     seed_dana()
-    write_entries(isolated_home, "USER.md", "Vivek is a founder.")
+    write_entries(isolated_home, "USER.md", "Rowan is a founder.")
     fake_openai.reply({"asks": [NUDGE]}, when=is_page_suggestions_call)
     rpc.call("page.suggest", {"page": DANA_PAGE})
 
@@ -212,7 +212,7 @@ def test_a_changed_memory_line_asks_again_and_a_new_chat_alone_does_not(
     rpc.call("page.suggest", {"page": DANA_PAGE})
     assert len(suggestions_asked(fake_openai)) == 1
 
-    write_entries(isolated_home, "USER.md", "Vivek is an engineer.")
+    write_entries(isolated_home, "USER.md", "Rowan is an engineer.")
     fake_openai.reply({"asks": []}, when=is_page_suggestions_call)
     assert rpc.call("page.suggest", {"page": DANA_PAGE}) == {"asks": []}
     assert len(suggestions_asked(fake_openai)) == 2

@@ -52,8 +52,8 @@ def saved(database: sqlite3.Connection) -> dict[str, str]:
 
 
 def prompt_lines(database: sqlite3.Connection) -> list[str]:
-    """One `- name: note` line per connected connector with a note, as Grok Bot's Connector
-    custom instructions list them, the note's line breaks made spaces; a connector no longer
+    """One `- name: note` line per connected connector with a note, the
+    note's line breaks made spaces; a connector no longer
     connected says nothing."""
     notes = saved(database)
     return [

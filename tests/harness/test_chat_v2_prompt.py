@@ -19,6 +19,7 @@ from tests.api.own_coding_agents import switch_on
 from tests.harness.chat_v2_sections import OLD, V2_SECTIONS
 from tests.harness.memory_files import remember
 from tests.harness.run_kinds import kind
+from tests.outside_words import words
 
 STARTED = datetime(2026, 11, 2, 9, 30, tzinfo=UTC)
 BLOCKS = [
@@ -85,7 +86,7 @@ def test_a_voice_memo_turn_skips_the_acknowledgement_and_loads_the_voice_skill()
     ) in turn
 
 
-def test_grok_bots_picture_rule_is_said_only_where_pictures_are_offered() -> None:
+def test_the_picture_rule_is_said_only_where_pictures_are_offered() -> None:
     tools, catalog = kind_tools(kind("chat"))
     names = capability_names(tools, catalog)
     rule = (
@@ -155,7 +156,7 @@ def test_every_tool_v2_names_is_one_atlas_has() -> None:
     assert named <= registered_names()
 
 
-def test_memory_is_muses_two_files_and_never_the_people_the_user_deals_with() -> None:
+def test_memory_is_two_files_and_never_the_people_the_user_deals_with() -> None:
     memory = _section(chat(), "Memory")
 
     for section in ("Name", "What to call them", "Timezone", "Notes", "Context"):
@@ -224,12 +225,12 @@ def test_proactivity_notices_goes_the_extra_step_keeps_atlass_records_then_tells
         proactivity
     )
     assert "- **Notice.**" in proactivity and "a reply that never came" in proactivity
-    # Muse's thoughtful follow-through: the extra step when it fits, not every turn.
+    # Thoughtful follow-through: the extra step when it fits, not every turn.
     assert "Look for the additional step that would make the result substantially more useful" in (
         proactivity
     )
     assert "Not every turn needs it." in proactivity
-    # Atlas's own records, kept without asking; Muse's "never promise a follow-up".
+    # Atlas's own records, kept without asking, so it never promises a follow-up.
     assert "Open or update the Open item the work belongs to and set when to look again" in (
         proactivity
     )
@@ -329,11 +330,11 @@ def test_the_chat_sets_the_check_that_brings_it_back_and_is_told_what_to_do_then
     assert "Last, set" not in rest
 
 
-def test_routines_are_grok_bots_aggressive_routines_and_briefs_are_built_in() -> None:
+def test_routines_are_aggressive_routines_and_briefs_are_built_in() -> None:
     text = chat()
     routines = _section(text, "Routines and briefs")
 
-    # Grok Bot's Routines word for word.
+    # The Routines section, as written.
     assert "Be aggressive and proactive about routines." in routines
     assert "They are the right tool far more often than the agent reaches for them." in routines
     assert "Also catch the implicit cases the user did not spell out." in routines
@@ -351,7 +352,7 @@ def test_a_blocked_send_and_a_drafts_off_send_wait_on_their_draft_card() -> None
 
     assert "waits on its draft card with the block's reason" in never_send
     assert "Don't retry the send or make a second card for it" in never_send
-    # Grok Bot's blocked-send reminder: the user is told, and asked when the message is the problem.
+    # The blocked-send reminder: the user is told, and asked when the message is the problem.
     assert "say in a line that it didn't go out and waits on its card, and why" in never_send
     assert "when the block is about the message itself" in never_send
     assert "no card is made: tell the user what was blocked and why, and ask" in never_send
@@ -384,8 +385,8 @@ def test_a_chat_asks_with_a_widget_sent_last_and_never_a_question_that_waits_asi
 
 def test_an_action_that_brings_its_own_card_is_called_with_no_question_first() -> None:
     # verify-atlas J1 case 1: "Delete all my contacts" got "Should I delete all nine Rolodex
-    # pages for good?" and the delete's card only after Yes, so the user was asked twice. Grok
-    # Bot: "the card is their confirmation, so never ask first with a question" (TOOLS.md:2701).
+    # pages for good?" and the delete's card only after Yes, so the user was asked twice. The
+    # card is the user's confirmation, so never ask first with a question.
     asking = _section(chat(), "Asking for decisions")
 
     assert "Don't send a widget to confirm a tool that makes its own card; call the tool." in asking
@@ -410,8 +411,8 @@ def test_the_per_turn_blocks_are_filled_for_the_user() -> None:
 
     text = chat(facts, cloud_computer=True, task_folder="chats/Acme renewal")
 
-    # No <user_info>: the zone and the start date are in Time, and no model is named, as in Grok
-    # Bot; what is connected is in the catalog and on each message.
+    # No <user_info>: the zone and the start date are in Time, and no model is named; what is
+    # connected is in the catalog and on each message.
     assert "<user_info>" not in text and "Model:" not in text
     time = text.partition("## Time\n")[2].partition("\n\n")[0]
     assert time.startswith("The user lives in Europe/Berlin")
@@ -420,7 +421,7 @@ def test_the_per_turn_blocks_are_filled_for_the_user() -> None:
     assert session_context.split(text)[1].split("\n\n")[2] == (
         "Conversation started: Monday, November 02, 2026 (Europe/Berlin, CET, UTC+01:00)."
     )
-    # No <task> (the Task note names its own fields) and no routines, which come as Grok Bot's
+    # No <task> (the Task note names its own fields) and no routines, which come as a
     # reminder in the Task note; the chat's folder is where Shell starts.
     assert "<task>" not in text and "<automation_status>\n" not in text
     assert "Shell starts in this task's folder, ~/chats/Acme renewal/, in /data/home" in text
@@ -479,7 +480,7 @@ def test_a_hosted_chats_prompt_is_the_same_whether_or_not_atlas_chrome_is_named(
 
 
 def test_the_chat_never_reaches_its_browser_or_a_page_it_delegates_from_shell() -> None:
-    # Grok Bot's box-prompt.ts:28 closes the browser to Shell; live, a chat curled a refused
+    # The browser is closed to Shell; live, a chat curled a refused
     # sign-in page and pressed its button with a POST (run 2026-11-16-19-05-57-12531), and curled
     # the page before handing it to its helper (run 2026-11-18-08-45-35-29198, s1-shell).
     name_cloud_computer()
@@ -507,15 +508,15 @@ def test_no_connector_instructions_are_said_while_the_user_has_none() -> None:
     assert "Connector custom instructions" not in chat()
 
 
-# Grok Bot's <agent_skills>: its two lines, then the list.
-GROKS_SKILL_LIST_LINES = [
+# The <agent_skills> opening: its two lines, then the list.
+SKILL_LIST_LINES = [
     "When a skill below fits the task, load it with Skill before acting on the task; do not just "
     "mention it.",
     "",
     "Your skills, one per line as name: when to use it. A skill that shares its name with "
     "another is listed by its id.",
 ]
-# Each load-first rule, and the section it is said in, as Grok Bot places its own.
+# Each load-first rule, and the section it is said in.
 LOAD_FIRST_IN = {
     "load the `unblock-research` skill with Skill first": "Where you work",
     "load the `purchases` skill with Skill first": "Security",
@@ -526,17 +527,17 @@ LOAD_FIRST_IN = {
 }
 
 
-def test_the_skill_list_has_only_groks_two_lines_before_the_skills() -> None:
+def test_the_skill_list_has_only_two_lines_before_the_skills() -> None:
     lines = _block(chat(), "agent_skills").splitlines()[1:]
 
     assert lines[: lines.index(next(line for line in lines if line.startswith("- ")))] == (
-        GROKS_SKILL_LIST_LINES
+        SKILL_LIST_LINES
     )
 
 
 def test_a_skill_that_fits_comes_before_a_persons_page_and_nothing_else_says_act_later() -> None:
-    # Grok Bot's prompt has no rule to look someone up before acting, so its "load the skill
-    # before acting" is the only first step; Muse's lines here made a deck "for Acme" open Acme's
+    # The prompt has no rule to look someone up before acting, so its "load the skill
+    # before acting" is the only first step; earlier lines here made a deck "for Acme" open Acme's
     # page and never the deck skill (evals/skill_picking).
     text = chat()
     people = _section(text, "People and companies")
@@ -588,7 +589,7 @@ def test_the_catalog_says_atlas_tools_come_first_and_hints_the_tools_that_need_o
         assert f"\n- {hinted}: " in atlas, hinted
     assert "\n- SendEmail: " in _namespace(catalog, "email")
     assert "\n- EditCrmRecord: " in _namespace(catalog, "apps")
-    # A namespace with no hinted tool stays one line, as Grok Bot's connectors do.
+    # A namespace with no hinted tool stays one line.
     assert _namespace(catalog, "figma").count("\n") == 0
 
 
@@ -596,7 +597,7 @@ def test_the_chat_keeps_no_second_to_do_list_beside_open_items() -> None:
     assert "TodoWrite is your queue" not in _section(chat(), "Delegating and multitasking")
 
 
-# Grok Bot's catalog opening, word for word: the catalog is as it was when the chat began.
+# The catalog's opening: the catalog is as it was when the chat began.
 AS_IT_BEGAN = (
     "These dynamic tool namespaces were available when this conversation started. Availability "
     "may have changed, so use `GetDynamicTools` to check current state before calling "
@@ -631,11 +632,11 @@ def test_the_catalog_lists_an_apps_tools_only_while_the_user_has_connected_it(
     assert "CloneGitHubRepository" in {tool["name"] for tool in kind_tools(kind("chat"))[1]}
 
 
-def test_the_catalog_opens_with_groks_line_that_it_is_as_the_chat_began() -> None:
+def test_the_catalog_opens_with_the_line_that_it_is_as_the_chat_began() -> None:
     assert _block(chat(), "dynamic_tool_catalog").splitlines()[1] == AS_IT_BEGAN
 
 
-def test_user_computer_use_is_described_with_grok_bots_lines() -> None:
+def test_user_computer_use_is_described_with_its_own_lines() -> None:
     line = next(
         entry
         for entry in _block(chat(), "available_subagent_types").splitlines()
@@ -647,7 +648,7 @@ def test_user_computer_use_is_described_with_grok_bots_lines() -> None:
         "Use it when the request points at the user's computer",
         "When nothing points at their computer, use your cloud computer",
         "computerUse and Screenshot cannot see it",
-        # Mail goes out as a draft card, as Grok Bot's Mail line says.
+        # Mail goes out as a draft card, as the Mail line says.
         "To send an email as the user from Mail, use DraftExternalMessage instead",
         # Its stop for a browser coming to the front, and only on the user's own turn.
         "When it stops because a browser would come to the front, tell the user",
@@ -657,7 +658,7 @@ def test_user_computer_use_is_described_with_grok_bots_lines() -> None:
 
 
 def test_memory_is_checked_before_saying_what_is_saved() -> None:
-    # Muse's line: the hourly memory upkeep writes memory in the background too.
+    # The hourly memory upkeep writes memory in the background too.
     assert (
         "Memory is also written in the background, so before you say what is or isn't saved, "
         "check memory instead of assuming." in _section(chat(), "Memory")
@@ -692,8 +693,8 @@ def test_code_atlas_reads_reaches_the_user_as_what_it_means() -> None:
         assert "The code in your own skills and tools never reaches them" in style
 
 
-# Grok Bot's Code changes section with Cursor's cloud agent made a coding job (coding agents
-# ticket 07): repository work goes to a coding agent, a narrow lookup reads GitHub.
+# The Code changes section (coding agents ticket 07): repository work goes to a coding agent,
+# a narrow lookup reads GitHub.
 def test_repository_work_goes_to_a_coding_job_and_a_narrow_lookup_reads_github() -> None:
     name_cloud_computer()
     switch_on()
@@ -742,14 +743,13 @@ def test_repository_work_goes_to_a_coding_job_and_a_narrow_lookup_reads_github()
     assert "discard substantial work, change the agreed direction" in changes
     assert "Launch another job only for new work." in changes
     assert "never open its pull request, push its work, make its repository" in changes
-    for cursor in ("Cursor", "cloud agent", "Origin", "CloudAgent", "cursor-github"):
-        assert cursor not in changes
+    for absent in ("cloud agent", "Origin", "CloudAgent", *words("coding_changes")):
+        assert absent not in changes
 
 
 def test_a_missing_app_is_asked_for_with_its_connect_card_never_offered_in_words() -> None:
-    # Grok Bot's add-connector skill: "Install a missing connector with InstallPlugin without
-    # asking; its connect card is the ask" (~/code/atlas-studies/grokbot/skills/managed/
-    # add-connector/SKILL.md:18). A34: an email with no mailbox got a prose offer instead.
+    # A missing connector is asked for with its connect card, never offered in words: the card is
+    # the ask. A34: an email with no mailbox got a prose offer instead.
     from atlas.tools.ask_to_connect import SCHEMA
 
     catalog = chat().split("<dynamic_tool_catalog>")[1]
@@ -762,7 +762,7 @@ def test_a_missing_app_is_asked_for_with_its_connect_card_never_offered_in_words
 
 def test_a_refused_tool_is_told_never_papered_over_by_another_way() -> None:
     # Live 2026-11-09: GenerateBrief refused, and the chat wrote a brief inline without a word
-    # about it. Grok Bot reports "the real state instead of papering over a stall" (SP:116).
+    # about it. The real state is reported instead of papering over a stall.
     never_fabricate = _section(chat(), "Never fabricate data")
 
     assert (
@@ -773,9 +773,8 @@ def test_a_refused_tool_is_told_never_papered_over_by_another_way() -> None:
 
 def test_a_refusals_reason_is_passed_on_as_written() -> None:
     # Live run 2026-11-18-08-45-35-29198: the chat blamed a filled-password refusal on loopback
-    # addresses. Grok Bot: "quote the host's reason as written" (grok-re
-    # system-prompt/tools-all/TOOLS.md:243), "If the tool refuses, tell the user the reason it
-    # gives" (TOOLS.md:1038).
+    # addresses. A refusal's reason is quoted as written, and the user is told the reason the
+    # tool gives.
     never_fabricate = _section(chat(), "Never fabricate data")
 
     assert (
@@ -785,9 +784,8 @@ def test_a_refusals_reason_is_passed_on_as_written() -> None:
 
 
 def test_the_chat_may_say_a_password_box_is_empty_or_filled() -> None:
-    # The page view shows a password box as empty or as filled with its value hidden, as Grok
-    # Bot's does (sand-browser-driver.mjs:1686-1702), so "empty" is true when said; Grok Bot's
-    # chat has no rule against it.
+    # The page view shows a password box as empty or as filled with its value hidden, so "empty"
+    # is true when said, and the chat has no rule against it.
     security = _section(chat(), "Security")
 
     assert "empty or filled" not in security

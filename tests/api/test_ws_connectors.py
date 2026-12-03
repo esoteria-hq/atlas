@@ -413,11 +413,11 @@ def test_registered_api_sign_in_requires_the_client_secret_as_well_as_the_id(
 def test_the_reps_connections_are_listed_under_their_connector_with_where_they_stand(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "vivek@esoteria.ai", name="Vivek")
-    connect_google(rpc, browser, fake_google, "vivek@gmail.com")
-    fake_google.revoke_sign_in("vivek@gmail.com")
+    connect_google(rpc, browser, fake_google, "rowan@acme.example", name="Rowan")
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
+    fake_google.revoke_sign_in("rowan@example.com")
     fake_openai.reply(
-        ToolCall("SearchEmailThreads", {"words": "contract", "account": "vivek@gmail.com"})
+        ToolCall("SearchEmailThreads", {"words": "contract", "account": "rowan@example.com"})
     )
     fake_openai.reply("Done.")
     rpc.submit(rpc.call("session.create")["session_id"], "Find the contract")
@@ -428,10 +428,10 @@ def test_the_reps_connections_are_listed_under_their_connector_with_where_they_s
         (c["provider"], c["address"], c["name"], c["state"], c["problem"])
         for c in connectors["google"]["connections"]
     ] == [
-        ("google", "vivek@esoteria.ai", "Vivek", "connected", None),
+        ("google", "rowan@acme.example", "Rowan", "connected", None),
         (
             "google",
-            "vivek@gmail.com",
+            "rowan@example.com",
             "",
             "needs_reconnect",
             "Google no longer accepts Atlas's sign-in. Press Reconnect.",

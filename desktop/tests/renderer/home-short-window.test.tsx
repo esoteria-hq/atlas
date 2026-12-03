@@ -1,4 +1,4 @@
-// N4 (Akash 2026-11-10; FIX-SPEC-R5 R10): on a window under 840 px tall, Home's Stopping Atlas is
+// N4 (FIX-SPEC-R5 R10): on a window under 840 px tall, Home's Stopping Atlas is
 // rows only, each one line, opening in place by a click, by Return or by saying "Show me", which
 // the section's label line prints; from 840 px the first one is its card and "Show me" is not
 // registered.
@@ -40,9 +40,9 @@ function windowOf(height: number) {
   };
 }
 
-/** Three cards that failed with nothing gone: each stops Atlas, so Home shows them. */
-function stuckCards(engine: FakeEngine) {
-  for (let i = 0; i < 3; i++) {
+/** Cards that failed with nothing gone, three unless told: each stops Atlas, so Home shows them. */
+function stuckCards(engine: FakeEngine, count = 3) {
+  for (let i = 0; i < count; i++) {
     const card = {
       ...structuredClone(EMAIL),
       id: `card-${i}`,
@@ -136,7 +136,8 @@ describe("Home's Stopping Atlas on a short window", () => {
 });
 
 // R73: a resize opens, shuts, remounts and animates nothing on Home. The window's height on
-// arrival decides once whether the list starts shut; after that only how many rows show follows it.
+// arrival decides once whether the list starts shut; at any height it draws three at most, the open
+// card among them (ESO-655).
 describe("a resize after arrival", () => {
   it("leaves a list that arrived short shut, with Show me still offered", async () => {
     const window = windowOf(720);
@@ -153,6 +154,29 @@ describe("a resize after arrival", () => {
     act(() => window.resize(720));
     expect(within(held).queryAllByRole("region", { name: /^Email to sam/ })).toHaveLength(0);
     expect(held).toHaveTextContent("Show me");
+  });
+
+  it("draws all three rows of a list that arrived short, at any height", async () => {
+    const window = windowOf(720);
+    const engine = new FakeEngine();
+    stuckCards(engine);
+    await openMainWindow({ engine });
+    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    await within(held).findAllByRole("button", { name: /^Email to sam/ });
+    act(() => window.resize(900));
+    expect(within(held).getAllByRole("button", { name: /^Email to sam/ })).toHaveLength(3);
+  });
+
+  it("draws three in all beside a card that arrived open, at any height", async () => {
+    const window = windowOf(900);
+    const engine = new FakeEngine();
+    stuckCards(engine, 4);
+    await openMainWindow({ engine });
+    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    expect(await within(held).findAllByRole("region", { name: /^Email to sam/ })).toHaveLength(1);
+    expect(within(held).getAllByRole("button", { name: /^Email to sam/ })).toHaveLength(2);
+    act(() => window.resize(720));
+    expect(within(held).getAllByRole("button", { name: /^Email to sam/ })).toHaveLength(2);
   });
 
   it("keeps a card that arrived open the same node, open and lit, both ways", async () => {

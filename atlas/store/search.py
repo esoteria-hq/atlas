@@ -37,13 +37,14 @@ def match_words(query: str) -> str:
     return " ".join(terms)
 
 
-def match_expression(query: str) -> str:
+def match_expression(query: str, *, not_within: str | None = None) -> str:
     """An FTS5 query for the model's search: `match_words` between the operators it wrote.
 
     OR, NOT and AND in capitals join the words around them as in FTS5 (NOT binds tightest, then
     AND, then OR); the words between are read as `match_words` reads them, so the query never
     fails. An operator without words on both sides is dropped, and of two in a row the last
-    counts. Empty when the query has no words.
+    counts. `not_within`, an FTS5 column filter, keeps the words after NOT to those columns, so
+    NOT leaves out only rows holding them there. Empty when the query has no words.
     """
     expression = ""
     operator: str | None = None
@@ -54,6 +55,8 @@ def match_expression(query: str) -> str:
         terms = match_words(" ".join(words))
         words.clear()
         if terms:
+            if operator == "NOT" and not_within:
+                terms = f"{not_within} : ({terms})"
             joined = f" {operator or 'AND'} " if expression else ""
             expression += f"{joined}({terms})"
             operator = None

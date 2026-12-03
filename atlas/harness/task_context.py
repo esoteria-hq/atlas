@@ -561,8 +561,8 @@ def worked_for(database: sqlite3.Connection, child: tasks.Task, now: float) -> s
 
 
 def _duration(seconds: float) -> str:
-    """Seconds under a minute, then minutes, then hours, as Grok Bot words how long a result was
-    held (`describeHeldDuration`)."""
+    """Seconds under a minute, then minutes, then hours, for how long a result was
+    held."""
     if seconds < 60:
         whole = round(seconds)
         return "1 second" if whole == 1 else f"{whole} seconds"

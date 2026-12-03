@@ -44,7 +44,8 @@ _PUT = """(function () {{
 }})();"""
 
 _LOG = logging.getLogger(__name__)
-# A page too busy to answer for local storage doesn't hold up Atlas's reply; it's saved next time.
+# How long a request's reply waits for its write back: a page too busy to answer for local storage
+# doesn't hold the reply up, and the write carries on after it.
 _SAVE_SECONDS = 2.0
 # Carrying over reads each older profile in seconds; a machine with many waits longer.
 _CARRY_OVER_WAIT_SECONDS = 120.0
@@ -71,8 +72,12 @@ class BrowserSignIns:
         self._settling: set[str] = set()
         self._following: set[asyncio.Task[None]] = set()
         self._session: ReadySession | None = None
-        # One write at a time, so an older read never lands after a newer one.
+        # One write at a time, so an older read never lands after a newer one: the write that
+        # holds it, and the one waiting to begin. Once closing has begun, no write but its own.
         self._writing = asyncio.Lock()
+        self._running: asyncio.Task[None] | None = None
+        self._queued: asyncio.Task[None] | None = None
+        self._closing = False
 
     async def before_start(self) -> None:
         """Wait while older task profiles' sign-ins are carried into the store, two minutes at
@@ -99,6 +104,7 @@ class BrowserSignIns:
         self._pending, self._scripts = dict(self._origins), {}
         self._tabs, self._settling = set(), set()
         self._changed_origins = {}
+        self._closing = False
         session.cdp_client.register.Page.frameNavigated(self._navigated)
         for changed in (
             session.cdp_client.register.DOMStorage.domStorageItemAdded,
@@ -122,38 +128,74 @@ class BrowserSignIns:
 
     async def save(self, session: ReadySession, *, closing: bool, longest: float) -> None:
         """Write back, never failing the caller: what a write missed stays changed, so the next
-        write carries it. Closing, there is no next write, so it gets `longest` seconds (the
-        browser's operation deadline) rather than a moment."""
+        write carries it. Each write has `longest` seconds (the browser's operation deadline).
+        Closing, there is no next write: the writes going are given up for one that carries
+        them all, waited for, and no write begins after it. Otherwise the caller waits a moment
+        at most, so a page too busy to answer doesn't hold up Atlas's reply, and the write
+        carries on: a browser starting meanwhile waits for it to land (`SignIns.landed`). A
+        machine too loaded to write within the moment is no busy page, and a task started after
+        still opens with what it saved."""
+        if closing:
+            self._closing = True
+            for going in (self._running, self._queued):
+                if going is not None:
+                    going.cancel()
+            self._queued = None
+            await self._begin(session, longest, closing=True)
+            return
+        if self._closing:
+            return
+        if self._queued is None or self._queued.done():
+            self._queued = self._begin(session, longest, closing=False)
+        await asyncio.wait({self._queued}, timeout=_SAVE_SECONDS)
+
+    def _begin(self, session: ReadySession, longest: float, *, closing: bool) -> asyncio.Task[None]:
+        """A write that carries what changed when it takes its turn, which a browser starting
+        waits for (`SignIns.landing`)."""
+        write = asyncio.get_running_loop().create_task(self._write(session, longest, closing))
+        self._store.landing(write)
+        return write
+
+    async def _write(self, session: ReadySession, longest: float, closing: bool) -> None:
+        """Write what changed in this browser since its last load or write to the store, within
+        `longest`: its cookies first, then the local storage of the page in front, so a page
+        that doesn't answer still has its cookies written. A write that fails leaves it changed,
+        for the next."""
         try:
-            async with asyncio.timeout(longest if closing else _SAVE_SECONDS):
-                await self.write_back(session)
+            async with asyncio.timeout(longest), self._writing:
+                me = asyncio.current_task()
+                if self._queued is me:
+                    self._queued = None
+                self._running = me
+                try:
+                    await self._write_back(session)
+                finally:
+                    self._running = None
         except Exception:  # noqa: BLE001 - a missed write is carried by the next
             if closing:
                 _LOG.warning("A closing browser's sign-in changes weren't saved.", exc_info=True)
+            else:
+                _LOG.debug("A browser's sign-in changes weren't saved yet.", exc_info=True)
 
-    async def write_back(self, session: ReadySession) -> None:
-        """Write what changed in this browser since its last load or write to the store: its
-        cookies first, then the local storage of the page in front, so a page that doesn't
-        answer still has its cookies written."""
-        async with self._writing:
-            jar = {cookie_key(cookie): cookie for cookie in await _cookies(session)}
-            written = await self._store.write_back(self._cookie_changes(jar))
-            await self._take_cookies(session, jar, written)
-            found = await _local_storage(session)
-            changed = dict(self._changed_origins)
-            found.update(changed)
-            origins = {
-                origin: (items, self._origin_revisions.get(origin, 0))
-                for origin, items in found.items()
-                if origin not in self._pending
-                and origin not in self._settling
-                and items != self._origins.get(origin, {})
-            }
-            written = await self._store.write_back(Changes(origins=origins))
-            await self._take_origins(session, origins, written)
-            for origin, items in changed.items():
-                if origin in origins and self._changed_origins.get(origin) == items:
-                    self._changed_origins.pop(origin, None)
+    async def _write_back(self, session: ReadySession) -> None:
+        jar = {cookie_key(cookie): cookie for cookie in await _cookies(session)}
+        written = await self._store.write_back(self._cookie_changes(jar))
+        await self._take_cookies(session, jar, written)
+        found = await _local_storage(session)
+        changed = dict(self._changed_origins)
+        found.update(changed)
+        origins = {
+            origin: (items, self._origin_revisions.get(origin, 0))
+            for origin, items in found.items()
+            if origin not in self._pending
+            and origin not in self._settling
+            and items != self._origins.get(origin, {})
+        }
+        written = await self._store.write_back(Changes(origins=origins))
+        await self._take_origins(session, origins, written)
+        for origin, items in changed.items():
+            if origin in origins and self._changed_origins.get(origin) == items:
+                self._changed_origins.pop(origin, None)
 
     def _storage_changed(self, event: Any, _: str | None) -> None:
         storage = event.get("storageId", {})

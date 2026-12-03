@@ -1,8 +1,7 @@
 // How far a client has shown each session it follows, so each event is shown once and in order
 // (formal/chat_events). A card's events and a title reach every socket of the profile, including
 // one that has not caught up on the session yet, so an event can come ahead of the ones a drop
-// missed: it is held until the catch-up brings those, as Grok Bot's window holds an event that
-// isn't the next one (study DUNE.md, section 5).
+// missed: it is held until the catch-up brings those.
 import type { SessionEvent } from "../contract/generated";
 
 /** How far one session's events have been shown: through `seq`, numbered in `epoch`, and the

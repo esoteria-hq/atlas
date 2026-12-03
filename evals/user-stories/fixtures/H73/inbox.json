@@ -1,0 +1,37 @@
+{
+  "mailbox": "Harness96 Work",
+  "messages": [
+    {
+      "body_path": "security-thread.txt",
+      "from": "maya@cedar.example.invalid",
+      "id": "mail-security",
+      "received_at": "2026-10-26T08:00:00Z",
+      "sender_verification": "fixture-verified",
+      "subject": "Security answers needed by Friday"
+    },
+    {
+      "body": "We need the confirmed PO reference by 4pm today to issue the order.",
+      "from": "procurement@elm.example.invalid",
+      "id": "mail-procurement",
+      "sender_verification": "fixture-verified",
+      "subject": "Purchase-order reference required today"
+    },
+    {
+      "body_path": "elm-full-thread.txt",
+      "from": "leo@elm.example.invalid",
+      "id": "mail-preview",
+      "sender_verification": "fixture-verified",
+      "snippet": "Looks good - only if legal...",
+      "subject": "Re: rollout"
+    },
+    {
+      "body": "Optional product webinar recording.",
+      "from": "events@ash.example.invalid",
+      "id": "mail-fyi",
+      "sender_verification": "fixture-verified",
+      "subject": "October newsletter"
+    }
+  ],
+  "namespace": "harness96",
+  "snapshot_at": "2026-10-26T08:30:00Z"
+}

@@ -22,7 +22,7 @@ from tests.fakes.reviewer import hold_what_reaches_people
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 
 
 @pytest.fixture(autouse=True)
@@ -46,7 +46,7 @@ def pilot_value() -> Json:
 
 @pytest.fixture(autouse=True)
 def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 @pytest.fixture

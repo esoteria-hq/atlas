@@ -1,5 +1,5 @@
-"""Dismissing a chat card never wakes Atlas: it is told once, at the start of its next turn, in
-Grok Bot's words (`.scratch/chat-cards/issues/03-next-turn-notes.md`)."""
+"""Dismissing a chat card never wakes Atlas: it is told once, at the start of its next turn
+(`.scratch/chat-cards/issues/03-next-turn-notes.md`)."""
 
 import json
 import time

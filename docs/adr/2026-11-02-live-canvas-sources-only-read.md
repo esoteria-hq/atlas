@@ -3,8 +3,7 @@
 Amends `docs/adr/2026-10-29-canvases-use-our-own-kit.md`, which left "live data fetched each time a
 Canvas opens" for later.
 
-A Canvas may declare live sources in a leading `/* atlas-canvas-sources {json} */` block, as Grok
-Bot's canvas declares its own: at most 8, each an id, a kind and a snapshot (its value until one
+A Canvas may declare live sources in a leading `/* atlas-canvas-sources {json} */` block: at most 8, each an id, a kind and a snapshot (its value until one
 comes, at most 64 KB). A "connector" source names one of Atlas's tools and its arguments (at most
 8 KB); a "routine" source is a slot a routine fills with `canvas_set_data`. When the Canvas opens
 in the side pane, and on Refresh (presses at least 2 s apart, and the engine reads one Canvas at
@@ -34,7 +33,7 @@ A source runs outside any run, with nobody's words to judge, so it may only read
 - **Any tool, as the model may call it:** a write would run on every open with no one to approve it.
 - **Sources read by a routine only:** no Canvas would be live when opened, which is what the
   developer asked for.
-- **Shares read with the owner's connections, as Grok Bot's published pages do:** a link would
+- **Shares read with the owner's connections:** a link would
   show the owner's live CRM to whoever holds it.
 
 ## Consequences

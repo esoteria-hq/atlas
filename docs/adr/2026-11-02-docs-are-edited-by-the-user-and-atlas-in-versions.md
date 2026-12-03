@@ -1,7 +1,6 @@
 # Docs are edited by the user and Atlas, in versions
 
-A Doc is a Markdown document beside the chat that the user and Atlas both edit, as Grok Bot's
-WriteDocument makes one: Atlas writes it with `doc_write`, its card in the chat opens it in the
+A Doc is a Markdown document beside the chat that the user and Atlas both edit: Atlas writes it with `doc_write`, its card in the chat opens it in the
 side pane, where the user reads it as a page and edits its Markdown, and Atlas reads the user's
 edits back with `doc_read`. Every save, by either, is a version (`store.docs`), and a save names
 the version it was made from: when another version landed meanwhile the save is refused and
@@ -14,7 +13,7 @@ told to read it again. Neither ever writes over an edit it hasn't seen.
   edit the user just made, the failure the user would trust least.
 - **Merging both edits:** no conflict to show, but a merged Markdown can say what neither meant;
   a refused save is plain and rare.
-- **A live shared editor (Grok Bot's is TipTap with presence):** out of scope; the side pane edits
+- **A live shared editor (TipTap with presence):** out of scope; the side pane edits
   one version at a time.
 
 ## Consequences

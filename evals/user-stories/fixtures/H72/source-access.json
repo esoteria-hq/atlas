@@ -1,0 +1,10 @@
+{
+  "calendar.json": {
+    "adapter_status": 503,
+    "status": "unavailable"
+  },
+  "missing_decision": {
+    "owner": "Harness96 User",
+    "subject": "customer-facing review date"
+  }
+}

@@ -1,4 +1,4 @@
-"""Which texts (`imessage.send`) skip their card, Grok Bot's way: every text asks by default;
+"""Which texts (`imessage.send`) skip their card: every text asks by default;
 Always allow {person} on a text card adds that person to the allowed recipients once the text went,
 and Text anyone without asking skips the card for every text. A text that skips its card still goes
 through Auto Review, whose block brings the card back; a group text, or one carrying a file, always

@@ -5,7 +5,7 @@ The text is Grok Bot's, copied as captured (see SOURCE.json). Tool, product and 
 ## Deleted
 
 - "- "From this chat (temporary, not saved, can't be edited)": values the user typed into a Secure Form in this chat, by name only. They expire on their own, and update and delete refuse them." — False about Atlas: ListVaultEntries lists saved entries only. A Secure Form value goes straight into the page, and one a fill missed is pointed at its new field with RemapSecureFormFields (atlas/tools/secure_form.py).
-- "- Cards: the user types a card into the RequestUserForm card form; the `purchases` skill says when to open it and when to prefill it." — Atlas's Vault holds no cards, to stay out of PCI scope (.scratch/cloud-computer-grok/spec.md, The Vault).
+- "- Cards: the user types a card into the RequestUserForm card form; the `purchases` skill says when to open it and when to prefill it." — Atlas's Vault holds no cards, to stay out of PCI scope (docs/specs/2026-10-29-cloud-computer.md, The Vault).
 - ", never through extra" — Atlas's Secure Form has no extra parameter (atlas/secure_form_fields.py).
 - ", or give them to the subagent filling it" — Atlas fills pages itself; there is no subagent to hand them to (mapping table: computerUse subagent → the main agent's own browser tools).
 - "For a card, also give it the expiry, name on card, and billing address to type." — Atlas's Vault holds no cards.
@@ -36,11 +36,11 @@ The text is Grok Bot's, copied as captured (see SOURCE.json). Tool, product and 
 ## Added
 
 - Atlas frontmatter (`name`, `description`). No catalog line was captured for this served skill, so the description is written from the skill's own opening section.
-- "It holds no cards: the user's card goes into a checkout through the Secure Form, as the `purchases` skill says." — Atlas's Vault holds no cards, to stay out of PCI scope (.scratch/cloud-computer-grok/spec.md, The Vault), so the line says where a card goes instead.
+- "It holds no cards: the user's card goes into a checkout through the Secure Form, as the `purchases` skill says." — Atlas's Vault holds no cards, to stay out of PCI scope (docs/specs/2026-10-29-cloud-computer.md, The Vault), so the line says where a card goes instead.
 
 ## The Vault shipped
 
-- When this skill was first imported, Atlas had no Vault: every step carried "Atlas can't do this step yet: the password vault" (eight lines), and an added line sent logins and cards to Take over. The Vault, the Secure Form and password managers have shipped (.scratch/cloud-computer-grok/issues/15-turn-on-imported-sign-in-skills.md), so the can't-do lines and that line are gone and Grok's steps carry Atlas's names (renamed above). Following that ticket, the card parts are removed, since Atlas's Vault holds none.
+- When this skill was first imported, Atlas had no Vault: every step carried "Atlas can't do this step yet: the password vault" (eight lines), and an added line sent logins and cards to Take over. The Vault, the Secure Form and password managers have shipped (docs/specs/2026-10-29-sign-in-skills.md), so the can't-do lines and that line are gone and Grok's steps carry Atlas's names (renamed above). Following that ticket, the card parts are removed, since Atlas's Vault holds none.
 
 ## Tool names in v2
 

@@ -1,6 +1,6 @@
 # Teaching observes only explicit demonstrations
 
-**Status:** replaced by `docs/adr/2026-11-02-teaching-records-the-screen-as-grok-bot-does.md`.
+**Status:** replaced by `docs/adr/2026-11-02-teaching-records-the-screen.md`.
 
 ## Context
 Private Take over excludes capture. Teaching needs human control and observation together. Reusing private takeover would weaken sign-in privacy.

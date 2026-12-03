@@ -1,12 +1,12 @@
 // Messaging setup stays in the connecting drawer: secondary credentials travel privately and
 // provider callback instructions are shown once, without entering the connections page copy.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { KeyProvider } from "../../src/contract/generated";
 import type { SavedRead } from "../../src/renderer/api/page-copy";
 import { FakeEngine } from "./fake-engine";
 import { TWILIO, WHATSAPP_BUSINESS } from "./fake-catalogue";
-import { openMainWindow, pickKind, railTo } from "./open-main-window";
+import { openMainWindow, pickKind, railTo, settle } from "./open-main-window";
 
 const KEY = "private-api-secret";
 const AUTH_TOKEN = "private-account-auth-token";
@@ -156,6 +156,36 @@ describe("Messaging connector setup", () => {
     );
     expect(page.copied).toEqual([]);
   });
+  it("keeps the callback URL and verification token until Done after the engine says connections changed", async () => {
+    const engine = messagingEngine(WHATSAPP_BUSINESS);
+    engine.messagingSetup = {
+      callback_url: CALLBACK,
+      verification_token: VERIFY_TOKEN,
+      routed: true,
+      instructions: INSTRUCTIONS,
+    };
+    const page = await connect(engine, [], WHATSAPP_BUSINESS);
+    await within(page.drawer).findByText(INSTRUCTIONS);
+    const reads = () => engine.requests.filter((r) => r.method === "connection.list").length;
+    const before = reads();
+    act(() => {
+      for (const socket of engine.sockets)
+        socket.deliver({
+          jsonrpc: "2.0",
+          method: "event",
+          params: { type: "connections.changed", payload: {} },
+        });
+    });
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    await settle();
+    const drawer = screen.getByRole("dialog", { name: "Connect WhatsApp Business" });
+    expect(within(drawer).getByLabelText("Callback URL")).toHaveValue(CALLBACK);
+    await page.user.click(within(drawer).getByRole("button", { name: "Show verification token" }));
+    expect(within(drawer).getByLabelText("Verification token")).toHaveTextContent(VERIFY_TOKEN);
+    await page.user.click(within(drawer).getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
   it("shows Meta's app setup and drops its verification token when the drawer closes", async () => {
     const engine = messagingEngine(WHATSAPP_BUSINESS);
     const instructions =

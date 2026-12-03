@@ -51,7 +51,7 @@ def card(
         session_id=session_id,
         tool_call_id=uuid.uuid4().hex,
         connection_id=None,
-        account="vivek@esoteria.ai",
+        account="rowan@example.com",
         kind="email.send",
         payload={"to": ["priya@acme.com"], "subject": "Pilot", "body": "Hi"},
         summary="Email to priya@acme.com: Pilot",

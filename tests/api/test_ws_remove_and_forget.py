@@ -291,14 +291,14 @@ def test_the_upkeep_does_not_learn_an_earlier_wording_back_from_an_old_chat(
 ) -> None:
     _checked(clock)
     chat = rpc.call("session.create")["session_id"]
-    _chat(fake_openai, rpc, chat, "I live in Pune. I'm Vivek")
+    _chat(fake_openai, rpc, chat, "I live in Pune. I'm Rowan")
     _lived_in(rpc, "Pune", "Mumbai")
     rpc.call("memory.forget", {"text": "Lives in Mumbai."})
     fake_openai.reply(
         {
             "learnings": [
                 _learning("I live in Pune", "Lives in Pune."),
-                _learning("I'm Vivek", "Vivek", kind="about_user", section="name"),
+                _learning("I'm Rowan", "Rowan", kind="about_user", section="name"),
             ]
         },
         when=is_memory_upkeep_call,
@@ -378,12 +378,12 @@ def test_a_later_message_repeating_the_forgotten_fact_is_not_learned_again(
     rpc.call("memory.add_line", {"file": "business", "text": LISBON})
     topic = rpc.call("memory.forget", {"text": LISBON})["marker"]["topic"]
     chat = rpc.call("session.create")["session_id"]
-    _chat(fake_openai, rpc, chat, "Remember that Priya is moving to Lisbon in May. I'm Vivek")
+    _chat(fake_openai, rpc, chat, "Remember that Priya is moving to Lisbon in May. I'm Rowan")
     fake_openai.reply(
         {
             "learnings": [
                 _learning("Priya is moving to Lisbon in May", "Priya is moving to Lisbon in May"),
-                _learning("I'm Vivek", "Vivek", kind="about_user", section="name"),
+                _learning("I'm Rowan", "Rowan", kind="about_user", section="name"),
             ]
         },
         when=is_memory_upkeep_call,
@@ -441,17 +441,17 @@ def test_a_turn_going_when_the_line_is_forgotten_is_told_and_the_next_turn_no_lo
 def test_forgetting_a_name_leaves_every_other_line_that_mentions_it(
     rpc: Rpc, isolated_home: Path
 ) -> None:
-    rpc.call("memory.add_line", {"file": "about", "text": "Name: Vivek"})
-    rpc.call("memory.add_line", {"file": "about", "text": "Vivek coaches Maya's soccer team."})
-    page = PRIYA_PAGE.replace("Works on pricing at Acme.", "Met Vivek at the Acme offsite.")
+    rpc.call("memory.add_line", {"file": "about", "text": "Name: Rowan"})
+    rpc.call("memory.add_line", {"file": "about", "text": "Rowan coaches Maya's soccer team."})
+    page = PRIYA_PAGE.replace("Works on pricing at Acme.", "Met Rowan at the Acme offsite.")
     write([Change("people/priya-shah.md", page)], by="user", why="kept", users_word="Keep Priya")
 
-    forgot = rpc.call("memory.forget", {"text": "Name: Vivek"})
+    forgot = rpc.call("memory.forget", {"text": "Name: Rowan"})
 
     assert forgot["still_in"] == []
-    assert entries_on_disk(isolated_home, "USER.md") == ["Vivek coaches Maya's soccer team."]
+    assert entries_on_disk(isolated_home, "USER.md") == ["Rowan coaches Maya's soccer team."]
     assert (
-        "Met Vivek at the Acme offsite."
+        "Met Rowan at the Acme offsite."
         in (paths.rolodex_dir() / "people/priya-shah.md").read_text()
     )
 

@@ -6,7 +6,7 @@
 // worth after a dot off a chat, Answer without a figure; a failed or paused one its state alone:
 // `pillSays`), and grey once it closed without going.
 // No card keeps a full-width status box under its keys.
-import { screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, Worth } from "../../src/contract/generated";
 import type { Connector } from "../../src/renderer/api/connectors";
@@ -37,7 +37,7 @@ const BASE: ApprovalCard = {
   id: "card-1",
   session_id: "session-1",
   kind: "email.send",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: "",
   status: "pending",
   edited: false,
@@ -188,6 +188,9 @@ const KINDS = { email: EMAIL, Slack: SLACK, calendar: CALENDAR, money: MONEY };
 
 const REASON = "The provider refused it.";
 
+/** The engine's own line for a send it knows failed (`stopped_on`), said above its reason. */
+const STOPPED = "This didn't go through, and nothing changed.";
+
 /** The card's one state pill, which sits in its top line. */
 function pillOf(card: HTMLElement) {
   const pills = card.querySelectorAll<HTMLElement>("[data-card-state]");
@@ -235,8 +238,8 @@ const times = (card: HTMLElement, words: string) =>
  * cards: a failed card then has no lost app to offer, and keeps Try again. */
 function connectedEngine(): FakeEngine {
   const engine = new FakeEngine();
-  engine.connect("vivek@esoteria.ai");
-  engine.connectSlack("vivek@esoteria.ai", "Vivek", {
+  engine.connect("rowan@example.com");
+  engine.connectSlack("rowan@example.com", "Rowan", {
     name: "Esoteria",
     address: "esoteria.slack.com",
   });
@@ -386,6 +389,69 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
       expect(keys.at(-1)).toHaveAttribute("data-variant", "yes");
     });
 
+    // ESO-654: a text whose Mac wasn't reachable said only the engine's line, never why.
+    it("on Needs you says the engine's line under the heading, then the reason, once", async () => {
+      await onNeedsYou(card, { ...stuck, stopped_on: STOPPED });
+      const shown = await screen.findByRole("region", { name: cardOf(card.summary) });
+      const line = within(shown).getByText(STOPPED);
+      expect(line.previousElementSibling).toBe(within(shown).getByRole("heading"));
+      expect(line.nextElementSibling).toBe(within(shown).getByText(REASON));
+      expect(within(shown).getByText(REASON)).toBeVisible();
+      expect(times(shown, STOPPED)).toBe(1);
+      expect(times(shown, REASON)).toBe(1);
+      nothingUnderKeys(shown);
+    });
+
+    it("on Needs you says a reason that is the engine's line once, and nothing after a line alone", async () => {
+      await onNeedsYou(card, { ...stuck, problem: STOPPED, stopped_on: STOPPED });
+      const same = await screen.findByRole("region", { name: cardOf(card.summary) });
+      expect(times(same, STOPPED)).toBe(1);
+      cleanup();
+
+      await onNeedsYou(card, { ...stuck, problem: null, stopped_on: STOPPED });
+      const alone = await screen.findByRole("region", { name: cardOf(card.summary) });
+      expect(within(alone).getByText(STOPPED).nextElementSibling).toBeNull();
+    });
+
+    it("on Needs you shows a long reason's first line, the rest under Details with its lines", async () => {
+      const rest = "Its answer: the address isn't one it knows.\nNothing was sent.";
+      await onNeedsYou(card, { ...stuck, problem: `${REASON}\n${rest}`, stopped_on: STOPPED });
+      const shown = await screen.findByRole("region", { name: cardOf(card.summary) });
+      expect(within(shown).getByText(STOPPED).nextElementSibling).toBe(
+        within(shown).getByText(REASON),
+      );
+      const details = within(shown).getAllByRole("button", { name: "Details" })[0] as HTMLElement;
+      fireEvent.click(details);
+      const more = [...shown.querySelectorAll("p")].find((line) => line.textContent === rest);
+      expect(more).toHaveClass("whitespace-pre-wrap");
+    });
+
+    it("in a chat, settled once dismissed and opened again, says its reason once", async () => {
+      const { page, settle } = await inChat(card);
+      const shown = await settle({
+        status: "failed",
+        stuck: false,
+        problem: REASON,
+        stopped_on: STOPPED,
+      });
+      expect(within(shown).queryByRole("heading")).toBeNull();
+      await page.user.click(within(shown).getByRole("button", { name: "Show the card" }));
+      expect(within(shown).getByRole("heading")).toBeVisible();
+      expect(times(shown, REASON)).toBe(1);
+    });
+
+    it("on Needs you's Action updates says the engine's line and its reason once", async () => {
+      await onNeedsYou(card, {
+        status: "failed",
+        problem: REASON,
+        stopped_on: STOPPED,
+        decided_at: Date.now() / 1000,
+      });
+      const row = await updateRow(card);
+      expect(within(row).getByText(STOPPED).nextElementSibling).toBe(within(row).getByText(REASON));
+      expect(times(row, REASON)).toBe(1);
+    });
+
     it("on Home, holding Atlas's work up, reads the same", async () => {
       const engine = new FakeEngine();
       engine.cards.set(card.id, { ...structuredClone(card), place: "approvals", ...stuck });
@@ -432,7 +498,7 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
 describe("a failure whose reason has a fix", () => {
   it("makes reconnecting the lost app the main key, Try again behind More (three keys)", async () => {
     const engine = new FakeEngine();
-    const slack = engine.connectSlack("vivek@esoteria.ai", "Vivek", {
+    const slack = engine.connectSlack("rowan@example.com", "Rowan", {
       name: "Esoteria",
       address: "esoteria.slack.com",
     });
@@ -457,8 +523,8 @@ describe("a failure whose reason has a fix", () => {
 
   it("names the mailbox's app when an email's Google sign-in ran out", async () => {
     const engine = new FakeEngine();
-    engine.connect("vivek@esoteria.ai");
-    engine.signedOut("vivek@esoteria.ai", "Google no longer accepts Atlas's sign-in.");
+    engine.connect("rowan@example.com");
+    engine.signedOut("rowan@example.com", "Google no longer accepts Atlas's sign-in.");
     await onNeedsYou(
       EMAIL.card,
       { status: "failed", stuck: true, problem: "Google no longer accepts Atlas's sign-in." },
@@ -485,7 +551,7 @@ describe("a failure whose reason has a fix", () => {
       reads: "",
       status: "need",
       connect: null,
-      account: "vivek@esoteria.ai in Esoteria",
+      account: "rowan@example.com in Esoteria",
     };
     const google: Connector = {
       ...slack,
@@ -493,7 +559,7 @@ describe("a failure whose reason has a fix", () => {
       connector: "google",
       name: "Google",
       status: "on",
-      account: "vivek@esoteria.ai",
+      account: "rowan@example.com",
     };
     expect(lostAppOf(EMAIL.card, [google, slack])).toBeNull();
     expect(lostAppOf(CALENDAR.card, [google, slack])).toBeNull();
@@ -528,7 +594,7 @@ describe("a failure whose reason has a fix", () => {
       connector: "google",
       name: "Google",
       status: "on",
-      account: "vivek@esoteria.ai",
+      account: "rowan@example.com",
     };
     expect(lostAppOf(SLACK.card, [google, slackTile])).toMatchObject({
       app: { name: "Slack" },

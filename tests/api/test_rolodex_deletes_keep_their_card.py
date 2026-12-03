@@ -256,8 +256,8 @@ def test_a_held_delete_tells_the_model_nothing_has_happened_yet(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
     # verify-atlas J1: "I've also taken his name off the Acme page" while that edit waited on
-    # the same card. Grok Bot: "Say 'done' only once the end state is verified; otherwise name
-    # the actual state" (send-message-tool.ts:789).
+    # the same card. "Say 'done' only once the end state is verified; otherwise name the actual
+    # state."
     _chat(fake_openai, rpc, ASK, _forget_all())
 
     [told] = [

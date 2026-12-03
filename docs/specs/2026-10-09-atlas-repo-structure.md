@@ -154,9 +154,9 @@ atlas-agent/
 │   │   ├── skill_loads.py       # the skills a conversation loaded (successful skill_view results), for the summary and the Task note
 │   │   └── events.py            # RunEvent stream (message.delta, tool.start, …) for whoever listens
 │   │
-│   ├── memory/                  # USER.md · MEMORY.md (Muse's files) — a leaf: reads only paths
+│   ├── memory/                  # USER.md · MEMORY.md — a leaf: reads only paths
 │   │   ├── context.py           # memory changed since the frozen prompt, for the Task note
-│   │   ├── store.py             # the one memory writer: capped lines in Muse's layout, locked atomic writes, the prompt blocks
+│   │   ├── store.py             # the one memory writer: capped lines in their sections, locked atomic writes, the prompt blocks
 │   │   ├── archive.py           # Archived memory: lines moved out to make room, never in the prompt, still searched
 │   │   ├── forget.py            # Forget: a line's words and topic out of every memory store, the log keeping only that something was forgotten
 │   │   ├── your_voice.py        # YOUR_VOICE.md: how the user writes, read by the your_voice tool
@@ -741,7 +741,7 @@ Outside the DB, everything else under `ATLAS_HOME` (`~/.atlas/`, every path from
 | `config.yaml` | behaviour |
 | `token.sha256` | the SHA-256 of the user's token; the token itself is never stored |
 | `credentials/` | 0700: each connection's OAuth tokens (0600 each), self-registered OAuth clients (`<provider>-registration.json`), `cloud-computer.key`, `research-cursors.key`, `request-keys.key` (the request keys' fingerprint secret) |
-| `memories/` | `USER.md`, `MEMORY.md`, `YOUR_VOICE.md`, `YOUR_VOICE.rep.json` (the user's own word on their voice) and `changes.jsonl` (every change), `daily/` (daily learnings), and `archived.jsonl` (Archived memory). Forget removes the line's words from all of them (`docs/adr/2026-10-30-memory-follows-muses-files.md`, `docs/adr/2026-10-31-a-full-memory-file-makes-room.md`, `docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md`) |
+| `memories/` | `USER.md`, `MEMORY.md`, `YOUR_VOICE.md`, `YOUR_VOICE.rep.json` (the user's own word on their voice) and `changes.jsonl` (every change), `daily/` (daily learnings), and `archived.jsonl` (Archived memory). Forget removes the line's words from all of them (`docs/adr/2026-10-30-memory-is-two-files.md`, `docs/adr/2026-10-31-a-full-memory-file-makes-room.md`, `docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md`) | <!-- allow-word: rep -->
 | `saved/` | each session's saved results, a folder per session |
 | `message_files/` | the files the user sent with chat messages |
 | `published/` | retained cloud results, immutable versions kept apart from sessions |
@@ -854,7 +854,7 @@ See [connection setup](2026-10-11-notion-and-obsidian.md). `integrations/notion.
 connection controls in Obsidian's Connectors tile (`renderer/api/local-connectors.ts`,
 `renderer/app/connectors/LocalManage.tsx`). Nothing joins background reading.
 
-Teach Atlas (`.scratch/teach-like-grok-bot/spec.md`) adds `atlas/api/teaching.py`,
+Teach Atlas (`docs/specs/2026-11-03-teach-a-task.md`) adds `atlas/api/teaching.py`,
 `teaching_processor.py`, `contracts/teaching.py` and `atlas/store/demonstrations.py`. The
 independent cloud service records the task's screen in `cloud_computer/teaching.py`, with
 retained routes in `teaching_routes.py` and Screen routes in `screen_routes.py`. Desktop

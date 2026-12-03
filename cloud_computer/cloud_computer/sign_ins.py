@@ -115,6 +115,19 @@ class SignIns:
         self._writing = asyncio.Lock()
         # Carrying older task profiles' sign-ins in, while it runs; browsers start after it.
         self.carrying_over: asyncio.Task[None] | None = None
+        # The browsers' writes back still going after their caller stopped waiting.
+        self._landing: set[asyncio.Task[None]] = set()
+
+    def landing(self, write: asyncio.Task[None]) -> None:
+        """A browser's write back that may outlast its caller's wait (`landed`)."""
+        self._landing.add(write)
+        write.add_done_callback(self._landing.discard)
+
+    async def landed(self) -> None:
+        """Until every write back going now has ended, so a browser starting reads what the
+        others' requests changed. Each write ends by its browser's operation deadline."""
+        if self._landing:
+            await asyncio.wait(set(self._landing))
 
     @property
     def carried_over(self) -> bool:

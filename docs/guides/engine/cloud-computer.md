@@ -70,7 +70,7 @@ How the engine reaches the user's cloud computer: paying at a checkout, filling 
   A family using the computer holds a 20-minute window of its cost (`store.computer_costs`), which
   only accounts: the machine's awake seconds are shared among the windows in use, and a window
   that closes pauses nothing. Only the month's hours used (`out_of_hours`) pause work using the
-  computer, as Grok Bot's cap never stops a run mid-step (`task_suspension.suspend_family`): work
+  computer, never a run mid-step (`task_suspension.suspend_family`): work
   between turns at once, a run mid-turn before its next model call (`stops_at_its_turn`), work
   held aside not at all. An app's usage limit (YouTube's quota, a research app's units) pauses
   the run it refused the same way, as the `quota` wait, with its own words on the paused card.

@@ -2,7 +2,7 @@
 upkeep leaves one out and learns the rest; while the Vault can't be opened it keeps nothing and
 asks the model nothing, and learns the same words once it opens; Keep on a heard line, Undo and
 the user's own new line or edit are refused, saying why (.scratch/atlas-memory/issues/20;
-.scratch/cloud-computer-grok/spec.md, The Vault)."""
+docs/specs/2026-10-29-cloud-computer.md, The Vault)."""
 
 import base64
 import json

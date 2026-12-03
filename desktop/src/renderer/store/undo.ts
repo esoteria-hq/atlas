@@ -1,4 +1,4 @@
-// What ⌘Z undoes (HIG undo-and-redo; Apple audit item 8, Akash 2026-10-14): every Undo the window
+// What ⌘Z undoes (HIG undo-and-redo; Apple audit item 8): every Undo the window
 // offers, newest on top, each until its own deadline. A toast's Undo (`toastWithUndo`) and a card's
 // five-second yes (`store/voice.ts`) both land here, so a second toast never makes the first's
 // Undo unreachable: ⌘Z reaches it until its window runs out. The top entry names the Edit menu's

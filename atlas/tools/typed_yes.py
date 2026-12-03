@@ -1,5 +1,5 @@
 """The user's later typed yes sends the exact already-shown draft through its existing card.
-Grok: "'Send it' while the card is showing counts as pressing Send". When Atlas sends directly
+"'Send it' while the card is showing counts as pressing Send". When Atlas sends directly
 (SendEmail, SendSlackMessage or SendIMessage), exactly matching the email, Slack message or text
 waiting in this chat, that card is what goes. Auto Review
 checks it first as it checks any send now (the user's words are its trusted input), and a block

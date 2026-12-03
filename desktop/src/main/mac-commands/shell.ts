@@ -1,5 +1,5 @@
 // Commands that may change this computer (`commands.shell`, `commands.check`, `commands.stop`), run
-// as the user with their own environment, as Grok Bot's Shell runs on the user's computer: in the
+// as the user with their own environment: in the
 // foreground until they end or their seconds pass, or in the background as a job, its output kept
 // for a check. Running jobs count as busy, so an update never installs over one, and quitting
 // kills every running command at once, a foreground one too

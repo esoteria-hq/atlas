@@ -1,5 +1,5 @@
 """Corrections: a message the user sends while a run is going is taken into the same run, once the
-step going has finished, as Grok Bot's steer inbox delivers it at the next step boundary
+step going has finished, delivered at the next step boundary
 (docs/adr/2026-11-04-a-message-sent-while-atlas-works-waits-for-the-step.md)."""
 
 from pathlib import Path
@@ -166,7 +166,7 @@ def test_a_correction_after_a_tool_ran_follows_its_result_as_a_plain_user_messag
 def test_a_correction_cuts_short_a_model_call_stuck_without_a_word_then_the_run_answers_it(
     fake_openai: FakeOpenAI, rpc: Rpc, handed: Handed, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Grok Bot ends a step stuck on an unresponsive model for a new message (trace-D.md D02).
+    # A step stuck on an unresponsive model ends for a new message.
     monkeypatch.setattr(control, "STUCK_SECONDS", 0.3)
     stuck = Hold()
     fake_openai.reply("Acme renews ", stuck, "in March.")

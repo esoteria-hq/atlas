@@ -1,4 +1,4 @@
-// A text's files, as Grok Bot reaches them (FetchIMessageAttachment): listed on each text read
+// A text's files (FetchIMessageAttachment): listed on each text read
 // whole, and read a chunk at a time from Messages' own folder (~/Library/Messages/Attachments)
 // alone, the real path checked there, at most 100 MiB, a HEIC or HEIF picture made a JPEG with
 // `sips` once, in a folder of its own, deleted once the JPEG is read to its end.

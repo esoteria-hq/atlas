@@ -501,7 +501,7 @@ def test_a_checkout_that_takes_minutes_is_paid_once_and_recorded(
     fake_cloud_computer: FakeCloudComputer,
     clock: MovableClock,
 ) -> None:
-    """PR #134 issue 09: a checkout can outrun any lease picked for it. While it goes on, the job
+    """A checkout can outrun any lease picked for it. While it goes on, the job
     stays the engine's, and the purchase ends paid, not cut off and unknown."""
     propose(fake_openai, rpc)
     hold = fake_cloud_computer.checkout_hold = Hold()

@@ -1,4 +1,4 @@
-"""Auto Review for a run's tool calls: the run's reviewer (`auto_review.check`) given Grok's inputs
+"""Auto Review for a run's tool calls: the run's reviewer (`auto_review.check`) given its inputs
 as the engine holds them, never as the model says them. The chat excerpt is read from the root
 task's session (a Subagent's own session holds Atlas's assignment, not the user's words), with the
 user's answers to question cards; for a call working the cloud computer, the earlier computer
@@ -37,7 +37,7 @@ from atlas.tools.registry import (
     works_a_screen,
 )
 
-# The saves Grok calls automation writes, which carry where the write came from.
+# The routine saves that carry where the write came from.
 _ROUTINE_WRITES = frozenset({"create", "update"})
 
 

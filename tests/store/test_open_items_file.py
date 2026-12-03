@@ -16,34 +16,34 @@ NOW = datetime(2026, 10, 27, 9, 0, tzinfo=UTC).timestamp()
 LATER = datetime(2026, 11, 3, 9, 0, tzinfo=UTC).timestamp()
 
 REVIEW = {
-    "goal_key": "pr-144-review",
-    "text": "PR #144 review",
+    "goal_key": "pr-42-review",
+    "text": "PR #42 review",
     "done_when": "merged",
     "waiting_on": "them",
-    "people": ["Akash"],
+    "people": ["Sasha"],
     "check_at": LATER,
-    "check_reason": "Akash said he'd reply by Monday",
+    "check_reason": "Sasha said he'd reply by Monday",
     "deadline": datetime(2026, 10, 30, 17, 0, tzinfo=UTC).timestamp(),
 }
 
 
 def added(database: sqlite3.Connection, values: dict[str, Any] = REVIEW) -> open_items.Item:
-    return open_items.add(database, dict(values), evidence="Akash's email.", task_id="t", now=NOW)
+    return open_items.add(database, dict(values), evidence="Sasha's email.", task_id="t", now=NOW)
 
 
 def test_an_open_item_is_one_block_in_open_items_md() -> None:
     with closing(connect()) as database:
         item = added(database)
     text = paths.open_items_file().read_text()
-    assert f"## PR #144 review (id: {item.id})\n" in text
+    assert f"## PR #42 review (id: {item.id})\n" in text
     for line in (
         "- Done when: merged",
         "- Deadline: 2026-10-30 17:00",
         "- Opened: 2026-10-27",
-        "- People: Akash",
+        "- People: Sasha",
         "- Whose move: them",
         "- Tracking: active",
-        "- Next check: 2026-11-03 09:00 (Akash said he'd reply by Monday)",
+        "- Next check: 2026-11-03 09:00 (Sasha said he'd reply by Monday)",
         "- Live card: none",
         "- Decisions asked: none",
         "- Already told: none",
@@ -66,7 +66,7 @@ def test_a_closed_item_moves_to_closed_items_md_with_when_and_why() -> None:
         )
     assert item.id not in paths.open_items_file().read_text()
     closed = paths.closed_items_file().read_text()
-    assert f"## PR #144 review (id: {item.id})" in closed
+    assert f"## PR #42 review (id: {item.id})" in closed
     assert "- Closed: 2026-11-03, done" in closed
     # Its Closed line says where it stands: it is no longer tracked or checked.
     assert "- Tracking:" not in closed
@@ -160,7 +160,7 @@ def test_notes_after_the_blank_line_stay_notes_though_they_start_like_a_line() -
 
 def test_a_closed_blocks_closed_line_is_passed_over_when_it_is_copied_to_reopen() -> None:
     with closing(connect()) as database:
-        item = added(database, {**REVIEW, "notes": "Akash asked for one more test."})
+        item = added(database, {**REVIEW, "notes": "Sasha asked for one more test."})
         open_items.change(
             database,
             item.id,
@@ -175,10 +175,10 @@ def test_a_closed_blocks_closed_line_is_passed_over_when_it_is_copied_to_reopen(
     assert closed is not None and "- Closed:" in closed
     reopened = closed.replace(
         "- Whose move: them\n",
-        "- Whose move: them\n- Tracking: active\n- Next check: none (waiting for Akash)\n",
+        "- Whose move: them\n- Tracking: active\n- Next check: none (waiting for Sasha)\n",
     )
     parsed = open_items_file.parse(reopened, now=LATER)
-    assert parsed.values["notes"] == "Akash asked for one more test."
+    assert parsed.values["notes"] == "Sasha asked for one more test."
 
 
 @pytest.mark.parametrize("heading", ["## Kush's intro call (id: )", "## Kush's intro call (id:)"])

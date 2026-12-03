@@ -38,7 +38,7 @@ const REPLY: ApprovalCard = {
   id: "card-1",
   session_id: "session-1",
   kind: "email.send",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: "Email to priya@acme.com: Re: Pilot",
   status: "pending",
   edited: false,
@@ -113,7 +113,7 @@ describe("an email card", () => {
     const engine = new FakeEngine();
     engine.originals.set("card-1", {
       sender: "Priya Shah <priya@acme.com>",
-      to: "vivek@esoteria.ai",
+      to: "rowan@example.com",
       cc: "",
       date: "Mon, 13 Oct 2026 15:02:00 -0700",
       subject: "Pilot",
@@ -175,14 +175,14 @@ describe("an email card", () => {
     });
     engine.threads.set("card-1", [
       message("m1", "Priya Shah <priya@acme.com>", "Is the pilot still on?"),
-      message("m2", "Vivek <vivek@esoteria.ai>", "Yes, plan attached.", true),
+      message("m2", "Rowan <rowan@example.com>", "Yes, plan attached.", true),
       message("m3", "Priya Shah <priya@acme.com>", "Could you send the proposal again?"),
       // The user's unsent draft reached nobody: it never reads as an email they sent.
-      message("m4", "Vivek <vivek@esoteria.ai>", "Here it is again.", true, true),
+      message("m4", "Rowan <rowan@example.com>", "Here it is again.", true, true),
     ]);
     const whole = (page: string) => ({
       sender: "Priya Shah <priya@acme.com>",
-      to: "vivek@esoteria.ai",
+      to: "rowan@example.com",
       cc: "",
       date: "Mon, 13 Oct 2026 15:02:00 -0700",
       subject: "Pilot",
@@ -229,7 +229,7 @@ describe("an email card", () => {
   it("a follow-up on the user's own email says so, never that it replies to their own address", async () => {
     const engine = new FakeEngine();
     engine.originals.set("card-1", {
-      sender: "vivek@esoteria.ai",
+      sender: "rowan@example.com",
       to: "Priya Shah <priya@acme.com>",
       cc: "",
       date: "Mon, 13 Oct 2026 15:02:00 -0700",
@@ -240,7 +240,7 @@ describe("an email card", () => {
       lines: 1,
     });
     const own: EmailReplyingTo = {
-      sender: "vivek@esoteria.ai",
+      sender: "rowan@example.com",
       date: "Mon, 13 Oct 2026 15:02:00 -0700",
       subject: "Acme renewal quote",
       preview: "Here is the quote.",
@@ -250,7 +250,7 @@ describe("an email card", () => {
 
     const following = within(card()).getByRole("region", { name: "Following up on" });
     expect(following).toHaveTextContent("Following up on your email");
-    expect(following).not.toHaveTextContent("vivek@esoteria.ai");
+    expect(following).not.toHaveTextContent("rowan@example.com");
     expect(within(card()).queryByRole("region", { name: "Replying to" })).toBeNull();
 
     await user.click(within(following).getByRole("button", { name: "Show your email" }));
@@ -261,8 +261,8 @@ describe("an email card", () => {
   it("shows the rep's signature under the words, and a heading or italics without symbols", async () => {
     const email = {
       ...DRAFT,
-      body: "### Next steps\n\nIt's *really* close.\n\nBest,\nVivek",
-      signature: "Vivek Kashyap\nFounder, Esoteria",
+      body: "### Next steps\n\nIt's *really* close.\n\nBest,\nRowan",
+      signature: "Rowan Holland\nFounder, Esoteria",
     };
     await proposed(new FakeEngine(), { ...REPLY, email });
 
@@ -272,7 +272,7 @@ describe("an email card", () => {
     expect(shown).not.toHaveTextContent("#");
     expect(shown).not.toHaveTextContent("*");
     expect(within(shown).getByLabelText("Your signature")).toHaveTextContent(
-      "Vivek Kashyap Founder, Esoteria",
+      "Rowan Holland Founder, Esoteria",
     );
   });
 
@@ -281,8 +281,8 @@ describe("an email card", () => {
       ...REPLY,
       email: {
         ...DRAFT,
-        body: "Hi Priya,\n\nBest,\nVivek",
-        signature: "Vivek Kashyap",
+        body: "Hi Priya,\n\nBest,\nRowan",
+        signature: "Rowan Holland",
         footer: 'Acme Inc · 1 Main St\nNot interested? Reply "stop" and I won\'t email again.',
       },
     });
@@ -291,7 +291,7 @@ describe("an email card", () => {
     expect(footer).toHaveTextContent(
       'Acme Inc · 1 Main St Not interested? Reply "stop" and I won\'t email again.',
     );
-    expect(within(card()).getByLabelText("Your signature")).toHaveTextContent("Vivek Kashyap");
+    expect(within(card()).getByLabelText("Your signature")).toHaveTextContent("Rowan Holland");
   });
 
   it("each file it carries is a chip with its size, and one the pane can show opens there", async () => {
@@ -379,7 +379,7 @@ describe("an email card", () => {
   it("is edited in place while it waits, its signature under the words, with no Edit key", async () => {
     await proposed(new FakeEngine(), {
       ...REPLY,
-      email: { ...DRAFT, thread_id: null, signature: "Vivek Kashyap" },
+      email: { ...DRAFT, thread_id: null, signature: "Rowan Holland" },
     });
 
     expect(within(card()).getByRole("combobox", { name: "To" })).toHaveValue("priya@acme.com");
@@ -390,7 +390,7 @@ describe("an email card", () => {
     expect(within(card()).getByRole("textbox", { name: "Body" })).toHaveTextContent(
       "Sign the order form",
     );
-    expect(within(card()).getByLabelText("Your signature")).toHaveTextContent("Vivek Kashyap");
+    expect(within(card()).getByLabelText("Your signature")).toHaveTextContent("Rowan Holland");
     expect(within(card()).queryByRole("button", { name: "Edit" })).toBeNull();
     expect(within(card()).queryByRole("button", { name: "Cancel" })).toBeNull();
   });

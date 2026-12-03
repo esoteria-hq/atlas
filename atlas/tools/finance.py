@@ -401,7 +401,7 @@ register(
     needs=Account("finance"),
     namespace="finance",
     step=("prepare", "a finance change for your approval"),
-    effects=Effects(makes_card=True),
+    effects=Effects(makes_card=True, always_asks=True),
     row=("Make changes", "changes"),
     target=ACCOUNTS,
 )

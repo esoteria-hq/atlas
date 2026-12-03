@@ -9,7 +9,8 @@ key, WebSearch and WebFetch go through it.
 ## Sub-features
 
 - `chrome-installed`: the installer sets it up before the engine; `config.yaml` names
-  `atlas_chrome: http://127.0.0.1:8791`.
+  `atlas_chrome: http://127.0.0.1:8791`, or the next port while another user's Atlas's Chrome on
+  this computer holds it (remembered as `chrome_port=` in the install's `settings`).
 - `chrome-search`: with no search key, WebSearch reads DuckDuckGo's results in Atlas's Chrome; the
   engine logs `a web search went through Atlas's Chrome: <n> results`.
 - `chrome-card`: an input that sends a form waits on its website card, as on the cloud computer.
@@ -18,6 +19,13 @@ key, WebSearch and WebFetch go through it.
   with no Chrome warning bar ("unsupported command-line flag") above it, and the pane says `Atlas's browser is open in its own window. Atlas waits until you hand back.`;
   `Hand back` closes it.
 - `chrome-rerun`: running the installer again keeps `atlas-chrome/` (its sign-ins) and its key.
+- `chrome-gives-back`: within a minute of a run letting go of the browser its task's Chrome
+  closes, any other after 10 idle minutes, and a closed one's caches go with it, so an idle Atlas
+  runs no Chrome; the next web ask starts one with the saved sign-ins and the task's profile. A
+  page a Secure Form waits on keeps its Chrome until the form is filled.
+- `chrome-gone`: a rerun once the service's Chrome is gone (Google Chrome removed) exits 10, stops and
+  removes `atlas-chrome.service` and leaves `config.yaml` at `atlas_chrome: null`; the key and
+  `atlas-chrome/` stay, and a rerun with Chrome back sets the service up again.
 
 ## Drive
 
@@ -28,7 +36,7 @@ open. The live model needs the developer's Claude plan lent in. Then: `up --firs
 Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` on My Claude plan,
 `Open Atlas`.
 
-- Search: `click button "New chat" --exact`, `fill textbox "Message Atlas" "Search the web for the
+- Search: `click button "Start a new chat" --exact`, `fill textbox "Message Atlas" "Search the web for the
   latest news about Anthropic"`, `press Enter`, then wait for the answer; the engine's journal has
   the line above and no search key.
 - The card: in a new chat, "Open https://httpbin.org/forms/post in your browser, put Proof Test as
@@ -44,6 +52,15 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   installed `scripts/install.sh --no-app --machine` with the run's `ATLAS_HOME`, and the digests
   match.
 
+- Gives back: no model needed. As the installed user, ask the service itself (`127.0.0.1:8791`,
+  the key in `credentials/atlas-chrome.key`, never printed) as the engine does: `/tasks/claim`,
+  `/browser/navigate`, and `/browser/release` as a run ends; one task opens
+  `https://httpbin.org/cookies/set?atlas_proof=kept`, one is never released. Count the processes
+  under Chrome's folder (`ps -u <user> -o rss=,args=`) and `du -sm atlas-chrome/tasks`: two
+  minutes on only the unreleased task's Chrome is left, eleven minutes on none. A new task opening
+  `https://httpbin.org/cookies` reads `atlas_proof: kept`, and its Chrome goes a minute after its
+  release.
+
 ## Gotchas
 
 - Pages on loopback and private addresses are refused by design: a test page must be public
@@ -58,6 +75,10 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   button already shows: start each question with `New chat`.
 - Take over and Hand back restart Chrome on the same address, so a form Atlas filled shows empty
   in the window.
+
+`chrome-gives-back` driven 2026-12-01 (ESO-688) in the Tester's systemd container with Google
+Chrome, the app on run `2026-12-01-03-04-22-7647`; main kept 48 processes (4.1 GB summed RSS) and
+every profile for the eleven minutes.
 
 Driven 2026-11-30, run `2026-11-30-10-45-00-117` (ESO-621, after) against main's run
 `2026-11-30-09-12-14-130` (before): every case above, on Linux in a systemd container, live model

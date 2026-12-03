@@ -1,5 +1,5 @@
-// The Mac's own Contacts, through the Contacts framework (CNContactStore), as Grok Bot's helper
-// reads them: `contacts-find` finds people by name, number or email; `contacts-resolve` names the
+// The Mac's own Contacts, through the Contacts framework (CNContactStore):
+// `contacts-find` finds people by name, number or email; `contacts-resolve` names the
 // handles a text names (numbers and emails); `contacts-access` says whether macOS lets Atlas in,
 // and with `request` shows macOS's prompt first. Nothing is written.
 import Contacts

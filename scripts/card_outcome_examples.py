@@ -5,7 +5,8 @@ The desktop's fake engine works out a card's outcome itself, and its tests check
 example's outcome (`desktop/tests/renderer/card-outcome-examples.test.ts`), so the fake can't drift
 from the engine; `tests/scripts/test_card_outcome_examples.py` fails when the file is stale. Each
 example is a card as the wire carries it, cut to the fields its outcome reads, and what the engine
-kept of it besides (`kept`: an email's save to Drafts and its mailbox, why Atlas withdrew it).
+kept of it besides (`kept`: an email's save to Drafts and its mailbox, why Atlas withdrew it, how
+far a website card the user chose to send themselves got).
 Run `uv run python scripts/card_outcome_examples.py` after changing how an outcome is decided."""
 
 import json
@@ -23,7 +24,7 @@ from atlas.api.contracts.approvals import (
 )
 from atlas.api.outcome_views import outcome_view
 from atlas.store.approvals import Card
-from atlas.store.card_outcomes import Cancelled, Ending, Expired, card_outcome
+from atlas.store.card_outcomes import Cancelled, Ending, Expired, SentYourself, card_outcome
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "tests" / "api" / "card_outcome_examples.json"
 
@@ -68,6 +69,8 @@ def outcome_of(card: dict[str, Any], kept: dict[str, Any]) -> dict[str, Any]:
 def _ending(ending: dict[str, Any] | None) -> Ending | None:
     if ending is None:
         return None
+    if ending["kind"] == "sent_yourself":
+        return SentYourself(ending["stage"])
     return Expired(ending["waited"]) if ending["kind"] == "expired" else Cancelled()
 
 

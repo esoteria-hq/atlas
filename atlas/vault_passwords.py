@@ -2,8 +2,8 @@
 as the model reads them off the page (`PasswordRules`), and a strong password that follows them
 (`generated_password`), drawn from the operating system's secure random source, never shorter
 than `SHORTEST`. Atlas never makes
-one up, and the model never sees one (.scratch/cloud-computer-grok/spec.md, The Vault). A leaf the
-vault tools and the wire contracts share."""
+one up, and the model never sees one (docs/specs/2026-10-29-cloud-computer.md, The Vault). A leaf
+the vault tools and the wire contracts share."""
 
 import secrets
 import string
@@ -23,7 +23,7 @@ _CLASSES: dict[CharacterClass, str] = {
 # How long a password is when the page's rules allow it: long enough to be strong anywhere.
 _STRONG = 20
 _LONGEST = 128
-# The fewest characters the Vault ever makes, Grok Bot's floor (`SAND_PASSWORD_LENGTH`): a page
+# The fewest characters the Vault ever makes, the floor: a page
 # taking fewer gets the user's own password through the Secure Form instead.
 SHORTEST = 8
 

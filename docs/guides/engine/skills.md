@@ -13,12 +13,12 @@ follow-up change made in that same file (`tools.drive_follow_ups`, `tools.drive_
 behavior:
 `docs/specs/2026-10-11-atlas-skills-and-file-creation.md`.
 
-Teach Atlas works as Grok Bot's teaching does (`.scratch/teach-like-grok-bot/spec.md`): the cloud
+Teach Atlas (`docs/specs/2026-11-03-teach-a-task.md`): the cloud
 computer records the task's screen, and Stop recording starts Atlas's turn in the demonstration's
 chat on the user's message "The recording is finished. Learn the task from it.", where the
 learn-from-demonstration skill watches the video, saves the skill and deletes the recording. A
 recording never resumes after a restart: one a restart of the engine or the cloud computer cut
 off is discarded, Atlas learns nothing from it, and the task it gave the user goes back to Atlas
 unless the user took it over since (`api/teaching_processor.py`). Discard recording only deletes
-the recording, as Grok Bot's does: Atlas is told nothing and the user keeps the task until their
+the recording: Atlas is told nothing and the user keeps the task until their
 Hand back.

@@ -1,5 +1,5 @@
-// What Atlas's window answers a view's frame (an MCP App card's), as Grok Bot's host does (its
-// renderer's MCP App host): the MCP Apps messages, JSON-RPC 2.0 over postMessage. The view starts
+// What Atlas's window answers a view's frame (an MCP App card's):
+// the MCP Apps messages, JSON-RPC 2.0 over postMessage. The view starts
 // (`ui/initialize`, told the whole host context), is told the tool's input and answer once it says
 // it is ready, reports its height, and may open a link, call a tool, ask for another display
 // mode or put words in the box only right after the user's click in it; the engine then decides
@@ -27,7 +27,7 @@ const isJsonObject = (value: unknown, depth = 0): value is JsonObject =>
   Object.getPrototypeOf(value) === Object.prototype &&
   Object.values(value).every((each) => isJson(each, depth + 1));
 
-/** The MCP Apps protocol Atlas's host speaks (Grok Bot's). */
+/** The MCP Apps protocol Atlas's host speaks. */
 export const PROTOCOL_VERSION = "2026-01-26";
 /** The most words a view may put in the box or share at once (S33). */
 export const MOST_OFFERED = 4_000;

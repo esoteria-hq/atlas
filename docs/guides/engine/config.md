@@ -119,7 +119,16 @@
   names it and `paths.atlas_chrome_key()` (`credentials/atlas-chrome.key`) holds its key. `atlas
   chrome set-up --port <n>` writes both, making the key once and keeping it on a rerun, and the
   key's SHA-256 in hex as `key.sha256` in its service's folder, `paths.atlas_chrome_dir()`
-  (`<ATLAS_HOME>/atlas-chrome`, 0700); running it again ends the same. Where Atlas browses is one
+  (`<ATLAS_HOME>/atlas-chrome`, 0700); running it again ends the same. Why its Chrome can't start
+  is a note beside it, `cant-start.json` (`browsing_place.chrome_cant_start`): the installer's
+  `exit_chrome_failed` writes it through `atlas chrome cant-start --why --fix [--run]`, the
+  engine's client writes `chrome_refused()` when the service answers 424, and it goes once a page
+  opens (`CloudComputer._page`) or `atlas chrome set-up` runs; `browser.health` reads it for the
+  health line, and a cloud computer wins over it.
+  `atlas chrome off` writes
+  `atlas_chrome: null` (`browsing_place.forget_atlas_chrome`), keeping the key and profile: the
+  installer runs it as it takes away a service whose Chrome can no longer run, and on every
+  `--no-browser` run. Where Atlas browses is one
   of three, `browsing_place.where_atlas_browses()`: `cloud_computer` (which wins when both are set),
   `atlas_chrome` or `none`. `has_cloud_computer()` (`cloud_computer_configured()`) still means a
   whole cloud computer; `browsing_place.has_browser()` (`browser_configured()`) means either.

@@ -1,13 +1,9 @@
 """Words that point at a card no tool made: a chat message saying "the card's below" with no card,
-or a result card saying a comment "posts when you approve" with no approval card. Grok Bot shows a
-card only when SendToUser lists the id a tool's result gave it this turn, and refuses an id no
-tool gave (`unknownRenderCardError`,
-~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/src/runner/tools/send-message-tool.ts:300;
-~/code/grok-re/system-prompt/cards/CARD-TYPES.md:161,166). Atlas's cards are made by the tool
-that proposes them, so the check runs the other way: words that point at a card are refused
+or a result card saying a comment "posts when you approve" with no approval card. Atlas's cards
+are made by the tool that proposes them, so words that point at a card are refused
 unless one of this turn's calls made a card, or one still waits on the user in that chat
-(docs/adr/2026-11-07-words-about-a-card-need-a-card.md). A tool that made a card says so in Grok
-Bot's words, with the card's id (`now_a_card`)."""
+(docs/adr/2026-11-07-words-about-a-card-need-a-card.md). A tool that made a card says so,
+with the card's id (`now_a_card`)."""
 
 import json
 import re
@@ -81,8 +77,7 @@ NO_APPROVAL_CARD = (
 
 
 # The cards that hold their turn while they wait on the user: an approval card (a held action) or a
-# money card, Grok Bot's cards that pause its run until answered
-# (~/code/grok-re/system-prompt/cards/CARD-TYPES.md:139). Nothing new with an effect starts
+# money card. Nothing new with an effect starts
 # meanwhile (`auto_review_gate.locked`), and nothing is said about them (`CARD_SPEAKS_FOR_ITSELF`).
 _HOLD_THEIR_TURN = in_family("held_action", "payment")
 
@@ -108,9 +103,8 @@ def holds_the_turn(database: sqlite3.Connection, task: Task) -> bool:
 
 
 def now_a_card(what: str, card_id: str, *, in_chat: bool = True) -> str:
-    """What a tool that just made a card tells the model, in Grok Bot's words ("Draft email … is
-    now an editable card in the chat (id: {id})",
-    ~/code/grok-re/system-prompt/cards/CARD-STATES-AND-RELIABILITY.md:351): what the card is,
+    """What a tool that just made a card tells the model ("Draft email … is
+    now an editable card in the chat (id: {id})"): what the card is,
     where it shows (a chat, or Needs you for work nobody is watching) and its id."""
     where = "in the chat" if in_chat else "on Needs you"
     return f"{what} is now a card {where} (id: {card_id})."
@@ -118,8 +112,7 @@ def now_a_card(what: str, card_id: str, *, in_chat: bool = True) -> str:
 
 def waits_on_its_card(database: sqlite3.Connection, session_id: str, call_id: str) -> bool:
     """Whether the call made an approval card that still waits on the user: the card is the ask,
-    so it answers the turn as a message does (Grok Bot's "send no message describing the
-    card")."""
+    so it answers the turn as a message does."""
     return any(
         card.status == "pending" for card in approvals.cards_of_call(database, session_id, call_id)
     )

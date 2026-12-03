@@ -1,8 +1,8 @@
 """A login the user typed into a Secure Form, kept in the Vault unless they picked Use once
-(.scratch/cloud-computer-grok/spec.md, The Secure Form; GLOSSARY: Vault). Saving is offered only on
-a login form with one username field and a password field, while the Vault can be opened. What
-will be saved is settled before anything is typed (`planned`), so a login the Vault can't take is
-used once and said so, never an error after the page was filled. The values then go from memory
+(docs/specs/2026-10-29-cloud-computer.md, The Secure Form; GLOSSARY: Vault). Saving is offered
+only on a login form with one username field and a password field, while the Vault can be opened.
+What will be saved is settled before anything is typed (`planned`), so a login the Vault can't take
+is used once and said so, never an error after the page was filled. The values then go from memory
 straight into the sealed Vault login for the form's origin (created by the Secure Form). For the
 login already saved there for that username, a different password is held beside the saved one
 until the run says the sign-in with it worked, so a mistyped password never replaces one that

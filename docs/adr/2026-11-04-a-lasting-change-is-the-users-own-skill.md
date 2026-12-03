@@ -4,7 +4,7 @@ Supersedes `docs/adr/2026-10-29-brief-notes-amend-personal-brief-skills.md`.
 
 A lasting change the user asks for in how a kind of work is done ("put Next Steps first in every
 write-up", "always do my follow-ups this way") is saved as the user's own version of the skill
-that does that work, as Grok Bot does: UpdateSkill writes it, starting from the built-in loaded
+that does that work: UpdateSkill writes it, starting from the built-in loaded
 with Skill and changing only what was asked, and keeps the built-in's other frontmatter (a brief's
 `sources`). The version loads wherever the skill loads: a chat's write-up, the brief's own run,
 Compose, a routine. Brief notes are retired. They reached only a brief's own run, so the

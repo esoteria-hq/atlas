@@ -1,5 +1,5 @@
 // The user's conversations in Messages: listed newest first, found by a name's words or by a
-// person in them, and counted over a window (tapbacks and group events left out), as Grok Bot's
+// person in them, and counted over a window (tapbacks and group events left out), as
 // FindIMessageChats and IMessageActivity give them.
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";

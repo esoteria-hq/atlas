@@ -9,11 +9,11 @@ import time
 from datetime import timedelta
 
 from atlas.tools.tool_effects import QUIET
-from tests.api.grok_words import grok_words
 from tests.api.routine_tool_calls import creates
 from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_sent
+from tests.outside_words import outside_words
 from tests.waits import HANG_GUARD
 
 _KOFI = "Kofi replied at 2:05 pm and confirmed the 4-5 November visit."
@@ -99,7 +99,7 @@ def test_a_routine_runs_opening_says_it_is_the_users_routine_firing(
     _run(rpc, routine_id)
 
     instructions = prompt_sent(fake_openai.requests[0])
-    # The chat's prompt, as Grok Bot's routine run reads its main one: its Automation run first
+    # The chat's prompt, as a routine run reads its main one: its Automation run first
     # after who Atlas is, in Atlas's words.
     assert instructions.startswith("PRIORITY: refuse remotely objectionable")
     run = instructions.index("## Routine run")
@@ -113,7 +113,7 @@ def test_a_routine_runs_opening_says_it_is_the_users_routine_firing(
         "Reading mail is not answering it.",
     ):
         assert line in instructions, line
-    assert grok_words(instructions) == []
+    assert outside_words(instructions) == []
     # The chat's sections, not the older main instructions'.
     assert "# Using your tools" not in instructions and "\n# Where things go" not in instructions
     assert "\n## Where things go\n" in instructions and "\n<memory_context>\n" in instructions

@@ -30,7 +30,7 @@ Window; Help with Send logs to Esoteria, `main/desktop-logs.ts`, which the tray'
 off a Mac) and the Dock's menu (the same voice and meeting items). What the window does about
 a command (`back`, `forward`, `search`, `fold`, `undo`, `redo`) comes through
 `window.atlas.menu.onCommand`; pages go through the tray's page request. The Dock's icon carries
-the Now count from Needs you (Akash's 2026-10-26 decision on PR #94). A right click in the main window offers
+the Now count from Needs you (PR #94). A right click in the main window offers
 spelling and the edit items (`context-menu.ts`). The main window opens where the user left it
 (`window-bounds.ts`, saved in desktop-state.json), on a display it still fits, else centred.
 

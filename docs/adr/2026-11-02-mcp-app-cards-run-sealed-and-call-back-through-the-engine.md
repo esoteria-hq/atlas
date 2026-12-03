@@ -1,9 +1,8 @@
 # MCP App cards run sealed and call back through the engine
 
 An MCP server can ship an interactive app with a tool (an MCP App: the tool's `_meta.ui.resourceUri`
-names a `ui://` page). Grok Bot shows one in the chat under the reply and lets it call its
-server's tools (`readMcpAppResource`, `callMcpAppTool`). Atlas now does too, for its custom and
-hosted MCP connections, and keeps the page away from everything Atlas holds:
+names a `ui://` page). Atlas now shows one in the chat under the reply and lets it call its
+server's tools, for its custom and hosted MCP connections, and keeps the page away from everything Atlas holds:
 
 - **Read where the call ran.** When a chat's MCP step's tool names an app, the engine reads the page
   from the same server with the same sign-in and keeps it, with the tool's arguments and its
@@ -22,7 +21,7 @@ hosted MCP connections, and keeps the page away from everything Atlas holds:
   sandboxed `allow-scripts allow-pointer-lock`, never same-origin, so the page has no
   `window.atlas`, no socket and no key. The website shows none: its pages are blob addresses that
   carry no policy of their own.
-- **One conversation, Grok Bot's.** The window answers the MCP Apps messages Grok Bot's host does
+- **The MCP Apps conversation.** The window answers the MCP Apps messages a host answers
   (`renderer/app/cards/mcp-app-host.ts`): it starts the app inline, tells it the tool's input and
   answer, grows its frame to at most 800 px, and opens a link only right after the user's click in
   the app. It hears only its own frame.
@@ -39,7 +38,7 @@ hosted MCP connections, and keeps the page away from everything Atlas holds:
 
 ## Considered options
 
-- **Run the app's writes too, as Grok Bot does for the person:** a click in a vendor's page would
+- **Run the app's writes too:** a click in a vendor's page would
   then change the user's data with no card Atlas reviewed; the chat already does that work with
   review.
 - **Trust the tool's `readOnlyHint`:** old Atlas found paid reveals annotated read-only.

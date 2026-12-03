@@ -21,7 +21,7 @@ describe("an answer's plain text", () => {
   });
 
   it("leaves text with no markdown exactly as it was", () => {
-    const email = "Hi Sam,\n\nThursday at 2 works for me.\n\nVivek";
+    const email = "Hi Sam,\n\nThursday at 2 works for me.\n\nRowan";
     expect(plainText(email)).toBe(email);
     expect(plainText("2 * 3 = 6, and snake_case_names stay")).toBe(
       "2 * 3 = 6, and snake_case_names stay",

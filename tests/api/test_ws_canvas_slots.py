@@ -1,5 +1,5 @@
 """Routine slots: `canvas_set_data` fills one value a Canvas declares, in place, keeping its
-snapshot's shape, as Grok Bot's SetPageData does (.scratch/live-pages/issues/02)."""
+snapshot's shape (.scratch/live-pages/issues/02)."""
 
 import shutil
 

@@ -66,6 +66,8 @@ const NAMED: readonly (readonly [string, string, string])[] = [
   ["app/calendar/CalendarPage.tsx", 'rail.current?.scrollIntoView({ block: "start" });', WITHIN],
   // A search's Show brings the connected card it names into view.
   ["app/connectors/ConnectedList.tsx", "bringIntoView(card, { smooth: true });", WITHIN],
+  // Add a key on a first launch's Which AI brings the key form it opened into view.
+  ["app/first-launch/ChooseAi.tsx", "bringIntoView(box, { smooth: true });", WITHIN],
   [
     "app/documents/DocumentReader.tsx",
     'body.current?.querySelector(`[data-key="${key}"]`)?.scrollIntoView({',

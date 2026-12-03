@@ -1,9 +1,9 @@
-"""Explicit silent human demonstrations, recorded as video the way Grok Bot records them, and
+"""Explicit silent human demonstrations, recorded as video, and
 published to the home folder for Atlas to learn from; private takeover never grants observation
-(docs/adr/2026-11-02-teaching-records-the-screen-as-grok-bot-does.md). One still recording when
-the service stops, or found so at its start after a crash, is dropped as Grok Bot drops the one
-its host stops, and the task it gave the user goes back to Atlas (`_give_back`). The user's
-Discard only deletes the recording, as Grok Bot's does: the user keeps the task."""
+(docs/adr/2026-11-02-teaching-records-the-screen.md). One still recording when
+the service stops, or found so at its start after a crash, is dropped,
+and the task it gave the user goes back to Atlas (`_give_back`). The user's
+Discard only deletes the recording: the user keeps the task."""
 
 import asyncio
 import hashlib
@@ -133,7 +133,7 @@ class Teaching:
                 )
 
     async def _record(self, request: TeachingRequest) -> None:
-        """Grok Bot's capture: ffmpeg grabs the task's own display as video while the user holds
+        """The capture: ffmpeg grabs the task's own display as video while the user holds
         it, and the task's browser pages are logged; nothing is checked or cut out."""
         process: asyncio.subprocess.Process | None = None
         record = self._read(request.id, request.task_id)
@@ -210,7 +210,7 @@ class Teaching:
 
     def _publish(self, identity: str, record: dict[str, Any]) -> None:
         """Puts a finished recording and its session file in the home folder's teach-sessions,
-        where Atlas's learning turn reads it, as Grok Bot keeps its own in /workspace."""
+        where Atlas's learning turn reads it."""
         video = self._folder(identity) / VIDEO
         if (
             record.get("session")
@@ -292,7 +292,7 @@ class Teaching:
 
     async def delete(self, request: TeachingRequest, *, give_back: bool = False) -> None:
         """Idempotently stop the encoder before removing the recording, published or not. The
-        user's Discard leaves the task with whoever holds it, as Grok Bot's does; `give_back`
+        user's Discard leaves the task with whoever holds it; `give_back`
         (the engine's restart dropping one it cut off) gives back one still recording
         (`_give_back`)."""
         try:
@@ -407,7 +407,7 @@ async def to_the_end(work: Coroutine[Any, Any, None]) -> None:
 
 
 async def _finish_encoder(process: asyncio.subprocess.Process) -> None:
-    """ffmpeg closes the mp4 on SIGINT, as Grok Bot stops its own; one that hangs is killed."""
+    """ffmpeg closes the mp4 on SIGINT; one that hangs is killed."""
     if process.returncode is None:
         with suppress(ProcessLookupError):
             process.send_signal(signal.SIGINT)

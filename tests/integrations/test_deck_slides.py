@@ -1,9 +1,7 @@
-"""A deck's slides are built the way Grok Bot's slides executor builds them: each slide on a layout
-chosen from the start deck's own (its title, its placeholders, a table or a chart in one left
-empty),
-with the sources in its speaker notes, so a deck is more than titles and bullets ("Layout
-variety", ~/code/atlas-studies/grokbot/skills/managed/slides-executor/SKILL.md). The deck's
-layouts are listed back so the storyboard can pick from them."""
+"""A deck's slides are built each on a layout chosen from the start deck's own (its title, its
+placeholders, a table or a chart in one left empty), with the sources in its speaker notes, so a
+deck is more than titles and bullets ("Layout variety"). The deck's layouts are listed back so
+the storyboard can pick from them."""
 
 import io
 from pathlib import Path
@@ -428,9 +426,8 @@ def _pictured(*slides: Slide, pictures: dict[int, bytes], source: bytes = TEMPLA
 
 
 def test_a_slides_picture_fills_its_layouts_picture_slot_keeping_its_shape() -> None:
-    # Grok Bot's slides executor builds "the text and pictures" of each slide
-    # (~/code/grok-re/bots/skills/managed/slides-executor/SKILL.md:55); a slide's picture
-    # placeholder was kept empty for the user (PR #262).
+    # A slide is built with "the text and pictures"; a slide's picture placeholder was kept
+    # empty for the user (PR #262).
     photo = _photo(400, 100)
     deck = _pictured(
         Slide(

@@ -1,7 +1,7 @@
 """A chat signs in with a login saved in the Vault: the model gives FillVaultLogin the login's fill
 references, the engine finds the values in the Vault and has the cloud computer type them, and
 the password reaches no model message, Trace, log line, event or stored row; the Vault's own
-sealed row aside (.scratch/cloud-computer-grok/spec.md, The Vault)."""
+sealed row aside (docs/specs/2026-10-29-cloud-computer.md, The Vault)."""
 
 import asyncio
 import base64

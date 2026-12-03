@@ -1,5 +1,5 @@
 // A helper's Take over card in a chat stays under the reply whose Task call started that helper,
-// whatever turn came later, as Grok Bot draws each hand-over where it was asked: only the hand-over
+// whatever turn came later, where it was asked: only the hand-over
 // still waiting shows Take over, and one handed back keeps its settled line there.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";

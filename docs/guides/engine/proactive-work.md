@@ -428,8 +428,8 @@ Across the engine:
   (`round_started.routine_adopted`) and leaves its origin, the task it continues and its Open item
   as they were. A card the user decided runs wherever it was raised. Atlas's own work outside the
   round keeps its money reads: a Wake-up an app's change woke, its Next checks, and a routine
-  either set up, which counts as the user's ask and reads money apps on its schedule (Vivek's
-  decision, 2026-11-19). A money watch stays a
+  either set up, which counts as the user's ask and reads money apps on its schedule. A money
+  watch stays a
   standing check, answered from news Atlas already gets (an email, a notification); only a regular
   look inside a money app is a routine.
 

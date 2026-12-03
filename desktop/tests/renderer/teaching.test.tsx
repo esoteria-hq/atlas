@@ -1,4 +1,4 @@
-// Teach a task on the Screen, as Grok Bot's teach recording works: one press records the cloud
+// Teach a task on the Screen: one press records the cloud
 // computer, Stop recording has Atlas learn the task in the chat, Discard recording deletes it.
 import { act, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";

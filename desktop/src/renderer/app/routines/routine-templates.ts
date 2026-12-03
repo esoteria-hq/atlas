@@ -18,13 +18,16 @@ export const TEMPLATES: readonly RoutineTemplate[] = [
   {
     name: "Replies I owe",
     description:
-      "Weekdays at 5 pm, the emails and Slack threads still waiting on your reply, most urgent first, each with a draft.",
+      "Weekdays at 8 am, who's waiting on your reply by email or Slack and what you promised, most urgent first, each with a draft.",
     sentence:
-      "Every weekday at 5 pm, find the email and Slack threads from the last day where someone " +
-      "is still waiting on a reply from me. For each one, say who it's from, what they asked for " +
-      "and how long they've waited, most urgent first, and draft a short reply I can review and " +
-      "send. The list comes to me as this routine's result, and each draft waits for my " +
-      "approval. When no one is waiting on a reply, finish quietly without telling me.",
+      "Every weekday at 8 am, find the people I work with who wrote to me last, by email or in " +
+      "a Slack thread, and are still waiting on my reply, and the promises I made that are " +
+      "still open. Skip any I've already handled elsewhere or that already have a draft " +
+      "waiting. For each, say who it's from, what they asked for and how long they've waited, " +
+      "most urgent first, and draft the reply or follow-through from me where they wrote. " +
+      "List them in one short note, and send nothing to anyone yourself. The note comes to me " +
+      "as this routine's result, and each draft waits on Approvals for my review. When no one " +
+      "is waiting on me and nothing I promised is open, finish quietly without telling me.",
   },
   {
     name: "Meeting prep",

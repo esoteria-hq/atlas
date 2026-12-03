@@ -6,7 +6,7 @@ model makes the calls a sign-in makes, so the real engine and app show what each
   computerUse Subagent and types it with FillSentValue, then answers.
 - `FORM`: Atlas asks with a Secure Form (a username, a password and a recovery phrase marked
   hidden but of kind plain); once the user submits it in the app, a Subagent opens a page that
-  shows the password and the phrase back.
+  shows the password and the phrase back; once they cancel it, Atlas says it didn't sign in.
 - `SIGN_UP`: Atlas asks the Vault for a sign-up password the page allows 7 characters for, then 8.
 - `ROUTINE` (a routine's instruction): its run leaves a login card for the sign-in page; the
   card's own sign-in work, once the user presses Continue, lists the Vault and fills the login
@@ -43,9 +43,9 @@ WELCOME = "https://app.acme-widgets.example/welcome"
 USERNAME = "dana@acme-widgets.example"
 # Each sign-in's password differs from the one the driver saves in Settings › Vault, which the
 # engine masks everywhere, the user's own message included.
-SENT_PASSWORD = "blue-lantern-orchard-7"
+SENT_PASSWORD = "fake-blue-lantern-orchard-7"
 # What the driver types into the Secure Form, which the welcome page shows back.
-FORM_PASSWORD = "silver-canyon-river-3"
+FORM_PASSWORD = "fake-silver-canyon-river-3"
 PHRASE = "maple-river-stone-42"
 SENT = f"Sign in to app.acme-widgets.example as {USERNAME}, my password is {SENT_PASSWORD}"
 # What the chat is matched by: its words before the password, which the model reads blanked once
@@ -252,6 +252,10 @@ def _form(model: FakeOpenAI) -> None:
     model.fallback_reply(
         say("Signed in to Acme widgets.", end_turn=True), when=_chat(FORM, "form-welcome")
     )
+    model.fallback_reply(
+        say("I didn't sign in to Acme widgets, since you cancelled the form.", end_turn=True),
+        when=_declined_form(FORM),
+    )
 
 
 def _sign_up(model: FakeOpenAI) -> None:
@@ -416,6 +420,21 @@ def _answered_form(words: str) -> Callable[[Json], bool]:
         )
 
     return answered
+
+
+def _declined_form(words: str) -> Callable[[Json], bool]:
+    """The chat started with `words`, carried on by the user's Cancel of its Secure Form."""
+
+    def declined(body: Json) -> bool:
+        said = conversation(body)
+        return (
+            not in_computer_use(body)
+            and _holds(body, words)
+            and bool(said)
+            and "dismissed the Secure Form" in str(said[-1].get("content", ""))
+        )
+
+    return declined
 
 
 def _run(words: str, after: str | None, *, signing_in: bool) -> Callable[[Json], bool]:

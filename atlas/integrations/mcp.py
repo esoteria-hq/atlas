@@ -7,7 +7,7 @@ headers the caller names on every request (GitHub's toolsets).
 A server answers a request with JSON or with a server-sent event stream; in a stream, the
 message answering the request is read and anything else the server says first is skipped. The
 tool list is each tool's name, description, input schema and MCP annotations (`ANNOTATIONS`),
-every page of it. The annotations are only something Auto Review's reviewer reads, as Grok's does:
+every page of it. The annotations are only something Auto Review's reviewer reads:
 they never decide what a tool may do (old Atlas found paid reveals annotated read-only), which is
 the caller's to decide. Refusals become `ProviderError`'s kinds, with the status and what the server
 said of them, so a connection's `call` refreshes a refused token and marks a lost sign-in as it

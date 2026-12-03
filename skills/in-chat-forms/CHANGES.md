@@ -15,7 +15,7 @@ The text is Grok Bot's, copied as captured (see SOURCE.json). Tool, product and 
 
 ## Replaced
 
-- "that no saved login, connected password manager, or saved card fills," → "that no saved login or connected password manager fills," — Atlas's Vault holds no cards (.scratch/cloud-computer-grok/spec.md, The Vault).
+- "that no saved login, connected password manager, or saved card fills," → "that no saved login or connected password manager fills," — Atlas's Vault holds no cards (docs/specs/2026-10-29-cloud-computer.md, The Vault).
 
 ## Added
 
@@ -23,7 +23,7 @@ The text is Grok Bot's, copied as captured (see SOURCE.json). Tool, product and 
 
 ## The Vault shipped
 
-- When this skill was first imported, Atlas had no Secure Form: twelve steps carried "Atlas can't do this step yet: the password vault", an added opening line sent every private value to Take over, the description said so, contact details were looked up in memory and the Rolodex instead of the `vault` skill, and the captcha attempt and the value-sent-in-chat line were deleted. The Vault and the Secure Form have shipped, and Atlas attempts captchas first (.scratch/cloud-computer-grok/issues/15-turn-on-imported-sign-in-skills.md, 16-captchas-attempted-first.md), so the can't-do lines, the opening line and those edits are gone, and Grok's text is back with Atlas's names (renamed above).
+- When this skill was first imported, Atlas had no Secure Form: twelve steps carried "Atlas can't do this step yet: the password vault", an added opening line sent every private value to Take over, the description said so, contact details were looked up in memory and the Rolodex instead of the `vault` skill, and the captcha attempt and the value-sent-in-chat line were deleted. The Vault and the Secure Form have shipped, and Atlas attempts captchas first (docs/specs/2026-10-29-sign-in-skills.md, 16-captchas-attempted-first.md), so the can't-do lines, the opening line and those edits are gone, and Grok's text is back with Atlas's names (renamed above).
 
 ## Tool names in v2
 

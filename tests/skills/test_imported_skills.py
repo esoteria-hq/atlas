@@ -1,5 +1,5 @@
-"""Skills imported from Grok Bot and Muse follow the shared import rules (`import_rules.json`,
-spec `.scratch/skills-upgrade/spec.md`), each of Grok Bot's plugin skills is a connector skill of
+"""Imported skills follow the shared import rules (`import_rules.json`, spec
+`.scratch/skills-upgrade/spec.md`), each imported plugin skill is a connector skill of
 a connector Atlas has, and the eleven campaign-pinned packages stay byte-identical, since any
 change to them re-plans live campaigns."""
 
@@ -11,12 +11,15 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from atlas import paths
 from atlas.hosted_mcp_catalog import presets
 from atlas.skills import catalog
 from atlas.store.connections import PROVIDER_NAMES
 from atlas.tools.campaign_skills import NAMES
 from atlas.tools.skill_guides import connector_skills, cut_first
+from tests.skills import import_checks
 from tests.skills.import_checks import (
     REPLACED_BY_TEMPLATE,
     has_capability,
@@ -27,7 +30,7 @@ from tests.skills.import_checks import (
     template_skills,
 )
 
-GROK_FIRST_BATCH = {
+FIRST_BATCH = {
     "add-connector",
     "no-connector-fallback",
     "sign-in",
@@ -39,7 +42,7 @@ GROK_FIRST_BATCH = {
     "vault",
 }
 
-GROK_ERRANDS_AND_WORK = {
+ERRANDS_AND_WORK = {
     "accommodation-booking",
     "flight-booking",
     "food-ordering",
@@ -56,7 +59,7 @@ GROK_ERRANDS_AND_WORK = {
     "send-on-behalf",
 }
 
-MUSE_TRAVEL_HOME_HEALTH_AND_MEDIA = {
+TRAVEL_HOME_HEALTH_AND_MEDIA = {
     "trip-planning",
     "flight-tracking",
     "trip-transport",
@@ -113,8 +116,8 @@ SITE_GUIDES = {
     "site-zillow",
 }
 
-# Muse's selling and finance skills, `lifecycle-email` being Muse's customer-outreach.
-MUSE_SELLING_AND_FINANCE = {
+# The imported selling and finance skills, `lifecycle-email` being the customer-outreach one.
+SELLING_AND_FINANCE = {
     "business-finance",
     "advertising-campaigns",
     "social-publishing",
@@ -149,7 +152,7 @@ PINNED_VERSIONS = {
 }
 
 
-# Grok Bot's plugin skills for Notion (plugin 404-notion-workspace) and Slack (674-slack).
+# The plugin skills for Notion (plugin 404-notion-workspace) and Slack (674-slack).
 NOTION_PLUGIN = {
     "notion-create-database-row",
     "notion-create-page",
@@ -190,17 +193,17 @@ def test_every_imported_package_loads_and_follows_the_import_rules() -> None:
     imported = _imported()
     names = {s.name for s in _bundled()}
 
-    assert GROK_FIRST_BATCH | GROK_ERRANDS_AND_WORK | SITE_GUIDES | MUSE_SELLING_AND_FINANCE | {
+    assert FIRST_BATCH | ERRANDS_AND_WORK | SITE_GUIDES | SELLING_AND_FINANCE | {
         "using-github"
     } <= {s.name for s in imported}
-    assert {s.name for s in imported} >= MUSE_TRAVEL_HOME_HEALTH_AND_MEDIA
+    assert {s.name for s in imported} >= TRAVEL_HOME_HEALTH_AND_MEDIA
     assert {s.name: s.problem for s in imported if s.problem} == {}
     found = {s.name: problems(s.directory, names) for s in imported}
     assert {name: found[name] for name in found if found[name]} == {}
 
 
 def _plugins() -> dict[str, str]:
-    """Each bundled Grok plugin skill with the plugin it came from."""
+    """Each bundled plugin skill with the plugin it came from."""
     return {
         s.name: entry["plugin"]
         for s in _imported()
@@ -209,7 +212,7 @@ def _plugins() -> dict[str, str]:
     }
 
 
-def test_every_grok_plugin_skill_is_a_connector_skill_of_a_connector_atlas_has() -> None:
+def test_every_plugin_skill_is_a_connector_skill_of_a_connector_atlas_has() -> None:
     plugins = _plugins()
     table = connector_skills()
     known = {*PROVIDER_NAMES, "sales_apis", *(preset.connector for preset in presets())}
@@ -230,7 +233,7 @@ def test_every_grok_plugin_skill_is_a_connector_skill_of_a_connector_atlas_has()
 
 
 def test_every_skill_of_a_built_connectors_plugin_is_imported_as_captured() -> None:
-    capture = json.loads(Path(__file__).with_name("grok_plugin_skills.json").read_text())
+    capture = json.loads(Path(__file__).with_name("plugin_skills.json").read_text())
     expected = {
         (plugin, skill): files
         for plugin, record in capture["plugins"].items()
@@ -303,7 +306,7 @@ def test_the_missing_capabilities_are_one_fixed_list() -> None:
     assert set(where) == set(rules()["capabilities"])
 
 
-# What the mapping table names for Grok's canvas tools and kit, now that Atlas has its own.
+# What the mapping table names for the imported canvas tools and kit, now that Atlas has its own.
 CANVAS_TOOLS = (
     "WriteCanvas, EditCanvas, ReadCanvas and ListCanvases, and the atlas/canvas kit "
     "(useCanvasTheme, CanvasTheme)"
@@ -315,9 +318,9 @@ def test_a_package_breaking_the_rules_is_caught(tmp_path: Path) -> None:
     (folder / "references").mkdir(parents=True)
     (folder / "SKILL.md").write_text(
         "---\nname: sloppy\ndescription: A process\n---\n"
-        "Save it with todo.write, as Grok Bot does.\n"
+        "Save it with todo.write.\n"
         "Atlas can't do this step yet: teleporting\n"
-        "Write the page with useGrokTheme.\n"
+        "List the tools with GetMcpTools.\n"
         "Follow the `purchases` skill, then the `pdf` skill (missing).\n"
         "Read `references/kit.md` and [the notes](references/notes.md).\n"
         "Its [setup](references/notes.md#setup) beats [the old one](references/old.md#setup).\n"
@@ -357,9 +360,8 @@ def test_a_package_breaking_the_rules_is_caught(tmp_path: Path) -> None:
             "CHANGES.md: deleted text is still there: 'Never paste a link.'",
             "SKILL.md: can't-do line names unknown capability 'teleporting'",
             "SKILL.md: names 'todo.write'; Atlas's name is TodoWrite",
-            f"SKILL.md: names 'useGrokTheme'; Atlas's name is {CANVAS_TOOLS}",
-            "SKILL.md: names 'Grok Bot'; Atlas's name is Atlas",
-            "SKILL.md: names 'Grok'; Atlas's name is Atlas",
+            "SKILL.md: names 'GetMcpTools'; Atlas's name is GetDynamicTools, CallDynamicTool, the "
+            "using-<app> guide",
             "SKILL.md: skill purchases doesn't resolve and isn't marked (missing)",
             "SKILL.md: skill pdf is marked missing but exists",
             "SKILL.md: file references/kit.md doesn't resolve and isn't marked (missing)",
@@ -373,13 +375,24 @@ def test_a_package_breaking_the_rules_is_caught(tmp_path: Path) -> None:
     )
 
 
-def test_a_kit_name_joined_to_grok_is_caught_and_a_missing_kit_stays_only_marked(
-    tmp_path: Path,
+def test_a_kit_name_joined_to_the_next_word_is_caught_and_a_missing_kit_stays_only_marked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # A made-up kit: its names, and its live pages, which Atlas lacks.
+    kit = {"imported": "the Acme kit", "atlas": CANVAS_TOOLS, "names": ["Acme", "AcmeTheme"]}
+    live = {
+        "imported": "Acme's live pages",
+        "missing": "the live page kit",
+        "names": ["acme/canvas"],
+    }
+    real = rules()
+    monkeypatch.setattr(
+        import_checks, "rules", lambda: {**real, "mapping": [*real["mapping"], kit, live]}
+    )
     folder = tmp_path / "kit"
     folder.mkdir()
     (folder / "SKILL.md").write_text(
-        "---\nname: kit\ndescription: A page\n---\nTake GrokTheme from cursor/canvas.\n"
+        "---\nname: kit\ndescription: A page\n---\nTake AcmeTheme from acme/canvas.\n"
     )
     (folder / "SOURCE.json").write_text(
         json.dumps(
@@ -400,13 +413,13 @@ def test_a_kit_name_joined_to_grok_is_caught_and_a_missing_kit_stays_only_marked
     (folder / "CHANGES.md").write_text("# Changes\n\n## Deleted\n\nNothing was deleted.\n")
 
     assert sorted(problems(folder, set())) == [
-        "SKILL.md: names 'Grok'; Atlas's name is Atlas",
-        f"SKILL.md: names 'GrokTheme'; Atlas's name is {CANVAS_TOOLS}",
-        "SKILL.md: names 'cursor/canvas' with no can't-do line for 'the live page kit'",
+        "SKILL.md: names 'Acme'; Atlas's name is " + CANVAS_TOOLS,
+        "SKILL.md: names 'AcmeTheme'; Atlas's name is " + CANVAS_TOOLS,
+        "SKILL.md: names 'acme/canvas' with no can't-do line for 'the live page kit'",
     ]
 
-    # Cursor's own canvas kit is still missing: marked, its name stays.
-    marked = "Atlas can't do this step yet: the live page kit\nImport from cursor/canvas.\n"
+    # The live page kit is still missing: marked, its name stays.
+    marked = "Atlas can't do this step yet: the live page kit\nImport from acme/canvas.\n"
     (folder / "SKILL.md").write_text("---\nname: kit\ndescription: A page\n---\n" + marked)
 
     assert problems(folder, set()) == []
@@ -456,7 +469,7 @@ def test_a_file_link_resolves_beside_its_file_past_an_anchor_or_in_a_skill_it_na
 def _plugin_package(
     root: Path, name: str, skill: str, body: str, files: dict[str, str], sha256: dict[str, str]
 ) -> Path:
-    """A Grok plugin package in `root`: SKILL.md with `body`, the other `files` as given, and a
+    """A plugin package in `root`: SKILL.md with `body`, the other `files` as given, and a
     SOURCE.json recording `sha256` as the capture's hashes."""
     folder = root / name
     folder.mkdir()
@@ -541,7 +554,7 @@ def test_a_plugin_package_is_named_for_its_connector(tmp_path: Path) -> None:
 def test_a_package_importing_nothing_is_not_held_to_the_rules(tmp_path: Path) -> None:
     folder = tmp_path / "ours"
     folder.mkdir()
-    (folder / "SKILL.md").write_text("---\nname: ours\ndescription: A process\n---\nGrok.")
+    (folder / "SKILL.md").write_text("---\nname: ours\ndescription: A process\n---\nAcme.")
     (folder / "SOURCE.json").write_text(json.dumps({"sources": [{"repo": "anthropic"}]}))
 
     assert imported_files(folder) is None
@@ -553,7 +566,7 @@ def test_the_campaign_pinned_packages_are_byte_identical() -> None:
     assert {name: catalog.package_version(root / name) for name in NAMES} == PINNED_VERSIONS
 
 
-def test_muse_selling_and_finance_skills_replace_atlas_own() -> None:
+def test_the_selling_and_finance_skills_replace_atlas_own() -> None:
     bundled = {s.name: s for s in _bundled()}
     lifecycle = (bundled["lifecycle-email"].directory / "SKILL.md").read_text()
     source = json.loads((bundled["lifecycle-email"].directory / "SOURCE.json").read_text())
@@ -569,7 +582,7 @@ def test_muse_selling_and_finance_skills_replace_atlas_own() -> None:
     assert "lifecycle-email for a requested nurture/customer sequence" in cold
 
 
-# Grok Bot's plugin skills for Glean, Mailgun, Figma, Ramp, Stripe and Firecrawl: how many each
+# The plugin skills for Glean, Mailgun, Figma, Ramp, Stripe and Firecrawl: how many each
 # plugin brings and the connector that lists them.
 SECOND_BATCH = {
     "734-glean": ("glean", 19),
@@ -601,7 +614,7 @@ def test_the_second_batch_of_plugin_skills_comes_with_their_connectors() -> None
 
 
 def _template_manifest() -> list[dict[str, Any]]:
-    return json.loads(Path(__file__).with_name("grok_template_skills.json").read_text())["skills"]
+    return json.loads(Path(__file__).with_name("template_skills.json").read_text())["skills"]
 
 
 def _template_entries() -> list[tuple[str, dict[str, Any]]]:

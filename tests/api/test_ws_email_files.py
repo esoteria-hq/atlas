@@ -36,8 +36,8 @@ pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
-OTHER = "vivek.kashyap@gmail.com"
+ACCOUNT = "rowan@example.com"
+OTHER = "rowan.holland@example.com"
 TO_SAM = {"to": ["sam@acme.com"], "subject": "Price list", "body": "Here it is, Sam."}
 TO_SARAH = {"to": ["sarah@acme.com"], "subject": "Our proposal", "body": "Attached, Sarah."}
 PRICES = b"Plan,Price\nTeam,4200\nEnterprise,42000\n"
@@ -48,7 +48,7 @@ CONTRACT = b"%PDF-1.7 the signed contract"
 
 @pytest.fixture(autouse=True)
 def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 def ask(

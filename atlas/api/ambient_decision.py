@@ -168,9 +168,9 @@ STOP: dict[str, str] = {
 # only for a change the `automated` stop doesn't hold (a person wrote it, or it isn't a message).
 type Lift = Literal["counts", "likely", "sure", "from a person"]
 # The yes questions that lift each stop, and how sure each must be. Mail no person wrote wakes
-# Atlas for what the user asked it to watch, to end an item it tracks (Grok Bot alerts only on "a
-# real person who wrote to him directly", and a tracked pull request's task ends itself when it
-# merges), or when it is surely about a buyer or the user's money, since Atlas works for a
+# Atlas for what the user asked it to watch, to end an item it tracks (an alert is only for
+# a real person who wrote to the user directly, and a tracked pull request's task ends itself when
+# it merges), or when it is surely about a buyer or the user's money, since Atlas works for a
 # salesperson whose leads, signatures, bookings and payments come from machines (CI mail scored
 # "money" up to 0.55 live, so only a sure yes lifts it). A person's change about an open item is
 # never "nothing to act on", but a machine's report on one (a check passed) can be, unless the

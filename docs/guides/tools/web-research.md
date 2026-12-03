@@ -21,7 +21,10 @@ WebSearch and WebFetch, the dedicated public research tools, and the label on ev
   browser's find (`.result__a, .result__snippet` with `class` and `href`; each address is the
   `uddg` of DuckDuckGo's redirect, an ad's `duckduckgo.com/y.js` left out), WebFetch opening the
   page and reading it as Markdown (`/browser/read`), cut and saved as Tavily's pages are; a check
-  in the way says so, and each search logs that it went through Atlas's Chrome. An address that isn't http(s), or that
+  in the way says so, and each search logs that it went through Atlas's Chrome. The browser reads
+  only the page in its tab in front, so a search or read holds that tab of the task's browser from
+  opening its page until it has read it (`_FRONT_TABS`): a step's reads, run at the same time, take
+  turns there and each gets its own page. An address that isn't http(s), or that
   carries something shaped like a key or token, is refused before Tavily hears of it. Searches,
   Perplexity's among them, and Tavily's pages are reused for 20 minutes
   (`atlas.integrations.tavily`), and refusals come back in words as "Atlas's web search": its

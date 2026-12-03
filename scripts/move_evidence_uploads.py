@@ -70,7 +70,8 @@ def problem(name: str, commit: str, repo: Path) -> str | None:
 
 def move_uploads(remote: str, *, repo: Path, linked_by: str | None = None) -> int:
     """Moves every upload on `remote`, or only those whose commit `linked_by` links; 1 when a move
-    GitHub accepted for checking then failed, else 0."""
+    GitHub accepted for checking then failed, else 0. Another mover may run at the same time: an
+    upload it moved first counts as moved, so neither waits for the other."""
     found = uploads(remote, repo)
     if linked_by is not None:
         wanted = set(LINKED.findall(linked_by))
@@ -78,7 +79,7 @@ def move_uploads(remote: str, *, repo: Path, linked_by: str | None = None) -> in
     if not found:
         print("No picture uploads to move.")
         return 0
-    _git(repo, "fetch", "--quiet", "--no-tags", remote, *(UPLOADS + name for name in found))
+    _git(repo, "fetch", "--quiet", "--no-tags", remote, *found.values())
     failed = 0
     for name, commit in sorted(found.items()):
         if why := problem(name, commit, repo):
@@ -100,11 +101,15 @@ def move_uploads(remote: str, *, repo: Path, linked_by: str | None = None) -> in
             capture_output=True,
             text=True,
         )
-        if moved.returncode:
+        if not moved.returncode:
+            print(f"Moved {UPLOADS}{name} to refs/evidence/{name} at {commit}.")
+            continue
+        now = _git(repo, "ls-remote", remote, f"refs/evidence/{name}", f"{UPLOADS}{name}")
+        if now == f"{commit}\trefs/evidence/{name}":
+            print(f"{UPLOADS}{name} was already moved to refs/evidence/{name} at {commit}.")
+        else:
             failed = 1
             print(f"::error::Couldn't move {UPLOADS}{name}: {moved.stderr.strip()}")
-        else:
-            print(f"Moved {UPLOADS}{name} to refs/evidence/{name} at {commit}.")
     return failed
 
 

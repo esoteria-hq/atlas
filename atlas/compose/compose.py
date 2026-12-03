@@ -155,8 +155,8 @@ def as_read(
     """The press as the model reads it: the screen as data, then what the user said (old Atlas's
     `buildScreenSpokenMessage`, apps/daemon/src/routes/voice-pipeline.ts). `connected` names the
     app on screen when the user connected it (`connected_app`), so the model reads the page
-    through that app's tools before the picture, as Grok Bot takes a connector's data over a chart
-    read off the screen (docs/adr/2026-11-18-a-press-reads-the-connected-app-on-screen.md)."""
+    through that app's tools before the picture, taking a connector's data over a chart read off
+    the screen (docs/adr/2026-11-18-a-press-reads-the-connected-app-on-screen.md)."""
     screen = _sanitized(screen)
     if screen.unseen == "private":
         seen = (

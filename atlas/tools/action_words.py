@@ -12,7 +12,7 @@ REACHES_PEOPLE = (
     "calls this."
 )
 
-# The direct sends (SendEmail, SendSlackMessage, SendIMessage): Grok's direct send beside the
+# The direct sends (SendEmail, SendSlackMessage, SendIMessage): a direct send beside the
 # draft card, checked by Auto Review under the floor.
 SENT_DIRECTLY = (
     "Auto Review checks every send first: when it blocks one, nothing is sent and the message "

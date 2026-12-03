@@ -1,5 +1,5 @@
 """The Status line's words: what a SetStatus call sets it to, and the phrase a step fills it with
-when Atlas set none, Grok Bot's way: every tool is one kind of work (its namespace's, unless it
+when Atlas set none: every tool is one kind of work (its namespace's, unless it
 declares its own where it registers), each kind has a few phrases ("is digging around" for a web
 search), and none is ever a tool's name. Plain thinking, with no step, shows the moving orb alone.
 A leaf the tool and the harness (through the registry) share (GLOSSARY: Status line)."""
@@ -49,8 +49,8 @@ STATUS_PHRASES: dict[StatusKind, tuple[str, ...]] = {
     "remembering": ("is thinking back",),
     "waiting": ("is waiting on results",),
     "signing_in": ("is signing in",),
-    # Its cloud computer: its screen's tools and a hand-off to a helper there, Grok Bot's one
-    # phrase for both, "On its computer" (~/code/atlas-studies/grokbot/TOOLS.md:160).
+    # Its cloud computer: its screen's tools and a hand-off to a helper there, one
+    # phrase for both.
     "on_its_cloud_computer": ("is on its cloud computer",),
     "commands": ("is running a few commands",),
     # A coding job: starting one, following one up, reading one.

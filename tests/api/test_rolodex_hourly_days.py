@@ -25,7 +25,7 @@ from tests.api.rolodex_readings import (
     wait_until,
 )
 from tests.api.rpc import Rpc
-from tests.api.slack_cards import ESOTERIA, VIVEK
+from tests.api.slack_cards import ESOTERIA, ROWAN
 from tests.api.slack_chat import connect_slack
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
@@ -42,7 +42,7 @@ def test_slack_is_read_by_the_days_reading_only_from_the_last_days_reading_on(
     clock: MovableClock,
 ) -> None:
     config.save_rep_timezone("UTC")
-    connect_slack(rpc, browser, fake_slack, ESOTERIA, VIVEK)
+    connect_slack(rpc, browser, fake_slack, ESOTERIA, ROWAN)
     clock.now = at(10, 5)
     leave_a_note(at(10, 5))
     fake_openai.reply("Applied the note.")
@@ -71,7 +71,7 @@ def test_an_hours_reading_after_the_days_leaves_slack_read_from_the_days(
     clock: MovableClock,
 ) -> None:
     config.save_rep_timezone("UTC")
-    connect_slack(rpc, browser, fake_slack, ESOTERIA, VIVEK)
+    connect_slack(rpc, browser, fake_slack, ESOTERIA, ROWAN)
     fake_openai.reply("Read today's Slack.")
     clock.now = at(21)
     wait_until(lambda: ended("nightly") == ["completed"])
@@ -100,7 +100,7 @@ def test_a_reading_time_the_clocks_skip_is_the_days_once_an_hour_on(
     paths.config_file().write_text(yaml.safe_dump({"rolodex": {"reading_time": "02:30"}}))
     config.save_rep_timezone("America/New_York")
     clock.now = datetime(2027, 3, 14, 5, 0, tzinfo=UTC)
-    connect_slack(rpc, browser, fake_slack, ESOTERIA, VIVEK)
+    connect_slack(rpc, browser, fake_slack, ESOTERIA, ROWAN)
 
     clock.now = datetime(2027, 3, 14, 7, 5, tzinfo=UTC)
     assert quiet_for(0.7, lambda: readings(fake_openai))
@@ -121,7 +121,7 @@ def test_a_slack_that_needs_reconnecting_starts_no_days_reading(
     clock: MovableClock,
 ) -> None:
     config.save_rep_timezone("UTC")
-    connect_slack(rpc, browser, fake_slack, ESOTERIA, VIVEK)
+    connect_slack(rpc, browser, fake_slack, ESOTERIA, ROWAN)
     with closing(connect()) as database:
         (slack,) = list_connections(database)
         mark_needs_reconnect(database, slack, "Slack signed Atlas out.")
@@ -192,7 +192,7 @@ def test_a_days_reading_that_failed_is_the_days_again_the_next_hour(
     clock: MovableClock,
 ) -> None:
     config.save_rep_timezone("UTC")
-    connect_slack(rpc, browser, fake_slack, ESOTERIA, VIVEK)
+    connect_slack(rpc, browser, fake_slack, ESOTERIA, ROWAN)
     fake_openai.fail(400, "invalid_request_error")
     clock.now = at(21)
     wait_until(lambda: ended("nightly") == ["failed"])

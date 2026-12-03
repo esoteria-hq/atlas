@@ -4,7 +4,7 @@
 // before, is new: it sorts first among starters, wears the raise wherever it is listed and ends in
 // `New` where `Start` sits at rest. It stops being new once opened, or 14 days after it was first
 // listed. On a first ever read every starter is recorded and none is new. With engine ask 2
-// (`can.list`'s `added_at`; needs Vivek: V30) the engine's date replaces the first listing here.
+// (`can.list`'s `added_at`; V30) the engine's date replaces the first listing here.
 // Area pages take `isNew` from `useStarterNew` (Builder A wires it into `Next` and `AllStarters`).
 import { type QueryClient, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";

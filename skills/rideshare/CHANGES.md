@@ -19,7 +19,7 @@ Nothing was deleted.
 ## Added
 
 - Atlas frontmatter (`name`, `description`). The description is the captured catalog line, renamed by the table.
-- "The click that requests or schedules the ride waits on its card in the chat, as the floor does for money: tell the user it's there." — In Atlas a computerUse Subagent's click on a button that pays or commits the user waits on its card in the chat (atlas/harness/delegating_prompt.py, the Screen rule; cloud_computer/cloud_computer/parking.py, Schedule), the money floor whatever chat yes came before it (docs/adr/2026-10-29-approvals-follow-grok-bot-above-a-code-floor.md).
+- "The click that requests or schedules the ride waits on its card in the chat, as the floor does for money: tell the user it's there." — In Atlas a computerUse Subagent's click on a button that pays or commits the user waits on its card in the chat (atlas/harness/delegating_prompt.py, the Screen rule; cloud_computer/cloud_computer/parking.py, Schedule), the money floor whatever chat yes came before it (docs/adr/2026-10-29-approvals-sit-above-a-code-floor.md).
 
 ## Replaced
 
@@ -29,7 +29,7 @@ Nothing was deleted.
 
 ## The chat dispatches again
 
-- When this skill was first imported, Atlas's main agent drove the cloud computer's browser itself, so Grok's dispatch wording (dispatch a `computerUse` subagent, dispatch the subagent to request the ride, brief the browser subagent) was renamed to "your own browser tools". Since 1 Nov Atlas's chat sends every browser step to a computerUse Subagent with Task (atlas/harness/delegating_prompt.py, the Screen rule; .scratch/grokbot-subagents/spec.md), so that wording is true about Atlas and is copied as captured.
+- When this skill was first imported, Atlas's main agent drove the cloud computer's browser itself, so Grok's dispatch wording (dispatch a `computerUse` subagent, dispatch the subagent to request the ride, brief the browser subagent) was renamed to "your own browser tools". Since 1 Nov Atlas's chat sends every browser step to a computerUse Subagent with Task (atlas/harness/delegating_prompt.py, the Screen rule; docs/specs/2026-11-01-subagents.md), so that wording is true about Atlas and is copied as captured.
 - Three lines Atlas added for the old way are gone with it: "A payment method saved on the site's own account still pays: select it with your own browser tools, then propose the place-order button with ProposeElementClick.", "The pay or place-order click raises a Pay card the user approves (propose that button with ProposeElementClick); that card is the floor for money." and "The click that schedules a ride raises a card the user approves (propose that button with ProposeElementClick), as the floor does for money." The added line "The click that requests or schedules the ride waits on its card in the chat, as the floor does for money: tell the user it's there." says the same for the subagent's click.
 
 ## Routine tools after rebase
@@ -39,7 +39,7 @@ Use the single `UpdateRoutine` tool from main, with create, get or delete as the
 
 ## The Vault shipped
 
-- When this skill was first imported, Atlas had no Vault or Secure Form: its steps carried "Atlas can't do this step yet: the password vault", and added lines sent sign-ins, private values and the user's own card to Take over for the wait. The Vault, the Secure Form and password managers have shipped (.scratch/cloud-computer-grok/issues/15-turn-on-imported-sign-in-skills.md), so those can't-do lines and added lines are gone, and the Secure Form is named RequestUserForm (mapping table).
+- When this skill was first imported, Atlas had no Vault or Secure Form: its steps carried "Atlas can't do this step yet: the password vault", and added lines sent sign-ins, private values and the user's own card to Take over for the wait. The Vault, the Secure Form and password managers have shipped (docs/specs/2026-10-29-sign-in-skills.md), so those can't-do lines and added lines are gone, and the Secure Form is named RequestUserForm (mapping table).
 
 ## Tool names in v2
 

@@ -48,7 +48,7 @@ already copes: a round's note and a reading's mark stay in their own rows, and s
 Each run also records what it began from (`runs.start` and its texts in `run_texts`): the
 settings, accounts, tools, tool catalog, session instructions and the whole visible message
 history, so a whole-run Rerun can start it again. That is a second copy of messages the session
-already keeps, and Grok Bot keeps none. Measured on the busiest production profile, 947 MB of its
+already keeps. Measured on the busiest production profile, 947 MB of its
 1.6 GB of Trace texts were named only by runs' starts. So the start of a run of Atlas's own work
 (the same sessions as above, a Subagent's of the user's chat excepted) goes 7 days after the run
 ended (`finished_work.START_KEEP_DAYS`), and each text no other run or call names goes with it.

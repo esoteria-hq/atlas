@@ -191,7 +191,7 @@ def _profile_command(args: argparse.Namespace, parser: argparse.ArgumentParser) 
     elif args.command == "cloud-computer":
         _cloud_computer(args, parser)
     elif args.command == "chrome":
-        _atlas_chrome(args.port, parser)
+        _atlas_chrome(args, parser)
     elif args.command == "model-allowance":
         from atlas import config
 
@@ -205,6 +205,34 @@ def _profile_command(args: argparse.Namespace, parser: argparse.ArgumentParser) 
         auth.save_token(presented)
     elif args.command == "setup":
         _setup(args.address, parser)
+    elif args.command == "model":
+        _model()
+
+
+def _model() -> None:
+    """What scripts/install.sh says in place of choosing a model when the profile's chats already
+    run on one that works: the user's plan with its program on this computer, else their own key
+    that wasn't refused, while no model problem is raised (`model_holds.raised`). Nothing when
+    none does, so the installer says how to choose one."""
+    from contextlib import closing
+
+    from atlas.harness import claude_subscription, codex_subscription, subscription_choice
+    from atlas.model_providers import provider
+    from atlas.store import db, model_holds, model_keys
+
+    with closing(db.connect()) as database:
+        if model_holds.raised(database) is not None:
+            return
+        on = subscription_choice.chosen(database)
+        own = model_keys.saved(database)
+    if on == "chatgpt":
+        if codex_subscription.users_codex() is not None:
+            print("Atlas already runs on your ChatGPT plan.")
+    elif on == "claude":
+        if claude_subscription.users_claude() is not None:
+            print("Atlas already runs on your Claude plan.")
+    elif own is not None and own.refused_at is None and (chosen := provider(own.provider)):
+        print(f"Atlas already runs on your own {chosen.shown} key.")
 
 
 def _setup(address: str, parser: argparse.ArgumentParser) -> None:
@@ -273,11 +301,22 @@ def _cloud_computer(args: argparse.Namespace, parser: argparse.ArgumentParser) -
         parser.exit(2, f"atlas cloud-computer set: {refused}\n")
 
 
-def _atlas_chrome(port: int, parser: argparse.ArgumentParser) -> None:
+def _atlas_chrome(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    if args.action == "off":
+        from atlas.browsing_place import forget_atlas_chrome
+
+        forget_atlas_chrome()
+        print("This profile browses with no Atlas's Chrome until `atlas chrome set-up` again.")
+        return
+
+    from atlas.browsing_place import ChromeCantStart, note_chrome_cant_start
     from atlas.integrations.cloud_computer_config import set_up_atlas_chrome
 
+    if args.action == "cant-start":
+        note_chrome_cant_start(ChromeCantStart(args.why, args.fix, args.run or None))
+        return
     try:
-        address = set_up_atlas_chrome(port)
+        address = set_up_atlas_chrome(args.port)
     except ValueError as refused:
         parser.exit(2, f"atlas chrome set-up: {refused}\n")
     print(f"This profile browses with Atlas's Chrome at {address}.")
@@ -423,6 +462,11 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
         default="http://127.0.0.1:8700",
         help="where the app reaches this engine (default: atlas serve's own address)",
     )
+    commands.add_parser(
+        "model",
+        help="say which model this profile's chats already run on, when it works (the installer's "
+        "line in place of choosing one); nothing when none does",
+    )
     _add_guest_commands(commands)
     langfuse = commands.add_parser("langfuse", help="where this profile's Traces are copied")
     langfuse_actions = langfuse.add_subparsers(dest="action", required=True)
@@ -460,7 +504,8 @@ def _reports(commands: _Commands) -> None:
 
 
 def _add_cloud_computer_command(commands: "CommandParsers") -> None:
-    """`atlas cloud-computer`: set, challenges and docker; and `atlas chrome set-up`."""
+    """`atlas cloud-computer`: set, challenges and docker; and `atlas chrome`: set-up, and
+    cant-start, the installer's note of why its Chrome can't start."""
     cloud_computer = commands.add_parser("cloud-computer", help="this profile's cloud computer")
     cloud_actions = cloud_computer.add_subparsers(dest="action", required=True)
     cloud_actions.add_parser(
@@ -482,11 +527,24 @@ def _add_cloud_computer_command(commands: "CommandParsers") -> None:
     chrome = commands.add_parser(
         "chrome", help="Atlas's Chrome: a self-hosted Atlas's own browser on this computer"
     )
-    chrome.add_subparsers(dest="action", required=True).add_parser(
+    actions = chrome.add_subparsers(dest="action", required=True)
+    actions.add_parser(
         "set-up",
         help="its key (made once), the key's hash for its service and the address this "
         "profile's engine reaches it at; running it again changes nothing but the port",
     ).add_argument("--port", type=int, required=True, help="the port its service listens on")
+    cant_start = actions.add_parser(
+        "cant-start",
+        help="why it can't start, for the app to say until set-up runs (the installer's)",
+    )
+    cant_start.add_argument("--why", required=True, help='why, such as "AppArmor stops it"')
+    cant_start.add_argument("--fix", required=True, help="what the user does about it")
+    cant_start.add_argument("--run", default="", help="the command that fixes it, if one does")
+    actions.add_parser(
+        "off",
+        help="the engine browses with no Atlas's Chrome (its key and profile kept), as the "
+        "installer says when its Chrome can't start; set-up names it again",
+    )
 
 
 def _add_guest_commands(commands: "CommandParsers") -> None:

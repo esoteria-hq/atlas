@@ -28,8 +28,8 @@ from local `blob:` copies, as the Trail's previews already made them.
 
 A picture is not previewed in the pane. Wherever it is pressed (a chat, a card, Documents, What
 Atlas did, the user's Mac) it opens in the picture viewer: large in the middle of the window over
-the dimmed app, its caption under it, with Download and Close, as Grok Bot shows one. A finished
+the dimmed app, its caption under it, with Download and Close. A finished
 answer offers the pane only its newest file that isn't a picture. The developer decided this on
-2026-11-04 from Grok Bot's viewer (`.scratch/verification-2026-11-03/issues/78-pictures-open-large-not-in-the-side-pane.md`):
+2026-11-04 (`.scratch/verification-2026-11-03/issues/78-pictures-open-large-not-in-the-side-pane.md`):
 a picture Atlas just made had popped open in the pane. Documents (PDF, Office files, sheets,
 words) keep the pane, where they are read beside the chat.

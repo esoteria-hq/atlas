@@ -1,6 +1,6 @@
 # The engine mends httpcore's pool for cut-off requests
 
-Status: accepted (Vivek, 2026-11-25).
+Status: accepted (2026-11-25).
 
 Atlas cuts requests off mid-flight all the time: a deadline around a call, the user's Stop, a run's
 time limit. httpcore 1.0.9, the pool under every httpx client in the engine, loses a connection to

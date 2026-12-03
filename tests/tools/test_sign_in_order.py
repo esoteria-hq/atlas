@@ -1,7 +1,7 @@
-"""The sign-in order every sign-in tool tells the model, Grok Bot's: a value the user sent in chat,
+"""The sign-in order every sign-in tool tells the model: a value the user sent in chat,
 already signed in, a Vault login, a connected password manager, a mailed code, the Secure Form, and
 Take over last, for what a form can't do; Google and Microsoft through their connection
-(.scratch/cloud-computer-grok/spec.md, Sign-in order)."""
+(docs/specs/2026-10-29-cloud-computer.md, Sign-in order)."""
 
 import base64
 
@@ -54,7 +54,7 @@ def test_a_chat_offers_the_vault_login_fill_beside_the_secure_form() -> None:
 
 
 @pytest.mark.parametrize("name", SIGN_IN_TOOLS)
-def test_every_sign_in_tool_gives_grok_bots_order(name: str) -> None:
+def test_every_sign_in_tool_gives_the_same_order(name: str) -> None:
     words = _descriptions()[name]
 
     position = 0

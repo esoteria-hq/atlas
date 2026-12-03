@@ -1,7 +1,7 @@
 """A Mac that goes to sleep while a run is under way: each Mac tool call that can't reach it tells
 the model to do the rest of the work without the Mac, as the Task note of a run that started
 without it does (`capabilities.MAC_OFFLINE`), while the step the user sees keeps its own words.
-Grok Bot's reminder says the same: "The user's computer is offline, so local egress through it is
+The reminder says the same: "The user's computer is offline, so local egress through it is
 paused"."""
 
 from typing import Any
@@ -19,9 +19,9 @@ pytestmark = pytest.mark.usefixtures("streaming_chat")
 type Json = dict[str, Any]
 
 WITHOUT_THE_MAC = "Do the rest of the work without the user's Mac; Mac work waits until it's back."
-GONE = "Vivek's MacBook Pro went away before it answered: it may have gone to sleep."
+GONE = "Rowan's MacBook Pro went away before it answered: it may have gone to sleep."
 AWAY = (
-    "Files is switched on for Vivek's MacBook Pro, which isn't reachable right now: it may be"
+    "Files is switched on for Rowan's MacBook Pro, which isn't reachable right now: it may be"
     " asleep, or Atlas isn't running on it."
 )
 

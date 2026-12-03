@@ -10,7 +10,6 @@ import {
   type McpAppCard,
   type McpAppPage,
   type MessageRole,
-  type ModelHealthResult,
   type RpcMethod,
   type RpcMethods,
   type RpcRequest,
@@ -72,6 +71,7 @@ import { FakeBringing } from "./fake-bringing";
 import { NO_FINANCIAL, NO_STARTERS } from "./fake-home-reads";
 import { accountHandlers } from "./fake-account";
 import { screenHandlers } from "./fake-screen-handlers";
+import { healthHandlers } from "./fake-health";
 import { pageHandlers } from "./fake-pages";
 import { documentHandlers } from "./fake-document-methods";
 
@@ -221,8 +221,9 @@ export class FakeEngine extends FakeStacklessEngine {
   readonly publishedCut = this.cloud.publishedCut;
   readonly stillDrawing = this.cloud.stillDrawing;
   readonly publishedSheets = this.cloud.publishedSheets;
-  /** Why Atlas's AI model can't be called (model.health): none until a test sets one. */
-  modelProblem: ModelHealthResult = { problem: null, since: null };
+  /** What the health line's reads say (fake-health.ts): nothing wrong until a test sets it. */
+  modelProblem: RpcMethods["model.health"]["result"] = { problem: null, since: null };
+  browserProblem: RpcMethods["browser.health"]["result"] = { why: null, fix: null, command: null };
   /** The Rolodex and its pages (first fill, Within reach, History): empty until a test fills them. */
   readonly rolodex = new FakeRolodex();
   readonly rolodexPages = new FakeRolodexPages();
@@ -462,7 +463,7 @@ export class FakeEngine extends FakeStacklessEngine {
     "mcp.connect": (_, { refuse }) => refuse({ code: -32602, message: "No setup scripted" }),
     "mcp.cancel": (_, { answer }) => answer({}),
     "source.list": (_params, { answer }) => answer({ catalogue: [], connections: [] }),
-    "model.health": (_params, { answer }) => answer(this.modelProblem),
+    ...healthHandlers(this),
     "desktop.beats": ({ beats }, { answer }) => answer({ kept: beats.length }),
     "desktop.glances": ({ glances }, { answer }) => answer({ kept: glances.length }),
     ...pageHandlers(this),

@@ -166,7 +166,7 @@ def test_a_campaigns_own_effect_made_outside_its_dispatcher_is_refused(
 
 
 # A coding job's folder: the job's own, never looked in or worked in by Atlas, whatever tool
-# (research/grok-bot-coding.md §3, "That covers looking as well as writing"). The round 2 verify's
+# (looking as well as writing). The round 2 verify's
 # Shell calls after a job ended, and the round 3 verify's Mac file tools on a job's folder
 # (run 2026-11-12-21-41-51-87752, cases 4 and 6).
 JOB = "job-e34d0a1b2c3d4e5f"

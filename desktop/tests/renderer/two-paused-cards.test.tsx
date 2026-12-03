@@ -12,7 +12,7 @@ const BASE: ApprovalCard = {
   id: "card-1",
   session_id: "session-1",
   kind: "email.send",
-  account: "vivek@esoteria.ai",
+  account: "rowan@example.com",
   summary: "",
   status: "failed",
   stuck: true,

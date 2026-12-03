@@ -1,6 +1,6 @@
 """The run's way to the rep's Mac (`atlas.devices`), from its ToolContext: an ask's answer, or why
 no Mac gave one, in words for the model. In a chat, an ask macOS keeps Atlas out of waits for the
-user to let it in, as Grok Bot's Messages tool waits on its grants: the step says "Waiting for
+user to let it in: the step says "Waiting for
 permission on <Mac>" (the card's Open settings), the Mac is asked again now and then, and the
 call carries on once allowed, or says the Mac "has not granted" it."""
 
@@ -25,7 +25,7 @@ _PERMISSIONS: dict[str, tuple[str, str]] = {
     "apple_mail": ("automation", "Automation for Mail"),
     "mac_contacts": ("contacts", "Contacts access"),
 }
-# Grok Bot's words once the wait ends with the permission still missing.
+# The words once the wait ends with the permission still missing.
 NOT_GRANTED = (
     "The user's Mac has not granted Atlas {}, so this cannot run. Ask the user to grant it to"
     " Atlas in System Settings under Privacy & Security, then try again."

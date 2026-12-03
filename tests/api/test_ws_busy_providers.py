@@ -25,8 +25,8 @@ pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 type Json = dict[str, Any]
 
-GMAIL = "vivek@esoteria.ai"
-OUTLOOK = "vivek@contoso.com"
+GMAIL = "rowan@example.com"
+OUTLOOK = "rowan@contoso.com"
 
 
 def search_email(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:

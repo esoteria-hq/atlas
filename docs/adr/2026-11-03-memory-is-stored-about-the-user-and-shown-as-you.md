@@ -1,7 +1,6 @@
 # Memory is stored about the user and shown as you
 
-Memory lines are written the way Grok Bot writes them ("The user's name is Ian";
-`~/code/grok-re/system-prompt/memory/MEMORY-FROM-CODE.md`), and the model reads them that way
+Memory lines are written in the third person ("The user's name is Ian"), and the model reads them that way
 every turn. The 2026-11-03 verification found What Atlas knows showing them to the user as
 written: "The user prefers short emails." The developer decided (decision 7 in
 `.scratch/verification-2026-11-03/spec.md`) that storage stays in the third person and only what

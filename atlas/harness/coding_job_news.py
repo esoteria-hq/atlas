@@ -13,10 +13,8 @@ from atlas.store.coding_jobs import Job
 from atlas.text_security import redact
 from atlas.tools.registry import SEND_TO_USER
 
-# The request in the Task note of a run woken by its coding job's end: Grok Bot's revival
-# (`GENERIC_REVIVAL_INSTRUCTION`, ~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/
-# src/runner/subagent-revival-prompt.ts, line 112), whose finished cloud agent owes no reply
-# (`owesSubagentRevivalReply`, lines 64-70).
+# The request in the Task note of a run woken by its coding job's end, which owes no
+# reply.
 WOKEN = (
     "[Atlas note, not from the user] A coding job has ended, above. Pick the work back up: review "
     "the result, then either keep going or wrap up (a job the user stopped ends that work). If "
@@ -30,7 +28,7 @@ WOKEN = (
 NAMED_IN_THE_NOTE = 20
 # The most commits named one by one.
 _COMMITS_NAMED = 10
-# Runs in a row no chat started before the run is told it may be running away (Grok Bot's 20).
+# Runs in a row no chat started before the run is told it may be running away.
 RUNAWAY = 20
 RUNAWAY_NOTICE = (
     " Runaway notice: this job has now run {runs} times in a row with nobody in a chat starting"
@@ -51,8 +49,8 @@ _ASKS = (
 )
 
 
-# Every end told: the message that tells the user lists the job, so its card shows (Grok Bot
-# references the agent with its card whenever it surfaces one, its result included).
+# Every end told: the message that tells the user lists the job, so its card shows whenever the
+# job is named, its result included.
 _LIST_IT = (
     "\nIf you tell the user about it, list its job_id in SendToUser coding_jobs, so its card shows"
     " under your words."
@@ -70,8 +68,7 @@ _CHATS_JOBS = (
 def in_the_chat(connection: sqlite3.Connection, session_id: str) -> str:
     """The chat's coding jobs (launched or watched in it) that aren't archived, the newest
     `NAMED_IN_THE_NOTE`, one line each with its id, title and state, for its Task note; "" for a
-    chat with none. Archiving leaves a job out of lists, as Grok Bot's CloudAgent list leaves
-    archived agents out unless asked (its `include_archived`)."""
+    chat with none. Archiving leaves a job out of lists."""
     listed = [job for job in coding_jobs.in_the_chat(connection, session_id) if not job.archived_at]
     if not listed:
         return ""
@@ -99,7 +96,7 @@ def take(connection: sqlite3.Connection, task_id: str) -> list[str]:
 
 
 def _started_by(job: Job, *, watched: bool) -> str:
-    """Who started the run that ended (Grok Bot's durable watch: a run you did not start is not
+    """Who started the run that ended (a run you did not start is not
     the answer to your last reply), and the runaway notice after `RUNAWAY` runs in a row nobody
     watched."""
     said = ""

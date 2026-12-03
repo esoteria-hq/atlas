@@ -1,5 +1,5 @@
 """The Mac's own Contacts over the device line (`mac_contacts`; `desktop/src/main/mac-contacts/`),
-read through the Helper's Contacts framework commands, as Grok Bot's FindContacts reads them."""
+read through the Helper's Contacts framework commands, as FindContacts reads them."""
 
 from typing import Annotated
 

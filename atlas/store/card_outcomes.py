@@ -18,8 +18,9 @@ from atlas.store import approvals, screen_endings, screen_hand_overs
 from atlas.store.approvals import Card
 
 # waiting: for the user. working: approved and under way, or in the user's hands as they send it
-# themselves. went: done, or handed on to the provider, or sent by the user themselves. saved: an
-# email kept in the mailbox's Drafts instead of sent. expired, cancelled (by the user's new
+# themselves. went: done, or handed on to the provider. handed_back: one they took to send
+# themselves and handed back, which nothing has confirmed went. saved: an email kept in the
+# mailbox's Drafts instead of sent. expired, cancelled (by the user's new
 # message), withdrawn: Atlas withdrew it. denied: the user's no to an action Atlas held (an app
 # permission's Don't allow among them). dismissed: the user's no to any other card, or one they
 # took to send themselves that didn't end done. failed: nothing went. cant_tell: Atlas can't tell
@@ -28,6 +29,7 @@ type OutcomeState = Literal[
     "waiting",
     "working",
     "went",
+    "handed_back",
     "saved",
     "expired",
     "cancelled",
@@ -79,10 +81,11 @@ class SentYourself:
     stage: Literal["holding", "done", "skipped", "closed", "unknown"]
 
 
-# Where each stage leaves the card: under way in the user's hands, gone, or closed without going.
+# Where each stage leaves the card: under way in the user's hands, handed back with nothing
+# confirming it went, or closed without going.
 _SENT_YOURSELF: dict[str, OutcomeState] = {
     "holding": "working",
-    "done": "went",
+    "done": "handed_back",
     "skipped": "dismissed",
     "closed": "dismissed",
     "unknown": "dismissed",

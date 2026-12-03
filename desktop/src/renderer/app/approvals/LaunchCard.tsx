@@ -82,7 +82,7 @@ export function LaunchShown({
   waiting?: boolean;
 }) {
   const adding = campaign.action === "add_people";
-  // One line for who, from where and when, as Grok Bot keeps a card to its facts; the heading names
+  // One line for who, from where and when, a card kept to its facts; the heading names
   // the campaign (the user, 2026-11-06: said once), and the emails fold under Details.
   const line = [
     people(campaign.people),

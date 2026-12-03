@@ -39,6 +39,7 @@ describe("the morning brief on Routines", () => {
     expect(on).toBeChecked();
     const time = within(row).getByLabelText("Morning brief time");
     expect(time).toHaveValue("06:00");
+    expect(time).toHaveDisplayValue("6 am");
     expect(time).toHaveAttribute("title", "Kolkata time");
 
     await user.click(on);
@@ -52,6 +53,23 @@ describe("the morning brief on Routines", () => {
     await user.click(within(row).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(statuses()).toContain("Morning brief time saved."));
     expect(engine.morningTime).toBe("07:30");
+  });
+
+  it("a saved time between quarter hours stays a choice after another is picked", async () => {
+    const engine = new FakeEngine();
+    engine.morningTime = "06:10";
+    const { user } = await openRoutines(new FakeRoutines([MARKET, BRIEF]), {}, engine);
+    const row = await briefRow();
+    const time = await within(row).findByLabelText("Morning brief time");
+    expect(time).toHaveDisplayValue("6:10 am");
+
+    await user.selectOptions(time, "7 am");
+    expect(time).toHaveValue("07:00");
+    expect(within(row).getByRole("button", { name: "Save" })).toBeVisible();
+
+    await user.selectOptions(time, "6:10 am");
+    expect(time).toHaveValue("06:10");
+    expect(within(row).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
   it("with no Morning brief row to stand beside, its switch is a small group at the top", async () => {

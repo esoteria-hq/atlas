@@ -1,7 +1,7 @@
 // The user's Vault as Settings › Vault reads and changes it, from the engine in every build
 // (`vault.list`, `vault.save`, `vault.update`, `vault.save_login`, `vault.update_login`,
 // `vault.delete`): their saved contact details and website logins. No answer holds a password: the
-// desktop only ever sends one, as Grok Bot's Vault shows a saved password to nobody. An engine
+// desktop only ever sends one, as the Vault shows a saved password to nobody. An engine
 // that can't open the Vault rejects with its reason, which the page says.
 import type { ContactDetails, LoginDetails, LoginEdit, VaultEntry } from "../../contract/generated";
 import type { AlreadyDone, EngineClient } from "../../shared/engine-client";

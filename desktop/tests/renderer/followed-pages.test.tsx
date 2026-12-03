@@ -104,8 +104,9 @@ it.each([["connections", "Connectors", "connector.list"]] as const)(
   "opens a page whose %s the engine follows without asking again",
   async (page, place, method) => {
     const engine = new FakeEngine();
-    // The top bar's health line reads the connections too, and rests on the model page as well.
-    engine.pages.follows = [page, "model"];
+    // The top bar's health line reads the connections too, and rests on the model and browser
+    // pages as well.
+    engine.pages.follows = [page, "model", "browser"];
     const { user } = await openMainWindow({ engine });
     await railTo(user, place);
     await after(1_000);

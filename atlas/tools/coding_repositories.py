@@ -2,7 +2,7 @@
 user's picked Repository, its default branch (or the branch the launch's `starting_ref` names) with
 all its history fetched through the server with the GitHub connection's token
 (`connections.coding_job_github`), uploaded as a git bundle and cloned into `~/coding-jobs/<job
-id>` with no remote. A greenfield ask (a new project) starts as Grok Bot's new_repo does, an
+id>` with no remote. A greenfield ask (a new project) starts as an
 unpublished repository of its own there, until the user picks its name and visibility in a
 question card and `publish_repository` makes it on their GitHub
 (docs/adr/2026-11-12-a-new-project-is-published-only-on-the-users-answer.md); the run is told so
@@ -31,7 +31,7 @@ from atlas.tools.registry import ToolContext
 NEW_REPOSITORIES = "~/coding-jobs"
 # The address a new repository's commits carry when GitHub isn't connected: one nobody owns.
 _NO_ADDRESS = "coding-job@atlas.invalid"
-# What the run is told of a new project's repository (Grok Bot's new_repo starts unpublished).
+# What the run is told of a new project's repository (it starts unpublished).
 NEW_PROJECT_NOTE = (
     " It's a new project in a repository of its own on the cloud computer, not on GitHub yet."
     " Once its work is there, offer to publish it: ask the user in a question card for only its"

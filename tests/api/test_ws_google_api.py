@@ -17,7 +17,7 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 type Json = dict[str, Any]
 
-REP = "vivek@esoteria.ai"
+REP = "rowan@example.com"  # allow-word: rep
 
 
 @pytest.fixture(autouse=True)
@@ -295,7 +295,7 @@ def test_a_product_the_rep_didnt_allow_is_named(
         {"method": "tasks.tasklists.list"},
     )
 
-    assert result["error"].startswith("vivek@esoteria.ai didn't allow Atlas to use Tasks.")
+    assert result["error"].startswith("rowan@example.com didn't allow Atlas to use Tasks.")
 
 
 def test_labelling_mail_and_marking_it_read_runs_at_once_with_no_card(

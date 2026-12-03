@@ -1,13 +1,12 @@
-# Cards say each thing once, as Grok Bot's do
+# Cards say each thing once
 
 Status: accepted (the user, 2026-11-06; mock-up: https://claude.ai/artifact/2jrueh6tWDRik7JbGD22ZB)
 
-Cards already took Grok Bot's layout (`2026-11-02-cards-take-grok-bots-layout-in-atlas-look.md`),
-but side by side with Grok Bot's they still said too much: a time on every card, a kind after
+Cards already shared one layout (`2026-11-02-cards-take-one-layout-in-atlas-look.md`),
+but they still said too much: a time on every card, a kind after
 the app ("HubSpot · CRM change"), the channel named three times on a Slack card, a grey summary
 under every title repeating it, "Auto Review held it: …" sentences, web addresses and Mac names,
-red reasons, and Edit and Dismiss beside every yes. Grok Bot shows none of that, and no card of
-its shows a time.
+red reasons, and Edit and Dismiss beside every yes.
 
 So every card, in a chat and on Needs you, keeps to what the user needs to decide:
 
@@ -27,8 +26,8 @@ So every card, in a chat and on Needs you, keeps to what the user needs to decid
   say their facts in one line, with a campaign's emails under Details and a purchase titled
   "item · amount".
 - **Chat-only cards:** the question has no top line and a click on an option answers it, its
-  own words behind "Something else…", put away with Skip; the Connect row is Grok Bot's (the
-  app, its shelf and what Atlas reads there, Connect) with no Not now; a routine set up in a
+  own words behind "Something else…", put away with Skip; the Connect row shows the app, its
+  shelf, what Atlas reads there and Connect, with no Not now; a routine set up in a
   chat shows no card at all: Atlas confirms it in its own words, without telling the user how to
   change it.
 - **Atlas's own work's cards** (its question, its stuck work, its result): the top line names
@@ -41,7 +40,7 @@ So every card, in a chat and on Needs you, keeps to what the user needs to decid
 
 - **Keep the time on cards, shown smaller.** Rejected: the user doesn't want it, and Now, Today
   and Whenever already say when something needs them.
-- **A grey "Created routine" line in the chat, as Grok Bot's.** Rejected by the user: Atlas's own
+- **A grey "Created routine" line in the chat.** Rejected by the user: Atlas's own
   words are enough.
 
 **Consequences**

@@ -17,19 +17,19 @@ PICTURES = {
         "Renewal timeline",
         "Priya Shah <priya@initech.com>",
         "Wed, Oct 7, 11:20 AM",
-        "Hi Vivek, legal sent redlines on the renewal contract. Can you review by Friday?",
+        "Hi Rowan, legal sent redlines on the renewal contract. Can you review by Friday?",
     ),
     "globex-pricing.png": (
         "Pricing for Q4",
         "Sam Lee <sam@globex.com>",
         "Tue, Oct 6, 2:03 PM",
-        "Vivek, our CFO wants to walk through Q4 pricing on a call. Any time Thursday? Sam",
+        "Rowan, our CFO wants to walk through Q4 pricing on a call. Any time Thursday? Sam",
     ),
     "acme-pricing.png": (
         "Pricing for Q4",
         "Priya Rao <priya@acme.com>",
         "Mon, Oct 5, 9:12 AM",
-        "Hi Vivek, before we sign for Q4: is there a volume discount past 50 seats? Priya",
+        "Hi Rowan, before we sign for Q4: is there a volume discount past 50 seats? Priya",
     ),
 }
 

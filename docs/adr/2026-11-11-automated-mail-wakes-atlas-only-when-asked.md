@@ -31,12 +31,6 @@ stop. About 30 of the 39 items opened in those days were per-PR CI items. Their 
 left asleep as "nothing new" (the stop's own words said "it was merged"), so the items stayed open
 with checks set after the PRs merged.
 
-Grok Bot alerts on mail only "from a real person who wrote to him directly (not a newsletter,
-promo, notification, or automated sender)… When unsure, lean toward not alerting"
-(`~/code/atlas-studies/grokbot/PROACTIVITY.md:172-176`); watching CI is a routine the user asks
-for, scoped to one PR, that ends by itself on merge or close (`skills/managed/routines/SKILL.md:20,
-41`), and a task linked to a pull request is marked done when it merges.
-
 So the rubric gains a stop question, **automated**: no person wrote this to the user; a service, a
 bot or a list sent it on its own (a person's own words passed on by a service, a comment or a
 review, are a person writing). It is asked only of email and chat messages
@@ -80,7 +74,7 @@ can name any kind in a rule or a standing check.
 
 The cost: an automated email the user never asked about and that isn't surely about a buyer or
 their money, such as a security alert or an outage notice, no longer wakes Atlas unless it ends an
-item. That is Grok Bot's trade, and one the user can undo per kind with a rule or a standing check. A Wake-up that does run adds a machine's report to
+item. The user can undo that per kind with a rule or a standing check. A Wake-up that does run adds a machine's report to
 the item for the thing it reports on and closes that item when the thing is over, and a routine
 report on a watched thing brings no card the user didn't ask for.
 

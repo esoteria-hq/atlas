@@ -11,6 +11,7 @@ from atlas.api.auto_review_handlers import AUTO_REVIEW_ANSWERS
 from atlas.api.auto_review_numbers_handlers import AUTO_REVIEW_NUMBERS_ANSWERS
 from atlas.api.brief_handlers import BRIEF_ANSWERS
 from atlas.api.bringing_handlers import BRINGING_ANSWERS
+from atlas.api.browser_health import BROWSER_HEALTH_ANSWERS
 from atlas.api.campaigns import CAMPAIGN_ANSWERS
 from atlas.api.canvases import CANVAS_ANSWERS
 from atlas.api.card_value import CARD_VALUE_ANSWERS
@@ -113,6 +114,7 @@ AREA_ANSWERS = (
     *MEMORY_ANSWERS,
     *MESSAGE_FILE_ANSWERS,
     *MODEL_HEALTH_ANSWERS,
+    *BROWSER_HEALTH_ANSWERS,
     *WORTH_ANSWERS,
     *NOTIFICATION_ANSWERS,
     *OFFER_ANSWERS,

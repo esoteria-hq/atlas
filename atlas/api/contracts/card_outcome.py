@@ -8,15 +8,17 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 # waiting: for the user. working: approved and under way, Atlas checking whether it went, or a
-# paid Sales quote's work still going. went: done, or handed on to the provider. saved: an email
-# kept in the mailbox's Drafts instead of sent. expired, cancelled (by the user's new message),
-# withdrawn: Atlas withdrew it. denied: the user's no to an action Atlas held (an app
+# paid Sales quote's work still going. went: done, or handed on to the provider. handed_back: one
+# the user took to send themselves and handed back, which nothing has confirmed went. saved: an
+# email kept in the mailbox's Drafts instead of sent. expired, cancelled (by the user's new
+# message), withdrawn: Atlas withdrew it. denied: the user's no to an action Atlas held (an app
 # permission's Don't allow among them). dismissed: the user's no to any other card. failed:
 # nothing went. cant_tell: Atlas can't tell whether it went.
 type CardOutcomeState = Literal[
     "waiting",
     "working",
     "went",
+    "handed_back",
     "saved",
     "expired",
     "cancelled",

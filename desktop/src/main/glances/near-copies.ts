@@ -1,6 +1,6 @@
 // The pages a Glance was lately kept of, so a read adding nothing is dropped on the Mac: the same
 // page (app, title and address) read again within 10 minutes of its last kept read, or a read whose
-// words are at least 98% those of that read (Jaccard over the sets of words, Minimi's threshold).
+// words are at least 98% those of that read (Jaccard over the sets of words).
 // Bounded: the pages kept longest ago are forgotten first.
 
 /** A page is read at most once in this long. */

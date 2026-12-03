@@ -1,4 +1,4 @@
-"""A helper's prompt describes only what that helper has, as Grok Bot's helper prompts do: no
+"""A helper's prompt describes only what that helper has: no
 cloud computer, browser, curl, route order or mail app it lacks
 (.scratch/verification-2026-11-03/issues/58-helpers-told-only-what-exists.md)."""
 
@@ -45,7 +45,7 @@ def test_a_helper_without_a_cloud_computer_is_told_it_has_none() -> None:
     assert "The user lives in Europe/Berlin (currently UTC+1). Report every time" in text
 
 
-def test_a_helper_with_a_cloud_computer_gets_grok_bots_box() -> None:
+def test_a_helper_with_a_cloud_computer_gets_the_box_section() -> None:
     text = helper(cloud_computer=True)
 
     assert "a desktop with a browser" in text and "/data/home" in text

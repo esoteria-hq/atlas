@@ -1,4 +1,4 @@
-"""WebSearch and WebFetch, in Grok Bot's shape: searching the web through Perplexity's search
+"""WebSearch and WebFetch: searching the web through Perplexity's search
 when the server has its key, else Tavily, and reading a page through Tavily
 (`atlas.integrations.tavily`), when the server has a Tavily key; with none, through Atlas's
 browser when it has one (`web_in_the_browser`: Atlas's Chrome on a self-hosted Atlas).
@@ -42,7 +42,7 @@ ALL_PAGES_CHARS = 32_000
 _TIME_RANGES = ("day", "week", "month", "year")
 # The most a kept picture may be, as a picture the user attaches.
 _MOST_PICTURE_BYTES = 25_000_000
-# What WebSearch's pictures are for, with a cloud computer (Grok Bot's rule) and without one.
+# What WebSearch's pictures are for, with a cloud computer and without one.
 _PICTURES_HERE = (
     "To show a picture, download it to your cloud computer with Shell and attach the file; "
     "never send its web address as the picture."

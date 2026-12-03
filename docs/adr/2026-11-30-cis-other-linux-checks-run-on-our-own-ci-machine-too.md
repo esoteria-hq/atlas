@@ -7,8 +7,8 @@ With the engine shards on our machine, Blacksmith still billed about 8,200 vCPU-
 28 to 30 Nov (each job rounded up to a minute). Four ci.yml jobs could run there and were 60% of
 it: the desktop's six jobs (static, builds and four test shards, 33%), each about 30 s on
 8 vCPUs and billed a full minute; Python static (13%), under a minute on 16 vCPUs; real-app
-(8%); and formal (7%). The machine is rented by the month whatever it runs. Vivek asked on 30 Nov
-for all four to move, and for the machine to take as much of the bill as it can (Linear ESO-615).
+(8%); and formal (7%). The machine is rented by the month whatever it runs. All four should
+move, and the machine should take as much of the bill as it can (Linear ESO-615).
 
 ## Decision
 
@@ -46,7 +46,8 @@ for all four to move, and for the machine to take as much of the bill as it can 
   Blacksmith runner, which runs `own_runners.py` with no shards and names the machine as
   `changes` does. They keep their names, since the merge waits on `evidence` and `linear-issue`,
   and they run even when `where` failed, on Blacksmith: a required check that is skipped counts
-  as passed. Merging the three into one job was the other way to stop paying three minutes for
+  as passed. `evidence` then fails, so a change lands only when every job of the evidence
+  workflow passed, `where` too (ESO-850). Merging the three into one job was the other way to stop paying three minutes for
   seconds of work, and would have changed the names the merge waits on.
 - **The machine keeps Chrome stable current.** `setup.sh` installs it from Google's repository,
   as a cloud computer does, and a timer upgrades it every six hours; the service's tests take a

@@ -1,7 +1,6 @@
-"""How long a chat's approval card waits, Grok Bot's way (PR #166,
-`cards/CARD-STATES-AND-RELIABILITY.md` 2.2): as long as the user's own turn does; 30 minutes when
+"""How long a chat's approval card waits: as long as the user's own turn does; 30 minutes when
 it was raised with nobody waiting (a turn Atlas started itself), 10 for a command on the user's
-Mac or a card asking to use an app there (Grok Bot's local permission asks); and the user's next
+Mac or a card asking to use an app there; and the user's next
 message in
 that chat cancels it. An Atlas card on Approvals waits until the user presses one of its keys.
 Both are kept as why the card was dismissed (`store.card_expiries` with its wait,

@@ -1,10 +1,10 @@
 // An Auto Review card (`auto_review.action`): an action Auto Review blocked, or couldn't review, that
 // Atlas asks the user to approve. Its title (the card's heading, from the engine) names the app and
-// what the action does there, Grok's way ("Allow Atlas to make changes in HubSpot?"). Its body is
-// the action line by line as its yes carries it out (a cloud computer command as code), shown as
-// Grok Bot's card shows its command; the user's Ask first rule that paused it, when one did
+// what the action does there ("Allow Atlas to make changes in HubSpot?"). Its body is
+// the action line by line as its yes carries it out (a cloud computer command as code), shown
+// whole; the user's Ask first rule that paused it, when one did
 // (`paused_by_rule`); settled, the rule its Always allow added. No reason and no line about how long
-// a yes lasts (the user, 2026-11-06: minimal, as Grok Bot's). Its keys are Deny, Always allow (when
+// a yes lasts (the user, 2026-11-06: minimal). Its keys are Deny, Always allow (when
 // there is a sentence to save) and Allow once, or Deny and Allow without one (the engine's yes
 // word), with Not now first off a chat. Expired in a chat, one that came with a rule offers Always
 // allow next time on its settled line (`AllowNextTime`).
@@ -114,7 +114,7 @@ export function AutoReviewShown({
   added: boolean;
 }) {
   // Settled, the box says the rule its Always allow added; while it waits nothing explains the
-  // keys, as on Grok Bot's card (the user, 2026-11-06).
+  // keys (the user, 2026-11-06).
   const ruleBox = !waiting && added ? ADDED_RULE : null;
   // A command on the cloud computer reads as code, exactly as it would run.
   const command =
@@ -123,7 +123,7 @@ export function AutoReviewShown({
       : undefined;
   return (
     <div className="flex flex-col gap-1.5">
-      {/* The action itself, as Grok Bot's card shows its command: never folded away. */}
+      {/* The action itself: never folded away. */}
       <section aria-label={`In ${block.app}`}>
         {command && (
           <pre

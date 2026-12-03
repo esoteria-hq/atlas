@@ -38,6 +38,7 @@ export function pageHandlers(engine: FakeEngine): Pick<FakeEngine["handlers"], P
     "share.list": ({ file_id }, { answer }) =>
       answer({
         shares: engine.shares.filter((share) => share.file_id === file_id).map(({ view }) => view),
+        reachable: true,
       }),
     "share.create": ({ file_id, people = [], expires_in_days }, { answer }) => {
       const at = 1_791_700_000 + engine.shares.length;

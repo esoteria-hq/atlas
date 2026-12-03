@@ -399,7 +399,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           onTryAgain={tryAgain}
         />
       )}
-      {/* The brand kit's read is the engine's (needs Vivek: V35): until it lands, the Teach row. */}
+      {/* The brand kit's read is the engine's (V35): until it lands, the Teach row. */}
       {!opened && !siteId && <YourLook kit={kit} onTeach={teach} disabled={offline || modelOff} />}
     </Page>
   );

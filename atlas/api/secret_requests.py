@@ -1,5 +1,5 @@
 """Secret request cards over the socket (GLOSSARY: Secret): `secret_request.list`, `.submit` and
-`.dismiss`, and the `secret_request.card` event, as Grok Bot's `secret-request` works.
+`.dismiss`, and the `secret_request.card` event.
 
 Submit carries the user's value on its own request, never in the chat's messages: it is saved at
 once (`store.cloud_secrets`), for every later command of every task, and the chat carries on

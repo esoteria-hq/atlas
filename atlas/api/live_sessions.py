@@ -407,8 +407,8 @@ class LiveSession:
 
     def _publish_cards(self, call_id: str) -> None:
         """The cards the step proposed, right after its tool.complete, each in the session it
-        waits in: a Subagent's in the chat that started it, where the user is (Grok Bot's helpers
-        pass their approval cards up to the chat), as its later updates go."""
+        waits in: a Subagent's in the chat that started it, where the user is (a helper
+        passes its approval cards up to the chat), as its later updates go."""
         for card in self._proposed(self.id, call_id):
             if card.session_id == self.id:
                 self.show_card(card)

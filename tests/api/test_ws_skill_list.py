@@ -1,4 +1,4 @@
-"""The prompt's skill list: Grok Bot's opening line, one line per skill, held to `LIST_SHARE`
+"""The prompt's skill list: its opening line, one line per skill, held to `LIST_SHARE`
 of the run model's context window, built-in skills always listed, Subagent-only skills for
 Subagents."""
 
@@ -63,14 +63,14 @@ def _lines(instructions: str) -> list[str]:
     return [line for line in _section(instructions).splitlines() if line.startswith("- ")]
 
 
-def test_the_list_opens_with_groks_line_and_gives_each_skill_one_line(
+def test_the_list_opens_with_its_line_and_gives_each_skill_one_line(
     isolated_home: Path, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     _personal(isolated_home, "proposal", "Write an  Acme\n  proposal")
 
     section = _section(_chat(rpc, fake_openai))
 
-    # A chat's <agent_skills> is Grok Bot's two lines, then the list.
+    # A chat's <agent_skills> is two lines, then the list.
     assert section.startswith(f"<agent_skills>\n{OPENING}\n\n{YOUR_SKILLS}\n- ")
     assert "- proposal: Write an Acme proposal" in section.splitlines()
 
@@ -78,7 +78,7 @@ def test_the_list_opens_with_groks_line_and_gives_each_skill_one_line(
 def test_a_long_description_is_listed_whole_while_the_list_fits(
     isolated_home: Path, rpc: Rpc, fake_openai: FakeOpenAI, window: Callable[[int], None]
 ) -> None:
-    # Grok Bot lists each description whole; only the budget shortens one.
+    # Each description is listed whole; only the budget shortens one.
     window(ROOMY)
     description = "Use when the user asks for a proposal. " + "Then check the pricing table. " * 40
     _personal(isolated_home, "proposal", description)
@@ -239,7 +239,7 @@ def test_over_budget_descriptions_are_shortened_then_dropped_then_own_skills_lef
 def test_over_budget_template_skills_are_cut_before_any_other_skill_is_shortened(
     rpc: Rpc, fake_openai: FakeOpenAI, window: Callable[[int], None]
 ) -> None:
-    # The skills Atlas picks most from (Muse's, Grok Bot's built-in, the connected apps' guides,
+    # The skills Atlas picks most from (the imported, the built-in, the connected apps' guides,
     # Atlas's own) keep their whole description while a Template skill's can be cut instead.
     templates = set(template_skills())
     window(ROOMY)

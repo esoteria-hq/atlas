@@ -12,7 +12,8 @@ from pydantic import BaseModel, ConfigDict
 # Results (trail.list's newest page, and its unseen Results), `approvals` the approval.list
 # cohort whose row words can change when another card changes, `chats` the user's chat list
 # (session.list as the desktop reads it: its order, titles and when Atlas last said something), and
-# `model` the health line's model problem (model.health), named when it is raised or cleared.
+# `model` the health line's model problem (model.health), named when it is raised or cleared, and
+# `browser` why Atlas's Chrome can't start (browser.health), named when it is said or cleared.
 type ChangedPage = Literal[
     "cards",
     "documents",
@@ -21,6 +22,7 @@ type ChangedPage = Literal[
     "money",
     "rolodex",
     "model",
+    "browser",
     "calendar",
     "trail",
     "approvals",

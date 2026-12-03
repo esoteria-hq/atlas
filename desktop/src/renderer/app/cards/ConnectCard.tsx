@@ -2,11 +2,11 @@
 // docs/adr/2026-10-22-a-connect-card-is-a-row-under-the-answer.md): Atlas's offer to connect the app
 // that would do the user's request, or do it clearly better, under its answer: the app's
 // mark, its name with its shelf and what Atlas reads there, and Connect (no Not now: the user's next
-// message answers it, as every chat card): the app's sign-in started from here, in the browser, as
-// Grok Bot's connect card is the ask (the user, 2026-11-06); an app that asks something first (an
+// message answers it, as every chat card): the app's sign-in started from here, in the browser, so
+// the card is the ask (the user, 2026-11-06); an app that asks something first (an
 // address, a note before its sign-in, an admin) opens its own steps on Connectors, as its tile. An
-// offer, never "Stuck", with no Grow/Save/Answer tag. It is one row in every state, as Grok Bot's
-// connect card is (its row is 76 px; the user, 2026-11-06): no head line, rule or footer. While the
+// offer, never "Stuck", with no Grow/Save/Answer tag. It is one row in every state
+// (the user, 2026-11-06): no head line, rule or footer. While the
 // sign-in is open in the browser the row reads "Waiting for <app>" with Reopen. Connecting it is the
 // user's reply and Atlas carries on; settled, the same row says which account and workspace answered
 // it (`connected_account`, `connected_workspace`) or that the app isn't connected, without a Connect
@@ -49,7 +49,7 @@ export function ConnectCardInChat({ card }: { card: ConnectCard }) {
   return card.key_help ? <KeyCard card={card} /> : <ConnectCardView card={card} />;
 }
 
-/** "akash@esoteria.ai · Esoteria": an account and its workspace, either alone when one is all. */
+/** "sasha@example.com · Esoteria": an account and its workspace, either alone when one is all. */
 const both = (account: string, workspace: string) =>
   [account, workspace].filter(Boolean).join(" · ");
 
@@ -118,10 +118,10 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
       : [],
   );
   // While its sign-in is open in the browser the row says so where its words were, and Reopen
-  // brings the sign-in page back, as Grok Bot's "Waiting for <app>" row does.
+  // brings the sign-in page back.
   const signingIn = card.state === "waiting" && signIn.waiting;
   const label = signingIn ? `Waiting for ${card.name}` : line;
-  // Asking, it is Grok Bot's row (the user, 2026-11-06): the app's name, then its shelf and what
+  // Asking, it is one row (the user, 2026-11-06): the app's name, then its shelf and what
   // Atlas reads there ("CRM · deals, contacts and activity"), then Connect; no Not now, since the
   // user's next message answers it as it does every chat card. A card for another account, or a
   // sign-in that missed it, says which.

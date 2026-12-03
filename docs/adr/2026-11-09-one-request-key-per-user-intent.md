@@ -5,9 +5,9 @@ Status: accepted (2026-11-09).
 Every /ws method that changes something carries a **request key**
 (`contracts/request_keys.py`, `Keyed`). The desktop's Client makes one key per user intent (the
 method and its params) and sends the intent under it; the engine accepts each key once and answers
-a repeat with the first answer. This follows the pattern in Lauren Tan's talk on Dune: "One send
-follows one owned path. The host remains authoritative. The Client owns the local replica and
-optimistic overlay. Stale attempts lose by key. A reconnect converges instead of duplicating."
+a repeat with the first answer. One send follows one owned path: the engine stays authoritative,
+the Client owns the local replica and its optimistic overlay, a stale attempt loses by its key, and
+a reconnect converges instead of sending twice.
 
 ## The engine: accepted once, stored first, answered from the store
 

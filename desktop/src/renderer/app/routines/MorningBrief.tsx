@@ -8,6 +8,7 @@
 // Try again.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { clockWords } from "../../../shared/clock-words";
 import { ROUTINES_KEY } from "../../api/routines";
 import { type SettingsRead, SETTINGS_KEY, useSettings } from "../../api/settings";
 import { useSources } from "../../api/sources";
@@ -133,6 +134,18 @@ function useMorningBrief() {
   return { flip, set };
 }
 
+/** The times the morning brief can be set to, every quarter hour ("06:00"). The saved time joins
+ * them when it falls between, and stays a choice while another is picked. */
+const QUARTER_HOURS = Array.from({ length: 96 }, (_, i) =>
+  [Math.floor(i / 4), (i % 4) * 15].map((n) => String(n).padStart(2, "0")).join(":"),
+);
+
+/** "06:30" as every other time on the page says it: "6:30 am". */
+const timeSaid = (time: string) => {
+  const [hour = 0, minute = 0] = time.split(":").map(Number);
+  return clockWords(hour, minute);
+};
+
 /** When the morning brief arrives (`time`, as saved); Save shows once it changed. */
 function MorningTime({ settings, time }: { settings: SettingsRead; time: string }) {
   const { setMorningTime } = useSources();
@@ -162,15 +175,20 @@ function MorningTime({ settings, time }: { settings: SettingsRead; time: string 
           Save
         </Button>
       )}
-      <input
+      <select
         aria-label="Morning brief time"
-        type="time"
         value={value}
         disabled={offline || saving}
         title={settings.timezone ? `${zonePlace(settings.timezone)} time` : undefined}
         onChange={(event) => setDraft(event.target.value)}
         className="h-8 w-[7.5rem] rounded-inset bg-paper-2 px-2.5 text-meta text-ink tabular-nums shadow-(--shadow-line) outline-none focus-visible:outline-2 focus-visible:outline-ink"
-      />
+      >
+        {[...new Set([...QUARTER_HOURS, time, value])].sort().map((each) => (
+          <option key={each} value={each}>
+            {timeSaid(each)}
+          </option>
+        ))}
+      </select>
     </span>
   );
 }

@@ -8,9 +8,13 @@ Usage, from the repo root (then `$V reload`):
 
     ATLAS_HOME=.verify/<run>/home uv run python .claude/skills/verify-atlas/seed-results.py
 
+`--more <n>` adds n emails the user asked for, to bulk<i>@example.com, half a second apart and
+newer than the three: a month longer than What Atlas did's first page (50 rows).
+
 It prints the cards' ids, newest first.
 """
 
+import argparse
 import json
 import os
 import sys
@@ -38,12 +42,19 @@ SENDS = [
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--more", type=int, default=0)
+    more = parser.parse_args().more
     now = time.time()
+    bulk = [
+        (now - 1 - n * 0.5, "asked", f"bulk{n}@example.com", f"Bulk note {n}", "A note.")
+        for n in range(more)
+    ]
     made = []
     with closing(db.connect()) as database, db.transaction(database):
         auto_review_rules.add_rule(database, RULE, "allow_automatically", "settings", now=now)
-        for minutes, (by, to, subject, body) in enumerate(SENDS, start=1):
-            at = now - minutes * 300
+        sends = [(now - minutes * 300, *send) for minutes, send in enumerate(SENDS, start=1)]
+        for call, (at, by, to, subject, body) in enumerate([*bulk, *sends], start=1):
             summary = f"Email to {to}: {subject}"
             session = uuid.uuid4().hex
             sessions.create_session(
@@ -65,7 +76,7 @@ def main() -> None:
             card = approvals.create_card(
                 database,
                 session_id=session,
-                tool_call_id=f"seeded-result-{minutes}",
+                tool_call_id=f"seeded-result-{call}",
                 connection_id="nowhere",
                 account=ACCOUNT,
                 kind="email.send",
@@ -75,7 +86,7 @@ def main() -> None:
                     "bcc": [],
                     "attachments": [],
                     "subject": subject,
-                    "body": f"Hi,\n\n{body}\n\nVivek",
+                    "body": f"Hi,\n\n{body}\n\nRowan",
                 },
                 summary=summary,
                 now=at,
@@ -83,7 +94,7 @@ def main() -> None:
             allowed = requested_actions.Allowed(by, RULE if by == "rule" else None)  # type: ignore[arg-type]
             requested_actions.record(database, card.id, task.id, allowed)
             approvals.start_sending(database, card.id, card.payload, now=at + 2, by=None)
-            approvals.finish(database, card.id, "sent", result_id=f"seeded-{minutes}")
+            approvals.finish(database, card.id, "sent", result_id=f"seeded-{call}")
             tasks.finish(database, task, "completed", now=at + 5, result="Sent.")
             made.append(card.id)
     print(json.dumps({"results": made}))

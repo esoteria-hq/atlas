@@ -1,5 +1,5 @@
 """Every Open item's Next check runs, however long ago it came due: an item whose Next check
-passed while nothing ran it (live 2026-11-11, your.name: four items 39 hours overdue) is
+passed while nothing ran it (live 2026-11-11, rowanvholland10: four items 39 hours overdue) is
 checked at the next pass, with no round needed, and a burst of them starts a few at a time
 (docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
 

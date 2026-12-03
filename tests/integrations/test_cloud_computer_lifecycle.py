@@ -1,7 +1,7 @@
 """The cloud computer's lifecycle as the user sees it is one declared set
 (`atlas.computer_lifecycle`), the stage the machine broker last said, and every session the
-engine told about the cloud computer hears each change, not only the one that woke it, as Grok
-Bot pushes its computer's state to every window
+engine told about the cloud computer hears each change, not only the one that woke it, the
+computer's state pushed to every window
 (.scratch/state-machines/issues/14-cloud-computer-state.md)."""
 
 import asyncio
@@ -153,9 +153,8 @@ async def test_a_sleep_the_broker_decides_itself_reaches_every_session_told_befo
     tmp_path: Path,
 ) -> None:
     """The broker's watch puts an idle cloud computer to sleep with no engine asking; every window
-    that was told Ready hears Sleeping as it happens, not at its next status read, as Grok Bot's
-    server pushes its computer's run state (~/code/grok-re/static/wire-schema.txt:6838-6846) on
-    the live state it streams to every window (wire-schema.txt:6629-6646). A step's wake right
+    that was told Ready hears Sleeping as it happens, not at its next status read, the
+    computer's run state pushed on the live state streamed to every window. A step's wake right
     after starts it again."""
     fleet = PretendFleet()
     broker = Broker(fleet, Records(tmp_path / "records.json"), fleet.probe, idle=fleet)

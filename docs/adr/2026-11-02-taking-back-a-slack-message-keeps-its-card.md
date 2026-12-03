@@ -2,7 +2,7 @@
 
 Status: accepted; extends `2026-10-29-auto-review-checks-actions-under-a-code-floor.md`.
 
-Atlas can now change a Slack message after sending it, as Grok Bot can (`EditOwnSlackMessage`,
+Atlas can now change a Slack message after sending it (`EditOwnSlackMessage`,
 `DeleteOwnSlackMessage`, `ReactToSlackMessage`, `SetSlackStatus`; `atlas/tools/slack_changes.py`).
 An edit, a reaction and the user's status are writes other people see with no draft step, like a
 comment on a Linear issue: each goes once Auto Review lets it, and keeps its card under Needs
@@ -21,8 +21,7 @@ but Atlas never rewrites what the user typed, nor anyone else's message.
 
 **Considered Options**
 
-- **Auto Review the delete like Grok Bot does.** Rejected: Grok Bot's floor is narrower than
-  Atlas's, and Atlas's invariant keeps every destructive delete outside its own cloud computer on
+- **Auto Review the delete.** Rejected: Atlas's invariant keeps every destructive delete outside its own cloud computer on
   its card.
 - **Let Always allow carry the delete.** Rejected for the same reason: Always allow skips Auto
   Review, never the floor.

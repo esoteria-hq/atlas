@@ -1,4 +1,4 @@
-// A researched figure (the financial engine's) read as Akash designed a figure's line (a receipt's;
+// A researched figure (the financial engine's) read as a figure's line is designed (a receipt's;
 // a card shows the figure as its tag, a label; how it was worked out is under the card's Details,
 // FigureSource.tsx, R131): the amount, its
 // book and what the money is for ("$14,000 Grow · Contoso's Q1 expansion"), How? opening how it was
@@ -165,7 +165,7 @@ function Row({ label, words, children }: { label: string; words?: string; childr
 /** A card with no figure: Answer, grey and alone. A label, not a filled bar: live 2026-10-20 the
  * bar a figure sits in read as a box to type into when it held only "Answer". */
 export function AnswerLine() {
-  // Plain words, no fill: in a filled box it read as a field to type in (Akash 2026-10-19, ESO-101
+  // Plain words, no fill: in a filled box it read as a field to type in (ESO-101
   // C3). The rule is unchanged: no dollar, Answer, and no dot (only Grow and Save wear one).
   return (
     <div className="text-meta">

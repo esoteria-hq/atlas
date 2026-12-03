@@ -14,7 +14,7 @@ type AutoReviewRuleKind = Literal["allow_automatically", "ask_first"]
 # Where the user saved it: typed in Settings, Always allow on a card, an "Add rule?" card in chat,
 # or a draft card's menu (approval.save_send_rule).
 type AutoReviewRuleSource = Literal["settings", "card", "chat", "draft_card"]
-# Where its words came from (Grok's `text_source`): the user's typing (added or edited in
+# Where its words came from (`text_source`): the user's typing (added or edited in
 # Settings), the reviewer's suggestion an Always allow saved, a draft card's sentence for its
 # recipients, or an "Add rule?" card drawn from the user's request in chat.
 type AutoReviewRuleTextSource = Literal[

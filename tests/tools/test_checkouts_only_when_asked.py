@@ -1,7 +1,6 @@
-"""Checking a Repository out and pushing it come only where the user can ask for them, as Grok Bot
-clones only when "the user explicitly asks you to clone or check the repo out locally"
-(~/code/atlas-studies/grokbot/skills/managed/code-changes/SKILL.md, line 7); everywhere else a
-change to code goes to a coding job."""
+"""Checking a Repository out and pushing it come only where the user can ask for them, when they
+explicitly ask to clone or check the repo out locally; everywhere else a change to code goes to a
+coding job."""
 
 import pytest
 

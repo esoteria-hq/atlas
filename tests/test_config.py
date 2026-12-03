@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 import yaml
 
-from atlas import config, paths
+from atlas import config, config_profile, paths
 
 
 def test_long_tasks_are_guarded_by_hermess_numbers_unless_config_yaml_turns_them_down() -> None:
@@ -180,12 +180,23 @@ def test_off_the_server_a_profile_without_a_name_is_named_by_its_os_user() -> No
     assert config.profile_name() == getpass.getuser()
 
 
+def test_a_link_names_the_profile_the_gateway_routes_or_nobody(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(config_profile, "_served_as", None)
+
+    assert (config.routed_name(), config.link_name()) == (None, "atlas")
+    assert config.profile_name() == getpass.getuser()
+    config.serve_as("verify")
+    assert (config.routed_name(), config.link_name()) == ("verify", "verify")
+
+
 def test_the_engine_is_named_as_atlas_serve_profile_names_it_wherever_its_home_is(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # A share link names the profile the gateway routes to: the engine's `--profile` (live
     # 2026-11-07, a website run's link named the Mac's user and opened "This link expired").
-    monkeypatch.setattr(config, "_served_as", None)
+    monkeypatch.setattr(config_profile, "_served_as", None)
     paths.config_file().parent.mkdir(parents=True, exist_ok=True)
     paths.config_file().write_text("profile: from-config\n")
 
@@ -195,8 +206,8 @@ def test_the_engine_is_named_as_atlas_serve_profile_names_it_wherever_its_home_i
 
 
 def test_hacker_news_is_on_until_the_user_switches_it_off() -> None:
-    # Grok Bot's no-account search tools (weather, places, flights) have no user switch
-    # (~/code/grok-re/system-prompt/cards/CARD-TYPES.md:63-75); Hacker News needs no account either.
+    # Search tools that need no account (weather, places, flights) have no user switch; Hacker
+    # News needs no account either.
     assert config.public_research_enabled("hacker_news")
     assert not config.public_research_enabled("polymarket")
 

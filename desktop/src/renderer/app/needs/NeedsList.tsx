@@ -163,7 +163,7 @@ export function NeedsList({
   items: readonly Need[];
   /** Under Now, Today and Whenever (the page); else one list (Home). */
   grouped?: boolean;
-  /** How many rows to show after the open one (Home); all when unset. */
+  /** How many to draw, the open one among them (Home); all when unset. */
   first?: number;
   /** Where the rest are, when only the first few show. */
   more?: (rest: number) => void;
@@ -414,7 +414,7 @@ export function NeedsList({
 
   if (!grouped) {
     const rest = items.filter(aside);
-    const shown = first === undefined ? rest : rest.slice(0, first);
+    const shown = first === undefined ? rest : rest.slice(0, open ? first - 1 : first);
     // The open one keeps its place among the rows: the rows before it, it, the rows after.
     const at = open ? items.indexOf(open) : -1;
     const before = shown.filter((need) => items.indexOf(need) < at);

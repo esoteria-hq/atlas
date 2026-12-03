@@ -1,8 +1,7 @@
 """What a launch or a follow-up of a coding job hands its coding agent (`CodingAgent`'s `images`
-and `files`, Grok Bot's CloudAgent's): a file on the cloud computer by its path, as Grok Bot's take
-a file on its box; and a file the user sent in the chat, one Atlas made or any other the file shape
-names, copied into the cloud computer's `~/uploads/` first, since Grok Bot's chat files are on its
-box already, in its own attachments folder. The cloud computer checks each against Grok Bot's
+and `files`): a file on the cloud computer by its path; and a file the user sent in the chat, one
+Atlas made or any other the file shape names, copied into the cloud computer's `~/uploads/` first.
+The cloud computer checks each against the attachment
 limits and puts it in the job's repository (its `coding_files.py`). For a job on the user's Mac
 each is read here and checked against the same limits (`for_the_mac`), and its bytes go with the
 start or follow-up over the device line, which carries at most 16 MiB in one ask; the desktop puts
@@ -21,9 +20,9 @@ from atlas.tools.file_shape import file_bytes
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# The most one attachment may be: Grok Bot's limit for a document, the largest it takes.
+# The most one attachment may be: the limit for a document, the largest one taken.
 EACH_BYTES = 25_000_000
-# Grok Bot's limit for a video, as the cloud computer checks it (coding_files.py).
+# The limit for a video, as the cloud computer checks it (coding_files.py).
 _VIDEO_BYTES = 15_000_000
 # The most all of one launch's or follow-up's attachments may be for the user's Mac: one ask over
 # the device line is at most 16 MiB, and base64 makes the bytes a third larger.
@@ -88,7 +87,7 @@ async def for_the_mac(
     images: list[Named], files: list[Named], context: ToolContext
 ) -> list[JsonObject] | str:
     """The attachments for a job on the user's Mac (`CodingAttachment`s), each read now, a cloud
-    computer path from the cloud computer, and checked against Grok Bot's limits as the cloud
+    computer path from the cloud computer, and checked against the same limits as the cloud
     computer checks them; else the error the model reads, with nothing sent."""
     given = [(each, True) for each in images] + [(each, False) for each in files]
     attached: list[JsonObject] = []
@@ -145,7 +144,7 @@ def _text(content: bytes) -> bool:
 
 
 def _one(given: object) -> Named | None:
-    """A path named as text, Grok Bot's {"url": "file:///…"}, or the file shape's {"path"}; any
+    """A path named as text, a {"url": "file:///…"}, or the file shape's {"path"}; any
     other way the file shape names a file, as it is; None for none of these."""
     if isinstance(given, dict):
         shape = cast(JsonObject, given)

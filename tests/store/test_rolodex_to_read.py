@@ -29,9 +29,9 @@ def test_a_headers_name_that_is_only_an_address_names_nobody(database: sqlite3.C
             )
             for n, (sender, name) in enumerate(
                 [
-                    ("pavan.test@gmail.com", "pavan.test@gmail.com"),
-                    ("pavan.test@gmail.com", "pavan.test@gmail.com"),
-                    ("pavan.test@gmail.com", "Pavan B"),
+                    ("bpavan.example@gmail.com", "bpavan.example@gmail.com"),
+                    ("bpavan.example@gmail.com", "bpavan.example@gmail.com"),
+                    ("bpavan.example@gmail.com", "Kiran B"),
                     ("hrishi@cse.iitk.ac.in", "hrishi@cse.iitk.ac.in"),
                 ]
             )
@@ -45,6 +45,6 @@ def test_a_headers_name_that_is_only_an_address_names_nobody(database: sqlite3.C
     people = to_read.next_batch(database, people=10, threads=10)
 
     assert {person.address: person.name for person in people} == {
-        "pavan.test@gmail.com": "Pavan B",
+        "bpavan.example@gmail.com": "Kiran B",
         "hrishi@cse.iitk.ac.in": "",
     }

@@ -1,11 +1,10 @@
-"""`OpenMacFile`, `EditMacFiles`, and Grok Bot's `CopyFromCloudComputer` and
-`CopyToCloudComputer` (its CopyFromBox and CopyToBox): what Atlas does with files on the user's
+"""`OpenMacFile`, `EditMacFiles`, `CopyFromCloudComputer` and
+`CopyToCloudComputer`: what Atlas does with files on the user's
 Mac, named by `machineId`: scoped ordinary edits/saves (a file on the cloud computer, any file in
 the file shape or a saved result, its digest pinned) execute on the pinned Mac; trash,
 replacement and requested review wait for their action card,
 while opening and copying into Atlas are preparation, in chat or a routine's run (never Compose).
-CopyToCloudComputer also copies, by its `from`, a file the user sent or one Atlas made, which
-Grok Bot's chat files never need, since they land on its box by themselves.
+CopyToCloudComputer also copies, by its `from`, a file the user sent or one Atlas made.
 Anything deleted or replaced goes to the Trash, so the rep can put it back
 (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md)."""
 
@@ -372,7 +371,7 @@ _MACHINE: JsonObject = {
     "description": "The Mac's machineId, from ListMachines or the result that found the file, to"
     " act on that Mac; default the one the user used last.",
 }
-# Grok Bot's words for the computer a copy goes to or comes from.
+# The computer a copy goes to or comes from.
 _MACHINE_ID: JsonObject = {
     "type": "string",
     "description": "Registered machine identifier, from ListMachines. Required.",

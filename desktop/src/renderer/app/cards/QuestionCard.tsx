@@ -212,7 +212,7 @@ function Asked(props: AskedProps) {
             : null
         }
       >
-        {/* In a chat the question is the card, as Grok Bot's: no top line (the user,
+        {/* In a chat the question is the card: no top line (the user,
             2026-11-06). Off a chat it carries its about line and its tag. */}
         {!props.inChat && (
           <CardHead
@@ -494,7 +494,7 @@ function QuestionKeys({
         </>
       )}
       {dismissInChat && (
-        // A quiet Skip, as Grok Bot's question is put away; with several questions, whose own Skip
+        // A quiet Skip puts the question away; with several questions, whose own Skip
         // steps past one, it puts them all away as Dismiss.
         <Button size="sm" variant="decline" disabled={disabled} onClick={dismissInChat}>
           {several ? "Dismiss" : "Skip"}

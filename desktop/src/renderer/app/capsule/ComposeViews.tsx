@@ -326,8 +326,8 @@ export function cardInviteWords(card: CapsuleCard): string | null {
 }
 
 /**
- * The card the press drafted (or "what needs me?" brought), decided where the user is (Akash
- * 2026-10-10): its summary with its figure, then Not now and its main key last (its yes, or Open in
+ * The card the press drafted (or "what needs me?" brought), decided where the user is: its
+ * summary with its figure, then Not now and its main key last (its yes, or Open in
  * Needs you for a card only a click approves), the one invitation under them, and once decided
  * what became of it. While a spoken yes is being confirmed (N6, engine ask 1), the engine's
  * question replaces the keys, with "yes" to say and its clock.

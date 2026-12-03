@@ -63,7 +63,7 @@ UNKNOWN_CHANGE = "Atlas can't tell whether it was done: check before trying agai
 UNKNOWN_NOTE = "Atlas can't tell whether it was added: check the note in Notes."
 UNKNOWN_TEXT = "Atlas can't tell whether it went: check the conversation in Messages."
 UNKNOWN_ON_SITE = "Atlas can't tell whether it went: check the site before trying again."
-# A send the provider still refused as too many once Atlas stopped waiting, Grok Bot's words.
+# A send the provider still refused as too many once Atlas stopped waiting.
 STILL_RATE_LIMITING = "is still rate limiting, so nothing was sent. Try again in a few minutes."
 # Gmail takes up to 25 MB a message, encoding included.
 MAX_ATTACHED = 24 * 1024 * 1024

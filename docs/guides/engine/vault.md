@@ -2,7 +2,7 @@
 
 How the Vault seals the user's contact details and website logins, how a login leaves it, fill references, generated passwords, and what memory never repeats of it. Moved from `atlas/AGENTS.md`. A code path in it that doesn't start at the repo root (`store/vault.py`, `api/rounds.py`) is under `atlas/`.
 
-The user's saved contact details and website logins (`.scratch/cloud-computer-grok/spec.md`, The
+The user's saved contact details and website logins (`docs/specs/2026-10-29-cloud-computer.md`, The
 Vault). `store/vault.py` keeps each entry in `vault_entries` sealed whole with AES-256-GCM
 under a key derived (HKDF) from `ATLAS_VAULT_KEY` in the key file (the server's
 `/etc/atlas/keys.env`; a Self-hosted Atlas's `keys.env` in its profile, which `scripts/install.sh`
@@ -23,17 +23,17 @@ The entries' shapes and the vault tools' arguments are `atlas/vault_entries.py`,
 the tools and `api/contracts/vault.py` share. A login (`LoginDetails`: sites kept as origins,
 username, a `SecretStr` password, nickname, hint, `created_by` user, secure_form or generated)
 leaves the store with its password only through `vault.login`, for a private fill: no engine
-method answers a password, so the user can't show one in Settings › Vault either, as Grok Bot's
+method answers a password, so the user can't show one in Settings › Vault either: it reads
 "Saved password, hidden". Every password the store seals, holds or opens is masked in everything
 Atlas reads or keeps (`credential_values.remember`), and the engine masks every saved one as it
 starts (`vault.mask_saved_passwords`, from `api/app.py`'s `_profile_database`), so a page or email
-echoing one reads `[REDACTED]` to the model, as Grok Bot blanks its saved values from tool results;
+echoing one reads `[REDACTED]` to the model;
 a value under eight characters is passed over, as every remembered credential is. The model knows
 a login by its fill references
 (`vault.<id>.username`, `vault.<id>.password`, `fill_reference`), never its username or password.
 At a sign-up where the user lets Atlas pick, the Vault makes the password: `atlas/vault_passwords.py`
 (`PasswordRules`, the page's rules as the model reads them, refused when they allow fewer than
-`SHORTEST`, eight, characters, Grok Bot's floor; `generated_password`, from `secrets`, 20 characters
+`SHORTEST`, eight, characters; `generated_password`, from `secrets`, 20 characters
 where the page allows)
 into a login `created_by` generated whose `signing_up_in` column names the chat signing up. Only
 that chat replaces its password (`vault.replace_generated_password`, `NotReplaceable` otherwise),

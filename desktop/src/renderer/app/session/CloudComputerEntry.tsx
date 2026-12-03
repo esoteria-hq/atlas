@@ -3,16 +3,10 @@
 // computer's stage (Sleeping, Waking up…, Awake; what that leaves out, such as why it can't be
 // used, in its description and tooltip), lit while the engine says a step on the cloud computer
 // runs (its `on_cloud_computer` beside the Status line, whatever words Atlas set there) and for
-// 2.5 s after, and a click opens or hides the Screen in the side pane. It is Grok Bot's info-pane
-// "Bot's computer" card (`yGkA3X`, `paneKey: "bot-computer"`, its status app@1717932) with its
-// header's lit name ("Bot is using computer right now", `Ss5wA0`, app@3224014, lit from
-// `isComputerUseActive`: the agent has a running computerUse helper, app@2914148 and app@2914728,
-// not its status words; held 2.5 s by `computer-active-hold`, app@2900982), all in
-// `~/code/grok-re/static/v0793/extracted/dist/renderer/assets/index.eager-app-Bpx4jnxc.js`;
-// clicking it opens the computer's live view, watching until Take control
-// (`~/code/atlas-studies/grokbot/changelog/grok-bot-changelog-2026-10-27.md:251`). Atlas has no
-// info pane, so the entry sits at the chat's top and opens the side pane's Screen, and it alone
-// says the stage beside the chat. It is drawn from what the chat's stored replies and helper jobs
+// 2.5 s after, and a click opens or hides the Screen in the side pane, its live view
+// watched until Take control. It is lit too while a computerUse helper runs, whatever its status
+// words. It sits at the chat's top and opens the side pane's Screen, and it alone says the stage
+// beside the chat. It is drawn from what the chat's stored replies and helper jobs
 // say of the computer (`cloudComputerUse`), and from its lighting once lit, so it shows from a
 // chat's first message, stays after the work ends and comes back after a reload. Opening the Screen only watches: it never wakes the computer or takes it from Atlas
 // (`docs/adr/2026-11-10-the-cloud-computers-state-is-the-engines.md`).
@@ -25,7 +19,7 @@ import { useScreenStore } from "../../store/screen";
 import { SCREEN_ITEM, useSidePane } from "../../store/side-pane";
 import { stageDetail, stageWords } from "../screen";
 
-/** How long the entry stays lit after Atlas leaves the computer: Grok Bot's hold. */
+/** How long the entry stays lit after Atlas leaves the computer. */
 const LIT_AFTER_MS = 2_500;
 
 const BUSY = "Atlas is using its cloud computer right now";
@@ -60,7 +54,7 @@ export function CloudComputerEntry({
   return (
     <button
       type="button"
-      // A face that opens what it shows, the cloud computer, as Grok Bot's computer card does.
+      // A face that opens what it shows, the cloud computer.
       data-raw="tile"
       aria-label="Cloud computer"
       aria-describedby={described || undefined}

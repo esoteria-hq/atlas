@@ -345,7 +345,7 @@ describe("in a chat", () => {
     });
   });
 
-  // Grok Bot's row: Connect alone, no Not now (the user, 2026-11-06).
+  // One row: Connect alone, no Not now (the user, 2026-11-06).
   it("the Connect card is a row by decision, with Connect alone", async () => {
     await asked((engine, run) => {
       run.toolStart("call-1", "ask_to_connect", {});

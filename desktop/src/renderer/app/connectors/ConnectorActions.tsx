@@ -1,8 +1,9 @@
-// A connected account's actions on its Manage page, in Grok Bot's shape (each connector's tool
-// list): every row with its on/off toggle and its level (Always allow, Auto-review, Needs
+// A connected account's actions on its Manage page, its tool
+// list: every row with its on/off toggle and its level (Always allow, Auto-review, Needs
 // approval), every action on Auto-review at first, and Drafts off on a row that makes drafts
 // (Gmail's and Outlook's Send email, Slack's Send messages). A row that only reads has its toggle
-// alone: it never waits for review. Each change is saved by the user's click
+// alone: it never waits for review; so does one that always asks (a purchase, a money app's
+// changes), whose card the floor keeps at every level. Each change is saved by the user's click
 // (`api/permission-levels.ts`); a custom MCP tool switched on names the revision the page showed.
 import { type ReactNode, useState } from "react";
 import type {
@@ -31,6 +32,11 @@ const FILTER_FROM = 12;
 
 const isLevel = (value: string): value is PermissionLevelChoice =>
   LEVELS.some(([level]) => level === value);
+
+function withoutALevel(action: ConnectorActionView): string {
+  if (action.always_asks) return "Always asks you";
+  return action.effect === "drafts" ? "Only private drafts" : "Only reads";
+}
 
 export function ConnectorActions({
   connectionId,
@@ -132,9 +138,7 @@ function ActionRow({ view, action }: { view: PermissionLevelsView; action: Conne
             ))}
           </select>
         ) : (
-          <span className="text-meta text-ink-3">
-            {action.effect === "drafts" ? "Only private drafts" : "Only reads"}
-          </span>
+          <span className="text-meta text-ink-3">{withoutALevel(action)}</span>
         )}
         <Switch
           on={action.enabled}

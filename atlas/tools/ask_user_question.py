@@ -42,7 +42,7 @@ from atlas.tools.untrusted import carries_a_secret
 
 SCHEMA: JsonObject = {
     "description": (
-        "Ask the user a decision only they can make, Grok Bot's way. Default to deciding and "
+        "Ask the user a decision only they can make. Default to deciding and "
         "proceeding: retrieve what tools can find, make an educated guess, and write what you "
         "were asked to write instead of asking how to word it. Ask only when a wrong guess has "
         "real consequences (deleting, sending, submitting, buying), the remaining ambiguity "
@@ -130,11 +130,11 @@ SCHEMA: JsonObject = {
 
 
 def _offers_choices(questions: list[Question]) -> bool:
-    """Grok Bot's question is always a card of options: none asks for typed text or a file."""
+    """Whether every question is a card of options: none asks for typed text or a file."""
     return all(question.answer_kind == "choice" for question in questions)
 
 
-# Grok Bot's one-open-question rule (PR #166, `cards/CARD-PRESSES.md` 3).
+# One question open at a time.
 ONE_AT_A_TIME = (
     "This turn already asks the user something, and only one can be open at a time, so this one "
     "was not shown. The user's answer arrives as the next message; ask this then if it still "

@@ -1,7 +1,7 @@
-"""Questions follow Grok Bot: in a chat a SendToUser widget of one-line options, one at a time,
+"""Questions: in a chat a SendToUser widget of one-line options, one at a time,
 ending Atlas's turn; the answer comes back as the user's message with a note naming the question;
 Dismiss in a chat lets Atlas carry on without an answer, told once on its next turn
-(`.scratch/chat-cards/issues/08-questions-follow-grok-bot.md`)."""
+(`docs/specs/2026-10-30-chat-questions.md`)."""
 
 import json
 from typing import Any

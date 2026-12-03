@@ -1,11 +1,10 @@
-"""`RequestSecret`: the Secret request card (GLOSSARY: Secret), Grok Bot's `secret-request`, where
+"""`RequestSecret`: the Secret request card (GLOSSARY: Secret), where
 the user pastes an API key or token into a masked box for the cloud computer's commands. Atlas
 never sees the value: Submit saves it (`store.cloud_secrets`) and carries the chat on told only
 its name, and every later command has it as `$NAME`. Only the user's chat asks: a routine, Atlas's
-own work, Compose and Subagents never do (`toolsets`), as Grok Bot's helpers and routine runs
-can't send a secret request; they carry on without the key and name it in their result, and the
-user's chat asks for it. The run ends once the card shows; the user's Submit or Dismiss is their
-answer (`api.secret_requests`)."""
+own work, Compose and Subagents never do (`toolsets`); they carry on without the key and name it
+in their result, and the user's chat asks for it. The run ends once the card shows; the user's
+Submit or Dismiss is their answer (`api.secret_requests`)."""
 
 import json
 from typing import Annotated

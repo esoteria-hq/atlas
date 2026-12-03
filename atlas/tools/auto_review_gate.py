@@ -1,7 +1,7 @@
 """Auto Review at dispatch (GLOSSARY: Auto Review;
 docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md): a call `auto_review_calls`
 names, about to run with no card on Auto-review, goes to the run's reviewer first. ALLOW runs it; a
-block goes back to Atlas with Grok's reminder, and only its retry asking for approval makes the Auto
+block goes back to Atlas with a reminder, and only its retry asking for approval makes the Auto
 Review card, unreviewed; a failed review, or a block by the user's own Ask first rule, makes that
 card at once (docs/adr/2026-11-29-an-ask-first-rules-block-makes-its-card-at-once.md). An action
 reaching people waits on its own card instead (`action_decision.sends`). Allow once on an Auto
@@ -70,7 +70,7 @@ from atlas.tools.step_words import asked
 from atlas.tools.tool_context import no_reviewer
 from atlas.tools.tool_effects import private_work
 
-# Grok's execution surface of a command run on the cloud computer, never the user's own computer.
+# The execution surface of a command run on the cloud computer, never the user's own computer.
 ISOLATED_BOX = "isolated_box"
 # A command run on the user's own computer, as the user (`RunMacCommand`).
 USERS_COMPUTER = "users_computer"
@@ -91,8 +91,7 @@ _INVITES = "invites people"
 _SENDS = "sends"
 _APP_CHANGE = "changes records in a connected app"
 
-# Grok's reminder after a blocked call (Cursor 3.23.23, block-notices.md), with Atlas's names and
-# its card; THIRD_PARTY_NOTICES.md.
+# The reminder after a blocked call, with its card (THIRD_PARTY_NOTICES.md).
 REMINDER = (
     "<system_reminder>\n"
     "Auto Review blocked this autonomous tool call. Decide now between two paths: (1) if a "
@@ -109,7 +108,7 @@ REMINDER = (
     "</system_reminder>"
 )
 
-# Grok's reminder for a blocked send that already has its draft card: that card is the approval,
+# The reminder for a blocked send that already has its draft card: that card is the approval,
 # so there is nothing to retry.
 DRAFT_WAITS = (
     "<system_reminder>\n"
@@ -163,14 +162,14 @@ DENIED = (
 
 _WAITS = "It waits for the user on its Auto Review card. Nothing was done yet."
 _CARRY_ON = "Carry on with the rest of the work; the user's decision comes with their next message."
-# In a chat, Grok Bot's way: the card holds the turn, and the user's answer wakes Atlas with the
+# In a chat the card holds the turn, and the user's answer wakes Atlas with the
 # action's result (`api/chat_wakes.py`); nothing else with an effect starts meanwhile (`locked`).
 _CHAT_WAITS = (
     "The card is the ask: end your turn now with no message about it. The user answers on the "
     "card, and you're woken with the action's result."
 )
 
-# Grok Bot's pending-approval lock (PR #166, `cards/CARD-STATES-AND-RELIABILITY.md` 2.2).
+# The pending-approval lock.
 LOCKED = (
     "Another action is waiting for approval; nothing new may start yet. This call did not run. If"
     " that card is still unanswered, end your turn now with no message about it: the card is the"
@@ -360,7 +359,7 @@ def _app_tool(card: Card) -> JsonObject | None:
 
 
 def _command(name: str, arguments: JsonObject, context: ToolContext) -> JsonObject | None:
-    """A command on the cloud computer as Grok's reviewer reads a Shell call: the command, the
+    """A command on the cloud computer as the reviewer reads a Shell call: the command, the
     folder it starts in (the task folder), its surface (`isolated_box`, the cloud computer,
     never the user's own computer) and how it runs; for a skill's helper, the skill, its entry
     point and arguments, and the script itself as one bounded executable definition. None for
@@ -531,11 +530,11 @@ def _blocked_review(
     if answer.failed:
         return _card(block, context, holds, account)
     if holds is None and works_a_screen(name):
-        # Grok's computer actions raise their approval card on their own (CARDS.md, B).
+        # Computer actions raise their approval card on their own.
         return _card(block, context, holds, account, said=f"{answer.reason}\n\n{COMPUTER_WAITS}")
     if holds is not None and reaches_people(holds):
         if _asked_in_the_chat(block, holds, context, name, arguments):
-            # Grok's blocked-send reminder: a message that is itself the problem gets no draft
+            # The blocked-send reminder: a message that is itself the problem gets no draft
             # card in a chat; Atlas asks the user, who is there to answer.
             forget_unseen(context.database, holds.id)
             return AsksInChat(
@@ -564,8 +563,8 @@ def _card(
     said: str = _WAITS,
 ) -> Review:
     """The Auto Review card for the blocked call, bound to its task, with `said` told to the
-    model. A Subagent's waits in the user's chat, its root's (Grok's helpers raise approval
-    cards), and holds no card of its own: Allow wakes the Subagent to make the exact call again
+    model. A Subagent's waits in the user's chat, its root's, and
+    holds no card of its own: Allow wakes the Subagent to make the exact call again
     (`in_run`), which then passes review once. A Subagent's send, which Atlas makes, and a
     round's work (its Subagents' included) make none and are told why."""
     task, run = context.task, context.run

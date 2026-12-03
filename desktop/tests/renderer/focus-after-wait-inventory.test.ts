@@ -25,7 +25,10 @@
 // as a rail row's click leaves it: 68. The reasons a dismissed card of Atlas's own work asks for
 // take focus by the rule, the Dismiss key gone with its card: one more. Correct on a line Atlas
 // noticed (Settings' What Atlas brings you) opens its box focused: 11 `autoFocus` props. A
-// Rolodex page's Show N more hands focus to the first row it showed: 71 outside keep-place.
+// Rolodex page's Show N more hands focus to the first row it showed: 71 outside keep-place. Add a
+// key on a first launch's Which AI puts focus in the key form it opened, as the form is drawn: 72.
+// Closing Find a time or the New meeting form (ESO-896) puts focus back on the New meeting key, on
+// the layer's own close: 73.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { expect, it } from "vitest";
@@ -97,6 +100,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/approvals/ApprovalsPage.tsx", "sheet.focus({ preventScroll: true });", RULE],
   ["app/approvals/in-place.tsx", "if (focused) box.current?.focus();", STATE],
   ["app/cards/DismissReasons.tsx", 'node.querySelector<HTMLElement>("button")?.focus();', RULE],
+  ["app/calendar/CalendarPage.tsx", "createKey.current?.focus();", PRESS],
   ["app/calendar/CalendarPage.tsx", "rail.current?.focus({ preventScroll: true });", FRAME],
   // A search's Show: the connected card it names, in the click's own handler.
   ["app/connectors/ConnectedList.tsx", "card.focus({ preventScroll: true });", PRESS],
@@ -111,6 +115,11 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     FRAME,
   ],
   ["app/home/home-parts.tsx", "row.current?.focus();", PRESS],
+  [
+    "app/first-launch/ChooseAi.tsx",
+    'box.querySelector<HTMLElement>("select, input")?.focus({ preventScroll: true });',
+    STATE,
+  ],
   ["app/make/MakeBox.tsx", "row.focus();", PRESS],
   ["app/make/MakePage.tsx", "field.current?.focus({ preventScroll: true });", STATE],
   ["app/make/MakePage.tsx", "box.focus();", FRAME],
@@ -144,11 +153,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/routines/RoutineSheets.tsx", "here.focus();", RULE],
   ["app/session/Composer.tsx", "focus: () => field.current?.focus(),", PRESS],
   ["app/session/Composer.tsx", "field.current?.focus();", PRESS],
-  [
-    "app/session/Composer.tsx",
-    'if (box && focusFree(box.closest("main"))) box.focus({ preventScroll: true });',
-    RULE,
-  ],
+  ["app/session/Composer.tsx", "box.focus({ preventScroll: true });", RULE],
   ["app/session/Composer.tsx", "field.current?.focus();", PRESS],
   [
     "app/session/Composer.tsx",
@@ -265,7 +270,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(71);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(73);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 

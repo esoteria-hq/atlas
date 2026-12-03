@@ -211,9 +211,8 @@ export function CalendarShown({
   );
 }
 
-/** Grok Bot's invite "with the user's day around it": the user's other events that day, soonest
- * first, the meeting in its place among them, folded under "Your day" until opened, as Grok Bot's
- * Details is. */
+/** An invite "with the user's day around it": the user's other events that day, soonest first,
+ * the meeting in its place among them, folded under "Your day" until opened. */
 function YourDay({ change, zone }: { change: CalendarChange; zone: string }) {
   const [open, setOpen] = useState(false);
   const foldId = useId();

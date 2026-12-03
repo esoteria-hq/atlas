@@ -68,7 +68,7 @@ def keep_one_reply(desk: ApprovalDesk, output: str, context: ToolContext) -> str
         )
     for each in decided:
         if not each.theirs and each.older:
-            # The newer card says what it changed from the one it replaced, Grok Bot's way.
+            # The newer card says what it changed from the one it replaced.
             card_redrafts.record(context.database, each.card.id, each.older[0].payload)
             desk.published(each.card)
     if decided and all(each.theirs for each in decided):

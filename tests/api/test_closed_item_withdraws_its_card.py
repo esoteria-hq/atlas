@@ -124,7 +124,7 @@ def test_a_round_closing_an_item_withdraws_its_card(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
     card, item = a_card_on_its_item(clock)
-    closing_it = {"action": "close", "id": item, "why": "dropped", "evidence": "Akash closed it."}
+    closing_it = {"action": "close", "id": item, "why": "dropped", "evidence": "Sasha closed it."}
     fake_openai.reply(ToolCall("UpdateOpenItems", closing_it), when=is_round)
     fake_openai.reply(ToolCall("WriteRoundNote", {"note": "Closed PR #94's item."}), when=is_round)
 

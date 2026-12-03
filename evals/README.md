@@ -1,7 +1,7 @@
 # evals/: does Atlas behave well?
 
 One folder per question, each with a `README.md` (the question and how to run it), fixtures, a
-scorer, and local `results/`. Score from what the run did (tool calls, the final draft), and
+scorer, and committed `results/`. Score from what the run did (tool calls, the final draft), and
 run against a weaker model as well as the production one: strong models hide prompt and schema
 problems.
 
@@ -24,13 +24,17 @@ problems.
   previous Skills paragraph with stronger complex-workflow guidance on synthetic MCP/API data.
 - `skill_picking/`: does a chat load the skill a request needs before it starts the work, with
   the chat's real prompt and the real catalog, in a quiet and a busy (over-budget list) setup?
+- `user-stories/`: 96 natural user turns in 16 story arcs, run against the
+  engine with their synthetic source files and scored by the chat's SendToUser rules and each
+  case's tool checks; a reader judges the expected evidence. Paid runs are the developer's call.
 - `lessons/`: does the weekly Lessons review learn only what the user's actions show? Eight
   labelled Cards logs (never-seen cards, the narrowest scope, a Preference, handled elsewhere, a
   buyer, a lapse) through the review's own call and code's checks, on the live model.
-- `rolodex-score/`: how good is the Rolodex, and is a change to it better or worse? Made-up
-  users' mail fills the Rolodex through the real reading on DeepSeek; each question is scored on
-  the right answer, the evidence opened, the page read and the cost, and `compare.py` sets a
-  change's score beside the score before it.
+- `rolodex-score/`: how good is the Rolodex and past-chat search, and is a change to either
+  better or worse? Made-up users' mail fills the Rolodex through the real reading on DeepSeek,
+  and four of them also hold past chats; each question is scored on the right answer, the
+  evidence opened (an email thread or a past chat), the page read and the cost, and
+  `compare.py` sets a change's score beside the score before it.
 - `noise/`: does Atlas bring the user what matters and only that? The real Decision model on 42
   labelled changes, and end-to-end live runs scored by what reaches Needs you. `atlas trace
   misses` turns a user's misses into more cases to scrub and add (its README, Misses into cases).

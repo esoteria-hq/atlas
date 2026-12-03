@@ -2,14 +2,14 @@
 
 The Vault's tools, sign-ups, the order of sign-in tools, how FillVaultLogin fills a login, and a password manager. Moved from `atlas/tools/AGENTS.md`.
 
-`ListVaultEntries` (every run kind but a Subagent's and a routine's run, as Grok Bot gives none of
-its helpers or routine runs its vault tools: `toolsets.USERS_SIGN_INS`; defined up front in
+`ListVaultEntries` (every run kind but a Subagent's and a routine's run:
+`toolsets.USERS_SIGN_INS`; defined up front in
 `discovery.CORE`), `SaveVaultEntry`, `EditVaultEntry`
 and `DeleteVaultEntry` (chat only) in `vault.py`, offered while the key file holds `ATLAS_VAULT_KEY`
 and it opens the profile's Vault (`vault.available`). `ListVaultEntries` says how many entries won't
 open, for the user to remove in Settings › Vault.
-Their arguments are `atlas.vault_entries`' models and their descriptions carry Grok Bot's vault
-skill: look in the Vault before asking or searching, save what the user gives in chat once the task
+Their arguments are `atlas.vault_entries`' models and their descriptions carry the vault
+skill's rules: look in the Vault before asking or searching, save what the user gives in chat once the task
 is done and say so in one line, update instead of saving twice, and keep details out of memory.
 `EditVaultEntry` never clears a field (blank keeps the saved value; a list given replaces the list);
 clearing is Settings › Vault's. `UpdateMemory` refuses a fact repeating a detail the Vault
@@ -30,10 +30,10 @@ or file must not set them; a new nickname alone goes unchecked. `DeleteVaultEntr
 entry's kind as well as its id, so the call alone says it removes a contact: such a call is a
 delete for good (`Effects.deletes_for_good`), which waits on its card ("Allow Atlas to remove <name>
 from your Vault?", Allow or Deny) whatever the user's settings, and a `kind: login` call is refused at once
-with no card. Grok Bot leaves both to its model unchecked; Atlas is stricter here by the user's
+with no card. Both are held in code rather than left to the model, by the user's
 choice (November 15, 2026).
 
-Sign-ups (Grok Bot's vault and sign-in skills): `SaveVaultEntry` with kind `login` (`NewLogin`: the
+Sign-ups (the vault and sign-in skills): `SaveVaultEntry` with kind `login` (`NewLogin`: the
 sign-up page's address, the username, and `password_rules`, the page's rules read into
 `atlas.vault_passwords.PasswordRules`: lengths, required and forbidden kinds of character, the
 only symbols allowed, characters not to use) generates the password into a login `created_by`
@@ -49,7 +49,7 @@ form itself is filled by reference, so a fill proves nothing.
 
 Every sign-in tool's description (`RequestTakeOver`, `FillSentValue`, `FillVaultLogin`,
 `UsePasswordManager`, `EnterSignInCode`, `RequestUserForm`) ends with one line,
-`sign_in_order.SIGN_IN_ORDER`, Grok Bot's order: a value the user sent in chat (`FillSentValue`,
+`sign_in_order.SIGN_IN_ORDER`, the order: a value the user sent in chat (`FillSentValue`,
 below), already signed in, a Vault login, a connected password
 manager, a mailed code, the Secure Form, and Take over last, only for single sign-on, passkeys,
 approvals on another device, QR codes, bank or card checks, a captcha tried and failed, a refused
@@ -92,7 +92,7 @@ fill today needs the user's say before it goes ahead, so the row has no keys. No
 
 `FillSentValue` (`sent_value_fill.py`, chat only, beside `FillVaultLogin` and like it kept off
 the computerUse Subagent and every run nobody watches) types a password, code or username the user
-sent in this chat, as Grok Bot's helper does: the cloud computer refuses the model's own typing
+sent in this chat: the cloud computer refuses the model's own typing
 into a credential field, so the value goes through `CloudComputer.private.fill` (a password only
 into a password field). It takes `site`, the website the user sent it for, and fields, each its
 value written out exactly and a target. Before anything is typed, `users_chat.in_users_chat` must
@@ -115,6 +115,6 @@ closes) and `fill` (a manager and the
 form's field `ref`, shown as a saved-login row naming the manager, the page's origin read first,
 `failed` when no password was filled; the result lists which of `username` and `password` hold a value, as a list
 since a `"password"` key reads as a secret to `text_security.redact`; an empty password is an error
-pointing at the Secure Form). Its description carries Grok Bot's rule: at a username-and-password
+pointing at the Secure Form). Its description carries the rule: at a username-and-password
 sign-in no Vault login fits, check the status, follow a connected manager, and offer to connect
 one only when the user has said they use it, otherwise never mention it.

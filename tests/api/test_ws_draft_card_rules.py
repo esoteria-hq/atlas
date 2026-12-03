@@ -1,6 +1,6 @@
 """A rule saved from a draft card (GLOSSARY: Auto Review rule), over /ws: an email or Slack draft
 card offers an Allow automatically rule for exactly its recipients ("Send emails from
-vivek@esoteria.ai to sam@acme.com without a draft card"); the user's click saves it, kept as saved
+rowan@example.com to sam@acme.com without a draft card"); the user's click saves it, kept as saved
 from a draft card, listed in Settings' Custom Rules, where Remove revokes it. The card itself still
 waits for the user's Send, and the floor still keeps a later send to the same person on its card
 when it carries a link to a private file."""
@@ -25,7 +25,7 @@ from tests.fakes.fake_slack import FakeSlack
 
 type Json = dict[str, Any]
 
-ACCOUNT = "vivek@esoteria.ai"
+ACCOUNT = "rowan@example.com"
 TO_SAM: Json = {"to": ["sam@acme.com"], "subject": "Follow-up", "body": "Hi Sam, any news?"}
 SAM_RULE = f"Send emails from {ACCOUNT} to sam@acme.com without a draft card"
 
@@ -33,7 +33,7 @@ SAM_RULE = f"Send emails from {ACCOUNT} to sam@acme.com without a draft card"
 @pytest.fixture(autouse=True)
 def gmail(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
     config.save_rep_timezone("America/New_York")
-    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Vivek Kashyap")
+    return connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
 
 
 def _card(fake_openai: FakeOpenAI, rpc: Rpc, call: ToolCall, text: str) -> Json:

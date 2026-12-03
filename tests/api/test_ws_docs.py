@@ -1,5 +1,5 @@
-"""Docs: a Markdown document the user and Atlas both edit beside the chat, as Grok Bot's
-WriteDocument makes one (.scratch/live-pages/issues/04). Every save is a version, and a save made
+"""Docs: a Markdown document the user and Atlas both edit beside the chat
+(.scratch/live-pages/issues/04). Every save is a version, and a save made
 from an older version is refused rather than written over the newer one, for either of them."""
 
 from fastapi.testclient import TestClient
@@ -76,7 +76,7 @@ def test_atlas_lists_its_docs_and_an_update_needs_the_version_it_read(
 
 
 def test_a_shared_doc_downloads_with_the_user_s_newest_edit(
-    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient
+    fake_openai: FakeOpenAI, rpc: Rpc, hosted_rpc: Rpc, browser: TestClient
 ) -> None:
     """A Doc's card is the file Atlas wrote; sharing it, attaching it or saving it to Drive takes
     the Doc as it is now, the user's edit included."""
@@ -84,7 +84,9 @@ def test_a_shared_doc_downloads_with_the_user_s_newest_edit(
     edited = PLAN + "\nLegal review takes three weeks.\n"
     rpc.call("doc.save", {"file_id": written["file"]["id"], "body": edited, "version": 1})
 
-    share = rpc.call("share.create", {"file_id": written["file"]["id"], "expires_in_days": 7})
+    share = hosted_rpc.call(
+        "share.create", {"file_id": written["file"]["id"], "expires_in_days": 7}
+    )
     downloaded = browser.get(path_of(share["share"]["url"]) + "?download=1")
 
     assert downloaded.status_code == 200

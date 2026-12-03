@@ -312,7 +312,7 @@ def test_a_routine_runs_its_commands_with_the_users_cli_logins(
     assert start.body["cli_logins"] is True
 
 
-GITHUB_TOKEN = "ghp_" + "Ab3" * 12
+GITHUB_TOKEN = "gho_FakeGitHubTokenForTests0000000000000"
 NPM_TOKEN = "npm_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"
 
 

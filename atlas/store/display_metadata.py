@@ -34,7 +34,7 @@ class DisplayMetadata:
     # User: Atlas's own words, never the user's: what started a run (a change it noticed) or what
     # it read for one (a fresh read of the source). Recorded as no direction.
     from_atlas: bool = False
-    # User: words for the model alone, a click on a chat card waking Atlas (Grok Bot's hidden
+    # User: words for the model alone, a click on a chat card waking Atlas (a hidden
     # wake): the chat shows no message, and the reply it starts is one of its own.
     hidden: bool = False
     # Assistant: written by a run that talks only through SendToUser, so neither its words nor

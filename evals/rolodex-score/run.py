@@ -15,6 +15,7 @@ import shutil
 import sys
 import tempfile
 import time
+import uuid
 from collections.abc import Generator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, replace
@@ -66,20 +67,32 @@ KINDS = {
     "described",
     "deal",
     "topic",
+    "past chat",
+    "chat title",
+    "chat drift",
 }
+ROLES = {"user", "assistant"}
 
 
 def problems(user: Json) -> list[str]:
-    """What is wrong with a user's file: a person, thread or address named that it doesn't hold,
-    a kind of question not in KINDS, a fact with no way to say it, or a way to say one that
-    reads differently once normalised (an uppercase letter, a thousands comma)."""
+    """What is wrong with a user's file: a person, thread, past chat or address named that it
+    doesn't hold, a kind of question not in KINDS, a past chat's message by someone not in ROLES,
+    a fact with no way to say it, or a way to say one that reads differently once normalised (an
+    uppercase letter, a thousands comma)."""
     found: list[str] = []
     people: dict[str, str] = user.get("people", {})
     if "me" not in people or _address(people["me"]) != user["user"]["address"].lower():
         found.append("people.me must be the user's own address")
     thread_ids = [thread["id"] for thread in user["threads"]]
-    if len(set(thread_ids)) != len(thread_ids):
-        found.append("thread ids repeat")
+    chat_ids = [chat["id"] for chat in user.get("chats", ())]
+    if len(set(thread_ids + chat_ids)) != len(thread_ids) + len(chat_ids):
+        found.append("thread and chat ids repeat")
+    for chat in user.get("chats", ()):
+        found += [
+            f"{chat['id']}: no role {message['role']!r}"
+            for message in chat["messages"]
+            if message["role"] not in ROLES
+        ]
     for thread in user["threads"]:
         for message in thread["messages"]:
             for key in [message["from"], *message["to"], *message.get("cc", ())]:
@@ -98,9 +111,9 @@ def problems(user: Json) -> list[str]:
         if question["kind"] not in KINDS:
             found.append(f"{where}: kind {question['kind']!r} is not one of {sorted(KINDS)}")
         found += [
-            f"{where}: no thread {each!r}"
+            f"{where}: no thread or chat {each!r}"
             for each in question["evidence"]
-            if each not in thread_ids
+            if each not in thread_ids and each not in chat_ids
         ]
         found += [
             f"{where}: no person at {each!r}" for each in question["about"] if each not in addresses
@@ -182,6 +195,33 @@ def meetings_of(user: Json, now: datetime) -> list[Event]:
             )
         )
     return events
+
+
+def chat_session(user: Json, chat_id: str) -> str:
+    """The session id of one of the user's past chats: the same every run, and as opaque as the
+    app's own, so it tells a chat nothing its title doesn't."""
+    return uuid.uuid5(uuid.NAMESPACE_URL, f"rolodex-score/{user['id']}/{chat_id}").hex
+
+
+def chats_written(home: Path, user: Json, model: str, now: datetime) -> None:
+    """The user's past chats (`chats`) in the profile at `home`, as the app keeps them: each
+    begun its `days_ago` before `now`, a minute between messages, titled as Atlas names a chat."""
+    from atlas.store import sessions
+    from atlas.store.db import connect
+
+    with _home(home), closing(connect()) as database:
+        for chat in user.get("chats", ()):
+            session = chat_session(user, chat["id"])
+            began = (now - timedelta(days=chat["days_ago"])).timestamp()
+            sessions.create_session(database, session, source="chat", model=model, now=began)
+            for minute, message in enumerate(chat["messages"]):
+                sessions.add_message(
+                    database,
+                    session,
+                    sessions.Message(message["role"], message["text"]),
+                    now=began + 60 * minute,
+                )
+            sessions.set_title(database, session, chat["title"], source="llm")
 
 
 def google_of(user: Json, now: datetime) -> FakeGoogle:
@@ -385,6 +425,7 @@ def ask(
     must not start from that; whether it did is kept as `changed_rolodex`."""
     scoring = _scoring()
     results: list[Json] = []
+    chats = {chat["id"]: chat_session(user, chat["id"]) for chat in user.get("chats", ())}
     with _home(home):
         pages = subject_pages(user)
     for question in user["questions"]:
@@ -396,7 +437,9 @@ def ask(
                 shutil.copytree(home, copy, symlinks=True)
                 before = _rolodex_head(copy)
                 with profile(copy, model, google, reading=False, openai=openai) as rpc:
-                    verdict = _asked_once(rpc, question, pages.get(question["id"], []), scoring)
+                    verdict = _asked_once(
+                        rpc, question, pages.get(question["id"], []), chats, scoring
+                    )
                 changed = _rolodex_head(copy) != before
             results.append(
                 {"user": user["id"], "try": attempt, **verdict, "changed_rolodex": changed}
@@ -416,7 +459,9 @@ def _rolodex_head(home: Path) -> str:
     ).stdout.strip()
 
 
-def _asked_once(rpc: Rpc, question: Json, pages: list[str], scoring: Any) -> Json:
+def _asked_once(
+    rpc: Rpc, question: Json, pages: list[str], chats: dict[str, str], scoring: Any
+) -> Json:
     session = rpc.call("session.create")["session_id"]
     began = time.monotonic()
     rpc.call("prompt.submit", {"session_id": session, "text": question["ask"]})
@@ -429,7 +474,7 @@ def _asked_once(rpc: Rpc, question: Json, pages: list[str], scoring: Any) -> Jso
         seconds=seconds,
         usage=_chat_usage(session),
     )
-    return scoring.verdict(question, asked, pages)
+    return scoring.verdict(question, asked, pages, chats)
 
 
 def run_user(
@@ -457,13 +502,14 @@ def run_user(
             raise SystemExit(f"{home} holds no profile: run with --keep {filled} first")
         signed_in_again(home, google, user["user"]["address"])
         results = ask(home, user, model, google, openai=openai, only=only, tries=tries)
-        return {"user": user["id"], "fill": {"reused": str(home)}, "results": results}
+        return {"user": user["id"], "fill": {"reused": home.name}, "results": results}
     with tempfile.TemporaryDirectory() as scratch:
         home = keep / user["id"] if keep else Path(scratch) / user["id"]
         if home.exists():
             shutil.rmtree(home)
         home.mkdir(parents=True)
         made = fill(home, user, model, google, openai=openai, within=within)
+        chats_written(home, user, model, now)
         checked = pages_checked(home, user, model, openai, now) if check_pages else None
         results = ask(home, user, model, google, openai=openai, only=only, tries=tries)
     return {

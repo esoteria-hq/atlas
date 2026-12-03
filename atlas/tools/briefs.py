@@ -256,8 +256,8 @@ def _refused_headline(headline: object, kind: str | None) -> str:
     return ""
 
 
-# A time of day that passes while the brief is still on Home: Grok Bot writes times as absolute
-# times (its study's updates-2026-11-16/initiative/research/README.md:167), so the headline does.
+# A time of day that passes while the brief is still on Home: the headline writes it as an
+# absolute time.
 _PASSING_TIME = re.compile(
     r"\b(?:this (?:morning|afternoon|evening)|tonight(?:'s)?|morning|afternoon|evening|noon"
     r"|midday|lunch(?:time)?|end of (?:the )?day|eod|later today|in (?:an|a few|\d+) hours?)\b",

@@ -198,7 +198,7 @@ function FilePreview({ id }: { id: string }) {
         !pages && !fills && "gap-3.5 p-sheet",
       )}
     >
-      {sharing && file.data && <SharePanel fileId={file.data.id} name={file.data.name} />}
+      {sharing && file.data && <SharePanel file={file.data} />}
       {file.isError || file.data === null ? (
         <p className="m-0 text-meta text-ink-2">Atlas can&apos;t open this file right now.</p>
       ) : file.data ? (

@@ -30,7 +30,6 @@ Three more sentences now agree with it:
 - `optional_opportunity` marks a finding or prepared work the user may take or leave, never an
   offer to do the work; `your_move` names only what the user can do that Atlas can't.
 
-Not done: a check in code that refuses an ask-only card. Grok Bot has none, and this change
-removes the contradiction that caused the asking; the check is added only if real cards still ask.
+Not done: a check in code that refuses an ask-only card. This change removes the contradiction that caused the asking; the check is added only if real cards still ask.
 Real cards still handed work back, so the check was added:
 [A card of work nobody asked for hands the user nothing to do by hand](2026-11-16-a-card-of-work-nobody-asked-for-hands-back-nothing.md).

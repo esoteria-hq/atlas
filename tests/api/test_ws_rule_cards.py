@@ -1,7 +1,7 @@
 """ "Add rule?" cards from chat (.scratch/approvals-auto-review/issues/06): when the user says a
 lasting rule, Atlas's `ProposeRuleChange` shows a click-only card (`rule.change`) with the exact
 sentence and its list; nothing is saved until the user presses it, and then the rule is in
-Settings → Auto-review, saved from chat. The card is the whole ask, as Grok Bot's is: the turn ends
+Settings → Auto-review, saved from chat. The card is the whole ask: the turn ends
 on it with nothing said of it, and the user's press (Add rule or Not now) wakes Atlas in the chat
 to confirm in a line. Update and Remove name a rule the user already has; a spoken approve never
 decides one, and only chat and Compose offer the tool. A list holds 20 rules at most: a full list
@@ -126,8 +126,8 @@ def test_the_card_is_the_whole_ask_so_the_turn_ends_on_it_with_nothing_said_of_i
         "From now on send my follow-ups without asking",
     )
 
-    # One model call, the one that made the card: no words follow it (Grok Bot's "send no
-    # message describing the card"), and the model is told so.
+    # One model call, the one that made the card: no words follow it ("send no message
+    # describing the card"), and the model is told so.
     assert len(fake_openai.requests) == asked + 1
     history = rpc.call("session.history", {"session_id": card["session_id"]})["messages"]
     [said] = [m for m in history if m["role"] == "atlas"]
@@ -387,7 +387,7 @@ def test_compose_offers_the_tool_up_front() -> None:
 def test_a_chat_finds_the_tool_in_its_catalog_and_calls_it_through_call_dynamic_tool(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A chat sends only Grok Bot's 21 always-sent tools; the rest are in its catalog.
+    # A chat sends only its 21 always-sent tools; the rest are in its catalog.
     assert "ProposeRuleChange" in tools_in("chat")
     assert "ProposeRuleChange" not in defined("chat")
     rpc.settle_review_turns()

@@ -116,7 +116,7 @@ describe("a card on Approvals", () => {
   });
 });
 
-/** A Lessons offer: not a held action, so its no is Grok Bot's Not now, as an "Add rule?" card's. */
+/** A Lessons offer: not a held action, so its no is Not now, as an "Add rule?" card's. */
 const OFFER: ApprovalCard = {
   ...HELD,
   id: "card-offer",
@@ -215,7 +215,7 @@ describe("three keys, then More (FIX-SPEC-R5 R4)", () => {
     expect(keysOf(card)).toEqual(["Not now", "Deny", "Allow"]);
   });
 
-  it("a chat's card keeps Grok Bot's keys and no More", async () => {
+  it("a chat's card keeps its keys and no More", async () => {
     const { card } = await inChat({ ...DRAFT, place: "chat" });
 
     expect(keysOf(card)).not.toContain("More");

@@ -1,6 +1,6 @@
 # Main takes changes only through a merge queue
 
-Status: accepted (Vivek, 2026-11-21).
+Status: accepted (2026-11-21).
 
 A PR's checks ran against main as it stood when the PR last ran, so two PRs that each passed could
 break main together, and nothing stopped a direct push to main: GitHub's free plan has no branch

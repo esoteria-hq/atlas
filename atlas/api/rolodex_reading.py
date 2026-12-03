@@ -161,9 +161,7 @@ def _sources(database: sqlite3.Connection, devices: Devices | None) -> list[tupl
     sources = [
         (f"{each.provider} {each.address}", each.connected_at)
         for each in list_connections(database)
-        if each.state == "connected"
-        and how_read(each.provider) == "read_back"
-        and not from_envelopes(each.provider)
+        if each.state == "connected" and _read_by_readings(each)
     ]
     if devices is not None:
         if devices.switched_on(_IMESSAGE):
@@ -171,6 +169,11 @@ def _sources(database: sqlite3.Connection, devices: Devices | None) -> list[tupl
         if devices.files_open():
             sources.append((_MAC_SOURCES[_MAC_FILES], 0.0))
     return sources
+
+
+def _read_by_readings(connection: Connection) -> bool:
+    """A connection a first fill reads back by readings of its own (a CRM), not from envelopes."""
+    return how_read(connection.provider) == "read_back" and not from_envelopes(connection.provider)
 
 
 def _fill_of(
@@ -238,9 +241,30 @@ def owed_fills(database: sqlite3.Connection, devices: Devices | None) -> list[Ow
     return owed
 
 
+def stopped_by(database: sqlite3.Connection) -> Connection | None:
+    """The first source whose first fill stopped partway because Atlas lost its sign-in: one that
+    needs reconnecting with no first fill done since it was connected. Connecting it again carries
+    the fill on; one whose fill was done before it was lost stopped nothing."""
+    fills, seen = rolodex_log.source_fills(), rolodex_readings.fills_seen(database)
+    for each in list_connections(database):
+        name = f"{each.provider} {each.address}"
+        if each.state != "needs_reconnect" or not _read_by_readings(each):
+            continue
+        if not _fill_of(fills.get(name, []), seen.get(name), each.connected_at)[0]:
+            return each
+    for each in batches.envelope_sources(database, "needs_reconnect"):
+        name = f"{each.provider} {each.address}"
+        if seen.get(name, (None, 0))[0] == each.connected_at:
+            continue
+        if batches.still_read(database, each).going_on:
+            return each
+    return None
+
+
 def first_fill(database: sqlite3.Connection, devices: Devices | None) -> rolodex_log.FirstFill:
-    """How far the first fill has got, as the app says it: done once no source is owed one; how far
-    back the sources still reading back have got, and how many people are left to read once a
+    """How far the first fill has got, as the app says it: done once no source is owed one and no
+    lost sign-in stopped it; going on while a source not stopped is owed one; how far back the
+    sources still reading back have got, and how many people are left to read once a
     source's envelopes are all read back (the day they reach then is the window's start, which
     never moves)."""
     owed = owed_fills(database, devices)
@@ -252,13 +276,16 @@ def first_fill(database: sqlite3.Connection, devices: Devices | None) -> rolodex
     reading_back = [each for each in owed if not each.read_back]
     reached = [each.reached_back_to for each in reading_back if each.reached_back_to]
     people = any(each.read_back for each in owed)
+    stopped = stopped_by(database)
     return rolodex_log.FirstFill(
         begun=begun,
-        done=begun and not owed,
+        done=begun and not owed and stopped is None,
+        going_on=begun and bool(owed),
         reached_back_to=(
             max(reached) if reading_back and len(reached) == len(reading_back) else None
         ),
         people_left=batches.people_waiting(database) if people else None,
+        stopped_by=stopped,
     )
 
 

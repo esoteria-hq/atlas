@@ -1,15 +1,16 @@
 """A website card the user chose to send themselves says so at each stage, never "Dismissed"
 (`.scratch/ci-runs-per-pr/issues/19-a-card-you-send-yourself-says-so.md`): while they hold the
 Screen it says they're sending it, and once their Hand back ends the hand-over it says how it
-ended, the same live, in the chat read again after a reload, and on any later read. Grok Bot names
-the state its card hands to the user ("Opened in Mail. Press Send there.",
-`~/code/atlas-studies/grokbot/prompts/real-system-prompt/cards/CARD-STATES-AND-RELIABILITY.md:92`)
-rather than calling it discarded."""
+ended, the same live, in the chat read again after a reload, and on any later read. It names the
+state the card hands to the user ("Opened in Mail. Press Send there.") rather than calling it
+discarded."""
 
+from contextlib import closing
 from typing import Any, cast
 
 import pytest
 
+from atlas.store import db
 from tests.api.rpc import Rpc
 from tests.api.test_ws_browser_hand_back import (
     handing_back,
@@ -76,13 +77,21 @@ def test_while_the_user_holds_the_screen_their_card_says_theyre_sending_it(
 
 
 @pytest.mark.parametrize(
-    ("ending", "said"),
-    [("done", ("went", "Sent by you")), ("closed", ("dismissed", "Screen closed"))],
+    ("ending", "said", "why"),
+    [
+        (
+            "done",
+            ("handed_back", "Handed back"),
+            "Atlas checks whether it went and tells you here.",
+        ),
+        ("closed", ("dismissed", "Screen closed"), "You closed the Screen without handing back."),
+    ],
     ids=["handed back", "screen closed"],
 )
 def test_once_the_user_hands_back_their_card_says_how_it_ended(
     ending: str,
     said: tuple[str, str],
+    why: str,
     fake_openai: FakeOpenAI,
     rpc: Rpc,
     fake_cloud_computer: FakeCloudComputer,
@@ -96,8 +105,26 @@ def test_once_the_user_hands_back_their_card_says_how_it_ended(
     heard = last_heard(rpc, card)
     assert heard is not None, "nobody heard the card change at the Hand back"
     assert says(heard) == said, "the card didn't say how the Hand back ended it"
+    assert heard["outcome"]["why"] == why, "the card's line doesn't say what happens next"
     assert says(in_the_chat(rpc, card)) == said, "the chat opened again says something else"
     assert rpc.call("trail.dismissed")["cards"] == [], "What Atlas did lists it as dismissed"
+
+
+def test_a_hand_back_marks_no_run_as_a_failed_tool_step(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    """Atlas never carried the card out, so the run that proposed it keeps no failed step for it."""
+    card = sent_it_myself(fake_openai, rpc, fake_cloud_computer)
+
+    rpc.call("screen.hand_back", handing_back(card, card["id"]))
+    settled(fake_openai)
+
+    assert says(in_the_chat(rpc, card)) == ("handed_back", "Handed back")
+    with closing(db.connect()) as database:
+        flagged = database.execute(
+            "SELECT run_id FROM run_marks WHERE name = 'tool_failure'"
+        ).fetchall()
+    assert flagged == [], "a run that proposed the card is marked as a failed tool step"
 
 
 def test_a_hand_back_that_finds_its_hand_over_ended_keeps_the_first_ones_ending(
@@ -115,7 +142,7 @@ def test_a_hand_back_that_finds_its_hand_over_ended_keeps_the_first_ones_ending(
     assert [(e["ask"], e["ending"]) for e in endings] == [(card["id"], "done")], (
         "the second Hand back replaced the ending of the one that ended the hand-over"
     )
-    assert says(in_the_chat(rpc, card)) == ("went", "Sent by you")
+    assert says(in_the_chat(rpc, card)) == ("handed_back", "Handed back")
 
 
 def test_each_card_sent_yourself_in_one_hand_over_says_so(
@@ -138,5 +165,5 @@ def test_each_card_sent_yourself_in_one_hand_over_says_so(
     settled(fake_openai)
 
     assert [says(in_the_chat(rpc, each)) for each in (rosas, danas)] == [
-        ("went", "Sent by you")
+        ("handed_back", "Handed back")
     ] * 2

@@ -69,7 +69,7 @@ def test_a_check_card_headed_follow_unfinished_outcome_takes_its_items_words(
     with closing(open_database()) as database:
         migrate(database, _before(tmp_path, NAMED))
         cards = {}
-        for name, words in {"short": "Review PR #94 for Akash.", "long": long}.items():
+        for name, words in {"short": "Review PR #94 for Sasha.", "long": long}.items():
             task = card_work(database)
             # As the release before kept an item: its words, and what's left to do.
             database.execute(
@@ -88,7 +88,7 @@ def test_a_check_card_headed_follow_unfinished_outcome_takes_its_items_words(
         titles = dict(database.execute("SELECT task_id, title FROM execution_cards").fetchall())
 
     # Word for word as a check made now is named (`event_messages.check_name`).
-    assert titles[cards["short"]] == "Review PR #94 for Akash"
+    assert titles[cards["short"]] == "Review PR #94 for Sasha"
     assert titles[cards["long"]] == check_name(_item(long).text)
     assert titles[cards["long"]].endswith("for the Atlas Mac app…")
     # A card with no item to name it by keeps its heading.

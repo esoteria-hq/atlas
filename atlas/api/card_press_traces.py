@@ -20,8 +20,10 @@ logger = logging.getLogger(__name__)
 _NOT_ENDED: frozenset[OutcomeState] = frozenset({"waiting", "working", "withdrawn"})
 # How a card ends without anyone deciding it.
 _ENDED_BY_ITSELF: frozenset[OutcomeState] = frozenset({"expired", "cancelled"})
-# Ended without Atlas carrying anything out.
-_NEVER_RAN: frozenset[OutcomeState] = frozenset({"denied", "dismissed", "expired", "cancelled"})
+# Ended without Atlas carrying anything out, a card the user took to send themselves included.
+_NEVER_RAN: frozenset[OutcomeState] = frozenset(
+    {"denied", "dismissed", "expired", "cancelled", "handed_back"}
+)
 _WORKED: frozenset[OutcomeState] = frozenset({"went", "saved"})
 
 
@@ -87,6 +89,8 @@ def _summary(card: Card, state: OutcomeState) -> str:
             return f"Failed on its card's press{problem}"
         case "cant_tell":
             return f"Atlas can't tell whether it went{problem}"
+        case "handed_back":
+            return f"Handed back by the user, who chose to do it themselves: {card.summary}"
         case _:
             return f"{state.capitalize()}: {card.summary}"
 

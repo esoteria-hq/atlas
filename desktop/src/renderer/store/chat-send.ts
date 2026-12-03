@@ -3,6 +3,7 @@
 // in place of an earlier message (with its files), and a stop. Each message is sent once (`sent-once.ts`): one whose
 // answer the connection lost shows as sent or not sent once the engine says, never as refused.
 import { cancelQuestionAnswers } from "./question-answers";
+import { toast } from "../components/toast";
 import type { CanvasSelection, OnScreen } from "../../contract/generated";
 import { answerOf, type EngineClient, EngineError, NotSentError, reason } from "../api";
 import { type MessageFile, type SentFiles, sendFiles } from "./chat-files";
@@ -130,14 +131,20 @@ async function submit(
   }: About & { replacement?: Replacement; giveBack?: () => void } = {},
 ) {
   let current = session.watch();
+  /** Whether a lost answer is still asked about: while the user is on the chat, and always for
+   * the chat made for this message after they left it. */
+  let asking = current;
   try {
     let sessionId = transcript.$chat.get().sessionId;
     if (!sessionId) {
       sessionId = (await engine.once("session.create", {}, NEW_CHAT)).session_id;
-      // The rep opened another session meanwhile; this one stays empty and unstored.
-      if (!current()) return;
-      session.switchTo(sessionId);
-      current = session.watch();
+      // The user opened another chat meanwhile: the message still goes to the one made for it,
+      // and the window stays where they went.
+      if (current()) {
+        session.switchTo(sessionId);
+        current = session.watch();
+        asking = current;
+      } else asking = () => true;
     }
     const truncate = replacement && {
       truncate_before_message_id: replacement.messageId,
@@ -155,7 +162,7 @@ async function submit(
     // same id, so the first arriving late doesn't run it twice.
     const message_id = answerOf(
       await engine.command("send a message", sent, (key) =>
-        submitOnce(engine, sent, { current, id: key.value }),
+        submitOnce(engine, sent, { current: asking, id: key.value }),
       ),
     );
     transcript.update(({ messages }) => ({
@@ -167,8 +174,12 @@ async function submit(
     }));
     onActivity?.();
   } catch (error) {
-    // A failure for a session the rep has since left belongs to no transcript on screen.
-    if (!current()) return;
+    // A failure for a chat the user has since left belongs to no transcript on screen: a toast
+    // says it, with the words, which are nowhere else.
+    if (!current()) {
+      toast(`${failedWith(error)} It was “${clipped(message.text)}”.`);
+      return;
+    }
     if (isGone(error)) session.switchTo(null);
     const said = failedWith(error);
     const unchanged =
@@ -247,6 +258,11 @@ function problemOf(error: unknown): NonNullable<Correction["problem"]> {
     return { kind: "refused", message: failedWith(error) };
   return { kind: "uncertain", message: failedWith(error) };
 }
+
+/** How much of a message a toast quotes. */
+const QUOTED = 80;
+
+const clipped = (text: string) => (text.length > QUOTED ? `${text.slice(0, QUOTED - 1)}…` : text);
 
 /** Why the user's message didn't go, in their words: refused only when the engine said so. */
 const failedWith = (error: unknown) =>

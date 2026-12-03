@@ -27,7 +27,7 @@ ACME = SlackWorkspace("T0ACME", "Acme", "acme")
 PRIYA = SlackMember("U0PRIYA", "priya@acme.com", real_name="Priya Rao", display_name="Priya")
 RAJ = SlackMember("U0RAJ", "raj@acme.com", real_name="Raj Patel", handle="raj")
 GLOBEX = SlackWorkspace("T0GLOBEX", "Globex", "globex")
-VIVEK = SlackMember("U0VIVEK", "vivek@globex.com", real_name="Vivek K", handle="vivek")
+ROWAN = SlackMember("U0ROWAN", "rowan@globex.com", real_name="Rowan K", handle="rowan")
 # 2026-10-09 15:00 UTC, 20:30 in Kolkata: a thread's first message, its replies, and a later one.
 PARENT = "1791558000.000100"
 REPLY_1 = "1791558060.000100"
@@ -582,10 +582,10 @@ def test_a_conversation_is_read_in_the_workspace_its_in(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_slack: FakeSlack
 ) -> None:
     connect_slack(rpc, browser, fake_slack, ACME, PRIYA)
-    connect_slack(rpc, browser, fake_slack, GLOBEX, VIVEK)
+    connect_slack(rpc, browser, fake_slack, GLOBEX, ROWAN)
     fake_slack.content(ACME).add(*DEAL, SlackChannel("C0AGEN", "general"))
     fake_slack.content(GLOBEX).add(
-        SlackChannel("C0GGEN", "general"), SlackPost("C0GGEN", "U0VIVEK", PARENT, "Hello Globex")
+        SlackChannel("C0GGEN", "general"), SlackPost("C0GGEN", "U0ROWAN", PARENT, "Hello Globex")
     )
 
     in_deal = run_tool(fake_openai, rpc, "ReadSlackConversation", {"channel": "C0DEAL"})

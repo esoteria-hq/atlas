@@ -21,9 +21,7 @@ engine hears once its stop has gone through: it keeps one `follow` asked, answer
 stage a status read then gives (sleeping, or out of hours) and a stamp, and asks again naming
 the stamp, so a stage decided between two asks, or while the engine restarted, is answered at
 once; a wake or status read since says newer, so it stands only until then. A follow whose
-engine hangs up is dropped (`FOLLOWS`), and a profile's newer one replaces it (Grok Bot's
-server pushes its computer's run state the same way,
-`~/code/grok-re/static/wire-schema.txt:6629-6646`, `6838-6846`).
+engine hangs up is dropped (`FOLLOWS`), and a profile's newer one replaces it.
 The watch also snapshots each awake machine's data disk on the configured interval (initially
 15 minutes; a refused one is asked for again an interval later) and once when it sees the machine
 stopped. It keeps every snapshot of the last day, then the newest completed one of each UTC day

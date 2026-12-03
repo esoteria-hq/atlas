@@ -120,7 +120,7 @@ def test_questions_out_of_shape_are_refused_and_the_run_goes_on(
     assert len(fake_openai.requests) == 2
 
 
-# Grok Bot's question is always a card of options (`api/question_notes.py`): no text or file kind.
+# A question is always a card of options (`api/question_notes.py`): no text or file kind.
 @pytest.mark.parametrize(
     ("asked", "kind"),
     [({"question": "Which year?", "options": ["2026", "2027"]}, "choice")],

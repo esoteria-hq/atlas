@@ -1,4 +1,4 @@
-"""FillBrowserForm, Grok Bot's computerUse tool: many fields of the page in front in one call.
+"""FillBrowserForm, a computerUse tool: many fields of the page in front in one call.
 Each field is the step it would be on its own (`TypeIntoElement`, `SelectOption`, `ClickElement`
 with `checked`), dispatched through the same gate, so its live evidence, scope check, Auto Review
 and card are the ones that step has; filling stops at the first field that doesn't go

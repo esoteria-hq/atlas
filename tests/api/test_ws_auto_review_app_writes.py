@@ -201,7 +201,7 @@ def test_an_mcp_apps_change_is_reviewed_with_the_vendors_own_tool_and_its_annota
     browser: TestClient,
     fake_vendor_mcp_apps: dict[str, FakeMcpVendor],
 ) -> None:
-    """Grok gives its reviewer the MCP tool's definition and annotations, not only the generic
+    """The reviewer gets the MCP tool's definition and annotations, not only the generic
     tool Atlas calls it through."""
     todoist = fake_vendor_mcp_apps["todoist"]
     todoist.add_tool(

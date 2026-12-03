@@ -7,7 +7,7 @@ Submit carries the user's values on its own request, never in the chat's message
 field, as the user's answer; a login is saved to the Vault unless the user picked Use once
 (`approvals.secure_form_saves`), and the receipt says which. Every secret field's value is masked
 from then on in everything Atlas reads or keeps (`credential_values.remember`), so a page showing
-it back reads `[REDACTED]` to the model, as Grok Bot blanks a Secure Form's values. Dismiss
+it back reads `[REDACTED]` to the model. Dismiss
 carries it on as declined, preserving an uncertain fill's outcome and requiring a fresh page read
 before further input.
 Before dispatch, a durable claim prevents another Submit after a lost response or engine restart;
@@ -17,7 +17,7 @@ the model reads why above that message, and nothing else wakes.
 Do it on the screen hands the user the cloud computer, and their Hand back carries it on
 (`screen_control.hand_back`). In a chat the answer resumes the chat's run; a background run's form
 is a card on Approvals, and the answer is its task's next direction
-(.scratch/cloud-computer-grok/spec.md, The Secure Form)."""
+(docs/specs/2026-10-29-cloud-computer.md, The Secure Form)."""
 
 from __future__ import annotations
 

@@ -38,7 +38,7 @@ MIB = 1024 * 1024
 # Past one chunk, so it is staged in two.
 ONE_PAGER = b"%PDF-1.7 " + bytes(range(256)) * (6 * 1024)
 PHOTO = PIXEL
-ATTACHMENTS = "/Users/vivek/Library/Messages/Attachments/Atlas"
+ATTACHMENTS = "/Users/rowan/Library/Messages/Attachments/Atlas"
 
 type Sent = tuple[str, bytes, str]
 

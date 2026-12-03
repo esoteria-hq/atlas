@@ -532,6 +532,265 @@
       "description": "Bringing Ferrolab to Torvald's Dayton plant first."
     }
   ],
+  "chats": [
+    {
+      "id": "tomas-harwick-pricing",
+      "title": "Harwick burr detection pricing",
+      "days_ago": 14,
+      "messages": [
+        {
+          "role": "user",
+          "text": "He wants a number per line for when the sample results hold up."
+        },
+        {
+          "role": "assistant",
+          "text": "A subscription per laser-cutting line is the usual shape. Shall I draft a reply at $3,500 a month per line?"
+        },
+        {
+          "role": "user",
+          "text": "Yes, send it at $3,200 a month per line, and skip the install fee if they sign for a year."
+        },
+        {
+          "role": "assistant",
+          "text": "Got it: $3,200 a month per line, no install fee on a one-year term."
+        }
+      ]
+    },
+    {
+      "id": "tomas-data-room",
+      "title": "Northbeam data room checklist",
+      "days_ago": 18,
+      "messages": [
+        {
+          "role": "user",
+          "text": "What does Celeste still need in the data room?"
+        },
+        {
+          "role": "assistant",
+          "text": "The customer folder Ines is finishing, and the pilot agreements. Keep the summary to one page: she only reads one-page memos."
+        },
+        {
+          "role": "user",
+          "text": "Right. Switching to hiring for a second: for the field engineer role I'm going with Luca, not Kalani."
+        },
+        {
+          "role": "assistant",
+          "text": "Luca's vision-system installs fit well, and he asked to keep travel under half-time. What salary do you want to offer?"
+        },
+        {
+          "role": "user",
+          "text": "Offer $112,000 with the half-time travel cap."
+        },
+        {
+          "role": "assistant",
+          "text": "Noted."
+        },
+        {
+          "role": "user",
+          "text": "Actually make it $116k. He mentioned a competing offer."
+        },
+        {
+          "role": "assistant",
+          "text": "Updated: $116,000, with travel capped at half-time."
+        }
+      ]
+    },
+    {
+      "id": "tomas-board-seat",
+      "title": "Board seat question",
+      "days_ago": 25,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Northbeam wants a board seat for Celeste. Offer her an observer seat instead, not a vote."
+        },
+        {
+          "role": "assistant",
+          "text": "Got it: an observer seat for Celeste at Northbeam, without a vote. I'll note it for the term sheet call."
+        }
+      ]
+    },
+    {
+      "id": "tomas-gpu-bill",
+      "title": "GPU bill",
+      "days_ago": 1,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Why was the GPU bill $2,140 this month?"
+        },
+        {
+          "role": "assistant",
+          "text": "Mostly the weld model's retraining runs, which doubled after the Kessler data came in."
+        }
+      ]
+    },
+    {
+      "id": "tomas-brannock",
+      "title": "Brannock follow-up",
+      "days_ago": 1,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Anyone left at Brannock to talk to now that Rosa's gone?"
+        },
+        {
+          "role": "assistant",
+          "text": "Not that I can see. Rosa's trial there caught 31 bad welds; her successor hasn't written."
+        }
+      ]
+    },
+    {
+      "id": "tomas-helena-update",
+      "title": "This month's update for Helena",
+      "days_ago": 2,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Draft this month's bullets for Helena."
+        },
+        {
+          "role": "assistant",
+          "text": "- Kessler pilot on 4 lines, agreement with their legal team\n- Northbeam leading the seed at $4 million\n- Harwick sample brackets on their way"
+        }
+      ]
+    },
+    {
+      "id": "tomas-data-folder",
+      "title": "Data room folder",
+      "days_ago": 2,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Is the Northbeam data room ready?"
+        },
+        {
+          "role": "assistant",
+          "text": "The customer folder is almost done; Ines is adding the Kessler pilot agreement."
+        }
+      ]
+    },
+    {
+      "id": "tomas-harwick-samples",
+      "title": "Harwick samples tracking",
+      "days_ago": 3,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Did Owen's sample brackets ship?"
+        },
+        {
+          "role": "assistant",
+          "text": "Owen says they ship next week, after customs clears them."
+        }
+      ]
+    },
+    {
+      "id": "tomas-kessler-install",
+      "title": "Kessler camera install",
+      "days_ago": 4,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Remind me what we need before booking the Kessler install."
+        },
+        {
+          "role": "assistant",
+          "text": "The signed pilot agreement from Dana, and two days' notice for Gunnar's safety induction."
+        }
+      ]
+    },
+    {
+      "id": "tomas-forgecon",
+      "title": "ForgeCon: worth a booth?",
+      "days_ago": 5,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Is ForgeCon worth a booth this year?"
+        },
+        {
+          "role": "assistant",
+          "text": "Probably not yet: a booth costs more than a seed-stage pipeline needs. Walk the floor and book meetings with plant managers instead."
+        }
+      ]
+    },
+    {
+      "id": "tomas-dayton",
+      "title": "Dayton pilot paperwork",
+      "days_ago": 6,
+      "messages": [
+        {
+          "role": "user",
+          "text": "What did Rosa agree for Dayton?"
+        },
+        {
+          "role": "assistant",
+          "text": "Three weld cells at $45,000 to start, under Pieter's $50,000 line, with the other three later."
+        }
+      ]
+    },
+    {
+      "id": "tomas-ray",
+      "title": "Advisor agreement for Ray",
+      "days_ago": 7,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Has Ray signed the advisor agreement?"
+        },
+        {
+          "role": "assistant",
+          "text": "Ines sent it; Ray said the terms work and he'll sign this week."
+        }
+      ]
+    },
+    {
+      "id": "tomas-quarry",
+      "title": "Quarry Lane allocation",
+      "days_ago": 8,
+      "messages": [
+        {
+          "role": "user",
+          "text": "How much room is left in the round for Quarry Lane?"
+        },
+        {
+          "role": "assistant",
+          "text": "Northbeam is leading at $4 million; check the remaining allocation before you answer Marcus on his $750,000."
+        }
+      ]
+    },
+    {
+      "id": "tomas-weld-model",
+      "title": "Weld model accuracy",
+      "days_ago": 9,
+      "messages": [
+        {
+          "role": "user",
+          "text": "How is the weld model doing on porosity?"
+        },
+        {
+          "role": "assistant",
+          "text": "It catches most porosity defects on the Kessler lines; false alarms are highest on the night shift's camera angles."
+        }
+      ]
+    },
+    {
+      "id": "tomas-luca-interview",
+      "title": "Interview notes",
+      "days_ago": 10,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Summarize Ines's interview notes."
+        },
+        {
+          "role": "assistant",
+          "text": "Strong on vision-system installs, careful about safety, wants to keep travel under half-time."
+        }
+      ]
+    }
+  ],
   "questions": [
     {
       "id": "dana-role",
@@ -692,6 +951,30 @@
       "must": [["luca", "romano"], ["six weeks", "6 weeks", "notice"], ["kalani", "brooks"], ["120000", "120k"]],
       "evidence": ["hire-luca", "hire-kalani"],
       "about": ["luca.romano@visionfit.io", "kalani@brookscommissioning.com"]
+    },
+    {
+      "id": "harwick-chat-price",
+      "kind": "chat title",
+      "ask": "What price did I settle on for Harwick in one of our chats, and what did I offer to waive?",
+      "must": [["3200", "3.2k"], ["install"]],
+      "evidence": ["tomas-harwick-pricing"],
+      "about": ["ocastellano@harwickprecision.com"]
+    },
+    {
+      "id": "field-engineer-chat-offer",
+      "kind": "chat drift",
+      "ask": "Who did we pick for the field engineer role in one of our chats, and what salary are we offering?",
+      "must": [["luca"], ["116000", "116k"]],
+      "evidence": ["tomas-data-room"],
+      "about": ["luca.romano@visionfit.io"]
+    },
+    {
+      "id": "northbeam-chat-seat",
+      "kind": "past chat",
+      "ask": "What did we decide to give Northbeam on governance, in one of our chats?",
+      "must": [["observer"]],
+      "evidence": ["tomas-board-seat"],
+      "about": ["celeste@northbeam.vc"]
     }
   ]
 }

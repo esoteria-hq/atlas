@@ -32,9 +32,9 @@ type CardKind = Literal[
     "lessons.offer",
 ]
 
-# How a chat card holds the turn (docs/adr/2026-10-30-chat-cards-follow-grok-bots-card-workflow.md):
-# a draft doesn't, and its Send wakes Atlas; a held action is Grok Bot's approval card (Deny,
-# Always allow, Allow once), and holds the turn; a payment spends money or credits (Grok Bot's
+# How a chat card holds the turn (docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md):
+# a draft doesn't, and its Send wakes Atlas; a held action is an approval card (Deny,
+# Always allow, Allow once), and holds the turn; a payment spends money or credits (a
 # payment card): while one waits nothing else with an effect starts in the turn that raised it
 # (`auto_review_gate.locked`), the user's next message moves on from it, and its outcome wakes
 # Atlas; a rule is an "Add rule?" card, whose every press wakes Atlas; Atlas's own (a Sales

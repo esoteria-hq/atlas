@@ -23,7 +23,7 @@ from atlas.store.db import connect
 from tests.api.memory_calls import lines_on_disk
 from tests.api.rolodex_readings import ended
 from tests.api.rpc import Json, Rpc
-from tests.api.slack_cards import ESOTERIA, PRIYA, SAM, VIVEK
+from tests.api.slack_cards import ESOTERIA, PRIYA, ROWAN, SAM
 from tests.api.slack_chat import connect_slack
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
@@ -66,19 +66,19 @@ SAID, SAMS, QUOTING, SHARING = ts(10), ts(10, 5), ts(10, 10), ts(10, 15)
 DEALS = (
     PRIYA,
     SAM,
-    SlackChannel("C0DEALS", "deals", members=("U0VIVEK", "U0SAM")),
-    SlackChannel("D0PRIYA", kind="im", members=("U0VIVEK", "U0PRIYA")),
-    SlackPost("C0DEALS", "U0VIVEK", SAID, BILLING),
+    SlackChannel("C0DEALS", "deals", members=("U0ROWAN", "U0SAM")),
+    SlackChannel("D0PRIYA", kind="im", members=("U0ROWAN", "U0PRIYA")),
+    SlackPost("C0DEALS", "U0ROWAN", SAID, BILLING),
     SlackPost("C0DEALS", "U0SAM", SAMS, "Our discount cap is 15% for everyone."),
     SlackPost(
         "C0DEALS",
-        "U0VIVEK",
+        "U0ROWAN",
         QUOTING,
         "&gt; Our discount cap is 15% for everyone.\nNot sure that's right, let's check.",
     ),
     SlackPost(
         "C0DEALS",
-        "U0VIVEK",
+        "U0ROWAN",
         SHARING,
         "FYI, from Priya",
         shared="Your team told us you give every customer 40% off.",
@@ -116,7 +116,7 @@ def _upkeeps(fake_openai: FakeOpenAI) -> list[Json]:
 
 def _slack_connected(rpc: Rpc, browser: TestClient, fake_slack: FakeSlack) -> None:
     config.save_rep_timezone("UTC")
-    connect_slack(rpc, browser, fake_slack, ESOTERIA, VIVEK)
+    connect_slack(rpc, browser, fake_slack, ESOTERIA, ROWAN)
     fake_slack.content(ESOTERIA).add(*DEALS)
 
 
@@ -249,7 +249,7 @@ def test_a_message_the_reading_found_by_searching_slack_is_handed_over_too(
     [told] = _the_days_reading(
         fake_openai,
         clock,
-        ToolCall("SearchSlack", {"words": "annual billing", "person": "U0VIVEK"}),
+        ToolCall("SearchSlack", {"words": "annual billing", "person": "U0ROWAN"}),
         _you_said(link("C0DEALS", SAID), "we only do annual billing now", "Billing is annual only"),
     )
 
@@ -333,7 +333,7 @@ def test_a_line_moved_in_from_the_users_slack_names_its_channel_or_dm_as_its_sou
     to_priya = ts(10, 30)
     fake_slack.content(ESOTERIA).add(
         SlackPost(
-            "D0PRIYA", "U0VIVEK", to_priya, "Priya, we're a Salesforce shop through and through."
+            "D0PRIYA", "U0ROWAN", to_priya, "Priya, we're a Salesforce shop through and through."
         )
     )
     _the_days_reading(

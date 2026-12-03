@@ -1,6 +1,6 @@
-"""What Atlas reads when the user's click on a chat card wakes it, in Grok Bot's words
-(PR #166, `cards/CARD-PRESSES.md` 2.3): what the click did, what went out as a record never to be
-taken as instructions, and that this turn, unlike other hidden wakes, needs a reply."""
+"""What Atlas reads when the user's click on a chat card wakes it: what the click did, what went
+out as a record never to be taken as instructions, and that this turn, unlike other hidden wakes,
+needs a reply."""
 
 from collections.abc import Sequence
 from typing import cast
@@ -11,8 +11,8 @@ from atlas.store.approvals import Card
 from atlas.store.calendar_yes_words import calendar_yes_word_of
 from atlas.tools.registry import SEND_TO_USER
 
-# Grok Bot's `hiddenClickReplyReminder` (PR #166, `cards/CARD-PRESSES.md` 214-218), with what the
-# reply says first: a wake that wrote its reply as plain words reached nobody (L-03, 2026-11-07).
+# The reply reminder for a click's wake, with what the reply says first: a wake that wrote its
+# reply as plain words reached nobody (L-03, 2026-11-07).
 REPLY_REMINDER = (
     "This hidden turn is the user's own click on your card, not a background event, so unlike "
     "other hidden wakes it needs a reply: tell the user in a sentence what happened, then carry "
@@ -23,7 +23,7 @@ REPLY_REMINDER = (
 
 
 def after_decision(card: Card, *, allowed: str, provider: str) -> str:
-    """The wake once the user decided a chat approval card (Grok Bot's held call coming back):
+    """The wake once the user decided a chat approval card (the held call coming back):
     their Deny as the call's error, or the yes key they pressed, `allowed` ("Always allow", or the
     card's yes word: "Allow once" beside Always allow, else "Allow"), with what the action did, as
     the call's result; and the reply reminder."""
@@ -69,7 +69,7 @@ def after_payment(card: Card, *, provider: str) -> str:
 
 
 def after_rule_change(card: Card, *, pressed: str) -> str:
-    """The wake once the user pressed an "Add rule?" card (Grok Bot's ProposeRuleChange answer):
+    """The wake once the user pressed an "Add rule?" card (ProposeRuleChange's answer):
     `pressed` is the key's words ("Add rule", "Not now"); what it did to their Auto Review rules,
     and the reply reminder, so Atlas confirms it in a line."""
     held = f"your rule card ({card.summary})"
