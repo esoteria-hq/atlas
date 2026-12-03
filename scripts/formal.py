@@ -26,6 +26,7 @@ import argparse
 import ast
 import hashlib
 import json
+import os
 import platform
 import re
 import shutil
@@ -38,8 +39,6 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-
-from shard_parts import cores
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "formal"
@@ -440,7 +439,8 @@ def main() -> int:
     )
     if args.jobs < 1:
         parser.error("--jobs must be positive")
-    available = cores()
+    affinity = getattr(os, "sched_getaffinity", None)
+    available = len(affinity(0)) if affinity else os.cpu_count() or 1
     jobs = min(args.jobs, available, len(folders))
     if jobs <= 1:
         return 0 if all([check_model(folder) for folder in folders]) else 1
