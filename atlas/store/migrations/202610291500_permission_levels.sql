@@ -8,7 +8,7 @@ CREATE TABLE permission_levels (
     action TEXT NOT NULL,
     enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
     level TEXT NOT NULL CHECK (level IN ('always_allow', 'auto_review', 'needs_approval')),
-    -- Grok's Drafts off, on an action that makes drafts: its sends skip the draft card.
+    -- Drafts off, on an action that makes drafts: its sends skip the draft card.
     drafts_off INTEGER NOT NULL CHECK (drafts_off IN (0, 1)),
     changed_at REAL NOT NULL,
     PRIMARY KEY (connection_id, action)

@@ -1,20 +1,12 @@
 {
   "name": "atlassian-forge-cost-optimizer",
-  "adaptation": "Grok Bot's Atlassian Forge plugin skill forge-cost-optimizer (plugin 6391-forge-skills), copied with every captured file and only the edits CHANGES.md lists.",
-  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Atlassian (atlassian/forge-skills)). The capture holds no licence file and no frontmatter licence for this skill, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "grok-plugin",
-      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "origin": "plugin",
       "plugin": "6391-forge-skills",
       "skill": "forge-cost-optimizer",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
       "folder": "6391-forge-skills/skills/forge-cost-optimizer/",
-      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
       "upstream": "https://github.com/atlassian/forge-skills/tree/4f04ae02879435f23808a4798da28f75d3ab74c3/skills/forge-cost-optimizer",
-      "captured": "2026-10-27",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "README.md",
         "SKILL.md"

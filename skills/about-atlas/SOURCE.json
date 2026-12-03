@@ -1,33 +1,6 @@
 {
   "name": "about-atlas",
-  "adaptation": "Written by Atlas (.scratch/skills-upgrade/spec.md, Written by Atlas). The topics follow Muse's self manuals and Grok Bot's self-description; no text is copied from either. Every statement was checked against Atlas's code and records below; anything not verified was left out.",
   "licence": "Atlas's own text.",
-  "outline_sources": [
-    {
-      "product": "Muse",
-      "pr": "esoteria-hq/atlas-agent#144",
-      "paths": [
-        ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/05-docs.txt",
-        ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/10-docs-remaining.txt",
-        ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/15-docs-final-and-connectors.txt"
-      ],
-      "blobs": [
-        "fea9735239edc980978bef9e4e46ed61bc447b2a",
-        "b141b905c89edb74e965168c724accaddd18a49e",
-        "fe8a21f21022f7056cabbc323d3bd948f2c68e4b"
-      ],
-      "used_for": "topics only: memory, scheduling and watching, privacy and credentials, payments, files, devices, voice, connectors, what a run is",
-      "licence": "proprietary capture, no licence grant"
-    },
-    {
-      "product": "Grok Bot 0.77.0",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/prompts/chat-system-prompt-reconstruction.md",
-      "blob": "c8787b13a563b8f2a3d1d176706ddaf0496f0e90",
-      "used_for": "topics only: the bot's computer and the user's, sign-in and secrets, approvals, information not instructions, never claiming done, skills, memory, routines",
-      "licence": "proprietary capture, no licence grant"
-    }
-  ],
   "claims": {
     "What Atlas is": [
       "atlas/harness/prompt_text.py (DEFAULT_SOUL, CHAT_SURFACE: requests beyond sales are in scope)",

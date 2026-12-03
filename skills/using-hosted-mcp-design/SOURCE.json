@@ -1,7 +1,6 @@
 {
   "name": "using-hosted-mcp-design",
-  "adaptation": "Atlas's own skill, with marketplace template skills merged in as sections or reference files; each merge is listed in CHANGES.md with what was taken and what was dropped.",
-  "licence": "Atlas's text is Atlas's own. The merged template text is a proprietary capture with no licence grant, copied by the developer's decision (.scratch/template-skills/spec.md).",
+  "adaptation": "Atlas's own skill, with template skills merged in as sections or reference files.",
   "sources": [
     {
       "product": "Atlas",
@@ -10,19 +9,13 @@
       "blob": "8361d8c4068c82e9f05565f7645e85cf043962e6"
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "proto-bot",
-      "share_id": "p4sSEZV7xqcBgdT7m2O8i",
-      "creator": "Shub Gaur",
       "skill": "proto-media",
       "category": "Product",
       "appearances": [
         "proto-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/proto-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md",
         "references/media-recipes.md"

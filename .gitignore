@@ -46,3 +46,6 @@ desktop/native/conformance/windows-app-fixture/obj/
 # Local research and evaluation output
 /.scratch/
 /evals/*/results/
+
+# The private word list some guards read (tests/outside_words.py); never published
+/tests/outside_words.json

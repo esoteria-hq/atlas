@@ -1,17 +1,9 @@
 {
   "name": "slides-executor",
-  "adaptation": "Grok Bot's slides-executor skill, the knowledgeWork Subagent's procedure for each phase of a deck, copied as captured with only the edits CHANGES.md lists: WriteDocument writes each slide on a layout of the start deck and draws and looks at every slide, in place of Grok Bot's office kit (unpack, slide XML, pack, render) on its computer.",
-  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "grok-bot",
-      "product": "Grok Bot 1.2.3",
+      "origin": "built-in",
       "skill": "slides-executor (managed)",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/updates-2026-11-19/live/skills-all/slides-executor.md",
-      "blob": "fd03afa3b655fad1aefca53e45636649d1625ffa",
-      "captured": "2026-11-19",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ]

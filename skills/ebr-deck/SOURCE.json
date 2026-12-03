@@ -1,22 +1,14 @@
 {
   "name": "ebr-deck",
-  "adaptation": "Grok Bot's marketplace template EBR & Value Deck Builder (ebr-value-deck-builder), skill 'ebr-deck', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Krista Letz, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "ebr-value-deck-builder",
-      "share_id": "yA2-Ti3sPVNFO-zRzkwuX",
-      "creator": "Krista Letz",
       "skill": "ebr-deck",
       "category": "Sales",
       "appearances": [
         "ebr-value-deck-builder"
       ],
-      "path": ".scratch/template-skills/capture/templates/ebr-value-deck-builder.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

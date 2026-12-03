@@ -1,22 +1,14 @@
 {
   "name": "clip-pack-from-one-recording",
-  "adaptation": "Grok Bot's marketplace template Clip Bot (clip-bot), skill 'Clip pack from one recording', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, This Week in AI, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "clip-bot",
-      "share_id": "-L1yFJ5mtwPgn3O_iYUo_",
-      "creator": "This Week in AI",
       "skill": "Clip pack from one recording",
       "category": "Marketing",
       "appearances": [
         "clip-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/clip-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

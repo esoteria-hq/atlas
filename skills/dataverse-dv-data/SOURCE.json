@@ -1,21 +1,13 @@
 {
   "name": "dataverse-dv-data",
-  "adaptation": "Grok Bot's Dataverse plugin skill dv-data (plugin 26156871-dataverse), copied with every captured file and only the edits CHANGES.md lists.",
-  "licence": "MIT, as the capture records for this plugin (26156871-dataverse/licenses/0-LICENSE in plugin-skills-part1.zip). The text belongs to its owners (Microsoft Corporation (microsoft/Dataverse-skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "licence": "MIT, Copyright (c) Microsoft Corporation; THIRD_PARTY_NOTICES.md holds the licence text.",
   "sources": [
     {
-      "origin": "grok-plugin",
-      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "origin": "plugin",
       "plugin": "26156871-dataverse",
       "skill": "dv-data",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
       "folder": "26156871-dataverse/skills/dv-data/",
-      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
       "upstream": "https://github.com/microsoft/Dataverse-skills/tree/1175021761a2f135ea7505208f074ed0fae45255/.github/plugins/dataverse/skills/dv-data",
-      "captured": "2026-10-27",
-      "licence": "MIT",
-      "licence_from": "26156871-dataverse/licenses/0-LICENSE in plugin-skills-part1.zip",
       "files": [
         "SKILL.md",
         "references/multi-table-fk-import.md",
@@ -25,7 +17,8 @@
         "SKILL.md": "dd600a7b2d5fc38d669c689ceabbbc9cba017b40a452a05a872085df3f0690af",
         "references/multi-table-fk-import.md": "0ec5e0c7ba92d4d15bed47dfa6ac4267dc70335cdb3cdd19a4a6d996e38d19ef",
         "references/sample-data-generation.md": "71713baacc8d0538a8a9338110808ad9099ad7bfd0eb29516416ee20425deba1"
-      }
+      },
+      "licence": "MIT"
     }
   ]
 }

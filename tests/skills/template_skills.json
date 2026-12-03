@@ -1,5 +1,5 @@
 {
- "about": "Every skill of the 88 captured marketplace templates in scope (.scratch/template-skills/spec.md; the Engineering Lead, SWE, QA and Nightly Audit Engineer templates since coding-agents ticket 15, with two routines taken as skills: the Nightly Audit Engineer's and QA bot's post-merge one) and its decided outcome: imported under `name` (by `ticket`), merged into another skill (`note` says which), waiting for a capability, or left out. test_imported_skills.py holds the bundled skills to it for the tickets that have landed.",
+ "about": "Every skill of the 88 templates in scope (.scratch/template-skills/spec.md; the Engineering Lead, SWE, QA and Nightly Audit Engineer templates since coding-agents ticket 15, with two routines taken as skills: the Nightly Audit Engineer's and QA bot's post-merge one) and its decided outcome: imported under `name` (by `ticket`), merged into another skill (`note` says which), waiting for a capability, or left out. test_imported_skills.py holds the bundled skills to it for the tickets that have landed.",
  "skills": [
   {
    "template": "account-book",
@@ -2425,13 +2425,13 @@
   },
   {
    "template": "alfred",
-   "skill": "Grok Bot Organization Discovery & Architecture",
+   "skill": "Organization Discovery & Architecture",
    "outcome": "leave",
    "note": "Bot fleet management; meaningless for a single Atlas agent."
   },
   {
    "template": "alfred",
-   "skill": "Grok Bot System Design",
+   "skill": "System Design",
    "outcome": "leave",
    "note": "Bot-fleet design only."
   },
@@ -2527,7 +2527,7 @@
   },
   {
    "template": "dr-eggbot-v2",
-   "skill": "Design a Grok Bot",
+   "skill": "Design a bot",
    "outcome": "leave",
    "note": "About designing the bot itself."
   },
@@ -2901,7 +2901,7 @@
   },
   {
    "template": "projects-manager",
-   "skill": "Grok Bot project ops",
+   "skill": "project ops",
    "outcome": "leave",
    "note": "Manages the bot itself."
   },

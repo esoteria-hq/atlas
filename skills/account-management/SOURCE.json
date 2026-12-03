@@ -27,19 +27,13 @@
       "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/expansion-whitespace/SKILL.md"
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "account-book",
-      "share_id": "O3iqVd_ZrdRtrDJpxcKss",
-      "creator": "Anoop Baliga",
       "skill": "Account plan",
       "category": "Sales",
       "appearances": [
         "account-book"
       ],
-      "path": ".scratch/template-skills/capture/templates/account-book.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md",
         "references/account-plan.md"
@@ -51,19 +45,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "account-book",
-      "share_id": "O3iqVd_ZrdRtrDJpxcKss",
-      "creator": "Anoop Baliga",
       "skill": "Account usage and health",
       "category": "Sales",
       "appearances": [
         "account-book"
       ],
-      "path": ".scratch/template-skills/capture/templates/account-book.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md",
         "references/account-health.md"
@@ -75,19 +63,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "sell-bot",
-      "share_id": "znrhzY4AYMg4v3QTfU0IJ",
-      "creator": "Shub Gaur",
       "skill": "accounts",
       "category": "Sales",
       "appearances": [
         "sell-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/sell-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "references/account-health.md"
       ],
@@ -97,19 +79,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "sell-bot",
-      "share_id": "znrhzY4AYMg4v3QTfU0IJ",
-      "creator": "Shub Gaur",
       "skill": "follow-through",
       "category": "Sales",
       "appearances": [
         "sell-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/sell-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "references/account-health.md"
       ],
@@ -119,19 +95,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "sell-bot",
-      "share_id": "znrhzY4AYMg4v3QTfU0IJ",
-      "creator": "Shub Gaur",
       "skill": "account-watch",
       "category": "Sales",
       "appearances": [
         "sell-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/sell-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "references/account-health.md"
       ],

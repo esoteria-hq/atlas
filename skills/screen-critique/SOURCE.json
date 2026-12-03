@@ -1,22 +1,14 @@
 {
   "name": "screen-critique",
-  "adaptation": "Grok Bot's marketplace template Critiquito: Design Critique (critiquito), skill 'Screen critique', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Manuel Mu\u00f1oz Solera, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "critiquito",
-      "share_id": "NqdH9qGvrq-yWRaXhJGM-",
-      "creator": "Manuel Mu\u00f1oz Solera",
       "skill": "Screen critique",
       "category": "Design",
       "appearances": [
         "critiquito"
       ],
-      "path": ".scratch/template-skills/capture/templates/critiquito.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

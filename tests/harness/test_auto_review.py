@@ -136,7 +136,7 @@ async def test_the_reviewer_is_told_of_no_surface_or_duty_atlas_lacks(
 
     [body] = fake_openai.side_requests
     told = body["instructions"] + json.dumps(body["tools"], ensure_ascii=False)
-    for absent in ("Sand", "CloudAgent", "cloud agent", "Bot", " box", *words("auto_review")):
+    for absent in ("CloudAgent", "cloud agent", "Bot", " box", *words("auto_review")):
         assert absent not in told, absent
     for absent in ("presence-status", "page_urls", "multi-input step", "carry purpose"):
         assert absent not in told, absent

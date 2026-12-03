@@ -43,5 +43,5 @@ business outcome. This guide does not add missing REST endpoints or CLI/runtime 
 Catalog/manifest source: https://github.com/replit/replit-cursor-plugin/blob/a9c04d39cb5d7ae351f9c786b6d0247196cc54ea/mcp.json
 Public endpoint evidence: `.scratch/hosted-mcp-catalog/endpoint-evidence.json` and the supplemental
 public tools/authentication evidence (2026-10-26). This is not an authenticated account or
-business-result check. This Atlas-authored guide uses supported execution; no recovered vendor
+business-result check. This Atlas-authored guide uses supported execution; no vendor
 script, local install command or full third-party instruction body is executed by this package.

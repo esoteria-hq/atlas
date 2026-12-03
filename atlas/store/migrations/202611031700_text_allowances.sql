@@ -1,4 +1,4 @@
--- Which texts from the user's Mac go with no card, Grok Bot's way: the allowed recipients, each
+-- Which texts from the user's Mac go with no card: the allowed recipients, each
 -- added by Always allow on a text card once that text went and kept until the user removes them
 -- in Settings, and the user's Send texts without asking switch (off until they turn it on).
 -- Auto Review still checks each text that goes with no card.

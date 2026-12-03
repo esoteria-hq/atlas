@@ -1,4 +1,4 @@
--- A Subagent's type, the title Atlas gave it and whether it was started readonly (.scratch/grokbot-subagents/spec.md); a task
+-- A Subagent's type, the title Atlas gave it and whether it was started readonly; a task
 -- no agent assigned has neither.
 ALTER TABLE tasks ADD COLUMN subagent_type TEXT
     CHECK (subagent_type IN (

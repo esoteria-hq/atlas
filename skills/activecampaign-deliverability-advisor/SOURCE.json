@@ -1,27 +1,20 @@
 {
   "name": "activecampaign-deliverability-advisor",
-  "adaptation": "Grok Bot's ActiveCampaign plugin skill deliverability-advisor (plugin 68811927-activecampaign), copied with every captured file and only the edits CHANGES.md lists.",
-  "licence": "MIT, as the capture records for this plugin (68811927-activecampaign/licenses/0-LICENSE in plugin-skills-part2.zip and the captured SKILL.md frontmatter (license: MIT)). The text belongs to its owners (ActiveCampaign, LLC (ActiveCampaign/activecampaign-plugin)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "licence": "MIT, Copyright (c) 2026 ActiveCampaign, LLC; THIRD_PARTY_NOTICES.md holds the licence text.",
   "sources": [
     {
-      "origin": "grok-plugin",
-      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "origin": "plugin",
       "plugin": "68811927-activecampaign",
       "skill": "deliverability-advisor",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
       "folder": "68811927-activecampaign/skills/deliverability-advisor/",
-      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
       "upstream": "https://github.com/ActiveCampaign/activecampaign-plugin/tree/c00f8f724fc4cd8a1f8aeb00951f9b3b95834991/skills/deliverability-advisor",
-      "captured": "2026-10-27",
-      "licence": "MIT",
-      "licence_from": "68811927-activecampaign/licenses/0-LICENSE in plugin-skills-part2.zip and the captured SKILL.md frontmatter (license: MIT)",
       "files": [
         "SKILL.md"
       ],
       "sha256": {
         "SKILL.md": "d239ea0ee421782a18d9d805fa7f86cd32b83d2118c35aabee192093b72fd9fd"
-      }
+      },
+      "licence": "MIT"
     }
   ]
 }

@@ -28,7 +28,7 @@ a permission/scope failure, not a reason to switch accounts silently. Respect 42
 
 ## Supported carryover
 
-The recovered Glean search/document/people guidance is adapted to these Client API
+Glean's own search/document/people guidance is adapted to these Client API
 reads. Memories, code-agent execution, external tools/call, MCP server administration,
 Platform experimental payloads and company-wide permission changes are separate
 features. No source authentication script or third-party OAuth client identity is

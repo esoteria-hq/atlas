@@ -43,5 +43,5 @@ business outcome. This guide does not add missing REST endpoints or CLI/runtime 
 Catalog/manifest source: https://github.com/resolve-ai-oss/resolve-ai-plugins/blob/89c7dc993ae94479971099afe3e3901529f68fc7/plugins/cursor/resolve-ai/mcp.json
 Public endpoint evidence: `.scratch/hosted-mcp-catalog/endpoint-evidence.json` and the supplemental
 public tools/authentication evidence (2026-10-26). This is not an authenticated account or
-business-result check. This Atlas-authored guide uses supported execution; no recovered vendor
+business-result check. This Atlas-authored guide uses supported execution; no vendor
 script, local install command or full third-party instruction body is executed by this package.

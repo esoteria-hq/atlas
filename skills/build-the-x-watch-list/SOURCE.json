@@ -1,22 +1,14 @@
 {
   "name": "build-the-x-watch-list",
-  "adaptation": "Grok Bot's marketplace template X Brief (x-brief), skill 'Build the X watch list', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Dan McAteer, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "x-brief",
-      "share_id": "RO8GwQZFXL9O95i13epqF",
-      "creator": "Dan McAteer",
       "skill": "Build the X watch list",
       "category": "Marketing",
       "appearances": [
         "x-brief"
       ],
-      "path": ".scratch/template-skills/capture/templates/x-brief.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

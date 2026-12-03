@@ -10,7 +10,7 @@ without asking") to make work automatic from then on, with finished work landing
 
 So a checking
 model, **Auto Review**, is always on for every user (there is no switch) and looks at each action
-that can change something before it runs. It uses the reviewer prompt in `prompts/auto-review/sand-classifier-system-prompt.txt`
+that can change something before it runs. It uses the reviewer prompt in `atlas/harness/auto_review_prompt.txt`
 on Atlas's current model. It blocks only an unasked outbound or binding effect, data or secrets
 leaving, destroyed data, a compromised machine or an Ask first rule, and allows anything it is
 unsure about. A block goes back to Atlas, which takes a safer authorized path or retries the same

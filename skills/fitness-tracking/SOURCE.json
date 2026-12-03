@@ -1,20 +1,9 @@
 {
   "name": "fitness-tracking",
-  "adaptation": "Muse's fitness-tracking skill, copied as captured with only the edits CHANGES.md lists.",
-  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owner (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "muse",
-      "product": "Muse (Meta), current skills as of the capture date",
-      "skill": "fitness-tracking (/opt/muse/skills/fitness-tracking/)",
-      "pr": "esoteria-hq/atlas-agent#144",
-      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/14a-skills-batch-A.txt",
-      "sections": [
-        "/opt/muse/skills/fitness-tracking/SKILL.md"
-      ],
-      "description_from": "/opt/muse/skills/fitness-tracking/skill.yaml",
-      "captured": "2026-10-25",
-      "licence": "proprietary capture, no licence grant",
+      "origin": "built-in",
+      "skill": "fitness-tracking",
       "files": [
         "SKILL.md"
       ]

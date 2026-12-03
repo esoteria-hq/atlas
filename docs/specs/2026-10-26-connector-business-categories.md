@@ -36,7 +36,7 @@ permission disclosure. Provider permission details remain inside connection setu
 is under a collapsed Advanced section after Other ways in at the bottom of the page.
 
 The renderer's `connector-categories.ts` owns the presentation mapping, including per-app overrides
-where an older shelf or recovered category is too broad. Legacy links such as `crm`, `find_people`
+where an older shelf or a vendor's own category is too broad. Legacy links such as `crm`, `find_people`
 and `outreach` resolve to Sales or Marketing. No stored account, wire contract, transport, action
 policy or internal guide path is renamed. Internal hosted skill packages retain their original
 execution categories and remain hidden. Categorizing a hosted entry does not enable it.

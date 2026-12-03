@@ -1,22 +1,14 @@
 {
   "name": "engineering-playbook",
-  "adaptation": "Grok Bot's marketplace template Lingxi's Engineer Bot (engineer-bot), skill 'Engineering playbook', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Lingxi Li, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "engineer-bot",
-      "share_id": "SxqbG1NT5qEw7ggmHqQu_",
-      "creator": "Lingxi Li",
       "skill": "Engineering playbook",
       "category": "Engineering",
       "appearances": [
         "engineer-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/engineer-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

@@ -13,4 +13,4 @@
 - Permission/refusal: 403 may be a department or agent privilege restriction; a different API
   scope cannot override it. Ask for the right account rather than trying another portal.
 
-Original Atlas guide: the recovered Zoho Desk catalog declared no source skill files.
+Original Atlas guide: Zoho Desk has no vendor skill files to adapt.

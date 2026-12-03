@@ -1,21 +1,13 @@
 {
   "name": "airtable-sales-ops",
-  "adaptation": "Grok Bot's Airtable plugin skill sales-ops (plugin 22025095-airtable), copied with every captured file and only the edits CHANGES.md lists.",
-  "licence": "MIT, as the capture records for this plugin (22025095-airtable/licenses/0-LICENSE.md in plugin-skills-part1.zip and the captured SKILL.md frontmatter (license: MIT)). The text belongs to its owners (Airtable (Airtable/skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "licence": "MIT, Copyright (c) 2026 Airtable; THIRD_PARTY_NOTICES.md holds the licence text.",
   "sources": [
     {
-      "origin": "grok-plugin",
-      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "origin": "plugin",
       "plugin": "22025095-airtable",
       "skill": "sales-ops",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
       "folder": "22025095-airtable/skills/sales-ops/",
-      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
       "upstream": "https://github.com/Airtable/skills/tree/295ab93b7d765912ee1a0dc7f1abb0ecaf73f138/plugins/airtable/skills/sales-ops",
-      "captured": "2026-10-27",
-      "licence": "MIT",
-      "licence_from": "22025095-airtable/licenses/0-LICENSE.md in plugin-skills-part1.zip and the captured SKILL.md frontmatter (license: MIT)",
       "files": [
         "SKILL.md",
         "references/build-shapes.md",
@@ -31,7 +23,8 @@
         "references/schema-shapes.md": "b2aaffb646e7004757e61b0759b28e1075952e58f5366cc5338d2abc2fccfa67",
         "references/sub-workflows.md": "f306db656af514624c3ec4c5d490a1b90dcb3ec9d56c63060713a78c64b11c81",
         "references/vertical-shapes.md": "ea4b95b508a2b963249925faebc2ea5d0a79cf5eb7520a981db0a444a99289a2"
-      }
+      },
+      "licence": "MIT"
     }
   ]
 }

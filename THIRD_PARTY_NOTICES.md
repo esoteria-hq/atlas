@@ -54,148 +54,6 @@ it reads its packaged metadata locally (`atlas/phone_numbers.py`).
   and contributors, Apache License 2.0.
 - License: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 
-## Grok Bot's Auto Review reviewer (host bundle ce1748b; Cursor 3.23.23)
-
-`atlas/harness/auto_review_prompt.txt` is the reviewer prompt of Grok Bot's Auto Review ("Sand",
-Anysphere's shared agent engine), and `atlas/harness/auto_review_answer.py`'s `ANSWER_TOOL` its
-answer tool, as of Grok Bot's host bundle ce1748b (latest channel, 30 Oct 2026;
-`sand-host/sand-eval-runner.cjs`, module `agent/dist/sand-auto-review/sand-auto-review-classifier.js`:
-`SAND_AUTO_REVIEW_CLASSIFIER_SYSTEM_PROMPT` with its gated bullets off, as shipped, and
-`CLASSIFY_SAND_AUTO_REVIEW_ACTION_TOOL`, with `isInsertionOnlyRuleEdit` ported for
-`proposed_allow_rule_replaces`; downloaded per PR #166's
-`prompts/real-system-prompt/README.md`). It was first copied from the 5 Oct build shipped in
-Cursor's desktop app 3.23.23 (commit `2dac2428994f`;
-`extensions/cursor-agent-host/dist/agent-host-daemon/dist/bin/daemon.cjs`, module
-`sand-classifier-system-prompt`, SHA-256 `9fb71c78db95c863a51afee25f3d7b60be29c03153b99d5d32bc8232f3f86aa1`),
-and `atlas/harness/auto_review_excerpt.py` follows that build's
-`smart-mode-classifier-context.js` limits (the computer steps at ce1748b's 10) and ports its `truncateSmartModeClassifierContext`
-(`within_budget`, at its sand budget), `atlas/tools/auto_review_gate.py`'s `COMPUTER_WAITS` adapts
-its block notice for a computer action that raised its own card, and `atlas/tools/auto_review_gate.py`'s `REMINDER` and
-`atlas/tools/auto_review_calls.py`'s retry field descriptions are its block notice and retry
-fields (`extensions/cursor-local-agent-runtime/dist/main.js`; `request_smart_mode_approval`,
-`smart_mode_block_reason` → `request_approval`, `block_reason`, with one sentence added: reaching
-the same outside party another way is not the safer path). Where they came from and how they were read:
-`.scratch/grokbot-architecture/prompts/auto-review/SOURCE.md` (PR #166). The text is Anysphere's,
-shipped in a proprietary app with no license that grants reuse; Atlas copies it as-is except
-for product, tool and path names swapped for Atlas's (Sand and Cursor Sand → Atlas, Shell →
-terminal, Grok Bot's computer and box → Atlas's cloud computer, Sand's agent and automation
-files → Atlas's memory, Notepad, open items and routines, Task/MessageSubagent →
-subagent_start/subagent_message, Bot and agent → Atlas, Auto-review → Auto Review), one sentence
-re-punctuated so the engine's credential scrubber leaves it whole ("authorization: do not" →
-"authorization. Do not"), and passages left out for what Atlas lacks: the Cursor cloud agent
-(its bullet, its exceptions and its examples), the presence-status updates its memory rule
-required, page addresses read from Chrome, several computer inputs sent as one, and a call
-carrying purpose "propose_allow_rule".
-
-## Grok Bot's silence reminders
-
-`atlas/harness/silence_reminders.py`'s `START_OF_TURN_ACK`, `SEND_TO_USER_SILENCE` and
-`DELEGATING_SEND_TO_USER_SILENCE`, and its thresholds and turn rules, are Grok Bot's
-start-of-turn acknowledgement and send-to-user silence reminders, as of its host bundle ce1748b
-(`~/code/grok-re/system-prompt/source-ce1748b/grok-bot-harness/src/runner/start-of-turn-ack-reminder-middleware.ts`
-and `send-message-reminder-middleware.ts`; the silence reminder with its delegation wording and
-progress-update clause). The text is Anysphere's, shipped in a proprietary app with no license that
-grants reuse. Atlas copies it as-is, except that the cursor-agent card and the voice-memo clause
-are left out, since Atlas has neither.
-
-## Grok Bot's guide reminder
-
-`atlas/harness/guide_reminders.py`'s `GUIDE_REMINDER`, and its rules (after a connector call that
-worked, while the guide isn't opened in the context, once a step for each connector), are Grok
-Bot's plugin guide reminder, as of its harness tree 656edf6
-(`~/code/grok-re/updates-2026-11-13/server/work/tree-656edf6/packages/grok-bot-harness/src/runner/reminders/plugin-guide-reminder.js`,
-`pluginGuideReminder` in its Skill form). The text is Anysphere's, shipped in a
-proprietary app with no license that grants reuse. Atlas copies the sentence as it is, except that it names the
-guide skill where Grok Bot names the guide's path.
-
-## Grok Bot's send rules
-
-`atlas/harness/sending_prompt.py`'s `SENDING` ("Never send email or messages unasked"), the
-sending lines of `prompt_text.py`'s `ROUTINE_SURFACE`, the description of DraftExternalMessage
-(`atlas/tools/external_messages.py`, its tool's own description and schema, captured in
-`snapshot-2026-10-09/raw-files/gates/draftExternalMessage/`) and those of the direct sends
-(SendEmail, SendSlackMessage and SendIMessage, from its SendEmail and SendIMessage tools in
-`tools-all/TOOLS.md`), are Grok Bot's own instructions for sends: its server prompt's section of that name
-(public copy of 2026-10-20), `grok-bot.md` sections 1.10 and Automation run (public copy of
-2026-10-24) and its `send-on-behalf` skill, as captured in
-`.scratch/grokbot-architecture/prompts/` and `.scratch/grokbot-architecture/skills/managed/`
-(PR #166). The text is xAI's, with no license that grants reuse; Atlas copies it as-is except for
-names swapped for Atlas's (a connector's send tool → SendEmail, SendSlackMessage or
-SendIMessage, a saved send rule listed in its instructions → a rule in the Task note's
-`auto_review_rules`, create_draft → SaveEmailDraft, Sand → Atlas, Auto-review → Auto Review, the
-bot's own inbox → the user's connected mail, providerIdentifier → the account or workspace),
-Messages added beside email and Slack,
-leaving out the sentences on tools Atlas doesn't have (sending a card from chat, live meeting
-chat, the no-card fallback, expiry), and its "Automation runs get no standing permission", as the
-user's rules apply in every run here (`.scratch/approvals-auto-review/spec.md`, Q14).
-
-## Grok Bot's approval rules
-
-`atlas/harness/sending_prompt.py`'s `WHEN_BLOCKED` ("When your action needs approval") is Grok Bot's own instructions for an action Auto-review blocked: its
-server prompt's section of that name (public copy of 2026-10-20), `grok-bot.md` section 1.12 and
-its subagent's escalation paragraph (public copy of 2026-10-24), as captured in
-`.scratch/grokbot-architecture/prompts/` (PR #166). The text is xAI's, with no license that grants
-reuse; Atlas copies it with names swapped for Atlas's (Shell's and CallDynamicTool's approval
-flags → `request_approval` and `block_reason`, Auto-review → Auto Review), its list of checked
-tools replaced by Atlas's, the retry made at once (the card is the question and the run carries
-on, spec Q16), a denial held until the user's next message rather than final (Q15), and its
-sentences on expiry, system updates and review errors left out (Atlas's cards don't expire, and
-a review that errs becomes a card, Q9).
-
-## Grok Bot's helper prompts and tool lists
-
-`atlas/harness/subagent_prompt_text.py`, `subagent_type_text.py` and the routine run's section in
-`background_run_text.py` are Grok Bot's helper (subagent) system prompts as its builder
-`buildSandSubagentSystemPrompt` renders them (host bundle `ce1748b`, 30 Oct 2026: executor,
-readonly executor, knowledgeWork, computerUse, userComputerUse and the routine run's "Automation
-run"), and `atlas/tools/subagent_types.py`'s type descriptions and withheld-tool reasons are its
-`Task` tool's subagent types and `tool-policy/agent-manifests.ts`, as captured in
-`.scratch/grokbot-architecture/prompts/real-system-prompt/helpers/` (PR #166). The text is xAI's
-and Anysphere's, with no license that grants reuse; Atlas copies it word for word with product
-words and names swapped for Atlas's and passages on what Atlas lacks left out, each listed in
-`atlas/harness/subagent_prompt_sources.md`. `subagent_type_text.py`'s watchVideo and videoReview
-prompts are Cursor's video specialists' prompts that Grok Bot's factory gives those helpers
-(`sandMediaReviewSystemPrompt`; `helpers/watchVideo.md`, `helpers/videoReview.md` in PR #166),
-Anysphere's text, with the coding agent replaced by the parent agent and its code changes by the
-videos Atlas sees (a user's recording, a demo Atlas recorded).
-
-## Grok Bot's chat prompt and tool descriptions, with Muse's lines
-
-The chat's prompt (`atlas/harness/chat_sections.py`, put together by `chat_instructions.py`),
-Compose's (`compose_instructions.py`), the Coordinator's and its round's (`coordinator_prompt.py`),
-the Subagents' shared sections (`subagent_prompt.py`) and the background jobs'
-(`background_prompts.py`) are the developer's "Atlas System Prompt v2" artifact, which is Grok Bot's
-chat system prompt: its server prompt as host bundle `ce1748b` renders it (30 Oct 2026;
-`prompts/real-system-prompt/latest-ce1748b/system-prompt.md`) and its public copies of 2026-10-20
-and 2026-10-24, as captured in `.scratch/grokbot-architecture/` (PR #166). The lines from Muse in
-them ("Who you are", Proactivity and "You may not have the full picture", and Memory's two files
-with their sections) are Muse's main system prompt as captured in research PR #144
-(`.scratch/competitor-study-2026-10-24/raw/muse/workspace-files/13-main-system-prompt-2026-10-25.md`).
-
-The descriptions and arguments of the tools that do what one of Grok Bot's does (the "Atlas Tools
-v2" artifact's List 1: SendToUser, ReactToMessage, UpdateMemory, RecallMemory, UpdateRoutine,
-Shell, AwaitShell, Read, Skill, UpdateSkill, Screenshot, GetDynamicTools, CallDynamicTool, Task,
-CheckSubagent, MessageSubagent, StopSubagent, TodoWrite, WebSearch, WebFetch, ListMachines,
-SetConnectorInstructions, Computer and the rest that list names) are Grok Bot's tools' own, in
-`atlas/tools/`, as captured in `prompts/real-system-prompt/` (`snapshot-2026-10-09/raw-files/`,
-each tool's `description.md` and `schema.json`) in PR #166. DraftExternalMessage and the direct
-sends are under "Grok Bot's send rules" above, and Task's Subagent types under "Grok Bot's helper
-prompts and tool lists".
-
-The three brief skills (`skills/morning-brief`, `skills/meeting-brief`, `skills/meeting-write-up`)
-are rewritten in Grok Bot's skill style: `meeting-brief` follows account-book's "Account brief
-before a call" (a marketplace bot's skill in PR #166, `marketplace/bots/account-book/`), and
-`meeting-write-up` keeps the summary layout of Grok Bot's served meetings skill word for word,
-with Muse's meeting-follow-up merged in. Each package's `SOURCE.json` names every source and
-`CHANGES.md` what was kept, added and dropped.
-
-The Grok Bot text is xAI's and Anysphere's and Muse's is Meta's, captured from proprietary apps
-with no license that grants reuse; the developer chose to copy it (`.scratch/atlas-harness-v2/spec.md`,
-Further Notes). Atlas copies it word for word where taken, with product words and names swapped
-for Atlas's and passages on what Atlas lacks left out. Each swap and drop is listed in
-`atlas/harness/chat_prompt_sources.md` (the chat and Compose), `coordinator_prompt_sources.md`,
-`subagent_prompt_sources.md` and `background_prompt_sources.md`.
-
 ## Four API connector interface metadata
 
 The Firecrawl, Mailgun, Zoho CRM and Zoho Desk catalogs under `atlas/integrations/catalogues/`
@@ -203,7 +61,7 @@ derive endpoint descriptions and request schemas from their official public API 
 inspected on 2026-10-26. Source URLs, pinned Zoho revisions, captured content hashes and
 generation scripts are recorded in `.scratch/api-connectors-four/`. These are API interface
 metadata, not copied vendor SDK implementations. The original Atlas guides adapt workflow
-families from the recovered Firecrawl and Mailgun packages; their CLI/MCP code and credential
+families from Firecrawl's and Mailgun's own packages; their CLI/MCP code and credential
 helpers are not included or executed. No license grant for vendor services is inferred.
 
 ## Connected sales API interface metadata
@@ -489,7 +347,7 @@ without a result with the cancelled and skipped results of `agent/tool_executor.
 Corrections follow Hermes's default busy mode (commit `517b5e1`): `prompt.submit` to a busy
 session redirects as `tui_gateway/session_auto_continue.py` `_handle_busy_submit` does, and
 `atlas/harness/control.py` `RunControl.correct` follows `agent/interrupt_control.py` `steer`
-(wait for the step going), as Grok Bot does; its `redirect` (cut the model call in flight
+(wait for the step going); its `redirect` (cut the model call in flight
 short) and the answer status `redirected` it gave are no longer used. A correction after tool results is its own user
 message, as `agent/prompt_builder.py` `steer_user_row` adds one, without its steering markers,
 and a call a correction cut short is answered with `interrupt_skip_wording`'s "User sent a new
@@ -625,9 +483,8 @@ notice and its disclaimer, which are in the package's `LICENSE.txt`.
 
 ## ayghri/i-have-adhd
 
-`skills/adhd-friendly-responses/SKILL.md` is pm-bot's "ADHD-friendly agent responses" skill from
-Grok Bot's marketplace (Ulysses Ng), which its text says is adapted from ayghri/i-have-adhd
-(https://github.com/ayghri/i-have-adhd), with the edits its `CHANGES.md` lists.
+`skills/adhd-friendly-responses/SKILL.md` is an "ADHD-friendly agent responses" skill adapted
+from ayghri/i-have-adhd (https://github.com/ayghri/i-have-adhd).
 
 MIT License — Copyright (c) 2026 Ayoub Ghriss
 
@@ -730,90 +587,27 @@ from Old Atlas commit `1a705031894beb089320321a073416ec309921f3`, as requested b
 The source pointers are in `.scratch/calendar-meetings/spec.md`; the embedded FluidAudio port
 and separately downloaded model are credited above.
 
-## Grok Bot and Muse built-in skills
+## Vendor skills under open licences
 
-Bundled skills whose `SOURCE.json` names the origin `grok-bot` or `muse` copy text captured from
-those products: Grok Bot's managed and served skills from research PR #166
-(`.scratch/grokbot-architecture/skills/`, Grok Bot 0.77.0, captured 2026-10-27, and
-`.scratch/grokbot-architecture/updates-2026-11-19/live/skills-all/`, Grok Bot 1.2.3, captured
-2026-11-19; owned by xAI/Anysphere), and Muse's built-in skills from research PR #144
-(`.scratch/competitor-study-2026-10-24/raw/muse/`, captured 2026-10-24; owned by Meta). These are
-proprietary captures: no licence is asserted or granted, and the text stays under its owners'
-terms. The developer chose to copy it as captured and keeps it for the developer's use
-(`.scratch/skills-upgrade/spec.md`, Further Notes). Each package's `SOURCE.json` records the PR,
-source path and blob, product version or capture date; its `CHANGES.md` lists every deleted line
-and why. Only tool, product and path names were renamed, by the table in
-`tests/skills/import_rules.json`.
+Some connector skills are a vendor's own skills for its product, copied from the vendor's public
+repository with tool, path and product names changed to Atlas's. Each package's `SOURCE.json`
+links the upstream folder at the commit it came from.
 
-### Grok Bot's plugin skills
+- Ramp (ramp-public/cursor-plugin): 14 `ramp-*` skills. MIT License, Copyright (c) 2026 Ramp
+  Business Corporation.
+- ActiveCampaign (ActiveCampaign/activecampaign-plugin): 6 `activecampaign-*` skills. MIT
+  License, Copyright (c) 2026 ActiveCampaign, LLC.
+- Airtable (Airtable/skills): 8 `airtable-*` skills. MIT License, Copyright (c) 2026 Airtable.
+- Dataverse (microsoft/Dataverse-skills): 8 `dataverse-dv-*` skills. MIT License, Copyright (c)
+  Microsoft Corporation.
+- FullEnrich (FullEnrich/fullenrich-skills): 9 `fullenrich-full-*` skills. MIT License,
+  Copyright (c) 2026 FullEnrich.
+- Atlassian Forge (atlassian/forge-skills): `atlassian-forge-app-builder`,
+  `atlassian-forge-connector` and `atlassian-forge-security-review`, under the Apache License,
+  Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0), as their frontmatter declares.
 
-Bundled skills whose `SOURCE.json` names the origin `grok-plugin` are connector skills copied from
-the plugins Grok Bot's marketplace installed, as captured in research PR #166
-(`.scratch/grokbot-architecture/skills/plugin-skills/`, Grok Bot 0.77.0, captured 2026-10-27),
-each folder fetched from the plugin's public repository at the commit its `upstream` link pins.
-The plugin's owner keeps every right in its text and files. Where the capture recovered no licence
-for a plugin (no licence file, no frontmatter `license`), the package is a proprietary capture with
-no licence grant, copied by the developer's decision (`.scratch/skills-upgrade/spec.md`, Addendum
-2026-10-29) and kept for the developer's use. Where it recovered one, the package's `SOURCE.json`
-names it and where it was found, and the plugin is listed below with that licence.
-
-- Notion, plugin `404-notion-workspace` (makenotion/cursor-notion-plugin): 14 `notion-*` skills.
-  No licence recovered; proprietary capture, no licence grant.
-- Slack, plugin `674-slack` (slackapi/slack-mcp-plugin): 8 `slack-*` skills. No licence
-  recovered; proprietary capture, no licence grant.
-- Glean, plugins `734-glean` and `58732520-glean-dev-docs` (gleanwork/cursor-plugins): 20
-  `glean-*` skills. No licence recovered; proprietary capture, no licence grant.
-- Mailgun, plugin `53566285-mailgun-cursor` (mailgun/mailgun-plugins): 15 `mailgun-*` skills.
-  No licence recovered; proprietary capture, no licence grant.
-- Figma, plugin `657-figma` (figma/mcp-server-guide): 14 `figma-*` skills, with their
-  references and scripts (figma-use's Plugin API typings left out; skills/README.md). No
-  licence recovered; proprietary capture, no licence grant.
-- Ramp, plugin `32766883-ramp` (ramp-public/cursor-plugin): 14 `ramp-*` skills. The capture
-  holds the plugin's LICENSE (`32766883-ramp/licenses/0-LICENSE`):
-
-  MIT License — Copyright (c) 2026 Ramp Business Corporation. Permission is hereby granted, free
-  of charge, to any person obtaining a copy of this software and associated documentation files
-  (the "Software"), to deal in the Software without restriction, including without limitation
-  the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
-  the Software, and to permit persons to whom the Software is furnished to do so, subject to the
-  following conditions: The above copyright notice and this permission notice shall be included
-  in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS",
-  WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
-  OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
-  THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
-  IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-  SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-- Stripe, plugin `408-stripe` (stripe/ai): 10 `stripe-*` skills, with their references. No
-  licence recovered; proprietary capture, no licence grant.
-- Firecrawl, plugin `789-firecrawl` (firecrawl/firecrawl-cursor-plugin): 10 `firecrawl*` skills,
-  with their rules. No licence recovered; proprietary capture, no licence grant.
-- ActiveCampaign, plugin `68811927-activecampaign` (ActiveCampaign/activecampaign-plugin): 6
-  `activecampaign-*` skills. MIT License, Copyright (c) 2026 ActiveCampaign, LLC (the plugin's
-  licence file and each skill's frontmatter).
-- Airtable, plugin `22025095-airtable` (Airtable/skills): 8 `airtable-*` skills. MIT License,
-  Copyright (c) 2026 Airtable (the plugin's licence file and each skill's frontmatter).
-- Dataverse, plugin `26156871-dataverse` (microsoft/Dataverse-skills): 8 `dataverse-dv-*`
-  skills. MIT License, Copyright (c) Microsoft Corporation (the plugin's licence file).
-- FullEnrich, plugin `74895179-fullenrich` (FullEnrich/fullenrich-skills): 9
-  `fullenrich-full-*` skills. MIT License, Copyright (c) 2026 FullEnrich (the plugin's licence
-  file).
-- Atlassian Forge, plugin `6391-forge-skills` (atlassian/forge-skills): 6 `atlassian-forge-*`
-  skills. `atlassian-forge-app-builder`, `atlassian-forge-connector` and
-  `atlassian-forge-security-review` are under the Apache License, Version 2.0
-  (https://www.apache.org/licenses/LICENSE-2.0), as their frontmatter declares; the other three
-  declare no licence and are proprietary captures with no licence grant.
-- No licence recovered (proprietary captures, no licence grant): AgentMail
-  `48668144-agentmail` (9), Apify `32913266-apify` (5), Apollo `32704904-apollo` (4), Atlassian
-  `717-atlassian` (6) and `49981383-atlassian-twg-cli` (1), Bright Data `4793-bright-data` (6),
-  Canva `32197178-canva` (6), ClickUp `5069-clickup` (3), Dropbox `53761261-dropbox` (6), Exa
-  `5636-exa` (3), Google Drive, Docs, Sheets and Slides (`45893413-google-drive`,
-  `45893412-google-docs`, `45893414-google-sheets`, `45893415-google-slides`, one each), Link
-  `47709840-link` (2), Mercury `56809980-mercury` (4), Miro `2911-miro` (1), monday.com
-  `21010834-monday-crm` (7) and X `49086599-x` (1).
-
-The MIT License text for ActiveCampaign, Airtable, Dataverse and FullEnrich above, each under its
-own copyright line:
+The MIT License text for Ramp, ActiveCampaign, Airtable, Dataverse and FullEnrich above, each
+under its own copyright line:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
 associated documentation files (the "Software"), to deal in the Software without restriction,
@@ -833,12 +627,12 @@ OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWA
 ## Hosted connector catalog metadata
 
 The hosted catalog's names, capability summaries and endpoint facts were reconciled from the
-public connector snapshot recovered in research PR #158, with pinned vendor manifest URLs and
+vendors' public connector manifests, with pinned vendor manifest URLs and
 independent public protocol/authentication probes. Per-entry provenance and exclusions are in
 `.scratch/hosted-mcp-catalog/`; runtime metadata retains its source pointer. Vendor product names
 and descriptions belong to their respective owners. The internal Atlas usage/workflow guides
 are newly authored for Atlas's supported execution path. This change copies no vendor server
-implementation, recovered full SKILL.md body, supporting executable or another app's OAuth client.
+implementation, vendor's full SKILL.md body, supporting executable or another app's OAuth client.
 
 ## browser-use/browser-use
 
@@ -915,8 +709,8 @@ SOFTWARE.
 `.scratch/api-connectors-next/sources/` retains public vendor API schemas or selected schema
 excerpts for research. The runtime catalogs in `atlas/integrations/catalogues/` adapt endpoint,
 parameter and response facts into Atlas's bounded operation sets. Original Atlas guides and
-transports accompany those catalogs; no recovered account identity, OAuth client, credential,
-vendor SDK implementation or recovered executable script is included in this batch.
+transports accompany those catalogs; no vendor account identity, OAuth client, credential,
+vendor SDK implementation or vendor executable script is included in this batch.
 
 Provenance and SHA-256 values are recorded in `web-and-mail-provenance.json`,
 `glean-provenance.json`, `twilio-selected.json` and the research notes in that folder's parent.

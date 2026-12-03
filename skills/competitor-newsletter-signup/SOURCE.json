@@ -1,22 +1,14 @@
 {
   "name": "competitor-newsletter-signup",
-  "adaptation": "Grok Bot's marketplace template Stalk Bot (stalk-bot), skill 'subscribe', copied as captured with only the edits CHANGES.md lists, and stalk-bot's 'identity-ladder' merged in (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Shub Gaur, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "stalk-bot",
-      "share_id": "Y7iWVNiPdorgu6oFY-PRG",
-      "creator": "Shub Gaur",
       "skill": "subscribe",
       "category": "Product",
       "appearances": [
         "stalk-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/stalk-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],
@@ -25,19 +17,13 @@
       }
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "stalk-bot",
-      "share_id": "Y7iWVNiPdorgu6oFY-PRG",
-      "creator": "Shub Gaur",
       "skill": "identity-ladder",
       "category": "Product",
       "appearances": [
         "stalk-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/stalk-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

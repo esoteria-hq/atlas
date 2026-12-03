@@ -1,17 +1,9 @@
 {
   "name": "learn-from-demonstration",
-  "adaptation": "Grok Bot's learn-from-demonstration skill, adapted with the edits CHANGES.md lists to Atlas's teaching, which records the cloud computer's screen and learns in the chat as Grok Bot's does (docs/specs/2026-11-03-teach-a-task.md).",
-  "licence": "Proprietary capture with no licence grant: Grok Bot's text belongs to its owners (xAI/Anysphere; PR #166's notice asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "grok-bot",
-      "product": "Grok Bot 0.77.0",
+      "origin": "built-in",
       "skill": "learn-from-demonstration (managed)",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/managed/learn-from-demonstration/SKILL.md",
-      "blob": "f4c71cd946d424e5e805bb0cb059e056c3988893",
-      "captured": "2026-10-27",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ]

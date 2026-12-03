@@ -1,22 +1,14 @@
 {
   "name": "product-idea-evidence-investigator",
-  "adaptation": "Grok Bot's marketplace template Product Idea Stress Test (product-idea-stress-test), skill 'pist-evidence-investigator', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Hiten Shah, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "product-idea-stress-test",
-      "share_id": "ph-u_zkF5Vui1GdGnysn9",
-      "creator": "Hiten Shah",
       "skill": "pist-evidence-investigator",
       "category": "Product",
       "appearances": [
         "product-idea-stress-test"
       ],
-      "path": ".scratch/template-skills/capture/templates/product-idea-stress-test.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

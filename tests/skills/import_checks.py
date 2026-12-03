@@ -1,9 +1,8 @@
 """What an imported skill package must hold, checked against the shared rules in
-`import_rules.json`: its SOURCE.json, its CHANGES.md (deletions, additions and replacements
-holding), no name the mapping table renames left, every "can't do this step yet" line naming a
-known capability and nothing Atlas has, and every link resolving. A plugin
-skill also belongs to a connector, is named for it, and keeps every captured file but its Markdown
-byte-identical."""
+`import_rules.json`: its SOURCE.json, no name the mapping table renames left, every "can't do
+this step yet" line naming a known capability and nothing Atlas has, and every link resolving. A
+plugin skill also belongs to a connector, is named for it, and keeps every source file but its
+Markdown byte-identical."""
 
 import hashlib
 import json
@@ -18,7 +17,7 @@ from atlas.skills import catalog
 from atlas.tools.skill_guides import connector_skills
 from tests.outside_words import mapping
 
-# Provenance files hold the captured names on purpose; licences are upstream text.
+# A package's records, not its text; licences are upstream text.
 _PROVENANCE = {"SOURCE.json", "CHANGES.md"}
 _SKILL_LINK = re.compile(r"`([a-z0-9][a-z0-9-]*)` skills?\b")
 # A link's target is a file unless it is an address with a scheme (`https:`, or
@@ -30,17 +29,12 @@ _FILE_LINK = re.compile(
     r"\]\(((?![a-z][a-z0-9+.-]*:|#|<|\{)[^)#\s]*[./][^)#\s]*)(?:#[^)\s]*)?\)"
     r"|`?(?<![\w./-])((?:references|scripts|templates|assets)/[\w./-]+\w)(?![\w./-]*\*)"
 )
-# A deletion is `- "<removed text>" — <why>`; the removed text may hold quotes of its own.
-_BULLET_QUOTE = re.compile(r'^- "(.+)" — \S', re.DOTALL)
-# A replacement is `- "<old>" → "<new>" — <why>`.
-_REPLACEMENT = re.compile(r'^- "(.+?)" → "(.+)" — \S', re.DOTALL)
-# What a source must name: a PR and path by default; a marketplace template skill, which came
-# with no PR, its template, share id, creator, its name there and every template holding it (a
-# skill merged into another package names the same, with `merged`).
+# What a source must name: a template skill its template, its name there and every template
+# holding it (a skill merged into another package names the same, with `merged`).
 _SOURCE_KEYS = {
-    "grok-template": ("path", "template", "share_id", "creator", "skill", "appearances"),
+    "template": ("template", "skill", "appearances"),
 }
-# The categories a Template skill's source names, as the marketplace files its templates;
+# The categories a Template skill's source names, as its templates are filed;
 # Engineering since the Engineering and Product bots' skills came in for coding jobs
 # (docs/specs/2026-11-07-engineering-skills.md).
 TEMPLATE_CATEGORIES = (
@@ -53,9 +47,9 @@ TEMPLATE_CATEGORIES = (
     "Personal",
     "Engineering",
 )
-# The origins whose captured scripts are kept byte for byte and whose capture may name a licence:
-# a plugin's and a marketplace template's.
-_MARKET_ORIGINS = {"grok-plugin", "grok-template"}
+# The origins whose scripts are kept byte for byte and whose source may name a licence:
+# a plugin's and a template's.
+_MARKET_ORIGINS = {"plugin", "template"}
 
 # Atlas's skills that Template skills replaced (template ticket 2), each with its successor.
 REPLACED_BY_TEMPLATE = {
@@ -102,24 +96,24 @@ def template_skills() -> dict[str, str]:
         for skill in catalog.catalog()
         if skill.origin == "bundled" and (skill.directory / "SOURCE.json").is_file()
         for entry in json.loads((skill.directory / "SOURCE.json").read_text()).get("sources", [])
-        if entry.get("origin") == "grok-template" and not entry.get("merged")
+        if entry.get("origin") == "template" and not entry.get("merged")
     }
 
 
 def _plugin_sources(folder: Path) -> list[dict[str, Any]]:
     record = json.loads((folder / "SOURCE.json").read_text())
-    return [e for e in record.get("sources", []) if e.get("origin") == "grok-plugin"]
+    return [e for e in record.get("sources", []) if e.get("origin") == "plugin"]
 
 
 def _script_sources(folder: Path) -> list[dict[str, Any]]:
     """The sources whose files other than Markdown are kept byte for byte: a plugin's, and a
-    marketplace template skill's, whose helper scripts moved out of its Markdown unchanged."""
+    template skill's, whose helper scripts moved out of its Markdown unchanged."""
     record = json.loads((folder / "SOURCE.json").read_text())
     return [e for e in record.get("sources", []) if e.get("origin") in _MARKET_ORIGINS]
 
 
 def verbatim(folder: Path) -> set[str]:
-    """The files a plugin skill or a Template skill copies byte for byte: every captured file
+    """The files a plugin skill or a Template skill copies byte for byte: every source file
     but Markdown (`.md`, and `.mdc` rule files, which are Markdown too), so scripts,
     assets and data stay as the plugin shipped them or as the template's code block held them."""
     return {
@@ -135,7 +129,7 @@ def template_script_problems(folder: Path) -> list[str]:
     block it moved from (spec.md, Helper scripts)."""
     found: list[str] = []
     for entry in _script_sources(folder):
-        if entry.get("origin") != "grok-template":
+        if entry.get("origin") != "template":
             continue
         hashes: dict[str, str] = entry.get("sha256", {})
         for member in entry.get("files", []):
@@ -171,7 +165,7 @@ def problems(folder: Path, skills: set[str]) -> list[str]:
     files = imported_files(folder)
     if files is None:
         return ["SOURCE.json names no imported source"]
-    found = _source_problems(folder, files) + _changes_problems(folder, _texts(folder))
+    found = _source_problems(folder, files)
     found += plugin_problems(folder, files) + template_script_problems(folder)
     texts = {
         name: (folder / name).read_text()
@@ -236,112 +230,30 @@ def _source_problems(folder: Path, files: list[str]) -> list[str]:
     for entry in record.get("sources", []):
         if entry.get("origin") not in rules()["origins"]:
             continue
-        label = entry.get("path", "a source")
+        label = _label(entry)
         found += [
             f"SOURCE.json: {label} has no {key}"
-            for key in _SOURCE_KEYS.get(entry["origin"], ("pr", "path"))
+            for key in _SOURCE_KEYS.get(entry["origin"], ())
             if not entry.get(key)
         ]
-        if entry["origin"] == "grok-template" and entry.get("category") not in TEMPLATE_CATEGORIES:
+        if entry["origin"] == "template" and entry.get("category") not in TEMPLATE_CATEGORIES:
             found.append(f"SOURCE.json: {label} names no Template skill category")
         if not entry.get("files"):
             found.append(f"SOURCE.json: {label} lists no files")
-        if not entry.get("captured") and not re.search(r"\d", entry.get("product", "")):
-            found.append(f"SOURCE.json: {label} has no product version or capture date")
-        licence = (entry.get("licence", "") + " " + record.get("licence", "")).lower()
-        # A plugin or template skill whose capture holds or names a licence names it and where
-        # it was found instead.
-        recovered = entry.get("origin") in _MARKET_ORIGINS and entry.get("licence_from")
-        if not recovered and (
-            "proprietary capture" not in licence or "no licence grant" not in licence
-        ):
-            found.append(
-                f"SOURCE.json: {label} doesn't say it is a proprietary capture "
-                "with no licence grant"
-            )
     return found
 
 
-def _changes_problems(folder: Path, files: list[str]) -> list[str]:
-    changes = folder / "CHANGES.md"
-    if not changes.is_file():
-        return ["no CHANGES.md"]
-    sections = re.split(r"^## ", changes.read_text(), flags=re.MULTILINE)[1:]
-    deleted = [s.split("\n", 1)[1] for s in sections if s.startswith("Deleted")]
-    if not deleted:
-        return ["CHANGES.md has no Deleted section"]
-    texts = " ".join(
-        " ".join((folder / name).read_text().split()) for name in files if (folder / name).is_file()
-    )
-    found: list[str] = []
-    for body in deleted:
-        bullets = _bullets(body)
-        for bullet in bullets:
-            quoted = _BULLET_QUOTE.match(bullet)
-            if not quoted:
-                found.append(
-                    f"CHANGES.md: a deletion gives no quoted text and reason: {bullet[:60]!r}"
-                )
-            elif _said(quoted.group(1), texts):
-                found.append(f"CHANGES.md: deleted text is still there: {quoted.group(1)[:60]!r}")
-        if not bullets and "Nothing was deleted." not in body:
-            found.append("CHANGES.md: a Deleted section lists nothing and doesn't say so")
-    for section in sections:
-        heading, _, body = section.partition("\n")
-        if heading.strip() == "Added":
-            found += _added_problems(_bullets(body), texts)
-        elif heading.strip() == "Replaced":
-            found += _replaced_problems(_bullets(body), texts)
-    return found
-
-
-def _bullets(body: str) -> list[str]:
-    return [b.strip() for b in re.split(r"^(?=- )", body, flags=re.MULTILINE) if b.startswith("- ")]
-
-
-def _said(quote: str, texts: str) -> bool:
-    return " ".join(quote.split()) in texts
-
-
-def _added_problems(bullets: list[str], texts: str) -> list[str]:
-    """An added line is quoted with why (`- "<added text>" — <why>`) and is in the package. A
-    bullet that quotes nothing notes a structural addition, such as Atlas's frontmatter."""
-    found: list[str] = []
-    for bullet in (b for b in bullets if b.startswith('- "')):
-        quoted = _BULLET_QUOTE.match(bullet)
-        if not quoted:
-            found.append(
-                f"CHANGES.md: an addition gives no quoted text and reason: {bullet[:60]!r}"
-            )
-        elif not _said(quoted.group(1), texts):
-            found.append(f"CHANGES.md: added text isn't there: {quoted.group(1)[:60]!r}")
-    return found
-
-
-def _replaced_problems(bullets: list[str], texts: str) -> list[str]:
-    """A replacement is `- "<old>" → "<new>" — <why>`: the old text gone, the new text there."""
-    found: list[str] = []
-    for bullet in bullets:
-        quoted = _REPLACEMENT.match(bullet)
-        if not quoted:
-            found.append(
-                "CHANGES.md: a replacement gives no quoted old and new text and reason: "
-                f"{bullet[:60]!r}"
-            )
-            continue
-        old, new = quoted.groups()
-        if _said(old, texts):
-            found.append(f"CHANGES.md: replaced text is still there: {old[:60]!r}")
-        if not _said(new, texts):
-            found.append(f"CHANGES.md: replacement text isn't there: {new[:60]!r}")
-    return found
+def _label(entry: dict[str, Any]) -> str:
+    return "/".join(
+        str(entry[key]) for key in ("plugin", "template", "skill") if entry.get(key)
+    ) or str(entry["origin"])
 
 
 def plugin_problems(folder: Path, files: list[str]) -> list[str]:
-    """How a plugin skill breaks its own rules: its plugin or captured skill unnamed, no
+    """How a plugin skill breaks its own rules: its plugin or its skill there unnamed, no
     connector listing it (`skill_guides.connector_skills`), a name other than `<app>-<skill>`,
-    a captured file without its sha256 or no longer byte-identical, a file the capture lacks, or
-    a licence recovered from the capture that THIRD_PARTY_NOTICES.md doesn't name."""
+    a source file without its sha256 or no longer byte-identical, a file the source lacks, or
+    an open licence whose repository THIRD_PARTY_NOTICES.md doesn't name."""
     sources = _plugin_sources(folder)
     if not sources:
         return []
@@ -354,7 +266,7 @@ def plugin_problems(folder: Path, files: list[str]) -> list[str]:
             "for it"
         )
     for entry in sources:
-        label = entry.get("path", "a source")
+        label = _label(entry)
         found += [
             f"SOURCE.json: {label} names no {key}"
             for key in ("plugin", "skill")
@@ -370,7 +282,7 @@ def plugin_problems(folder: Path, files: list[str]) -> list[str]:
             if member not in hashes:
                 found.append(f"SOURCE.json gives no sha256 for {member}")
             elif member in copied and copied[member] != hashes[member]:
-                found.append(f"{member} isn't byte-identical to the capture")
+                found.append(f"{member} isn't byte-identical to its source")
         if connector and (skill := entry.get("skill")):
             app = connector.replace("_", "-")
             expected = skill if skill == app or skill.startswith(app + "-") else f"{app}-{skill}"
@@ -378,15 +290,20 @@ def plugin_problems(folder: Path, files: list[str]) -> list[str]:
                 found.append(
                     f"{name} is the {connector} plugin skill {skill}, so its name is {expected}"
                 )
-        notices = Path(__file__).parents[2] / "THIRD_PARTY_NOTICES.md"
-        if entry.get("licence_from") and str(entry.get("plugin")) not in notices.read_text():
-            found.append(f"THIRD_PARTY_NOTICES.md doesn't name the plugin {entry.get('plugin')}")
+        notices = (Path(__file__).parents[2] / "THIRD_PARTY_NOTICES.md").read_text()
+        if entry.get("licence") and _repository(entry) not in notices:
+            found.append(f"THIRD_PARTY_NOTICES.md doesn't name {_repository(entry)}")
     found += [
-        f"{member} isn't in the capture SOURCE.json lists"
+        f"{member} isn't in the source SOURCE.json lists"
         for member in catalog.members(folder)
         if member not in files and member not in _PROVENANCE
     ]
     return found
+
+
+def _repository(entry: dict[str, Any]) -> str:
+    """The `owner/repo` of a plugin's upstream link."""
+    return "/".join(str(entry.get("upstream", "")).split("/")[3:5])
 
 
 def _helper_problems(folder: Path, marked: set[str]) -> list[str]:

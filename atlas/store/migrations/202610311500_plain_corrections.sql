@@ -1,5 +1,5 @@
--- A correction is sent as a plain user message, as Grok Bot delivers a message sent while it
--- works, and the prompt doesn't explain Hermes's out-of-band markers: a correction stored wrapped
+-- A correction is sent as a plain user message, as a message sent while Atlas works is, and the
+-- prompt doesn't explain Hermes's out-of-band markers: a correction stored wrapped
 -- in them is unwrapped, so history reads as a correction is sent.
 WITH markers AS (
     SELECT

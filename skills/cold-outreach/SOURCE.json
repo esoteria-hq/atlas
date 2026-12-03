@@ -27,19 +27,13 @@
       "url": "https://github.com/coreyhaines31/marketingskills/blob/28e4a81a3464475cbccc3c2bbcfe414bcabae32b/skills/cold-email/references/outbound-plays.md"
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "pg",
-      "share_id": "i03IaF768-ielyzegoGye",
-      "creator": "Krista Letz",
       "skill": "Draft a first touch",
       "category": "Sales",
       "appearances": [
         "pg"
       ],
-      "path": ".scratch/template-skills/capture/templates/pg.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "references/first-touch.md"
       ],
@@ -49,19 +43,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "pg",
-      "share_id": "i03IaF768-ielyzegoGye",
-      "creator": "Krista Letz",
       "skill": "Draft a follow-up",
       "category": "Sales",
       "appearances": [
         "pg"
       ],
-      "path": ".scratch/template-skills/capture/templates/pg.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "references/sequence-quality.md"
       ],
@@ -71,19 +59,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "sequencer",
-      "share_id": "6xnxd_CHg0cXVMQCwnRrZ",
-      "creator": "Simon Lackowski",
       "skill": "outbound-voice",
       "category": "Sales",
       "appearances": [
         "sequencer"
       ],
-      "path": ".scratch/template-skills/capture/templates/sequencer.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "references/sequence-quality.md"
       ],
@@ -93,19 +75,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "sell-bot",
-      "share_id": "znrhzY4AYMg4v3QTfU0IJ",
-      "creator": "Shub Gaur",
       "skill": "draft-email",
       "category": "Sales",
       "appearances": [
         "sell-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/sell-bot.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md",
         "references/sequence-quality.md",
@@ -119,19 +95,13 @@
       "merged": true
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "signal-prospector",
-      "share_id": "wsbOPOkHApmIYLrErnC4e",
-      "creator": "Krista Letz",
       "skill": "first-touch-drafts",
       "category": "Sales",
       "appearances": [
         "signal-prospector"
       ],
-      "path": ".scratch/template-skills/capture/templates/signal-prospector.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "references/first-touch.md"
       ],

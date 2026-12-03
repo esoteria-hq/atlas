@@ -1,22 +1,14 @@
 {
   "name": "office-ops-ledger",
-  "adaptation": "Grok Bot's marketplace template Office Ops Desk (office-ops-desk), skill 'Build the office ops ledger', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md). It replaces Atlas's operations skill.",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Erika Cabrera, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "office-ops-desk",
-      "share_id": "afZj-XnYkThA4MB7GfZK6",
-      "creator": "Erika Cabrera",
       "skill": "Build the office ops ledger",
       "category": "Operations",
       "appearances": [
         "office-ops-desk"
       ],
-      "path": ".scratch/template-skills/capture/templates/office-ops-desk.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

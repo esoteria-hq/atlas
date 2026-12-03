@@ -1,27 +1,20 @@
 {
   "name": "ramp-approval-dashboard",
-  "adaptation": "Grok Bot's Ramp plugin skill approval-dashboard (plugin 32766883-ramp), copied with every captured file and only the edits CHANGES.md lists.",
-  "licence": "MIT, from the plugin's LICENSE as the capture holds it (32766883-ramp/licenses/0-LICENSE): Copyright (c) 2026 Ramp Business Corporation. THIRD_PARTY_NOTICES.md carries the licence text.",
+  "licence": "MIT, Copyright (c) 2026 Ramp Business Corporation; THIRD_PARTY_NOTICES.md holds the licence text.",
   "sources": [
     {
-      "origin": "grok-plugin",
-      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "origin": "plugin",
       "plugin": "32766883-ramp",
       "skill": "approval-dashboard",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
       "folder": "32766883-ramp/skills/approval-dashboard/",
-      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
       "upstream": "https://github.com/ramp-public/cursor-plugin/tree/d3f9e168889cbd540602c66a958e97c0d4514052/skills/approval-dashboard",
-      "captured": "2026-10-27",
-      "licence": "MIT",
-      "licence_from": "32766883-ramp/licenses/0-LICENSE (sha256 5cc9c2ca2857164bef9c41239935abcaac5f6e4a57de174e05f65b9815f6b4da)",
       "files": [
         "SKILL.md"
       ],
       "sha256": {
         "SKILL.md": "4722d0f803c5c90254d06df2e250e68a5dd468543d917e910811972eda331bef"
-      }
+      },
+      "licence": "MIT"
     }
   ]
 }

@@ -43,5 +43,5 @@ business outcome. This guide does not add missing REST endpoints or CLI/runtime 
 Catalog/manifest source: https://github.com/krea-ai/skills/blob/ea45cca6b347cfa175b3a83a4b9abbf072e0af3f/mcp.json
 Public endpoint evidence: `.scratch/hosted-mcp-catalog/endpoint-evidence.json` and the supplemental
 public tools/authentication evidence (2026-10-26). This is not an authenticated account or
-business-result check. This Atlas-authored guide uses supported execution; no recovered vendor
+business-result check. This Atlas-authored guide uses supported execution; no vendor
 script, local install command or full third-party instruction body is executed by this package.

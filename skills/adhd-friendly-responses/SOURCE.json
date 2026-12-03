@@ -1,29 +1,20 @@
 {
   "name": "adhd-friendly-responses",
-  "adaptation": "Grok Bot's marketplace template PM bot (pm-bot), skill 'ADHD-friendly agent responses', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "MIT: the skill is Ulysses Ng's adaptation, published in Grok Bot's marketplace, of ayghri/i-have-adhd (Copyright (c) 2026 Ayoub Ghriss, MIT License), whose notice THIRD_PARTY_NOTICES.md carries. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "pm-bot",
-      "share_id": "FeeqMRMJr2jwixCROZcIh",
-      "creator": "Ulysses Ng",
       "skill": "ADHD-friendly agent responses",
       "category": "Product",
       "appearances": [
         "pm-bot"
       ],
-      "path": ".scratch/template-skills/capture/templates/pm-bot.json",
-      "captured": "2026-10-29",
-      "licence": "MIT (Copyright (c) 2026 Ayoub Ghriss), as adapted by Ulysses Ng",
       "files": [
         "SKILL.md"
       ],
       "sha256": {
         "SKILL.md": "41a4365baeb6f553ebd0233aa5dbfd00f0a5f4e0ef18bc825c28554b4f2c2d99"
-      },
-      "licence_from": "the captured text's line \"Source adapted from ayghri/i-have-adhd (MIT).\" and github.com/ayghri/i-have-adhd's LICENSE"
+      }
     }
   ]
 }

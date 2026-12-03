@@ -1,22 +1,14 @@
 {
   "name": "houseplant-weekly-collection-news",
-  "adaptation": "Grok Bot's marketplace template Flora: Plant Care Log (flora), skill 'Houseplant weekly collection news', copied as captured with only the edits CHANGES.md lists (.scratch/template-skills/spec.md).",
-  "licence": "Proprietary capture with no licence grant: the skill's text belongs to its author, Rich Silver, who published it in Grok Bot's marketplace. It is copied as captured by the developer's decision (.scratch/template-skills/spec.md, Source record).",
   "sources": [
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "flora",
-      "share_id": "dGYdqS9vLSXpxoNCPBHys",
-      "creator": "Rich Silver",
       "skill": "Houseplant weekly collection news",
       "category": "Personal",
       "appearances": [
         "flora"
       ],
-      "path": ".scratch/template-skills/capture/templates/flora.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

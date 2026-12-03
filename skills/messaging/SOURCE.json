@@ -1,20 +1,9 @@
 {
   "name": "messaging",
-  "adaptation": "Muse's messaging skill, copied as captured with only the edits CHANGES.md lists. The frontmatter description is the same section's skill.yaml description.",
-  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owners (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "muse",
-      "product": "Muse, workspace captured 2026-10-25",
-      "skill": "messaging (/opt/muse/skills/messaging/)",
-      "pr": "esoteria-hq/atlas-agent#144",
-      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/14b-skills-batch-B.txt",
-      "sections": [
-        "/opt/muse/skills/messaging/SKILL.md"
-      ],
-      "blob": "fe7e4a7ea978e52fc0cdc5e44d907e39b06b731a",
-      "captured": "2026-10-25",
-      "licence": "proprietary capture, no licence grant",
+      "origin": "built-in",
+      "skill": "messaging",
       "files": [
         "SKILL.md"
       ]

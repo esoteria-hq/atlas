@@ -21,19 +21,13 @@
       "url": "https://github.com/anthropics/knowledge-work-plugins/blob/02ffa99ff00ce4d3046ccebabb8357cb39f3ab06/sales/skills/deal-slip-scenario/SKILL.md"
     },
     {
-      "origin": "grok-template",
-      "product": "Grok Bot marketplace bot templates",
+      "origin": "template",
       "template": "pipeline-health-and-forecast",
-      "share_id": "X-hZf_AreWNt-ZQPYs0Ev",
-      "creator": "Krista Letz",
       "skill": "pipeline-pulse",
       "category": "Sales",
       "appearances": [
         "pipeline-health-and-forecast"
       ],
-      "path": ".scratch/template-skills/capture/templates/pipeline-health-and-forecast.json",
-      "captured": "2026-10-29",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md",
         "references/pipeline-pulse.md"

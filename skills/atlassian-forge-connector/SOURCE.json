@@ -1,21 +1,13 @@
 {
   "name": "atlassian-forge-connector",
-  "adaptation": "Grok Bot's Atlassian Forge plugin skill forge-connector (plugin 6391-forge-skills), copied with every captured file and only the edits CHANGES.md lists.",
-  "licence": "Apache-2.0, as the captured SKILL.md frontmatter declares for this skill (license: Apache-2.0). The text belongs to its owners (Atlassian (atlassian/forge-skills)); THIRD_PARTY_NOTICES.md names the plugin and carries the licence.",
+  "licence": "Apache-2.0, Atlassian; THIRD_PARTY_NOTICES.md holds the licence text.",
   "sources": [
     {
-      "origin": "grok-plugin",
-      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "origin": "plugin",
       "plugin": "6391-forge-skills",
       "skill": "forge-connector",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part2.zip",
       "folder": "6391-forge-skills/skills/forge-connector/",
-      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
       "upstream": "https://github.com/atlassian/forge-skills/tree/4f04ae02879435f23808a4798da28f75d3ab74c3/skills/forge-connector",
-      "captured": "2026-10-27",
-      "licence": "Apache-2.0",
-      "licence_from": "the captured SKILL.md frontmatter (license: Apache-2.0)",
       "files": [
         "README.md",
         "SKILL.md",
@@ -35,7 +27,8 @@
         "tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         "tests/test_forge_env.py": "221b3dc1ad9e23022aed6b73c59aa7e68a19ed530674b00690bfad07abf65fa1",
         "tests/test_scaffold_connector.py": "bd42e25932440466af97d4a335f6786576e2e9e07d7ab195ce2e15b044599614"
-      }
+      },
+      "licence": "Apache-2.0"
     }
   ]
 }

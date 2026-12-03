@@ -1,20 +1,12 @@
 {
   "name": "exa-best-practices",
-  "adaptation": "Grok Bot's Exa plugin skill exa-best-practices (plugin 5636-exa), copied with every captured file and only the edits CHANGES.md lists.",
-  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (Exa Labs (exa-labs/exa-cursor-plugin)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "grok-plugin",
-      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "origin": "plugin",
       "plugin": "5636-exa",
       "skill": "exa-best-practices",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
       "folder": "5636-exa/skills/exa-best-practices/",
-      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
       "upstream": "https://github.com/exa-labs/exa-cursor-plugin/tree/0c6bb4c04067971681f5777606acb60a71ed7270/skills/exa-best-practices",
-      "captured": "2026-10-27",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md"
       ],

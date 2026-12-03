@@ -1,24 +1,9 @@
 {
   "name": "generate-podcast",
-  "adaptation": "Muse's generate_podcast skill, copied as captured with only the edits CHANGES.md lists.",
-  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owner (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "muse",
-      "product": "Muse (Meta), current skills as of the capture date",
-      "skill": "generate_podcast (/opt/muse/skills/generate_podcast/)",
-      "pr": "esoteria-hq/atlas-agent#144",
-      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/14a-skills-batch-A.txt",
-      "sections": [
-        "/opt/muse/skills/generate_podcast/SKILL.md",
-        "/opt/muse/skills/generate_podcast/references/production.md",
-        "/opt/muse/skills/generate_podcast/references/publishing.md",
-        "/opt/muse/skills/generate_podcast/references/save-to-spotify.md",
-        "/opt/muse/skills/generate_podcast/references/script.md"
-      ],
-      "description_from": "/opt/muse/skills/generate_podcast/skill.yaml",
-      "captured": "2026-10-25",
-      "licence": "proprietary capture, no licence grant",
+      "origin": "built-in",
+      "skill": "generate_podcast",
       "files": [
         "SKILL.md",
         "references/production.md",

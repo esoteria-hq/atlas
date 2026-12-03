@@ -1,4 +1,4 @@
--- Each Auto Review rule keeps where its words came from, Grok's `text_source`, beside where the
+-- Each Auto Review rule keeps where its words came from (`text_source`), beside where the
 -- user saved it (`source`): typed by the user, the reviewer's suggestion saved by Always allow, a
 -- draft card's sentence for its recipients, or an "Add rule?" card from the user's chat request.
 -- An edit in Settings makes the words the user's own. NULL from a release that writes none, read

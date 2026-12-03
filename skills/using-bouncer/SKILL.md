@@ -19,7 +19,7 @@ Its stable app identifier is `bouncer`. Its display name is Bouncer.
 If a future supported release enables this provider, discover the currently available account
 and operation schema with `SearchAppActions`, then use the exact returned action and connection
 with `RunAppAction`. Keep account permissions, selected sources, operation effects and runtime
-review intact. Copying a recovered vendor skill cannot supply missing capabilities or grants.
+review intact. Copying a vendor's own skill cannot supply missing capabilities or grants.
 
 Read `references/workflows.md` for the prepared task procedure and `using-connected-apps` for
 shared account, pagination and outcome rules. Credentials stay in Atlas's authenticated

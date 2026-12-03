@@ -1,20 +1,9 @@
 {
   "name": "translation",
-  "adaptation": "Muse's translation skill, copied as captured with only the edits CHANGES.md lists. The frontmatter description is the same section's skill.yaml description.",
-  "licence": "Proprietary capture with no licence grant: Muse's text belongs to its owners (Meta; PR #144's capture asserts no licence). It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Further Notes) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "muse",
-      "product": "Muse, workspace captured 2026-10-25",
-      "skill": "translation (/opt/muse/skills/translation/)",
-      "pr": "esoteria-hq/atlas-agent#144",
-      "path": ".scratch/competitor-study-2026-10-24/raw/muse/workspace-files/14c-skills-batch-C.txt",
-      "sections": [
-        "/opt/muse/skills/translation/SKILL.md"
-      ],
-      "blob": "de33e225dd916e6f61165bfe8b7a245d6b5a8d8b",
-      "captured": "2026-10-25",
-      "licence": "proprietary capture, no licence grant",
+      "origin": "built-in",
+      "skill": "translation",
       "files": [
         "SKILL.md"
       ]

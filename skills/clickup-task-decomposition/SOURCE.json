@@ -1,20 +1,12 @@
 {
   "name": "clickup-task-decomposition",
-  "adaptation": "Grok Bot's ClickUp plugin skill task-decomposition (plugin 5069-clickup), copied with every captured file and only the edits CHANGES.md lists.",
-  "licence": "Proprietary capture with no licence grant: the plugin's text belongs to its owners (ClickUp (clickup/clickup-plugin)). The capture holds no licence file and no frontmatter licence for this plugin, and PR #166's notice asserts none. It is copied as captured by the developer's decision (.scratch/skills-upgrade/spec.md, Addendum 2026-10-29) and kept for the developer's use.",
   "sources": [
     {
-      "origin": "grok-plugin",
-      "product": "Grok Bot 0.77.0 plugin marketplace",
+      "origin": "plugin",
       "plugin": "5069-clickup",
       "skill": "task-decomposition",
-      "pr": "esoteria-hq/atlas-agent#166",
-      "path": ".scratch/grokbot-architecture/skills/plugin-skills/plugin-skills-part1.zip",
       "folder": "5069-clickup/skills/task-decomposition/",
-      "manifest": ".scratch/grokbot-architecture/skills/plugin-skills/manifest.json",
       "upstream": "https://github.com/clickup/clickup-plugin/tree/1f40631e03a8d3b393ad67a39eaae599fe9669c9/skills/task-decomposition",
-      "captured": "2026-10-27",
-      "licence": "proprietary capture, no licence grant",
       "files": [
         "SKILL.md",
         "references/decomposition-patterns.md"

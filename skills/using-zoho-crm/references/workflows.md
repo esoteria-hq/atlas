@@ -12,4 +12,4 @@
   respect the provider's wait. After a timeout on a write, search/read for the intended result
   before retrying. Inspect each partial failure separately.
 
-Original Atlas guide: the recovered Zoho CRM catalog declared no source skill files.
+Original Atlas guide: Zoho CRM has no vendor skill files to adapt.

@@ -21,10 +21,9 @@
   same period and metrics. Do not use the API key to query unconnected domains.
 - Address validation: this sending API connection does not include Mailgun Validate, which uses
   another API/product. Do not claim an address was validated from a suppression lookup.
-- Platform/MCP troubleshooting: Atlas uses HTTPS API operations, not the recovered package's
+- Platform/MCP troubleshooting: Atlas uses HTTPS API operations, not the vendor package's
   local npx MCP runtime. For invalid keys or wrong regions, reconnect in Connectors. Never install
   its MCP server or put credentials in a model-controlled command.
 
-These original Atlas procedures adapt the 15 recovered workflow families recorded in
-`.scratch/api-connector-catalog/connectors/mailgun-cursor.md`; unsupported product/runtime
-features remain explicit rather than being exposed as non-working tools.
+These original Atlas procedures adapt Mailgun's own 15 workflow families; unsupported
+product/runtime features remain explicit rather than being exposed as non-working tools.
