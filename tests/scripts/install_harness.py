@@ -46,6 +46,8 @@ if [ "${{PWD##*/}}" = cloud_computer ]; then
   cat > .venv/bin/cloud-computer <<'SERVICE'
 #!/bin/sh
 echo "chrome $$ $*" >> "$SERVED"
+[ -n "${{LOUD:-}}" ] &&
+  {{ yes "Atlas's Chrome says a line" | head -c "$LOUD"; echo "its last line"; }}
 exec sleep 600
 SERVICE
   chmod +x .venv/bin/cloud-computer
@@ -56,8 +58,11 @@ ln -sf {sys.executable} .venv/bin/python
 cp "$FAKES/atlas-engine" .venv/bin/atlas
 """,
     # `atlas serve` runs until stopped, and writes down its process id, Vault key and arguments,
-    # as the cloud-computer stand-in does (SERVED).
+    # as the cloud-computer stand-in does (SERVED). Each says LOUD bytes first, when a test sets it,
+    # then its last line.
     "atlas-engine": """echo "atlas $* ATLAS_HOME=$ATLAS_HOME" >> "$LOG"
+[ "$1" = serve ] && [ -n "${LOUD:-}" ] &&
+  { yes "the engine says a line" | head -c "$LOUD"; echo "its last line"; }
 [ "$1" = serve ] && echo "engine $$ ${ATLAS_VAULT_KEY:-} $*" >> "$SERVED" && exec sleep 600
 # `atlas model` says what RUNS_ON holds: the line for a profile already on a model that works.
 [ "$1" = model ] && [ -n "${RUNS_ON:-}" ] && echo "$RUNS_ON"

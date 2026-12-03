@@ -20,8 +20,8 @@ Linux users as it can, and those are common places to try it.
   its folder (`services/engine`, `services/chrome`) that runs the same command as its unit and runs
   it again two seconds after it stops, as `Restart=always` does. `atlas-service start` starts each
   that isn't running in a session of its own (`setsid`), so it outlives the installer, its terminal
-  and the app that ran it. Its process id goes in `run/`, its output in `logs/` (the last run's
-  kept as `.log.1`). `atlas-service stop` sends TERM to the whole session and KILL after 130
+  and the app that ran it. Its process id goes in `run/`, its output in `logs/` through the Mac's
+  `log-writer`, so each log stays within 20 MB (five, and three old ones) across every restart. `atlas-service stop` sends TERM to the whole session and KILL after 130
   seconds, the unit's stop time. A process id is Atlas's only while `/proc/<id>/cmdline` names its
   script, so a number left from before a reboot never stops another program.
 - **At login, where a desktop runs login entries**, `~/.config/autostart/ai.esoteria.atlas.engine.desktop`
@@ -66,8 +66,8 @@ Linux users as it can, and those are common places to try it.
 
 - **Nothing restarts Atlas after a reboot in a container or on WSL without systemd** until the
   user runs `atlas-service start` or the installer again.
-- **A crash loop runs forever**, two seconds apart, with no start limit; each start rotates the
-  log, so it holds the last run and the one before.
+- **A crash loop runs forever**, two seconds apart, with no start limit; its log keeps the newest
+  20 MB of what it said.
 - **Giving a container `SYS_ADMIN` or no seccomp filter weakens its isolation.** The installer
   names the settings and leaves the choice to the user.
 - **Proven in Docker only** (Ubuntu 24.04 with systemd installed but not running, x64). WSL, a

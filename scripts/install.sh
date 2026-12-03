@@ -377,13 +377,81 @@ mac_plist() {
 mac_logs() { echo "$HOME/Library/Logs/Atlas"; }
 linux_unit() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$LINUX_UNIT"; }
 
+# launchd and atlas-service never rotate a log, so each service runs through this: it becomes the
+# service, keeping its process id and signals, and a reader it leaves behind writes what the
+# service and its children say to log $1, moving it aside at 5 MB and keeping three old ones.
+write_log_writer() {
+  cat >"$install_dir/log-writer" <<'EOF'
+"""Runs a command with its output in a log that stays within 20 MB, for scripts/install.sh.
+
+  python -I log-writer <log> <command> [<argument>...]
+
+It becomes the command, which keeps this process id, so launchd's and atlas-service's signals
+reach it. A reader forked first ignores those signals and writes until the command and every
+child holding its output have gone, so their last lines are kept."""
+
+import os
+import signal
+import sys
+
+LIMIT = 5 * 1024 * 1024
+KEPT = 3
+
+
+def rotate(log):
+    for number in range(KEPT, 0, -1):
+        try:
+            os.replace(f"{log}.{number - 1}" if number > 1 else log, f"{log}.{number}")
+        except FileNotFoundError:
+            pass
+
+
+def keep(reader, log):
+    for stop in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(stop, signal.SIG_IGN)
+    out = None
+    while chunk := os.read(reader, 65536):
+        try:
+            if out is not None and os.fstat(out).st_size + len(chunk) > LIMIT:
+                os.close(out)
+                out = None
+                rotate(log)
+            if out is None:
+                out = os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            os.write(out, chunk)
+        except OSError:
+            pass  # A full disk loses these lines; the command still has somewhere to write.
+
+
+log, command = sys.argv[1], sys.argv[2:]
+reader, writer = os.pipe()
+if os.fork() == 0:
+    os.close(writer)
+    keep(reader, log)
+    os._exit(0)
+os.close(reader)
+os.dup2(writer, 1)
+os.dup2(writer, 2)
+os.close(writer)
+os.execvp(command[0], command)
+EOF
+}
+
+# The words that run a service through the log writer into log $1, one to a line.
+logged_to() { printf '%s\n' "$python" -I "$install_dir/log-writer" "$1"; }
+
+# Words one to a line, as a plist's strings.
+plist_strings() { while IFS= read -r word; do printf '    <string>%s</string>\n' "$(xml "$word")"; done; }
+
 write_mac_service() {
   plist=$(mac_plist)
   logs=$(mac_logs)
   mkdir -p "$(dirname "$plist")" "$logs"
+  write_log_writer
   # launchd has no EnvironmentFile, and `launchctl print` shows a job's environment, so the plist
   # holds no key: a shell reads the profile's keys.env and then becomes the engine (exec), so
-  # launchd still holds the engine's own process.
+  # launchd still holds the engine's own process. The log writer becomes it too; launchd's own
+  # output path is the same log, for a shell or writer that can't start to say why there.
   cat >"$plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -396,6 +464,7 @@ write_mac_service() {
     <string>-c</string>
     <string>set -a &amp;&amp; . "\$0" &amp;&amp; set +a &amp;&amp; exec "\$@"</string>
     <string>$(xml "$atlas_home/keys.env")</string>
+$(logged_to "$logs/engine.log" | plist_strings)
     <string>$(xml "$atlas")</string>
     <string>serve</string>
     <string>--host</string>
@@ -502,15 +571,17 @@ EOF
 # The command that starts and stops the services above: the installer's, a desktop login's
 # (autostart_entry) and the user's after a restart, which the next steps name.
 write_atlas_service() {
+  write_log_writer
   {
     cat <<EOF
 #!/bin/sh
 # Starts or stops Atlas on this computer, which has no systemd user session to keep it running,
 # written by scripts/install.sh: Atlas's Chrome and the engine, each in a session of its own, its
-# process id in run/ and what it says in logs/.
+# process id in run/ and what it says in logs/, through log-writer, which keeps each log small.
 #   atlas-service start [engine|chrome]   starts each that isn't running
 #   atlas-service stop [engine|chrome]    stops each that is
 here=$(sh_quote "$install_dir")
+python=$(sh_quote "$python")
 EOF
     cat <<'EOF'
 cd / || exit 1
@@ -529,8 +600,8 @@ start() {
   [ -x "$here/services/$1" ] || return 0
   running "$1" >/dev/null && return 0
   mkdir -p "$here/run" "$here/logs"
-  [ ! -f "$here/logs/$1.log" ] || mv -f "$here/logs/$1.log" "$here/logs/$1.log.1"
-  setsid "$here/services/$1" </dev/null >"$here/logs/$1.log" 2>&1 &
+  setsid "$python" -I "$here/log-writer" "$here/logs/$1.log" "$here/services/$1" \
+    </dev/null >>"$here/logs/$1.log" 2>&1 &
   echo "$!" >"$here/run/$1.pid"
 }
 
@@ -587,7 +658,8 @@ write_autostart() {
 # run that hands Atlas to systemd and for --uninstall.
 leave_processes() {
   [ -x "$install_dir/atlas-service" ] && quietly "$install_dir/atlas-service" stop
-  rm -rf "$install_dir/atlas-service" "$install_dir/services" "$install_dir/run" "$(autostart_entry)"
+  rm -rf "$install_dir/atlas-service" "$install_dir/services" "$install_dir/run" \
+    "$install_dir/log-writer" "$(autostart_entry)"
 }
 
 # Removes the units an earlier run gave systemd, which this login can't reach, so a systemd that
@@ -842,6 +914,22 @@ in_container() { [ -f "$system_root/.dockerenv" ] || [ -f "$system_root/run/.con
 
 sandbox_stopped_it() { case "$chrome_said" in *sandbox*) return 0 ;; esac; return 1; }
 
+# The problem chrome_said names: libraries the computer lacks (chrome_missing, each that ldd finds
+# missing for the Chrome that said it, else the one Chrome named), or else Chrome's own words.
+problem_chrome_said() {
+  case "$chrome_said" in
+    *"error while loading shared libraries"*)
+      chrome_problem=libraries
+      chrome_missing=$(ldd "$chrome_tried" 2>/dev/null |
+        sed -n 's/^[[:space:]]*\([^[:space:]]*\) => not found.*/\1/p' | tr '\n' ' ')
+      chrome_missing=${chrome_missing% }
+      [ -n "$chrome_missing" ] ||
+        chrome_missing=$(printf '%s\n' "$chrome_said" | sed -n 's/.*shared libraries: \([^:]*\):.*/\1/p')
+      ;;
+    *) chrome_problem=said ;;
+  esac
+}
+
 # Ubuntu's Chromium is a snap (its chromium-browser a script that runs the snap), and a snap can't
 # write Atlas's Chrome's profile in the hidden ~/.atlas.
 snap_chrome() {
@@ -853,8 +941,8 @@ snap_chrome() {
 # --no-sandbox, since Atlas browses pages nobody checked. chrome_said is this trial's: empty when
 # it starts, else the line it stopped on (a fatal error, a missing sandbox, which Debian's Chromium
 # says as an error, or a library it couldn't load), a missing sandbox's without Chrome's advice to
-# turn it off. It runs in a subshell that writes no core file
-# and keeps the shell's own "Aborted" line off the screen.
+# turn it off; chrome_tried is the Chrome that said it. It runs in a subshell that writes no core
+# file and keeps the shell's own "Aborted" line off the screen.
 chrome_starts() {
   chrome_said=""
   trial=$(mktemp -d "${TMPDIR:-/tmp}/atlas-chrome-trial.XXXXXX") || return 1
@@ -866,6 +954,7 @@ chrome_starts() {
   started=$?
   cat "$trial/said" >>"$log"
   if [ "$started" -ne 0 ]; then
+    chrome_tried=$1
     chrome_said=$(sed -n -e 's/^\[[^]]*:FATAL:[^]]*\] *//p' -e 's/^\[[^]]*:ERROR:[^]]*\] *\(No usable sandbox!\)/\1/p' \
       -e '/error while loading shared libraries/p' \
       "$trial/said" | tail -n 1 | sed 's/^\(No usable sandbox!\).*/\1/' | tr '\t' ' ' | cut -c1-300)
@@ -941,6 +1030,34 @@ how_to_get_chrome() {
       get_command=""
       ;;
   esac
+}
+
+# The Debian and Ubuntu packages that hold every library Chrome for Testing loads (ldd on it in a
+# bare ubuntu:24.04, 2026-12-03), GTK for the window Take over shows, and fonts for the pages it
+# draws. Debian 13 and Ubuntu 24.04 renamed those marked @ for 64-bit time (t64); the releases
+# before kept the old names. Each list installed and started Chrome for Testing on its release
+# (ubuntu:24.04, debian:bookworm).
+CHROME_LIBRARY_PACKAGES="fonts-liberation libasound2@ libatk-bridge2.0-0@ libatk1.0-0@ libatspi2.0-0@ libcairo2 libcups2@ libdbus-1-3 libexpat1 libgbm1 libglib2.0-0@ libgtk-3-0@ libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2"
+BEFORE_T64="stretch buster bullseye bookworm bionic focal jammy kinetic lunar mantic"
+CHROME_LIBRARIES_WORDS="Atlas can't browse the web yet: Atlas's Chrome can't start, as this computer lacks libraries it needs."
+
+# How to install the libraries Chrome lacks on this distribution: libraries_command, apt's command
+# on Debian and Ubuntu and their derivatives (by the release they're built on), else nothing;
+# as_root says to run it as root where there is no sudo (a bare container).
+how_to_get_libraries() {
+  libraries_command=""
+  as_root=""
+  release=$(. "$system_root/etc/os-release" 2>/dev/null &&
+    echo " ${ID:-} ${ID_LIKE:-} /${UBUNTU_CODENAME:-${DEBIAN_CODENAME:-${VERSION_CODENAME:-}}}")
+  case "$release" in *" debian "* | *" ubuntu "*) ;; *) return 0 ;; esac
+  case " $BEFORE_T64 " in *" ${release##*/} "*) t64="" ;; *) t64=t64 ;; esac
+  packages=$(echo "$CHROME_LIBRARY_PACKAGES" | sed "s/@/$t64/g")
+  if command -v sudo >/dev/null 2>&1; then
+    libraries_command="sudo apt-get update && sudo apt-get install -y $packages"
+  else
+    as_root=" as root"
+    libraries_command="apt-get update && apt-get install -y $packages"
+  fi
 }
 
 # Sets chrome to the Chrome the service runs: an installed one, else Chrome for Testing, fetched
@@ -1025,6 +1142,7 @@ chrome_command() {
 write_chrome_mac_service() {
   logs=$(mac_logs)
   mkdir -p "$(dirname "$(chrome_plist)")" "$logs"
+  write_log_writer
   {
     cat <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -1035,7 +1153,7 @@ write_chrome_mac_service() {
   <key>ProgramArguments</key>
   <array>
 EOF
-    chrome_command | while IFS= read -r word; do printf '    <string>%s</string>\n' "$(xml "$word")"; done
+    { logged_to "$logs/chrome.log" && chrome_command; } | plist_strings
     cat <<EOF
   </array>
   <key>EnvironmentVariables</key>
@@ -1156,7 +1274,7 @@ run_atlas_chrome() {
     start_chrome_service && wait_for_chrome; then
     say_note "Atlas's Chrome runs hidden on this computer, with its own profile in $atlas_home/atlas-chrome."
   else
-    [ -n "$chrome_problem" ] || [ -z "$chrome_said" ] || chrome_problem=said
+    [ -n "$chrome_problem" ] || [ -z "$chrome_said" ] || problem_chrome_said
     describe_chrome_problem
     say_note "$problem_words"
     [ -z "$problem_detail" ] || say_note "    $problem_detail"
@@ -1252,6 +1370,20 @@ describe_chrome_problem() {
       problem_after=""
       problem_why="its container stops Chrome's sandbox"
       problem_fix="Give Atlas's container $CONTAINER_FLAGS when you start it, then run Atlas's install command again."
+      ;;
+    libraries)
+      how_to_get_libraries
+      problem_why="this computer lacks libraries its Chrome needs"
+      if [ -z "$libraries_command" ]; then
+        problem_words="$CHROME_LIBRARIES_WORDS Install the packages that have them with your system's package manager:"
+        problem_detail=$chrome_missing
+        problem_line="$problem_words $chrome_missing"
+        problem_fix="Install the packages that have these libraries with your system's package manager, then run Atlas's install command again: $chrome_missing"
+        return 0
+      fi
+      problem_words="$CHROME_LIBRARIES_WORDS Install them$as_root with this command:"
+      problem_command=$libraries_command
+      problem_fix="Install them$as_root with the command Copy command copies, then run Atlas's install command again."
       ;;
     said)
       problem_words=$CHROME_CANT_START_WORDS
@@ -1471,6 +1603,8 @@ main() {
   chrome_failed=""
   chrome_problem=""
   chrome_said=""
+  chrome_tried=""
+  chrome_missing=""
   chrome=""
   new_terminal=""
   supervisor=""
