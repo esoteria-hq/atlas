@@ -17,12 +17,13 @@ from cloud_computer.browser_download_files import completed_files, discard, outc
 from cloud_computer.browser_errors import ElementGone, NotAllowed
 from cloud_computer.browser_startup import ReadySession, finish_cleanup
 from cloud_computer.contracts import DownloadOutcome, Downloads, DownloadStatus
+from cloud_computer.file_flags import NOFOLLOW, NONBLOCK, sync_folder
 
 
 def retained_status(path: Path) -> Downloads:
     """Read bounded private metadata only; never allocate Chrome or resume an export."""
     try:
-        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        descriptor = os.open(path, os.O_RDONLY | NOFOLLOW | NONBLOCK)
     except FileNotFoundError:
         return Downloads()
     try:
@@ -377,17 +378,13 @@ def recover_downloads(root: Path) -> None:
 def _write_status(path: Path, status: Downloads) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | NOFOLLOW, 0o600)
     with os.fdopen(descriptor, "wb") as stream:
         stream.write(status.model_dump_json().encode())
         stream.flush()
         os.fsync(stream.fileno())
     os.replace(temporary, path)
-    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        os.fsync(directory)
-    finally:
-        os.close(directory)
+    sync_folder(path.parent, follow_link=False)
 
 
 async def click_result(

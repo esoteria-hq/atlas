@@ -11,6 +11,7 @@ from cloud_computer.browsers import Browsers
 from cloud_computer.computer import Computer
 from cloud_computer.contracts import MachineRecovery, RecoveryStatus, TaskClaimRequest
 from cloud_computer.contracts_base import task_digest
+from cloud_computer.file_flags import NOFOLLOW, sync_folder
 from cloud_computer.screen import Tickets
 from cloud_computer.site_holds import SiteHolds
 from cloud_computer.terminal import Terminal
@@ -248,16 +249,10 @@ class Recovery:
     def write_state(path: Path, text: str) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".next")
-        descriptor = os.open(
-            temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600
-        )
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | NOFOLLOW, 0o600)
         with os.fdopen(descriptor, "w") as stream:
             stream.write(text)
             stream.flush()
             os.fsync(stream.fileno())
         temporary.replace(path)
-        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
+        sync_folder(path.parent)

@@ -11,8 +11,10 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Literal
 
-_NOT_FOLLOWED = os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
-_FOLDER = os.O_RDONLY | os.O_DIRECTORY | _NOT_FOLLOWED
+from cloud_computer.file_flags import NOFOLLOW
+
+_NOT_FOLLOWED = NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+_FOLDER = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | _NOT_FOLLOWED
 
 type _Kind = Literal["link", "folder", "file", "special"]
 

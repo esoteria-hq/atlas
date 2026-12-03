@@ -8,6 +8,7 @@ on at Take over. Its Chrome runs headless, saying it is plain Chrome (`chrome.re
 and in a window while the user holds Take over (`Browsers.show`).
 """
 
+import ctypes
 import os
 import sys
 from dataclasses import dataclass
@@ -22,7 +23,8 @@ NO_SCREEN = "This computer has no screen to show Atlas's browser on."
 CHROME_CANT_START = (
     "Atlas's Chrome can't start on this computer, so Atlas can't browse the web here."
 )
-# Only Linux's installer starts Chrome once and says why it can't (scripts/install.sh).
+# Linux's installer (scripts/install.sh) and Windows's start Chrome once and say why it can't; a
+# Mac's only checks the service answers.
 RUN_THE_INSTALLER_AGAIN = (
     " Running Atlas's install command again starts its Chrome once and says what to fix."
 )
@@ -90,9 +92,18 @@ class ThisComputer:
         return BrowserProxy(CloudRoute(admits=self.admits), carry_loopback=True)
 
     def check_screen(self) -> None:
-        """NoScreen unless there is a screen to show its Chrome on: a Mac's, or on Linux the
-        desktop session the service was started in."""
-        if sys.platform != "darwin" and not (
-            os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
-        ):
+        """NoScreen unless there is a screen to show its Chrome on: a Mac's, the desktop of the
+        Windows session the service runs in, or on Linux the desktop session it was started in."""
+        if not _has_screen():
             raise NoScreen(NO_SCREEN)
+
+
+def _has_screen() -> bool:
+    if sys.platform == "darwin":
+        return True
+    if sys.platform == "win32":
+        # Session 0 holds services, SSH and tasks run while nobody is signed in: no desktop.
+        session = ctypes.c_ulong()
+        found = ctypes.windll.kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(session))
+        return bool(found) and session.value != 0
+    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
