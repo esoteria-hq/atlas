@@ -76,7 +76,7 @@ def test_the_check_finds_a_name_alone_and_run_together() -> None:
 
 
 def test_no_tracked_file_outside_the_records_names_another_product() -> None:
-    found = []
+    found: list[str] = []
     for path in _tracked():
         if path == "tests/test_atlas_speaks_for_itself.py" or any(
             fnmatch.fnmatch(path, pattern) for pattern in RECORDS
