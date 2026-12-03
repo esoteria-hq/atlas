@@ -289,7 +289,7 @@ def _keep_left_out(folder: Path, kept: Sequence[Kept], *, why: str) -> None:
         while path.exists():
             path, n = folder / "people" / f"{slug}-{n}.md", n + 1
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(left_out_record(handles, left), encoding="utf-8")
+        path.write_text(left_out_record(handles, left), encoding="utf-8", newline="\n")
     commit_all(folder, by="user", why=why)  # the user's forget keeps them, not Atlas's reading
 
 

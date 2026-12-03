@@ -56,13 +56,13 @@ def save(name: str, text: str, *, kind: UploadKind, continues: bool, now: float)
     newest = _newest(kind) if continues else None
     if newest is not None and newest.id not in _read():
         part = text.split("\n", 1)[1] if "\n" in text else ""
-        with (folder / f"{newest.id}.csv").open("a", encoding="utf-8") as file:
+        with (folder / f"{newest.id}.csv").open("a", encoding="utf-8", newline="\n") as file:
             file.write(("" if part.startswith("\n") else "\n") + part)
         upload = Upload(newest.id, newest.name, kind, newest.lines + _count(part), newest.at)
     else:
         earlier = rows(newest) if newest is not None else 0
         upload = Upload(f"u_{uuid.uuid4().hex[:12]}", name, kind, _count(text), now, earlier)
-        (folder / f"{upload.id}.csv").write_text(text, encoding="utf-8")
+        (folder / f"{upload.id}.csv").write_text(text, encoding="utf-8", newline="\n")
     record = folder / f"{upload.id}.json.writing"
     record.write_text(json.dumps(upload.__dict__), encoding="utf-8")
     record.replace(folder / f"{upload.id}.json")

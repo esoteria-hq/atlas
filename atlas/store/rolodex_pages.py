@@ -125,9 +125,9 @@ def ensure_folder() -> Path:
         for sub in ("people", "companies", "groups", "raw"):
             (folder / sub).mkdir(parents=True, exist_ok=True)
         git(folder, "init", "-q", "-b", "main")
-        (folder / RULES).write_text(first_rules(), encoding="utf-8")
-        (folder / INDEX).write_text(_FIRST_INDEX, encoding="utf-8")
-        (folder / LOG).write_text(_FIRST_LOG, encoding="utf-8")
+        (folder / RULES).write_text(first_rules(), encoding="utf-8", newline="\n")
+        (folder / INDEX).write_text(_FIRST_INDEX, encoding="utf-8", newline="\n")
+        (folder / LOG).write_text(_FIRST_LOG, encoding="utf-8", newline="\n")
         git(folder, "add", "--", RULES, INDEX, LOG)
         _commit(folder, by="atlas", why="Rolodex started", marks={})
     return folder
@@ -719,7 +719,7 @@ def _put(folder: Path, change: Change) -> None:
         return
     file.parent.mkdir(parents=True, exist_ok=True)
     temporary = file.with_suffix(".writing")
-    temporary.write_text(change.text, encoding="utf-8")
+    temporary.write_text(change.text, encoding="utf-8", newline="\n")
     temporary.replace(file)
 
 
