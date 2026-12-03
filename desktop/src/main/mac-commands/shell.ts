@@ -67,7 +67,9 @@ export function stopTree(platform: NodeJS.Platform): (pid: number) => Promise<vo
   if (platform !== "win32") return stopFamily;
   return (pid) =>
     new Promise((resolve) => {
-      execFile("taskkill", ["/PID", String(pid), "/T", "/F"], () => resolve());
+      execFile("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true }, () =>
+        resolve(),
+      );
     });
 }
 
@@ -80,6 +82,7 @@ export function killTreeNow(platform: NodeJS.Platform): (pid: number) => void {
         execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
           stdio: "ignore",
           timeout: 5_000,
+          windowsHide: true,
         });
       } catch {
         // Already gone.
@@ -111,6 +114,7 @@ export function macShell(ports: ShellPorts): MacShell {
       env: ports.env,
       detached: process.platform !== "win32",
       stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
     });
     const changed = new Set<() => void>();
     const wake = () => {

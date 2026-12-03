@@ -17,6 +17,7 @@
     "./lint/page-effects.mjs",
     "./lint/ui-looks.mjs",
     "./lint/you-might-not-need-an-effect.mjs",
+    "./lint/hidden-consoles.mjs",
     { "name": "locales", "specifier": "./lint/restricted-syntax.mjs" },
     { "name": "set-aside", "specifier": "./lint/restricted-syntax.mjs" },
     { "name": "memos", "specifier": "./lint/restricted-syntax.mjs" },
@@ -665,6 +666,11 @@
       }
     },
     { "files": ["src/main/answer.ts"], "rules": { "edges/no-restricted-syntax": "off" } },
+    { "files": ["src/main/**/*.ts"], "rules": { "hidden-consoles/windows-hide": "error" } },
+    {
+      "files": ["src/main/update-identity.ts"],
+      "rules": { "hidden-consoles/windows-hide": "off" }
+    },
     {
       "files": ["tests/**/*.tsx"],
       "rules": {

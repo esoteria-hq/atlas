@@ -153,9 +153,14 @@ export function writeThisDevice(device: ThisDevice, path = PATH): void {
 export function computerName(platform = process.platform): Promise<string> {
   if (platform !== "darwin") return Promise.resolve(hostname());
   return new Promise((resolve) => {
-    execFile("/usr/sbin/scutil", ["--get", "ComputerName"], (error, stdout) => {
-      resolve(!error && stdout.trim() ? stdout.trim() : hostname());
-    });
+    execFile(
+      "/usr/sbin/scutil",
+      ["--get", "ComputerName"],
+      { windowsHide: true },
+      (error, stdout) => {
+        resolve(!error && stdout.trim() ? stdout.trim() : hostname());
+      },
+    );
   });
 }
 

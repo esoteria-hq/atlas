@@ -158,7 +158,7 @@ export function planPrograms(ports: PlanPorts): PlanPrograms {
       execFile(
         file,
         [...program.status],
-        { env, cwd: ports.home, timeout: CHECK_MS },
+        { env, cwd: ports.home, timeout: CHECK_MS, windowsHide: true },
         (error, stdout, stderr) => {
           const code = error ? (typeof error.code === "number" ? error.code : null) : 0;
           resolve({ out: stdout, err: stderr, code });
@@ -201,6 +201,7 @@ export function planPrograms(ports: PlanPorts): PlanPrograms {
         env,
         cwd: ports.home,
         stdio: ["ignore", "pipe", "pipe"],
+        windowsHide: true,
       });
       const going: SignInGoing = { child, page: null, stopped: false };
       signIns.set(name, going);

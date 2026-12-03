@@ -93,7 +93,12 @@ export function answerSelfHosting(): SelfHosting {
         download,
         run: (program, args) =>
           new Promise((resolve) => {
-            const child = spawn(program, [...args], { env, cwd: home, stdio: "ignore" });
+            const child = spawn(program, [...args], {
+              env,
+              cwd: home,
+              stdio: "ignore",
+              windowsHide: true,
+            });
             child.on("error", () => resolve(null));
             child.on("close", resolve);
           }),
@@ -131,7 +136,7 @@ export function answerSelfHosting(): SelfHosting {
     getAppleTools: () =>
       new Promise<void>((resolve) => {
         // macOS shows its own box offering the tools; this returns once it is asked.
-        execFile("xcode-select", ["--install"], () => resolve());
+        execFile("xcode-select", ["--install"], { windowsHide: true }, () => resolve());
       }),
     plan: (_event, name: unknown) => plans.check(planNamed(name)),
     installPlan: (_event, name: unknown) => plans.install(planNamed(name)),

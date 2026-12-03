@@ -470,6 +470,7 @@ const config = {
     "./lint/page-effects.mjs",
     "./lint/ui-looks.mjs",
     "./lint/you-might-not-need-an-effect.mjs",
+    "./lint/hidden-consoles.mjs",
     ...["locales", "set-aside", "memos", "effect-reads", "edges"].map((name) => ({
       name,
       specifier: "./lint/restricted-syntax.mjs",
@@ -531,6 +532,9 @@ const config = {
       rules: { "edges/no-restricted-syntax": ["error", ...EDGE_SENDS] },
     },
     { files: ["src/main/answer.ts"], rules: { "edges/no-restricted-syntax": "off" } },
+    { files: ["src/main/**/*.ts"], rules: { "hidden-consoles/windows-hide": "error" } },
+    // Its Windows check flashes a console during an update; its fix belongs to the update's work.
+    { files: ["src/main/update-identity.ts"], rules: { "hidden-consoles/windows-hide": "off" } },
 
     // no-restricted-syntax, built in: the storage selectors on shipped code, the waits in tests.
     { files: ["tests/**/*.tsx"], rules: { "no-restricted-syntax": ["error", ...TEST_WAITS] } },

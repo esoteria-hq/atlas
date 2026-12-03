@@ -184,7 +184,9 @@ the desktop's data (`bun run lint:config`; the lint fails a stale one). Every bu
 except those `lint/left-off.mjs` names, each with why; a rule goes on once what it finds is fixed.
 The desktop's own rules are plugins beside it (`lint/page-effects.mjs`, `lint/ui-looks.mjs`,
 `lint/you-might-not-need-an-effect.mjs`, react-you-might-not-need-an-effect's rules copied in,
-`lint/restricted-syntax.mjs`), and `tests/lint-rules.test.ts` holds each to its mistake.
+`lint/restricted-syntax.mjs`, `lint/hidden-consoles.mjs`), and `tests/lint-rules.test.ts` holds
+each to its mistake. `hidden-consoles` fails a process main starts without `windowsHide: true`,
+which on Windows opens a console window over Atlas.
 
 `bun run typecheck` runs `bun check -b`, TypeScript 7's checker over the three projects
 `tsconfig.json` references (node, web, renderer-tests). They are composite, so each lists every

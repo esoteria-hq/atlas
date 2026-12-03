@@ -22,7 +22,7 @@ export const runProgram: ProgramRun = (program, args) =>
     execFile(
       program,
       [...args],
-      { timeout: 60_000, maxBuffer: 256 * 1024 * 1024 },
+      { timeout: 60_000, maxBuffer: 256 * 1024 * 1024, windowsHide: true },
       (error, stdout, stderr) => {
         const code = error ? (typeof error.code === "number" ? error.code : 1) : 0;
         resolve({ code, stdout, stderr: stderr || (error?.message ?? "") });

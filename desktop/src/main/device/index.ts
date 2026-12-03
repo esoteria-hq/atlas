@@ -280,7 +280,7 @@ function realOrAsIs(path: string): string {
 /** Unpacks a .tgz into a folder with macOS's own tar. */
 function untar(archive: string, into: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    execFile("/usr/bin/tar", ["-xzf", archive, "-C", into], (error) =>
+    execFile("/usr/bin/tar", ["-xzf", archive, "-C", into], { windowsHide: true }, (error) =>
       error ? reject(error) : resolve(),
     );
   });
