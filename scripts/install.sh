@@ -682,21 +682,46 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
 GOOGLE_CHROME_COMMAND="cd /tmp && curl -fLO https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && sudo apt update && sudo apt install -y ./google-chrome-stable_current_amd64.deb"
 CHROME_BLOCKED_WORDS="Atlas can't browse the web yet: this computer's security settings (AppArmor) stop the Chrome Atlas downloads from using its sandbox, and Atlas never browses without one. Install Google Chrome, which they let use it, with this command:"
 CHROME_CANT_START_WORDS="Atlas can't browse the web yet: Atlas's Chrome can't start on this computer. Chrome said:"
+CHROME_MISSING_WORDS="Atlas can't browse the web yet: it needs Google Chrome or Chromium on this computer and found none it can use."
+
+# How to get a Chrome where none is downloaded (ARM64 Linux), by the distribution: get_words for
+# the terminal, get_fix for the app, and get_command, the command that does it where one fits.
+# Debian's and Raspberry Pi OS's Chromium is their own package; Ubuntu's is a snap.
+how_to_get_chrome() {
+  distribution=$(. "${ATLAS_INSTALL_OS_RELEASE:-/etc/os-release}" 2>/dev/null && echo " ${ID:-} ${ID_LIKE:-} ")
+  case "$distribution" in
+    *" ubuntu "*)
+      get_words="Ubuntu's own Chromium is a snap, which Atlas can't use, so install Google Chrome with this command:"
+      get_fix="Install Google Chrome with the command Copy command copies, then run Atlas's install command again."
+      get_command="cd /tmp && curl -fLO https://dl.google.com/linux/direct/google-chrome-stable_current_arm64.deb && sudo apt update && sudo apt install -y ./google-chrome-stable_current_arm64.deb"
+      ;;
+    *" debian "* | *" raspbian "*)
+      get_words="Install Chromium with this command:"
+      get_fix="Install Chromium with the command Copy command copies, then run Atlas's install command again."
+      get_command="sudo apt update && sudo apt install -y chromium"
+      ;;
+    *)
+      get_words="Install Google Chrome, or a Chromium that isn't a snap, with your system's package manager."
+      get_fix="Install Google Chrome, or a Chromium that isn't a snap, with your system's package manager, then run Atlas's install command again."
+      get_command=""
+      ;;
+  esac
+}
 
 # Sets chrome to the Chrome the service runs: an installed one, else Chrome for Testing, fetched
 # once. Where user namespaces are restricted none is fetched, since it couldn't start, and
 # chrome_blocked says so for exit 10's words. On Linux the one chosen has started once
 # (chrome_starts), so a Chrome that can't start here is said at install with Chrome's reason, or
 # as chrome_blocked when its sandbox stopped it, never found by the user's first web ask. Where
-# Chrome for Testing has no build (ARM64 Linux), an installed Chrome's reason is the last word.
+# Chrome for Testing has no build (ARM64 Linux), an installed Chrome's reason is the last word,
+# and with none installed chrome_missing says so.
 get_chrome() {
   chrome=""
   chrome_said=""
   installed_chrome_found && return 0
   build=$(chrome_for_testing)
   if [ -z "$build" ]; then
-    [ -n "$chrome_said" ] ||
-      say_note "Chrome for Testing has no build for this computer. Install a Chromium that isn't a snap (such as Debian's: sudo apt install chromium), then run this again."
+    [ -n "$chrome_said" ] || chrome_missing=yes
     return 1
   fi
   chrome_said=""
@@ -886,6 +911,12 @@ run_atlas_chrome() {
     say_note "    $GOOGLE_CHROME_COMMAND"
     say_note "Then run this again, and Atlas uses it."
     chrome_failed=yes
+  elif [ -n "$chrome_missing" ]; then
+    how_to_get_chrome
+    say_note "$CHROME_MISSING_WORDS $get_words"
+    [ -z "$get_command" ] || say_note "    $get_command"
+    say_note "Then run this again, and Atlas uses it."
+    chrome_failed=yes
   elif [ -n "$chrome_said" ]; then
     say_note "$CHROME_CANT_START_WORDS"
     say_note "    $chrome_said"
@@ -957,6 +988,9 @@ exit_chrome_failed() {
     note_chrome_cant_start "AppArmor blocks its Chrome" \
       "This computer's security settings (AppArmor) stop the Chrome Atlas downloads from using its sandbox, and Atlas never browses without one. Install Google Chrome with the command Copy command copies, then run Atlas's install command again." \
       "$GOOGLE_CHROME_COMMAND"
+  elif [ -n "$chrome_missing" ]; then
+    how_to_get_chrome
+    note_chrome_cant_start "it found no Chrome or Chromium it can use" "$get_fix" "$get_command"
   elif [ -n "$chrome_said" ]; then
     note_chrome_cant_start "its Chrome can't start. Chrome said: $chrome_said" \
       "Fix what Chrome said, then run Atlas's install command again."
@@ -966,6 +1000,10 @@ exit_chrome_failed() {
   fi
   if [ -n "$machine" ] && [ -n "$chrome_blocked" ]; then
     printf 'failed\t10\t%s\t%s\n' "$CHROME_BLOCKED_WORDS" "$GOOGLE_CHROME_COMMAND"
+  elif [ -n "$machine" ] && [ -n "$chrome_missing" ]; then
+    printf 'failed\t10\t%s %s' "$CHROME_MISSING_WORDS" "$get_words"
+    [ -z "$get_command" ] || printf '\t%s' "$get_command"
+    printf '\n'
   elif [ -n "$machine" ] && [ -n "$chrome_said" ]; then
     printf 'failed\t10\t%s %s\n' "$CHROME_CANT_START_WORDS" "$chrome_said"
   elif [ -n "$machine" ]; then
@@ -1140,6 +1178,7 @@ main() {
   cloud_failed=""
   chrome_failed=""
   chrome_blocked=""
+  chrome_missing=""
   chrome_said=""
   chrome=""
   detect_system
