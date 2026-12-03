@@ -21,6 +21,7 @@ import type { SignInProvider } from "../../../preload/bridge";
 import type { SignInVerdict } from "../../api/sign-in";
 import { useSelfHosted } from "../../api/self-hosted";
 import { attempt } from "../../lib/attempt";
+import { computerWord, onLinux } from "../../lib/platform";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { useScreenMeta } from "../shell/screen-meta";
@@ -124,10 +125,11 @@ export function SignedOut() {
             {canRunHere && (
               <>
                 <Button variant="primary" size="lg" ref={firstKey} onClick={runHere}>
-                  Run on this Mac
+                  Run on this {computerWord()}
                 </Button>
                 <p className="m-0 text-faint text-ink-3">
-                  Runs free on your Mac with your Claude or ChatGPT plan, or an AI key.
+                  Runs free on {onLinux() ? "this computer" : "your Mac"} with your Claude or
+                  ChatGPT plan, or an AI key.
                 </p>
                 <p className="m-0 text-faint text-ink-3">
                   To use Esoteria&apos;s cloud, sign in with your work account.

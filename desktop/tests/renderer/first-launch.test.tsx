@@ -36,7 +36,7 @@ const SELF_HOSTED: ServerConnection = {
 };
 
 /** Atlas opened again on the engine the installer set up: not onboarded, and no AI yet. */
-async function openedOnThisMac(fake = new FakeSelfHosting()) {
+async function openedOnThisMac(fake = new FakeSelfHosting(), platform = "darwin") {
   const engine = new FakeEngine();
   engine.modelKey.noKeyFile();
   const computer = new FakeComputer({ onboarded: false });
@@ -44,10 +44,11 @@ async function openedOnThisMac(fake = new FakeSelfHosting()) {
     server: SELF_HOSTED,
     engine,
     computer,
+    platform,
     bridge: { selfHosting: fake.bridge },
   });
   await heading("Which AI should Atlas use?");
-  return { ...page, fake, engine };
+  return { ...page, fake, engine, computer };
 }
 
 /** Main tells the window how far setting up got; the screen shows it on the query cache's next
@@ -226,7 +227,7 @@ describe("Setting up Atlas on this Mac", () => {
 
   it("Atlas set up but unable to browse says why and the command that fixes it, with Try again beside Next", async () => {
     const { user, fake, reopen } = await welcome({ platform: "linux" });
-    await user.click(screen.getByRole("button", { name: "Run on this Mac" }));
+    await user.click(screen.getByRole("button", { name: "Run on this computer" }));
     const command =
       "cd /tmp && curl -fLO https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && sudo apt update && sudo apt install -y ./google-chrome-stable_current_amd64.deb";
 
@@ -283,6 +284,55 @@ describe("Setting up Atlas on this Mac", () => {
     );
     await user.click(screen.getByRole("button", { name: "Get Apple's tools" }));
     expect(fake.appleTools).toBe(1);
+  });
+});
+
+describe("a first launch on Linux", () => {
+  it("Welcome and Setting up say this computer, its failures too", async () => {
+    const { user, fake } = await welcome({ platform: "linux" });
+    expect(
+      screen.getByText(
+        "Runs free on this computer with your Claude or ChatGPT plan, or an AI key.",
+      ),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Run on this computer" }));
+
+    expect(await heading("Setting up Atlas on this computer")).toBeVisible();
+    expect(checklist()[3]).toBe("Keeping it running when your computer starts");
+    expect(
+      screen.getByText(
+        "Atlas lives in your home folder. Nothing you do in Atlas leaves this computer except to the apps and AI you connect.",
+      ),
+    ).toBeVisible();
+    await tell(fake, { phase: "failed", code: 5 });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Atlas is already being set up on this computer. Try again in a minute.",
+    );
+    expect(document.body.textContent).not.toMatch(/Mac/);
+  });
+
+  it("Which AI says what's on this computer, and a chosen AI opens Home, as Linux asks for no permission", async () => {
+    const fake = new FakeSelfHosting();
+    fake.plans.chatgpt = "missing";
+    const { user, computer } = await openedOnThisMac(fake, "linux");
+
+    expect(
+      await within(rowOf("My Claude plan")).findByText(
+        "Claude Code is signed in on this computer.",
+      ),
+    ).toBeVisible();
+    expect(
+      await within(rowOf("My ChatGPT plan")).findByText(
+        "Codex isn't on this computer yet. Atlas installs it for you.",
+      ),
+    ).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/Mac/);
+
+    await user.click(within(rowOf("My Claude plan")).getByRole("button", { name: "Use it" }));
+    expect(await screen.findByRole("navigation", { name: "Atlas" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Let Atlas in/ })).toBeNull();
+    expect(computer.onboarded).toBe(true);
+    await eventually(() => expect(statuses()).toContain("Welcome in. Ask Atlas anything here."));
   });
 });
 

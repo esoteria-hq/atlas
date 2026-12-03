@@ -1,9 +1,10 @@
-// The installer's checklist, as setting Atlas up on this Mac and updating it both show it: one row
+// The installer's checklist, as setting Atlas up on this computer and updating it both show it: one row
 // per part of what it does, those done ticked, the one going marked as the current step.
 import { Icon } from "../../components/icon";
 import { Orb } from "../../components/orb/Orb";
+import { computerWord } from "../../lib/platform";
 import { cn } from "../../lib/utils";
-import { type RowState, SET_UP_ROWS } from "./set-up-words";
+import { type RowState, setUpRows } from "./set-up-words";
 
 export function SetUpChecklist({ label, states }: { label: string; states: RowState[] }) {
   return (
@@ -11,7 +12,7 @@ export function SetUpChecklist({ label, states }: { label: string; states: RowSt
       aria-label={label}
       className="m-0 flex w-full max-w-[420px] list-none flex-col rounded-paper-2 bg-paper-2 p-0 text-left shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
     >
-      {SET_UP_ROWS.map((row, at) => (
+      {setUpRows(computerWord()).map((row, at) => (
         <li
           key={row}
           aria-current={states[at] === "now" ? "step" : undefined}
