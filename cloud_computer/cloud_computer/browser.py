@@ -1,18 +1,11 @@
 """One task's Chrome: guarded browser-use actions and confirmed tab closure, with telemetry off."""
 
 import os
-import sys
 import tempfile
 
-os.environ.setdefault(
+os.environ.setdefault(  # Windows has no user ID, but a temporary folder of each user's own
     "BROWSER_USE_CONFIG_DIR",
-    # Windows gives each user a temporary folder of their own.
-    os.path.join(
-        tempfile.gettempdir(),
-        "atlas-cloud-computer"
-        if sys.platform == "win32"
-        else f"atlas-cloud-computer-{os.getuid()}",
-    ),
+    os.path.join(tempfile.gettempdir(), f"atlas-cloud-computer-{getattr(os, 'getuid', int)()}"),
 )
 os.environ["ANONYMIZED_TELEMETRY"] = "false"
 os.environ["BROWSER_USE_CLOUD_SYNC"] = "false"
