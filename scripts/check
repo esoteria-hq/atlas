@@ -60,10 +60,13 @@ cores() {
 }
 
 python_static() {
+  (
+    static_check "python types" uv run pyright --threads "$(cores)"
+    [ ${#failed[@]} -eq 0 ]
+  ) &
+  local types_pid=$!
   static_check "python format" uv run ruff format --check .
   static_check "python lint" uv run ruff check .
-  # One thread per core: pyright on one thread was most of this part's time.
-  static_check "python types" uv run pyright --threads "$(cores)"
   static_check "module boundaries" uv run lint-imports
   static_check "docs: ADR and migration names, ADR references" uv run python scripts/check_docs.py
   static_check "engine: every background task started through its owner" \
@@ -74,6 +77,7 @@ python_static() {
     uv run python scripts/check_changes.py
   static_check "formal models: the code each describes is what it last described" \
     uv run python scripts/formal.py covers
+  wait "$types_pid" || failed+=("python types")
   if [ ${#failed[@]} -gt 0 ]; then
     printf 'check: failed: %s\n' "${failed[@]}" >&2
     return 1
