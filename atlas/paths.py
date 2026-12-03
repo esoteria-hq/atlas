@@ -6,6 +6,7 @@ Nothing else in the engine spells out ~/.atlas or a file location.
 
 import hashlib
 import os
+import sys
 from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
@@ -270,8 +271,24 @@ def desktop_crashes_dir() -> Path:
 
 
 def desktop_logs_dir() -> Path:
-    """The desktop logs the user sent, gzipped, newest kept (`atlas.api.desktop_logs`)."""
+    """The desktop logs an older Atlas kept when the user sent them (Send logs to Esoteria); only
+    Forget everything reads it now, to delete what is left there."""
     return atlas_home() / "desktop-logs"
+
+
+def service_logs_dir(platform: str = sys.platform) -> Path | None:
+    """~/Library/Logs/Atlas on a Mac, where launchd writes what a Self-hosted Atlas's engine
+    (`engine.log`) and Atlas's Chrome (`chrome.log`) print (`scripts/install.sh`, `mac_logs`);
+    None elsewhere, where systemd's journal keeps it."""
+    return Path.home() / "Library" / "Logs" / "Atlas" if platform == "darwin" else None
+
+
+def install_log(code: Path | None = None) -> Path | None:
+    """install.log: what the last run of `scripts/install.sh` did, beside the checkout (`code`,
+    this one by default) it set up in `$ATLAS_INSTALL_DIR`, which it marks `.atlas-install`; None
+    for a checkout it didn't set up, a developer's."""
+    folder = (code or checkout()).parent
+    return folder / "install.log" if (folder / ".atlas-install").exists() else None
 
 
 def codex_dir() -> Path:

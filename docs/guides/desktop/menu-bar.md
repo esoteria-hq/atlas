@@ -26,7 +26,7 @@ On a Mac, `main/app-menu.ts` installs the menu bar (App with Settings… ⌘,; E
 own Undo and Redo, named through `window.atlas.menu.setUndo`, else typing's; View with the rail's
 five pages ⌘1 to ⌘5, Back ⌘[, Forward ⌘], Toggle Sidebar ⌃⌘S and full screen, Reload and the
 developer tools only in developer mode; Atlas with the tray's `voiceItems` and Connectors…;
-Window; Help with Send logs to Esoteria, `main/desktop-logs.ts`, which the tray's menu offers
+Window; Help with Save a debug report…, `main/debug-report.ts`, which the tray's menu offers
 off a Mac) and the Dock's menu (the same voice and meeting items). What the window does about
 a command (`back`, `forward`, `search`, `fold`, `undo`, `redo`) comes through
 `window.atlas.menu.onCommand`; pages go through the tray's page request. The Dock's icon carries

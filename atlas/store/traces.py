@@ -510,6 +510,24 @@ def size(database: sqlite3.Connection) -> Size:
     return Size(runs_held, calls_held, tools_held, call_bytes + tool_bytes + text_bytes)
 
 
+def run_size(database: sqlite3.Connection, run_id: str) -> int:
+    """About how many characters the run's whole Trace takes written out as JSON: each call's
+    request with its texts put back, its answer, and each tool call. Summed from the lengths the
+    store keeps, so a Trace can be sized in a millisecond before it is read."""
+    (held,) = database.execute(
+        "SELECT (SELECT coalesce(sum(length(request) + length(output)), 0) FROM trace_calls"
+        " WHERE run_id = ?)"
+        " + (SELECT coalesce(sum(length(trace_texts.text)), 0) FROM trace_calls"
+        " JOIN trace_call_texts ON trace_call_texts.call_id = trace_calls.id"
+        " JOIN trace_texts ON trace_texts.fingerprint = trace_call_texts.fingerprint"
+        " WHERE trace_calls.run_id = ?)"
+        " + (SELECT coalesce(sum(length(arguments) + length(output)), 0) FROM trace_tool_calls"
+        " WHERE run_id = ?)",
+        (run_id, run_id, run_id),
+    ).fetchone()
+    return int(held)
+
+
 def forget_all(database: sqlite3.Connection, *, profile: str, now: float) -> None:
     """Delete every Trace: each run, every call (a job's and the API's among them) and text, and
     queue their copies' deletion from Langfuse."""

@@ -11,7 +11,6 @@ import {
   BrowserWindow,
   clipboard,
   crashReporter,
-  dialog,
   globalShortcut,
   Menu,
   powerMonitor,
@@ -91,8 +90,15 @@ import { writeStoredOnQuit } from "./stored-on-quit";
 import { guardStartup } from "./startup-window";
 import { tellOnWake } from "./wake";
 import { forgetCrashReports, startCrashReports } from "./crash-reports";
-import { sendLogsAndSay } from "./desktop-logs";
-import { logsEdge } from "../preload/edges/logs";
+import {
+  nativeDialogs,
+  outcomeWords,
+  type ReportOutcome,
+  saveDebugReport,
+  type ScriptedAnswers,
+  scriptedAnswers,
+  scriptedDialogs,
+} from "./debug-report";
 import { flushSpeech } from "./speech-counts";
 import { answerAlerts, taskAlerts } from "./task-alerts";
 import { createNeeds } from "./needs";
@@ -106,7 +112,7 @@ import {
   mainWindowFocused,
   sendMenuCommand,
   showMainPage,
-  showAndTellMainWindow,
+  chatOf,
   showMainWindow,
   sendToMainWindow,
   showTaskSession,
@@ -262,15 +268,24 @@ function startAtlas(): void {
     linkOpened = () => keys.front?.leaving();
     // The capsule's window waits for the main window's first frame; a press before then makes it.
     mainWindow.once("ready-to-show", () => setImmediate(keys.openCapsule));
-    // Help, Send logs to Esoteria on a Mac, the tray's item elsewhere: how it went is said in the
-    // main window, else in a box of its own (the could-not-start window standing in).
-    const sendLogs = () =>
-      void sendLogsAndSay({
-        dir: join(atlasHome(), "logs"),
+    // Help, Save a debug report… on a Mac, the tray's item elsewhere. A verify run hands in the
+    // answers to its dialogs first (`serveVerifyMenu`), as it can't press a native one's buttons.
+    let scripted: { answers: ScriptedAnswers; came: (outcome: ReportOutcome) => void } | null =
+      null;
+    const debugReport = () => {
+      const script = scripted;
+      scripted = null;
+      void saveDebugReport({
+        dialogs: script ? scriptedDialogs(script.answers) : nativeDialogs(),
         server: readConnection(),
-        toWindow: (said) => showAndTellMainWindow(logsEdge.part.onSent, said),
-        box: (said) => void dialog.showMessageBox({ message: said, buttons: ["OK"] }),
-      });
+        logsDir: join(atlasHome(), "logs"),
+        chat: chatOf(mainWindowPage()),
+        downloads: app.getPath("downloads"),
+        now: new Date(),
+        showInFolder: (path) => shell.showItemInFolder(path),
+        openExternal: (url) => void shell.openExternal(url),
+      }).then((outcome) => script?.came(outcome));
+    };
     const trayPorts: TrayPorts = {
       state: () => ({ ...keys.state(), meeting: keys.meetings.state, update: updates.state() }),
       onChange: (listener) => {
@@ -295,13 +310,13 @@ function startAtlas(): void {
       install: updates.install,
       notice: keys.notice,
       needs: needs.menu,
-      sendLogs,
+      debugReport,
     };
     const tray = createTray(trayPorts);
     const menuPorts: AppMenuPorts = {
       open: showMainPage,
       command: sendMenuCommand,
-      sendLogs,
+      debugReport,
     };
     startMenuBar({
       ...menuPorts,
@@ -312,21 +327,29 @@ function startAtlas(): void {
       needs: needs.menu,
     });
     // A verify run reaches the menu's items through its bridge: the menu bar is the Mac's alone.
-    serveVerifyMenu(() =>
-      Menu.buildFromTemplate(
-        appMenuTemplate(
-          {
-            undo: null,
-            redo: null,
-            developer: false,
-            back: false,
-            forward: false,
-            voice: [],
-            go: FIXED_GO,
-          },
-          menuPorts,
+    serveVerifyMenu(
+      () =>
+        Menu.buildFromTemplate(
+          appMenuTemplate(
+            {
+              undo: null,
+              redo: null,
+              developer: false,
+              back: false,
+              forward: false,
+              voice: [],
+              go: FIXED_GO,
+            },
+            menuPorts,
+          ),
         ),
-      ),
+      (given) => {
+        const answers = scriptedAnswers(given);
+        if (!answers) return null;
+        return new Promise<string>((resolve) => {
+          scripted = { answers, came: (outcome) => resolve(outcomeWords(outcome)) };
+        });
+      },
     );
     app.on("will-quit", () => {
       selfHosting.stopAll();

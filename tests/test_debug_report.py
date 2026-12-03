@@ -1,0 +1,195 @@
+"""The debug report the user saves from Help: which logs go in on a Mac and elsewhere, crash
+reports named but left on the Mac, every text masked of known secrets, and a cap that leaves a
+part out by name."""
+
+import base64
+import io
+import os
+import zipfile
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from atlas import __version__, debug_report
+from atlas.debug_report import Places
+
+MADE = datetime(2026, 12, 3, 14, 2, tzinfo=UTC)
+PLANTED = "acme-planted-9f8e7d6c5b4a"
+
+
+def places(tmp_path: Path, *, mac: bool = True) -> Places:
+    logs = tmp_path / "Library" / "Logs" / "Atlas"
+    logs.mkdir(parents=True)
+    return Places(
+        service_logs=logs if mac else None,
+        install_log=tmp_path / "install.log",
+        crashes=tmp_path / "desktop-crashes",
+        key_file=tmp_path / "keys.env",
+    )
+
+
+def opened(report: bytes) -> dict[str, bytes]:
+    with zipfile.ZipFile(io.BytesIO(report)) as archive:
+        return {name: archive.read(name) for name in archive.namelist()}
+
+
+def readme(report: bytes) -> str:
+    return opened(report)["README.txt"].decode()
+
+
+def test_on_a_mac_it_holds_the_tail_of_the_engines_log_chromes_log_and_the_installers(
+    tmp_path: Path,
+) -> None:
+    at = places(tmp_path)
+    assert at.service_logs is not None
+    line = "a whole line " + "x" * 80 + "\n"
+    (at.service_logs / "engine.log").write_text(
+        "the first line\n" + line * (debug_report.ENGINE_LOG_TAIL // len(line) + 10) + "last line\n"
+    )
+    (at.service_logs / "chrome.log").write_text("chrome started\n")
+    (tmp_path / "install.log").write_text("Atlas install: done\n")
+
+    files = opened(debug_report.built(made=MADE, chat=None, desktop_log=None, places=at))
+
+    assert {"README.txt", "engine.log", "chrome.log", "install.log"} <= files.keys()
+    assert files["engine.log"].endswith(b"last line\n")
+    assert len(files["engine.log"]) <= debug_report.ENGINE_LOG_TAIL
+    assert files["engine.log"].startswith(b"a whole line "), "the tail starts at a whole line"
+    assert b"the first line" not in files["engine.log"]
+    assert files["chrome.log"] == b"chrome started\n"
+    assert files["install.log"] == b"Atlas install: done\n"
+
+
+def test_off_a_mac_the_readme_says_where_the_engines_log_is_instead(tmp_path: Path) -> None:
+    said = readme(
+        debug_report.built(
+            made=MADE, chat=None, desktop_log=None, places=places(tmp_path, mac=False)
+        )
+    )
+
+    assert "engine.log" in said and "journalctl --user -u atlas" in said
+    assert "chrome.log" in said and "journalctl --user -u atlas-chrome" in said
+
+
+def test_the_readme_says_what_it_is_when_it_was_made_and_that_issues_are_public(
+    tmp_path: Path,
+) -> None:
+    said = readme(
+        debug_report.built(made=MADE, chat=None, desktop_log="a line\n", places=places(tmp_path))
+    )
+
+    assert said.startswith("Atlas debug report\n")
+    assert "2026-12-03 14:02 UTC" in said
+    assert f"Atlas {__version__}" in said
+    assert "GitHub issues are public" in said
+    assert "desktop.log" in said
+    assert "trace.txt" in said and "no chat was included" in said
+    assert "crash-reports/ (the desktop's crash reports): none in the last 14 days" in said
+
+
+def test_every_text_has_the_key_files_values_and_credential_shapes_masked(
+    tmp_path: Path,
+) -> None:
+    at = places(tmp_path)
+    assert at.service_logs is not None
+    at.key_file.write_text(f"ACME_SERVICE_TOKEN={PLANTED}\nexport SHORT=abc\n")
+    (at.service_logs / "engine.log").write_text(f'{{"msg": "called acme with {PLANTED}"}}\n')
+    desktop = f"sent {PLANTED}\nAuthorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.signature\n"
+
+    files = opened(debug_report.built(made=MADE, chat=None, desktop_log=desktop, places=at))
+
+    for name in ("desktop.log", "engine.log"):
+        text = files[name].decode()
+        assert PLANTED not in text, name
+        assert "[REDACTED]" in text, name
+    assert "eyJhbGciOiJIUzI1NiJ9" not in files["desktop.log"].decode()
+
+
+def test_crash_reports_stay_on_the_mac_and_readme_says_how_many_and_when(tmp_path: Path) -> None:
+    at = places(tmp_path)
+    at.crashes.mkdir()
+    names = [f"202612{day:02d}T090000000000Z-1a2b3c4d-0.1.10.dmp" for day in (1, 2)]
+    for name in names:
+        (at.crashes / name).write_bytes(b"MDMP" + name.encode())
+    for name, hours_ago in zip(names, (30, 1), strict=True):
+        when = MADE.timestamp() - hours_ago * 3600
+        os.utime(at.crashes / name, (when, when))
+    old = at.crashes / "20261101T090000000000Z-1a2b3c4d-0.1.9.dmp"
+    old.write_bytes(b"MDMP old")
+    long_ago = (MADE - timedelta(days=20)).timestamp()
+    os.utime(old, (long_ago, long_ago))
+
+    report = debug_report.built(made=MADE, chat=None, desktop_log=None, places=at)
+
+    files = opened(report)
+    assert not [name for name in files if name.startswith("crash-reports/")]
+    assert not [data for data in files.values() if data.startswith(b"MDMP")]
+    said = files["README.txt"].decode()
+    assert "2 in the last 14 days, the newest at 2026-12-03 13:02 UTC" in said
+    assert "can't be masked" in said
+    assert "not masked" not in said
+
+
+def test_a_part_that_would_take_the_report_past_its_cap_is_left_out_by_name(
+    tmp_path: Path,
+) -> None:
+    at = places(tmp_path)
+    # Random letters barely shrink when zipped.
+    noisy = base64.b64encode(os.urandom(300_000)).decode()
+
+    report = debug_report.built(
+        made=MADE, chat=None, desktop_log=noisy, places=at, most_bytes=200_000
+    )
+
+    files = opened(report)
+    assert len(report) <= 200_000
+    assert "desktop.log" not in files
+    said = files["README.txt"].decode()
+    assert "desktop.log" in said
+    assert "would pass" in said
+
+
+@pytest.mark.parametrize("platform", ["darwin", "linux"])
+def test_this_computers_places_are_the_profiles(platform: str, isolated_home: Path) -> None:
+    here = Places.here(platform)
+
+    assert here.key_file == isolated_home / "keys.env"
+    assert here.crashes == isolated_home / "desktop-crashes"
+    assert (here.service_logs is None) == (platform != "darwin")
+
+
+def test_off_an_installed_atlas_the_readme_says_there_is_no_installers_log(
+    tmp_path: Path,
+) -> None:
+    at = places(tmp_path)
+    developers = Places(at.service_logs, None, at.crashes, at.key_file)
+
+    said = readme(debug_report.built(made=MADE, chat=None, desktop_log=None, places=developers))
+
+    assert "install.log (the installer's last run): the installer didn't set up this Atlas" in said
+
+
+def test_the_users_home_folder_reads_as_a_tilde_in_every_text_part(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "Users" / "dana-whitfield"
+    monkeypatch.setenv("HOME", str(home))
+    at = places(home)
+    assert at.service_logs is not None
+    (at.service_logs / "engine.log").write_text(f"opened {home}/Documents/plan.pdf\n")
+
+    desktop_log = f"saved {home}/Downloads/a.zip\nkept in {home}. Not in {home}-old or {home}.bak\n"
+
+    report = debug_report.built(made=MADE, chat=None, desktop_log=desktop_log, places=at)
+
+    files = opened(report)
+    assert files["engine.log"] == b"opened ~/Documents/plan.pdf\n"
+    assert files["desktop.log"] == (
+        f"saved ~/Downloads/a.zip\nkept in ~. Not in {home}-old or {home}.bak\n".encode()
+    )
+    said = files["README.txt"].decode()
+    assert "~/Library/Logs/Atlas/chrome.log" in said
+    for name, data in files.items():
+        if name != "desktop.log":
+            assert b"dana-whitfield" not in data, name

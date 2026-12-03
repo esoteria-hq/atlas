@@ -768,7 +768,7 @@ switch (command) {
     break;
   }
   case "menu":
-    await menuCommand({ state: readState(), args, withMain, fail });
+    await menuCommand({ state: readState(), args, withMain, evidencePath, fail });
     break;
   case "capsule":
     await capsuleCommand({ state: readState(), args, withMain, evidencePath, fail, desktop: DESKTOP, repo: REPO, timeoutMs: Number(flags.timeout) });

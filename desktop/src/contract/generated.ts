@@ -2901,13 +2901,6 @@ export interface DesktopGlancesResult {
   kept: number;
 }
 
-// atlas.api.contracts.desktop_logs: What the server answers a desktop that sent it its log (Help, Send logs to Esoteria).
-
-/** The kept upload's name on the server, without its `.log.gz`. */
-export interface DesktopLogsReceipt {
-  id: string;
-}
-
 // atlas.api.contracts.device: WS /device: the device line's frames, a Device → the engine and back, and each ask's params and
 
 export type DeviceConnector =

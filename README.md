@@ -89,6 +89,14 @@ deletes it. It leaves an empty dataset named `conformance`.
 already in Langfuse stay there until you delete them, and so do the copies in a
 Langfuse you used before you set another address.
 
+## Report a bug
+
+Choose **Help → Save a debug report…** (on Linux, in the tray's menu) and attach the
+file it saves to a [bug report](https://github.com/esoteria-hq/atlas/issues/new?template=bug_report.yml).
+It holds Atlas's logs and, if you include it, the open chat's messages and what Atlas
+read for it. GitHub issues are public, so read the report first and remove anything
+private.
+
 ## Develop and test
 
 Work in this repository for changes to the engine, desktop, and bundled skills.
