@@ -82,6 +82,11 @@ internal static class WindowText
         element.Cached.ControlType == ControlType.Document
         && (browser || element.Cached.AutomationId == "RootWebArea");
 
+    /// A document the window doesn't show: Firefox keeps a preloaded new tab's page in the tree,
+    /// marked off screen.
+    internal static bool IsHiddenPage(AutomationElement element) =>
+        element.Cached.ControlType == ControlType.Document && element.Cached.IsOffscreen;
+
     /// The window's tree in reading order, an element's text before its children's. An element
     /// wholly outside the window (scrolled away) is skipped with its children.
     private sealed class Walk(Win32.RECT window, bool browser, DateTime deadline)
@@ -105,7 +110,7 @@ internal static class WindowText
                 if (!rect.IsEmpty && rect.Width > 0 && rect.Height > 0
                     && (rect.Right <= window.Left || rect.Left >= window.Right
                         || rect.Bottom <= window.Top || rect.Top >= window.Bottom)) return;
-                if (Read(element)) return;
+                if (IsHiddenPage(element) || Read(element)) return;
             }
             catch (Exception error) when (Unreadable(error)) { return; } // gone since its parent listed it, or its app broke
             if (depth >= MaxDepth)
@@ -171,6 +176,7 @@ internal static class WindowText
         {
             AutomationElement.ControlTypeProperty, AutomationElement.NameProperty, AutomationElement.AutomationIdProperty,
             AutomationElement.IsPasswordProperty, AutomationElement.BoundingRectangleProperty,
+            AutomationElement.IsOffscreenProperty,
             AutomationElement.IsValuePatternAvailableProperty, AutomationElement.IsTextPatternAvailableProperty,
         }) request.Add(property);
         return request;
@@ -228,6 +234,7 @@ internal sealed class BrowserPage
             while (queue.TryDequeue(out var element))
             {
                 if (++seen > 2000 || DateTime.UtcNow >= deadline) return;
+                if (WindowText.IsHiddenPage(element)) continue;
                 if (WindowText.IsWebArea(element, true))
                 {
                     if (Address(element) is { } page)
