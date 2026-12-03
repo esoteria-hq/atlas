@@ -19,10 +19,9 @@ concurrency:
 # Each part of scripts/check is its own job, and the engine's and desktop's tests are split
 # between jobs, so the whole check takes as long as its slowest part. The cloud-computer part
 # runs only when the cloud computer changes, beside its conformance (cloud-computer.yml).
-# The jobs run on GitHub's own Linux machines, free for a public repository and the only ones a
-# fork's pull request ever runs on. The engine test shards, the Python static checks, the
-# desktop's jobs, real-app, formal and `check` run on our own machine instead, and wait there for a slot,
-# when the machine is up and the variable OWN_RUNNERS is `on` (scripts/own_runners.py).
+# Fork pull requests run on GitHub's machines. The engine test shards, Python static checks,
+# desktop jobs, real-app and formal use our own machine when it is up and OWN_RUNNERS is `on`
+# (scripts/own_runners.py).
 jobs:
   # Which test jobs a pull request's change can affect (scripts/ci_changes.py): docs alone run
   # none, the engine's side alone skips the desktop's tests, the desktop alone skips the engine's
@@ -460,8 +459,8 @@ jobs:
   check:
     if: ${{ always() && !github.event.pull_request.draft }}
     needs: [changes, python-static, python-tests, desktop, real-app, formal, cloud-computer, mac-commands]
-    # With `changes` failed or skipped there is no machine named, and it runs on GitHub's machines.
-    runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
+    # Report the finished checks without waiting behind another run's tests.
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     # Reads this run's jobs, to hold each to its budget.
     permissions:

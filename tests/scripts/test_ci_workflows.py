@@ -527,7 +527,6 @@ ON_OWN = {
     "desktop": "ubuntu-24.04",
     "real-app": "ubuntu-24.04",
     "formal": "ubuntu-24.04",
-    "check": "ubuntu-24.04",
 }
 ON_MACHINE = "needs.changes.outputs.machine"
 
@@ -774,6 +773,7 @@ def test_the_gate_holds_finished_jobs_to_their_budgets_even_after_another_failur
     budgets = next(step for step in steps if step.get("name") == "every job within its budget")
     fetched = next(step for step in steps if "sparse-checkout" in step.get("with", {}))
 
+    assert job["runs-on"] == "ubuntu-24.04"
     assert job["permissions"] == {"actions": "read", "contents": "read"}
     assert budgets["run"] == "python3 scripts/ci_budgets.py jobs"
     assert fetched["if"] == "${{ !cancelled() }}"
