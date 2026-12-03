@@ -17,6 +17,7 @@ from cloud_computer.app import create_app
 from cloud_computer.chrome import Chrome, ChromeError, find_chrome
 from cloud_computer.keys import hash_of
 from cloud_computer.this_computer import ThisComputer
+from tests import page_view
 from tests.conftest import KEY, PRODUCTION_BUDGET, local_proxy
 
 INSTALLED_ON_WINDOWS = Path("Google", "Chrome", "Application", "chrome.exe")
@@ -193,17 +194,22 @@ def test_serve_this_computer_starts_and_answers_only_its_key(tmp_path: Path) -> 
     assert "Traceback" not in said, said
 
 
-def test_atlas_chrome_opens_a_page_as_plain_chrome_of_this_platform(
-    tmp_path: Path, pages: str
-) -> None:
+def atlas_chrome(data_dir: Path) -> TestClient:
+    """`serve --this-computer` on `data_dir`, its proxy carrying the local test pages too."""
     app = create_app(
-        data_dir=tmp_path / "atlas-chrome",
+        data_dir=data_dir,
         key_hash=hash_of(KEY),
         this_computer=ThisComputer(),
         give_up_after=PRODUCTION_BUDGET,
         browser_proxy=local_proxy(),
     )
-    with TestClient(app, headers={"Authorization": f"Bearer {KEY}"}) as service:
+    return TestClient(app, headers={"Authorization": f"Bearer {KEY}"})
+
+
+def test_atlas_chrome_opens_a_page_as_plain_chrome_of_this_platform(
+    tmp_path: Path, pages: str
+) -> None:
+    with atlas_chrome(tmp_path / "atlas-chrome") as service:
         assert service.post("/tasks/claim", json=AS_THE_ENGINE_ASKS).status_code == 200
         priced = service.post(
             "/browser/navigate", json={**AS_THE_ENGINE_ASKS, "url": f"{pages}/pricing.html"}
@@ -222,3 +228,28 @@ def test_atlas_chrome_opens_a_page_as_plain_chrome_of_this_platform(
         + r"\(KHTML, like Gecko\) Chrome/\d+\.0\.0\.0 Safari/537\.36",
         said,
     ), said
+
+
+def test_a_download_atlas_chrome_makes_is_kept_whole_under_each_name(
+    tmp_path: Path, pages: str
+) -> None:
+    data_dir = tmp_path / "atlas-chrome"
+    with atlas_chrome(data_dir) as service:
+        assert service.post("/tasks/claim", json=AS_THE_ENGINE_ASKS).status_code == 200
+        page = service.post(
+            "/browser/navigate",
+            json={**AS_THE_ENGINE_ASKS, "url": f"{pages}/download-feedback.html"},
+        ).json()
+        clicks: list[list[dict[str, object]]] = []
+        for _ in range(2):
+            export = page_view.ref(str(page["snapshot"]), "link", "Export leads")
+            clicked = service.post("/browser/click", json={**AS_THE_ENGINE_ASKS, "ref": export})
+            assert clicked.status_code == 200, clicked.text
+            clicks.append(clicked.json()["download_updates"])
+            page = clicked.json()
+
+    [[first], [second]] = clicks
+    assert first["name"] == "leads.csv" and first["size"] == 11
+    assert second["name"] != first["name"] and second["size"] == 11
+    kept = {found.name: found.read_bytes() for found in data_dir.rglob("leads*.csv")}
+    assert kept == {first["name"]: b"name\nPriya\n", second["name"]: b"name\nPriya\n"}
