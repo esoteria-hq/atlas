@@ -8,6 +8,7 @@ Every text part has the key file's values and credential shapes masked again bef
 import io
 import json
 import platform
+import re
 import sqlite3
 import sys
 import zipfile
@@ -345,8 +346,13 @@ def _key_file_values(path: Path) -> tuple[str, ...]:
 
 
 def _masked(text: str, secrets: tuple[str, ...]) -> bytes:
+    """`text` with the key file's values and credential shapes masked, and the user's home folder
+    written `~`: its name is usually theirs, and the report goes on a public issue."""
     for secret in secrets:
         text = text.replace(secret, "[REDACTED]")
+    home = str(Path.home())
+    if home != "/":
+        text = re.sub(re.escape(home) + r"(?![\w.-])", "~", text)
     return redact(text).encode()
 
 

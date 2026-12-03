@@ -16,7 +16,7 @@ of the open chat's newest runs, up to about 10 MB, as text and JSON when the use
 chat, the desktop's log, the tails of
 the engine's, Atlas's Chrome's and the installer's logs, and how many crash reports came in
 the last two weeks and when the newest did. Every text part has the key file's values and credential shapes masked
-again, and the zip stays under GitHub's 25 MB attachment limit. The engine keeps nothing.
+again, and the user's home folder written `~`, since its name is usually theirs, and the zip stays under GitHub's 25 MB attachment limit. The engine keeps nothing.
 
 ## Considered options
 

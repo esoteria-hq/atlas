@@ -168,3 +168,25 @@ def test_off_an_installed_atlas_the_readme_says_there_is_no_installers_log(
     said = readme(debug_report.built(made=MADE, chat=None, desktop_log=None, places=developers))
 
     assert "install.log (the installer's last run): the installer didn't set up this Atlas" in said
+
+
+def test_the_users_home_folder_reads_as_a_tilde_in_every_text_part(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "Users" / "dana-whitfield"
+    monkeypatch.setenv("HOME", str(home))
+    at = places(home)
+    assert at.service_logs is not None
+    (at.service_logs / "engine.log").write_text(f"opened {home}/Documents/plan.pdf\n")
+
+    report = debug_report.built(
+        made=MADE, chat=None, desktop_log=f"saved {home}/Downloads/a.zip\n", places=at
+    )
+
+    files = opened(report)
+    assert files["engine.log"] == b"opened ~/Documents/plan.pdf\n"
+    assert files["desktop.log"] == b"saved ~/Downloads/a.zip\n"
+    said = files["README.txt"].decode()
+    assert "~/Library/Logs/Atlas/chrome.log" in said
+    for name, data in files.items():
+        assert b"dana-whitfield" not in data, name

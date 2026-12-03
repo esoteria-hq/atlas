@@ -56,8 +56,10 @@ background work. Recovery and routine rewrites then reuse the admitted package s
   `trace.json` is left out. Then `desktop.log` (its last 20 MiB), the last 5 MiB of `engine.log` and
   1 MiB of `chrome.log` from `paths.service_logs_dir()` on a Mac (on Linux README.txt names the
   `journalctl` command instead), `install.log` when the installer set this Atlas up
-  (`paths.install_log()`), and the newest five crash reports of the last 14 days. Each text part is masked of `paths.key_file()`'s values and by
-  `text_security.redact`; a part that would take the zip past 25 MB (GitHub's attachment limit)
+  (`paths.install_log()`), and how many crash reports came in the last 14 days, never the
+  reports themselves (a minidump can't be masked). Each text part is masked of
+  `paths.key_file()`'s values and by `text_security.redact`, with the user's home folder written
+  `~`; a part that would take the zip past 25 MB (GitHub's attachment limit)
   is left out and named in README.txt with why. A long chat's whole Trace runs to hundreds of
   megabytes: read in full, a 300-run chat's report took 90 s and was then too big to keep. The
   Trace is read in a thread, on a read-only connection of its own, and masked a run at a time as
