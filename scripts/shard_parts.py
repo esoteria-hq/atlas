@@ -22,7 +22,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DURATIONS = ROOT / "tests" / "durations.json"
-SHARD_DIRECTORY = "ATLAS_TEST_SHARD_DIR"
 # pytest's "no tests ran": a part of files that hold only skipped or no tests.
 NO_TESTS = 5
 
@@ -83,7 +82,7 @@ def run(parts: Sequence[Sequence[str]], options: Sequence[str], command: Sequenc
                 sys.stdout.flush()
 
     with tempfile.TemporaryDirectory(prefix="atlas-test-shard-") as shared:
-        env = os.environ | {SHARD_DIRECTORY: shared}
+        env = os.environ | {"ATLAS_TEST_SHARD_DIR": shared}
         started = [
             subprocess.Popen(
                 [*command, *files, *options],

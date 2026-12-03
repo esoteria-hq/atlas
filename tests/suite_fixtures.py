@@ -18,7 +18,6 @@ from typing import Any
 
 import pytest
 import yaml
-from shard_parts import SHARD_DIRECTORY
 
 from atlas import credential_values, paths
 from atlas.api import (
@@ -51,7 +50,7 @@ from tests.fakes.side_calls import (
 def migrated_database(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """The migrated database every test in this shard copies into its own profile."""
     run = tmp_path_factory.getbasetemp()
-    if shared := os.environ.get(SHARD_DIRECTORY):
+    if shared := os.environ.get("ATLAS_TEST_SHARD_DIR"):
         run = Path(shared)
     elif "PYTEST_XDIST_WORKER" in os.environ:
         run = run.parent
