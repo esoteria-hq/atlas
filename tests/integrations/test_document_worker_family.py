@@ -1,6 +1,6 @@
 """A document worker stopped at its time limit leaves nothing it started running: not the office
-program it was converting with, nor what that program started. A stand-in LibreOffice starts a
-grandchild, writes its pid and never answers."""
+program it converts with, nor what that program started. A stand-in worker starts a stand-in
+office program, which starts one more process; each writes its pid, and none ever answers."""
 
 import asyncio
 import json
@@ -15,23 +15,26 @@ from atlas.document_models import Block, DocumentSpec
 from atlas.integrations import document_runtime
 from tests.waits import until
 
-_STAND_IN = """import subprocess, sys, time
-grandchild = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(3600)"])
-with open(%s, "w") as pids:
-    pids.write(f"{grandchild.pid}")
+# Started as the worker is (`-m ...`), it starts two processes below it, one under the other.
+_STAND_IN = """import os, subprocess, sys, time
+with open(%s, "a") as pids:
+    pids.write(f"{os.getpid()}\\n")
+below = 2 if sys.argv[1:2] == ["-m"] else int(sys.argv[1])
+if below:
+    subprocess.Popen([sys.executable, __file__, str(below - 1)])
 time.sleep(3600)
 """
 
 
-def _stand_in_office(folder: Path, pids: Path) -> None:
-    script = folder / "office.py"
+def _stand_in_worker(folder: Path, pids: Path) -> str:
+    script = folder / "stand_in.py"
     script.write_text(f"#!{sys.executable}\n" + _STAND_IN % json.dumps(str(pids)))
+    if sys.platform == "win32":
+        program = folder / "stand_in.cmd"
+        program.write_text(f'@"{sys.executable}" "{script}" %*\n')
+        return str(program)
     script.chmod(0o755)
-    for name in ("libreoffice", "soffice"):
-        if sys.platform == "win32":
-            (folder / f"{name}.cmd").write_text(f'@"{sys.executable}" "{script}" %*\n')
-        else:
-            (folder / name).symlink_to(script)
+    return str(script)
 
 
 def _running(pid: int) -> bool:
@@ -60,24 +63,27 @@ def _running(pid: int) -> bool:
 def test_a_worker_stopped_at_its_time_limit_leaves_no_grandchild(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    pids = tmp_path / "grandchild.pid"
-    _stand_in_office(tmp_path, pids)
-    monkeypatch.setattr(paths, "PROGRAMS", os.pathsep.join((str(tmp_path), paths.PROGRAMS)))
+    pids = tmp_path / "pids"
+    monkeypatch.setattr(sys, "executable", _stand_in_worker(tmp_path, pids))
     monkeypatch.setattr(document_runtime, "LEAST_SECONDS", 0)
-    # Long enough for the worker to start the office program; the program never answers.
-    paths.config_file().write_text("file_reading:\n  timeout_seconds: 20\n")
+    # Long enough for the three to start; none ever answers.
+    paths.config_file().write_text("file_reading:\n  timeout_seconds: 10\n")
 
-    async def generate() -> None:
+    def started() -> list[int]:
+        return [int(pid) for pid in pids.read_text().split()] if pids.exists() else []
+
+    async def generate() -> bool:
         made = asyncio.create_task(
             document_runtime.generate(
-                DocumentSpec(name="note.doc", title="Pilot notes", blocks=[Block(text="Friday.")])
+                DocumentSpec(name="note.docx", title="Pilot notes", blocks=[Block(text="Friday.")])
             )
         )
-        await asyncio.to_thread(until, pids.exists)
+        await asyncio.to_thread(until, lambda: len(started()) == 3 or made.done())
+        three = len(started()) == 3
         with pytest.raises(ValueError, match="exceeded its time limit"):
             await made
+        return three
 
-    asyncio.run(generate())
-
-    grandchild = int(until(pids.read_text))
-    until(lambda: not _running(grandchild))
+    assert asyncio.run(generate()), "the stand-in worker didn't start its two processes in time"
+    for pid in started():
+        until(lambda pid=pid: not _running(pid))
