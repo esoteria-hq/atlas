@@ -31,6 +31,11 @@ $DefaultChromePort = 8791
 $ChromeVersion = "158.0.8127.88"
 # Chrome for Testing's win64 zip (measured 2026-12-03, .scratch/windows/evidence/03).
 $ChromeSha256 = "fda73ca9ffc7f02c5c85165cb472152540a76a7cecd8ec11314ea781e4454109"
+# Git for Windows's MinGit, the git made for programs to carry: the Rolodex keeps its pages in git,
+# and a PC has none.
+$GitVersion = "2.56.1"
+$GitUrl = "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.1/MinGit-2.56.1-64-bit.zip"
+$GitSha256 = "4a92850b6e917da4fd010669b614b55dccf5b0ec333a534cc4be4700dfefdafd"
 $CodexVersion = "0.172.0"
 $Arrow = [char]0x203A
 $GoogleChromeCommand = "winget install --exact --id Google.Chrome"
@@ -161,7 +166,7 @@ function Invoke-Program {
 
 function Invoke-Atlas([string[]]$Arguments) {
   return Invoke-Program $script:Atlas $Arguments -Directory $script:AtlasHome `
-    -Environment @{ ATLAS_HOME = $script:AtlasHome; PYTHONUTF8 = "1" }
+    -Environment @{ ATLAS_HOME = $script:AtlasHome; PYTHONUTF8 = "1"; PATH = "$(Get-GitFolder);$env:Path" }
 }
 
 function Invoke-Uv([string]$Directory, [string[]]$Arguments) {
@@ -368,7 +373,28 @@ function Get-Packages {
   }
   $script:Atlas = "$($script:Code)\.venv\Scripts\atlas.exe"
   if (-not (Test-Path $script:Atlas)) { Fail 7 "the packages installed, but $($script:Atlas) isn't there." }
+  Get-Git
 }
+
+# MinGit in Atlas's own folder, fetched once and checked by SHA-256. Windows finds a program the
+# engine starts on the engine's own PATH, so the engine's task puts this folder first on it.
+function Get-Git {
+  $folder = "$($script:InstallDir)\git\$GitVersion"
+  if (Test-Path "$folder\cmd\git.exe") { return }
+  $scratch = "$($script:InstallDir)\git\.fetching"
+  Remove-Folder $scratch
+  New-Folder $scratch
+  if (-not (Save-Download $GitUrl "$scratch\git.zip")) { Fail 7 "couldn't download git from $GitUrl." }
+  if ((Get-Sha256 "$scratch\git.zip") -ne $GitSha256) {
+    Remove-Folder $scratch
+    Fail 7 "the git downloaded from $GitUrl isn't the one Atlas pins; nothing of it was kept."
+  }
+  if (-not (Expand-Zip "$scratch\git.zip" "$scratch\unpacked")) { Fail 7 "couldn't unpack git." }
+  Move-Item "$scratch\unpacked" $folder
+  Remove-Folder $scratch
+}
+
+function Get-GitFolder { return "$($script:InstallDir)\git\$GitVersion\cmd" }
 
 # client.json's field $Name, or nothing: self_hosted reads as true or false.
 function Get-ClientField([string]$Name) {
@@ -530,7 +556,7 @@ function Start-Engine {
   Say-Step service "Starting the engine and keeping it running"
   $home_ = $script:AtlasHome
   $runner = @("--log", "$($script:InstallDir)\logs\engine.log", "--cwd", $home_, "--keys", "$home_\keys.env",
-    "--atlas-home", $home_, "--", $script:Atlas, "serve", "--host", "127.0.0.1", "--port", [string]$script:Port)
+    "--atlas-home", $home_, "--path", (Get-GitFolder), "--", $script:Atlas, "serve", "--host", "127.0.0.1", "--port", [string]$script:Port)
   if (-not (Register-Task "engine" "Atlas's engine, started when you sign in and kept running (scripts/install.ps1)" $home_ $runner)) {
     Fail 8 "Task Scheduler wouldn't start the engine ($(Get-TaskName "engine"))."
   }

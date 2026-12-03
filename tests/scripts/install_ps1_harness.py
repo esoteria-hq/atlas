@@ -20,6 +20,7 @@ from tests.waits import HANG_GUARD
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "install.ps1"
 CHROME_VERSION = "158.0.8127.88"
+GIT_VERSION = "2.56.1"
 
 # Runs FAKES\<its own name>.py with the same arguments, under FAKE_PYTHON, and exits with its code.
 STAND_IN = r"""
@@ -90,6 +91,7 @@ else:
     "atlas": """
 home = Path(os.environ["ATLAS_HOME"])
 utf8 = os.environ.get("PYTHONUTF8", "")
+say("atlas finds programs first in " + os.environ["PATH"].split(os.pathsep)[0])
 say("atlas " + " ".join(args) + " ATLAS_HOME=" + str(home) + " PYTHONUTF8=" + utf8)
 if args[:1] == ["model"] and os.environ.get("RUNS_ON"):
     print(os.environ["RUNS_ON"])
@@ -212,6 +214,10 @@ class Computer:
         return self.home / "AppData" / "Local" / "Google" / "Chrome" / "Application" / "chrome.exe"
 
     @property
+    def git(self) -> Path:
+        return self.install_dir / "git" / GIT_VERSION / "cmd"
+
+    @property
     def chrome_for_testing(self) -> Path:
         return self.install_dir / "chrome" / CHROME_VERSION / "chrome-win64" / "chrome.exe"
 
@@ -283,9 +289,9 @@ def _serve(atlas_home: Path, task_state: Path) -> tuple[ThreadingHTTPServer, int
 
 
 def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
-    """A PC with Google Chrome installed for this user and Atlas's code in a folder, its engine
-    and Atlas's Chrome answering on ports of their own, which the settings name as an install
-    from before would have left them."""
+    """A PC with Google Chrome installed for this user, the git an install from before fetched
+    and Atlas's code in a folder, its engine and Atlas's Chrome answering on ports of their own,
+    which the settings name as an install from before would have left them."""
     home, source, fakes = tmp_path / "home", tmp_path / "atlas-source", tmp_path / "fakes"
     for folder in (home / "AppData" / "Local", source / "cloud_computer", fakes):
         folder.mkdir(parents=True)
@@ -322,7 +328,7 @@ def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
     )
     pc = Computer(home, source, fakes, env, engine_port, chrome_port)
     pc.place(pc.google_chrome)
-    pc.install_dir.mkdir(parents=True)
+    pc.place(pc.git / "git.exe")
     ports = f"port={engine_port}\nchrome_port={chrome_port}\n"
     (pc.install_dir / "settings").write_bytes(ports.encode())
     try:

@@ -41,7 +41,8 @@ def test_the_program_starts_again_each_time_it_ends_with_the_keys_and_utf8_mode(
     seen = tmp_path / "seen"
     program = (
         "import json, os; print(json.dumps({name: os.environ.get(name) for name in"
-        " ('ATLAS_VAULT_KEY', 'PYTHONUTF8', 'ATLAS_HOME')} | {'cwd': os.getcwd()}),"
+        " ('ATLAS_VAULT_KEY', 'PYTHONUTF8', 'ATLAS_HOME')} | {'cwd': os.getcwd(),"
+        " 'first_on_path': os.environ['PATH'].split(os.pathsep)[0]}),"
         f" file=open({str(seen)!r}, 'a')); raise SystemExit(3)"
     )
     waits: list[float] = []
@@ -58,7 +59,8 @@ def test_the_program_starts_again_each_time_it_ends_with_the_keys_and_utf8_mode(
     with pytest.raises(_Stop):
         windows_service.main(
             ["--log", str(log), "--cwd", str(tmp_path), "--keys", str(tmp_path / "keys.env")]
-            + ["--atlas-home", "C:/home/.atlas", "--", sys.executable, "-c", program]
+            + ["--atlas-home", "C:/home/.atlas", "--path", str(tmp_path / "git" / "cmd")]
+            + ["--", sys.executable, "-c", program]
         )
 
     runs = [json.loads(line) for line in seen.read_text().splitlines()]
@@ -68,6 +70,7 @@ def test_the_program_starts_again_each_time_it_ends_with_the_keys_and_utf8_mode(
             "PYTHONUTF8": "1",
             "ATLAS_HOME": "C:/home/.atlas",
             "cwd": str(tmp_path),
+            "first_on_path": str(tmp_path / "git" / "cmd"),
         }
     ]
     assert all(0 < wait <= windows_service.AT_MOST_EVERY for wait in waits)

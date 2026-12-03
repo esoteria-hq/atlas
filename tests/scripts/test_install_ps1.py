@@ -93,6 +93,7 @@ def test_a_first_install_says_each_step_and_ends_done_at_the_engines_address(pc:
     assert "uv sync --locked --no-dev --extra claude UV_PYTHON_INSTALL_REGISTRY=0" in pc.log()
     setup = f"atlas setup --address http://127.0.0.1:{pc.engine_port} ATLAS_HOME={pc.atlas_home}"
     assert f"{setup} PYTHONUTF8=1" in pc.log()
+    assert f"atlas finds programs first in {pc.git}" in pc.log()
 
 
 def test_the_engines_task_runs_atlas_serve_at_sign_in_with_the_keys_and_keeps_it_running(
@@ -113,6 +114,8 @@ def test_the_engines_task_runs_atlas_serve_at_sign_in_with_the_keys_and_keeps_it
         str(pc.keys),
         "--atlas-home",
         home,
+        "--path",
+        str(pc.git),
         "--",
         str(code / ".venv" / "Scripts" / "atlas.exe"),
         "serve",

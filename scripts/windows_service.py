@@ -8,7 +8,10 @@ which every program it starts shares. Everything it starts goes when this proces
 it ends, so the task's End and an uninstall leave nothing running.
 
     pythonw.exe windows_service.py --log <file> --cwd <folder> [--keys <keys.env>]
-        [--atlas-home <folder>] -- <program> <its arguments>..."""
+        [--atlas-home <folder>] [--path <folder>]... -- <program> <its arguments>...
+
+--path puts a folder first on the program's PATH, where Windows looks for what it starts: the
+install's own git, for the engine."""
 
 import argparse
 import os
@@ -40,10 +43,14 @@ def keys(path: Path | None) -> dict[str, str]:
     return found
 
 
-def environment(key_file: Path | None, atlas_home: str | None) -> dict[str, str]:
+def environment(
+    key_file: Path | None, atlas_home: str | None, first_on_path: list[str]
+) -> dict[str, str]:
     given = {**os.environ, **keys(key_file), "PYTHONUTF8": "1"}
     if atlas_home:
         given["ATLAS_HOME"] = atlas_home
+    if first_on_path:
+        given["PATH"] = os.pathsep.join([*first_on_path, given.get("PATH", "")])
     return given
 
 
@@ -116,6 +123,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--cwd", type=Path, required=True)
     parser.add_argument("--keys", type=Path)
     parser.add_argument("--atlas-home")
+    parser.add_argument("--path", action="append", default=[])
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
@@ -133,7 +141,7 @@ def main(argv: list[str]) -> int:
             ended = subprocess.call(
                 command,
                 cwd=args.cwd,
-                env=environment(args.keys, args.atlas_home),
+                env=environment(args.keys, args.atlas_home, args.path),
                 stdin=subprocess.DEVNULL,
                 stdout=out,
                 stderr=subprocess.STDOUT,
