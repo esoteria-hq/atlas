@@ -10,7 +10,6 @@ nothing of someone else of the same name nor of Atlas's own rules
 import ctypes
 import os
 import re
-import shutil
 import sys
 import tempfile
 from bisect import bisect_right
@@ -24,6 +23,7 @@ from typing import Any, cast, get_args
 import yaml
 
 from atlas import paths
+from atlas.folder_delete import delete_folder
 from atlas.store import (
     rolodex_envelopes,
     rolodex_forgotten,
@@ -147,7 +147,7 @@ def forget_everything() -> int:
             for _, top in _pages(paths.rolodex_dir(), "people")
             if top.left_out is not None and top.handles
         ]
-        shutil.rmtree(paths.rolodex_dir(), ignore_errors=True)
+        delete_folder(paths.rolodex_dir())
         paths.rolodex_index().unlink(missing_ok=True)
     if not kept:
         return 0

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Literal
 
 from atlas import paths
+from atlas.folder_delete import delete_folder
 from atlas.store import rolodex_pages as pages
 from atlas.store import rolodex_readings
 from atlas.store.rolodex_lock import one_change_at_a_time
@@ -172,7 +173,7 @@ def drop_all() -> None:
     with one_change_at_a_time():
         for reading in {*readings(), *_branches()}:
             drop(reading)
-        shutil.rmtree(paths.rolodex_held_dir(), ignore_errors=True)
+        delete_folder(paths.rolodex_held_dir())
 
 
 def _fork(reading: str) -> str:

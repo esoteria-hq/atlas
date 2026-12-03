@@ -8,13 +8,13 @@ import io
 import json
 import os
 import re
-import shutil
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
 from atlas import paths
+from atlas.folder_delete import delete_folder
 from atlas.store import rolodex_log
 
 type UploadKind = Literal["csv", "linkedin"]
@@ -111,7 +111,7 @@ def last_linkedin() -> Upload | None:
 
 def forget_all() -> None:
     """Delete every file handed in, read or not: the user's Forget everything."""
-    shutil.rmtree(paths.rolodex_uploads_dir(), ignore_errors=True)
+    delete_folder(paths.rolodex_uploads_dir())
 
 
 def _read() -> set[str]:

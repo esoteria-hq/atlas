@@ -19,7 +19,6 @@ import logging
 import os
 import re
 import secrets
-import shutil
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import suppress
@@ -29,6 +28,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from atlas import paths
+from atlas.folder_delete import delete_folder
 from atlas.memory.credentials import masked
 from atlas.memory.evidence import STATUSES, WHERE, Status, Where
 from atlas.memory.files import append_records, records
@@ -273,7 +273,7 @@ def _replace(path: Path, lines: Sequence[str]) -> None:
 
 def forget_all() -> None:
     """Delete every daily file (the user's Forget everything). Called under the writer's lock."""
-    shutil.rmtree(paths.daily_dir(), ignore_errors=True)
+    delete_folder(paths.daily_dir())
 
 
 def _fields(learning: Learned) -> dict[str, Any]:
