@@ -155,11 +155,11 @@ Atlas a user runs on their own computer (a Mac mini) with no Gateway in front: t
 _Avoid_: local mode, open-source mode, dev server
 
 **First launch**:
-A Mac app's first opening on a computer never set up: Welcome to Atlas, where the user signs in with Esoteria or skips it, then Where should Atlas work? (On this Mac, or In Esoteria's cloud). On this Mac runs the installer (Setting up Atlas on this Mac) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses first. Windows keeps Welcome and its sign-in alone.
+A Mac app's first opening on a computer never set up: Welcome to Atlas, where the user signs in with Esoteria or presses Run on this Mac. Either runs the installer (Setting up Atlas on this Mac) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses first. Windows keeps Welcome and its sign-in alone.
 _Avoid_: setup wizard, first run
 
 **Esoteria sign-in**:
-An Account's key a first launch keeps on the computer apart from its connection (`esoteria-sign-in.json`), until the user chooses where Atlas works: Esoteria's cloud connects with it, and On this Mac keeps it beside the Self-hosted Atlas, whose connection it never replaces. It says who the user is and connects nothing yet.
+An Account's key a first launch keeps on the computer apart from its connection (`esoteria-sign-in.json`), beside the Self-hosted Atlas, whose connection it never replaces. It says who the user is and connects nothing yet.
 _Avoid_: account token, login file
 
 **Admin**:
