@@ -91,7 +91,7 @@ class Scratch:
 
     async def _git(self, *arguments: str, given: bytes | None = None) -> bytes:
         settings = [part for setting in _SETTINGS for part in ("-c", setting)]
-        command = ["git", *settings, "-C", str(self._repository), *arguments]
+        command = [paths.program("git"), *settings, "-C", str(self._repository), *arguments]
 
         def run() -> subprocess.CompletedProcess[bytes]:
             return subprocess.run(

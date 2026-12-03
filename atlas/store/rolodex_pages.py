@@ -761,7 +761,7 @@ def git(folder: Path, *args: str) -> str:
 def git_bytes(folder: Path, *args: str, given: bytes | None = None) -> bytes:
     """`git` with `given` on its input and its output as bytes (fast-export, fast-import)."""
     result = subprocess.run(
-        ["git", "-C", str(folder), *args],
+        [paths.program("git"), "-C", str(folder), *args],
         input=given,
         capture_output=True,
         check=True,

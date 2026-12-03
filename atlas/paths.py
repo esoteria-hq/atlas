@@ -4,11 +4,15 @@ the server's shared layout (sockets, gateway registry), and where the programs i
 Nothing else in the engine spells out ~/.atlas or a file location.
 """
 
+import errno
 import hashlib
 import os
+import re
+import shutil
 import sys
 from contextvars import ContextVar
 from datetime import date
+from functools import cache
 from pathlib import Path
 
 # The PATH every program the engine starts runs with (git, LibreOffice, Poppler): the engine reads
@@ -19,8 +23,16 @@ from pathlib import Path
 if sys.platform == "win32":
     _WINDOWS = os.environ.get("SYSTEMROOT", r"C:\Windows")
     _INSTALLED = os.environ.get("PROGRAMFILES", r"C:\Program Files")
+    # The install's own git, newest first: scripts/install.ps1 keeps MinGit in
+    # <install>\git\<version>, beside the code, as a PC has no git of its own.
+    _INSTALLS_GIT = sorted(
+        (Path(__file__).resolve().parents[2] / "git").glob("*/cmd"),
+        key=lambda cmd: [int(n) for n in re.findall(r"\d+", cmd.parent.name)],
+        reverse=True,
+    )
     PROGRAMS = os.pathsep.join(
         (
+            *map(str, _INSTALLS_GIT),
             rf"{_WINDOWS}\System32",
             _WINDOWS,
             rf"{_INSTALLED}\Git\cmd",
@@ -67,6 +79,17 @@ def program_environment() -> dict[str, str]:
         **_ONE_POOL,
         **_PLATFORM,
     }
+
+
+@cache
+def program(name: str) -> str:
+    """The full path of the program `name` on `PROGRAMS`, which the engine starts it by: Windows
+    looks for a program on the engine's own PATH, never on the PATH it is given. Raises
+    FileNotFoundError when it isn't there."""
+    found = shutil.which(name, path=PROGRAMS)
+    if found is None:
+        raise FileNotFoundError(errno.ENOENT, f"{name} isn't in {PROGRAMS}", name)
+    return found
 
 
 def atlas_home() -> Path:
