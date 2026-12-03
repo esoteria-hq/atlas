@@ -36,7 +36,7 @@ def _before_the_rule(path: str, text: str) -> None:
     with rolodex_pages.one_change_at_a_time():
         file = folder / path
         file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(text, encoding="utf-8")
+        file.write_text(text, encoding="utf-8", newline="\n")
         commit_all(folder, by="atlas", why="an older reading")
 
 

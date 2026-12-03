@@ -10,7 +10,6 @@ nothing of someone else of the same name nor of Atlas's own rules
 import ctypes
 import os
 import re
-import shutil
 import sys
 import tempfile
 from bisect import bisect_right
@@ -24,6 +23,7 @@ from typing import Any, cast, get_args
 import yaml
 
 from atlas import paths
+from atlas.folder_delete import delete_folder
 from atlas.store import (
     rolodex_envelopes,
     rolodex_forgotten,
@@ -147,7 +147,7 @@ def forget_everything() -> int:
             for _, top in _pages(paths.rolodex_dir(), "people")
             if top.left_out is not None and top.handles
         ]
-        shutil.rmtree(paths.rolodex_dir(), ignore_errors=True)
+        delete_folder(paths.rolodex_dir())
         paths.rolodex_index().unlink(missing_ok=True)
     if not kept:
         return 0
@@ -289,7 +289,7 @@ def _keep_left_out(folder: Path, kept: Sequence[Kept], *, why: str) -> None:
         while path.exists():
             path, n = folder / "people" / f"{slug}-{n}.md", n + 1
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(left_out_record(handles, left), encoding="utf-8")
+        path.write_text(left_out_record(handles, left), encoding="utf-8", newline="\n")
     commit_all(folder, by="user", why=why)  # the user's forget keeps them, not Atlas's reading
 
 
@@ -407,7 +407,12 @@ def _write_whole(folder: Path, file: Path, text: str) -> None:
     """`text` at `file` whole or not at all, so a reader that takes no lock never finds the page
     cut off; written beside `folder` first, so a stop leaves nothing in it."""
     with tempfile.NamedTemporaryFile(
-        "w", encoding="utf-8", dir=folder.parent, prefix=".rolodex-forget-", delete=False
+        "w",
+        encoding="utf-8",
+        newline="\n",
+        dir=folder.parent,
+        prefix=".rolodex-forget-",
+        delete=False,
     ) as whole:
         whole.write(text)
     Path(whole.name).replace(file)
