@@ -99,7 +99,7 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
 
 def missing_merge_checks(jobs: Sequence[Job], sha: str) -> list[str]:
     """Conformance checks without a successful test step on the current merge candidate."""
-    expected = {
+    expected: dict[str, tuple[str, ...]] = {
         f"cloud-computer / service ({part})": (f"Run scripts/check cloud-computer --shard={part}",)
         for part in ("1/3", "2/3", "3/3")
     }
