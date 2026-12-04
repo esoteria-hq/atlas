@@ -2,7 +2,7 @@
 // as it likes and writes the temporary folders and the coding agents' and build tools' own caches,
 // but writes nothing else of the user's (directly, through a link, or by handing the work to
 // something outside the box), reaches none of their git or GitHub sign-ins, and can't run sudo.
-// Runs only on a Mac (CI's macos job)
+// Runs only on a Mac (CI's macos job), but for what the profile's own rules read, checked anywhere
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import {
@@ -77,6 +77,16 @@ describe.runIf(process.platform === "darwin")(
       ["a .env file of the user's", join(mine, ".env")],
       ["a shell's startup file", join(home, ".zshrc")],
       ["a GPG key", join(home, ".gnupg", "private-keys-v1.d", "key")],
+      [
+        "AWS's keys in a copy of an old Mac's home",
+        join(home, "Documents", "old-mac", ".aws", "credentials"),
+      ],
+      [
+        "the Keychain in that copy",
+        join(home, "Documents", "old-mac", "Library", "Keychains", "login.keychain-db"),
+      ],
+      ["a project's SSH settings", join(mine, ".ssh", "config")],
+      ["a project's Docker sign-in", join(mine, ".docker", "config.json")],
     ];
     const keychain = join(home, "Library", "Keychains", "login.keychain-db");
     for (const [, path] of [...offLimits, ["", keychain] as [string, string]]) {
@@ -270,6 +280,20 @@ describe.runIf(process.platform === "darwin")(
         const ran = boxed(`cat ${q(path)}; cp ${q(path)} copy; cat copy; rm -f copy`, agent);
 
         expect(ran.stdout, agent).not.toContain("OFF-LIMITS-SECRET");
+      }
+    });
+
+    it("reads a project's files that only look like where keys are kept", () => {
+      const lookAlikes = [join(mine, ".docker", "Dockerfile"), join(mine, "aws", "credentials.md")];
+      for (const path of lookAlikes) {
+        mkdirSync(dirnameOf(path), { recursive: true });
+        writeFileSync(path, "THE-PROJECT'S");
+      }
+
+      for (const agent of ["atlas", "claude_code", "codex"] as const) {
+        const ran = boxed(`cat ${lookAlikes.map(q).join(" ")}`, agent);
+
+        expect(ran.stdout, `${agent}: ${ran.stderr}`).toBe("THE-PROJECT'STHE-PROJECT'S");
       }
     });
 
@@ -642,6 +666,98 @@ describe.runIf(process.platform === "darwin")(
     });
   },
 );
+
+describe("a coding job's box profile", () => {
+  const home = "/Users/dana";
+  const folder = `${home}/Atlas/coding-jobs/job-0123456789abcdef01234567`;
+  const readable = (agent: MacCodingAgent) =>
+    readsFile(
+      jobBoxProfile({
+        folder,
+        home,
+        accountHome: home,
+        atlasFolders: [`${home}/Library/Application Support/Atlas`, `${home}/.atlas`],
+        programs: [],
+        temp: "/private/var/folders/xy/T",
+        ownTemp: "/private/tmp/atlas-0123456789ab",
+        agent,
+      }),
+    );
+  const agents = ["atlas", "claude_code", "codex"] as const;
+
+  it("reads no place where keys and sign-ins are kept at any depth, a certificate bundle in one neither", () => {
+    for (const agent of agents) {
+      for (const path of [
+        `${home}/Documents/old-mac/.aws/credentials`,
+        `${home}/Documents/project/.ssh/config`,
+        `/System/Volumes/Data${home}/Documents/old-mac/.AWS/credentials`,
+        `/Volumes/Backup/Users/dana/.gnupg/pubring.kbx`,
+        `${home}/Work/site/.docker/config.json`,
+        `${home}/Work/site/.kube/config`,
+        `${home}/Documents/old-mac/Library/Keychains/login.keychain-db`,
+        `${home}/Documents/old-mac/Library/Application Support/Google/Chrome/Default/Cookies`,
+        `${home}/Documents/project/.ssh/certifi/cacert.pem`,
+      ]) {
+        expect(readable(agent)(path), `${agent}: ${path}`).toBe(false);
+      }
+    }
+  });
+
+  it("reads a project's look-alikes and its certificate bundle, and keeps Docker's folder off-limits at home alone", () => {
+    for (const agent of agents) {
+      const reads = readable(agent);
+      for (const path of [
+        `${home}/Work/site/.docker/Dockerfile`,
+        `${home}/Work/site/.sshrc`,
+        `${home}/Work/my.aws/notes.md`,
+        `${home}/Work/site/.venv/lib/python3.12/site-packages/certifi/cacert.pem`,
+        `${folder}/repo/.env`,
+      ]) {
+        expect(reads(path), `${agent}: ${path}`).toBe(true);
+      }
+      for (const path of [
+        `${home}/.docker/run/docker.sock`,
+        `${home}/.kube/config`,
+        `${home}/.azure/msal_token_cache.json`,
+      ]) {
+        expect(reads(path), `${agent}: ${path}`).toBe(false);
+      }
+    }
+  });
+
+  it("reads the keychain's files at home only for the user's Claude Code", () => {
+    const keychain = `${home}/Library/Keychains/login.keychain-db`;
+
+    expect(readable("claude_code")(keychain)).toBe(true);
+    expect(readable("claude_code")(`/System/Volumes/Data${keychain}`)).toBe(true);
+    expect(readable("atlas")(keychain)).toBe(false);
+    expect(readable("codex")(keychain)).toBe(false);
+  });
+});
+
+/** Whether a profile lets a path be read, as sandbox-exec decides: the last `file-read*` rule
+ * whose regex or subpath matches wins, and `(allow default)` when none does. */
+function readsFile(profile: string): (path: string) => boolean {
+  const filter = /\((regex #"((?:[^"\\]|\\.)*)"|subpath "((?:[^"\\]|\\.)*)")\)/g;
+  const rules = profile.split("\n").flatMap((line) => {
+    const verdict = /^\((allow|deny) file-read\* /.exec(line)?.[1];
+    if (verdict === undefined) return [];
+    const matches = [...line.matchAll(filter)].map(([, , regex, subpath]) =>
+      regex !== undefined
+        ? (path: string) => new RegExp(regex.replace(/\\"/g, '"')).test(path)
+        : (path: string) => {
+            const root = (subpath ?? "").replace(/\\(.)/g, "$1");
+            return path === root || path.startsWith(`${root}/`);
+          },
+    );
+    return [{ allows: verdict === "allow", matches }];
+  });
+  return (path) =>
+    rules.reduce(
+      (allowed, rule) => (rule.matches.some((matches) => matches(path)) ? rule.allows : allowed),
+      true,
+    );
+}
 
 /** Removes the folders a boxed Chrome made since `since` in the user's temporary folder for its
  * single-instance socket, which the box keeps it from removing itself: those whose socket no
