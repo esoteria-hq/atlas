@@ -367,7 +367,9 @@ jobs:
               ($event == "pull_request" and .value.result == "skipped" and
                 (.key == "cloud-computer" or .key == "mac-commands" or
                   $runs[.key] == "false")))' > /dev/null
-      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - id: gate_files
+        if: ${{ !cancelled() }}
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
           sparse-checkout: |
             .github/ci-budgets.json
@@ -383,20 +385,24 @@ jobs:
       # The gate checks each job's runner label. The selector always runs on GitHub.
       # For a merge candidate, also verify the cloud and macOS conformance tests ran.
       - name: every job within its budget
+        if: ${{ !cancelled() && steps.gate_files.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/ci_budgets.py jobs
       # A test file in no shard would pass unseen: the desktop's shards together ran every test
       # file the runner covers, each once (scripts/desktop_shards_ran.py).
-      - if: ${{ needs.desktop.result == 'success' }}
+      - id: desktop_node
+        if: >-
+          ${{ !cancelled() && steps.gate_files.outcome == 'success' && needs.desktop.result == 'success' }}
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
-      - if: ${{ needs.desktop.result == 'success' }}
+      - id: desktop_reports
+        if: ${{ !cancelled() && steps.desktop_node.outcome == 'success' }}
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: desktop-test-results-*
           path: ${{ runner.temp }}/desktop-junit
-      - if: ${{ needs.desktop.result == 'success' }}
-        name: the desktop's test shards ran every test file once
+      - name: the desktop's test shards ran every test file once
+        if: ${{ !cancelled() && steps.desktop_reports.outcome == 'success' }}
         run: python3 scripts/desktop_shards_ran.py "$RUNNER_TEMP/desktop-junit"

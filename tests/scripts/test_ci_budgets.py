@@ -1,5 +1,7 @@
 """Keep CI fast: a job or a named check over its budget fails, naming its time and its budget."""
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, cast
@@ -33,6 +35,27 @@ def job(name: str, setup: int, running: int, after: int = 3) -> dict[str, Any]:
             },
         ],
     }
+
+
+def test_a_failed_job_read_shows_the_api_error(tmp_path: Path) -> None:
+    gh = tmp_path / "gh"
+    gh.write_text("#!/bin/sh\nprintf '%s\\n' 'gh: Server Error (HTTP 502)' >&2\nexit 1\n")
+    gh.chmod(0o755)
+    done = subprocess.run(
+        [sys.executable, str(REPO / "scripts/ci_budgets.py"), "jobs"],
+        env=os.environ
+        | {
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "GITHUB_REPOSITORY": "example/atlas",
+            "GITHUB_RUN_ID": "42",
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert done.returncode != 0
+    assert "gh: Server Error (HTTP 502)" in done.stderr
 
 
 def test_jobs_within_their_budgets_pass() -> None:
