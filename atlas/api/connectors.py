@@ -191,6 +191,7 @@ def _own_app(
             manifest=own_app_manifest(connector_id),
             token_name=steps.token.name,
             token_prefix=steps.token.prefix,
+            built_in=providers.built_in(connector_id) is not None,
         )
     scopes, optional = scopes_asked(connector_id) if steps.lists_scopes else ((), ())
     own = providers.own_app(connector_id)
@@ -201,6 +202,7 @@ def _own_app(
         scopes=list(scopes),
         optional_scopes=list(optional),
         client_id=own.client_id if own else None,
+        built_in=providers.built_in(connector_id) is not None,
         kind="client",
     )
 

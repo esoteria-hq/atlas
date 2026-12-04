@@ -113,6 +113,10 @@ python3 scripts/desktop_packages.py
 bun run --cwd desktop dev
 ```
 
+Only Esoteria can build the signed Mac download, which connects Google and Microsoft in one
+click. A build from source connects them through an app you register with each, and
+**Connectors** shows you how.
+
 Open **Settings → Model** to configure your AI provider. The provider receives
 the requests it answers. Atlas stores its chats and run traces in the local
 profile, under `~/.atlas` by default. To copy traces to Langfuse, see

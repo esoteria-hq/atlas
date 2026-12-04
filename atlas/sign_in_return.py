@@ -4,9 +4,13 @@ profile without a rep token.
 
 The return address is the server's public address (`public_url`: the host Caddy saw, the same for
 the engine naming it and the gateway describing it) followed by `PATH`; through the user's own app
-with a vendor, the engine's own address with `localhost` for its loopback host (`own_app_return`).
+with a vendor, the engine's own address with `localhost` for its loopback host (`own_app_return`);
+through Esoteria's desktop app, the engine's port on the loopback host its vendor takes, at the
+root (`loopback_return`), or Esoteria's https page for a vendor that takes no http address, which
+sends the browser on to the engine's root at the port the state carries (`through`).
 
-The state is `v1.<profile>.<64 hex random>`: the gateway reads the profile from it to forward
+The state is `v1.<profile>.<64 hex random>`, followed by `.<port>` for a sign-in coming back
+through Esoteria's https page: the gateway reads the profile from it to forward
 the return, which carries no rep token, and that profile accepts it only if it handed out this
 exact state, once, in the last 10 minutes (`atlas.api.sign_ins`). Anything else, at the gateway
 or the profile, gets the same expired-link page, so the page tells nobody which profiles exist.
@@ -27,9 +31,21 @@ from urllib.parse import urlsplit
 from starlette.types import Scope
 
 PATH = "/oauth/callback"
+# Where a sign-in through Esoteria's desktop app comes back (`loopback_return`).
+LOOPBACK_PATH = "/"
 ADMIN_LINK_PREFIX = "/connect/"
-_STATE = re.compile(r"v1\.([a-z][a-z0-9-]{0,25})\.[0-9a-f]{64}")
+_STATE = re.compile(r"v1\.([a-z][a-z0-9-]{0,25})\.[0-9a-f]{64}(?:\.[0-9]{1,5})?")
 _ADMIN_LINK = re.compile(r"([a-z][a-z0-9-]{0,25})\.[0-9a-f]{64}")
+
+
+@dataclass(frozen=True)
+class SignInReturn:
+    """Where a sign-in comes back: the return address the provider is told, and, where that is
+    Esoteria's https page (`through`), the engine's port the page sends the browser on to, which
+    the sign-in's state carries."""
+
+    address: str
+    port: int | None = None
 
 
 def public_url(headers: Mapping[str, str]) -> str | None:
@@ -54,13 +70,30 @@ def own_app_return(public_url: str) -> str:
     return f"http://localhost{port}{PATH}"
 
 
+def loopback_return(public_url: str, loopback: str) -> str:
+    """Where a sign-in through Esoteria's desktop app comes back: the engine's port on the
+    `loopback` host its vendor takes from a desktop app, with no path, written exactly as Google's
+    desktop clients (`http://127.0.0.1:port`) and Microsoft's `http://localhost` registration
+    expect it. The browser asks for it at the root (`LOOPBACK_PATH`)."""
+    port = urlsplit(public_url).port
+    return f"http://{loopback}:{port}" if port else f"http://{loopback}"
+
+
+def through(public_url: str, address: str) -> SignInReturn:
+    """A sign-in coming back through Esoteria's https page at `address`, which sends the browser
+    on to the engine's root (`LOOPBACK_PATH`) at the port of `public_url`."""
+    return SignInReturn(address, urlsplit(public_url).port)
+
+
 def _last_hop(value: str | None) -> str:
     return value.split(",")[-1].strip() if value else ""
 
 
-def mint_state(profile: str) -> str:
-    """A fresh, unguessable state for a sign-in `profile` starts."""
-    return f"v1.{profile}.{secrets.token_hex(32)}"
+def mint_state(profile: str, port: int | None = None) -> str:
+    """A fresh, unguessable state for a sign-in `profile` starts, carrying the engine's `port`
+    for a sign-in that comes back through Esoteria's https page."""
+    state = f"v1.{profile}.{secrets.token_hex(32)}"
+    return f"{state}.{port}" if port is not None else state
 
 
 def profile_of(state: str) -> str | None:

@@ -76,6 +76,10 @@ def test_the_desktop_release_gives_its_signing_secrets_only_to_the_step_that_sig
         "APPLE_ID",
         "APPLE_APP_SPECIFIC_PASSWORD",
         "APPLE_TEAM_ID",
+        "GOOGLE_DESKTOP_CLIENT_ID",
+        "GOOGLE_DESKTOP_CLIENT_SECRET",
+        "MS_DESKTOP_CLIENT_ID",
+        "SLACK_DESKTOP_CLIENT_ID",
     }
 
 
@@ -122,3 +126,6 @@ def test_no_signing_secret_reaches_a_linux_build() -> None:
     signs = next(s for s in build["steps"] if s.get("name") == "Build signed packages")
     assert _value_on(signs["env"]["APPLE_ID"], "darwin") == "secret:APPLE_ID"
     assert _value_on(signs["env"]["CSC_LINK"], "darwin") == "secret:MAC_CSC_LINK"
+    assert (
+        _value_on(signs["env"]["MS_DESKTOP_CLIENT_ID"], "darwin") == "secret:MS_DESKTOP_CLIENT_ID"
+    )

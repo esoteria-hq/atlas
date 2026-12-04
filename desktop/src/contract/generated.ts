@@ -2665,6 +2665,7 @@ export interface OwnAppView {
   scopes: string[];
   optional_scopes: string[];
   client_id: string | null;
+  built_in: boolean;
   kind: "client";
 }
 
@@ -2675,6 +2676,7 @@ export interface OwnAppTokenView {
   manifest: string;
   token_name: string;
   token_prefix: string;
+  built_in: boolean;
   kind: "token";
 }
 

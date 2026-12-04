@@ -130,6 +130,15 @@ export interface OwnClientApp {
   optionalScopes: string[];
   /** The saved app's client ID; null until one is saved. */
   clientId: string | null;
+  /** This Atlas signs in through Esoteria's desktop app while no own app is saved (the Mac
+   * download), so Connect works at once and the own app is an alternative. */
+  builtIn: boolean;
+}
+
+/** Whether the sign-in goes through Esoteria's desktop app: it is there, and no own app's client
+ * is saved in its place (a pasted token is a connection of its own, so it never is). */
+export function signsInBuiltIn(app: OwnApp): boolean {
+  return app.builtIn && (app.kind === "token" || app.clientId === null);
 }
 
 /** An own app made from Atlas's manifest, for a provider whose sign-in can't come back to this
@@ -144,6 +153,9 @@ export interface OwnTokenApp {
   /** The token as the provider's page names it ("User OAuth Token"), and what it starts with. */
   tokenName: string;
   tokenPrefix: string;
+  /** This Atlas signs in through Esoteria's desktop app (the Mac download), so Connect works at
+   * once and the own app, whose token reads faster, is an alternative. */
+  builtIn: boolean;
 }
 
 export interface Connector {

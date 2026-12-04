@@ -3,7 +3,9 @@
 // making the app from Atlas's manifest, the manifest to copy or save to Downloads, a link to the
 // provider's page, and the token the installed app shows, masked as it is typed and checked by
 // Atlas before it keeps it. Each token is a connection of its own, so the drawer asks for one
-// every time: another workspace, or a new token on Reconnect.
+// every time: another workspace, or a new token on Reconnect. Where Esoteria's desktop app signs
+// in (the Mac download), the same setup folded under "Use your own … app instead", saying why one
+// might: an app of the user's own reads channel history faster.
 import { type FormEvent, useState } from "react";
 import { reason } from "../../api";
 import type { Connector, KeyField, OwnTokenApp } from "../../api/connectors";
@@ -50,9 +52,9 @@ export function OwnAppTokenSetup({
   return (
     <div className="flex flex-col gap-3">
       <p className="m-0 text-body">
-        {possessive(c.name)} sign-in can't come back to an Atlas on your own computer, so Atlas
-        connects through a {c.name} app of your own, made from the manifest below. Make it once,
-        then paste the {app.tokenName} it shows here.
+        {app.builtIn
+          ? `An app of your own reads channel history faster: ${c.name} lets Atlas's app read 15 messages a minute. Make it once from the manifest below, then paste the ${app.tokenName} it shows here.`
+          : `${possessive(c.name)} sign-in can't come back to an Atlas on your own computer, so Atlas connects through a ${c.name} app of your own, made from the manifest below. Make it once, then paste the ${app.tokenName} it shows here.`}
       </p>
       <ol
         aria-label={`Making your ${c.name} app`}
@@ -92,7 +94,7 @@ export function OwnAppTokenSetup({
             variant="primary"
             disabled={!token.trim() || busy}
             aria-busy={busy || undefined}
-            aria-label={`Connect ${c.name}`}
+            aria-label={app.builtIn ? "Connect with your token" : `Connect ${c.name}`}
           >
             {busy ? "Checking" : "Connect"}
             <Icon name="check" size="s" />
@@ -100,6 +102,27 @@ export function OwnAppTokenSetup({
         </div>
       </form>
     </div>
+  );
+}
+
+/** Where Esoteria's desktop app signs in: the own app's steps and token, folded away under the
+ * Connect that already works, for a user who wants channel history read faster. */
+export function OwnAppTokenInstead({
+  c,
+  app,
+  onDone,
+}: {
+  c: Connector;
+  app: OwnTokenApp;
+  onDone: (said: string) => void;
+}) {
+  return (
+    <details className="text-meta text-ink-2">
+      <summary className="cursor-pointer">Use your own {c.name} app instead</summary>
+      <div className="pt-3">
+        <OwnAppTokenSetup c={c} app={app} onDone={onDone} />
+      </div>
+    </details>
   );
 }
 

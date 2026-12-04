@@ -9,6 +9,7 @@ export const FIXTURES = {
   "four-apis": "four-api-engine.py",
   "own-key": "own-key-engine.py",
   "own-app": "own-app-engine.py",
+  "built-in": "built-in-engine.py",
   "own-slack": "own-slack-engine.py",
   "hosted-mcp": "hosted-mcp-engine.py",
   productivity: "productivity-engine.py",

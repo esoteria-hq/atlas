@@ -9,6 +9,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { NoBrowser, SetUp } from "../../shared/self-hosting";
 import type { Environment } from "../login-environment";
+import type { EsoteriaApps } from "./esoteria-apps";
 
 /** The installer's exit code for an Atlas installed and running whose own Chrome didn't start
  * (scripts/install.sh, its head): setting up is done, with the installer's words for why (its
@@ -22,6 +23,9 @@ export interface InstallerPorts {
   readonly script: string;
   /** What it runs with: the user's environment with a full PATH, and the app's ATLAS_HOME. */
   environment(): Promise<Environment>;
+  /** The IDs of Esoteria's desktop apps the build carries, added to its environment alone (not the
+   * plans' programs'), for it to keep in the profile's key file. */
+  readonly apps?: EsoteriaApps;
   /** Source override for development runs. */
   readonly from?: string;
   /** A packaged app installs the engine from its matching release tag. */
@@ -59,7 +63,7 @@ export function installer(ports: InstallerPorts): Installer {
     const args = [ports.script, "--no-app", "--machine"];
     if (ports.from) args.push("--from", ports.from);
     if (ports.releaseVersion) args.push("--ref", `refs/tags/desktop-v${ports.releaseVersion}`);
-    const env = await ports.environment();
+    const env: Environment = { ...(await ports.environment()), ...ports.apps };
     return new Promise<SetUp>((resolve) => {
       const running = spawn(ports.bash ?? "/bin/bash", args, {
         env,

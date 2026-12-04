@@ -94,9 +94,9 @@ export class FakeConnectionsEngine {
 
   /** An engine with no client of its own for `provider` (a Self-hosted Atlas): it offers the
    * user's own app there, with the client ID already saved when given. */
-  offerOwnApp(provider: Provider, clientId: string | null = null): void {
+  offerOwnApp(provider: Provider, clientId: string | null = null, builtIn = false): void {
     this.providers = this.providers.filter((each) => each !== provider);
-    if (clientId) this.providers.push(provider);
+    if (clientId || builtIn) this.providers.push(provider);
     this.ownApps[provider] = {
       console: "https://console.cloud.google.com/auth/clients",
       steps: [
@@ -107,14 +107,22 @@ export class FakeConnectionsEngine {
       scopes: ["openid", "https://www.googleapis.com/auth/gmail.modify"],
       optional_scopes: [],
       client_id: clientId,
+      built_in: builtIn,
       kind: "client",
     };
   }
 
+  /** An engine whose key file holds Esoteria's desktop app for `provider` (the Mac download):
+   * Connect works at once, and the user's own app, when saved, signs in instead. */
+  offerBuiltInApp(provider: Provider): void {
+    this.offerOwnApp(provider, null, true);
+  }
+
   /** An engine with no Slack client of its own (a Self-hosted Atlas): the user's own Slack app is
    * made from Atlas's manifest, and the token it shows connects the workspace. */
-  offerOwnSlackApp(): void {
+  offerOwnSlackApp(builtIn = false): void {
     this.providers = this.providers.filter((each) => each !== "slack");
+    if (builtIn) this.providers.push("slack");
     this.ownApps.slack = {
       console: "https://api.slack.com/apps",
       steps: [
@@ -124,8 +132,15 @@ export class FakeConnectionsEngine {
       manifest: SLACK_MANIFEST,
       token_name: "User OAuth Token",
       token_prefix: "xoxp-",
+      built_in: builtIn,
       kind: "token",
     };
+  }
+
+  /** An engine whose key file holds Esoteria's desktop Slack app (the Mac download): Connect
+   * works at once, and the user's own app's token connects too. */
+  offerBuiltInSlackApp(): void {
+    this.offerOwnSlackApp(true);
   }
 
   /** Slack's check accepts `token` as `address`, who goes by `name` in `workspace`. */
@@ -399,7 +414,8 @@ export class FakeConnectionsEngine {
         return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: refusal });
       this.ownAppCalls.push(`remove ${provider}`);
       own.client_id = null;
-      this.providers = this.providers.filter((each) => each !== provider);
+      // With Esoteria's desktop app, it signs in through that again.
+      if (!own.built_in) this.providers = this.providers.filter((each) => each !== provider);
       answer({});
     },
     "connector.own_app.connect": ({ provider, token }, { answer, refuse }) => {

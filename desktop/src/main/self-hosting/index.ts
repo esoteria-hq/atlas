@@ -18,6 +18,7 @@ import { shellOf } from "../mac-commands/shell";
 import { readCompatibility } from "../update-runtime";
 import { sendToMainWindow } from "../windows";
 import { engineUpdater, installDirOf, installedHere, updatedForFile } from "./engine-update";
+import { readEsoteriaApps } from "./esoteria-apps";
 import { installer } from "./installer";
 import { download, installPlanProgram } from "./plan-installs";
 import { planPrograms } from "./plan-programs";
@@ -47,6 +48,14 @@ function installerScript(): string {
     : join(app.getAppPath(), "..", "scripts", "install.sh");
 }
 
+/** Where the app carries the IDs of Esoteria's desktop apps: its resources once packaged, in
+ * development where scripts/package-desktop.mjs writes them, if a developer's build made any. */
+function esoteriaAppsFile(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, "esoteria-apps.json")
+    : join(app.getAppPath(), "dist", "identity", "esoteria-apps.json");
+}
+
 export interface SelfHosting {
   /** Whether the installer or a plan's program is working, so an app update never installs over
    * it. */
@@ -69,6 +78,7 @@ export function answerSelfHosting(): SelfHosting {
   const setUp = installer({
     script: installerScript(),
     environment,
+    apps: readEsoteriaApps(esoteriaAppsFile()),
     ...(app.isPackaged
       ? { releaseVersion: app.getVersion() }
       : { from: process.env["ATLAS_INSTALL_FROM"] }),
