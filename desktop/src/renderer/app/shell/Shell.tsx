@@ -26,6 +26,7 @@ import { createSwipeTracker } from "./swipe";
 import { TopBar } from "./TopBar";
 import { UpdateNote } from "./Updates";
 import { $heardNotice, useHeard } from "./use-heard";
+import { useMainAnnouncements } from "../../lib/use-main-announcements";
 import { useLitInView } from "./lit-in-view";
 import { useMenuCommands } from "./use-menu-commands";
 import { useShellPhrases } from "./shell-phrases";
@@ -167,14 +168,21 @@ function StartingScroll({ main, visit }: { main: RefObject<HTMLElement | null>; 
   return null;
 }
 
-/** The window's one status region for what words said over it did (R28): visually hidden, read
- * once per outcome. */
+/** The window's one status region for what words said over it did (R28), and its assertive region
+ * for what main announces (Windows: "Listening", a capsule notice): visually hidden, each read
+ * once. The second takes no alert role, which a page's own error holds. */
 function HeardStatus() {
   const heard = useStore($heardNotice);
+  const announced = useMainAnnouncements();
   return (
-    <div role="status" aria-live="polite" data-heard-status="" className="sr-only">
-      {heard && <span key={heard.at}>{heard.notice}</span>}
-    </div>
+    <>
+      <div role="status" aria-live="polite" data-heard-status="" className="sr-only">
+        {heard && <span key={heard.at}>{heard.notice}</span>}
+      </div>
+      <div aria-live="assertive" data-announced="" className="sr-only">
+        {announced && <span key={announced.at}>{announced.words}</span>}
+      </div>
+    </>
   );
 }
 

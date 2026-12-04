@@ -123,7 +123,8 @@ def _as_pdf(content: bytes, kind: str) -> bytes:
         source = Path(folder) / ("file" + ending)
         source.write_bytes(content)
         try:
-            return document_office.convert(source, "pdf", Path(folder)).read_bytes()
+            office = file_text.office_program()
+            return document_office.convert(source, "pdf", Path(folder), office=office).read_bytes()
         except (ValueError, OSError, subprocess.TimeoutExpired) as error:
             raise Unread("stale", f"Atlas couldn't draw its pages: {error}") from error
 

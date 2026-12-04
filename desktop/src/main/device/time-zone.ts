@@ -26,7 +26,7 @@ const ON_THIS_COMPUTER: ZoneReading = {
       execFile(
         process.execPath,
         ["-e", ASK_INTL],
-        { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 5_000 },
+        { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 5_000, windowsHide: true },
         (error, stdout) => resolve(!error && stdout.trim() ? stdout.trim() : null),
       );
     }),

@@ -83,9 +83,10 @@ const ON_A_MAC: MacConnector[] = [
   "apple_mail",
 ];
 
-/** On Windows, Commands alone: commands that change the computer run in PowerShell
- * (`mac-commands/shell.ts`). */
-const ON_WINDOWS: MacConnector[] = ["mac_commands"];
+/** On Windows, Commands and Apps: commands that change the computer run in PowerShell
+ * (`mac-commands/shell.ts`), and the Helper drives apps through UI Automation, which Windows asks
+ * no permission for. */
+const ON_WINDOWS: MacConnector[] = ["mac_commands", "mac_apps"];
 
 export function createMacConnectors(ports: MacConnectorPorts) {
   const here =

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
 
-from atlas import config
+from atlas import config, paths
 from atlas.harness import codex_app_server
 from atlas.harness.codex_app_server import Connection
 from atlas.store.sessions import JsonObject
@@ -175,12 +175,13 @@ class Opened:
 
 
 def environment() -> dict[str, str]:
-    """The environment the user's Codex starts with: `_CODEX_SEES` of the engine's, nothing
-    else."""
+    """The environment the user's Codex starts with: `_CODEX_SEES` of the engine's, and on a PC
+    Windows's own folders, nothing else."""
+    sees = _CODEX_SEES.union(paths.windows_own())
     return {
         name: value
         for name, value in os.environ.items()
-        if name in _CODEX_SEES or name.startswith(_CODEX_SEES_ALL_OF)
+        if name in sees or name.startswith(_CODEX_SEES_ALL_OF)
     }
 
 

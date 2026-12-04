@@ -16,6 +16,7 @@ import type {
 import type { MacConnector, MacConnectorState } from "../../preload/bridge";
 import type { IconName } from "../components/icon";
 import { folderNames } from "../../shared/mac-folders";
+import { onWindows } from "../lib/platform";
 import { type Connector, needsYou, useConnectors } from "./connectors";
 import { useEngine } from "./engine-context";
 import { kept } from "./page-copy";
@@ -132,6 +133,18 @@ export const MAC_APP_WORDS: Record<
   },
 };
 
+/** What a tile says on a Windows PC where the Mac's words name a Mac or its apps. */
+const ON_WINDOWS: Partial<Record<MacConnector, { what: string; does: string }>> = {
+  mac_commands: {
+    what: "Commands on this PC, run as you",
+    does: "When you ask, Atlas runs commands on this PC as you: to install a tool, run a script or change files you asked about, under Execution on this computer below. Atlas never runs one that deletes files for good or changes permissions.",
+  },
+  mac_apps: {
+    what: "Any app on this PC, in the background",
+    does: "When you ask in a chat, Atlas works in an app on this PC for you, such as Notepad, File Explorer or Excel, in the background: it doesn't take your screen or move your cursor. It stops and asks you before it deletes anything, messages anyone, pays, installs software or changes a setting, and it never types a password. It can't work in an app running as administrator.",
+  },
+};
+
 /** What a public research source reads, where Atlas has words for it. */
 const PUBLIC_READS: Readonly<Record<string, string>> = {
   hacker_news: "public Hacker News stories and comments",
@@ -217,7 +230,10 @@ const TILE_STATUS = { off: "off", on: "on", kept: "need" } as const satisfies Re
 >;
 
 function macTile(app: MacConnectorState): Connector {
-  const words = MAC_APP_WORDS[app.connector];
+  const words = {
+    ...MAC_APP_WORDS[app.connector],
+    ...(onWindows() ? ON_WINDOWS[app.connector] : undefined),
+  };
   const state = macAppState(app);
   const refused = (app.folders ?? []).filter((f) => f.needsPermission).map((f) => f.folder);
   return {

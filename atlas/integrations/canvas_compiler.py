@@ -8,14 +8,14 @@ that took too long is not, as it would take as long again."""
 
 import asyncio
 import json
-import os
-import select
+import queue
 import shutil
 import subprocess
 import threading
 import time
+from contextlib import suppress
 from dataclasses import dataclass, field
-from typing import Any
+from typing import IO, Any
 
 from atlas import paths
 
@@ -51,7 +51,7 @@ class _Compiler:
                 process.stdin.write(json.dumps({"source": source}).encode() + b"\n")
                 process.stdin.flush()
                 # real clock: a time limit on the compiler's answer
-                return json.loads(_line(process.stdout.fileno(), time.monotonic() + MOST_SECONDS))
+                return json.loads(_line(process.stdout, time.monotonic() + MOST_SECONDS))
             except TimeoutError:
                 self._stop()
                 raise
@@ -87,18 +87,28 @@ class _Compiler:
         self._process = None
 
 
-def _line(descriptor: int, deadline: float) -> bytes:
-    """One answer line read straight from the pipe; the compiler writes one per request."""
-    read = b""
-    while not read.endswith(b"\n"):
-        left = deadline - time.monotonic()  # real clock: a time limit on the compiler's answer
-        if left <= 0 or not select.select([descriptor], [], [], left)[0]:
-            raise TimeoutError
-        chunk = os.read(descriptor, 1 << 20)
-        if not chunk:
-            raise ConnectionResetError
-        read += chunk
-    return read
+def _line(pipe: IO[bytes], deadline: float) -> bytes:
+    """One answer line read straight from the pipe; the compiler writes one per request. It is read
+    on a thread of its own, as Windows can't wait on a pipe with a time limit (`select` takes only
+    sockets there); a reader left behind at the limit ends when the compiler is stopped."""
+    answer: queue.SimpleQueue[bytes] = queue.SimpleQueue()
+
+    def read() -> None:
+        line = b""
+        with suppress(OSError):
+            while not line.endswith(b"\n") and (chunk := pipe.read(1 << 20)):
+                line += chunk
+        answer.put(line)
+
+    threading.Thread(target=read, daemon=True).start()
+    try:
+        # real clock: a time limit on the compiler's answer
+        line = answer.get(timeout=max(0, deadline - time.monotonic()))
+    except queue.Empty:
+        raise TimeoutError from None
+    if not line.endswith(b"\n"):
+        raise ConnectionResetError
+    return line
 
 
 _compiler = _Compiler()

@@ -32,7 +32,7 @@ _SOURCE_WORDS = (
     ("RunAppAction", "CRM"),
     ("SearchSlack", "Slack"),
     ("SearchIMessages", "iMessage"),
-    ("ListChangedMacDocuments", "the documents on their Mac"),
+    ("ListChangedMacDocuments", "the documents on their computer"),
     ("ReadRolodexUpload", "files the user handed in"),
 )
 

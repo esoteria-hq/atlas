@@ -17,7 +17,7 @@ from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, OnTheLine
 class EngineDevice:
     """Keeps the engine's own Device on `devices`' line, on `platform` (`sys.platform`) with
     `home` the user's home folder (else `local_folders.home`, read at each pass) and `name` the
-    computer's (its host name)."""
+    computer's (else the platform's word for it, as "This PC", else its host name)."""
 
     def __init__(
         self,
@@ -43,7 +43,9 @@ class EngineDevice:
             self._files = EngineFiles(
                 self._platform,
                 home,
-                name=self._name or socket.gethostname(),
+                name=self._name
+                or local_folders.PLATFORMS[self._platform].computer
+                or socket.gethostname(),
                 account_home=local_folders.account_home(),
             )
             self._device = None

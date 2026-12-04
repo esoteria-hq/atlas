@@ -10,7 +10,6 @@ nothing of someone else of the same name nor of Atlas's own rules
 import ctypes
 import os
 import re
-import shutil
 import sys
 import tempfile
 from bisect import bisect_right
@@ -24,6 +23,7 @@ from typing import Any, cast, get_args
 import yaml
 
 from atlas import paths
+from atlas.folder_delete import delete_folder
 from atlas.store import (
     rolodex_envelopes,
     rolodex_forgotten,
@@ -147,7 +147,7 @@ def forget_everything() -> int:
             for _, top in _pages(paths.rolodex_dir(), "people")
             if top.left_out is not None and top.handles
         ]
-        shutil.rmtree(paths.rolodex_dir(), ignore_errors=True)
+        delete_folder(paths.rolodex_dir())
         paths.rolodex_index().unlink(missing_ok=True)
     if not kept:
         return 0
@@ -289,7 +289,7 @@ def _keep_left_out(folder: Path, kept: Sequence[Kept], *, why: str) -> None:
         while path.exists():
             path, n = folder / "people" / f"{slug}-{n}.md", n + 1
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(left_out_record(handles, left), encoding="utf-8")
+        path.write_text(left_out_record(handles, left), encoding="utf-8", newline="\n")
     commit_all(folder, by="user", why=why)  # the user's forget keeps them, not Atlas's reading
 
 
@@ -407,7 +407,12 @@ def _write_whole(folder: Path, file: Path, text: str) -> None:
     """`text` at `file` whole or not at all, so a reader that takes no lock never finds the page
     cut off; written beside `folder` first, so a stop leaves nothing in it."""
     with tempfile.NamedTemporaryFile(
-        "w", encoding="utf-8", dir=folder.parent, prefix=".rolodex-forget-", delete=False
+        "w",
+        encoding="utf-8",
+        newline="\n",
+        dir=folder.parent,
+        prefix=".rolodex-forget-",
+        delete=False,
     ) as whole:
         whole.write(text)
     Path(whole.name).replace(file)
@@ -543,7 +548,18 @@ def _rewrite_history(folder: Path, dropped: set[str], what: _Forgotten) -> None:
 def _swap(one: Path, other: Path) -> None:
     """`one` and `other` exchanged in one step, so a reader that takes no lock finds the old repo
     or the new one and never no `.git` (issue 05: two renames left a moment with none): Linux's
-    renameat2 on the engine's server, macOS's renamex_np where the developer runs it."""
+    renameat2 on the engine's server, macOS's renamex_np where the developer runs it. Windows has
+    no such exchange, so there the old repo is moved aside first and that moment comes back."""
+    if sys.platform == "win32":
+        aside = one.with_name(one.name + "-old")
+        os.replace(other, aside)
+        try:
+            os.replace(one, other)
+        except OSError:
+            os.replace(aside, other)
+            raise
+        os.replace(aside, one)
+        return
     libc = ctypes.CDLL(None, use_errno=True)
     a, b = os.fsencode(one), os.fsencode(other)
     if sys.platform == "linux":

@@ -38,7 +38,7 @@ class Placed:
 
 def old_entries(raw: str) -> list[str]:
     """The entries of a Hermes file, stripped and without repeats."""
-    entries = (part.strip() for part in raw.split(OLD_DELIMITER))
+    entries = (part.strip() for part in raw.replace("\r\n", "\n").split(OLD_DELIMITER))
     return list(dict.fromkeys(entry for entry in entries if entry))
 
 

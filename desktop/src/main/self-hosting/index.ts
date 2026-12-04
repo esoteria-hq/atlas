@@ -4,6 +4,7 @@
 // (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md), and updating it
 // with the same installer once the app has updated itself
 // (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md).
+/// <reference types="vite/client" />
 import { execFile, spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -17,8 +18,9 @@ import { type Environment, loginEnvironment, withFullPath } from "../login-envir
 import { shellOf } from "../mac-commands/shell";
 import { readCompatibility } from "../update-runtime";
 import { sendToMainWindow } from "../windows";
+import installPs1 from "../../../../scripts/install.ps1?raw";
 import { engineUpdater, installDirOf, installedHere, updatedForFile } from "./engine-update";
-import { installer } from "./installer";
+import { copyOutInstaller, installer } from "./installer";
 import { download, installPlanProgram } from "./plan-installs";
 import { planPrograms } from "./plan-programs";
 
@@ -39,9 +41,11 @@ const PAUSE_MS = 5_000;
  * every package to download, takes a few minutes. */
 const MOST_UPDATE_MS = 15 * 60_000;
 
-/** Where the app carries the installer: its resources once packaged, the repository's in
- * development. */
+/** Where the app carries the installer: install.sh in its resources once packaged, the
+ * repository's in development. On Windows main's bundle carries install.ps1's text, written out
+ * to the app's own folder before each run, so release packaging needn't carry it. */
 function installerScript(): string {
+  if (process.platform === "win32") return copyOutInstaller(installPs1, app.getPath("userData"));
   return app.isPackaged
     ? join(process.resourcesPath, "install.sh")
     : join(app.getAppPath(), "..", "scripts", "install.sh");
@@ -63,11 +67,14 @@ export function answerSelfHosting(): SelfHosting {
   const home = homedir();
   let login: Promise<Environment> | null = null;
   const environment = async (): Promise<Environment> => {
+    // A Windows app gets the user's whole environment from Explorer; a Mac app opened from the
+    // Dock gets launchd's short one.
+    if (process.platform === "win32") return { ...process.env, ATLAS_HOME: atlasHome() };
     login ??= loginEnvironment(shellOf(process.platform), process.env, home);
     return { ...withFullPath(await login, home), ATLAS_HOME: atlasHome() };
   };
   const setUp = installer({
-    script: installerScript(),
+    script: installerScript,
     environment,
     ...(app.isPackaged
       ? { releaseVersion: app.getVersion() }
@@ -86,7 +93,12 @@ export function answerSelfHosting(): SelfHosting {
         download,
         run: (program, args) =>
           new Promise((resolve) => {
-            const child = spawn(program, [...args], { env, cwd: home, stdio: "ignore" });
+            const child = spawn(program, [...args], {
+              env,
+              cwd: home,
+              stdio: "ignore",
+              windowsHide: true,
+            });
             child.on("error", () => resolve(null));
             child.on("close", resolve);
           }),
@@ -103,7 +115,7 @@ export function answerSelfHosting(): SelfHosting {
       readConnection()?.selfHosted === true &&
       installedHere({
         clientFile: CLIENT_FILE,
-        installDir: installDirOf(await environment(), home),
+        installDir: installDirOf(await environment(), home, process.platform),
       }),
     engineVersion: async () => (await readCompatibility(readConnection()))?.version ?? null,
     updatedFor: updatedForFile(atlasHome()),
@@ -124,7 +136,7 @@ export function answerSelfHosting(): SelfHosting {
     getAppleTools: () =>
       new Promise<void>((resolve) => {
         // macOS shows its own box offering the tools; this returns once it is asked.
-        execFile("xcode-select", ["--install"], () => resolve());
+        execFile("xcode-select", ["--install"], { windowsHide: true }, () => resolve());
       }),
     plan: (_event, name: unknown) => plans.check(planNamed(name)),
     installPlan: (_event, name: unknown) => plans.install(planNamed(name)),

@@ -82,7 +82,7 @@ def test_with_notes_switched_on_for_no_mac_atlas_says_where_to_switch_it_on(
     events = rpc.events_until_complete()
 
     error = tool_output(fake_openai)["error"]
-    assert "Apple Notes isn't switched on for any of the user's Macs" in error
+    assert "Apple Notes isn't switched on for any of the user's computers" in error
     assert "Connectors, Add an app, the Apple Notes tile" in error
     step = next(e for e in events if e["type"] == "tool.complete")["payload"]
     assert step["ok"] is False
@@ -110,7 +110,7 @@ def test_a_mac_that_switched_notes_off_is_neither_asked_nor_named(
         start_run(fake_openai, rpc, "MacReadNotes", {"query": "Acme"})
         rpc.events_until_complete()
 
-    assert "isn't switched on for any of the user's Macs" in tool_output(fake_openai)["error"]
+    assert "isn't switched on for any of the user's computers" in tool_output(fake_openai)["error"]
 
 
 def test_the_mac_the_rep_used_last_is_asked(

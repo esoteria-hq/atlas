@@ -250,14 +250,14 @@ export async function startDeviceLine({
   };
 }
 
-/** The Glances switch the window reads and flips (`window.atlas.mac.glances`): null off a Mac,
- * which has none. */
+/** The Glances switch the window reads and flips (`window.atlas.mac.glances`): null on a computer
+ * that is neither a Mac nor a PC, which has none. */
 function serveGlancesSwitch(stored: { read(): boolean; write(on: boolean): void }): void {
-  const mac = process.platform === "darwin";
+  const glances = process.platform === "darwin" || process.platform === "win32";
   answer(macEdge, {
-    glances: () => (mac ? stored.read() : null),
+    glances: () => (glances ? stored.read() : null),
     switchGlances: (_event, on: unknown) => {
-      if (!mac) return null;
+      if (!glances) return null;
       if (stored.read() !== (on === true)) stored.write(on === true);
       return stored.read();
     },
@@ -286,7 +286,7 @@ function realOrAsIs(path: string): string {
 /** Unpacks a .tgz into a folder with macOS's own tar. */
 function untar(archive: string, into: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    execFile("/usr/bin/tar", ["-xzf", archive, "-C", into], (error) =>
+    execFile("/usr/bin/tar", ["-xzf", archive, "-C", into], { windowsHide: true }, (error) =>
       error ? reject(error) : resolve(),
     );
   });

@@ -97,8 +97,8 @@ async def mac_files_search(args: JsonObject, context: ToolContext) -> str:
         message += " More files matched: narrow it with folder, kind, after or before."
     if any(answer.result["walked"] for answer in answers):
         message += (
-            " Spotlight couldn't search everywhere asked, so files from there are by name only:"
-            " words inside them weren't looked at."
+            " Some places asked were searched by name only: words inside their files weren't"
+            " looked at."
         )
     return _answer(answers[-1], {"files": files, "message": message})
 
@@ -223,28 +223,30 @@ def _files(n: int) -> str:
 
 _MACHINE: JsonObject = {
     "type": "string",
-    "description": "The Mac's machineId, from ListMachines or an earlier result, to stay on that"
-    " Mac; default the one the user used last.",
+    "description": "The computer's machineId, from ListMachines or an earlier result, to stay on"
+    " that computer; default the one the user used last.",
 }
 
-# What Read reads on a Mac, for its description.
+# What Read reads on the user's computer, for its description.
 ON_THE_MAC = (
-    "On the user's Mac, Read reads the words of a PDF, Word, Excel (as CSV per sheet),"
+    "On the user's computer, Read reads the words of a PDF, Word, Excel (as CSV per sheet),"
     " PowerPoint, CSV, text, Markdown, data (JSON, YAML, XML), web page or code file, any other"
     " file of plain text (a coding job's transcript.jsonl among them), a notebook"
     " as its cells, or an email file (.eml, .msg) as its header, words and attachments' names,"
-    " up to 50 MB (a PDF's scanned pages read by looking at them); one only in iCloud is"
-    " downloaded first. Find files there with SearchMacFiles and ListMacFolder."
+    " up to 50 MB (a PDF's scanned pages read by looking at them); on a Mac, one only in iCloud"
+    " is downloaded first. Find files there with SearchMacFiles and ListMacFolder."
 )
 
 _SEARCH: JsonObject = {
     "description": (
-        "Find files anywhere on the user's Mac with its Spotlight: by words inside them (and in"
-        " their names) and/or words in their name. Returns them newest changed first, each with"
-        " its path, size, when it changed, its kind and whether it is only in iCloud. Narrow"
-        " with kind, folder (~/Desktop, ~/Work/Clients, /Volumes/T7; default the whole Mac) and"
-        " after or before. Nothing found? Try other words: a synonym, the company's name, fewer"
-        " words. PDFs have kind=pdf; kind=document includes Word and Pages but excludes PDF. When "
+        "Find files on the user's computer: anywhere on a Mac, with its Spotlight; on a PC or"
+        " Linux, in the folders Atlas reads there (Desktop, Documents and Downloads, as switched"
+        " on). By words inside them (and in their names) and/or words in their name. Returns them"
+        " newest changed first, each with its path, size, when it changed, its kind and whether"
+        " it is only in iCloud. Narrow with kind, folder (~/Desktop, ~/Work/Clients,"
+        " /Volumes/T7; default everywhere it reaches) and after or before. Nothing found? Try"
+        " other words: a synonym, the company's name, fewer words. PDFs have kind=pdf;"
+        " kind=document includes Word and Pages but excludes PDF. When "
         "looking for a document whose format isn't known, omit kind and search its name first. "
         "A truncated search does not establish absence; narrow the filename or folder. "
         "Not for listing a folder (ListMacFolder) or Obsidian notes (SearchObsidian)."
@@ -272,9 +274,10 @@ _SEARCH: JsonObject = {
 
 _LIST: JsonObject = {
     "description": (
-        "List one folder anywhere on the user's Mac (~ is their home folder). Returns its folders"
-        " first, then its files, each with its size and when it changed. Not for finding files"
-        " by words or name (SearchMacFiles)."
+        "List one folder on the user's computer (~ is their home folder): anywhere on a Mac; on a"
+        " PC or Linux, in the folders Atlas reads there. Returns its folders first, then its"
+        " files, each with its size and when it changed. Not for finding files by words or name"
+        " (SearchMacFiles)."
     ),
     "parameters": {
         "type": "object",
@@ -294,7 +297,7 @@ register(
     mac_files_search,
     needs=OnTheMac("mac_files"),
     namespace="mac",
-    step=("search", "files on your Mac"),
+    step=("search", "files on your computer"),
 )
 register(
     "ListMacFolder",
@@ -302,5 +305,5 @@ register(
     mac_folder_list,
     needs=OnTheMac("mac_files"),
     namespace="mac",
-    step=("look", "in a folder on your Mac"),
+    step=("look", "in a folder on your computer"),
 )

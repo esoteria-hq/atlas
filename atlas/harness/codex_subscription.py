@@ -62,10 +62,11 @@ SIGN_IN_WORDS: dict[SignIn, str] = {
 logger = logging.getLogger(__name__)
 
 # Where Codex's installers put `codex` when it isn't on the engine's PATH: npm's own folder, the
-# user's local one, Homebrew and /usr/local.
+# user's local one (where the app puts `codex.exe` on a PC), Homebrew and /usr/local.
 INSTALL_PLACES = (
     "~/.npm-global/bin/codex",
     "~/.local/bin/codex",
+    "~/.local/bin/codex.exe",
     "/opt/homebrew/bin/codex",
     "/usr/local/bin/codex",
 )

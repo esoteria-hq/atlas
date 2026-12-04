@@ -23,14 +23,24 @@ internal sealed record Blocklist(string[] Apps, string[] Hosts)
         return apps is null || hosts is null ? null : new Blocklist(apps, hosts);
     }
 
-    public bool Matches(string app, string image, string? url)
+    public bool Matches(string app, string image, string? url) =>
+        BlocksApp(app, image)
+        || (url is not null && Uri.TryCreate(url, UriKind.Absolute, out var page) && BlocksHost(page.Host));
+
+    /// The app's name starts with an entry, or its image name equals one, ignoring case.
+    public bool BlocksApp(string app, string image)
     {
         var name = app.ToLowerInvariant();
-        if (Apps.Any(entry => name.StartsWith(entry.ToLowerInvariant())
-                || image.Equals(entry, StringComparison.OrdinalIgnoreCase))) return true;
-        if (url is null || !Uri.TryCreate(url, UriKind.Absolute, out var page)) return false;
-        return Hosts.Any(host => page.Host.Equals(host, StringComparison.OrdinalIgnoreCase)
-            || page.Host.EndsWith("." + host, StringComparison.OrdinalIgnoreCase));
+        return Apps.Any(entry => name.StartsWith(entry.ToLowerInvariant())
+            || image.Equals(entry, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// The host is an entry or under one, ignoring case and a trailing DNS root dot.
+    public bool BlocksHost(string host)
+    {
+        var bare = host.TrimEnd('.');
+        return Hosts.Any(entry => bare.Equals(entry, StringComparison.OrdinalIgnoreCase)
+            || bare.EndsWith("." + entry, StringComparison.OrdinalIgnoreCase));
     }
 
     private static string[]? Strings(JsonNode? value)

@@ -61,8 +61,8 @@ register(
     {
         "description": (
             "List the documents changed in a span in the folders the user lets Atlas read on its"
-            " own (switched on on their Mac), newest first, a page at a time. Returns each one's"
-            " path, size, when it changed and its pages, and a cursor when more follow. Not a"
+            " own (switched on on their computer), newest first, a page at a time. Returns each"
+            " one's path, size, when it changed and its pages, and a cursor when more follow. Not a"
             " search: SearchMacFiles finds files by"
             " words or name. Read one with Read and its machineId."
         ),
@@ -78,5 +78,5 @@ register(
     list_changed_mac_documents,
     needs=OnTheMac(_CONNECTOR),
     namespace="mac",
-    step=("look", "for new documents on your Mac"),
+    step=("look", "for new documents on your computer"),
 )

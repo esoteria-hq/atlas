@@ -28,6 +28,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (home / "Documents").mkdir(parents=True)
     (home / "Documents" / "Acme notes.md").write_text("Dana runs ops at Acme.")
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.setattr(config_profile, "_served_as", None)
     return home
 
@@ -42,10 +43,11 @@ def own(devices: Devices) -> Any:
     return next(d for d in devices.switched_on("mac_files") if d.device_id == ENGINE_DEVICE_ID)
 
 
-async def test_a_self_hosted_engine_on_linux_answers_for_its_computers_files(
-    devices: Devices, home: Path
+@pytest.mark.parametrize(("platform", "said"), [("linux", "linux"), ("win32", "windows")])
+async def test_a_self_hosted_engine_off_a_mac_answers_for_its_computers_files(
+    devices: Devices, home: Path, platform: str, said: str
 ) -> None:
-    EngineDevice(devices, platform="linux", home=home, name="Framework").tick(0)
+    EngineDevice(devices, platform=platform, home=home, name="Framework").tick(0)
 
     answered = await devices.ask(
         "mac_files",
@@ -57,7 +59,7 @@ async def test_a_self_hosted_engine_on_linux_answers_for_its_computers_files(
 
     assert (answered.device_id, answered.device_name) == (ENGINE_DEVICE_ID, "Framework")
     assert base64.b64decode(answered.result["data"]) == b"Dana runs ops at Acme."
-    assert own(devices).platform == "linux"
+    assert own(devices).platform == said
     assert devices.files_open()[0].files_open == frozenset({"documents"})
 
 
@@ -138,3 +140,9 @@ async def test_files_home_in_config_yaml_moves_what_the_engine_reads(
 
     assert base64.b64decode(answered.result["data"]) == b"Elsewhere's brief."
     assert own(devices).files_open == frozenset({"desktop"})
+
+
+def test_on_a_pc_the_engine_names_its_device_this_pc(devices: Devices, home: Path) -> None:
+    EngineDevice(devices, platform="win32", home=home).tick(0)
+
+    assert own(devices).name == "This PC"

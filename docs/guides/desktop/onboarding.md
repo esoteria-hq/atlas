@@ -60,11 +60,14 @@ Onboarding, its permissions, Let Atlas back in, Welcome to Atlas and a Mac's fir
   window. The window draws nothing until it knows where it opens, so Home never flashes first.
 - A Mac's first launch (`app/first-launch/`, `main/self-hosting/`,
   `docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md`,
-  `docs/adr/2026-12-03-a-macs-first-launch-sets-atlas-up-on-that-mac.md`): where Atlas can run on
-  this computer (`runsHere`, a Mac or Linux), Welcome adds Run on this Mac, and it and a sign-in
-  (kept apart from `client.json`, `esoteria-sign-in.ts`) both run the app's copy of
-  `scripts/install.sh` (`installer.ts`; the app's resources once packaged, the repository's in
-  development, `ATLAS_INSTALL_FROM` naming the code's folder in an unpackaged run) and Setting up
+  `docs/adr/2026-12-03-a-macs-first-launch-sets-atlas-up-on-that-mac.md`,
+  `docs/adr/2026-12-03-a-windows-pcs-first-launch-sets-atlas-up-on-that-pc.md`): where Atlas can
+  run on this computer (`runsHere`, a Mac, Linux or Windows), Welcome adds Run on this Mac (PC on
+  Windows, `computerWord`), and it and a sign-in (kept apart from `client.json`,
+  `esoteria-sign-in.ts`) both run the app's copy of `scripts/install.sh` (`installer.ts`; the
+  app's resources once packaged, the repository's in development, `ATLAS_INSTALL_FROM` naming the
+  code's folder in an unpackaged run; on Windows `install.ps1` under Windows PowerShell, carried
+  in main's bundle and written to the app's folder before each run) and Setting up
   Atlas on this Mac (`SettingUpHere.tsx`) follows its step lines as a checklist (`set-up-words.ts`),
   says each exit code in plain words with Try again, and shows Next, which opens Atlas again.
   On Linux these screens and updating Atlas say "this computer" where a Mac says "this Mac"

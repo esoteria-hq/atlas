@@ -13,8 +13,6 @@ its Drive problem
 (docs/adr/2026-10-21-office-files-live-in-the-reps-drive.md)."""
 
 import asyncio
-import fcntl
-import os
 import sqlite3
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -26,6 +24,7 @@ from atlas import config, paths
 from atlas.connections import files
 from atlas.connections.clients import ChangedSince, OfficeFile, OfficeKind, Replacing, needed
 from atlas.connections.reach import Reach, described, named_by, not_allowed, nothing_does
+from atlas.file_locks import LockFile
 from atlas.integrations import file_text
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.file_types import FileItem
@@ -256,22 +255,17 @@ async def _atlas_folder(reach: Reach, database: sqlite3.Connection, provider: Dr
     client = needed(reach.clients.drive_files, reach)
     lock = paths.atlas_folder_lock(provider, reach.account)
     lock.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    descriptor = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-    try:
+    with LockFile(lock) as held:
         while True:
-            try:
-                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if held.take(wait=False):
                 break
-            except BlockingIOError:
-                await asyncio.sleep(_LOCK_LOOK_SECONDS)  # noqa: TID251 - waits on a file lock another process holds
+            await asyncio.sleep(_LOCK_LOOK_SECONDS)  # noqa: TID251 - waits on a file lock another process holds
         # Read once held: another placement may have just made it.
         recorded = drive_files.atlas_folder(database, provider, reach.account)
         folder = await client.atlas_folder(reach, recorded)
         if folder != recorded:
             drive_files.keep_atlas_folder(database, provider, reach.account, folder)
         return folder
-    finally:
-        os.close(descriptor)
 
 
 async def _into(

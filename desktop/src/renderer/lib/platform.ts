@@ -21,10 +21,11 @@ export const onTheWeb = (): boolean => window.atlas.platform === "web";
 /** Windows and the website ask only for the microphone. */
 export const asksOnlyTheMic = (): boolean => onWindows() || onTheWeb();
 
-/** What the copy calls this computer: "this Mac", or on Linux "this computer". Windows, which
- * never sets Atlas up on itself, keeps the words it had. */
-export type ComputerWord = "Mac" | "computer";
-export const computerWord = (): ComputerWord => (onLinux() ? "computer" : "Mac");
+/** What the copy calls this computer: "this Mac", on Windows "this PC", on Linux "this
+ * computer". */
+export type ComputerWord = "Mac" | "PC" | "computer";
+export const computerWord = (): ComputerWord =>
+  onWindows() ? "PC" : onLinux() ? "computer" : "Mac";
 
 /** The key the rep holds to dictate into any app. */
 export const dictateKeyName = (): string =>

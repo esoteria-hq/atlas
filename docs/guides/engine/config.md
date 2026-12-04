@@ -113,6 +113,13 @@
   `atlas` that isn't the link is there and removed by `--uninstall`. When the login shell's
   startup files don't put `~/.local/bin` on `PATH`, one guarded line does, in zsh's
   `~/.zprofile` or the first of bash's `~/.bash_profile`, `~/.bash_login` and `~/.profile`.
+  On Windows `scripts/install.ps1` keeps the same files in `%LOCALAPPDATA%\atlas`, the code
+  fetched as GitHub's zip of the ref or copied from a folder, with a git of its own (MinGit) for
+  the Rolodex, and runs the engine and Atlas's Chrome as two Scheduled Tasks of the user's own
+  through `scripts/windows_service.py`, which gives the program `keys.env`, Python's UTF-8 mode
+  and, for the engine, that git first on its PATH, and starts it again when it ends; their
+  logs are in `logs\` there
+  (docs/adr/2026-12-03-a-self-hosted-atlas-installs-on-windows-with-one-command.md).
 
 - The outbound watchdog's `outbound_check:` (`integrations.outbound_watchdog.outbound_check()`,
   read as `atlas serve` and `atlas worker` start, and only under a unit with `WatchdogSec=`):

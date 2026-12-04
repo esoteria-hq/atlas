@@ -51,17 +51,19 @@ async def mac_file_bytes(
         if read["size"] > most_bytes:
             return tool_error(
                 f"{read['path']} is {_mb(read['size'])}: Atlas takes files of up to"
-                f" {_mb(most_bytes)} from the Mac."
+                f" {_mb(most_bytes)} from the user's computer."
             )
         fingerprint = read["fingerprint"]
         try:
             content += base64.b64decode(read["data"], validate=True)
         except binascii.Error:
-            return tool_error(f"{read['path']} didn't arrive whole from the Mac: read it again.")
+            return tool_error(
+                f"{read['path']} didn't arrive whole from the computer: read it again."
+            )
         if read["end"] or len(content) >= read["size"]:
             break
     if hashlib.sha256(content).hexdigest() != fingerprint or len(content) != read["size"]:
-        return tool_error(f"{read['path']} didn't arrive whole from the Mac: read it again.")
+        return tool_error(f"{read['path']} didn't arrive whole from the computer: read it again.")
     return MacBytes(bytes(content), read["path"], read["changed"], answered.device_name, device_id)
 
 

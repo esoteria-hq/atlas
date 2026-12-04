@@ -50,8 +50,8 @@ forbid sharing account credentials, which Atlas never touches.
   run `codex login`. No turn is spent. Each chat turn asks again before its thread starts, so an
   API-key sign-in never bills an account. Atlas never reads `~/.codex/auth.json`.
 - **Codex gets an allow-list of the engine's environment**: what it needs to find its sign-in and
-  run (`PATH`, `HOME`, `CODEX_HOME`, `LANG`, `LC_*`, `XDG_*` and a few more) and a company proxy
-  or certificate. `OPENAI_API_KEY`, `CODEX_API_KEY` and every key of the engine's never reach it.
+  run (`PATH`, `HOME`, `CODEX_HOME`, `LANG`, `LC_*`, `XDG_*` and a few more, and on a Windows PC
+  Windows's own folders, `paths.WINDOWS_OWN`) and a company proxy or certificate. `OPENAI_API_KEY`, `CODEX_API_KEY` and every key of the engine's never reach it.
 - **Same record, same turn shape as Claude's.** A fresh thread each turn, told the chat so far
   from Atlas's record in its first message; each step saved with its call before the call runs;
   a call that ends or holds the turn interrupts Codex's turn (`turn/interrupt`) and ends the

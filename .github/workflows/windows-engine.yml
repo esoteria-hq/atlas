@@ -1,0 +1,135 @@
+name: windows-engine
+# The engine on native Windows: its packages install from the lockfile, `atlas serve` starts on a
+# new profile and answers /health, then the engine tests that hold on Windows pass, the Windows
+# installer's among them. The list grows as each part of Atlas comes to Windows. pytest runs
+# directly, since scripts/check is bash. The installer is also read by PowerShell's parser on Linux.
+on:
+  pull_request:
+    # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    paths:
+      - "atlas/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "scripts/install.ps1"
+      - "scripts/windows_service.py"
+      - ".github/workflows/windows-engine.yml"
+
+# A PR's newer push replaces its older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # The engine reads and writes its text files in the default encoding, which is UTF-8 only
+      # in Python's UTF-8 mode on Windows.
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+      - run: uv sync --locked
+      - name: atlas serve answers /health
+        run: |
+          $env:ATLAS_HOME = Join-Path $env:RUNNER_TEMP "atlas-home"
+          "windows-ci" | .venv\Scripts\atlas.exe token set
+          $logs = Join-Path $env:RUNNER_TEMP "serve"
+          $engine = Start-Process .venv\Scripts\atlas.exe -ArgumentList "serve", "--port", "8700" `
+            -RedirectStandardOutput "$logs.out" -RedirectStandardError "$logs.err" -NoNewWindow -PassThru
+          $deadline = (Get-Date).AddMinutes(5)
+          try {
+            while ($true) {
+              try {
+                $health = Invoke-RestMethod http://127.0.0.1:8700/health -Headers @{ Authorization = "Bearer windows-ci" }
+                $health | ConvertTo-Json -Depth 5
+                break
+              } catch {}
+              if ($engine.HasExited) { throw "atlas serve stopped with exit code $($engine.ExitCode)" }
+              if ((Get-Date) -gt $deadline) { throw "atlas serve didn't answer /health in five minutes" }
+              Start-Sleep -Seconds 1
+            }
+          } finally {
+            # uv's launcher holds the engine in a job object, so the engine goes with it.
+            Stop-Process -Id $engine.Id -Force
+            Get-Content "$logs.out", "$logs.err"
+          }
+      # Known to fail on Windows: the page renderer's tests need Poppler, which the runner lacks.
+      - name: engine tests that hold on Windows
+        run: >
+          uv run pytest -p no:cacheprovider
+          tests/test_file_locks.py
+          tests/test_no_follow.py
+          tests/test_config.py
+          tests/memory
+          tests/scripts/test_install_ps1.py
+          tests/scripts/test_windows_service.py
+          tests/test_child_processes.py
+          tests/integrations/test_document_worker_family.py
+          tests/integrations/test_worker_memory_caps.py
+          tests/integrations/test_file_text.py
+          tests/integrations/test_file_parse.py
+          tests/integrations/test_document_titles.py
+          tests/integrations/test_document_font_size.py
+          tests/integrations/test_canvas_compiler.py
+          tests/integrations/test_git_scratch.py
+          tests/api/test_ws_message_files.py
+          tests/store/test_forget_hold.py
+          tests/store/test_rolodex_pages.py
+          tests/store/test_rolodex_pages_whole.py
+          tests/store/test_rolodex_half_made.py
+          tests/store/test_rolodex_held.py
+          tests/store/test_rolodex_page_checks.py
+          tests/store/test_rolodex_forget.py
+          tests/store/test_rolodex_forget_handles.py
+          tests/store/test_rolodex_forget_history.py
+          tests/store/test_rolodex_forget_other_pages.py
+          tests/store/test_rolodex_forget_reach.py
+          tests/store/test_rolodex_forgotten.py
+          tests/store/test_rolodex_forgotten_beyond_people.py
+          tests/tools/test_rolodex_forget_asks.py
+          tests/tools/test_rolodex_forget_held.py
+          tests/tools/test_rolodex_forget_keeps_out.py
+          --deselect tests/integrations/test_file_text.py::test_a_page_renders_as_a_jpeg_whose_long_side_is_what_the_model_takes
+          --deselect tests/integrations/test_file_text.py::test_a_page_the_pdf_doesnt_have_is_refused_with_a_reason
+
+  # scripts/install.ps1 runs in Windows PowerShell 5.1, which reads a file without a BOM in the
+  # PC's own code page and knows none of PowerShell 7's newer syntax; pwsh 7 parses it here.
+  installer:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - name: the Windows installer parses, in ASCII, with Windows PowerShell 5.1's syntax
+        run: |
+          $file = "scripts/install.ps1"
+          $tokens = $null; $errors = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
+          $problems = @($errors | ForEach-Object { "line $($_.Extent.StartLineNumber): $($_.Message)" })
+          $language = "System.Management.Automation.Language"
+          $newer = $ast.FindAll({
+              param($node)
+              $node -is "$language.TernaryExpressionAst" -or $node -is "$language.PipelineChainAst" -or
+              ($node -is "$language.BinaryExpressionAst" -and "$($node.Operator)" -eq "QuestionQuestion") -or
+              ($node -is "$language.AssignmentStatementAst" -and "$($node.Operator)" -eq "QuestionQuestionEquals") -or
+              ($node -is "$language.MemberExpressionAst" -and $node.NullConditional)
+            }, $true)
+          $problems += @($newer | ForEach-Object { "line $($_.Extent.StartLineNumber): PowerShell 7 only: $($_.Extent.Text)" })
+          $lines = [IO.File]::ReadAllLines((Resolve-Path $file))
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match '[^\x00-\x7F]') { $problems += "line $($i + 1): not ASCII" }
+          }
+          $problems
+          if ($problems.Count -gt 0) { exit 1 }
+          "$file parses for Windows PowerShell 5.1"

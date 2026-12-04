@@ -3,10 +3,8 @@ and the files in it by kind, the spreadsheets Atlas makes, a workbook's bytes, p
 look, and the hooks that make a file twice or refuse the folder's lock."""
 
 import base64
-import fcntl
 import io
 import threading
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -14,6 +12,7 @@ from PIL import Image
 
 from atlas.connections import drive_placing
 from atlas.document_models import DocumentSpec, Generated
+from atlas.file_locks import LockFile, Mode
 from atlas.integrations import document_runtime
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.google_data import FOLDER, GOOGLE_SHEET, DriveFile
@@ -77,15 +76,13 @@ def folder_lock_refusals(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     """How many times a placement found the Atlas folder's lock held by another, as it grows."""
     refused = [0]
 
-    def flock(descriptor: int, operation: int) -> None:
-        try:
-            fcntl.flock(descriptor, operation)
-        except BlockingIOError:
-            refused[0] += 1
-            raise
+    class Counted(LockFile):
+        def take(self, mode: Mode = "exclusive", *, wait: bool = True) -> bool:
+            taken = super().take(mode, wait=wait)
+            refused[0] += not taken
+            return taken
 
-    held = SimpleNamespace(flock=flock, LOCK_EX=fcntl.LOCK_EX, LOCK_NB=fcntl.LOCK_NB)
-    monkeypatch.setattr(drive_placing, "fcntl", held)
+    monkeypatch.setattr(drive_placing, "LockFile", Counted)
     return refused
 
 

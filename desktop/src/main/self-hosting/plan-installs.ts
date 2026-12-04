@@ -4,13 +4,14 @@
 // does (https://claude.ai/install.sh, https://chatgpt.com/codex/install.sh), without fetching
 // their script. Claude Code: its build from Anthropic's release bucket, then its own `claude
 // install <version>`, which puts it in ~/.local/bin as the script would. Codex: its build from its
-// GitHub release, put at ~/.local/bin/codex, where its script puts it. The engine finds both there
+// GitHub release, put at ~/.local/bin/codex, where its script puts it. On a PC both are `.exe`s in
+// the same folder, which neither puts on the PATH. The engine finds both there
 // (atlas/harness/claude_subscription.py, codex_subscription.py, INSTALL_PLACES).
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { chmod, copyFile, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { PlanName } from "../../shared/self-hosting";
@@ -49,6 +50,10 @@ export const PINS: Readonly<
         "linux-arm64",
         "50c305fcb8912851ce774429131d94ed6f84edbe3d8d0ed7a59dade5d893acc0",
       ),
+      "win32-x64": claudeBuild(
+        "win32-x64",
+        "e6652f9170a07df45f1db3e0520f1df0f7b385181ff74f70f49398a67b5fd320",
+      ),
     },
   },
   chatgpt: {
@@ -70,13 +75,17 @@ export const PINS: Readonly<
         "aarch64-unknown-linux-musl",
         "0b99526c185a4425fe96a2214fb7b6a6a7f7c1471883b7afbebe97e15e83e79e",
       ),
+      "win32-x64": codexBuild(
+        "x86_64-pc-windows-msvc.exe",
+        "95400b6b3f43f32ebdef9f02b444cc3fe7a9a16d10ce7db1dd8df7a7f5d584a4",
+      ),
     },
   },
 };
 
 function claudeBuild(platform: string, sha256: string): Build {
   return {
-    url: `https://downloads.claude.ai/claude-code-releases/2.1.332/${platform}/claude`,
+    url: `https://downloads.claude.ai/claude-code-releases/2.1.332/${platform}/${programFile("claude", platform)}`,
     sha256,
   };
 }
@@ -86,6 +95,12 @@ function codexBuild(target: string, sha256: string): Build {
     url: `https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-${target}.tar.gz`,
     sha256,
   };
+}
+
+/** A program's file name on a computer (`<platform>-<arch>`, or Node's platform): a PC runs a
+ * program only by its `.exe` name. */
+export function programFile(command: string, computer: string): string {
+  return computer.startsWith("win32") ? `${command}.exe` : command;
 }
 
 export interface InstallPorts {
@@ -109,7 +124,8 @@ export async function installPlanProgram(name: PlanName, ports: InstallPorts): P
   if (!build) throw new Error(`no ${name} build for ${ports.computer}`);
   const scratch = await mkdtemp(join(tmpdir(), "atlas-plan-"));
   try {
-    const file = join(scratch, "download");
+    // Named as its release names it: claude.exe on a PC, which Windows won't run by another name.
+    const file = join(scratch, basename(new URL(build.url).pathname));
     const sum = await ports.download(build.url, file);
     if (sum !== build.sha256) throw new Error(`${build.url} didn't match its pinned SHA-256`);
     if (name === "claude") await installClaudeCode(file, pinned.version, ports);
@@ -126,8 +142,8 @@ async function installClaudeCode(file: string, version: string, ports: InstallPo
   if (code !== 0) throw new Error(`claude install ${version} exited ${String(code)}`);
 }
 
-/** Codex's archive holds one program, `codex-<target>`, put at ~/.local/bin/codex whole or not at
- * all. */
+/** Codex's archive holds one program, `codex-<target>`, put at ~/.local/bin/codex (codex.exe on a
+ * PC) whole or not at all. */
 async function installCodex(archive: string, scratch: string, ports: InstallPorts) {
   const unpacked = join(scratch, "unpacked");
   await mkdir(unpacked);
@@ -141,7 +157,7 @@ async function installCodex(archive: string, scratch: string, ports: InstallPort
   // The scratch folder may be on another disk than the home folder, where a rename can't go.
   await copyFile(join(unpacked, program), partial);
   await chmod(partial, 0o755);
-  await rename(partial, join(bin, "codex"));
+  await rename(partial, join(bin, programFile("codex", ports.computer)));
 }
 
 /** Downloads `url` into `file`, hashing it on the way: a build is hundreds of megabytes, so it is

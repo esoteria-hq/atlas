@@ -364,7 +364,7 @@ class Devices:
             if named and named[0].device_id == ENGINE_DEVICE_ID:
                 self._nothing_to_read_here(connector)
             if not named:
-                name = stored.name_of(self._database, device_id) or "The user's Mac"
+                name = stored.name_of(self._database, device_id) or "The user's computer"
                 raise NotAnswered(
                     f"{name} isn't reachable right now: it may be asleep, or Atlas isn't running"
                     " on it.",
@@ -391,8 +391,8 @@ class Devices:
                     asked=False,
                 )
             raise NotAnswered(
-                f"{app} isn't switched on for any of the user's Macs. They can switch it on in"
-                f" Atlas on their Mac: {mac_app_tile(app)}.",
+                f"{app} isn't switched on for any of the user's computers. They can switch it on"
+                f" in Atlas on their computer: {mac_app_tile(app)}.",
                 asked=False,
             )
         names = " or ".join(dict.fromkeys(device.name for device in remembered))

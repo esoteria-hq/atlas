@@ -9,7 +9,7 @@ import sqlite3
 import stat
 import uuid
 
-from atlas import config, paths
+from atlas import config, no_follow, paths
 from atlas.store import published_files
 from atlas.store.db import transaction
 
@@ -74,7 +74,7 @@ def preview(database: sqlite3.Connection, file_id: str) -> tuple[bytes, str]:
     # Accept the original preview path for retained files from an older release.
     if not target.exists():
         target = paths.published_dir() / (file_id + ".pdf")
-    descriptor = os.open(target, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    descriptor = no_follow.open_file(target, os.O_RDONLY)
     with os.fdopen(descriptor, "rb") as stream:
         if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
             raise ValueError("The retained preview is not a regular file.")

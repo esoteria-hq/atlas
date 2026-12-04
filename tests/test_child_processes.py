@@ -4,6 +4,8 @@ could hand them to anything it runs or parses."""
 
 import ast
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -27,13 +29,34 @@ def test_a_program_the_engine_starts_gets_no_secret_of_the_engines(
 ) -> None:
     for name in ("ATLAS_VAULT_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "TAVILY_API_KEY"):
         monkeypatch.setenv(name, "a-secret-value-12345")
-    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    # What a program sees of the engine's own: its language, or on Windows its temporary folder.
+    seen = "TEMP" if sys.platform == "win32" else "LANG"
+    monkeypatch.setenv(seen, "en_US.UTF-8")
 
     given = paths.program_environment()
 
     assert given["PATH"] == paths.PROGRAMS
-    assert given["LANG"] == "en_US.UTF-8"
+    assert given[seen] == "en_US.UTF-8"
     assert "a-secret-value-12345" not in given.values()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows's own folders")
+def test_a_program_the_engine_starts_on_windows_finds_windows_and_the_users_folders() -> None:
+    given = paths.program_environment()
+
+    for name in ("SYSTEMROOT", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA"):
+        assert given[name] == os.environ[name], name
+    found = subprocess.run(
+        ["cmd", "/c", "echo %SystemRoot%& echo %TEMP%& where where"],
+        capture_output=True,
+        check=True,
+        env=given,
+    )
+    assert [os.path.normcase(line) for line in found.stdout.decode().split()] == [
+        os.path.normcase(os.environ["SYSTEMROOT"]),
+        os.path.normcase(os.environ["TEMP"]),
+        os.path.normcase(os.path.join(os.environ["SYSTEMROOT"], "System32", "where.exe")),
+    ]
 
 
 def test_the_users_claude_code_gets_no_secret_of_the_engines(
@@ -93,6 +116,23 @@ def test_every_program_the_engine_starts_names_its_environment() -> None:
     assert bare == [], (
         "These start a program with the engine's whole environment, its keys included: pass "
         f"env=paths.program_environment() (or a narrower one). {bare}"
+    )
+
+
+def test_only_a_process_family_leads_or_kills_a_process_group() -> None:
+    grouping = {"start_new_session", "process_group", "preexec_fn"}
+    found = [
+        f"{path.relative_to(ATLAS.parent)}:{getattr(node, 'lineno', 0)}"
+        for path in sorted(ATLAS.rglob("*.py"))
+        if path != ATLAS / "process_families.py"
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if (isinstance(node, ast.keyword) and node.arg in grouping)
+        or (isinstance(node, ast.Attribute) and node.attr in {"killpg", "setsid", "setpgid"})
+    ]
+
+    assert found == [], (
+        "A process group exists only on Mac and Linux: start a program that starts others with "
+        f"atlas.process_families, a Job Object on Windows. {found}"
     )
 
 

@@ -3,10 +3,10 @@
 // window both read it: which computers can, how far the installer (scripts/install.sh) got, and
 // the user's own Claude Code and Codex.
 
-/** Whether Atlas can run on this computer itself: the installer runs on a Mac or Linux, never
- * Windows. */
+/** Whether Atlas can run on this computer itself: install.sh runs on a Mac or Linux, install.ps1
+ * on Windows. */
 export function runsHere(platform: string): boolean {
-  return platform === "darwin" || platform === "linux";
+  return platform === "darwin" || platform === "linux" || platform === "win32";
 }
 
 /** Why Atlas runs but can't browse yet (the installer's exit 10): its words, and the command that

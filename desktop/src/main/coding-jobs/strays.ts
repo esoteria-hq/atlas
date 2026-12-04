@@ -23,6 +23,7 @@ export function stopStraysNow(folders: readonly string[]): void {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
         timeout: 5_000,
+        windowsHide: true,
         maxBuffer: 64 * 1024 * 1024,
       });
     } catch (error) {
@@ -66,7 +67,7 @@ function within(path: string, folder: string): boolean {
 
 function output(program: string, args: string[]): Promise<string> {
   return new Promise((resolve) => {
-    execFile(program, args, { maxBuffer: 64 * 1024 * 1024 }, (_error, stdout) =>
+    execFile(program, args, { maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (_error, stdout) =>
       resolve(stdout ?? ""),
     );
   });

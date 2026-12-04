@@ -171,8 +171,8 @@ export class Helper implements ComposeHelper {
     return { app: reply["app"], window: this.points ? this.points.rect(window) : window };
   }
 
-  /** An accessibility announcement, which VoiceOver says while focus stays in the user's app; a
-   * helper that can't (Windows) answers unknown_command, and nothing waits on it. */
+  /** An accessibility announcement, which VoiceOver says while focus stays in the user's app (a
+   * Mac's alone: main/announcer.ts); nothing waits on it. */
   announce(words: string): void {
     void this.client.request({ cmd: "announce", text: words, priority: "high" });
   }
