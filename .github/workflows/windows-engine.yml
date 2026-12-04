@@ -72,6 +72,7 @@ jobs:
           tests/scripts/test_install_ps1.py
           tests/scripts/test_windows_service.py
           tests/test_child_processes.py
+          tests/integrations/test_document_office.py
           tests/integrations/test_document_worker_family.py
           tests/integrations/test_worker_memory_caps.py
           tests/integrations/test_file_text.py

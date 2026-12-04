@@ -144,3 +144,19 @@ def test_forget_everything_run_again_but_turned_down_still_says_some_may_be_gone
         assert rpc.call("rep.forget", {"request_key": "forget-broke"})["sessions"] == 1
         assert [find_session(database, chat) for chat in chats] == [None, None, None]
         assert rpc.call("request.status", {"request_key": "forget-broke"}) == {"outcome": "done"}
+
+
+def test_forget_everything_leaves_no_forgotten_word_in_the_databases_files(rpc: Rpc) -> None:
+    # Searched as anyone with the disk could, in any case: the bytes of the database and its
+    # write-ahead log, where a deleted row stays in a free page, an old frame or a search index's
+    # segment until something overwrites it.
+    word = b"zarvoxite"
+    database_files = [paths.database(), paths.database().with_name(paths.database().name + "-wal")]
+    with closing(connect()) as database:
+        asked(database, "Brief me on the Zarvoxite tasting in Leeds")
+        assert any(word in f.read_bytes().lower() for f in database_files if f.exists())
+
+        rpc.call("rep.forget")
+
+    held = [f.name for f in database_files if f.exists() and word in f.read_bytes().lower()]
+    assert held == []

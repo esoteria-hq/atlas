@@ -93,9 +93,12 @@ def _started_profile(executable: str) -> Path | None:
 
 
 def _only_ours(path: Path) -> bool:
-    """A real folder of this user's that no one else may read or change."""
+    """A real folder of this user's that no one else may read or change, and this process can
+    read: under UAC, one an administrator's process made is closed to the user's normal rights."""
     try:
         status = path.lstat()
+        with os.scandir(path):
+            pass
     except OSError:
         return False
     if sys.platform == "win32":
