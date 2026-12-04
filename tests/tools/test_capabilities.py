@@ -10,6 +10,7 @@ from typing import cast
 
 import pytest
 
+from atlas import files_computer
 from atlas.devices.devices import Devices, Line
 from atlas.integrations.providers import Providers
 from atlas.memory.store import MemoryStore
@@ -97,6 +98,17 @@ def test_without_a_run_the_line_names_kinds_of_work_and_what_needs_a_connection(
     } <= set(connected)
     assert not {"email", "Slack", "Notes"} & set(available)
     assert "Not connected" not in parts
+
+
+def test_where_no_mac_app_runs_commands_the_line_never_offers_a_macs_app_data() -> None:
+    # Shell takes no Mac's machineId there (`files_computer.commands_on_a_mac`), so connecting a
+    # Mac later in the run would reach nothing through it.
+    files_computer.engine_reads_on("linux")
+
+    parts = _parts(capability_line(CHAT))
+
+    assert "any app's data on a Mac" not in {e for entries in parts.values() for e in entries}
+    assert "commands that change the user's computer" in parts["When connected"]
 
 
 def test_a_kind_of_work_shows_only_when_its_tools_are_in_the_run() -> None:
