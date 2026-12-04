@@ -201,7 +201,9 @@ def switched_on_somewhere(context: ToolContext, connector: str) -> bool:
 
 # The tools that read the Mac's documents, which work Atlas starts on its own reaches only in the
 # folders of Files macOS lets Atlas open (`mac_files_own`).
-FILES_FOLDER_READS = frozenset({"SearchMacFiles", "ListMacFolder", "ListChangedMacDocuments"})
+FILES_FOLDER_READS = frozenset(
+    {"SearchComputerFiles", "ListComputerFolder", "ListChangedComputerDocuments"}
+)
 
 
 def off_the_line(names: Collection[str], devices: object | None, *, asked: bool) -> frozenset[str]:

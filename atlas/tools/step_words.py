@@ -335,11 +335,16 @@ def on_the_notepad(verb: Verb, rest: str) -> WordsFor:
     return about
 
 
-def on_the_mac(verb: Verb, rest: str) -> WordsFor:
-    """A tool's words for its call on the user's Mac, named by its `machineId`."""
+def on_their_computer(verb: Verb, rest: str) -> WordsFor:
+    """A tool's words for its call on one of the user's computers, named by its `machineId`:
+    `rest` ends "your", and the computer follows as `files_computer` names the one that id goes
+    to (the computer Atlas runs on for `engine`, else the Mac)."""
 
     def about(arguments: JsonObject) -> Words | None:
-        return (verb, rest) if text(arguments, "machineId") else None
+        machine = text(arguments, "machineId")
+        if machine is None:
+            return None
+        return (verb, f"{rest} {files_computer.named(machine)}")
 
     return about
 
@@ -347,7 +352,7 @@ def on_the_mac(verb: Verb, rest: str) -> WordsFor:
 def read_file(arguments: JsonObject) -> Words | None:
     """Reading a file on the user's computer (`files_computer`), or what Atlas noted in the
     Notepad."""
-    on_theirs = on_the_mac("read", f"a file on your {files_computer.word()}")
+    on_theirs = on_their_computer("read", "a file on your")
     return on_theirs(arguments) or on_the_notepad("read", "what it noted")(arguments)
 
 

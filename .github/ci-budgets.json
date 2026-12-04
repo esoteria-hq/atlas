@@ -122,6 +122,7 @@
     }
   },
   "unbudgeted": {
-    "check": "it is the job that reads the others' times, and is still running when it does"
+    "check": "it is the job that reads the others' times, and is still running when it does",
+    "cloud-computer / where": "it only picks the machine the cloud suite runs on and checks nothing"
   }
 }

@@ -13,7 +13,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.discovery import validate_call
 from atlas.tools.discovery_tools import get_dynamic_tools
-from atlas.tools.registry import ToolContext, definitions, subagent_manifest
+from atlas.tools.registry import JsonObject, ToolContext, definitions, subagent_manifest
 from atlas.tools.toolsets import drives_the_screen
 from tests.api.cloud_computers import name_cloud_computer
 
@@ -138,3 +138,23 @@ def test_each_search_and_call_target_is_logged_for_counting_use(
         {"event": "GetDynamicTools", "trigger": "chat", "query": "availability", "found": found},
         {"event": "CallDynamicTool", "trigger": "chat", "target": "ListRolodexHistory"},
     ]
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("ListMachines", {}),
+        ("FetchConnectedActivity", {"source": "codex"}),
+        ("SearchComputerFiles", {"name": "invoice"}),
+        ("ListComputerFolder", {"path": "~/Documents"}),
+    ],
+)
+def test_a_call_naming_the_mac_namespace_a_tool_moved_out_of_still_reaches_it(
+    tool: str, arguments: JsonObject, chat: ToolContext
+) -> None:
+    # These were in "mac" until "computer" held what any of the user's computers serves; a stored
+    # skill or a model's habit still names "mac".
+    call = validate_call({"namespace": "mac", "toolName": tool, "arguments": arguments}, chat)
+
+    assert not isinstance(call, str), call
+    assert call.name == tool

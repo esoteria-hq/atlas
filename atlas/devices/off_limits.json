@@ -5,6 +5,8 @@
     ".aws",
     ".azure",
     ".config/gcloud",
+    ".config/gh",
+    ".config/git/credentials",
     ".kube",
     ".docker/config.json",
     ".netrc",

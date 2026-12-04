@@ -620,7 +620,7 @@ _TASK_WORDS = {
     "ReadLinkedInProfile": "profile person",
     "ReadLinkedInCompany": "company page",
     "FindApolloProspects": "prospects leads list find people titles",
-    "SearchMacFiles": "file files finder laptop computer mac",
+    "SearchComputerFiles": "file files finder laptop computer mac",
     "RunMacCommand": (
         "install build test run script npm brew pip project fix change files rename terminal"
         " shell command computer laptop mac windows powershell repository commit"

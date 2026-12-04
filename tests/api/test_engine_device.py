@@ -16,6 +16,8 @@ from atlas.api.engine_device import EngineDevice
 from atlas.devices import local_folders
 from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, NotAnswered
 from atlas.store.db import connect
+from atlas.tools.registry import definitions
+from atlas.tools.step_words import step_words
 from tests.api.rpc import Rpc, RpcError
 from tests.waits import until
 
@@ -140,6 +142,48 @@ def test_with_a_mac_app_on_the_line_the_files_stay_the_macs(devices: Devices, ho
     devices.switched(mac, [])
     engine.tick(2)
     assert (files_computer.word(), files_computer.on_a_mac()) == ("computer", False)
+
+
+def test_beside_a_mac_asleep_a_search_says_it_reads_the_computer_atlas_runs_on(
+    devices: Devices, home: Path
+) -> None:
+    engine = EngineDevice(devices, platform="linux", home=home, name="atlas-box", kernel="6.8.0")
+    mac = devices.attach(
+        "mac-1", name="MacBook", platform="macos", connectors=["mac_files"], line=_MacApp()
+    )
+    devices.detach(mac)
+
+    engine.tick(0)
+
+    offered = {
+        t["name"]: t for toolset in ("chat", "rolodex_reading") for t in definitions(toolset)
+    }
+    assert "machineId engine" in offered["SearchComputerFiles"]["description"]
+    assert {"OpenMacFile", "EditMacFiles"} <= offered.keys()
+    searched = step_words("SearchComputerFiles", {"words": "Acme", "machineId": ENGINE_DEVICE_ID})
+    assert searched.did == "Searched files on your computer"
+
+
+@pytest.mark.parametrize(
+    ("connectors", "on_the_mac"), [(["mac_commands"], True), (["mac_files"], False)]
+)
+def test_shell_tells_of_a_command_on_a_mac_while_a_mac_app_runs_commands(
+    devices: Devices, home: Path, connectors: list[str], on_the_mac: bool
+) -> None:
+    engine = EngineDevice(devices, platform="linux", home=home, name="atlas-box", kernel="6.8.0")
+    devices.attach("mac-1", name="MacBook", platform="macos", connectors=connectors, line=_MacApp())
+
+    engine.tick(0)
+
+    shell = next(t for t in definitions("chat") if t["name"] == "Shell")
+    assert ("runs with zsh" in shell["description"], "plutil" in shell["description"]) == (
+        on_the_mac,
+        on_the_mac,
+    )
+    assert shell["description"].endswith("went to the background.") != on_the_mac
+    ran = step_words("Shell", {"command": "ls", "machineId": "mac-1"})
+    # Only a Mac app runs a command on one of the user's computers, and a Mac is there either way.
+    assert ran.did == "Ran a command on your Mac"
 
 
 @pytest.fixture

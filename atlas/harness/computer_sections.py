@@ -12,7 +12,7 @@ ATLAS_CHROME = (
     "profile of its own that keeps the sign-ins made in it, hidden while it works. You have no "
     "shell or files there, and no desktop; where your tools say cloud computer, they mean this "
     "browser. When a site needs the user, Take over shows the user that browser in its own window "
-    "on their computer until they hand it back."
+    "on the user's computer until the user hands it back."
 )
 
 

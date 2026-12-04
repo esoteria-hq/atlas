@@ -12,7 +12,7 @@ In chat, Atlas can run a command on the user's Mac and read what it printed, onc
 Commands on for that Mac (off until they do). Every command runs inside a sealed box that macOS
 enforces (`/usr/bin/sandbox-exec` with a profile Atlas.app builds per run): the command can read
 what Atlas.app can read, except where passwords and sign-ins are kept (the same off-limits list as
-Files), but it can't write outside a scratch folder made for that run and removed after it, has no
+Files; since 2026-12-04 at any depth, as Files refuses it, so a project's `.ssh` too), but it can't write outside a scratch folder made for that run and removed after it, has no
 network, can't send Apple Events, and can't reach the macOS services that would change the Mac on
 its behalf (opening apps and URLs, preferences, the pasteboard, launchd jobs, the Keychain). Where
 the box can't be set up, nothing runs. Because the box, not a reading of the command, is what

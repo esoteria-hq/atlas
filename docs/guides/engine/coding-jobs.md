@@ -253,22 +253,26 @@ boundary, here and on the Mac.
 **Files and network on the user's Mac.** A job runs in `~/Atlas/coding-jobs/<job id>` inside a
 `sandbox-exec` profile that starts from `(allow default)` (`desktop/src/main/coding-jobs/box.ts`,
 `jobBoxProfile`). It reads what the user can read, except Atlas's own folders (its app data and
-`~/.atlas`: `atlasFolders`, `desktop/src/main/device/index.ts`), the places
-`desktop/src/main/mac-files/off-limits.ts` lists under the home folder (`offLimitsRoots`: the
-keychain's files, the names shared with the engine in `atlas/devices/off_limits.json`, among them
-`.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`, `.docker`, `.config/gcloud`, `.netrc`, the profiles of Safari, Chrome, Arc, Brave, Edge and
-Firefox, the folders of 1Password, Bitwarden, Dashlane, Keeper and LastPass, launch agents and
-shell startup files), files named like secrets (`.env`, `.pem`, SSH keys; certificate bundles
-excepted) outside its own folder, and gh's and git's stored sign-ins (`SIGN_INS`: `.config/gh`,
-`.git-credentials`, `.config/git/credentials`). The list names those apps alone: Chrome Beta and
-Canary, Chromium, Vivaldi, Opera and 1Password 7 (`com.agilebits`) stay readable, and so do other
-tools' sign-ins: `~/.npmrc`, `~/.docker/config.json`, `~/.kube` and `~/.azure` among them.
+`~/.atlas`: `atlasFolders`, `desktop/src/main/device/index.ts`), the secret places
+`desktop/src/main/mac-files/off-limits.ts` lists at any depth, as Files refuses them (`SECRETS`:
+the names shared with the engine in `atlas/devices/off_limits.json`, among them `.ssh`, `.gnupg`,
+`.aws`, `.azure`, `.kube`, `.docker/config.json`, `.config/gcloud`, `.netrc`, `.git-credentials`,
+and the keychain's files, the profiles of Safari, Chrome, Arc, Brave, Edge and Firefox, the
+folders of 1Password, Bitwarden, Dashlane, Keeper and LastPass), so a project's `.ssh` or a
+copied home's `.aws` too, the places it lists at the home folder alone (`offLimitsRoots`:
+`.docker`, launch agents and shell startup files), files named like secrets (`.env`, `.pem`, SSH
+keys; certificate bundles excepted) outside its own folder, and gh's and git's stored sign-ins
+(`SIGN_INS`: `.config/gh`, `.config/git/credentials`). A name is matched whole, so a project's
+`.docker/Dockerfile` stays readable. The list names those apps alone: Chrome Beta and Canary,
+Chromium, Vivaldi, Opera and 1Password 7 (`com.agilebits`) stay readable, and so do other tools'
+sign-ins, `~/.npmrc` among them.
 `~/Atlas` is not one of Atlas's own folders here: every job's folder in `~/Atlas/coding-jobs`
 stays readable to later jobs, with its repository, its OpenCode state (`state/opencode`,
 `atlas-agent-turns.ts`) and the events and transcript the app writes there (`jobs.ts`,
 `keepMessages`, `finish`), all but files named like secrets. A job of the user's own Claude Code
-also reads the keychain's files and may run `/usr/bin/security`, with which Claude Code reads its
-own sign-in (`KEYCHAINS`, `unreadable`, `jobBoxProfile`; `desktop/tests/main/coding-jobs-box.test.ts`).
+also reads the keychain's files at the home folder (a copy elsewhere stays unreadable) and may run
+`/usr/bin/security`, with which Claude Code reads its own sign-in (`KEYCHAINS`, `jobBoxProfile`;
+`desktop/tests/main/coding-jobs-box.test.ts`).
 gh may keep its token in the keychain, so such a job may reach it; that is still to check on a
 real Mac. A job writes only in its repository and state folder and these places (`writable` in
 `jobBoxProfile`, `OWN_STATE`, `OWN_FILES`):

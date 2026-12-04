@@ -190,8 +190,8 @@ def test_the_users_contacts_are_the_rolodex_unless_they_name_the_mac_and_both_as
     people = _section(chat(), "People and companies")
 
     assert '"my contacts" means these pages' in people
-    assert "unless they name their Mac, its Contacts app or an account's address book" in people
-    assert "When their words truly fit both, ask which in one question" in people
+    assert "unless the user names the Mac, its Contacts app or an account's address book" in people
+    assert "When the user's words truly fit both, ask which in one question" in people
 
 
 def test_a_page_is_pointed_to_by_its_name_linked_to_its_path_never_by_the_files() -> None:
@@ -646,7 +646,7 @@ def test_user_computer_use_is_described_with_its_own_lines() -> None:
     for said in (
         # When to use it, and when the cloud computer instead.
         "Use it when the request points at the user's computer",
-        "When nothing points at their computer, use your cloud computer",
+        "When nothing points at the user's computer, use your cloud computer",
         "computerUse and Screenshot cannot see it",
         # Mail goes out as a draft card, as the Mail line says.
         "To send an email as the user from Mail, use DraftExternalMessage instead",

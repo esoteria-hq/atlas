@@ -11,12 +11,14 @@ import { keysEdge } from "../preload/edges/keys";
 import { answer } from "./answer";
 import type { KeyGesture } from "./hotkeys";
 import type { HelperReply, KeyEvent } from "./helper/protocol";
-import type { KeyChoices, KeyName } from "../shared/keys";
+import { type KeyChoices, type KeyName, keysHold } from "../shared/keys";
 import {
   type KeyTrouble,
   type KeyWords,
   type KeysHealth,
+  BACKUP_DICTATE,
   HEALTHY,
+  chordWord,
   globeCapsuleLine,
   globeKeyUse,
   isPermission,
@@ -60,6 +62,10 @@ export class KeyWatch {
   private checking: Promise<KeysHealth> | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private globeValue: number | null = 0;
+  /** The chosen keys another app holds, as `setTaken` was last told. */
+  private chosenTaken: KeyName[] = [];
+  /** Where fn is never heard (Linux), the backups are Dictate's only keys: another app holds them all. */
+  private backupsTaken = false;
   /** When the apps sharing Talk to Atlas's key were last asked for (`ALSO_EVERY_MS`). */
   private alsoAt = Number.NEGATIVE_INFINITY;
 
@@ -103,7 +109,14 @@ export class KeyWatch {
 
   /** The chords another app holds, as `KeyChoicesRunner.hold` found them. */
   setTaken(taken: KeyName[]): void {
-    this.update({ taken });
+    this.chosenTaken = taken;
+    this.update({ taken: this.taken() });
+  }
+
+  private taken(): KeyName[] {
+    return this.backupsTaken && !this.chosenTaken.includes("dictate")
+      ? [...this.chosenTaken, "dictate"]
+      : this.chosenTaken;
   }
 
   /** The rep is pressing a new chord in Settings: the backup lets go, so the press reaches it. */
@@ -126,7 +139,8 @@ export class KeyWatch {
     if (this.ports.helper.keysArmed) return this.heard(chosen);
     const reply = await this.ports.helper.armKeys(chosen);
     if (reply.ok) return this.heard(chosen);
-    return this.unheard(chosen, reply.error);
+    // The keys as they are once the helper answers: Settings may have chosen others meanwhile.
+    return this.unheard(this.ports.keys(), reply.error);
   }
 
   private heard(chosen: KeyChoices | undefined): KeysHealth {
@@ -167,13 +181,21 @@ export class KeyWatch {
       this.ports.backup.rebind(each),
     );
     if (chord) this.ports.log(`Dictate is on its backup key while fn can't be heard.`);
-    this.update({ backup: chord });
+    const { platform } = this.ports.words();
+    const allTaken = chord === null && !keysHold(platform);
+    if (allTaken && !this.backupsTaken) {
+      const names = BACKUP_DICTATE.map((each) => chordWord(each, platform)).join(", ");
+      this.ports.log(`Dictate has no key: another app holds each of ${names}.`);
+    }
+    this.backupsTaken = allTaken;
+    this.update({ backup: chord, taken: this.taken() });
   }
 
   private release(): void {
-    if (!this.health.backup) return;
+    if (!this.health.backup && !this.backupsTaken) return;
     this.ports.backup.unregister();
-    this.update({ backup: null });
+    this.backupsTaken = false;
+    this.update({ backup: null, taken: this.taken() });
   }
 
   private async readComposeAlso(): Promise<void> {

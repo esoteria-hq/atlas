@@ -196,7 +196,7 @@ _register(
         "list with an empty query. Follow next_cursor with the same machineId and "
         "vault_id when more is true. Returns each note's path, when it changed and the "
         "words around the match, with the machineId and vault_id to use in later calls. Not "
-        "for Apple Notes (MacReadNotes) or other files on the Mac (SearchMacFiles)."
+        "for Apple Notes (MacReadNotes) or other files on the Mac (SearchComputerFiles)."
     ),
     ["query", "cursor"],
     [],

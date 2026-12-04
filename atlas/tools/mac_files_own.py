@@ -1,5 +1,6 @@
 """What work Atlas starts on its own may reach of the user's Mac with the tools that reach the
-whole Mac at the user's request (`SearchMacFiles`, `ListMacFolder`, `Read` with a `machineId`):
+whole Mac at the user's request (`SearchComputerFiles`, `ListComputerFolder`, `Read` with a
+`machineId`):
 only the folders the user leaves on for Files, as Manage Files promises ("any file on this Mac
 when you ask, and on its own the folders you leave on"). A run the user asked for (their chat or
 Compose, a routine they saved, Atlas finishing either) reaches the whole Mac
@@ -46,7 +47,7 @@ _SEARCH_A_FOLDER = (
 )
 
 
-_A_FOLDER = "Not read: {path} is a folder, not a file. List it with ListMacFolder."
+_A_FOLDER = "Not read: {path} is a folder, not a file. List it with ListComputerFolder."
 
 
 @dataclass(frozen=True)

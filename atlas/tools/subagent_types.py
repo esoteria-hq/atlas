@@ -139,11 +139,11 @@ OFFERED_TYPES: dict[SubagentType, str] = {
     "userComputerUse": (
         "Delegate a self-contained step in one app on the user's own computer to a background "
         "Subagent that drives that app through Atlas there, without taking the user's screen or "
-        "cursor: Notes, Finder, Calendar, Mail, Keynote, any app with a Dock icon. Their "
+        "cursor: Notes, Finder, Calendar, Mail, Keynote, any app with a Dock icon. The user's "
         "computer is a second computer: computerUse and Screenshot cannot see it. Use it when the "
         "request points at the user's computer, such as their screen, anything they have open, "
         "apps installed there, or sound and video they should see or hear; the user hears sound "
-        "only from their computer. When nothing points at their computer, use your cloud "
+        "only from the user's computer. When nothing points at the user's computer, use your cloud "
         "computer; websites go to computerUse. To send an email as the user from Mail, use "
         "DraftExternalMessage instead; its card is the user's approval. It works one app "
         "at a time and cannot ask follow-ups, so give it the app, the exact values, the outcome "
@@ -151,11 +151,12 @@ OFFERED_TYPES: dict[SubagentType, str] = {
         "data, changing accounts, permissions or settings, saving passwords or cards, installing "
         "software, messaging people, subscribing or paying, and reports Status: blocked with "
         "that step: ask the user in one plain question, and on their yes resume it with their "
-        "approval of exactly that step. When it reports a permission their computer is missing "
-        "(Accessibility or Screen Recording) or Apps switched off, tell them what to turn on. "
+        "approval of exactly that step. When it reports a permission the user's computer is "
+        "missing (Accessibility or Screen Recording) or Apps switched off, tell them what to turn "
+        "on. "
         "When it stops because a browser would come to the front, tell the user, then dispatch "
         "it again and say they know. Start it only on a turn the user began: on a wake no one "
-        "asked for, tell the user what you need from their computer instead."
+        "asked for, tell the user what you need from the user's computer instead."
     ),
 }
 # The types that take a video, and the most an attachment of any type may be: one call carries
@@ -295,7 +296,7 @@ _PRIVATE_MESSAGES = frozenset(
         "CreateObsidianNote",
         "AppendObsidianNote",
         "EditObsidianNote",
-        "ListChangedMacDocuments",
+        "ListChangedComputerDocuments",
     }
 )
 # Not CopyToCloudComputer, which changes nothing there and copies a chat's or Atlas's file too.
@@ -352,7 +353,7 @@ _WORK = frozenset(
         *("ListCalendarEvents", "ListFigmaFileItems", "ListFinanceActions"),
         *("ListGitHubRepositories", "ListHackerNewsStories", "ListInstantlyCampaigns"),
         *("ListInstantlyReplies", "ListLinearComments", "ListLinkedInCompanyPosts"),
-        *("ListMacFolder", "ListMachines", "ListMessagingEvents", "ListNotionBlocks"),
+        *("ListComputerFolder", "ListMachines", "ListMessagingEvents", "ListNotionBlocks"),
         *("ListPartnerCompanyJobs", "ListPolymarketEvents", "ListRolodexHistory"),
         *("ListRolodexLinks", "ListSubredditPosts", "ListTikTokComments", "ListTikTokVideos"),
         *("ListXUserPosts", "ListXquikUserPosts", "ListYouTubeComments"),
@@ -371,7 +372,7 @@ _WORK = frozenset(
         *("RunGoogleMethod", "RunMicrosoftMethod", "SaveEmailDraft", "SearchAppActions"),
         *("SearchCampaignOutcomes", "SearchConnectedFiles", "SearchEmailThreads", "SearchFiles"),
         *("SearchGlances", "SearchGoogleMethods", "SearchHackerNews", "SearchLinear"),
-        *("SearchMacFiles", "SearchMicrosoftMethods", "SearchNotion", "SearchPastChats"),
+        *("SearchComputerFiles", "SearchMicrosoftMethods", "SearchNotion", "SearchPastChats"),
         *("SearchPublishedFiles", "SearchReddit", "SearchRolodex", "SearchSlack", "SearchTikTok"),
         *("SearchX", "SearchXquik", "SearchYouTube", "SetSlackStatus", "SetWritingFirst"),
         *("SettleRolodexNote", "Shell", "ShowInfoCards", "SubmitUserFact", "UpdateCampaignPerson"),

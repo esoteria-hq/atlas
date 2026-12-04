@@ -199,7 +199,7 @@ def nothing_asked_for_an_overview(monkeypatch: pytest.MonkeyPatch) -> None:
 def files_on_a_mac(monkeypatch: pytest.MonkeyPatch) -> None:
     """Each test starts with a Mac's app answering for the files, as an engine does until its own
     Device attaches (`files_computer`): the process keeps the platform it attached on."""
-    monkeypatch.setattr(files_computer, "_engine_reads_on", None)
+    monkeypatch.setattr(files_computer, "_computers", files_computer.FilesComputers())
 
 
 @pytest.fixture(autouse=True)

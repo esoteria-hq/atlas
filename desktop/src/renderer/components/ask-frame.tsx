@@ -113,7 +113,7 @@ export function VoiceKeysHint({
   const dictate = trouble && !onLinux() ? null : dictateKey;
   return (
     <>
-      {rest && (
+      {rest && composeKey && (
         <span
           className={cn(HINT, "flex", dictate && "group-focus-within/ask:hidden")}
           title={`${composeKey.how} ${composeKey.name} and say it`}

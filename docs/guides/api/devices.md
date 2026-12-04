@@ -72,7 +72,7 @@
   `files.changed {since, before, cursor, most_bytes, most_pages}` lists files whose contents
   changed in a window (Unix seconds), newest first, a page at a time, each with its path from the
   user's home (`~/…`), size, time, page count when Spotlight knows and SHA-256 fingerprint, only
-  documents within the most bytes and pages asked (`ListChangedMacDocuments` asks 20 MB and 250
+  documents within the most bytes and pages asked (`ListChangedComputerDocuments` asks 20 MB and 250
   pages); `files.present` (whether each listed file is `here`, `moved` or `gone`) and
   `files.fetch` (up to 1 MiB of a listed file, base64) stay in the contract, and nothing in the
   engine asks them since the LLM wiki's reading retired. `tests/api/fake_mac.py`'s `mac.serving(folders)` answers every ask
@@ -187,7 +187,7 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
 
 ## Reading coverage
 
-Device `files.changed` adds optional `incomplete_folders`, which `ListChangedMacDocuments` gives the
+Device `files.changed` adds optional `incomplete_folders`, which `ListChangedComputerDocuments` gives the
 model as `unreadable_folders`; `files.present` also adds optional `unknown_paths`. Missing fields
 from older Devices mean no extra metadata, while their existing permission refusal still fails
 the read honestly.

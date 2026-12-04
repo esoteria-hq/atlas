@@ -49,10 +49,15 @@ function useKeyChoices(): KeyChoices {
 
 /** The user's Compose key now, and again whenever they choose another. While the keys are in
  * trouble, ⌥ Space still works as a tap (shared/key-health.ts says so in every case), so every
- * printed invitation says Tap, never Hold (R119, D10): one change, every screen true. */
-export function useComposeKey(): ComposeKey {
+ * printed invitation says Tap, never Hold (R119, D10): one change, every screen true. Null while
+ * another app holds it (`KeysHealth.taken`), so no invitation names a key that never reaches
+ * Atlas, as Dictate's names none while every key of it is held. */
+export function useComposeKey(): ComposeKey | null {
   const key = composeKeyOf(useKeyChoices());
-  return useKeysHealth().trouble && !onTheWeb() ? { ...key, how: "Tap" } : key;
+  const health = useKeysHealth();
+  if (onTheWeb()) return key;
+  if (health.taken.includes("compose")) return null;
+  return health.trouble ? { ...key, how: "Tap" } : key;
 }
 
 /** The user's Dictate key now, and again whenever they choose another or main holds a backup

@@ -47,7 +47,7 @@ def test_a_mac_that_slept_before_the_call_tells_the_model_to_carry_on_without_it
 ) -> None:
     started = Hold()
     fake_openai.reply(
-        started, ToolCall("SearchMacFiles", {"words": "Acme pricing"}, call_id="call-1")
+        started, ToolCall("SearchComputerFiles", {"words": "Acme pricing"}, call_id="call-1")
     )
     fake_openai.reply("Done.")
     with mac_on_the_line(client, "mac_files"):
@@ -66,7 +66,7 @@ def test_a_mac_tool_called_in_a_run_that_started_without_the_mac_says_to_carry_o
 ) -> None:
     with mac_on_the_line(client, "mac_files"):
         pass
-    start_run(fake_openai, rpc, "SearchMacFiles", {"words": "Acme pricing"})
+    start_run(fake_openai, rpc, "SearchComputerFiles", {"words": "Acme pricing"})
     rpc.events_until_complete()
 
     assert tool_output(fake_openai) == {"error": AWAY, "next": WITHOUT_THE_MAC}

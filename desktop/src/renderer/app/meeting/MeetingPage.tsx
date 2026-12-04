@@ -506,7 +506,7 @@ function TranscriptHint({
         ]
       : [],
   );
-  if (!moment) return null;
+  if (!moment || !composeKey) return null;
   return (
     <p className="m-0 text-meta text-ink-3">
       Ask for a moment instead of scrolling: {composeKey.how.toLowerCase()} <ComposeKeycaps /> and
