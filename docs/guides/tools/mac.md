@@ -143,8 +143,9 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   under WSL or Docker Desktop on Windows), never a Mac, Spotlight or iCloud: the descriptions
   (each tool's `in_toolset`), the steps, a result's `computer` beside its `machineId`, and the
   refusals; `OpenMacFile`, `EditMacFiles` and `CopyFromCloudComputer` aren't offered there, as
-  that Device only finds and reads. The tools keep their names: a rename would reach every Mac's
-  saved sessions, Auto Review rules and evals for no word a user reads. A `machineId` that is no
+  that Device only finds and reads. Their names say computer, never Mac, as the model says them
+  back (the ADR's amendment). Beside a Mac app with Files on, the descriptions say both, and a
+  step names the computer its `machineId` goes to (`files_computer.named`). A `machineId` that is no
   Device's id names the Device on the line called so (`Devices.called`), as the model passes a
   computer's label for its id. It reads a supported document in numbered pages or describes a picture
   in a side call. `mac_file_bytes.py` reads chunks from one Mac and checks the whole file

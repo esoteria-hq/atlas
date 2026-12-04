@@ -3,7 +3,8 @@ where it owns its computer's files (`local_folders.owns_files_here`: a Self-host
 Mac), with Files on while a folder of it is open, and told again at each pass when config.yaml
 switches a folder or a folder comes or goes, as a Mac's switches are, so the Rolodex's readings
 read a folder newly open; and what the model and the user call that computer
-(`files_computer`: a computer, or a PC under Windows, unless a Mac app has Files on, even asleep)
+(`files_computer`: a computer, or a PC under Windows, and the Mac too while a Mac app has Files
+on, even asleep)
 (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md)."""
 
 import platform as platforms
@@ -70,7 +71,7 @@ class EngineDevice:
         elif (device.connectors, device.files_open) != (frozenset(connectors), opened):
             self._devices.switched(device, connectors, opened)
         # A Mac app with Files on answers for that Mac's files, in the Mac's words, asleep too: a
-        # chat begun while it sleeps keeps the Mac's tools for when it wakes.
+        # chat begun while it sleeps keeps the Mac's tools for when it wakes, and is told of both.
         macs = [
             mac
             for mac in stored.with_connector(self._devices.database, "mac_files")
@@ -78,5 +79,5 @@ class EngineDevice:
         ]
         kernel = platforms.release() if self._kernel is None else self._kernel
         files_computer.engine_reads_on(
-            None if macs else local_folders.computer_platform(self._platform, kernel)
+            local_folders.computer_platform(self._platform, kernel), beside_a_mac=bool(macs)
         )

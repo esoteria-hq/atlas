@@ -8,6 +8,7 @@ import hashlib
 from dataclasses import dataclass
 
 from atlas import files_computer
+from atlas.devices.devices import ENGINE_DEVICE_ID
 from atlas.tools.on_the_mac import ask_mac
 from atlas.tools.registry import ToolContext, tool_error
 
@@ -49,21 +50,22 @@ async def mac_file_bytes(
         if isinstance(answered, str):
             return answered
         device_id = answered.device_id
+        computer = files_computer.named(device_id == ENGINE_DEVICE_ID)
         read = answered.result
         if read["size"] > most_bytes:
             return tool_error(
                 f"{read['path']} is {_mb(read['size'])}: Atlas takes files of up to"
-                f" {_mb(most_bytes)} from the {files_computer.word()}."
+                f" {_mb(most_bytes)} from the {computer}."
             )
         fingerprint = read["fingerprint"]
         try:
             content += base64.b64decode(read["data"], validate=True)
         except binascii.Error:
-            return tool_error(_NOT_WHOLE.format(path=read["path"], computer=files_computer.word()))
+            return tool_error(_NOT_WHOLE.format(path=read["path"], computer=computer))
         if read["end"] or len(content) >= read["size"]:
             break
     if hashlib.sha256(content).hexdigest() != fingerprint or len(content) != read["size"]:
-        return tool_error(_NOT_WHOLE.format(path=read["path"], computer=files_computer.word()))
+        return tool_error(_NOT_WHOLE.format(path=read["path"], computer=computer))
     return MacBytes(bytes(content), read["path"], read["changed"], answered.device_name, device_id)
 
 

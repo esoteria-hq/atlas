@@ -574,7 +574,7 @@ register(
     namespace="cloud-computer",
     step=Step(
         ("run", "a command on the cloud computer"),
-        about=step_words.on_the_mac("run", "a command on your Mac"),
+        about=step_words.on_their_computer("run", "a command on your"),
     ),
     status="commands",
     effects=Effects(
