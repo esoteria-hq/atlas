@@ -141,7 +141,8 @@ def test_the_uninstaller_removes_the_engine_and_the_apps_own_data_only_when_not_
     assert lines[0] == "${ifNot} ${isUpdated}"
     assert lines[-1] == "${endIf}"
     inside = "\n".join(lines[1:-1])
-    assert "${ifNot}" not in inside and "${endIf}" not in inside
+    # Everything up to the last line is inside it: what opens inside closes inside.
+    assert "${ifNot}" not in inside and inside.count("${if}") == inside.count("${endIf}")
     assert '-File "$INSTDIR\\resources\\install.ps1" -Uninstall' in inside
     assert "-RemoveData" not in inside  # the user's data in ~\.atlas stays
     assert 'RMDir /r "$APPDATA\\${APP_PACKAGE_NAME}"' in inside
@@ -156,12 +157,12 @@ def test_an_engine_that_wouldnt_go_is_named_to_the_user_and_the_app_still_goes()
     uninstall = next(i for i, line in enumerate(lines) if "install.ps1" in line)
     assert lines[uninstall].endswith('-Uninstall -Machine\'')
     # nsExec leaves the exit code, or "error" when PowerShell didn't start: compared as text.
-    assert lines[uninstall + 1 : uninstall + 3] == ["Pop $0", '${If} $0 != "0"']
+    assert lines[uninstall + 1 : uninstall + 3] == ["Pop $0", '${if} $0 != "0"']
     told = lines[uninstall + 3]
     assert told.startswith("MessageBox MB_OK|MB_ICONEXCLAMATION ")
     assert told.endswith(" /SD IDOK")  # a silent uninstall goes on without asking
     assert "install.ps1" in told and "-Uninstall" in told
-    assert lines[uninstall + 4] == "${EndIf}"
+    assert lines[uninstall + 4] == "${endIf}"
     # The app's own parts go either way.
     assert any(line.startswith("RMDir /r") for line in lines[uninstall + 5 :])
 

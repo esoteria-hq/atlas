@@ -60,6 +60,12 @@ export function releaseFuses(platform, release) {
   };
 }
 
+/** What the user runs to remove the engine once the app, and the install.ps1 it carries, are gone:
+ * main's install.ps1, read into PowerShell with its flag. In an NSIS string, so its quotes are
+ * escaped. */
+const ENGINE_UNINSTALL =
+  'powershell -ExecutionPolicy Bypass -c $\\"& ([scriptblock]::Create((irm https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.ps1))) -Uninstall$\\"';
+
 /** The NSIS include: the release identity the updater reads from a downloaded installer before it
  * installs it (src/main/update-identity.ts), and the uninstall of what the app set up beyond its
  * own folder. electron-builder runs the installed version's uninstaller on every update too, with
@@ -73,8 +79,11 @@ export function installerInclude({ version, commit }) {
 
 !macro customUnInstall
   \${ifNot} \${isUpdated}
-    nsExec::Exec '"$SYSDIR\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\\resources\\install.ps1" -Uninstall'
+    nsExec::Exec '"$SYSDIR\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\\resources\\install.ps1" -Uninstall -Machine'
     Pop $0
+    \${if} $0 != "0"
+      MessageBox MB_OK|MB_ICONEXCLAMATION "Atlas's engine couldn't be removed, so it still starts when you sign in. Atlas itself is removed. To remove the engine, run this in PowerShell:$\\n$\\n${ENGINE_UNINSTALL}" /SD IDOK
+    \${endIf}
     DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Run" "electron.app.\${PRODUCT_NAME}"
     DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run" "electron.app.\${PRODUCT_NAME}"
     RMDir /r "$APPDATA\\\${APP_PACKAGE_NAME}"
