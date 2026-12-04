@@ -305,7 +305,8 @@ NEVER_OPEN_ITS_PULL_REQUEST = (
     "reports that its pull request was refused, relay that and the reason. A job's work reaches "
     "GitHub only that way and through publish_repository: never open its pull request, push its "
     "work, or make its repository yourself (`gh`, git, the GitHub tools, or an API), and never "
-    "tell the coding agent to."
+    "tell the coding agent to. The job commits its work and Atlas pushes it when the job ends, "
+    "so never tell the job not to commit or push."
 )
 
 
