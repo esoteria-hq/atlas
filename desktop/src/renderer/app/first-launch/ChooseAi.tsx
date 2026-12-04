@@ -19,7 +19,6 @@ import { Icon } from "../../components/icon";
 import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
-import { computerWord } from "../../lib/platform";
 import { bringIntoView } from "../../lib/scroll-into-view";
 import { Commands, isModelServer, KeyForm } from "../settings";
 import { PLAN_WORDS, PlanSetUp, type Stage } from "./PlanSetUp";
@@ -179,19 +178,18 @@ function keyWords(model: ModelKeyView): string {
   return `${names}. You pay that provider for what Atlas uses${nothing}.`;
 }
 
-/** What each state of a plan's program says on its row. */
-function programSays(name: PlanName, program: PlanProgram | undefined): string {
+/** What each state of a plan's program says on its row, on `computer` the engine runs on. */
+function programSays(name: PlanName, program: PlanProgram | undefined, computer: string): string {
   const { program: app } = PLAN_WORDS[name];
-  const computer = computerWord();
   switch (program) {
     case undefined:
-      return `Looking for ${app} on this ${computer}…`;
+      return `Looking for ${app} on ${computer}…`;
     case "signed-in":
-      return `${app} is signed in on this ${computer}.`;
+      return `${app} is signed in on ${computer}.`;
     case "signed-out":
-      return `${app} is on this ${computer} but not signed in to your plan.`;
+      return `${app} is on ${computer} but not signed in to your plan.`;
     case "missing":
-      return `${app} isn't on this ${computer} yet. Atlas installs it for you.`;
+      return `${app} isn't on ${computer} yet. Atlas installs it for you.`;
     default: {
       const _exhaustive: never = program;
       return _exhaustive;
@@ -211,12 +209,13 @@ function PlanRow({
   onSetUp: (from: PlanProgram) => void;
 }) {
   const program = useQuery(planQuery(name)).data;
+  const computer = useEngineComputer();
   const words = PLAN_WORDS[name];
   return (
     <Row
       mark={<span className="text-meta font-bold">{words.letter}</span>}
       title={`My ${words.plan} plan`}
-      says={programSays(name, program)}
+      says={programSays(name, program, computer)}
       ready={program === "signed-in"}
     >
       {program === "signed-in" ? (

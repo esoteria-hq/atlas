@@ -4,7 +4,7 @@
 // wait for the answer before it chooses its first screen. And what the copy calls the computer
 // that engine runs on: this Mac when it answers on this computer's own address.
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { computerWord } from "../lib/platform";
+import { deviceWord } from "../lib/platform";
 
 export const selfHostedQuery = () =>
   queryOptions({
@@ -28,9 +28,9 @@ const engineHereQuery = () =>
   });
 
 /** The computer the engine runs on, where its programs (Claude Code, Codex) and a model server
- * beside it are: "this Mac" (on Linux "this computer", `computerWord`) when the engine answers on
- * this computer's own address; "this computer" for one elsewhere, and until main answers. */
+ * beside it are: "this Mac" (on Windows "this PC", on Linux "this computer", `deviceWord`) when
+ * the engine answers on this computer's own address; "this computer" for one elsewhere, and until main answers. */
 export function useEngineComputer(): string {
   const here = useQuery(engineHereQuery()).data ?? false;
-  return here ? `this ${computerWord()}` : "this computer";
+  return here ? `this ${deviceWord()}` : "this computer";
 }
