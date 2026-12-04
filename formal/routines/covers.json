@@ -1,5 +1,5 @@
 {
-  "sync": "96fd3b2ad3c68cf7b21e17e151323207c85b2e64",
+  "sync": "ae83c38be9a9a9df1202cc46f3465f1813a80d15",
   "covers": {
     "atlas/store/routine_states.py": {
       "*": "3b8589e8298d7911"
@@ -12,7 +12,7 @@
     },
     "atlas/proactive/scheduler.py": {
       "enqueue": "d70b2d8abb3da569",
-      "tick": "4f33ba2ea871f32e"
+      "tick": "fc2a9fa426325675"
     },
     "atlas/api/routines.py": {
       "change": "45b0490d361a66f9",

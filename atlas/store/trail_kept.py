@@ -1,12 +1,19 @@
 """Every Trail record the store keeps, merged from each of its sources (`trail`, `trail_cards`,
-`trail_reviewed`, `trail_rolodex`, `trail_coding_jobs`): what What Atlas did lists, less what the
-memory log says Atlas learned, which the API adds (`api.trail_handlers`), and what the chat's
-ReadTrail reads. Unsorted. No network and no model."""
+`trail_reviewed`, `trail_rolodex`, `trail_coding_jobs`, `trail_sleeps`): what What Atlas did
+lists, less what the memory log says Atlas learned, which the API adds (`api.trail_handlers`),
+and what the chat's ReadTrail reads. Unsorted. No network and no model."""
 
 import sqlite3
 from datetime import tzinfo
 
-from atlas.store import trail, trail_cards, trail_coding_jobs, trail_reviewed, trail_rolodex
+from atlas.store import (
+    trail,
+    trail_cards,
+    trail_coding_jobs,
+    trail_reviewed,
+    trail_rolodex,
+    trail_sleeps,
+)
 from atlas.store.trail import Entry
 
 
@@ -26,4 +33,5 @@ def kept(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
         *trail_coding_jobs.news_set_aside(database),
         *trail_rolodex.readings(database),
         *trail_rolodex.page_updates(database, zone),
+        *trail_sleeps.records(database, zone),
     ]

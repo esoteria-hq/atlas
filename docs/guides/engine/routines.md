@@ -142,6 +142,17 @@ routine holds one waiting run beside the one at work, never a queue place per ch
 Observations all point at that run; runs of one routine still never overlap (`routines.blocked`),
 and a run a change started begins no sooner than `routines.RUNS_APART_SECONDS` (5 minutes) after
 the routine's run before it started (`routines.too_soon`).
+When the computer Atlas runs on wakes from sleep, as its kernel counted it, the Wake catch-up
+(`api.wake_catch_up`, a pass step before the scheduler's) keeps the sleep with each routine whose
+runs fell due meanwhile and how many (`scheduler.is_due`, `scheduler.runs_due`), the Round slot
+current then and every source reader `source_catch_up.wake_all` woke to read on from its cursor.
+The scheduler then catches up once per routine: the latest run whose start has come, the earlier
+ones passed unrun, or a missed-run card past its catch-up window that says the computer was asleep
+(`missed_runs.ASLEEP`); a stuck routine's run is skipped saying so. Only runs that came due after
+the sleep began count; without a sleep the scheduler takes the next run as it is. The Round runs
+only the current slot and marks those passed asleep missed. What Atlas did's record
+(`store.trail_sleeps`) reads where each stands from the work itself, "Catching up" until nothing
+is left to happen (docs/adr/2026-12-01-atlas-catches-up-after-the-kernel-counts-a-sleep.md).
 A routine is four fields: name, instruction, trigger (a schedule with the public pages and feeds
 it watches, a one-off time, an app event, or GitHub's events) and an optional end date
 (`.scratch/routines-rework/issues/04-routine-is-four-fields.md`); its inherited limits never enter

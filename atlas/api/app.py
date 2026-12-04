@@ -48,6 +48,7 @@ from atlas.api.shares import add_share_routes
 from atlas.api.sign_in_name import RemembersSignInName
 from atlas.api.sign_ins import SignIns
 from atlas.api.teaching_processor import TeachingProcessor
+from atlas.api.wake_catch_up import SleepGauge, local_sleep_gauge
 from atlas.api.write_up_parts import WriteUpReader
 from atlas.api.ws import Accounts, websocket_router
 from atlas.approvals.approvals import settle_interrupted
@@ -122,12 +123,14 @@ def create_app(
     mac_route_timing: MacRouteTiming | None = None,
     restart_within: float = engine_stop.WAIT_FOR_STEPS,
     systemd: Systemd | None = None,
+    sleep_gauge: SleepGauge | None = None,
 ) -> FastAPI:
     """Build a migrated profile API; configuration supplies missing collaborators (`decider`, the
     Decision model). With `observe_sources`, each app that tells Atlas of a change is set up through
     `route_broker` (the server's, by default) as the user connects it and at every start. `own_work`
     names the optional concerns of its own work it runs (`atlas serve`: all; `api.own_work`), and
-    `systemd` the watchdog it pings. Stopping, it waits `restart_within` seconds for its steps."""
+    `systemd` the watchdog it pings, `sleep_gauge` the kernel's count of sleep (`wake_catch_up`).
+    Stopping, it waits `restart_within` seconds for its steps."""
     connection = _profile_database(clock().timestamp())
     link_name, profile = profile or config.link_name(), profile or config.profile_name()
     providers = providers or providers_from_config()
@@ -168,8 +171,7 @@ def create_app(
     voice, teaching = _background(
         using, agent, sessions, desk, transport, language_model, learn_your_voice
     )
-    broker = route_broker or RouteBroker()
-    instant = InstantSources(using, broker, one_offs) if observe_sources else None
+    instant = _instant(using, route_broker, one_offs) if observe_sources else None
     side, write_ups = _side_work(using, transport, language_model, run_briefs, one_offs)
     engine = Engine(
         loops,
@@ -195,6 +197,7 @@ def create_app(
         paid[1],
         HostedMcp(connection, providers, clock, link_name),
         (sign_ins := _sign_ins(using, link_name, voice, instant, sessions)),
+        sleep_gauge or local_sleep_gauge(),
     )
     app = _app(EngineWork(loops, concerns(engine, own_work, systemd), clock))
     heard = device_bootstrap.listener(using, _not_listening) if observe_sources else _not_listening
@@ -202,14 +205,28 @@ def create_app(
     mac_route(app, mac_tunnel or tunnel_from_config(), cloud_computer, devices, mac_route_timing)
     accounts = _accounts(app, sign_ins, side, engine)
     add_model_relay_routes(app, connection, clients[0], language_model, profile, clock)
-    composer = Composer(agent, connection, clock)
-    socket = (agent, composer, voice, sessions, connection, accounts, devices, followers, loops)
-    app.include_router(websocket_router(*socket))
+    _websocket(app, engine, accounts)
     return app
 
 
 def _meeting_stt() -> MeetingTranscriber:
     return DeepgramMeetings() if meeting_transcription() == "deepgram" else ParakeetMeetings()
+
+
+def _websocket(app: FastAPI, engine: Engine, accounts: Accounts) -> None:
+    """The desktop's socket, Compose beside the chat."""
+    agent, database = engine.agent, engine.using.database
+    composer = Composer(agent, database, engine.using.clock)
+    socket = (agent, composer, engine.voice, engine.sessions, database, accounts, engine.devices)
+    app.include_router(websocket_router(*socket, engine.followers, engine.loops))
+
+
+def _instant(
+    using: Using, route_broker: RouteBroker | None, one_offs: OneOffTasks
+) -> InstantSources:
+    """The apps that tell Atlas of changes, set up through `route_broker` (the server's, by
+    default)."""
+    return InstantSources(using, route_broker or RouteBroker(), one_offs)
 
 
 def _side_work(

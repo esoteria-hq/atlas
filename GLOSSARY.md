@@ -157,6 +157,10 @@ _Avoid_: proxy, router
 Atlas a user runs on their own computer (a Mac mini) with no Gateway in front: the desktop app connects to it with no Esoteria sign-in, and leaves out what only the Gateway backs (Billing, Invite, Tell us, Sign out). The Mac app sets one up at its first launch when the user chooses On this Mac.
 _Avoid_: local mode, open-source mode, dev server
 
+**Keep Mac awake while plugged in**:
+A checkbox in the Mac's menu bar menu, off until the user turns it on and kept per profile, shown only when the profile connects to a Self-hosted Atlas on that Mac. While it is on and the Mac runs on power, the Mac doesn't idle-sleep, so Atlas keeps working; the display still sleeps, and the user's own Sleep, a closed lid and running on battery stay as macOS has them.
+_Avoid_: caffeinate, stay awake
+
 **First launch**:
 A Mac app's first opening on a computer never set up: Welcome to Atlas, where the user signs in with Esoteria or presses Run on this Mac. Either runs the installer (Setting up Atlas on this Mac) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses first. The Linux app does the same and says "this computer" where a Mac says "this Mac". Windows keeps Welcome and its sign-in alone.
 _Avoid_: setup wizard, first run
@@ -1237,8 +1241,12 @@ Atlas's regular look for work, through the user's day, and the Coordinator's hou
 _Avoid_: sweep, poll, check-in (a Check-in is a pause in long work), end-of-day pass
 
 **Round slot**:
-One time a Round was due through the user's day: it ran (its Round), was skipped while it was current (proactivity off, the last Round still at work, the day's first waiting for the morning brief, the queue full), or was missed while Atlas wasn't running, each with why. Only Admins read them.
+One time a Round was due through the user's day: it ran (its Round), was skipped while it was current (proactivity off, the last Round still at work, the day's first waiting for the morning brief, the queue full), or was missed while Atlas wasn't running or the computer it runs on slept, each with why. Only Admins read them.
 _Avoid_: tick, occurrence (the stored key)
+
+**Wake catch-up**:
+What Atlas does as the computer it runs on wakes from sleep, as the computer's own kernel counted the sleep: it keeps the sleep, wakes every connected app's reader to read on from where it stopped, and lets the scheduler and the Round take up what fell due by their own rules (one run per routine, a missed-run card past a routine's catch-up window, only the current Round slot). Its Trail record says how long the computer slept and where each piece stands, "Catching up" until nothing is left to happen. Nothing runs while the computer sleeps.
+_Avoid_: resume sync, wake replay
 
 **Last looked**:
 When Atlas last looked at one product of one connection (Gmail of the user's Google account, or an app as a whole when it has no products of its own): the start of the last round that said it went over it, and the last time a Wake-up read it for the one change that woke it, each kept apart. The next round reads what's new since.

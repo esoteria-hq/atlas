@@ -4,14 +4,23 @@ newest first, those received since a marker, and one message's. Each goes to the
 reading client; a provider without one isn't read."""
 
 from atlas.connections.clients import MailReading, needed
-from atlas.connections.reach import Reach
+from atlas.connections.reach import Reach, products_of
 from atlas.integrations.mail_types import MailChanges, MailHeaders, MailPage
+from atlas.integrations.providers import products
+from atlas.store.connections import Connection
 
 
 def readable(reach: Reach) -> bool:
     """Whether Atlas reads this connection's mail into the Rolodex: its provider has a reading
     client and the rep let Atlas use the mail product."""
     return reach.clients.mail_reading is not None and reach.allows("mail")
+
+
+def permitted(connection: Connection) -> bool:
+    """Whether the user let Atlas use this stored connection's mail product, as `readable` says
+    of a Reach of it."""
+    product = products_of(connection.provider).get("mail")
+    return product in products(connection.provider, connection.scopes, connection.settings)
 
 
 def per_minute(reach: Reach) -> int:
