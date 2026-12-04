@@ -1,8 +1,45 @@
-# Building, testing and running Atlas yourself
+# Contributing to Atlas
 
-This page takes you from a fresh clone to a passing `scripts/check` and an Atlas of your own,
-running on your computer with your own keys. You need no Esoteria account, server or key for any
-of it. How a change is made and proven: `AGENTS.md` and `CODING_STANDARDS.md`.
+Thanks for helping. Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Ways to help
+
+- **Report a bug.** In Atlas, choose **Help → Save a debug report…** (on Linux, in the tray's
+  menu) and attach the file to a [bug report](https://github.com/esoteria-hq/atlas/issues/new?template=bug_report.yml).
+  Issues are public: read the report first and remove anything private.
+- **Suggest a feature.** Open a [feature request](https://github.com/esoteria-hq/atlas/issues/new?template=feature_request.yml)
+  and say what you were trying to get done.
+- **Report a security problem** privately, never in an issue: [SECURITY.md](SECURITY.md).
+- **Send a pull request**: a fix, a connector, a skill, or better docs.
+
+## Sending a pull request
+
+1. **Say what you'll change first** when it's more than a small fix: open an issue, or comment
+   on one, so we can agree on the approach before you put in the time.
+2. **Fork the repository and make a branch** from `main`.
+3. **Build and test** with the steps below. Write the test first: a failing test that shows the
+   bug or the missing behaviour, then the change that makes it pass.
+4. **Read the rules for the part you change.** `AGENTS.md` points to the guide for each part
+   (engine, tools, desktop, API) and `CODING_STANDARDS.md` holds the standards every change
+   keeps. `GLOSSARY.md` has the project's words: use them.
+5. **Run `scripts/check changed`** before you push. It runs what your change can break.
+6. **Open the pull request** and fill in its template: what changed and why, what you tried in
+   the running app (or why nothing could be), and before and after pictures for a screen
+   change.
+7. **Keep it to one change.** A small pull request gets reviewed sooner. CI has to pass before
+   it merges.
+
+A maintainer reviews it, may ask for changes, and merges it once it's ready. What you send comes
+in under Atlas's license (see the end of this page).
+
+Working with an AI coding agent? `AGENTS.md` (and `CLAUDE.md`, which points to it) is written
+for it: point the agent there first.
+
+## Build, test and run your own
+
+The rest of this page takes you from a fresh clone to a passing `scripts/check` and an Atlas of
+your own, running on your computer with your own keys. You need no Esoteria account, server or
+key for any of it.
 
 ## What you need
 

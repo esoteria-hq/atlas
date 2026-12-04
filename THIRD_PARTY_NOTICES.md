@@ -815,3 +815,12 @@ A Self-hosted Atlas's chat on the user's Claude subscription
 - License: MIT, in the installed package's `LICENSE`. Its use is governed by Anthropic's Commercial
   Terms of Service, as its README says. Its wheels bundle Claude Code, which comes under those
   terms, not the MIT License; the runner starts the user's own `claude` when it is on the path.
+
+## Contributor Covenant
+
+`CODE_OF_CONDUCT.md` is the Contributor Covenant, version 2.1, word for word but for its
+reporting address, which names support@esoteria.ai.
+
+- Source: [Contributor Covenant](https://www.contributor-covenant.org/version/2/1/code_of_conduct.html),
+  copyright Coraline Ada Ehmke and contributors.
+- License: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
