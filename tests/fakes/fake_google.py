@@ -56,9 +56,10 @@ Drive keeps each account's files (`fake.drive(address).add(DriveFile(...))`): Go
 and Slides export as text, PDF and the Office file (`tests.fakes.google_editors`), Sheets answer
 their `sheets` through the Sheets API, other files download their `content`, and a file's `comments`
 list as Drive lists them, page by page, failing first with each of its `comments_failing`
-(`tests.fakes.google_comments`); a search records its `q` and answers the
-files its `name contains` matches from the start of a word of the name, as Drive does
-(`DriveBox.matching`), at most its `pageSize`; uploads and folders made land in it
+(`tests.fakes.google_comments`); a search records its `q` and answers the files its `name
+contains` matches from the start of a word of the name, as Drive does (`DriveBox.matching`), at
+most its `pageSize`; a file not `given_to_atlas` Drive shows only to a grant of all of Drive, as
+`drive.file` works, while Docs, Sheets and Slides read it; uploads and folders made land in it
 (`tests.fakes.google_drive_writes`; with `fake.folder_hold` set, making a folder waits there until
 the test releases it), an Office file sent as a Google type converted (`fake.drive_writes.losing`
 makes conversions lose a chart, formulas or a slide) and each file's `parents` and `trashed` kept as
@@ -539,10 +540,13 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         return self.gmail_quota.charge(address, request.method, within, self._clock.now)
 
     def _account_of(self, headers: httpx.Headers) -> str | None:
+        grant = self._grant_of(headers)
+        return grant.address.lower() if grant else None
+
+    def _grant_of(self, headers: httpx.Headers) -> _Grant | None:
         token = headers.get("authorization", "").removeprefix("Bearer ")
         with self._lock:
-            grant = self._tokens.get(token)
-        return grant.address.lower() if grant else None
+            return self._tokens.get(token)
 
     def _gmail(self, request: httpx.Request, path: str) -> httpx.Response:
         address = self._account_of(request.headers)
@@ -715,7 +719,8 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         address = self._owner_of(request)
         if address is None:
             return _error(401, "authError", "Request had invalid authentication credentials.")
-        drive = self.drive(address)
+        drive, grant = self.drive(address), self._grant_of(request.headers)
+        scopes = grant.scopes if grant else ()
         if path == "/files":
             query, order = request.url.params.get("q", ""), request.url.params.get("orderBy", "")
             drive.queries.append(query)
@@ -728,11 +733,11 @@ class FakeGoogle(httpx.AsyncBaseTransport):
                     "Sorting is not supported for queries with fullText terms. Results are always"
                     " in descending relevance order.",
                 )
-            found = [file_json(f, address) for f in drive.matching(query)]
+            found = [file_json(f, address) for f in drive.matching(query, scopes)]
             size = request.url.params.get("pageSize")
             return httpx.Response(200, json={"files": found[: int(size)] if size else found})
         file_id, _, rest = path.removeprefix("/files/").partition("/")
-        found = drive.find(file_id)
+        found = drive.find(file_id, scopes)
         if found is None:
             return _error(404, "notFound", f"File not found: {file_id}.")
         if rest == "comments":
