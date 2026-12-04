@@ -408,6 +408,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CI_STATIC_TIMING: ${{ needs.python-static.outputs.timing }}
+          CI_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python3 scripts/ci_budgets.py jobs
       # A test file in no shard would pass unseen: the desktop's shards together ran every test
       # file the runner covers, each once (scripts/desktop_shards_ran.py).

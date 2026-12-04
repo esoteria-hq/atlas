@@ -10,6 +10,7 @@ from ci_budgets import main
 
 SECOND = 10**9
 SHA = "23cfb2344dd9c213e2e4da58df4d70a5dd7814bc"
+SOURCE_SHA = "9e5043d180d99050859b4f2dc56d12892e8c0ce06"
 
 
 @pytest.fixture
@@ -21,7 +22,7 @@ def report(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
         "id": 144735584026,
         "run_id": 47242092848,
         "run_attempt": 1,
-        "head_sha": SHA,
+        "head_sha": SOURCE_SHA,
         "status": "completed",
         "conclusion": "success",
         "labels": ["atlas-ci"],
@@ -38,6 +39,7 @@ def report(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     monkeypatch.setenv("GITHUB_RUN_ID", str(job["run_id"]))
     monkeypatch.setenv("GITHUB_RUN_ATTEMPT", str(job["run_attempt"]))
     monkeypatch.setenv("GITHUB_SHA", SHA)
+    monkeypatch.setenv("CI_SOURCE_SHA", SOURCE_SHA)
     monkeypatch.setenv("TIMING_TEST_RESPONSE", str(response))
     proof = [str(job["id"]), "1", SHA, str(at + 8_800_000_000), str(SECOND)]
     proof += [str(at + 9_100_000_000), str(SECOND + 300_000_000)]
@@ -51,9 +53,17 @@ def evaluate(report: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> int:
     return main(["jobs"])
 
 
+@pytest.mark.parametrize("merge_candidate", [False, True])
 def test_a_valid_record_supplies_conservative_phase_times(
-    report: dict[str, Any], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    report: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    merge_candidate: bool,
 ) -> None:
+    if merge_candidate:
+        report["job"]["head_sha"] = SHA
+        monkeypatch.setenv("CI_SOURCE_SHA", SHA)
+
     assert evaluate(report, monkeypatch) == 0
 
     assert (
@@ -84,6 +94,14 @@ def test_a_runner_report_does_not_replace_complete_timing_data(
     assert evaluate(report, monkeypatch) == 1
 
     assert "running took 94 s, over its budget of 80 s" in capsys.readouterr().out
+
+
+def test_a_timing_record_cannot_use_job_metadata_from_a_different_source_commit(
+    report: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report["job"]["head_sha"] = SHA
+
+    assert evaluate(report, monkeypatch) == 1
 
 
 def test_a_valid_report_keeps_the_existing_total_ceiling(
