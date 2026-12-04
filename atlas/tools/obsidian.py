@@ -173,6 +173,7 @@ def _register(
         needs=OnTheMac("obsidian"),
         card=card,
         namespace="mac",
+        status="obsidian",
         step=step,
         # A tool with a card changes the vault: scope checked, reviewed on that card, checked by
         # Auto Review when it runs, and acting for the user.

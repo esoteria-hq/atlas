@@ -35,6 +35,7 @@ type StatusKind = Literal[
     "on_your_computer",
     "on_your_computers",
     "slack",
+    "obsidian",
 ]
 
 # Each kind's phrases, in the third person as SetStatus takes one, drawn in turn each time a run's
@@ -65,6 +66,8 @@ STATUS_PHRASES: dict[StatusKind, tuple[str, ...]] = {
     "on_your_computer": ("is working on your computer",),
     "on_your_computers": ("is working on your computers",),
     "slack": ("is checking Slack",),
+    # A vault on a Mac or a Windows PC alike, so it names no computer.
+    "obsidian": ("is working in Obsidian",),
 }
 
 
