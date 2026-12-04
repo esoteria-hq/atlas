@@ -12,7 +12,9 @@ using Microsoft.Win32;
 
 internal static class Apps
 {
-    private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(4.5);
+    // A Store app's first launch after Windows starts took 4.3-5.6 s to its window on GitHub's ARM
+    // runners, after a lookup of 0.6 s (2026-12-04).
+    private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(10);
     private const string AppsFolder = "shell:::{4234d49b-0245-4df3-b780-3893943456e1}";
     private const string AppPaths = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\";
 
@@ -118,9 +120,10 @@ internal static class Apps
         finally { AppWin32.LockSetForegroundWindow(AppWin32.LSFW_UNLOCK); }
     }
 
+    /// An app that is still opening when the time runs out is `automation_failed`: it may yet open.
     private static Process? Started(Installed installed, string? name, string? bundleId, DateTime deadline)
     {
-        OnSta(() =>
+        var finished = OnSta(() =>
         {
             var info = new AppWin32.SHELLEXECUTEINFO
             {
@@ -135,6 +138,7 @@ internal static class Apps
             Win32.CloseHandle(info.hProcess);
             return pid;
         }, deadline - DateTime.UtcNow, out var started);
+        if (!finished) throw new Refusal("automation_failed");
         if (started is null) return null;
         while (DateTime.UtcNow < deadline)
         {
@@ -143,7 +147,7 @@ internal static class Apps
             if (opened is not null) return opened;
             Thread.Sleep(100);
         }
-        return null;
+        throw new Refusal("automation_failed");
     }
 
     /// The work on its own STA thread, as the shell requires: whether it finished within `timeout`

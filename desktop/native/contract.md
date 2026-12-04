@@ -149,7 +149,7 @@ On Windows (how it does each: "How Windows does it", below):
   the same way), and `app-resolve`'s `name` also matches the executable's name. An installed app
   is found by `name` in the Start menu's Apps folder (desktop and Store apps) and by `bundle_id`
   through App Paths and the search path; a Start menu that doesn't answer within the launch's
-  4.5 s is `automation_failed`. `hidden`: no window on this desktop.
+  10 s is `automation_failed`. `hidden`: no window on this desktop.
 - `window`'s `subrole` is `standard`, or `dialog` for an owned window. `no_window` covers a
   window on another virtual desktop as a Space on the Mac.
 - `elements`: `role` is the UI Automation control type (`Button`, `Edit`, `Text`, `Window`, …),
@@ -554,8 +554,10 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   minimized, not cloaked (another virtual desktop) and not tool windows, framed as `capture` is,
   the frontmost first. An app is running while it has a taskbar button (an unowned, non-tool
   window, minimized or not). `app-resolve` with `launch` opens it with `ShellExecuteEx` and
-  `SW_SHOWNOACTIVATE`, then waits up to 4.5 s for its taskbar window, holding
-  `LockSetForegroundWindow` meanwhile. Windows lets a process the front app started take the
+  `SW_SHOWNOACTIVATE`, then waits for its taskbar window, holding `LockSetForegroundWindow`
+  meanwhile. Finding and opening it share 10 s, since a Store app's first launch after Windows
+  starts took up to 5.6 s on an ARM PC; an app still opening then is `automation_failed`, as it may
+  yet open. Windows lets a process the front app started take the
   foreground, and whatever that process starts: Atlas starts the helper, so without the lock an app
   it opened from Atlas's window, or on a desktop no person has touched, came to the front.
 - `app-state`: UI Automation's control view walked with a cache request, so each element's
