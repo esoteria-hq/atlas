@@ -234,7 +234,6 @@ def register(
     `for_others` the one work the user's own words didn't start is offered, for a tool that
     always refuses that work some of what it does.
     `namespace` is the group GetDynamicTools lists it in and CallDynamicTool names it by.
-
     `check_fn` answers "is this configured?"; a tool whose check fails is left out of every
     toolset. A handler returns a JSON string, and a JSON object with "error" when it failed.
     `ends_run` says whether a call ends the run: True for every call of it that works
@@ -243,13 +242,11 @@ def register(
     their answer or a sign-in (`run_counts.WaitsOn`), or a function of the call's arguments.
     `needs` is the connection or Mac it can't work without, None when it needs neither:
     discovery checks it, and the handler still refuses for itself when nothing serves it.
-    `card` is how a write the user reviews on a `tool.action` card reads there
-    (`action_cards`); every such write declares one.
+    `card` is how a write the user reviews reads on its `tool.action` card (`action_cards`).
     `device` identifies a tool that always executes on the cloud computer, for scope checks.
-    `spends_credits` marks a tool a call of which can cost money or credits: a paid research read,
-    Atlas's own paid lookups, a Clay or Apollo spend, Tavily's web reads. `makes_file` marks one
-    a call of which publishes a file for download. Both are checked against the code that
-    charges and publishes (`tests/tools/test_tool_costs.py`).
+    `spends_credits` marks a tool a call of which can cost money or credits (a paid research read,
+    Atlas's own paid lookups, a Clay or Apollo spend, Tavily's web reads), `makes_file` one that
+    publishes a file; both are checked against the code (`tests/tools/test_tool_costs.py`).
     `step` is what the step line says of a call (`Step`; its words alone for most tools).
     `status` is the kind of work its steps are on the Status line, for a tool whose kind isn't
     its namespace's (`status_line.kind_of_namespace`): a web search, a read, Atlas speaking;
@@ -271,9 +268,7 @@ def register(
     `hands_on` names the arguments that are files the call sends or uploads as they are (an
     attachment, an upload's file), which it hands on without looking inside: an argument named
     `attachments` or `file_attachments` must be among them.
-    `from_others` says its results hold words others wrote (an email, a page, a file, a message,
-    a Subagent's report): True for an Atlas tool that reads them; left out, every tool of an app or
-    the web holds them and Atlas's own don't (`from_others`).
+    `from_others`: its results hold words others wrote (`Declaration.from_others`).
     `target` is how a call finds which of the user's accounts it acts through
     (`account_actions.AccountTarget`; the kinds are `call_targets`'), for a tool whose search
     isn't the account its arguments name; None for one that names it
