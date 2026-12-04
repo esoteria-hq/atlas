@@ -110,19 +110,32 @@ def _documents() -> str:
     return f"{files_computer.word().lower()} documents"
 
 
+def _the_documents() -> str:
+    """The documents Files reads, as a reading's heading and the first fill name them: "the Mac's
+    documents", or the documents on both computers while a Mac and the engine read them."""
+    if files_computer.both():
+        return "the documents on the user's computers"
+    return f"the {files_computer.word()}'s documents"
+
+
 def _documents_words() -> str:
+    away = (
+        "the user's computers were away when the last reading ran and are back"
+        if files_computer.both()
+        else f"the {files_computer.word()} was away when the last reading ran and is back"
+    )
     return (
-        f"A reading of the user's documents: the {files_computer.word()} was away when the last"
-        " reading ran and is back. Read the documents changed since log.md last says documents"
-        f" were read (if never, back {_DOCUMENT_YEARS} years) with ListChangedComputerDocuments and"
-        " Read (its machineId), bring the pages up to date, and log `documents | read to <the"
-        " newest change read>`."
+        f"A reading of the user's documents: {away}. Read the documents changed since log.md last"
+        f" says documents were read (if never, back {_DOCUMENT_YEARS} years) with"
+        " ListChangedComputerDocuments and Read (its machineId), bring the pages up to date, and"
+        " log `documents | read to <the newest change read>`."
     )
 
 
 def _changed_words() -> str:
+    on = "one of the user's computers" if files_computer.both() else f"the {files_computer.word()}"
     return (
-        f"A reading of the user's documents: a document on the {files_computer.word()} changed"
+        f"A reading of the user's documents: a document on {on} changed"
         " since they were last read. Read the documents changed since log.md last says documents"
         " were read with ListChangedComputerDocuments and Read (its machineId), bring every page"
         " that"
@@ -137,7 +150,7 @@ _ASK_MAC_WITHIN_S = 60
 _HEADINGS: dict[ReadingKind, str] = {
     "first_fill": "Rolodex first fill",
     "nightly": "Rolodex reading",
-    "documents": "Rolodex reading of the {computer}'s documents",
+    "documents": "Rolodex reading of {documents}",
     "upload": "Rolodex reading of files the user handed in",
     "glances": "Rolodex reading of Glances",
 }
@@ -578,7 +591,7 @@ class RolodexReadings:
                 return None
             task = self._agent.admit(
                 uuid.uuid4().hex,
-                _HEADINGS[kind].format(computer=files_computer.word()),
+                _HEADINGS[kind].format(documents=_the_documents()),
                 trigger="job",
                 toolset="rolodex_reading",
                 model_text=words,
@@ -614,8 +627,7 @@ def _first_fill_words(today: date, owed: list[Owed], batch: str) -> str:
     if owed:
         mail_from = _years_back(today, _MAIL_YEARS)
         documents = (
-            f", the {files_computer.word()}'s documents back to"
-            f" {_years_back(today, _DOCUMENT_YEARS)}"
+            f", {_the_documents()} back to {_years_back(today, _DOCUMENT_YEARS)}"
             if any(each.source == _documents() for each in owed)
             else ""
         )

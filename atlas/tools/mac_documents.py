@@ -60,8 +60,8 @@ async def list_changed_mac_documents(args: JsonObject, context: ToolContext) -> 
 def _schema() -> JsonObject:
     switched = (
         "switched on on their Mac"
-        if files_computer.on_a_mac()
-        else f"switched on for their {files_computer.word()}"
+        if files_computer.on_a_mac() and not files_computer.both()
+        else f"switched on for their {files_computer.named(None)}"
     )
     return {
         "description": (

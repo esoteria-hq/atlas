@@ -139,6 +139,8 @@ def said_words(
         who = f"heard from {heard_from}"
     elif by == "you" and inferred:
         who = "inferred from what you said"
+    if where == "mac_files" and files_computer.both():
+        return f"{who} in your files on your computers"
     if where == "mac_files":
         return f"{who} in your files on this {files_computer.word()}"
     return f"{who} {_WHERE_WORDS[where]}"
