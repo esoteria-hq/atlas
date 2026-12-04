@@ -51,7 +51,8 @@ describe("whether Atlas runs from its own AppImage", () => {
   });
 });
 
-describe("reopening Atlas from its own AppImage", () => {
+// An AppImage, and the /proc these read, are Linux's; the Mac release build runs this file too.
+describe.skipIf(process.platform !== "linux")("reopening Atlas from its own AppImage", () => {
   it("starts the AppImage with Atlas's arguments once this Atlas has ended", async () => {
     const { image, started } = standIn();
     const atlas = spawn("sleep", ["0.5"]);
