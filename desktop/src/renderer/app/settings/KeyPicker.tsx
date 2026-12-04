@@ -14,7 +14,6 @@ import {
   type Modifier,
   keyOf,
   modeOf,
-  modifierNames,
   refusal,
   sameChord,
   withKey,
@@ -279,7 +278,14 @@ function Capture({
   }, [distinguish]);
   return (
     <div ref={area} role="status" className="flex min-h-[52px] flex-wrap items-center gap-2">
-      {held.length > 0 && <BigKey>{modifierNames(held)}</BigKey>}
+      {held.length > 0 && (
+        <BigKey>
+          {keyNameFor({
+            key: { kind: "modifiers", modifiers: held },
+            platform: window.atlas.platform,
+          })}
+        </BigKey>
+      )}
       <span className="text-meta text-ink-2">
         {held.length
           ? "Release to use these modifiers, or press another key"

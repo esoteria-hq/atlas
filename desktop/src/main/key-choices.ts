@@ -3,8 +3,8 @@ import {
   type DictateKey,
   type KeyChoices,
   type KeyName,
-  chordName,
   keptKeyChoices,
+  keyNameFor,
   keyChoicesOf,
   refusal,
   sameChord,
@@ -168,7 +168,7 @@ export class KeyChoicesRunner {
       !sameChord(next.compose, was.compose)
     ) {
       this.bind({ which: "compose", chord: was.compose });
-      return chordName(next.compose);
+      return keyNameFor({ key: next.compose, platform: this.ports.platform });
     }
     if (
       this.bind({ which: "dictate", chord: next.dictate }) ||
@@ -178,7 +178,7 @@ export class KeyChoicesRunner {
       return null;
     this.bind({ which: "compose", chord: was.compose });
     this.bind({ which: "dictate", chord: was.dictate });
-    return chordName(next.dictate);
+    return keyNameFor({ key: next.dictate, platform: this.ports.platform });
   }
 
   /** Holds `chord` for `which` (fn, and a chord only the helper hears, need nothing held); false
