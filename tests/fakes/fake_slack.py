@@ -21,7 +21,8 @@ answers `invalid_refresh_token` (`fake.refreshes`).
 Esoteria's desktop app (`DESKTOP_CLIENT_ID`) is a public client with PKCE on: its code
 (`fake.accept_desktop_code(code, workspace, member, challenge=)`, the page's `code_challenge`) is
 exchanged with the client ID in the form, no secret and no HTTP Basic, and a `code_verifier`
-whose S256 is that challenge; a secret sent is refused (`invalid_client`). With token rotation
+whose S256 is that challenge (any verifier at all with `challenge=None`, for a code scripted
+before the page opens); a secret sent is refused (`invalid_client`). With token rotation
 off, as Esoteria's app has it, its token never expires and has no refresh token; `rotates=True`
 answers as an app with rotation on, whose refresh tokens refresh by the client ID alone.
 
@@ -127,10 +128,10 @@ class _Grant:
 @dataclass(frozen=True)
 class _DesktopCode:
     """A code Slack's page gave Esoteria's desktop app: its sign-in, the PKCE challenge the page
-    was opened with, and whether the app rotates tokens."""
+    was opened with (None: any verifier will do), and whether the app rotates tokens."""
 
     grant: _Grant
-    challenge: str
+    challenge: str | None
     rotates: bool
 
 
@@ -195,7 +196,7 @@ class FakeSlack(httpx.AsyncBaseTransport):
         workspace: SlackWorkspace,
         member: SlackMember,
         *,
-        challenge: str,
+        challenge: str | None,
         rotates: bool = False,
     ) -> None:
         """Slack's page, opened by Esoteria's desktop app with the PKCE `challenge`, hands the
@@ -450,7 +451,8 @@ class FakeSlack(httpx.AsyncBaseTransport):
                 return _not_ok("invalid_code")
             if not params.get("redirect_uri"):
                 return _not_ok("bad_redirect_uri")
-            if _s256(params.get("code_verifier", "")) != given.challenge:
+            verifier = params.get("code_verifier", "")
+            if not verifier or given.challenge not in (None, _s256(verifier)):
                 return _not_ok("invalid_code_verifier")
             grant = given.grant
             token = self._issue(grant) if given.rotates else self._lasting(grant)
