@@ -66,7 +66,7 @@ def _settled(reads: list[float]) -> int | None:
 
 
 def test_a_page_is_read_again_only_once_the_database_changed_or_a_minute_passed(
-    rpc: Rpc, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
+    clock: MovableClock, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
     # Reading a busy profile's cards took about 430 ms. Read every second while a desktop was
     # connected, they held the engine at 50-100% CPU, and its calls to Google missed their
@@ -79,6 +79,7 @@ def test_a_page_is_read_again_only_once_the_database_changed_or_a_minute_passed(
         return reading(*asked)
 
     monkeypatch.setattr(executions, "cards_listed", counted)
+    rpc: Rpc = request.getfixturevalue("rpc")
     rpc.event()
     assert until(lambda: reads)
     read = len(reads)
@@ -98,7 +99,7 @@ def test_a_page_is_read_again_only_once_the_database_changed_or_a_minute_passed(
 
 
 def test_a_page_slow_to_read_rests_before_its_next_read_however_often_the_database_changes(
-    rpc: Rpc, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
+    clock: MovableClock, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
     reading = executions.cards_listed
     reads: list[float] = []
@@ -110,6 +111,7 @@ def test_a_page_slow_to_read_rests_before_its_next_read_however_often_the_databa
         return reading(*asked)
 
     monkeypatch.setattr(executions, "cards_listed", slow)
+    rpc: Rpc = request.getfixturevalue("rpc")
     rpc.event()
     assert until(lambda: reads)
     read = len(reads)
