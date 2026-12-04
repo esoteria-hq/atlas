@@ -27,6 +27,10 @@ export type DictateKey = "fn" | Chord;
 export const pcKeyNames = (platform: string): boolean =>
   platform === "win32" || platform === "linux";
 
+/** The key with the logo on a PC keyboard (a Mac's ⌘), as each system calls it: Super on Linux,
+ * Win on Windows. */
+const logoKey = (platform: string): string => (platform === "linux" ? "Super" : "Win");
+
 /** Whether a voice key can be held here. Not on Linux: with no helper
  * (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md) only the system's shortcuts hear a key,
  * each press a tap (main/key-shortcut.ts). */
@@ -413,7 +417,7 @@ export const keyNameFor = ({ key, platform }: { key: DictateKey; platform: strin
         ? "Right Ctrl"
         : "fn"
     : pcKeyNames(platform)
-      ? accelerator(key).replaceAll("Control", "Ctrl").replaceAll("Command", "Win")
+      ? accelerator(key).replaceAll("Control", "Ctrl").replaceAll("Command", logoKey(platform))
       : chordName(key);
 
 export function physicalModifiers({
@@ -542,13 +546,13 @@ export function refusal({
   const fKey = /^F\d+$/.test(chord.code);
   if (!fKey && !held.has("command") && !held.has("option") && !held.has("control"))
     return pcKeyNames(platform)
-      ? "Pick an F-key alone, or hold Ctrl, Alt or Windows with that key, so typing never sets it off."
+      ? `Pick an F-key alone, or hold Ctrl, Alt or ${platform === "linux" ? "Super" : "Windows"} with that key, so typing never sets it off.`
       : "Pick an F-key alone, or hold ⌘, ⌃ or ⌥ with that key, so typing never sets it off.";
   if (letter && chord.modifiers.join() === "control" && EDITING_LETTERS.has(letter))
     return `${name} moves or edits text when you type.`;
   if (!fKey && held.has("command") && !held.has("option") && !held.has("control"))
     return pcKeyNames(platform)
-      ? "Win with a letter is a shortcut the system already uses. Add Alt, or pick another combo."
+      ? `${logoKey(platform)} with a letter is a shortcut the system already uses. Add Alt, or pick another combo.`
       : "⌘ with a letter is a shortcut every app already uses (copy, paste, save…). Add ⌥, or pick another combo.";
   return null;
 }
