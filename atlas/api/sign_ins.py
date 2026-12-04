@@ -346,8 +346,10 @@ class SignIns:
     async def _follow(self, sign_in: DeviceSignIn, provider: Provider) -> None:
         """Ask the vendor about `sign_in`'s code until it ends, waiting between asks as long as
         the vendor says, while it is still the provider's last; a vendor that doesn't answer is
-        asked again after the wait."""
+        asked again after the wait. Once it gave tokens the code is spent, so only whose they
+        are is asked again, until the code would have run out."""
         code, wait = sign_in.code, sign_in.code.interval
+        given: Tokens | None = None
         while True:
             await self._providers.wait(wait)
             if self._by_code.get(sign_in.provider) is not sign_in:
@@ -355,19 +357,20 @@ class SignIns:
             if self._now() >= code.expires_at:
                 return self._ended(sign_in, device_flow.Ended("expired", "expired_token"))
             try:
-                answer = await device_flow.ask(provider.app, provider.http, code, interval=wait)
-                match answer:
-                    case device_flow.Pending(interval):
-                        wait = interval
-                    case device_flow.Ended():
-                        return self._ended(sign_in, answer)
-                    case Tokens():
-                        signed_in = await account(provider, answer)
-                        connection = self._keep(
-                            sign_in.provider, signed_in, answer, admin_link=False
-                        )
-                        sign_in.state = "connected"
-                        return self._connected(connection.id, sign_in.provider, signed_in)
+                if given is None:
+                    answer = await device_flow.ask(provider.app, provider.http, code, interval=wait)
+                    match answer:
+                        case device_flow.Pending(interval):
+                            wait = interval
+                            continue
+                        case device_flow.Ended():
+                            return self._ended(sign_in, answer)
+                        case Tokens():
+                            given = answer
+                signed_in = await account(provider, given)
+                connection = self._keep(sign_in.provider, signed_in, given, admin_link=False)
+                sign_in.state = "connected"
+                return self._connected(connection.id, sign_in.provider, signed_in)
             except (httpx.HTTPError, oauth.OAuthError) as error:
                 logger.warning("%s didn't answer about a code: %s", sign_in.provider, error)
 

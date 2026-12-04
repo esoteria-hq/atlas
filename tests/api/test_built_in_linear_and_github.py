@@ -221,6 +221,20 @@ def test_github_connects_once_the_code_is_entered_asking_as_often_as_github_says
     assert [r["full_name"] for r in listed["repositories"]] == ["acme/private", "acme/other"]
 
 
+def test_github_keeps_the_token_it_gave_when_reading_whose_it_is_fails_once(
+    engine: tuple[TestClient, Rpc], github: FakeGitHub, waits: list[float]
+) -> None:
+    _, rpc = engine
+    github.fail_next(1)
+
+    rpc.call("connection.start", {"provider": "github"})
+    connection = _github_connection(rpc)
+
+    assert (connection["address"], connection["state"]) == ("octocat", "connected")
+    token_asks = [p for p in github.device_requests if "device_code" in p]
+    assert len(token_asks) == 2, "the code is never asked about again once GitHub gave a token"
+
+
 def test_github_asking_to_slow_down_is_asked_less_often(
     engine: tuple[TestClient, Rpc], github: FakeGitHub, waits: list[float]
 ) -> None:
