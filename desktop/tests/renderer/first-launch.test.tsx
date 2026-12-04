@@ -339,6 +339,22 @@ describe("a first launch on Linux", () => {
   });
 });
 
+describe("Which AI on Windows, with the engine on this PC (WSL or Docker)", () => {
+  it("names this PC, never a Mac", async () => {
+    await openedOnThisMac(new FakeSelfHosting(), "win32");
+
+    expect(
+      await within(rowOf("My Claude plan")).findByText("Claude Code is signed in on this PC."),
+    ).toBeVisible();
+    expect(
+      within(rowOf("My own model")).getByText(
+        "A model you run with Ollama, LM Studio, llama.cpp or vLLM, on this PC or another on your network. Free, but slow without a graphics card.",
+      ),
+    ).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/Mac/);
+  });
+});
+
 describe("Which AI should Atlas use?", () => {
   it("comes first in onboarding on a Self-hosted Atlas with no AI, each plan saying what's on this Mac", async () => {
     const fake = new FakeSelfHosting();

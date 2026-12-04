@@ -412,15 +412,24 @@ describe("Settings › Model", () => {
   });
 
   it.each([
-    ["an engine on another computer", { server: ELSEWHERE }],
-    ["Linux", { platform: "linux" }],
-  ])("keeps this computer for %s", async (_, where) => {
-    const { section } = await openModel(new FakeEngine(), where);
+    ["an engine on another computer", { server: ELSEWHERE }, "this computer"],
+    ["Linux", { platform: "linux" }, "this computer"],
+    // An engine on this PC, in WSL or Docker, answers on its own address too.
+    ["Windows", { platform: "win32" }, "this PC"],
+  ])("names the engine's computer for %s", async (_, where, computer) => {
+    const { user, section } = await openModel(new FakeEngine(), where);
     const claude = within(await section.findByRole("form", { name: "Your Claude subscription" }));
+    const own = within(section.getByRole("form", { name: "Your own key" }));
 
     expect(
-      claude.getByText(
-        "Atlas runs on your Claude Pro or Max plan, through Claude Code on this computer. No key needed.",
+      await claude.findByText(
+        `Atlas runs on your Claude Pro or Max plan, through Claude Code on ${computer}. No key needed.`,
+      ),
+    ).toBeVisible();
+    await user.selectOptions(own.getByRole("combobox", { name: "Provider" }), "My own model");
+    expect(
+      own.getByText(
+        `Where your model server answers: Ollama, LM Studio, llama.cpp or vLLM, on ${computer} or another on your network.`,
       ),
     ).toBeVisible();
   });
