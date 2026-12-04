@@ -24,7 +24,7 @@ import resource
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -97,16 +97,23 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
     return lines, problems
 
 
-def missing_merge_checks(jobs: Sequence[Job], sha: str) -> list[str]:
-    """Conformance checks without a successful test step on the current merge candidate."""
-    expected = {
-        f"cloud-computer / service ({part})": f"Run scripts/check cloud-computer --shard={part}"
-        for part in ("1/3", "2/3", "3/3")
-    }
-    expected["cloud-computer / conformance"] = "Run infra/cloud-computer/conformance/in-docker.sh"
-    expected["mac-commands / box"] = (
-        "Run bun run test tests/main/mac-commands-box.test.ts tests/main/coding-jobs-box.test.ts"
-    )
+def missing_merge_checks(jobs: Sequence[Job], sha: str, suites: Collection[str]) -> list[str]:
+    """Conformance checks without a successful test step on the current merge candidate, of the
+    `suites` its change reaches (scripts/ci_changes.py, SUITES)."""
+    expected: dict[str, str] = {}
+    if "cloud-computer" in suites:
+        expected |= {
+            f"cloud-computer / service ({part})": f"Run scripts/check cloud-computer --shard={part}"
+            for part in ("1/3", "2/3", "3/3")
+        }
+        expected["cloud-computer / conformance"] = (
+            "Run infra/cloud-computer/conformance/in-docker.sh"
+        )
+    if "mac-commands" in suites:
+        expected["mac-commands / box"] = (
+            "Run bun run test tests/main/mac-commands-box.test.ts"
+            " tests/main/coding-jobs-box.test.ts"
+        )
     passed = {
         job["name"]
         for job in jobs
@@ -168,11 +175,22 @@ def main(argv: Sequence[str]) -> int:
         missing = []
         if os.environ.get("GITHUB_EVENT_NAME") == "merge_group":
             sha = os.environ["GITHUB_SHA"]
-            missing = missing_merge_checks(jobs, sha)
+            # ci.yml's `changes` says which suites the candidate's change reaches; unsaid, both.
+            suites = {
+                suite
+                for suite, name in (
+                    ("cloud-computer", "CLOUD_COMPUTER"),
+                    ("mac-commands", "MAC_COMMANDS"),
+                )
+                if os.environ.get(name) != "false"
+            }
+            missing = missing_merge_checks(jobs, sha, suites)
             for name in missing:
                 print(f"ci: {name} has no passing test result for {sha}")
             if not missing:
-                print(f"ci: verified cloud-computer and macOS conformance at {sha}")
+                print(
+                    f"ci: verified {', '.join(sorted(suites)) or 'no suite, none reached'} at {sha}"
+                )
         return int(bool(problems or missing))
     if argv[:1] == ["time"] and len(argv) > 3 and argv[2] == "--":
         return timed(argv[1], argv[3:], budgets)

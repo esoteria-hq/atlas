@@ -18,7 +18,7 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from ci_changes import JOBS
+from ci_changes import JOBS, SUITES
 from durations_from_ci import ARTIFACTS
 from release import ROOT
 from shard_times import ARTIFACT as SHARD_TIMES
@@ -35,8 +35,13 @@ AFTER_WHERE_SKIPS_A_DRAFT = "${{ !cancelled() && !github.event.pull_request.draf
 # the mover has nothing to read in the queue, so it runs on an open, ready PR alone.
 OPEN_PR = "!github.event.pull_request.draft && github.event.pull_request.state != 'closed'"
 PR_CHECKS_RUN_WHEN = {
-    ("ci.yml", "cloud-computer"): "${{ github.event_name == 'merge_group' }}",
-    ("ci.yml", "mac-commands"): "${{ github.event_name == 'merge_group' }}",
+    ("ci.yml", "cloud-computer"): (
+        "${{ github.event_name == 'merge_group' && "
+        "needs.changes.outputs.cloud-computer == 'true' }}"
+    ),
+    ("ci.yml", "mac-commands"): (
+        "${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-commands == 'true' }}"
+    ),
     ("pr-evidence.yml", "evidence"): f"${{{{ {OPEN_PR} }}}}",
     ("pr-evidence.yml", "move-uploads"): (
         f"${{{{ !cancelled() && github.event_name == 'pull_request' && {OPEN_PR} }}}}"
@@ -252,6 +257,7 @@ def test_each_ci_test_job_runs_by_what_changes_says() -> None:
 
     assert set(jobs["changes"]["outputs"]) == {
         *JOBS,
+        *SUITES,
         "python-tests-shards",
         "machine",
         "shard-times",
@@ -305,7 +311,7 @@ def gate_passes(results: dict[str, Any], *, event: str = "pull_request") -> bool
 def needs(outcome: str, **others: str) -> dict[str, Any]:
     """`needs` with `changes` saying every test job runs, and each job `outcome` unless named."""
     results: dict[str, Any] = {
-        "changes": {"result": "success", "outputs": dict.fromkeys(JOBS, "true")},
+        "changes": {"result": "success", "outputs": dict.fromkeys((*JOBS, *SUITES), "true")},
         "python-static": {"result": "success", "outputs": {}},
         "cloud-computer": {"result": "skipped", "outputs": {}},
         "mac-commands": {"result": "skipped", "outputs": {}},
@@ -347,7 +353,7 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
     workflow = WORKFLOWS / "cloud-computer.yml"
 
     assert call["uses"] == "./.github/workflows/cloud-computer.yml"
-    assert "needs" not in call
+    assert call["needs"] == "changes"
     assert set(triggers(workflow)) == {"pull_request", "workflow_call"}
     assert jobs_of(workflow)["service"]["strategy"]["matrix"] == {"shard": [1, 2, 3]}
     assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("/in-docker.sh")
@@ -366,6 +372,36 @@ def test_the_merge_gate_requires_each_merge_only_workflow_to_pass(
         results[name] = {"result": result if name == workflow else "success", "outputs": {}}
 
     assert gate_passes(results, event="merge_group") is passes
+
+
+@pytest.mark.parametrize("suite", ["cloud-computer", "mac-commands"])
+def test_the_merge_gate_passes_a_suite_the_candidates_change_doesnt_reach(suite: str) -> None:
+    results = needs("success")
+    for name in SUITES:
+        results[name] = {"result": "success", "outputs": {}}
+    results["changes"]["outputs"][suite] = "false"
+    results[suite] = {"result": "skipped", "outputs": {}}
+
+    assert gate_passes(results, event="merge_group")
+
+
+@pytest.mark.parametrize("suite", ["cloud-computer", "mac-commands"])
+def test_a_suites_paths_are_the_ones_its_own_workflow_runs_on(suite: str) -> None:
+    paths = triggers(WORKFLOWS / f"{suite}.yml")["pull_request"]["paths"]
+    assert sorted(SUITES[suite]) == sorted(path.removesuffix("**") for path in paths)
+
+
+def test_the_queue_tells_the_budget_gate_which_suites_ran() -> None:
+    steps = ci_jobs()["check"]["steps"]
+    gate = next(step for step in steps if step.get("name") == "every job within its budget")
+
+    assert gate["env"]["CLOUD_COMPUTER"] == "${{ needs.changes.outputs.cloud-computer }}"
+    assert gate["env"]["MAC_COMMANDS"] == "${{ needs.changes.outputs.mac-commands }}"
+    assert ci_jobs()["changes"]["outputs"]["cloud-computer"] == (
+        "${{ steps.pick.outputs.cloud-computer }}"
+    )
+    pick = next(step for step in ci_jobs()["changes"]["steps"] if step.get("id") == "pick")
+    assert pick["env"]["MERGE_BASE"] == "${{ github.event.merge_group.base_sha }}"
 
 
 def test_a_change_breaking_many_engine_tests_stops_its_shard_before_the_job_times_out() -> None:
@@ -687,7 +723,7 @@ def test_the_queue_calls_the_mac_commands_workflow() -> None:
     workflow = WORKFLOWS / "mac-commands.yml"
 
     assert call["uses"] == "./.github/workflows/mac-commands.yml"
-    assert "needs" not in call
+    assert call["needs"] == "changes"
     assert "workflow_call" in triggers(workflow)
     test = jobs_of(workflow)["box"]["steps"][-1]
     assert set(test["run"].split()[3:]) == {

@@ -97,6 +97,9 @@ def test_a_called_cloud_service_shard_has_a_budget() -> None:
     ]
 
 
+MERGE_SUITES = {"cloud-computer", "mac-commands"}
+
+
 @pytest.mark.parametrize("bad", [None, "missing", "stale", "skipped", "failed"])
 @pytest.mark.parametrize("target", ["cloud-computer / conformance", "mac-commands / box"])
 def test_the_merge_gate_checks_conformance_at_the_candidate_sha(
@@ -138,7 +141,12 @@ def test_the_merge_gate_checks_conformance_at_the_candidate_sha(
             }
         )
 
-    assert missing_merge_checks(jobs, "queued") == ([target] if bad else [])
+    assert missing_merge_checks(jobs, "queued", MERGE_SUITES) == ([target] if bad else [])
+
+
+def test_the_merge_gate_asks_only_for_the_suites_the_change_touched() -> None:
+    assert missing_merge_checks([], "queued", set()) == []
+    assert missing_merge_checks([], "queued", {"mac-commands"}) == ["mac-commands / box"]
 
 
 def test_the_check_job_and_a_job_that_checked_nothing_are_not_held() -> None:
