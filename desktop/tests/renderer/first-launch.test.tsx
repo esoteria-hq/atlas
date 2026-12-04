@@ -129,7 +129,7 @@ describe("Setting up Atlas on this Mac", () => {
 
     expect(await heading("Setting up Atlas on this Mac")).toBeVisible();
     expect(fake.runs).toBe(1);
-    expect(screen.getByText("About a minute, once. You can leave this open.")).toBeVisible();
+    expect(screen.getByText("A few minutes, once. You can leave this open.")).toBeVisible();
     expect(checklist()).toEqual([
       "> Getting what Atlas runs on",
       "Getting Atlas",
@@ -363,7 +363,7 @@ describe("Which AI should Atlas use?", () => {
     expect(rowOf("An AI key")).not.toHaveTextContent("Your model server");
     expect(
       within(rowOf("My own model")).getByText(
-        "A model you run with Ollama, LM Studio, llama.cpp or vLLM, on this computer or another on your network. Free, but slow without a graphics card.",
+        "A model you run with Ollama, LM Studio, llama.cpp or vLLM, on this Mac or another on your network. Free, but slow without a graphics card.",
       ),
     ).toBeVisible();
     expect(screen.getByText("You can switch any time in Settings › Model.")).toBeVisible();

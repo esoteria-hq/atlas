@@ -3,7 +3,9 @@
 
 import re
 
+from atlas import files_computer
 from atlas.tools.registry import STATUS_PHRASES, status_kind
+from atlas.tools.step_words import step_words
 
 # A tool's name: two or more capitalised words run together.
 TOOL_NAME = re.compile(r"[A-Z][a-z]+[A-Z]")
@@ -50,3 +52,49 @@ def test_a_tool_nothing_registered_has_no_kind() -> None:
     # A connector's own tool runs as RunAppAction and is never registered; the caller shows it
     # as plain working.
     assert status_kind("notion__search") is None
+
+
+def test_work_on_the_users_mac_names_the_mac_and_commands_name_no_computer() -> None:
+    def phrases_of(name: str, args: dict[str, str] | None = None) -> tuple[str, ...]:
+        kind = status_kind(name, args)
+        assert kind is not None
+        return STATUS_PHRASES[kind]
+
+    files_computer.engine_reads_on(None)
+    assert phrases_of("SearchComputerFiles", {"query": "renewal"}) == ("is working on your Mac",)
+    assert phrases_of("ListComputerFolder", {"path": "~/Documents"}) == ("is working on your Mac",)
+    assert phrases_of("ListMacApps") == phrases_of("MacReadNotes") == ("is working on your Mac",)
+    # Commands run on a Mac or a Windows PC alike.
+    assert (
+        phrases_of("RunMacCommand")
+        == phrases_of("CheckMacCommand")
+        == ("is running a few commands",)
+    )
+
+
+def test_files_on_the_computer_atlas_runs_on_name_that_computer() -> None:
+    files_computer.engine_reads_on("linux")
+    try:
+        assert phrases_of_search() == ("is working on your computer",)
+        files_computer.engine_reads_on("linux", beside_a_mac=True)
+        assert phrases_of_search() == ("is working on your computers",)
+        assert phrases_of_search(files_computer.ENGINE_MACHINE_ID) == (
+            "is working on your computer",
+        )
+    finally:
+        files_computer.engine_reads_on(None)
+
+
+def phrases_of_search(machine_id: str | None = None) -> tuple[str, ...]:
+    args = {"query": "renewal", **({"machineId": machine_id} if machine_id else {})}
+    kind = status_kind("SearchComputerFiles", args)
+    assert kind is not None
+    return STATUS_PHRASES[kind]
+
+
+def test_a_step_in_an_app_on_the_users_mac_says_mac() -> None:
+    # Apps runs only on a Mac; Commands also on a Windows PC, so its step names no Mac.
+    assert step_words("ListMacApps", {}).doing == "Checking the apps open on your Mac"
+    assert (
+        step_words("RunMacCommand", {"command": "ls"}).doing == "Running a command on your computer"
+    )

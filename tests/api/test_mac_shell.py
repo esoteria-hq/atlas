@@ -155,13 +155,23 @@ def test_never_on_the_card_runs_nothing_and_never_allow_refuses_from_then_on(
         card = waiting_card(rpc)
         rpc.call("approval.decide", {"approval_id": card["id"], "decision": "never"})
         assert mode(rpc) == "never"
+        cards = rpc.call("approval.list", {"include_recent": True})["cards"]
+        [never] = [c for c in cards if c["id"] == card["id"]]
+        # Execution is in the Commands drawer, not Settings.
+        assert never["problem"] == (
+            "You chose Never allow for commands on that computer, so nothing ran, and none will"
+            " until Execution is changed in the Commands drawer (Connectors, Add an app, the"
+            " Commands tile)."
+        )
 
         fake_openai.reply(ToolCall("RunMacCommand", {"command": INSTALL}, call_id="call-2"))
         fake_openai.reply("Done.")
         rpc.submit(rpc.call("session.create")["session_id"], "Install prettier again")
         nothing_asked = mac.asks_nothing_for(0.3)
 
-    assert "Never allow" in json.loads(result_item(fake_openai, "call-2")["output"])["error"]
+    refused = json.loads(result_item(fake_openai, "call-2")["output"])["error"]
+    assert "Never allow" in refused
+    assert "change Execution in Atlas there, in the Commands drawer" in refused
     assert nothing_asked
 
 

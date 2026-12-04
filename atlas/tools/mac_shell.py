@@ -40,11 +40,12 @@ _OUTPUT_CHARS = 12_000
 
 ASKED_IN_A_CHAT = (
     "{mac} asks before each command, and nothing here can ask the user, so nothing ran. Ask in a"
-    " chat, or the user can set Execution on this computer to Always allow."
+    " chat, or the user can set Execution to Always allow in Atlas there, in the Commands drawer"
+    f" ({mac_app_tile('Commands')})."
 )
 NEVER_ALLOWED = (
     "Commands that change {mac} are set to Never allow, so nothing ran. The user can change"
-    " Execution on this computer in Atlas there, in the Commands drawer"
+    " Execution in Atlas there, in the Commands drawer"
     f" ({mac_app_tile('Commands')})."
 )
 
@@ -241,6 +242,8 @@ register(
     mac_shell,
     needs=OnTheMac(_CONNECTOR),
     namespace="mac",
+    # A Mac or a Windows PC runs them, so its line names no computer.
+    status="commands",
     step=("run", "a command on your computer"),
     # Only where the user's computer is Always allow: Ask every time puts the command before the
     # user on its own card instead (`computer_commands.through_auto_review`).
@@ -276,6 +279,7 @@ register(
     mac_shell_check,
     needs=OnTheMac(_CONNECTOR),
     namespace="mac",
+    status="commands",
     step=("check", "a command on your computer"),
 )
 register(
@@ -294,5 +298,6 @@ register(
     mac_shell_stop,
     needs=OnTheMac(_CONNECTOR),
     namespace="mac",
+    status="commands",
     step=("stop", "a command on your computer"),
 )

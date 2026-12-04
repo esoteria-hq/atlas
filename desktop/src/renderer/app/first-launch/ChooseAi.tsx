@@ -13,6 +13,7 @@ import type { PlanName, PlanProgram } from "../../../shared/self-hosting";
 import { reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import { MODEL_KEY } from "../../api/model-key";
+import { useEngineComputer } from "../../api/self-hosted";
 import { planKey, planQuery, selfHosting } from "../../api/self-hosting";
 import { Icon } from "../../components/icon";
 import { TakeoverFrame } from "../../components/takeover";
@@ -25,6 +26,7 @@ import { PLAN_WORDS, PlanSetUp, type Stage } from "./PlanSetUp";
 
 export function ChooseAi({ model }: { model: ModelKeyView }) {
   const engine = useEngine();
+  const computer = useEngineComputer();
   const queries = useQueryClient();
   const [setting, setSetting] = useState<{ name: PlanName; stage: Stage } | null>(null);
   // The key form, once a row's button opens it: on the first provider, or on My own model.
@@ -125,7 +127,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
         <Row
           mark={<Icon name="computer" size="s" />}
           title="My own model"
-          says="A model you run with Ollama, LM Studio, llama.cpp or vLLM, on this computer or another on your network. Free, but slow without a graphics card."
+          says={`A model you run with Ollama, LM Studio, llama.cpp or vLLM, on ${computer} or another on your network. Free, but slow without a graphics card.`}
         >
           <Button variant="quiet" onClick={() => open("model-server")}>
             Set it up
