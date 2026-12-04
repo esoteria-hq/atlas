@@ -293,8 +293,13 @@ def test_packages_that_dont_install_exit_7_and_start_the_atlas_from_before_again
 
 def test_uninstall_removes_the_tasks_and_the_code_and_keeps_the_data(pc: Computer) -> None:
     assert pc.install("-From", str(pc.source)).returncode == 0
+    # The engine's browser settings, which cloud_computer/browser.py keeps in the user's TEMP.
+    temp = pc.home / "AppData" / "Local" / "Temp"
+    browser = temp / "atlas-cloud-computer-0"
+    browser.mkdir(parents=True)
+    (browser / "config.json").write_text("{}")
 
-    removed = pc.install("-Uninstall", "-Machine")
+    removed = pc.install("-Uninstall", "-Machine", TEMP=str(temp))
 
     assert removed.returncode == 0, removed.stdout + removed.stderr
     said = lines(removed.stdout)
@@ -302,6 +307,8 @@ def test_uninstall_removes_the_tasks_and_the_code_and_keeps_the_data(pc: Compute
     assert said[-1] == ["done", "uninstalled"]
     assert pc.task_state("engine") is pc.task_state("chrome") is None
     assert not pc.install_dir.exists()
+    assert not browser.exists()
+    assert temp.exists()
     assert pc.vault_keys()
 
 

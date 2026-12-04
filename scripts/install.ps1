@@ -937,6 +937,8 @@ function Uninstall-Atlas {
   } elseif (Test-Path $dir) {
     Say-Note "Left $($dir): it isn't a folder this script made."
   }
+  # The engine's browser settings (cloud_computer/browser.py; Windows has no user ID, so 0).
+  if ($env:TEMP) { Remove-Folder "$env:TEMP\atlas-cloud-computer-0" }
   $home_ = $script:AtlasHome
   if ($script:RemoveData) {
     Say-Step data "Deleting your Atlas data in $home_"
