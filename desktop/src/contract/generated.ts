@@ -2513,7 +2513,7 @@ export interface DeviceCodeView {
   expires_at: number;
 }
 
-/** The provider's consent page, which the desktop opens in the rep's browser; for a sign-in */
+/** The provider's consent page, which the desktop opens in the user's browser; for a sign-in */
 export interface ConnectionStartResult {
   url: string;
   sign_in_host: string | null;
