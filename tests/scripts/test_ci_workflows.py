@@ -667,6 +667,9 @@ def test_the_desktop_release_gives_its_signing_secrets_only_to_the_step_that_sig
         "APPLE_ID",
         "APPLE_APP_SPECIFIC_PASSWORD",
         "APPLE_TEAM_ID",
+        "GOOGLE_DESKTOP_CLIENT_ID",
+        "GOOGLE_DESKTOP_CLIENT_SECRET",
+        "MS_DESKTOP_CLIENT_ID",
     }
 
 

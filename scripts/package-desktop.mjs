@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { desktopIdentity } from "./desktop-identity.mjs";
+import { esoteriaApps } from "./esoteria-apps.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const desktop = join(root, "desktop");
@@ -20,7 +21,7 @@ const version = JSON.parse(readFileSync(join(desktop, "package.json"), "utf8")).
 if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw new Error("Use a stable three-part desktop version.");
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 const commit = git("rev-parse", "HEAD");
-if (!smoke && git("status", "--porcelain", "--", "desktop", "scripts/package-desktop.mjs", "scripts/desktop-identity.mjs")) throw new Error("Commit desktop changes before building a release.");
+if (!smoke && git("status", "--porcelain", "--", "desktop", "scripts/package-desktop.mjs", "scripts/desktop-identity.mjs", "scripts/esoteria-apps.mjs")) throw new Error("Commit desktop changes before building a release.");
 const base = process.env.ATLAS_DESKTOP_UPDATE_URL;
 if (!smoke && (!base || new URL(base).protocol !== "https:" || new URL(base).username || new URL(base).password || new URL(base).search || new URL(base).hash)) throw new Error("ATLAS_DESKTOP_UPDATE_URL must be an HTTPS feed base without credentials or query.");
 const required = !smoke ? (platform === "darwin" ? ["CSC_LINK", "CSC_KEY_PASSWORD", "APPLE_ID", "APPLE_APP_SPECIFIC_PASSWORD", "APPLE_TEAM_ID"] : ["CSC_LINK", "CSC_KEY_PASSWORD", "ATLAS_WINDOWS_PUBLISHER"]) : [];
@@ -45,6 +46,7 @@ const notes = existsSync(notesFile) ? JSON.parse(readFileSync(notesFile, "utf8")
 // (MAX_BUILD_AGE_DAYS in src/shared/client-version.ts).
 const stamp = { version, commit, platform, arch, signed: !smoke, builtAt: new Date().toISOString(), notes };
 writeFileSync(join(resources, "atlas-release.json"), JSON.stringify(stamp));
+writeFileSync(join(resources, "esoteria-apps.json"), JSON.stringify(esoteriaApps(process.env)));
 const nsisIdentity = join(resources, "installer-identity.nsh");
 writeFileSync(nsisIdentity, `!macro customHeader
 VIAddVersionKey /LANG=1033 "Comments" "Atlas:${version}:${commit}"
@@ -59,10 +61,12 @@ const config = {
   // (src/main/coding-jobs/skills.ts), the cloud computer's own folder rather than a copy.
   // install.sh: the installer a first launch runs to set Atlas up on this Mac
   // (src/main/self-hosting/index.ts), this same commit's, so the app never fetches a script.
+  // esoteria-apps.json: the IDs of Esoteria's desktop apps the installer keeps for the engine
+  // (scripts/esoteria-apps.mjs), none in a build without them.
   extraResources: [
     ...["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"].map(name => ({ from: join(root, name), to: name })),
     { from: join(desktop, "src/renderer/assets/fonts/PlusJakartaSans-OFL.txt"), to: "PlusJakartaSans-OFL.txt" },
-    { from: helper, to: platform === "darwin" ? "atlas-helper" : "atlas-helper.exe" }, { from: join(resources, "atlas-release.json"), to: "atlas-release.json" }, { from: join(root, "cloud_computer/coding_agent/skills"), to: "coding-skills" }, { from: join(root, "scripts/install.sh"), to: "install.sh" }],
+    { from: helper, to: platform === "darwin" ? "atlas-helper" : "atlas-helper.exe" }, { from: join(resources, "atlas-release.json"), to: "atlas-release.json" }, { from: join(root, "cloud_computer/coding_agent/skills"), to: "coding-skills" }, { from: join(root, "scripts/install.sh"), to: "install.sh" }, { from: join(resources, "esoteria-apps.json"), to: "esoteria-apps.json" }],
   forceCodeSigning: !smoke, releaseInfo: { releaseName: commit, ...(notes && { releaseNotes: JSON.stringify(notes) }) },
   artifactName: `Atlas-${version}-${commit.slice(0, 12)}-${platform}-${arch}.\${ext}`,
   publish: smoke ? null : { provider: "generic", url: `${base.replace(/\/$/, "")}/stable/${platform}/${arch}/` },
