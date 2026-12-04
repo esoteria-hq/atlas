@@ -68,7 +68,8 @@ export interface ToolStep {
 /** A message Atlas sent the user (`message.sent`): its Markdown words with any images below them,
  * or a file sent alone. `callId` is the SendToUser call that sent it; null for the words a run
  * ended on unsent, which the engine sent for it. `voiceMemo`: its words are a voice memo the user
- * plays (`VoiceMemoBubble`). `codingJobs`: the jobs whose cards show under its words. */
+ * plays (`VoiceMemoBubble`). `codingJobs`: the coding jobs it lists, each one's card under its
+ * words unless a later message lists the job too (`jobCardsUnderLatest`). */
 export interface SentMessage {
   kind: "message";
   callId: string | null;
@@ -77,7 +78,7 @@ export interface SentMessage {
   images: SentFileView[];
   attachment: SentFileView | null;
   voiceMemo: boolean;
-  /** The coding jobs whose cards show under it, by id, in order (SendToUser `coding_jobs`). */
+  /** The coding jobs it lists, by id, in order (SendToUser `coding_jobs`). */
   codingJobs: string[];
 }
 
@@ -215,6 +216,38 @@ export const ERRORS = {
 
 export const isStreaming = (message: TranscriptMessage): message is Reply =>
   message.role === "atlas" && message.status === "streaming";
+
+/** The transcript as the chat draws it: a coding job's card only under the latest message of
+ * Atlas's that lists the job, so an earlier one keeps only the jobs no later message lists. The
+ * same transcript is drawn as the same array, and a message left as it was keeps its identity. */
+export function jobCardsUnderLatest(messages: TranscriptMessage[]): TranscriptMessage[] {
+  const known = drawnTranscripts.get(messages);
+  if (known) return known;
+  const drawn = withJobCardsUnderLatest(messages);
+  drawnTranscripts.set(messages, drawn);
+  return drawn;
+}
+
+// The chat's scroll follows a new array of messages, and React's compiler can't keep a value
+// passed to a hook, so a fresh array on every redraw moved the chat under the user's pointer.
+const drawnTranscripts = new WeakMap<TranscriptMessage[], TranscriptMessage[]>();
+
+function withJobCardsUnderLatest(messages: TranscriptMessage[]): TranscriptMessage[] {
+  const latest = new Map<string, SentMessage>();
+  for (const message of messages)
+    if (message.role === "atlas")
+      for (const part of message.parts)
+        if (part.kind === "message") for (const id of part.codingJobs) latest.set(id, part);
+  return messages.map((message) => {
+    if (message.role === "rep") return message;
+    const parts = message.parts.map((part) => {
+      if (part.kind !== "message") return part;
+      const codingJobs = part.codingJobs.filter((id) => latest.get(id) === part);
+      return codingJobs.length === part.codingJobs.length ? part : { ...part, codingJobs };
+    });
+    return parts.some((part, at) => part !== message.parts[at]) ? { ...message, parts } : message;
+  });
+}
 
 /** Whether a reply among `messages` is still streaming in. */
 export const aReplyStreams = (messages: readonly TranscriptMessage[]): boolean =>

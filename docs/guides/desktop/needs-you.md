@@ -161,8 +161,8 @@ interrupted by an engine restart. The fake engine's forms and every value a Subm
 `fake-secure-forms.ts` (`engine.secureForms`, `decline` for a form declined elsewhere; its forms,
 like the saved-login and Secret fakes' cards, kept by `fake-asked-cards.ts`); tests:
 `tests/renderer/secure-form.test.tsx`. The coding job card (`cards/CodingJobCard.tsx`, GLOSSARY:
-Coding job) sits under the words of any message that
-lists the job (`SentMessage.codingJobs`), never in their place, read from `coding_job.list` kept
+Coding job) sits under the words of the latest message that
+lists the job (`SentMessage.codingJobs`, `jobCardsUnderLatest`), never in their place, read from `coding_job.list` kept
 live by `coding_job.card` (`api/coding-jobs.ts`, `useLiveCards`; never an asked card, so a job never
 puts its launch under the run going, and a chat whose job waits only on its coding jobs isn't
 "Atlas at work": `use-tasks.ts` `jobWorks`). One job: "{coding agent} · Coding job"

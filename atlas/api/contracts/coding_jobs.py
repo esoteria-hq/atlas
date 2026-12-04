@@ -1,5 +1,5 @@
-"""The coding job card on the wire (GLOSSARY: Coding job): under any message of
-Atlas's that lists the job
+"""The coding job card on the wire (GLOSSARY: Coding job): under the latest message
+of Atlas's that lists the job
 (SendToUser `coding_jobs`), never in place of its words. It names the coding agent and where it
 runs, how the job stands, the Repository or "New project", a branch that reads as words (never
 Atlas's own `atlas/job-<id>`), its change counts, its pull request and that request's state, and

@@ -357,8 +357,7 @@ function withoutWords(parts: ReplyPart[], text: string): ReplyPart[] {
 }
 
 /** A message Atlas sent, as the reply shows it: a message that showed info cards as its lead, the
- * cards under the reply in place of their lines (`cards_at`); the coding jobs it lists, whose
- * cards show under its words. */
+ * cards under the reply in place of their lines (`cards_at`); the coding jobs it lists. */
 export const sentMessage = ({
   tool_call_id,
   type,

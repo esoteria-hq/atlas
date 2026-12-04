@@ -2,8 +2,9 @@
 run there by the desktop app as one long-running job in an Atlas folder of its own
 (`~/Atlas/coding-jobs/<job id>`), never in the user's own checkout: a picked Repository cloned
 there, or a side copy of one of the user's Project folders (`folder`, or a `repo` the user never
-picked whose origin a Project folder names), its Work branch pushed with the user's own sign-in on
-the Mac, its pull request opened with their `gh` when that is signed in
+picked whose origin a Project folder names), either from the launch's `starting_ref` when it names
+one, its Work branch pushed with the user's own sign-in on the Mac, its pull request opened with
+their `gh` when that is signed in
 (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
 docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md). The job
 is approved once when
@@ -304,15 +305,13 @@ def _placed(
 ) -> tuple[JsonObject, str, str | None]:
     """Where the job works as `coding.start` says it, as the job's `repo` keeps it (its Repository,
     a Project folder's name, or a new project's folder, beside the job's record and transcript)
-    and its Project folder."""
+    and its Project folder. A Repository's clone or a Project folder's side copy starts from the
+    launch's `starting_ref`; a new project has none to start from."""
+    ref = text(args, "starting_ref")
     if isinstance(place, InAFolder):
-        sent: JsonObject = {
-            "repo": None,
-            "folder": place.path,
-            "starting_ref": text(args, "starting_ref"),
-        }
+        sent: JsonObject = {"repo": None, "folder": place.path, "starting_ref": ref}
         return sent, place.name, place.path
-    sent = {"repo": place, "folder": None, "starting_ref": None}
+    sent = {"repo": place, "folder": None, "starting_ref": ref if place else None}
     return sent, place or f"~/Atlas/coding-jobs/{job_id}/repo", None
 
 

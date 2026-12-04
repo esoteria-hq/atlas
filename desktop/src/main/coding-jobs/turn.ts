@@ -39,6 +39,12 @@ export interface Kept {
   model?: string | null;
   /** The commit it started from; none in a new repository. */
   start: string | null;
+  /** The branch, tag or commit its start named to start from; none for where its repository or
+   * project is. */
+  starting_ref?: string | null;
+  /** The branch a clone's pull request goes into, read once it was cloned: the starting ref's
+   * branch; none for the default branch. */
+  into?: string | null;
   /** The user's Project folder it works a side copy of; none for a clone or a new repository. */
   project?: SideCopy;
   /** Who its commits are by, read once its repository was made; a job kept before this was
