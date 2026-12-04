@@ -1,0 +1,107 @@
+"""Throwaway real API for a downloaded Atlas connecting Google and Microsoft through Esoteria's
+desktop apps built into it: the key file holds stand-in desktop clients and no hosted ones, and
+their requests reach a scripted Google and Microsoft (`tests.fakes`) that each take one consent
+code, so a sign-in comes back to the engine's root and connects with no real account.
+`/verification/evidence` lists each token request the engine sent: its client ID, return address
+and grant, and whether it carried a secret (never the secret itself)."""
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+import httpx
+import uvicorn
+from fastapi import Request
+from starlette.responses import JSONResponse
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from fixture_model import scripted_model  # beside this file, on the script's path
+
+from atlas import paths
+from atlas.api.app import create_app
+from atlas.harness.agent import utc_now
+from atlas.integrations.providers import Providers
+from tests.fakes.fake_google import FakeGoogle
+from tests.fakes.fake_microsoft import FakeMicrosoft
+
+# The consent pages' codes: the driver brings each back to `/` as the vendor's page would.
+GOOGLE_CODE = "verification-built-in-google-code"
+MICROSOFT_CODE = "verification-built-in-microsoft-code"
+ADDRESS = "user@verification.example"
+# Stand-ins for the clients the signed Mac download carries.
+BUILT_IN = {
+    "GOOGLE_DESKTOP_CLIENT_ID": "verification-desktop.apps.googleusercontent.com",
+    "GOOGLE_DESKTOP_CLIENT_SECRET": "verification-desktop-secret",
+    "MS_DESKTOP_CLIENT_ID": "00000000-0000-0000-0000-00000000beef",
+}
+
+
+class _Vendors(httpx.AsyncBaseTransport):
+    """Google's and Microsoft's fakes behind one client, by host."""
+
+    def __init__(self, google: FakeGoogle, microsoft: FakeMicrosoft) -> None:
+        self.google, self.microsoft = google, microsoft
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        microsoft = request.url.host.endswith(("microsoftonline.com", "microsoft.com"))
+        return await (self.microsoft if microsoft else self.google).handle_async_request(request)
+
+
+def app_factory():
+    home = paths.atlas_home().resolve()
+    verify = Path(__file__).resolve().parents[3] / ".verify"
+    if home.name != "home" or home.parent.parent != verify:
+        raise ValueError("This fixture requires a driver-owned throwaway profile.")
+    os.environ.update(BUILT_IN)
+    vendors = _Vendors(FakeGoogle(utc_now), FakeMicrosoft())
+    vendors.google.accept_code(GOOGLE_CODE, ADDRESS, name="Verification User")
+    vendors.microsoft.accept_code(MICROSOFT_CODE, ADDRESS, name="Verification User")
+    blocked = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(503)))
+    app = create_app(
+        openai=scripted_model().client(),
+        providers=Providers(
+            public_http=blocked, own_app_http=lambda: httpx.AsyncClient(transport=vendors)
+        ),
+        learn_your_voice=False,
+        run_briefs=False,
+        own_work={"page_changes"},
+    )
+
+    @app.get("/verification/evidence")
+    async def evidence(request: Request):
+        if request.headers.get("authorization") != "Bearer dev":
+            return JSONResponse({"error": "Unauthorized"}, status_code=401)
+        requests = [*vendors.google.requests, *vendors.microsoft.requests]
+        exchanges = [
+            {
+                "url": str(each.url),
+                "grant_type": each.form.get("grant_type"),
+                "client_id": each.form.get("client_id"),
+                "redirect_uri": each.form.get("redirect_uri"),
+                "sent_a_secret": "client_secret" in each.form,
+            }
+            for each in requests
+            if each.form.get("grant_type")
+        ]
+        return JSONResponse(
+            {
+                "model_kind": "scripted: real engine and UI, no live-model judgment",
+                "consent_codes": {"google": GOOGLE_CODE, "microsoft": MICROSOFT_CODE},
+                "built_in_client_ids": {
+                    "google": BUILT_IN["GOOGLE_DESKTOP_CLIENT_ID"],
+                    "microsoft": BUILT_IN["MS_DESKTOP_CLIENT_ID"],
+                },
+                "token_requests": exchanges,
+            }
+        )
+
+    return app
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, required=True)
+    args = parser.parse_args()
+    uvicorn.run(app_factory(), host="127.0.0.1", port=args.port, access_log=False)
