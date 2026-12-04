@@ -65,8 +65,14 @@ cores() {
 }
 
 python_static() {
+  local types_workers
+  types_workers=$(cores)
+  # Eight workers finish sooner on the CI slot's twelve cores while the other checks run.
+  if [ "$types_workers" -eq 12 ]; then
+    types_workers=8
+  fi
   (
-    static_check "python types" uv run pyright --threads "$(cores)"
+    static_check "python types" uv run pyright --threads "$types_workers"
     [ ${#failed[@]} -eq 0 ]
   ) &
   local types_pid=$!
