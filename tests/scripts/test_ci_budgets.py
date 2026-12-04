@@ -11,6 +11,7 @@ from own_runners import OWN
 
 REPO = Path(__file__).resolve().parents[2]
 BUDGETS = load()
+TIMED_CHECK_BUDGETS = {"checks": {"python format": {"budget": 0.25}}}
 
 
 def job(name: str, setup: int, running: int, after: int = 3) -> dict[str, Any]:
@@ -190,7 +191,7 @@ def test_the_brief_s_ceilings_are_budgets_or_named_targets() -> None:
 
 
 def _format_budget() -> float:
-    budget = check_budget("python format", BUDGETS)
+    budget = check_budget("python format", TIMED_CHECK_BUDGETS)
     assert budget is not None
     return budget
 
@@ -210,7 +211,7 @@ def test_a_check_over_its_budget_fails_on_ci_though_it_passed(
     monkeypatch.setenv("CI", "true")
     budget = _format_budget()
 
-    assert timed("python format", _costing(budget + 0.3), BUDGETS) == 1
+    assert timed("python format", _costing(budget + 0.3), TIMED_CHECK_BUDGETS) == 1
     said = capsys.readouterr().out
     assert "ci budgets: python format took " in said
     assert f"s of CPU, over its budget of {budget} s" in said
@@ -225,7 +226,7 @@ def test_a_check_that_waits_past_its_budget_costs_no_more_and_passes(
     budget = _format_budget()
     waits = [sys.executable, "-c", f"import time; time.sleep({budget + 0.3})"]
 
-    assert timed("python format", waits, BUDGETS) == 0
+    assert timed("python format", waits, TIMED_CHECK_BUDGETS) == 0
     assert "over its budget" not in capsys.readouterr().out
 
 
@@ -235,7 +236,7 @@ def test_off_ci_a_slow_check_only_says_its_time(
     monkeypatch.delenv("CI", raising=False)
     budget = _format_budget()
 
-    assert timed("python format", _costing(budget + 0.3), BUDGETS) == 0
+    assert timed("python format", _costing(budget + 0.3), TIMED_CHECK_BUDGETS) == 0
     assert f"s of CPU of its {budget} s budget, in " in capsys.readouterr().out
 
 
