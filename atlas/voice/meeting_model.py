@@ -1,7 +1,6 @@
 """Install the pinned local meeting runtime and weights when the first recording needs them."""
 
 import asyncio
-import fcntl
 import hashlib
 import os
 import platform
@@ -15,6 +14,7 @@ from pathlib import Path
 import httpx
 
 from atlas import paths
+from atlas.file_locks import LockFile
 
 
 @dataclass(frozen=True)
@@ -125,17 +125,12 @@ def _runnable(executable: Path) -> bool:
 @asynccontextmanager
 async def _install_lock(root: Path) -> AsyncGenerator[None]:
     await asyncio.to_thread(root.mkdir, mode=0o700, parents=True, exist_ok=True)
-    descriptor = os.open(root / ".install.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-    try:
+    with LockFile(root / ".install.lock") as lock:
         while True:
-            try:
-                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if lock.take(wait=False):
                 break
-            except BlockingIOError:
-                await asyncio.sleep(0.05)  # noqa: TID251 - waits on a file lock another process holds
+            await asyncio.sleep(0.05)  # noqa: TID251 - waits on a file lock another process holds
         yield
-    finally:
-        os.close(descriptor)
 
 
 async def _download(http: httpx.AsyncClient, asset: _Asset, target: Path) -> None:
