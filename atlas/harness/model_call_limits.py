@@ -47,10 +47,14 @@ class Limits:
     thinking: float | None
 
     @classmethod
-    def of(cls, policy: ExecutionPolicy, *, quiet_thinking: bool) -> "Limits":
+    def of(
+        cls, policy: ExecutionPolicy, *, quiet_thinking: bool, own_server: bool = False
+    ) -> "Limits":
         """The policy's limits; a model that keeps its thinking to itself gets the thinking limit
-        while it reasons."""
+        while it reasons, and one on the user's own server the server's longer waits."""
         first, idle = policy.model_first_token_seconds, policy.model_idle_seconds
+        if own_server:
+            first, idle = policy.model_server_first_token_seconds, policy.model_server_idle_seconds
         return cls(first, idle, policy.model_thinking_seconds if quiet_thinking else None)
 
     def of_silence(self, silence: Silence) -> float:

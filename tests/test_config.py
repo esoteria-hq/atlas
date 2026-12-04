@@ -203,6 +203,15 @@ def test_a_link_names_the_profile_the_gateway_routes_or_nobody(
     assert (config.routed_name(), config.link_name()) == ("verify", "verify")
 
 
+def test_an_atlas_no_gateway_serves_is_self_hosted(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config_profile, "_served_as", None)
+    assert config.self_hosted()
+
+    config.serve_as("verify")
+
+    assert not config.self_hosted()
+
+
 def test_the_engine_is_named_as_atlas_serve_profile_names_it_wherever_its_home_is(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -1,12 +1,15 @@
 """Validate a complete desktop release; publish immutable payloads before channel metadata, then
-the Mac's always-newest installer.
+each always-newest download.
 
 The target is the one Mac app, for Apple chip and Intel alike, unless `--targets` names others:
-Windows waits for a Windows signing certificate. After the channel manifests, the Mac DMG is copied
-to `stable/darwin/universal/Atlas-latest.dmg`, never cached and saved as `Atlas.dmg`, so every
-Download button always gives the newest (docs/specs/2026-10-10-desktop-updates-and-releases.md).
-The DMG is notarized and stapled after the build, so it is checked against the digest release.json
-gives it, not the manifest's: Macs update from the zip alone.
+Windows waits for a Windows signing certificate; each Linux chip's AppImage is its own target.
+After the channel manifests, the Mac DMG is copied to `stable/darwin/universal/Atlas-latest.dmg`
+and each AppImage to `stable/linux/<arch>/Atlas-latest.AppImage`, never cached and saved as
+`Atlas.dmg` or `Atlas.AppImage`, so every Download button always gives the newest
+(docs/specs/2026-10-10-desktop-updates-and-releases.md). The DMG is notarized and stapled after the
+build, so it is checked against the digest release.json gives it, not the manifest's: Macs update
+from the zip alone. An AppImage is both the download and the update, and Linux has no code
+signature, so a Linux target asks only that the build was a release build.
 """
 
 import argparse
@@ -24,9 +27,51 @@ import yaml
 
 from atlas.desktop_version import stable_version
 
-PLATFORMS = (("darwin", "universal"), ("win32", "x64"))
-MACS = PLATFORMS[:1]
-LATEST = "Atlas-latest.dmg"
+
+@dataclass(frozen=True)
+class Target:
+    """One desktop build a release can carry, and what its folder must hold."""
+
+    platform: str
+    arch: str
+    # The channel manifest electron-updater reads for this build.
+    manifest: str
+    # The update payload's ending, which the manifest must list.
+    payload: str
+    # Whether the build must be code-signed: Linux has no code signature.
+    signed: bool
+    # The always-newest download (its ending, its type), or None when there is none.
+    newest: tuple[str, str] | None
+
+
+TARGETS = {
+    "darwin-universal": Target(
+        "darwin",
+        "universal",
+        "latest-mac.yml",
+        ".zip",
+        signed=True,
+        newest=(".dmg", "application/x-apple-diskimage"),
+    ),
+    "win32-x64": Target("win32", "x64", "latest.yml", ".exe", signed=True, newest=None),
+    "linux-x64": Target(
+        "linux",
+        "x64",
+        "latest-linux.yml",
+        ".AppImage",
+        signed=False,
+        newest=(".AppImage", "application/vnd.appimage"),
+    ),
+    "linux-arm64": Target(
+        "linux",
+        "arm64",
+        "latest-linux-arm64.yml",
+        ".AppImage",
+        signed=False,
+        newest=(".AppImage", "application/vnd.appimage"),
+    ),
+}
+MACS = (TARGETS["darwin-universal"],)
 
 
 @dataclass(frozen=True)
@@ -37,13 +82,18 @@ class Upload:
 
 
 @dataclass(frozen=True)
+class Newest(Upload):
+    content_type: str
+
+
+@dataclass(frozen=True)
 class ReleasePlan:
     version: str
     commit: str
     payloads: list[Upload]
     manifests: list[Upload]
-    # Each Mac's DMG again under its fixed name, written last.
-    latest: list[Upload]
+    # Each always-newest download again under its fixed name, written last.
+    latest: list[Newest]
 
 
 def digest(path: Path) -> str:
@@ -51,20 +101,21 @@ def digest(path: Path) -> str:
         return base64.b64encode(hashlib.file_digest(file, "sha512").digest()).decode()
 
 
-def plan_release(
-    root: Path, commit: str, targets: tuple[tuple[str, str], ...] = MACS
-) -> ReleasePlan:
+def plan_release(root: Path, commit: str, targets: tuple[Target, ...] = MACS) -> ReleasePlan:
     """Reject mixed, incomplete or corrupt builds before the first network mutation."""
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("expected a full commit")
     payloads: list[Upload] = []
     manifests: list[Upload] = []
-    latest: list[Upload] = []
+    latest: list[Newest] = []
     release_version = ""
-    for platform, arch in targets:
+    for target in targets:
+        platform, arch = target.platform, target.arch
         directory = root / f"{platform}-{arch}"
         stamp = json.loads((directory / "release.json").read_text())
-        if stamp.get("signed") is not True:
+        if stamp.get("release") is not True:
+            raise ValueError("only release builds can be promoted, never a smoke build")
+        if target.signed and stamp.get("signed") is not True:
             raise ValueError("only signed release builds can be promoted")
         if (stamp["commit"], stamp["platform"], stamp["arch"]) != (commit, platform, arch):
             raise ValueError("all platforms must come from the requested commit")
@@ -72,7 +123,7 @@ def plan_release(
         if release_version and release_version != stamp["version"]:
             raise ValueError("all platforms must use the same version")
         release_version = stamp["version"]
-        manifest = directory / ("latest-mac.yml" if platform == "darwin" else "latest.yml")
+        manifest = directory / target.manifest
         if not manifest.exists():
             raise ValueError(f"missing channel manifest: {manifest}")
         metadata = yaml.safe_load(manifest.read_text())
@@ -88,21 +139,22 @@ def plan_release(
             if digest(path) != item["sha512"] or path.stat().st_size != item["size"]:
                 raise ValueError(f"payload checksum differs: {name}")
             listed.append(path)
-        required = {".zip"} if platform == "darwin" else {".exe"}
-        if not required.issubset({path.suffix for path in listed}):
+        if target.payload not in {path.suffix for path in listed}:
             raise ValueError(f"missing installer or update payload for {platform}/{arch}")
-        # Each payload's blockmap: `.zip.blockmap`, `.exe.blockmap`.
+        # Each payload's blockmap: `.zip.blockmap`, `.exe.blockmap`, `.AppImage.blockmap`.
         listed += sorted(directory.glob(prefix + "*.blockmap"))
         if platform == "darwin":
             listed.append(_notarized_dmg(directory, stamp, prefix))
         key = f"stable/{platform}/{arch}"
         payloads.extend(Upload(path, f"{key}/{path.name}", digest(path)) for path in listed)
         manifests.append(Upload(manifest, f"{key}/{manifest.name}", digest(manifest)))
-        latest.extend(
-            Upload(path, f"{key}/{LATEST}", digest(path))
-            for path in listed
-            if path.suffix == ".dmg"
-        )
+        if target.newest:
+            ending, content_type = target.newest
+            latest.extend(
+                Newest(path, f"{key}/Atlas-latest{ending}", digest(path), content_type)
+                for path in listed
+                if path.suffix == ending
+            )
     return ReleasePlan(release_version, commit, payloads, manifests, latest)
 
 
@@ -198,6 +250,7 @@ def publish(plan: ReleasePlan, bucket: str, prefix: str) -> None:
             )
         # Last, once the channel names the version: the Download button's newest, replaced each time
         for installer in plan.latest:
+            saved_as = "Atlas" + Path(installer.key).suffix
             aws(
                 "put-object",
                 "--bucket",
@@ -207,9 +260,9 @@ def publish(plan: ReleasePlan, bucket: str, prefix: str) -> None:
                 "--body",
                 str(installer.path),
                 "--content-type",
-                "application/x-apple-diskimage",
+                installer.content_type,
                 "--content-disposition",
-                'attachment; filename="Atlas.dmg"',
+                f'attachment; filename="{saved_as}"',
                 "--cache-control",
                 "no-cache,max-age=0",
                 "--metadata",
@@ -229,11 +282,10 @@ def main() -> None:
         help="platform-arch, comma-separated (win32-x64 once Windows is signed)",
     )
     args = parser.parse_args()
-    known = {f"{platform}-{arch}": (platform, arch) for platform, arch in PLATFORMS}
     names = [name.strip() for name in args.targets.split(",") if name.strip()]
-    if not names or any(name not in known for name in names):
-        parser.error(f"--targets takes {', '.join(known)}")
-    plan = plan_release(args.artifacts, args.commit, tuple(known[name] for name in names))
+    if not names or any(name not in TARGETS for name in names):
+        parser.error(f"--targets takes {', '.join(TARGETS)}")
+    plan = plan_release(args.artifacts, args.commit, tuple(TARGETS[name] for name in names))
     if args.bucket:
         publish(plan, args.bucket, args.prefix)
     print(f"validated Atlas {plan.version} from {plan.commit} for {', '.join(names)}")

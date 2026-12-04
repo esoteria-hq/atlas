@@ -32,6 +32,12 @@
   people, `max_per_list` 1000, and rows a page, `page` 25; `instantly()`: `stop_on_reply`, true,
   the user's setting for Atlas's campaigns, never offered to the model; `clay()`: `poll_every`, 30
   seconds, and `give_up_after`, 12 hours, each a number of seconds or `30s`, `5m`, `12h`;
+  `local_folders.switched_on`, `local_folders.home`: `files:`, the folders a Self-hosted Atlas
+  off a Mac reads itself (`desktop`, `documents`, `downloads`, and `mounted`, documents mounted
+  where `ATLAS_DOCUMENTS` names, `/documents` in Docker, else at `<ATLAS_HOME>/documents`), each
+  on unless `off`, `files: false` all off, and `home:` the home folder they are under (HOME by
+  default), read on every pass
+  (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md);
   `finance_switched_on(provider)`: `finance.providers`, each finance provider `on` or `off` over
   `FINANCE_SWITCHES` (each native connector's `finance_switch` and Zoho Books' `App.finance_switch`,
   in the Finance shelf's order), Brex, Mercury, Expensify, Navan, Xero and Zoho Books on, the rest
@@ -99,7 +105,8 @@
   and is never rewritten after. The engine runs as `atlas serve --host 127.0.0.1 --port <port>`
   under a launchd agent (`~/Library/LaunchAgents/ai.esoteria.atlas.engine.plist`, which holds no
   key: its `/bin/sh` sources `keys.env`, then `exec`s the engine; its log in
-  `~/Library/Logs/Atlas/`) or a systemd user unit
+  `~/Library/Logs/Atlas/`, kept within 20 MB by the install folder's `log-writer`) or a systemd
+  user unit
   (`~/.config/systemd/user/atlas.service`, whose `EnvironmentFile` is `keys.env`), with
   `ATLAS_HOME` set (docs/adr/2026-11-29-a-self-hosted-atlas-installs-with-one-command.md).
   A terminal's `atlas` is a link at `~/.local/bin/atlas` to the checkout's, made unless an

@@ -26,9 +26,15 @@ from atlas.text_security import redact
 logger = logging.getLogger(__name__)
 
 # OpenAI's error code for a request whose input doesn't fit the model's context window, and the
-# words Kimi's error (platform.kimi.ai/docs/api/errors.md) and DeepSeek's say it with.
+# words Kimi's error (platform.kimi.ai/docs/api/errors.md), DeepSeek's and Ollama's and llama.cpp's
+# ("request (52067 tokens) exceeds the available context size (4096 tokens)", 2026-12-03) say it
+# with.
 _CONTEXT_LENGTH_EXCEEDED = "context_length_exceeded"
-_INPUT_TOO_LONG = ("input token length too long", "maximum context length")
+_INPUT_TOO_LONG = (
+    "input token length too long",
+    "maximum context length",
+    "exceeds the available context size",
+)
 # What the user is told when the API's account has no credit left (HTTP 402).
 _OUT_OF_CREDIT = "Atlas's AI service is out of credit. That's on our side, not something you did."
 # What the user is told of a reply that ended before it was finished.

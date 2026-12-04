@@ -610,6 +610,11 @@ class ExecutionPolicy(BaseModel):
     model_first_token_seconds: float = Field(default=150, gt=0, le=1800)
     model_idle_seconds: float = Field(default=90, gt=0, le=1800)
     model_thinking_seconds: float = Field(default=600, gt=0, le=1800)
+    # The same two for a model on the user's own server: on a computer without a graphics card
+    # a small model reads Atlas's first request of about 52,000 tokens for many minutes before
+    # its first word (about 20 on 32 cores, measured 2026-12-03), and writes a few words a second.
+    model_server_first_token_seconds: float = Field(default=1800, gt=0, le=7200)
+    model_server_idle_seconds: float = Field(default=300, gt=0, le=1800)
     compression_attempts: int = Field(default=3, ge=1, le=5)
     compression_retry_seconds: float = Field(default=1, ge=0, le=30)
     active_tasks: int = Field(default=8, ge=1, le=32)

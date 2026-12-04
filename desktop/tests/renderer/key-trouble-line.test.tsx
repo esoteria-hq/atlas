@@ -4,7 +4,7 @@
 // Voice and keys says it in place. The capsule is not involved.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { HEALTHY } from "../../src/shared/key-health";
+import { HEALTHY, keyNotices, keysCapsuleLine } from "../../src/shared/key-health";
 import { FakeEngine } from "./fake-engine";
 import { FakeKeys } from "./fake-keys";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -30,6 +30,23 @@ describe("key trouble on the window's health line", () => {
     ).toBeVisible();
     // On Settings the section says it in place: the line steps aside.
     expect(line()).toBeNull();
+  });
+
+  it("on Linux, which has no helper, says nothing of it: there is nothing to fix", async () => {
+    const keys = new FakeKeys();
+    keys.health = { ...HEALTHY, trouble: "helper_missing" };
+    await openMainWindow({ keys, platform: "linux" });
+    const main = () => document.querySelector("main") as HTMLElement;
+    // The window has the keys' health once an invitation says Tap.
+    await waitFor(() => expect(main()).toHaveTextContent(/Tap\s*Alt\s*Space/));
+    expect(main().textContent).not.toMatch(/⌥/);
+    expect(line()).toBeNull();
+    for (const trouble of ["helper_missing", "helper_failed"] as const) {
+      const health = { ...HEALTHY, trouble };
+      const words = { dictate: "Right Ctrl", compose: "Alt+Space", platform: "linux" };
+      expect(keyNotices(health, words)).toEqual([]);
+      expect(keysCapsuleLine(health, words)).toBeNull();
+    }
   });
 
   it("says a key another app holds, and nothing when the keys work", async () => {

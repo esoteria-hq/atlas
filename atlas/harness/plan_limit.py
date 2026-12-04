@@ -1,6 +1,8 @@
 """A run's turn on the user's own Claude or ChatGPT plan that met the plan's usage limit
-(`claude_turns`, `codex_turns`): work nobody is waiting on (a routine's run, a Wake-up, the
-Round's, a Subagent, the Coordinator, a turn of Atlas's own in a chat such as a Comeback) waits
+(`claude_turns`, `codex_turns`), or on their own key whose free tier's allowance for the day is
+used up (`model_errors.UsedUpUntil`, the loop): work nobody is waiting on (a routine's run, a
+Wake-up, the Round's, a Subagent, the Coordinator, a turn of Atlas's own in a chat such as a
+Comeback) waits
 for the plan to reset and carries on by itself, as work waits out a busy model
 (`task_progress.wait_for_plan`); the user's own chat turn or Compose press ends saying the plan is
 at its limit, since they are there to send it again."""

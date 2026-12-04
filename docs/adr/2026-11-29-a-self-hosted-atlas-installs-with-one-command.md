@@ -75,9 +75,12 @@ is a download page that serves it.
 
 ## Consequences
 
-- **The engine's log on a Mac grows without limit** (`~/Library/Logs/Atlas/engine.log`): launchd
-  doesn't rotate it, and rotating it needs root (`newsyslog`).
+- **The installer keeps the Mac's logs small itself** (`~/Library/Logs/Atlas/engine.log` and
+  `chrome.log`): launchd doesn't rotate a log, and `newsyslog` needs root. So each service runs
+  through the installer's `log-writer`, which becomes the service (launchd still holds its process)
+  and moves its log aside at 5 MB, keeping three old ones: 20 MB a service at most.
 - **A Linux user who logs out stops Atlas** unless linger is on; the script says how to turn it
-  on.
+  on. Where there is no systemd user session, the script starts Atlas itself
+  (`docs/adr/2026-12-03-a-self-hosted-atlas-runs-without-systemd.md`).
 - **Not proven yet on a real Mac:** launchd, the app download, and bash 3.2 with macOS's own
   tools (the tests ran under bash 3.2 with BusyBox's tools, not BSD's).

@@ -19,7 +19,8 @@ Task costs, the execution quantum, the private checkpoint and the Check-in, prov
   guardrails' counts and delayed provider retries across restart (`task_progress.defer`): each
   wait about 5 s and doubling, jittered between half and all of it so tasks refused together
   don't return together, never shorter than the API's `retry_after` (and at most a tenth
-  longer), for at most `model_api_attempts` tries within `model_retry_seconds` of the first
+  longer), for at most `model_api_attempts` tries (fewer where the call's route says so of a busy
+  model: Gemini's two, `model_providers.BusyTries`) within `model_retry_seconds` of the first
   failure since the last successful call. Then a chat or Compose, whose user is waiting, pauses
   `provider-exhausted` with a `stuck` notification; Atlas's own work waits the outage out
   (`provider`, no card), a minute and doubling to ten, and pauses only a day after its first

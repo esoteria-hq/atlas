@@ -43,6 +43,7 @@ import {
   keyNameFor,
   systemAccelerator,
 } from "../shared/keys";
+import { dictateKeysNow } from "../shared/key-health";
 import { isVerifyRun, ONLY_ON_A_VERIFY_RUN, serveVerifyMenu } from "./verify-run";
 import { answeredAll, tell } from "./answer";
 import { alertsEdge } from "../preload/edges/alerts";
@@ -55,6 +56,7 @@ import type { AccountsLine } from "./glances/app-accounts";
 import type { GlanceLine } from "./glances/outbox";
 import { answerThisDevice, readThisDevice } from "./device/this-device";
 import { type Dictate, startDictate } from "./dictate";
+import { pasteKeyFor } from "./dictate/deliver";
 import type { MeetingController } from "./meetings/controller";
 import { startMeetings } from "./meetings";
 import { answerFiles } from "./downloads";
@@ -464,7 +466,7 @@ function startKeys({
   const door = new GlobalKey("CommandOrControl+J", globalShortcut);
   borrowKeys(escape, tab, door);
   const meetings = startMeetings(capsule, escape.port());
-  const pasteKey = process.platform === "win32" ? "Ctrl+V" : "⌘V";
+  const pasteKey = pasteKeyFor(process.platform);
   // One count for both keys: the gesture taught is the same.
   const presses = pressesTaught();
   // Each key knows the other only at a press, by when both have started.
@@ -472,7 +474,13 @@ function startKeys({
     helper,
     capsule,
     beadAtKeyDown: () => beadAtKeyDown(keyOf(keyChoices.choices, "dictate")),
-    teach: teaching(presses, () => keyHintOf(keyChoices.choices, "dictate", process.platform)),
+    teach: teaching(presses, () =>
+      keyHintOf(
+        dictateKeysNow(keyChoices.choices, keyWatch.now, process.platform) ?? keyChoices.choices,
+        "dictate",
+        process.platform,
+      ),
+    ),
     escape: escape.port(),
     pasteKey,
     compose: {

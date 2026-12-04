@@ -13,13 +13,15 @@ export class FakeWindow {
    * or the bar (P-R206). */
   forwards = false;
   protectedFromCapture = false;
-  hidden = false;
+  /** On the screen: made with `show: false`, shown by `showInactive` and taken off by `hide`. */
+  shown = false;
   /** Every view sent to the renderer, in order. */
   readonly sent: { kind: string; closing?: boolean }[] = [];
   /** Every channel the renderer was told something on, in order. */
   readonly channels: string[] = [];
   reloads = 0;
   private readonly heard = new Map<string, (...args: unknown[]) => void>();
+  private readonly onceHeard = new Map<string, () => void>();
   webContents = {
     send: (channel: string, view: { kind: string; closing?: boolean }) => {
       this.channels.push(channel);
@@ -64,7 +66,10 @@ export class FakeWindow {
     return this.bounds;
   }
   hide() {
-    this.hidden = true;
+    this.shown = false;
+  }
+  isVisible() {
+    return this.shown;
   }
   loadURL() {
     return Promise.resolve();
@@ -72,8 +77,17 @@ export class FakeWindow {
   loadFile() {
     return Promise.resolve();
   }
-  once() {}
-  showInactive() {}
+  once(name: string, listener: () => void) {
+    this.onceHeard.set(name, listener);
+  }
+  /** Its renderer drew its first frame: Electron says the window is ready to show. */
+  readyToShow() {
+    this.onceHeard.get("ready-to-show")?.();
+    this.onceHeard.delete("ready-to-show");
+  }
+  showInactive() {
+    this.shown = true;
+  }
 }
 
 export const WORK_AREA = { x: 0, y: 25, width: 1440, height: 875 };

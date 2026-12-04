@@ -5,7 +5,7 @@
 // does with the globe key besides Atlas. The words live here once, so Settings and the capsule
 // never disagree; each names the key that does work, and never blames the keyboard. Shared by main
 // and the renderer.
-import { type Chord, type KeyName, accelerator, chordName } from "./keys";
+import { type Chord, type KeyChoices, type KeyName, accelerator, chordName } from "./keys";
 
 /** Why the tap isn't hearing the keys. */
 export type KeyTrouble =
@@ -83,6 +83,18 @@ export function pickBackup(
   return null;
 }
 
+/** The keys as Dictate is pressed on them now, for the words that name it: on Linux, which has no
+ * helper (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), fn is never heard, so Dictate is
+ * its backup chord, tapped, and none before main holds one; elsewhere the user's own choice. */
+export function dictateKeysNow(
+  choices: KeyChoices,
+  health: KeysHealth,
+  platform: string,
+): KeyChoices | null {
+  if (platform !== "linux" || choices.dictate !== "fn") return choices;
+  return health.backup ? { ...choices, dictate: health.backup, dictateMode: "tap" } : null;
+}
+
 /** A chord as this computer names it: ⌥⇧Space on a Mac, Alt+Shift+Space on Windows. */
 export const chordWord = (chord: Chord, platform: string): string =>
   platform === "darwin" ? chordName(chord) : accelerator(chord).replace("Control", "Ctrl");
@@ -129,10 +141,17 @@ export interface KeyWords {
   platform: string;
 }
 
+/** The tap's trouble as the user is told it. Linux has no helper
+ * (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), so there it is nothing the user can fix,
+ * and nothing is said. */
+const troubleSaid = (health: KeysHealth, platform: string): KeyTrouble | null =>
+  platform === "linux" ? null : health.trouble;
+
 /** Each thing wrong with the keys, in the order the rep should fix them; empty when all is well. */
 export function keyNotices(health: KeysHealth, words: KeyWords): KeyNotice[] {
   const notices: KeyNotice[] = [];
-  if (health.trouble) notices.push(troubleNotice(health, health.trouble, words));
+  const trouble = troubleSaid(health, words.platform);
+  if (trouble) notices.push(troubleNotice(health, trouble, words));
   for (const key of health.taken) {
     const name = key === "dictate" ? words.dictate : words.compose;
     notices.push({
@@ -218,11 +237,12 @@ export function backupLine(health: KeysHealth, words: KeyWords): string | null {
 /** The capsule's one line when the keys first can't start this launch: what's wrong, the key that
  * works meanwhile, and where the fix is. */
 export function keysCapsuleLine(health: KeysHealth, words: KeyWords): string | null {
-  if (!health.trouble) return null;
+  const trouble = troubleSaid(health, words.platform);
+  if (!trouble) return null;
   const backup = health.backup
     ? `, so Dictate is on ${chordWord(health.backup, words.platform)} for now`
     : "";
-  const permission = PERMISSION[health.trouble];
+  const permission = PERMISSION[trouble];
   const why = permission ? `${health.app} needs ${permission.pane}` : "its helper didn't start";
   return `${words.dictate} can't start Dictate yet: ${why}${backup}. See Settings, Voice and keys`;
 }

@@ -9,12 +9,19 @@ import base64
 import hashlib
 import json
 from contextlib import closing
+from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
+from atlas.api.engine_device import EngineDevice
+from atlas.devices.devices import ENGINE_DEVICE_ID, Devices
+from atlas.memory.store import MemoryStore
 from atlas.store import routines
 from atlas.store.db import connect
+from atlas.tools import mac_files_own
+from atlas.tools.tool_context import ToolContext
 from tests.api.fake_mac import mac_on_the_line
 from tests.api.rpc import Rpc
 from tests.api.test_automatic_routines import settled
@@ -192,6 +199,35 @@ def test_a_refusal_in_atlas_s_own_run_names_only_the_folders_open_to_it(
     refused = _output(fake_openai)["error"]
     assert "~/Desktop, ~/Documents and ~/Downloads" in refused
     assert "iCloud" not in refused
+
+
+@pytest.mark.anyio
+async def test_atlas_s_own_run_reads_documents_mounted_outside_the_home_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Docker's image mounts the user's documents at /documents, outside the home folder (/data),
+    # and the engine's own Device names them as they are, not from ~.
+    mounted = tmp_path / "documents"
+    (mounted / "Acme").mkdir(parents=True)
+    (mounted / "Acme" / "brief.md").write_text("Acme renews in March")
+    monkeypatch.setenv("ATLAS_DOCUMENTS", str(mounted))
+    with closing(connect()) as database:
+        devices = Devices(database)
+        EngineDevice(devices, platform="linux", home=tmp_path / "home", name="nas").tick(0.0)
+        context = ToolContext("s-1", MemoryStore(), database, trigger="event", devices=devices)
+
+        in_reach = await mac_files_own.out_of_own_reach(
+            context, f"{mounted}/Acme/brief.md", folder=False, device_id=None
+        )
+        searched = await mac_files_own.search_in(context, None, None)
+        elsewhere = await mac_files_own.out_of_own_reach(
+            context, "/etc/hosts", folder=False, device_id=None
+        )
+
+    assert not context.asked_by_the_user
+    assert in_reach is None
+    assert searched == mac_files_own.SearchIn([str(mounted)], ENGINE_DEVICE_ID)
+    assert elsewhere is not None and f"({mounted})" in json.loads(elsewhere)["error"]
 
 
 def test_a_read_of_a_folder_open_to_atlas_s_own_run_is_told_to_list_it(

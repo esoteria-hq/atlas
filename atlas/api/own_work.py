@@ -47,6 +47,7 @@ from atlas.api.card_endings import CardEndings
 from atlas.api.coordinator import Coordinator
 from atlas.api.custom_mcp import HostedMcp
 from atlas.api.day_starters import RoundEnds
+from atlas.api.engine_device import EngineDevice
 from atlas.api.engine_jobs import LOOK_STALLS_AFTER, EngineJobs
 from atlas.api.engine_work import PASSES, Concern, Every, EveryPass, Loop
 from atlas.api.glance_prune import GlancePrune
@@ -115,6 +116,7 @@ type OwnWork = Literal[
     "rolodex_overviews",
     "day_starters",
     "trace_copy",
+    "engine_files",
 ]
 ALL_OWN_WORK: frozenset[OwnWork] = frozenset(get_args(OwnWork.__value__))
 
@@ -498,6 +500,7 @@ def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
 
 def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     """Atlas's own ticks, each deciding itself whether it is due: a revealed approval shown, the
+    engine's own Device kept on the device line (Files on its computer, `engine_device`), the
     round, the day's starters prepared again once a round has ended, the Coordinator, the changes
     waiting on their thread, new cards settled before their notices ring, cards past their end
     time withdrawn, the hourly tidy-up of Home, the Rolodex's reading and the day's Glance prune;
@@ -507,6 +510,8 @@ def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     before reports waiting, so they never hold the hour's round back."""
     agent, database, devices = engine.agent, engine.using.database, engine.devices
     optional: list[Concern] = []
+    if "engine_files" in work:
+        optional.append(Concern("engine_files", cadence=EveryPass(EngineDevice(devices).tick)))
     if "rounds" in work:
         optional.append(Concern("rounds", cadence=EveryPass(Rounds(agent, database, devices).tick)))
     if "day_starters" in work:

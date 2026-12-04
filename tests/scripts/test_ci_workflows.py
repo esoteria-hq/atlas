@@ -5,9 +5,8 @@ the cloud computer's suite drives the stable Chrome a cloud computer installs; c
 when the change can affect them, and its `check` job waits on every other job and passes a skipped
 one only when `changes` skipped it; the desktop's static checks run beside its test shards, each
 engine test shard keeps its times, and the desktop's packages come from bun.lock through one action
-that keeps them between runs, at the one Bun the repo pins; the desktop release
-builds only a tag on main, each native helper once, and gives its signing secrets only to the
-step that signs."""
+that keeps them between runs, at the one Bun the repo pins. The desktop release's own checks are
+test_desktop_release_workflow.py."""
 
 import ast
 import fnmatch
@@ -590,7 +589,11 @@ def test_the_desktop_names_the_one_bun_the_repo_pins() -> None:
 
 
 # Linux checks kept on GitHub's machines, each for the reason its workflow gives.
-ON_GITHUB = {("cloud-computer.yml", "conformance"): "ubuntu-22.04"}
+ON_GITHUB = {
+    ("cloud-computer.yml", "conformance"): "ubuntu-22.04",
+    # Each chip on its own GitHub machine (tests/scripts/test_docker_image_workflows.py).
+    ("docker-image.yml", "build"): "${{ matrix.runner }}",
+}
 
 
 def test_a_pull_requests_linux_checks_run_on_githubs_machines() -> None:
@@ -669,74 +672,6 @@ def test_the_queue_calls_the_mac_commands_workflow() -> None:
     assert set(test["run"].split()[3:]) == {
         "tests/main/mac-commands-box.test.ts",
         "tests/main/coding-jobs-box.test.ts",
-    }
-
-
-def test_the_desktop_release_builds_only_a_tag_on_main() -> None:
-    # A tag pushed on an unmerged branch would otherwise be signed and promoted to every user.
-    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
-    steps = cast(list[dict[str, Any]], release["jobs"]["build"]["steps"])
-    checkout = next(s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@"))
-    checks = [
-        i for i, s in enumerate(steps) if "--is-ancestor HEAD origin/main" in s.get("run", "")
-    ]
-    signs = next(i for i, s in enumerate(steps) if s.get("name") == "Build signed packages")
-
-    assert checkout["with"]["fetch-depth"] == 0  # origin/main's history, to find the tag in
-    assert checks and checks[0] < signs
-
-
-def test_the_desktop_release_checks_its_notes_before_it_builds() -> None:
-    # A release without notes the app can show stops before the long build, and the package step
-    # holds them to the same rules (desktop/scripts/check-release-notes.ts).
-    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
-    steps = cast(list[dict[str, Any]], release["jobs"]["build"]["steps"])
-    notes = [
-        i for i, s in enumerate(steps) if "check-release-notes.ts --release" in s.get("run", "")
-    ]
-    builds = [i for i, s in enumerate(steps) if "typecheck" in s.get("run", "")]
-    packaging = (ROOT / "scripts" / "package-desktop.mjs").read_text()
-
-    assert notes and builds and notes[0] < builds[0]
-    assert '"scripts/check-release-notes.ts", "--release"' in packaging
-
-
-def test_the_desktop_release_builds_each_native_helper_once() -> None:
-    # scripts/package-desktop.mjs builds the platform's helper itself, every time.
-    packaging = (ROOT / "scripts" / "package-desktop.mjs").read_text()
-    workflow = (WORKFLOWS / "desktop-release.yml").read_text()
-
-    for build in ("native/mac/build-universal.sh", '"dotnet", ["publish"'):
-        assert build in packaging, build
-    assert "build-universal.sh" not in workflow
-    assert "dotnet publish" not in workflow
-
-
-def test_the_desktop_release_gives_its_signing_secrets_only_to_the_step_that_signs() -> None:
-    # Every other step runs code Atlas didn't write: the packages, tests, outside actions.
-    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
-    jobs = cast(dict[str, dict[str, Any]], release["jobs"])
-    holding: list[tuple[str, str]] = []
-
-    for name, job in jobs.items():
-        if "secrets." in yaml.safe_dump(
-            {key: value for key, value in job.items() if key != "steps"}
-        ):
-            holding.append((name, "the whole job"))
-        for step in cast(list[dict[str, Any]], job.get("steps", [])):
-            if "secrets." in yaml.safe_dump(step):
-                holding.append((name, str(step.get("name", step.get("uses")))))
-
-    assert holding == [("build", "Build signed packages")]
-    [signs] = [
-        step for step in jobs["build"]["steps"] if step.get("name") == "Build signed packages"
-    ]
-    assert set(signs["env"]) == {
-        "CSC_LINK",
-        "CSC_KEY_PASSWORD",
-        "APPLE_ID",
-        "APPLE_APP_SPECIFIC_PASSWORD",
-        "APPLE_TEAM_ID",
     }
 
 

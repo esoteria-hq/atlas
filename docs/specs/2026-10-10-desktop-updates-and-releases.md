@@ -1,6 +1,7 @@
 # Desktop updates and releases
 
-Users install Atlas once from a signed Mac DMG or a signed per-user Windows NSIS installer.
+Users install Atlas once from a signed Mac DMG, a signed per-user Windows NSIS installer, or a
+Linux AppImage (`docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md`).
 Atlas checks its embedded HTTPS feed at launch, every 15 minutes and when focused after a minute.
 A published newer version downloads in the background; its card in the rail and Settings → Updates
 show its progress (What's new, below).
@@ -118,8 +119,8 @@ Server deployment interrupts active runs, as before; schedule it when users are 
 No push or merge publishes a desktop. `.github/workflows/desktop-release.yml` is manually dispatched
 against a pushed `desktop-vX.Y.Z` tag on `main` (refused otherwise) matching `desktop/package.json`. It builds one universal Mac
 app, Apple chip and Intel in one (`desktop/native/mac/build-universal.sh` joins the helper's two
-builds), from that commit (Windows x64 waits for a Windows signing certificate; the workflow's matrix says
-how to add it back), signs packages, notarizes Mac packages, launches each packaged
+builds), and a Linux AppImage on each Linux chip, x64 and arm64, from that commit (Windows x64 waits
+for a Windows signing certificate; the workflow's matrix says how to add it back), signs packages, notarizes Mac packages, launches each packaged
 process in isolation and runs native helper conformance. `desktop-signing` supplies build secrets,
 to the one step that builds the signed packages alone, never the install, the tests or an outside
 action; `desktop-release` gates promotion. Configure required reviewers on that environment before
@@ -147,8 +148,9 @@ in the repo. The workflow creates no bucket, distribution, role or certificate:
 `scripts/setup-releases-and-payments.sh` walks an admin through making them, the GitHub
 environments and secrets, and Stripe.
 
-The base maps to `stable/darwin/universal` and, once Windows is signed, `stable/win32/x64`. Each gets
-`latest-mac.yml` or `latest.yml`; payload names include version, commit and architecture, and each
+The base maps to `stable/darwin/universal`, `stable/linux/x64`, `stable/linux/arm64` and, once Windows
+is signed, `stable/win32/x64`. Each gets `latest-mac.yml`, `latest-linux.yml`, `latest-linux-arm64.yml`
+or `latest.yml`; payload names include version, commit and architecture, and each
 update has its `.blockmap`, so an update downloads only what changed. Macs update from the zip, so
 `latest-mac.yml` lists the zip alone: the DMG is signed, then notarized by Apple and its ticket
 stapled in after the build, which changes its bytes, and `release.json` names it with its digest
@@ -156,7 +158,8 @@ for the publisher to check. The publisher
 validates every target it's given (`--targets`, the Mac by default), identities and SHA-512
 checksums before changing S3. It uploads immutable payloads first, conditional channel manifests
 next, and last copies the Mac DMG to `stable/darwin/universal/Atlas-latest.dmg` (no-cache, saved as
-`Atlas.dmg`): the fixed address esoteria.ai's Download for Mac button and the server's download
+`Atlas.dmg`), and each AppImage to `stable/linux/<arch>/Atlas-latest.AppImage` (saved as
+`Atlas.AppImage`). The DMG's is the fixed address esoteria.ai's Download for Mac button and the server's download
 page (`/download`, `atlas.gateway.downloads`) link, always the newest. Existing payloads
 cannot change bytes; existing versions cannot change commit; stable cannot go backwards.
 CloudFront must respect `no-cache,max-age=0` for manifests (minimum TTL zero); payloads may cache

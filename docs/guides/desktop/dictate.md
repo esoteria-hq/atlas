@@ -56,4 +56,10 @@ every 5 s: while it can't hear fn, Dictate is on a backup chord (⌥⇧Space, th
 pressed as a tap) and goes back to fn by itself once it arms; each reason is logged
 (`[keys] …`), told to every window (`window.atlas.keys.health`) and named once a launch on the
 capsule. Settings → Voice and keys shows why with the button that fixes it; the words live once in
-`src/shared/key-health.ts` (old Atlas FnDoorNotice.tsx).
+`src/shared/key-health.ts` (old Atlas FnDoorNotice.tsx). Linux has no helper, so nothing there
+is said of the tap's trouble, and its keys and the paste hint are named as Windows names them
+(Ctrl, Alt, Win; `pcKeyNames`, `src/shared/keys.ts`); the rail's Search key reads Ctrl K. Its
+Dictate hints (the ask box's `Tap Alt Shift Space to dictate`, the capsule's `… and speak`) name
+the backup chord main holds there, tapped, never fn's Right Ctrl (`dictateKeysNow`,
+`src/shared/key-health.ts`); Settings › Voice and keys still shows Right Ctrl on the Dictate row,
+beside the line naming the backup.

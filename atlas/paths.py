@@ -12,8 +12,9 @@ from datetime import date
 from pathlib import Path
 
 # The PATH every program the engine starts runs with (git, LibreOffice, Poppler): the engine reads
-# no environment variable but ATLAS_HOME and its secrets. The server's apt packages are in
-# /usr/bin; a developer's Mac has them from Homebrew (/opt/homebrew/bin, /usr/local/bin on Intel).
+# no environment variable but ATLAS_HOME, ATLAS_DOCUMENTS and its secrets. The server's apt
+# packages are in /usr/bin; a developer's Mac has them from Homebrew (/opt/homebrew/bin,
+# /usr/local/bin on Intel).
 PROGRAMS = "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"
 # What a program the engine starts may see of the engine's environment besides PATH: its language
 # and temporary folder, never the server's keys (the Vault's among them).
@@ -442,3 +443,12 @@ def canvas_runtime() -> Path:
     root = Path(__file__).parent.parent
     packaged = root / "canvas" / "runtime.js"
     return packaged if packaged.exists() else root / "desktop" / "out" / "canvas" / "runtime.js"
+
+
+def mounted_documents() -> Path:
+    """Where a Self-hosted Atlas with no desktop of its own (Docker) finds the user's documents,
+    which its own Device reads beside the home folder's Desktop, Documents and Downloads
+    (`atlas.devices.local_folders`): $ATLAS_DOCUMENTS when set (the image's `/documents`, a mount
+    of its own outside the volume), otherwise `documents` in the profile's home."""
+    named = os.environ.get("ATLAS_DOCUMENTS")
+    return Path(named) if named else atlas_home() / "documents"

@@ -1,0 +1,20 @@
+# What the Docker image is built from (Dockerfile): the engine, Atlas's Chrome's service, the
+# installer whose steps the container's start reads, and the licences; nothing else.
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!atlas/
+!config/
+!skills/
+!cloud_computer/
+!scripts/install.sh
+!scripts/docker/
+!LICENSE
+!NOTICE
+!THIRD_PARTY_NOTICES.md
+cloud_computer/tests/
+**/.venv/
+**/__pycache__/
+**/*.pyc
+**/node_modules/

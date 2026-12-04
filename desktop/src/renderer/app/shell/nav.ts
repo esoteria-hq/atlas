@@ -116,7 +116,6 @@ const OFF_RAIL: Partial<Record<Section, string>> = {
   grants: "Permissions",
   signedOut: "Signed out",
   plan: "Your plan",
-  whereAtlasWorks: "Where Atlas works",
   settingUpHere: "Setting up",
 };
 
@@ -127,7 +126,6 @@ export const TAKEOVERS: readonly Section[] = [
   "grants",
   "signedOut",
   "plan",
-  "whereAtlasWorks",
   "settingUpHere",
 ];
 

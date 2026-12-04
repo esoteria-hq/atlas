@@ -16,13 +16,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # One Mac app for Apple chip and Intel alike, and no Windows until there's a Windows signing
-        # certificate: then add `{os: windows-latest, platform: win32, arch: x64}`, its staged
-        # move below, and `--targets darwin-universal,win32-x64` to both publish steps.
+        # One Mac app for Apple chip and Intel alike, an AppImage for each Linux chip (built on that
+        # chip), and no Windows until there's a Windows signing certificate: then add
+        # `{os: windows-latest, platform: win32, arch: x64}` and `win32-x64` to TARGETS below.
         include:
           - os: macos-15
             platform: darwin
             arch: universal
+          - os: ubuntu-24.04
+            platform: linux
+            arch: x64
+          - os: ubuntu-24.04-arm
+            platform: linux
+            arch: arm64
     runs-on: ${{ matrix.os }}
     environment: desktop-signing
     defaults:
@@ -66,13 +72,14 @@ jobs:
       # `package` builds the platform's native helper itself (scripts/package-desktop.mjs).
       # The signing identity reaches this step alone: the others run the packages' code, the
       # tests and outside actions, any of which could carry it off.
+      # Linux has no code signature, so its builds get no signing or notarizing secret.
       - name: Build signed packages
         env:
-          CSC_LINK: ${{ matrix.platform == 'darwin' && secrets.MAC_CSC_LINK || secrets.WINDOWS_CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ matrix.platform == 'darwin' && secrets.MAC_CSC_KEY_PASSWORD || secrets.WINDOWS_CSC_KEY_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          CSC_LINK: ${{ matrix.platform == 'darwin' && secrets.MAC_CSC_LINK || matrix.platform == 'win32' && secrets.WINDOWS_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ matrix.platform == 'darwin' && secrets.MAC_CSC_KEY_PASSWORD || matrix.platform == 'win32' && secrets.WINDOWS_CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ matrix.platform == 'darwin' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.platform == 'darwin' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ matrix.platform == 'darwin' && secrets.APPLE_TEAM_ID || '' }}
         run: bun run --cwd desktop package
       - name: Verify Mac signature and packaged process
         if: matrix.platform == 'darwin'
@@ -108,6 +115,14 @@ jobs:
           if ((Get-AuthenticodeSignature $helper).Status -ne 'Valid') { throw 'Helper signature is invalid' }
           python scripts/verify-desktop-package.py desktop/dist/win32-x64/win-unpacked/Atlas.exe --version $env:RELEASE_TAG.Substring(9) --commit (git rev-parse HEAD)
           python desktop/native/conformance/run.py $helper
+      # The AppImage people download, run as they run it: its own start-up, which turns Chromium's
+      # sandbox off where Ubuntu's AppArmor refuses it, and unpacked first where there's no FUSE.
+      - name: Verify the Linux AppImage
+        if: matrix.platform == 'linux'
+        run: |
+          image="$(ls desktop/dist/linux-${{ matrix.arch }}/Atlas-*.AppImage)"
+          desktop/node_modules/.bin/asar list "desktop/dist/linux-${{ matrix.arch }}/linux-unpacked/resources/app.asar" | grep -qx /resources/trayIconWin@2x.png
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a python3 scripts/verify-desktop-package.py "$image" --version "${RELEASE_TAG#desktop-v}" --commit "$(git rev-parse HEAD)"
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
@@ -115,6 +130,7 @@ jobs:
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.dmg
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.zip
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.exe
+            desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.AppImage
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.blockmap
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.yml
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/release.json
@@ -123,6 +139,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     environment: desktop-release
+    env:
+      TARGETS: darwin-universal,linux-x64,linux-arm64
     permissions:
       contents: read
       id-token: write
@@ -137,17 +155,17 @@ jobs:
           path: staged
       - name: Validate the whole release before publishing
         run: |
-          mv staged/desktop-darwin-universal staged/darwin-universal
+          for built in staged/desktop-*; do mv "$built" "staged/${built#staged/desktop-}"; done
           uv sync --locked
-          uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)"
+          uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --targets "$TARGETS"
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.DESKTOP_PUBLISH_ROLE }}
           aws-region: ${{ vars.AWS_REGION }}
-      - name: Promote immutable payloads, then the channel manifest, then the newest DMG
+      - name: Promote immutable payloads, then the channel manifests, then the newest downloads
         env:
           RELEASE_BUCKET: ${{ vars.DESKTOP_RELEASE_BUCKET }}
           RELEASE_PREFIX: ${{ vars.DESKTOP_RELEASE_PREFIX }}
         run: |
           test -n "$RELEASE_BUCKET"
-          uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --bucket "$RELEASE_BUCKET" --prefix "$RELEASE_PREFIX"
+          uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --targets "$TARGETS" --bucket "$RELEASE_BUCKET" --prefix "$RELEASE_PREFIX"

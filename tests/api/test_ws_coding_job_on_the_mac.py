@@ -583,6 +583,32 @@ def test_a_windows_computer_takes_no_coding_job(
     assert "Windows" in refused and "where: cloud_computer" in refused
 
 
+def test_a_linux_computer_takes_no_coding_job_and_is_no_place_for_one(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands", platform="linux") as computer:
+        rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
+        session = ask(fake_openai, rpc, ON_THE_MAC, "Fix it on my computer", "Not on Linux.")
+        rpc.events_until_complete()
+        fake_openai.reply(coding_agent({"action": "places"}, "places"))
+        fake_openai.reply("Only a Mac.")
+        rpc.submit(session, "Where can it run?")
+
+        assert computer.asks_nothing_for(0.3), computer.strays
+    refused = output(fake_openai, "launch")["error"]
+    assert "a Linux computer" in refused and "where: cloud_computer" in refused
+    [place] = [
+        each
+        for each in output(fake_openai, "places")["places"]
+        if each["where"] != "cloud_computer"
+    ]
+    assert (place["where"], place["ready"], place["why_not"]) == (
+        "linux",
+        False,
+        "Coding jobs run only on a Mac.",
+    )
+
+
 def test_the_users_claude_code_runs_on_the_mac_under_their_own_sign_in(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

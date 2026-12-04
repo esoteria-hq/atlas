@@ -1,6 +1,6 @@
 // `up --first-launch`: the built app on a profile that was never set up (no client.json, not
-// onboarded) and no engine, as a Mac's first launch finds it: Welcome, then the first launch's own
-// screens, whose On this Mac runs scripts/install.sh into the run's profile. Once it has, the
+// onboarded) and no engine, as a Mac's first launch finds it: Welcome, whose Run on this Mac (or a
+// sign-in) runs scripts/install.sh into the run's profile. Once it has, the
 // run reads the engine's address and token from the client.json the installer wrote, as
 // `--installed` does. `down` removes what the installer set up (its service, code and the profile,
 // with `install.sh --uninstall --remove-data`), so run it only where that is throwaway: a container

@@ -25,8 +25,14 @@ profile (`config.secret`, `harness/model_apis.py`). A profile had no key of its 
   `cloud_secrets` are (`store/model_keys.py`). It leaves the store only for the model's client.
   It is masked in everything Atlas shows the model or keeps, and no answer carries it. Settings ›
   Model saves it (`model_key.save`) only after one free read with it works: `GET /v1/models` at
-  OpenAI and Anthropic, `GET /api/v1/key` at OpenRouter. A refused key is said in plain words
-  and nothing is kept.
+  OpenAI and Anthropic, `GET /api/v1/key` at OpenRouter, `GET /models` at DeepSeek,
+  `GET /v1/models` at Kimi and `GET /v1beta/models` at Gemini, its key in `x-goog-api-key`,
+  never in the address (Google refuses a key with a 400 `API_KEY_INVALID`, not a 401, so that
+  reason reads as refused too). A refused key is said in plain words and nothing is kept. A
+  save with no key (added 2026-12-03) changes the model alone: it keeps the key saved for the
+  same provider, a model server's only at the address it was saved for so it never goes to
+  another unasked (`model_keys.kept`), and reads with it again before the new model is kept.
+  Another provider asks for its own key.
 - **Whose key a call goes out on is one table** (`model_keys.use`). A working own key is used on
   either Plan. On the own-key Plan, a missing, refused or unopenable key stops the call with
   `YourKeyNeeded`, a `ModelNotSetUp` in the user's words ("Add one in Settings › Model"), so the
@@ -47,6 +53,13 @@ profile (`config.secret`, `harness/model_apis.py`). A profile had no key of its 
 - **How each provider is reached is a table** (`atlas/model_providers.py`), not an if chain:
   its API, address, key header, check call, suggested models and request budget.
   - OpenAI uses the existing Responses transport with the user's client and model.
+  - DeepSeek and Kimi, added 2026-12-03, use it too, at their own addresses. Each row names the
+    Model API whose differences its calls take (`api`, a name in `harness.model_apis`), so a call
+    on the user's DeepSeek or Kimi key is shaped as Atlas's own call to that API
+    (docs/adr/2026-10-24-models-run-on-any-responses-api.md): their efforts, reasoning resent as
+    text, DeepSeek's thought before calls and `user` id, Kimi's wrap-up without tools. OpenAI,
+    Anthropic and OpenRouter name OpenAI's, as before; the Messages transport says OpenAI's
+    body again.
   - Anthropic uses a new Messages API transport (`harness/messages_transport.py`). It takes the
     Responses body the existing transport writes and says it again as a Messages request:
     instructions as the cached system prompt, developer notes as the user's turn, each turn's
@@ -63,6 +76,54 @@ profile (`config.secret`, `harness/model_apis.py`). A profile had no key of its 
     `response.output_text.delta` on another; openrouter.ai/docs/api/reference/responses, read
     2026-11-25). The transport reads `response.completed`, so a stream that ends with the
     other event would leave every call unfinished. One adapter serves two providers.
+  - Gemini, added 2026-12-03 so a user who pays for no AI can run Atlas on Google's free key,
+    goes through a third adapter of the same kind (`harness/generate_content_transport.py`): the
+    Responses body said again as Gemini's own `streamGenerateContent`. Four routes were
+    prototyped on 2026-12-03 against Google's live endpoint with no real key at hand, sending
+    Atlas's own Responses body for a tool turn and a structured title call; Google's parsers for
+    generateContent and Chat Completions read a body's fields and types before the key, so an
+    answer naming only the key means the shape is taken. Google's OpenAI-compatible endpoint has
+    no Responses API (`POST /v1beta/openai/responses` answers 404). Its Chat Completions took
+    the body once `reasoning_effort` and a `thinking_config` weren't sent together (a 400
+    otherwise), but it is labelled beta, its errors carry no reason (a bad key is only "Please
+    pass a valid API key"), it answers errors as a JSON list, thought signatures ride a Google
+    extension on each call, and Atlas has no Chat Completions transport
+    (docs/adr/2026-10-24-models-run-on-any-responses-api.md keeps one off until a model is served
+    only that way). The Interactions API is Google's recommended interface and the nearest to the
+    Responses API (input steps, thought steps carrying signatures, `store: false`), but it checks
+    the key before the body, so its shape couldn't be confirmed, and it changed its schema
+    incompatibly in May 2026. generateContent took the whole turn unchanged: the system
+    instruction, function declarations with `parametersJsonSchema`, function calls with ids and
+    thought signatures, function responses, `thinkingLevel` with `includeThoughts`, and
+    `responseJsonSchema`. Google calls it legacy but fully supported, Atlas already speaks it
+    (the video Subagents), and its errors name their reason and quota. Each reply's thought
+    signature is stored as a reasoning item naming its call and resent on it, to the same model;
+    a call another model made goes with Google's documented `skip_thought_signature_validator`.
+  - The Gemini row offers the models Google's pricing page lists free of charge on its free tier
+    (`gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gemini-4-hydrogen`; aistudio.google.com/docs/
+    pricing, read 2026-12-03), so the form says the key is free up to Google's limits, and that
+    on the free tier Google may use what Atlas sends to improve its products, as that page says.
+    `gemini-3.5-flash-lite` comes first, the form's default: on the live free-tier key it alone
+    had room for a day of Atlas's calls (Consequences).
+    Its request budget is 200,000 tokens, far below the models' 1,048,576: the free tier counts
+    tokens a minute per project, and Atlas's chat sends about 58,000 tokens of instructions and
+    tools on every call, so a smaller budget compresses a long chat before one call nears that
+    limit.
+  - The free tier's limits answer 429 with the quota they name. A minute's (requests or tokens)
+    is retried as any busy model's is, no sooner than Google's `RetryInfo` delay, and says
+    "Gemini's free tier takes only so many calls a minute" when the tries run out. A day's renews
+    at midnight Pacific time, so trying sooner can't work: it is `UsedUpUntil`, held as a plan at
+    its usage limit is (`plan_limit.waits`): work nobody waits on waits `plan-limit` until then,
+    and the user's own chat turn ends at once saying the allowance is used up for that model,
+    when it renews, and that another Gemini model may still have some. A model the free tier
+    doesn't include answers a 429 naming every free-tier quota with no `quotaValue` ("limit:
+    0"); no wait renews it, so it waits on the user as a refused key does, saying the free tier
+    doesn't include that model. Google's 503 "high demand" names the busy model and another
+    Gemini model as the way out when the tries run out. Google counts each 503 against the day's
+    requests, so the Gemini row gives a busy model fewer tries (`model_providers.BusyTries`,
+    added 2026-12-03): a run's call two where Atlas's own model gets six, and a call beside a run
+    (a chat's title, compression's summary, a quantum's closing call) one. Every other row
+    keeps Atlas's usual tries.
 - **A call on the user's key is priced at nothing** (`own_model.NOTHING`). Its tokens are kept in
   `usage`; the user's provider bills them. So it never counts toward a free week's Model allowance
   (docs/adr/2026-11-25-the-builder-enforces-a-free-weeks-model-allowance.md), whose sum of `usage`
@@ -86,6 +147,15 @@ profile (`config.secret`, `harness/model_apis.py`). A profile had no key of its 
 - No live call has been made yet: no key was at hand. The wiring is proven on scripted
   providers. Anthropic's and OpenRouter's Messages streams, and OpenRouter with a model that
   isn't Claude, wait on a real key.
+- Gemini ran live on a real free-tier key on 2026-12-03 (verify run
+  `2026-12-03-17-07-24-479479`): chats answered, a tool call and its signature went back,
+  and all 17 of Atlas's JSON formats were taken as written, on `gemini-3.5-flash-lite`. The free
+  tier allows 250,000 input tokens a minute per model, cached tokens counted in full, so about
+  three of Atlas's 60,000 to 90,000-token calls a minute; a fourth waits about 50 s.
+  `gemini-3.8-flash` allows 20 requests a day, and Google's 503s count toward them: it answered
+  only "high demand" for over half an hour, and its 20 were spent on those with no answer.
+  `gemini-4-hydrogen` answered only 503s. A chat's ordinary turn made one call, a turn with a
+  tool call two, and one Rolodex update nine.
 - A run's spending caps (a Rolodex reading's daily limit) don't count calls on the user's key,
   since they cost nothing here. Atlas can spend more of the user's provider credit than a cap
   would allow on Atlas's key.

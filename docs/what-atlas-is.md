@@ -56,7 +56,7 @@ Each line names the recipe that drives it in the real app
 | What Atlas knows | Shows what Atlas remembers about the user, to add to, edit or forget | `what-atlas-knows` |
 | Settings | Account, the Vault, permissions, the model Atlas runs on and the rest, in ten sections | `settings` |
 | Inviting | Passes Atlas on from Settings › Invite: the user's invite link as a QR code to scan in person or a link to send, its ten places, and who joined; Put it on my phone puts the Phone page on the user's phone (a code to scan from the screen, or by email), the invite's QR code full screen and saved to its home screen, to show at a party; each guest gets a free week from when they first open Atlas, then pays | `website` |
-| Your own AI key | Runs Atlas on the user's own OpenAI, Anthropic or OpenRouter key, on the cheaper Own-key plan | `settings` |
+| Your own AI key | Runs Atlas on the user's own OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini key, on the cheaper Own-key plan | `settings` |
 | The website | The same Atlas in a browser, signed in with Google or Microsoft | `website` |
 | Tell us and a guest's week | Tell us in the rail sends Esoteria a few words; an invited guest is asked in a chat of its own on day 2 and day 6 of their free week, and once more on the Plan-ended page if they don't pay | `website`, `chat` |
 

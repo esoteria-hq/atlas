@@ -141,10 +141,10 @@ def places(_args: JsonObject, context: ToolContext) -> str:
         else set[str]()
     )
     for device in stored_devices.with_connector(context.database, COMMANDS):
-        mac = device.platform != "windows"
+        mac = device.platform == "macos"
         listed.append(
             {
-                "where": "mac" if mac else "windows",
+                "where": "mac" if mac else device.platform,
                 "name": device.name,
                 "device_id": device.id,
                 "ready": mac and device.id in on_line,

@@ -92,12 +92,35 @@ GEMINI = ModelApi(
     config.API_KEYS["gemini"],
     encrypted_reasoning=False,
 )
+# The user's own model server (`model_providers`): Ollama, LM Studio, llama.cpp's llama-server or
+# vLLM. Its reasoning comes back as words (Ollama writes them in both the summary and
+# `encrypted_content`; vLLM as reasoning text), resent as they came, and it takes OpenAI's three
+# efforts (Ollama passes them to models that think; probed 2026-12-03).
+SERVER = ModelApi(
+    "Your model server",
+    "",
+    "",
+    encrypted_reasoning=False,
+    efforts={
+        "none": "low",
+        "minimal": "low",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "high",
+        "max": "high",
+    },
+)
 MODEL_APIS: dict[str, ModelApi] = {
     "openai": OPENAI,
     "kimi": KIMI,
     "deepseek": DEEPSEEK,
     "gemini": GEMINI,
 }
+
+
+# The APIs a user's own key or server goes through: the server's is no API models.yaml can name.
+OWN_KEY_APIS: dict[str, ModelApi] = {**MODEL_APIS, "server": SERVER}
 
 
 def api_of(model: str) -> ModelApi:

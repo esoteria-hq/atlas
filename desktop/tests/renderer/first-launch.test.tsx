@@ -2,7 +2,8 @@
 // (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md): Welcome's local setup or
 // hosted sign-in, Setting up Atlas on this Mac as the installer goes (its
 // failures in plain words, Try again), then, opened again on the engine it set up, onboarding's
-// Which AI should Atlas use? and setting up a plan whose program is missing, before Let Atlas in.
+// Which AI should Atlas use? (a plan, an AI key, or the user's own model) and setting up a plan
+// whose program is missing, before Let Atlas in.
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ServerConnection } from "../../src/preload/bridge";
@@ -36,7 +37,7 @@ const SELF_HOSTED: ServerConnection = {
 };
 
 /** Atlas opened again on the engine the installer set up: not onboarded, and no AI yet. */
-async function openedOnThisMac(fake = new FakeSelfHosting()) {
+async function openedOnThisMac(fake = new FakeSelfHosting(), platform = "darwin") {
   const engine = new FakeEngine();
   engine.modelKey.noKeyFile();
   const computer = new FakeComputer({ onboarded: false });
@@ -44,10 +45,11 @@ async function openedOnThisMac(fake = new FakeSelfHosting()) {
     server: SELF_HOSTED,
     engine,
     computer,
+    platform,
     bridge: { selfHosting: fake.bridge },
   });
   await heading("Which AI should Atlas use?");
-  return { ...page, fake, engine };
+  return { ...page, fake, engine, computer };
 }
 
 /** Main tells the window how far setting up got; the screen shows it on the query cache's next
@@ -80,7 +82,6 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
 
     expect(await heading("Setting up Atlas on this Mac")).toBeVisible();
     expect(fake.runs).toBe(1);
-    expect(fake.cloudChosen).toBe(0);
     expect(reopen).not.toHaveBeenCalled();
   });
 
@@ -103,32 +104,22 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
   });
 });
 
-describe("Where should Atlas work?", () => {
-  it("after signing in with Google, the cloud is open, and choosing it connects and opens Atlas again", async () => {
-    const { user, fake, reopen } = await welcome();
-    window.atlas.signIn = {
-      ...window.atlas.signIn,
-      start: async () => {
-        fake.signedIn = true;
-        return "signed-in";
-      },
-      reopen,
-    };
+describe("Signing in at Welcome on a Mac that can run Atlas itself", () => {
+  it.each(["Google", "Microsoft"])(
+    "with %s, goes straight to setting Atlas up on this Mac, with no choice of where",
+    async (provider) => {
+      const { user, fake, reopen } = await welcome();
+      window.atlas.signIn = { ...window.atlas.signIn, start: async () => "signed-in", reopen };
 
-    await user.click(screen.getByRole("button", { name: "Continue with Google" }));
+      expect(screen.queryByText(/Esoteria's cloud/)).toBeNull();
+      await user.click(screen.getByRole("button", { name: `Continue with ${provider}` }));
 
-    expect(await heading("Where should Atlas work?")).toBeVisible();
-    expect(reopen).not.toHaveBeenCalled();
-    const cloud = await screen.findByRole("button", {
-      name: "In Esoteria's cloud",
-    });
-    await eventually(() => expect(cloud).toBeEnabled());
-    expect(screen.queryByText(/Skipped signing in/)).toBeNull();
-
-    await user.click(cloud);
-    expect(fake.cloudChosen).toBe(1);
-    expect(reopen).toHaveBeenCalledTimes(1);
-  });
+      expect(await heading("Setting up Atlas on this Mac")).toBeVisible();
+      expect(fake.runs).toBe(1);
+      expect(reopen).not.toHaveBeenCalled();
+      expect(screen.queryByRole("heading", { name: "Where should Atlas work?" })).toBeNull();
+    },
+  );
 });
 
 describe("Setting up Atlas on this Mac", () => {
@@ -226,7 +217,7 @@ describe("Setting up Atlas on this Mac", () => {
 
   it("Atlas set up but unable to browse says why and the command that fixes it, with Try again beside Next", async () => {
     const { user, fake, reopen } = await welcome({ platform: "linux" });
-    await user.click(screen.getByRole("button", { name: "Run on this Mac" }));
+    await user.click(screen.getByRole("button", { name: "Run on this computer" }));
     const command =
       "cd /tmp && curl -fLO https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && sudo apt update && sudo apt install -y ./google-chrome-stable_current_amd64.deb";
 
@@ -286,6 +277,68 @@ describe("Setting up Atlas on this Mac", () => {
   });
 });
 
+describe("a first launch on Linux", () => {
+  it("Welcome and Setting up say this computer, its failures too", async () => {
+    const { user, fake } = await welcome({ platform: "linux" });
+    expect(
+      screen.getByText(
+        "Runs free on this computer with your Claude or ChatGPT plan, or an AI key.",
+      ),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Run on this computer" }));
+
+    expect(await heading("Setting up Atlas on this computer")).toBeVisible();
+    expect(checklist()[3]).toBe("Keeping it running when your computer starts");
+    expect(
+      screen.getByText(
+        "Atlas lives in your home folder. Nothing you do in Atlas leaves this computer except to the apps and AI you connect.",
+      ),
+    ).toBeVisible();
+    await tell(fake, { phase: "failed", code: 5 });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Atlas is already being set up on this computer. Try again in a minute.",
+    );
+    expect(document.body.textContent).not.toMatch(/Mac/);
+  });
+
+  it("Welcome has no cloud line, and a sign-in goes straight to Setting up Atlas on this computer", async () => {
+    const { user, fake, reopen } = await welcome({ platform: "linux" });
+    window.atlas.signIn = { ...window.atlas.signIn, start: async () => "signed-in", reopen };
+
+    expect(screen.queryByText(/Esoteria's cloud/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Continue with Google" }));
+
+    expect(await heading("Setting up Atlas on this computer")).toBeVisible();
+    expect(fake.runs).toBe(1);
+    expect(reopen).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toMatch(/Mac/);
+  });
+
+  it("Which AI says what's on this computer, and a chosen AI opens Home, as Linux asks for no permission", async () => {
+    const fake = new FakeSelfHosting();
+    fake.plans.chatgpt = "missing";
+    const { user, computer } = await openedOnThisMac(fake, "linux");
+
+    expect(
+      await within(rowOf("My Claude plan")).findByText(
+        "Claude Code is signed in on this computer.",
+      ),
+    ).toBeVisible();
+    expect(
+      await within(rowOf("My ChatGPT plan")).findByText(
+        "Codex isn't on this computer yet. Atlas installs it for you.",
+      ),
+    ).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/Mac/);
+
+    await user.click(within(rowOf("My Claude plan")).getByRole("button", { name: "Use it" }));
+    expect(await screen.findByRole("navigation", { name: "Atlas" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Let Atlas in/ })).toBeNull();
+    expect(computer.onboarded).toBe(true);
+    await eventually(() => expect(statuses()).toContain("Welcome in. Ask Atlas anything here."));
+  });
+});
+
 describe("Which AI should Atlas use?", () => {
   it("comes first in onboarding on a Self-hosted Atlas with no AI, each plan saying what's on this Mac", async () => {
     const fake = new FakeSelfHosting();
@@ -304,7 +357,13 @@ describe("Which AI should Atlas use?", () => {
     ).toBeVisible();
     expect(
       within(rowOf("An AI key")).getByText(
-        "OpenAI, Anthropic or OpenRouter. You pay that provider for what Atlas uses.",
+        "OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini. You pay that provider for what Atlas uses, or nothing within Gemini's free allowance.",
+      ),
+    ).toBeVisible();
+    expect(rowOf("An AI key")).not.toHaveTextContent("Your model server");
+    expect(
+      within(rowOf("My own model")).getByText(
+        "A model you run with Ollama, LM Studio, llama.cpp or vLLM, on this computer or another on your network. Free, but slow without a graphics card.",
       ),
     ).toBeVisible();
     expect(screen.getByText("You can switch any time in Settings › Model.")).toBeVisible();
@@ -348,6 +407,29 @@ describe("Which AI should Atlas use?", () => {
 
     expect(await heading("Let Atlas in on this Mac.")).toBeVisible();
     expect(engine.modelKey.view.use).toBe("own-key");
+  });
+
+  it("Set it up on My own model opens the key form on it, and a saved model server goes on", async () => {
+    const { user, engine } = await openedOnThisMac();
+    engine.modelKey.servers.set("http://localhost:11434", ["qwen3:8b"]);
+
+    await user.click(within(rowOf("My own model")).getByRole("button", { name: "Set it up" }));
+    expect(screen.getByRole("combobox", { name: "Provider" })).toHaveDisplayValue("My own model");
+    await user.type(screen.getByRole("textbox", { name: "Address" }), "http://localhost:11434");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await heading("Let Atlas in on this Mac.")).toBeVisible();
+    expect(engine.modelKey.view.provider).toBe("model-server");
+  });
+
+  it("Add a key after Set it up on My own model goes back to the first provider", async () => {
+    const { user } = await openedOnThisMac();
+
+    await user.click(within(rowOf("My own model")).getByRole("button", { name: "Set it up" }));
+    await user.click(screen.getByRole("button", { name: "Add a key" }));
+
+    expect(screen.getByRole("combobox", { name: "Provider" })).toHaveDisplayValue("OpenAI");
+    expect(screen.queryByRole("textbox", { name: "Address" })).toBeNull();
   });
 
   it("Add a key brings its form into view, Save included, with the cursor in Provider", async () => {
