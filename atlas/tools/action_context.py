@@ -5,7 +5,7 @@ being made (docs/adr/2026-10-10-a-browser-send-is-parked-until-the-rep-approves.
 
 from dataclasses import replace
 
-from atlas.tools.no_cloud_computer import NO_CLOUD_COMPUTER, NO_COMPUTER_FOR_COMMANDS
+from atlas.tools.no_cloud_computer import NO_CLOUD_COMPUTER, no_computer_for_commands
 from atlas.tools.registry import JsonObject, ToolContext
 
 # The website inputs that press a button (typing, with a line break: browser-use types it as
@@ -42,7 +42,7 @@ async def with_live_evidence(
     }:
         return context
     if context.cloud_computer is None:
-        return NO_COMPUTER_FOR_COMMANDS if name == "Shell" else NO_CLOUD_COMPUTER
+        return no_computer_for_commands() if name == "Shell" else NO_CLOUD_COMPUTER
     if context.inspect_action is None:
         # A command's files help its check; without an inspector it is judged as written.
         return context if name == "Shell" else "No live target inspector is connected."

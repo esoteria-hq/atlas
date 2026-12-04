@@ -39,7 +39,7 @@ from atlas.tools.cloud_computer_asks import (
 )
 from atlas.tools.computer_cards import APP
 from atlas.tools.mac_commands import ON_THE_MAC, run_on_mac
-from atlas.tools.no_cloud_computer import NO_COMPUTER_FOR_COMMANDS
+from atlas.tools.no_cloud_computer import no_computer_for_commands
 from atlas.tools.on_the_mac import wait_a_while
 from atlas.tools.registry import (
     AsItRuns,
@@ -96,7 +96,7 @@ async def shell(args: JsonObject, context: ToolContext) -> str:
         block_ms = _block_ms(args, MOST_BLOCK_MS)
         return await run_on_mac(_in_folder(command, args), block_ms, args, context)
     if context.cloud_computer is None or not cloud_computer_configured():
-        return tool_error(NO_COMPUTER_FOR_COMMANDS)
+        return tool_error(no_computer_for_commands())
     return await _on_the_cloud_computer(_in_folder(command, args), args, context)
 
 
