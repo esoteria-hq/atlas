@@ -63,6 +63,8 @@ READ_BY_DESKTOP = (
     "cloud_computer/coding_agent/",
     # The OpenCode the desktop's coding job tests run (desktop/tests/main/coding-jobs-mac.ts)
     "cloud_computer/tests/fake_opencode.py",
+    # The places off-limits the Mac's Files shares with the engine (mac-files/off-limits.ts)
+    "atlas/devices/off_limits.json",
 )
 # In the desktop, but the engine's tests read them.
 READ_BY_ENGINE = (

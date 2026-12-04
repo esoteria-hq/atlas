@@ -141,6 +141,9 @@ def test_an_example_file_the_desktops_tests_read_runs_them(example: str) -> None
         pytest.param(
             "cloud_computer/tests/fake_opencode.py", id="the OpenCode the coding job tests run"
         ),
+        pytest.param(
+            "atlas/devices/off_limits.json", id="the places off-limits the Mac's Files shares"
+        ),
     ],
 )
 def test_a_coding_agent_file_the_desktop_reads_runs_its_tests(path: str) -> None:
