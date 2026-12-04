@@ -211,10 +211,10 @@ GLANCES = {"SearchGlances", "ReadGlance"}
     ("platform", "app", "offered"),
     [
         ("linux", ("macos", ["mac_files"]), True),
-        ("win32", ("windows", []), True),
+        ("win32", ("windows", list[str]()), True),
         ("linux", None, False),
         ("win32", None, False),
-        ("linux", ("linux", []), False),
+        ("linux", ("linux", list[str]()), False),
     ],
     ids=[
         "a Mac app",
