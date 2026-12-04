@@ -73,6 +73,8 @@ def open_folders(context: ToolContext, device_id: str | None) -> OpenFolders | N
     devices = context.devices
     if not isinstance(devices, Devices):
         return None
+    named = devices.called(device_id, _CONNECTOR) if device_id is not None else None
+    device_id = named.device_id if named is not None else device_id
     mac = next((d for d in devices.files_open() if device_id in (None, d.device_id)), None)
     if mac is None or mac.files_open is None:
         return None
