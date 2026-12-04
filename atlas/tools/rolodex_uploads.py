@@ -72,4 +72,5 @@ register(
     namespace="atlas",
     step=("read", "a file you handed in for your Rolodex"),
     status="people",
+    from_others=True,
 )

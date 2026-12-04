@@ -148,6 +148,8 @@ class Declaration:
     target: AccountTarget | None = None
     for_others: JsonObject | None = None
     hands_on: tuple[str, ...] = ()
+    # Whether its results hold words others wrote; None leaves it to its namespace (`from_others`).
+    from_others: bool | None = None
 
 
 # The sends on a card of their own that declare no `drafts`, as no Drafts off may skip their card.
@@ -225,6 +227,7 @@ def register(
     target: AccountTarget | None = None,
     for_others: JsonObject | None = None,
     hands_on: tuple[str, ...] = (),
+    from_others: bool | None = None,
 ) -> None:
     """Make a tool callable. `schema` has its description and JSON-schema parameters;
     `in_toolset` gives the schema a toolset offers instead, for a tool that differs by toolset;
@@ -268,6 +271,9 @@ def register(
     `hands_on` names the arguments that are files the call sends or uploads as they are (an
     attachment, an upload's file), which it hands on without looking inside: an argument named
     `attachments` or `file_attachments` must be among them.
+    `from_others` says its results hold words others wrote (an email, a page, a file, a message,
+    a Subagent's report): True for an Atlas tool that reads them; left out, every tool of an app or
+    the web holds them and Atlas's own don't (`from_others`).
     `target` is how a call finds which of the user's accounts it acts through
     (`account_actions.AccountTarget`; the kinds are `call_targets`'), for a tool whose search
     isn't the account its arguments name; None for one that names it
@@ -297,6 +303,7 @@ def register(
         target,
         for_others,
         hands_on,
+        from_others,
     )
     _check(name, declared, row_declared=row is not _Undeclared.ROW)
     _keep(name, declared, inspect.currentframe())
@@ -441,6 +448,17 @@ def spends_credits(name: str) -> bool:
 def hands_on(name: str) -> tuple[str, ...]:
     """The arguments of the tool named `name` that are files a call hands on as they are."""
     return tool.hands_on if (tool := declaration(name)) else ()
+
+
+def from_others(name: str | None) -> bool:
+    """Whether a result of the tool named `name` holds words others wrote, which the evidence
+    wrapper labels and the send rule counts as outside content: as the tool declares, else every
+    tool outside Atlas's own namespace (an app's, the web's, a computer's), and any name no tool
+    registered (a connector's own, a tool since removed)."""
+    tool = declaration(name) if name else None
+    if tool is None:
+        return True
+    return tool.from_others if tool.from_others is not None else tool.namespace != "atlas"
 
 
 def makes_file(name: str) -> bool:

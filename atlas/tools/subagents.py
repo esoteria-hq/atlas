@@ -388,6 +388,7 @@ def _register(
     status: StatusKind | None = None,
     effects: Effects = ONLY_READS,
     in_a_run: InARun = COUNTED_AS_A_REPORT,
+    from_others: bool | None = None,
 ) -> None:
     async def invoke(args: JsonObject, context: ToolContext) -> str:
         return await _invoke(name, args, context)
@@ -401,6 +402,7 @@ def _register(
         status=status,
         effects=effects,
         in_a_run=in_a_run,
+        from_others=from_others,
     )
 
 
@@ -523,6 +525,7 @@ register(
     effects=Effects(auto_review=AsItRuns("launches a Subagent")),
     in_a_run=InARun(progress=True),
     hands_on=("file_attachments",),
+    from_others=True,
 )
 # CheckSubagent, MessageSubagent and StopSubagent, a Subagent named by the
 # subagent_id its Task result gave.
@@ -548,6 +551,7 @@ _register(
     status="waiting",
     # Checking on a Subagent is honest waiting, never a loop.
     in_a_run=InARun(honest_waiting=True),
+    from_others=True,
 )
 _register(
     "MessageSubagent",
@@ -580,6 +584,7 @@ _register(
     status="waiting",
     effects=Effects(auto_review=AsItRuns("steers a Subagent")),
     in_a_run=InARun(progress=True),
+    from_others=True,
 )
 _register(
     "StopSubagent",

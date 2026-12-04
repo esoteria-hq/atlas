@@ -134,6 +134,7 @@ register(
     namespace="atlas",
     step=("read", "the work to repeat"),
     status="reading",
+    from_others=True,
 )
 
 
