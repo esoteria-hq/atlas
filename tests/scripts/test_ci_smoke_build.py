@@ -12,7 +12,7 @@ import ci_smoke_build
 import pytest
 import yaml
 
-REPO = "esoteria-hq/atlas"
+GITHUB_SLUG = "esoteria-hq/atlas"
 BASE = "69693096c315a29d0a3cdc15b122bf88c08bf0f8"
 HEAD = "39ddb1c8cbeb3a817fdfc09f93b0cd3a331c1b14"
 KEY = "smoke-desktop-v1-matched"
@@ -36,7 +36,7 @@ def checkout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     bundle = build_archive()
     run: dict[str, Any] = {
         "head_sha": BASE,
-        "head_repository": {"full_name": REPO},
+        "head_repository": {"full_name": GITHUB_SLUG},
         "head_branch": "gh-readonly-queue/main/pr-39-75254068",
         "event": "merge_group",
         "status": "completed",
@@ -57,7 +57,7 @@ def checkout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
     monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
     monkeypatch.setenv("GITHUB_BASE_REF", "main")
-    monkeypatch.setenv("GITHUB_REPOSITORY", REPO)
+    monkeypatch.setenv("GITHUB_REPOSITORY", GITHUB_SLUG)
     monkeypatch.setenv("GITHUB_SHA", HEAD)
     monkeypatch.setenv("PR_BASE_SHA", BASE)
     monkeypatch.setattr(ci_smoke_build, "artifact_key", lambda: KEY)
@@ -67,7 +67,7 @@ def checkout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
         query = command[-1]
         if command[0] == "git":
             return f"{HEAD}\n{BASE}\n".encode()
-        assert query.startswith(f"repos/{REPO}/")
+        assert query.startswith(f"repos/{GITHUB_SLUG}/")
         if "/workflows/ci.yml/runs" in query:
             assert f"event=merge_group&status=success&head_sha={BASE}" in query
             return json.dumps({"workflow_runs": [run]}).encode()
