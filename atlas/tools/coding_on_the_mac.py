@@ -101,7 +101,8 @@ _BRIEF = (
 _HOW_IT_GOES = (
     " A branch Atlas pushed before goes as it stands, amended or rebased commits included, unless"
     " someone else pushed to it since; a branch Atlas never pushed goes when it adds to what the"
-    " remote has."
+    " remote has. The remote's default branch and the branch the pull request goes into take"
+    " the work only through that pull request, so a job that ends on one has nothing pushed."
 )
 _PUSHED = (
     " When you're done, Atlas pushes the branch the repository is on, this Work branch or another"

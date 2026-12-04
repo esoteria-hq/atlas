@@ -76,6 +76,7 @@ case "$FAKE_AGENT" in
     echo "$prompt" > fixed.txt && git add fixed.txt && git commit -qm "Fix the login loop";;
   leftover) echo "$prompt" > half-done.txt;;
   branch-new) git checkout -q -b feature/x && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
+  on-main) git checkout -q main && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   branch-follow) git checkout -q -b feature/x origin/feature/x && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   branch-renamed) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
     [ "$(git rev-parse --abbrev-ref HEAD)" = feature/renamed ] || git branch -m feature/renamed;;

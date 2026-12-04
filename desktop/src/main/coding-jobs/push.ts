@@ -104,6 +104,18 @@ export async function pushWorkBranch(
   }
 }
 
+/** The branches a job's work reaches only through a pull request, each with why: the origin's
+ * default branch, as the origin itself names it (`ls-remote`, with the user's sign-in, outside the
+ * box: the job may move its copy's own `origin/HEAD`), and the branch its pull request goes into. */
+async function guardedOf(run: Run, copy: string, to: PushTo): Promise<Map<string, string>> {
+  const guarded = new Map<string, string>();
+  const named = await run(`git ls-remote --symref ${quoted(to.url)} HEAD`, copy);
+  const main = /^ref: refs\/heads\/(\S+)\s+HEAD$/m.exec(named.output)?.[1];
+  if (named.code === 0 && main) guarded.set(main, "the origin's default branch");
+  if (to.pr?.into) guarded.set(to.pr.into, "the branch its pull request goes into");
+  return guarded;
+}
+
 async function pushFrom(
   run: Run,
   copy: string,
@@ -128,6 +140,14 @@ async function pushFrom(
   if (tip === null || tip.code !== 0) {
     return notPushed(
       `Atlas couldn't take the Work branch from the job's folder: ${(tip ?? fetched).output.trim().slice(-500)}`,
+    );
+  }
+  const guarded =
+    work.lastPushed === null ? await guardedOf(run, copy, work.to) : new Map<string, string>();
+  const why = guarded.get(work.branch);
+  if (why !== undefined) {
+    return notPushed(
+      `${work.branch} is ${why}, which gets a job's work only through a pull request; the job's commits are on ${work.branch} in its folder.`,
     );
   }
   const lease =

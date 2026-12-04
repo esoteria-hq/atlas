@@ -236,6 +236,19 @@ describe("the branch a coding job on this Mac ended on", { timeout: 30_000 }, ()
     expect(git(github, "rev-parse", "refs/heads/feature/x~1")).toBe(users);
   });
 
+  it("is never the origin's default branch, which gets its work only through a pull request", async () => {
+    const { github, runner, ended } = mac("on-main");
+    const main = git(github, "rev-parse", "refs/heads/main");
+
+    await runner.handlers["coding.start"](START);
+    await until(() => ended.length === 1);
+
+    expect(ended[0]).toMatchObject({ state: "done", branch: "main", pr_url: null });
+    expect(ended[0]?.not_pushed).toContain("Nothing was pushed");
+    expect(ended[0]?.not_pushed).toContain("main is the origin's default branch");
+    expect(git(github, "rev-parse", "refs/heads/main")).toBe(main);
+  });
+
   it("leaves a branch the user pushed that the job's doesn't build on, saying why", async () => {
     const { scratch, github, runner, ended } = mac("branch-new");
     const users = pushedByTheUser(scratch, github, "feature/x");

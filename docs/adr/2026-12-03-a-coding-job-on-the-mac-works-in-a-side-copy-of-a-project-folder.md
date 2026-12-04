@@ -186,10 +186,14 @@ user's checkout stays as it was.
   before, it could add objects and nothing else). None of it leaves the Mac but the branch the job
   ended on, which Atlas pushes, and none of it reaches the user's sign-ins. A user who wants a
   branch safe from a job keeps it pushed. The shared clone above closes this if it matters.
-- **A job may end on any branch, and Atlas pushes it** (second amendment). A job that ends on the
-  user's own branch, the default branch among them, has it pushed when it builds on what the
-  origin has: the origin's branch protection is what holds that branch, as it does for the user's
-  own push. A branch that doesn't build on the origin's is left as it was, and the end says why.
+- **A job may end on any branch, and Atlas pushes it** (second amendment), but for two: the
+  origin's default branch, as the origin itself names it (`git ls-remote --symref`, with the
+  user's sign-in, outside the box, since the job may move its copy's own `origin/HEAD`), and the
+  branch its pull request goes into. A job's work reaches those only through a pull request, so a
+  job that ends on one has nothing pushed and its end says so; a follow-up can move the work to a
+  branch of its own. Any other branch of the user's is pushed when it builds on what the origin
+  has; one that doesn't is left as it was, and the end says why. Checked on a branch's first push
+  from the job only: a branch Atlas pushed for the job was never one of the two.
 - **A job's git settings are its own; the project's stay the user's** (second amendment). Every Mac
   job's git, a clone's and a new project's too, reads and writes a settings file in the job's
   state folder (`GIT_CONFIG_GLOBAL` and `GIT_CONFIG` name it, `box.ts`): `git config` works, and
