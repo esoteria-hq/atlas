@@ -108,7 +108,10 @@ jobs:
         with:
           # Two deep, so scripts/check_changes.py can measure the change from the merge's parent.
           fetch-depth: 2
+      # Pin uv so a warm runner can use its tool cache without resolving the latest release.
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+        with:
+          version: "0.13.12"
       # Pyright runs on Node; GitHub's image has one, our machine none.
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
@@ -135,6 +138,8 @@ jobs:
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+        with:
+          version: "0.13.12"
       # Ubuntu's mirror sometimes serves LibreOffice's 116 MB at 170 kB/s, and its 40 MB of package
       # lists at under 500 kB/s (81 s on a shard, 2026-11-27); both are kept between runs, and
       # main refreshes the lists daily (main-caches.yml). A shard installs from them without the
@@ -253,6 +258,8 @@ jobs:
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+        with:
+          version: "0.13.12"
       # Ubuntu's mirror served its package lists at 78 kB/s on 2026-11-29 (43 MB in 9 minutes),
       # which failed this job on every PR for 45 minutes. The packages and lists are kept between
       # runs, as the engine shards keep theirs, and main refreshes them daily (main-caches.yml):
