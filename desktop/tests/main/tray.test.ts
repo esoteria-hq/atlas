@@ -19,6 +19,9 @@ const native = vi.hoisted(() => ({
   iconLoads: true,
   template: false,
   title: "",
+  // The menu set on the icon itself, which a tray that hears no click opens (Linux's).
+  contextMenu: null as MenuItemConstructorOptions[] | null,
+  changed: (() => undefined) as () => void,
 }));
 vi.mock("electron", () => ({
   app: { on: vi.fn(), quit: native.quit },
@@ -49,7 +52,7 @@ vi.mock("electron", () => ({
       native.events.set(event, listener);
     }
     setContextMenu(rows: MenuItemConstructorOptions[]) {
-      native.rows = rows;
+      native.contextMenu = rows;
     }
     popUpContextMenu(rows: MenuItemConstructorOptions[]) {
       native.rows = rows;
@@ -68,6 +71,7 @@ beforeEach(() => {
   native.events.clear();
   native.iconLoads = true;
   native.title = "";
+  native.contextMenu = null;
   vi.clearAllMocks();
 });
 
@@ -93,7 +97,10 @@ function menu() {
   };
   const ports: TrayPorts = {
     state: () => state,
-    onChange: () => () => undefined,
+    onChange: (listener) => {
+      native.changed = listener;
+      return () => undefined;
+    },
     open: vi.fn(),
     dictate: vi.fn(),
     compose: vi.fn(),
@@ -398,6 +405,31 @@ it("on Linux names the backup Dictate is on while another app holds Alt+Shift+Sp
   expect(native.rows.find((row) => String(row.label).startsWith("Start dictation"))?.label).toBe(
     "Start dictation (Ctrl+Shift+Space)",
   );
+});
+
+// Linux's tray (StatusNotifierItem) tells Atlas of no click and can't pop a menu up: it opens the
+// menu set on the icon, so that menu is set there and set again as the state changes.
+it("on Linux sets its menu on the icon and keeps it current as the Dictate key changes", () => {
+  vi.stubGlobal("process", { ...process, platform: "linux" });
+  const { state } = menu();
+  const dictation = () =>
+    native.contextMenu?.find((row) => String(row.label).startsWith("Start dictation"))?.label;
+
+  expect(dictation()).toBe("Start dictation (Alt+Shift+Space)");
+  state.keysHealth = {
+    ...HEALTHY,
+    trouble: "helper_missing",
+    backup: { code: "Space", keycode: 49, modifiers: ["control", "shift"] },
+  };
+  native.changed();
+  expect(dictation()).toBe("Start dictation (Ctrl+Shift+Space)");
+});
+
+it.each(["darwin", "win32"])("on %s leaves the icon's menu to its click", (platform) => {
+  vi.stubGlobal("process", { ...process, platform });
+  menu();
+  native.changed();
+  expect(native.contextMenu).toBeNull();
 });
 
 // A Mac has Help, Save a debug report… in its menu bar (app-menu.ts); Windows and Linux have no
