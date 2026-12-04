@@ -106,7 +106,9 @@ def test_the_end_says_how_many_of_the_users_own_unpushed_commits_went_with_the_p
         rpc.call("prompt.submit", {"session_id": session, "text": "What did it push?"})
         rpc.events_until_complete(session_id=session)
 
-    assert "This also pushed 2 of the user's own commits that weren't on the remote yet" in note
+    assert (
+        "Atlas's push also took 2 of the user's own commits that weren't on the remote yet" in note
+    )
     assert output(fake_openai, "get")["pushed_users_commits"] == 2
 
 

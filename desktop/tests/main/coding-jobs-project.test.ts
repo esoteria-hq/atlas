@@ -144,7 +144,8 @@ describe("a Project folder job's push on this Mac", { timeout: 30_000 }, () => {
     await until(() => ended.length === 1);
 
     expect(ended[0]).toMatchObject({ state: "done", pr_url: null });
-    expect(ended[0]?.not_pushed).toContain(`Pushed ${BRANCH} to the project's origin`);
+    expect(ended[0]?.not_pushed).toContain(`Atlas pushed ${BRANCH} to the project's origin`);
+    expect(ended[0]?.not_pushed).toContain("as it does at every job's end");
     expect(ended[0]?.not_pushed).toContain("only on GitHub");
     expect(ended[0]?.not_pushed).toContain("billing");
     expect(git(github, "rev-parse", `refs/heads/${BRANCH}`)).toBe(ended[0]?.commits?.[0]?.sha);
