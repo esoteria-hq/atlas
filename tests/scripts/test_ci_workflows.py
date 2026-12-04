@@ -391,12 +391,7 @@ def test_a_suites_paths_are_the_ones_its_own_workflow_runs_on(suite: str) -> Non
     assert sorted(SUITES[suite]) == sorted(path.removesuffix("**") for path in paths)
 
 
-def test_the_queue_tells_the_budget_gate_which_suites_ran() -> None:
-    steps = ci_jobs()["check"]["steps"]
-    gate = next(step for step in steps if step.get("name") == "every job within its budget")
-
-    assert gate["env"]["CLOUD_COMPUTER"] == "${{ needs.changes.outputs.cloud-computer }}"
-    assert gate["env"]["MAC_COMMANDS"] == "${{ needs.changes.outputs.mac-commands }}"
+def test_the_queue_says_which_suites_its_change_reaches() -> None:
     assert ci_jobs()["changes"]["outputs"]["cloud-computer"] == (
         "${{ steps.pick.outputs.cloud-computer }}"
     )

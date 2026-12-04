@@ -399,13 +399,9 @@ jobs:
       # Keep our machine fast: a job over its budget for setup, running or in all fails the run,
       # naming the job, its time and its budget (.github/ci-budgets.json, scripts/ci_budgets.py).
       # The gate checks each job's runner label. The selector always runs on GitHub.
-      # For a merge candidate, also verify the cloud and macOS conformance tests ran.
       - name: every job within its budget
         env:
           GH_TOKEN: ${{ github.token }}
-          # The suites the merge candidate's change reaches, whose conformance the gate checks.
-          CLOUD_COMPUTER: ${{ needs.changes.outputs.cloud-computer }}
-          MAC_COMMANDS: ${{ needs.changes.outputs.mac-commands }}
         run: python3 scripts/ci_budgets.py jobs
       # A test file in no shard would pass unseen: the desktop's shards together ran every test
       # file the runner covers, each once (scripts/desktop_shards_ran.py).
@@ -421,3 +417,29 @@ jobs:
       - if: ${{ needs.desktop.result == 'success' }}
         name: the desktop's test shards ran every test file once
         run: python3 scripts/desktop_shards_ran.py "$RUNNER_TEMP/desktop-junit"
+      # Only the suites the candidate's change reaches (`changes`, scripts/ci_changes.py SUITES);
+      # unsaid, both.
+      - name: every conformance test passed
+        if: ${{ !cancelled() && github.event_name == 'merge_group' }}
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          missing=$(jq -er --arg sha "$GITHUB_SHA" '
+            def passed_outputs($job):
+              .[$job] | if .result == "success" then .outputs else {} end;
+            .changes.outputs as $runs |
+            passed_outputs("cloud-computer") as $cloud | passed_outputs("mac-commands") as $mac |
+            {
+              "cloud-computer / service (1/3)": $cloud["service-1"],
+              "cloud-computer / service (2/3)": $cloud["service-2"],
+              "cloud-computer / service (3/3)": $cloud["service-3"],
+              "cloud-computer / conformance": $cloud.conformance,
+              "mac-commands / box": $mac.box
+            } | [to_entries[] | select($runs[.key | split(" / ")[0]] != "false") |
+              select(.value != $sha) |
+              "ci: \(.key) has no passing test result for \($sha)"] | join("\n")' <<< "$RESULTS")
+          if [[ -n "$missing" ]]; then
+            printf '%s\n' "$missing"
+            exit 1
+          fi
+          printf 'ci: verified the conformance the change reaches at %s\n' "$GITHUB_SHA"

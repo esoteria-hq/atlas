@@ -7,6 +7,9 @@ name: mac-commands
 # a program that never ran there needs (Chrome's own folder, 2026-11-16's 0.1.7 release build).
 on:
   workflow_call:
+    outputs:
+      box:
+        value: ${{ jobs.box.outputs.box }}
   push:
     branches: [main]
     paths:
@@ -45,11 +48,15 @@ jobs:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
     runs-on: macos-latest
     timeout-minutes: 15
+    outputs:
+      box: ${{ steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        id: source
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
       - uses: ./.github/actions/desktop-packages
       - run: bun run test tests/main/mac-commands-box.test.ts tests/main/coding-jobs-box.test.ts
+        id: tested
         working-directory: desktop

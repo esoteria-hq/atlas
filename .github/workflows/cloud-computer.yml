@@ -4,6 +4,15 @@ on:
     secrets:
       OWN_RUNNERS_TOKEN:
         required: false
+    outputs:
+      service-1:
+        value: ${{ jobs.service.outputs.service-1 }}
+      service-2:
+        value: ${{ jobs.service.outputs.service-2 }}
+      service-3:
+        value: ${{ jobs.service.outputs.service-3 }}
+      conformance:
+        value: ${{ jobs.conformance.outputs.conformance }}
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -59,6 +68,10 @@ jobs:
     # for a run that falls back to two workers. Individual stalls still dump their stacks after two
     # minutes.
     timeout-minutes: 20
+    outputs:
+      service-1: ${{ matrix.shard == 1 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
+      service-2: ${{ matrix.shard == 2 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
+      service-3: ${{ matrix.shard == 3 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -68,6 +81,7 @@ jobs:
       PYTEST_ADDOPTS: "-vv -o faulthandler_timeout=120"
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        id: source
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
       - run: uv sync --locked --project cloud_computer
       # browser_run_code's worker runs on Node 24, as the cloud computer's does.
@@ -88,6 +102,7 @@ jobs:
           sudo apt-get install -y -q google-chrome-stable
           google-chrome --version
       - run: scripts/check cloud-computer --shard=${{ matrix.shard }}/3
+        id: tested
 
   # A stand-in cloud computer (Debian 13, systemd, Google Chrome on x86-64) provisioned from this
   # checkout, then the conformance suite proves each user is kept to its lane
@@ -100,6 +115,10 @@ jobs:
     # so it stays here until that is understood. The
     # container installs Chrome stable itself (provision.sh).
     runs-on: ubuntu-22.04
+    outputs:
+      conformance: ${{ steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        id: source
       - run: infra/cloud-computer/conformance/in-docker.sh
+        id: tested
