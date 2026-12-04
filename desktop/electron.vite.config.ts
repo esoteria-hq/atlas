@@ -4,7 +4,17 @@ import { fileURLToPath } from "node:url";
 import { rendererReact } from "./renderer-react";
 
 export default defineConfig({
-  main: {},
+  // time-zone-probe: the utility process main forks to read the clock's zone (main/device/time-zone.ts).
+  main: {
+    build: {
+      rollupOptions: {
+        input: {
+          index: "src/main/index.ts",
+          "time-zone-probe": "src/main/device/time-zone-probe.ts",
+        },
+      },
+    },
+  },
   preload: {},
   renderer: {
     // shadcn/ui components import through @renderer (components.json).

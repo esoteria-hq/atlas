@@ -1,10 +1,12 @@
 // The zone this computer's clock is in, read fresh each time and watched while Atlas runs: an app's
 // own Intl keeps the zone it launched in, so a Mac that sleeps in Kolkata and wakes in London would
 // go on saying Kolkata until relaunched. A Mac reads where /etc/localtime points, which macOS moves
-// with the clock; anywhere else, or when that can't be read, a new process's Intl says
+// with the clock; anywhere else, or when that can't be read, a new process's Intl says: a utility
+// process's, since a release's fuses forbid running Electron as Node
 // (docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md).
-import { execFile } from "node:child_process";
 import { readlinkSync } from "node:fs";
+import { join } from "node:path";
+import { utilityProcess } from "electron";
 
 export interface ZoneReading {
   platform: NodeJS.Platform;
@@ -16,19 +18,24 @@ export interface ZoneReading {
 
 /** How often the zone is read while Atlas runs, besides each time the computer wakes. */
 const EVERY_MS = 5 * 60_000;
-const ASK_INTL = "process.stdout.write(Intl.DateTimeFormat().resolvedOptions().timeZone)";
 
 const ON_THIS_COMPUTER: ZoneReading = {
   platform: process.platform,
   localtime: () => readlinkSync("/etc/localtime"),
   freshIntl: () =>
     new Promise((resolve) => {
-      execFile(
-        process.execPath,
-        ["-e", ASK_INTL],
-        { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 5_000, windowsHide: true },
-        (error, stdout) => resolve(!error && stdout.trim() ? stdout.trim() : null),
-      );
+      // time-zone-probe.ts, built beside main's index.js (electron.vite.config.ts).
+      const probe = utilityProcess.fork(join(__dirname, "time-zone-probe.js"), [], {
+        serviceName: "Atlas time zone",
+      });
+      const end = (zone: string | null) => {
+        clearTimeout(timer);
+        probe.kill();
+        resolve(zone);
+      };
+      const timer = setTimeout(() => end(null), 5_000);
+      probe.once("message", (zone: unknown) => end(typeof zone === "string" && zone ? zone : null));
+      probe.once("exit", () => end(null));
     }),
 };
 
