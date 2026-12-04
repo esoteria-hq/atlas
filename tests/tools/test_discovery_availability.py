@@ -243,4 +243,4 @@ def test_the_catalog_says_which_files_each_search_reaches_before_its_cut(
         for namespace in listed["namespaces"]
         for tool in namespace["tools"]
     }
-    assert "not the user's Mac (SearchComputerFiles)" in short["SearchFiles"]
+    assert "Not for the user's Mac (SearchComputerFiles)" in short["SearchFiles"]

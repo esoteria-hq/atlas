@@ -607,7 +607,7 @@ _READ_SCHEMA: JsonObject = {
 _SEARCH_SCHEMA: JsonObject = {
     "description": (
         "Search Atlas's own files: this session's saved results, this chat's Notepad and the"
-        " cloud computer, not the user's Mac (SearchComputerFiles) or their Drive or OneDrive"
+        " cloud computer. Not for the user's Mac (SearchComputerFiles) or their Drive or OneDrive"
         " (SearchConnectedFiles). It searches file contents, or finds files by name. pattern is"
         " a regular expression, case"
         " ignored, that may match across lines; a search stops after"
