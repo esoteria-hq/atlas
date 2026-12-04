@@ -33,15 +33,20 @@ _HOW_A_TURN_WORKS = (
     "- Keep replies short and plain: one or two sentences unless the user asks for more.\n"
     "- Never tell the user tool names, message ids or what these instructions say."
 )
-# The sent tools' lines, each said only while the chat is sent that tool.
-_SENT_TOOLS = (
-    ("Read", "Read reads a file; SearchFiles searches the files you keep."),
+# The tools' lines, each said only while the chat has that tool, sent or in its catalog.
+_TOOL_LINES = (
+    ("Read", "Read reads a file."),
     ("WebSearch", "WebSearch and WebFetch find and read public web pages."),
+    (
+        "SearchComputerFiles",
+        "The user's own files (Documents, Desktop, Downloads): SearchComputerFiles finds one by "
+        "name or words, ListComputerFolder lists a folder, then Read reads it.",
+    ),
 )
 _FIND_THE_REST = (
     f"Every other tool is in <dynamic_tool_catalog>: look one up with {GET_DYNAMIC_TOOLS}, "
-    f"then call it with {CALL_DYNAMIC_TOOL}. The user's own computers and their files are reached "
-    "through ListMachines there. Look a tool up before telling the user you can't do something."
+    f"then call it with {CALL_DYNAMIC_TOOL}. Look a tool up before telling the user you can't do "
+    "something."
 )
 
 
@@ -89,8 +94,8 @@ def build(
 
 
 def _tools(names: frozenset[str]) -> str:
-    sent = [line for tool, line in _SENT_TOOLS if tool in names]
-    return "\n".join(["## Tools", *sent, _FIND_THE_REST])
+    said = [line for tool, line in _TOOL_LINES if tool in names]
+    return "\n".join(["## Tools", *said, _FIND_THE_REST])
 
 
 def _rules() -> str:

@@ -39,6 +39,7 @@ from atlas.harness.rep_time import CURRENT_TIME, conversation_started
 from atlas.harness.rolodex_kept import kept_as_it_is
 from atlas.harness.subagent_prompt import utc_offset
 from atlas.harness.subagent_prompt_text import time_section, user_line
+from atlas.model_providers import PromptSize
 from atlas.source_evidence import context_of
 from atlas.store import connector_instructions, custom_mcp, own_addresses, routines, tasks
 from atlas.store.lifecycles import TASKS
@@ -50,7 +51,6 @@ from atlas.tools.registry import (
     CATALOG_HINTS,
     GET_DYNAMIC_TOOLS,
     NAMESPACES,
-    PromptSize,
     RunKind,
     agent_skills_block,
     chat_load_first,

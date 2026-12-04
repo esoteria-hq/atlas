@@ -24,7 +24,7 @@ from atlas.browser_state import OnTheScreen as OnTheScreen  # for the tools, whi
 from atlas.connection_problems import capture_problems
 from atlas.connector_action_words import Drafts as Drafts  # for the tools, which declare theirs
 from atlas.connector_action_words import Row as Row  # for the tools, which declare theirs
-from atlas.model_providers import PromptSize as PromptSize  # for the harness
+from atlas.model_providers import PromptSize
 from atlas.skills.catalog import one_look as one_look  # for the harness's prompt rebuilds
 from atlas.source_refs import capture_sources, current_sources
 from atlas.store import devices as stored_devices
@@ -606,17 +606,15 @@ def assemble_tools(
     *,
     users_own: bool = False,
     unserved: Collection[str] = (),
-    size: PromptSize = "full",
 ) -> tuple[list[JsonObject], list[JsonObject]]:
     """The toolset's defined tools with the bridges, and the pinned concrete catalog, narrowed
     before assembling: to `allowed` for a session already pinned, else to the toolset less the
     retired tools. `users_own` as `definitions`'. A defined tool in `unserved` (`unserved_sent`)
-    stays in the catalog, found rather than sent, as does a chat's tool the slim prompt doesn't
-    send (`size`, `discovery.defined`)."""
+    stays in the catalog, found rather than sent."""
     from atlas.tools.discovery import assemble, defined
 
     concrete = definitions(toolset, users_own=users_own)
-    defining = defined(toolset, size) - frozenset(unserved)
+    defining = defined(toolset) - frozenset(unserved)
     if allowed is not None:
         return assemble([tool for tool in concrete if tool["name"] in allowed], defining)
     return assemble([tool for tool in concrete if tool["name"] not in RETIRED], defining)
@@ -648,7 +646,6 @@ def kind_tools(
     working: frozenset[str] | None = None,
     users_own: bool = False,
     unserved: frozenset[str] = frozenset(),
-    size: PromptSize = "full",
 ) -> tuple[list[JsonObject], list[JsonObject]]:
     """The tools a session of `kind` pins, its defined tools with the bridges, and its catalog: its
     toolset's (`assemble_tools`), or for a session that already pinned some (`pinned`) narrowed
@@ -659,21 +656,17 @@ def kind_tools(
     would lose the rest for good (a run narrowed narrows again). A Subagent keeps its narrowing.
     A first pin is narrowed to `working` when given (a sealed run's tools that work now). The
     schemas are those the user's own work is offered (`users_own`), or other work's. `unserved`
-    and `size` as `assemble_tools`'."""
+    as `assemble_tools`'."""
     if pinned is None:
-        return assemble_tools(
-            kind.toolset, allowed=working, users_own=users_own, unserved=unserved, size=size
-        )
+        return assemble_tools(kind.toolset, allowed=working, users_own=users_own, unserved=unserved)
     root = not kind.sealed and not kind.subagent
     if root and renamed:
-        return assemble_tools(kind.toolset, users_own=users_own, unserved=unserved, size=size)
+        return assemble_tools(kind.toolset, users_own=users_own, unserved=unserved)
     if root:
         pinned = pinned | _ROOT_KEEPS
         if kind.name == "chat":
             pinned = pinned | defined_tools(kind.toolset)
-    return assemble_tools(
-        kind.toolset, allowed=pinned, users_own=users_own, unserved=unserved, size=size
-    )
+    return assemble_tools(kind.toolset, allowed=pinned, users_own=users_own, unserved=unserved)
 
 
 @dataclass(frozen=True)
@@ -709,9 +702,8 @@ def subagent_tools(kind: RunKind, facts: ToolFacts) -> frozenset[str]:
 
 
 def defined_tools(toolset: str, size: PromptSize = "full") -> frozenset[str]:
-    """The tools a kind of run defines in every request (`discovery.defined`): a chat's 21
-    always-sent tools less the two dynamic ones (its core ones on the slim prompt, `size`), or
-    the shared core and the run's own."""
+    """The tools a kind of run defines in every request (`discovery.defined`, by `size`): a
+    chat's always-sent tools less the two dynamic ones, or the shared core and the run's own."""
     from atlas.tools.discovery import defined
 
     return defined(toolset, size)

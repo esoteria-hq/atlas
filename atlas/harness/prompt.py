@@ -113,10 +113,10 @@ from atlas.harness.sending_prompt import (
 )
 from atlas.home_paths import TOP, shown
 from atlas.memory.store import prompt_blocks
+from atlas.model_providers import PromptSize
 from atlas.tools.registry import (
     ASK_USER_QUESTION,
     GET_DYNAMIC_TOOLS,
-    PromptSize,
     RunKind,
     capability_line,
     skill_catalog_prompt,

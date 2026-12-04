@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 from atlas.config import has_cloud_computer, rep_timezone
 from atlas.harness.chat_instructions import chat_facts
 from atlas.harness.prompt import Surface, Trigger, build_system_prompt, prompt_version
+from atlas.model_providers import PromptSize
 from atlas.store import model_keys, task_folders, tasks
 from atlas.store.frozen_prompts import (
     freeze_system_prompt,
@@ -29,10 +30,10 @@ from atlas.store.sessions import JsonObject, create_session, find_session
 from atlas.tool_names import OLD_TOOL_NAMES, current_names
 from atlas.tools.registry import (
     RETIRED,
-    PromptSize,
     ToolContext,
     capability_names,
     connected_connectors,
+    defined_tools,
     kind_tools,
     narrow_tools,
     off_the_line,
@@ -63,6 +64,12 @@ def _size(database: sqlite3.Connection, kind: RunKind) -> PromptSize:
     """The prompt a session of `kind` is built with: the user's chat's follows the model its calls
     go out on (`model_keys.prompt_size`); every other kind's is the full one."""
     return model_keys.prompt_size(database) if kind.users_chat else "full"
+
+
+def _left_to_find(kind: RunKind, size: PromptSize) -> frozenset[str]:
+    """The tools a session of `kind` would send that the prompt of `size` leaves in its catalog,
+    found with GetDynamicTools: on the slim prompt, all but the chat's core tools."""
+    return defined_tools(kind.toolset) - defined_tools(kind.toolset, size)
 
 
 def on_the_line(
@@ -147,8 +154,7 @@ def frozen(
             kind,
             working=_working(database, kind, devices),
             users_own=users_own,
-            unserved=unserved_sent(database, toolset),
-            size=size,
+            unserved=unserved_sent(database, toolset) | _left_to_find(kind, size),
         )
         freeze_tools(database, session_id, tools)
         freeze_tool_catalog(database, session_id, catalog)
@@ -221,8 +227,7 @@ def _refreshed(
         pinned=pinned,
         renamed=renamed,
         users_own=users_own,
-        unserved=unserved_sent(database, toolset),
-        size=size,
+        unserved=unserved_sent(database, toolset) | _left_to_find(kind, size),
     )
     freeze_tools(database, session_id, tools)
     freeze_tool_catalog(database, session_id, catalog)

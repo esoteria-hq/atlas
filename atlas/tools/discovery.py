@@ -125,16 +125,15 @@ CHAT_ALWAYS_SENT = frozenset(
         *NEWS_TOOLS,
     }
 )
-# A chat on the slim prompt (`PromptSize`, a model on the user's own server) defines only these:
-# replying, the user's files, memory, the Rolodex and the web. Each request carries every
-# definition, and a computer without a graphics card reads them all before the first word, so
-# every other chat tool waits in the catalog, found with GetDynamicTools
+# A chat on the slim prompt (`PromptSize`, a model on the user's own server) defines only these
+# of `CHAT_ALWAYS_SENT`: replying, reading a file, memory, the Rolodex and the web. Each request
+# carries every definition, and a computer without a graphics card reads them all before the
+# first word, so every other chat tool waits in the catalog, found with GetDynamicTools
 # (docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md).
 SLIM_CHAT_SENT = frozenset(
     {
         SEND_TO_USER,
         "Read",
-        "SearchFiles",
         "UpdateMemory",
         "RecallMemory",
         "SearchRolodex",
