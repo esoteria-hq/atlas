@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
 from atlas import files_computer
-from atlas.devices.devices import ENGINE_DEVICE_ID
 from atlas.memory.layout import SECTIONS
 from atlas.tool_names import current_tool_call
 
@@ -345,7 +344,7 @@ def on_their_computer(verb: Verb, rest: str) -> WordsFor:
         machine = text(arguments, "machineId")
         if machine is None:
             return None
-        return (verb, f"{rest} {files_computer.named(machine == ENGINE_DEVICE_ID)}")
+        return (verb, f"{rest} {files_computer.named(machine)}")
 
     return about
 

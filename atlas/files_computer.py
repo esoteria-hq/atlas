@@ -8,6 +8,8 @@ attaches that Device (`api.engine_device`); every other process keeps "Mac"."""
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+# The machineId of the engine's own Device (`devices.ENGINE_DEVICE_ID`), the computer Atlas runs on.
+ENGINE_MACHINE_ID = "engine"
 # What a computer is called, by its platform as the device line names it (`DevicePlatform`).
 WORDS: Mapping[str, str] = {"macos": "Mac", "windows": "PC", "linux": "computer"}
 
@@ -53,13 +55,12 @@ def engine_word() -> str:
     return of(_computers.engine) if _computers.engine is not None else word()
 
 
-def named(engine: bool | None) -> str:
-    """The computer a call goes to, as "your …" names it: the one Atlas runs on (`engine`), a
-    Mac's named by its machineId (False), or, named by none (None), "computers" while both
-    answer."""
-    if engine is None:
+def named(machine_id: str | None) -> str:
+    """The computer a call with `machine_id` goes to, as "your …" names it: the one Atlas runs
+    on for `ENGINE_MACHINE_ID`, else a Mac's; with none, "computers" while both answer."""
+    if machine_id is None:
         return "computers" if both() else word()
-    return engine_word() if engine else word()
+    return engine_word() if machine_id == ENGINE_MACHINE_ID else word()
 
 
 def of(platform: str) -> str:

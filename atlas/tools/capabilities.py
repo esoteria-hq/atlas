@@ -209,14 +209,14 @@ _GROUPS: tuple[_Group, ...] = (
     _Group("{computer} files", _tools("SearchComputerFiles")),
     # Named by what it reaches, not as "Commands" (its switch's name): a request about any app
     # with no connector of its own should bring it to mind.
-    _Group("any app's data on the Mac", _tools("Shell"), needs=OnTheMac("mac_commands")),
+    _Group("any app's data on a Mac", _tools("Shell"), needs=OnTheMac("mac_commands")),
     _Group(
         "commands that change the user's computer",
         _tools("RunMacCommand", "CheckMacCommand", "StopMacCommand"),
     ),
     _Group("Notes", _tools("MacReadNotes")),
-    _Group("Contacts on the Mac", _tools("FindMacContacts")),
-    _Group("Claude Code and Codex setup on the Mac", _tools("FetchConnectedActivity")),
+    _Group("Contacts on a Mac", _tools("FindMacContacts")),
+    _Group("Claude Code and Codex setup on the {computer}", _tools("FetchConnectedActivity")),
     _Group("Mail.app", _tools("SearchMacMail", "ReadMacMail", "DraftMacMail")),
     _Group(
         "Messages",

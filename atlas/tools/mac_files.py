@@ -91,7 +91,7 @@ async def mac_files_search(args: JsonObject, context: ToolContext) -> str:
             return answered
         answers.append(answered)
     found = sorted(
-        (each for answer in answers for each in answer.result["files"]),
+        (_as_found(each, answer) for answer in answers for each in answer.result["files"]),
         key=lambda each: each["changed"],
         reverse=True,
     )
@@ -223,6 +223,14 @@ async def read_on_mac(args: JsonObject, context: ToolContext) -> str:
 
 def _answer(answered: Answered, result: dict[str, Any]) -> str:
     return json.dumps({**on_mac(answered), **result}, ensure_ascii=False)
+
+
+def _as_found(found: JsonObject, answered: Answered) -> JsonObject:
+    """A file as the model reads it: from the computer Atlas runs on, which has no iCloud, without
+    whether it is only in iCloud."""
+    if answered.device_id != ENGINE_DEVICE_ID:
+        return found
+    return {key: value for key, value in found.items() if key != "only_in_icloud"}
 
 
 def _on_clock(found: JsonObject, zone: tzinfo) -> JsonObject:
@@ -382,9 +390,7 @@ def on_your_computer(verb: Verb, rest: str) -> Step:
     `files_computer` names the one its machineId goes to (both while it names none)."""
 
     def about(arguments: JsonObject) -> Words:
-        machine = text(arguments, "machineId")
-        engine = None if machine is None else machine == ENGINE_DEVICE_ID
-        return (verb, f"{rest} {files_computer.named(engine)}")
+        return (verb, f"{rest} {files_computer.named(text(arguments, 'machineId'))}")
 
     return Step((verb, f"{rest} Mac"), about=about)
 

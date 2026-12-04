@@ -8,7 +8,6 @@ import hashlib
 from dataclasses import dataclass
 
 from atlas import files_computer
-from atlas.devices.devices import ENGINE_DEVICE_ID
 from atlas.tools.on_the_mac import ask_mac
 from atlas.tools.registry import ToolContext, tool_error
 
@@ -50,7 +49,7 @@ async def mac_file_bytes(
         if isinstance(answered, str):
             return answered
         device_id = answered.device_id
-        computer = files_computer.named(device_id == ENGINE_DEVICE_ID)
+        computer = files_computer.named(device_id)
         read = answered.result
         if read["size"] > most_bytes:
             return tool_error(

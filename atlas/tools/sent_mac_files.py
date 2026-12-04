@@ -17,7 +17,6 @@ from pathlib import PurePosixPath
 
 from atlas import files_computer
 from atlas.coding_agent_kinds import MAC
-from atlas.devices.devices import ENGINE_DEVICE_ID
 from atlas.store import coding_jobs
 from atlas.store.coding_jobs import Job
 from atlas.tools.computer_commands import COMMANDS
@@ -113,7 +112,7 @@ async def _in_its_folder(path: str, context: ToolContext) -> MacFile | str:
     if name is not None:
         return MacFile(f"{str(answered.result['path']).rstrip('/')}/{name}")
     if not answered.result["more"]:
-        computer = files_computer.named(answered.device_id == ENGINE_DEVICE_ID)
+        computer = files_computer.named(answered.device_id)
         return f"{path} isn't on this {computer}. {_as_given()}"
     return await _read_briefly(path, context)
 

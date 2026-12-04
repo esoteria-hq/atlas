@@ -1,4 +1,4 @@
-"""Chat finds files anywhere on the rep's Mac: SearchComputerFiles and ListComputerFolder ask
+"""Chat finds files anywhere on the user's Mac: SearchComputerFiles and ListComputerFolder ask
 the Mac on
 the device line at the moment they run, and say plainly when no Mac can answer
 (.scratch/mac-files/issues/01-chat-finds-files-anywhere-on-the-mac.md)."""
