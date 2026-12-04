@@ -49,9 +49,10 @@ _SHARED = json.loads((Path(__file__).parent / "off_limits.json").read_text())
 def names_listed(listed: object) -> tuple[str, ...]:
     """A list of off_limits.json as names, refusing any other shape: a string read as a list would
     turn into single letters."""
-    if not isinstance(listed, list) or not all(isinstance(name, str) for name in listed):
+    names = cast(list[object], listed) if isinstance(listed, list) else None
+    if names is None or not all(isinstance(name, str) for name in names):
         raise ValueError(f"off_limits.json lists names as strings, not {listed!r}")
-    return tuple(cast(list[str], listed))
+    return tuple(cast(list[str], names))
 
 
 # Off-limits on every platform wherever they are, at any depth of the home folder or a folder
