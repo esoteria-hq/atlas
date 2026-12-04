@@ -1,6 +1,8 @@
 """The desktop release workflow: it builds only a tag on main, checks its notes before it builds,
-builds each native helper once, has CI check the Windows helper the release carries, and gives
-its signing secrets only to the step that signs, and none to a Linux build."""
+builds each native helper once, has CI check the Windows helper the release carries, gives its
+signing secrets only to the step that signs, and none to a Linux build; it builds and publishes
+Windows, checking its signatures only when it is signed; and a dry run builds what needs no secret
+from its own commit and publishes nothing."""
 
 import json
 import re
@@ -94,12 +96,15 @@ def test_the_desktop_release_gives_its_signing_secrets_only_to_the_step_that_sig
     [signs] = [
         step for step in jobs["build"]["steps"] if step.get("name") == "Build signed packages"
     ]
-    assert set(signs["env"]) == {
+    assert {name for name, value in signs["env"].items() if "secrets." in value} == {
         "CSC_LINK",
         "CSC_KEY_PASSWORD",
         "APPLE_ID",
         "APPLE_APP_SPECIFIC_PASSWORD",
         "APPLE_TEAM_ID",
+        "AZURE_TENANT_ID",
+        "AZURE_CLIENT_ID",
+        "AZURE_CLIENT_SECRET",
     }
 
 
@@ -129,11 +134,18 @@ def _value_on(expression: str, platform: str) -> str:
     return ""
 
 
+def _builds() -> list[dict[str, str]]:
+    """Every build a release makes, as the workflow's `builds` job lists them."""
+    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
+    [pick] = release["jobs"]["builds"]["steps"]
+    return json.loads(pick["env"]["BUILDS"])
+
+
 def test_no_signing_secret_reaches_a_linux_build() -> None:
     # A Linux AppImage has no code signature, and its build runs the same outside code as any.
     release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
     build = release["jobs"]["build"]
-    platforms = {entry["platform"] for entry in build["strategy"]["matrix"]["include"]}
+    platforms = {entry["platform"] for entry in _builds()}
     reaching = [
         (step.get("name"), name, _value_on(expression, "linux"))
         for step in cast(list[dict[str, Any]], build["steps"])
@@ -146,3 +158,45 @@ def test_no_signing_secret_reaches_a_linux_build() -> None:
     signs = next(s for s in build["steps"] if s.get("name") == "Build signed packages")
     assert _value_on(signs["env"]["APPLE_ID"], "darwin") == "secret:APPLE_ID"
     assert _value_on(signs["env"]["CSC_LINK"], "darwin") == "secret:MAC_CSC_LINK"
+
+
+def test_a_release_builds_and_publishes_windows() -> None:
+    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
+
+    assert {"os": "windows-latest", "platform": "win32", "arch": "x64"} in _builds()
+    assert "win32-x64" in release["jobs"]["promote"]["env"]["TARGETS"].split(",")
+
+
+def test_windows_signatures_are_checked_only_when_its_stamp_says_signed() -> None:
+    # Windows ships unsigned until there is a certificate (scripts/windows-release.mjs).
+    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
+    steps = cast(list[dict[str, Any]], release["jobs"]["build"]["steps"])
+    [verify] = [s for s in steps if s.get("name") == "Verify the Windows package"]
+    lines = [line.strip() for line in verify["run"].splitlines()]
+    signed = lines.index("if ($stamp.signed) {")
+
+    assert all("Get-AuthenticodeSignature" not in line for line in lines[:signed])
+    assert any("Get-AuthenticodeSignature" in line for line in lines[signed:])
+    assert any("check-desktop-fuses.mjs" in line for line in lines)
+    assert any("verify-desktop-package.py" in line for line in lines)
+
+
+def test_a_dry_run_builds_its_own_commit_with_no_secret_and_publishes_nothing() -> None:
+    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
+    jobs = cast(dict[str, dict[str, Any]], release["jobs"])
+    build, steps = jobs["build"], cast(list[dict[str, Any]], jobs["build"]["steps"])
+    [checkout] = [s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@")]
+    [dry] = [s for s in steps if s.get("name") == "Build unsigned packages (dry run)"]
+    pick = jobs["builds"]["steps"][0]["run"]
+
+    inputs = release[True]["workflow_dispatch"]["inputs"]  # YAML 1.1 reads the key `on` as true
+    assert inputs["dry_run"]["default"] is False
+    assert build["environment"] == "${{ !inputs.dry_run && 'desktop-signing' || '' }}"
+    assert checkout["with"]["ref"] == "${{ inputs.dry_run && github.sha || inputs.tag }}"
+    assert dry["if"] == "${{ inputs.dry_run }}"
+    assert "secrets." not in yaml.safe_dump(dry)
+    assert next(s for s in steps if s.get("name") == "Build signed packages")["if"] == (
+        "${{ !inputs.dry_run }}"
+    )
+    assert jobs["promote"]["if"] == "${{ !inputs.dry_run }}"
+    assert 'b["platform"] == "darwin"' in pick  # a Mac must be signed, which a dry run can't
