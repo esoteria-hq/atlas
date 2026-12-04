@@ -14,6 +14,7 @@ from atlas.store.search import match_expression
 from atlas.text_security import redact
 from atlas.tools.arguments import count, text
 from atlas.tools.registry import JsonObject, Step, ToolContext, register, tool_error
+from atlas.tools.step_verbs import Verb
 from atlas.tools.untrusted import FROM_OTHERS
 
 _DEFAULT_LIMIT, _MAX_LIMIT = 10, 25
@@ -146,7 +147,7 @@ _READ: JsonObject = {
 }
 
 
-def _on_the_computer(verb: str, rest: str) -> Step:
+def _on_the_computer(verb: Verb, rest: str) -> Step:
     """A step on the user's computer, named as `files_computer` calls it: a Mac, or off one the
     computer or PC Atlas runs on."""
     return Step((verb, f"{rest} Mac"), about=lambda _: (verb, f"{rest} {files_computer.word()}"))
