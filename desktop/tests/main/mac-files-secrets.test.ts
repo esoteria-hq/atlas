@@ -20,6 +20,8 @@ const SECRETS = [
   `${PROJECT}/.azure/accessTokens.json`,
   `${PROJECT}/.docker/config.json`,
   `${PROJECT}/.config/gcloud/credentials.db`,
+  `${PROJECT}/.config/gh/hosts.yml`,
+  `${PROJECT}/.config/git/credentials`,
   `${PROJECT}/.password-store/bank.gpg`,
   `${PROJECT}/.git-credentials`,
   "~/Documents/old mac/Library/Keychains/login.keychain-db",
@@ -29,6 +31,7 @@ const LOOK_ALIKES = [
   `${PROJECT}/ssh-notes/plan.md`,
   `${PROJECT}/.docker/Dockerfile`,
   `${PROJECT}/.config/app.yaml`,
+  `${PROJECT}/.config/git/ignore`,
   "~/Documents/dotfiles/.zshrc",
 ];
 
@@ -64,7 +67,7 @@ describe("a secret place below the home folder", () => {
       "ssh-notes",
     ]);
     expect(docker.entries.map((entry) => entry.name)).toEqual(["Dockerfile"]);
-    expect(config.entries.map((entry) => entry.name)).toEqual(["app.yaml"]);
+    expect(config.entries.map((entry) => entry.name).sort()).toEqual(["app.yaml", "git"]);
   });
 
   it("is refused when listed, searched in or read, by name or through a link", async () => {

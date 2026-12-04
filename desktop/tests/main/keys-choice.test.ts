@@ -11,6 +11,7 @@ import {
   unbound,
   dictateName,
   helperChord,
+  keyNameFor,
   refusal,
 } from "../../src/shared/keys";
 
@@ -121,6 +122,44 @@ describe("a chord refused", () => {
     ).toBe(
       "⌘ with a letter is a shortcut every app already uses (copy, paste, save…). Add ⌥, or pick another combo.",
     );
+  });
+
+  it("on Linux and Windows names the key as their keyboards print it", () => {
+    for (const platform of ["linux", "win32"]) {
+      expect(
+        refusal({ chord: chord("KeyE", { ctrl: true }), which: "dictate", other, platform }),
+      ).toBe("Ctrl+E moves or edits text when you type.");
+    }
+    // The key with the logo is Super on Linux, Win on Windows (where Win with a letter is the
+    // system's own).
+    expect(
+      refusal({
+        chord: chord("KeyC", { meta: true }),
+        which: "compose",
+        other: DEFAULT_KEYS.dictate,
+        platform: "linux",
+      }),
+    ).toBe(
+      "Super with a letter is a shortcut the system already uses. Add Alt, or pick another combo.",
+    );
+    for (const [platform, logo, held] of [
+      ["linux", "Super", "Super"],
+      ["win32", "Win", "Windows"],
+    ] as const) {
+      expect(
+        refusal({
+          chord: chord("KeyC", {}),
+          which: "compose",
+          other: DEFAULT_KEYS.dictate,
+          platform,
+        }),
+      ).toBe(
+        `Pick an F-key alone, or hold Ctrl, Alt or ${held} with that key, so typing never sets it off.`,
+      );
+      expect(keyNameFor({ key: chord("KeyK", { meta: true, alt: true }), platform })).toBe(
+        `Alt+${logo}+K`,
+      );
+    }
   });
 
   it("when it is the other key", () => {

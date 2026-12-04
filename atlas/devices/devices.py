@@ -55,7 +55,7 @@ CONNECTOR_NAMES: Mapping[str, str] = {
 # them (`api.engine_files`). A computer's files have one owner, the Atlas app on a Mac and the
 # engine's own Device anywhere else, so an app on any other platform never answers for Files
 # (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md).
-ENGINE_DEVICE_ID = "engine"
+ENGINE_DEVICE_ID = files_computer.ENGINE_MACHINE_ID
 
 
 class Line(Protocol):

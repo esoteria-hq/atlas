@@ -135,7 +135,7 @@ def test_a_tool_whose_account_isnt_connected_is_not_connected(
 
 
 @pytest.mark.parametrize(
-    "name", ["MacReadNotes", "SearchIMessages", "SearchMacFiles", "SearchObsidian"]
+    "name", ["MacReadNotes", "SearchIMessages", "SearchComputerFiles", "SearchObsidian"]
 )
 def test_a_mac_tool_with_no_mac_on_the_line_is_not_connected(
     name: str, nothing_connected: ToolContext

@@ -530,9 +530,12 @@ export function CardYourMove({ children }: { children: ReactNode }) {
 export const $printedCardWords = atom(0);
 
 function CardSayWords({ say }: { say: readonly Sayable[] }) {
-  const { caps, how } = useComposeKey();
+  const key = useComposeKey();
   const sayId = use(CardSayId);
-  const shown = say.filter((one) => one.run && !one.example && !one.clickOnly).slice(0, 3);
+  // With no key that reaches Atlas there is nothing to say: the card's own keys stay.
+  const shown = key
+    ? say.filter((one) => one.run && !one.example && !one.clickOnly).slice(0, 3)
+    : [];
   const prints = shown.length > 0;
   // Counted before paint, so the page's cue and the card's are never on one frame together.
   useLayoutEffect(() => {
@@ -543,7 +546,8 @@ function CardSayWords({ say }: { say: readonly Sayable[] }) {
   // The first time a lit card prints its words on this computer, its keycaps pulse once; never
   // again, and not under reduced motion (R30).
   const [pulse] = useState(() => shown.length > 0 && !prefersReducedMotion() && teachKeyOnce());
-  if (!shown.length) return null;
+  if (!key || !shown.length) return null;
+  const { how, caps } = key;
   const words = shown.map((one) => one.words);
   return (
     <>

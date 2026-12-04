@@ -52,7 +52,7 @@ CATALOG_HINTS: dict[str, str] = {
         "saying what Atlas sent or did."
     ),
     "SearchGlances": (
-        "Search what the user looked at on their Mac (pages, chats, any app) by words, day and app."
+        "Search what the user looked at on screen (pages, chats, any app) by words, day and app."
     ),
     "ReadGlance": "Read one Glance whole, after SearchGlances finds it.",
     "TodoWrite": (

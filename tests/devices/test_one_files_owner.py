@@ -185,4 +185,6 @@ def test_while_the_mac_sleeps_its_own_file_tools_are_held_back_though_the_engine
     )
 
     # The Mac's tools wait for it to wake; reading files goes on through the engine's own Device.
-    assert off_the_line(["OpenMacFile", "SearchMacFiles"], devices, asked=True) == {"OpenMacFile"}
+    assert off_the_line(["OpenMacFile", "SearchComputerFiles"], devices, asked=True) == {
+        "OpenMacFile"
+    }

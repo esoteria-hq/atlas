@@ -112,7 +112,8 @@ async def _in_its_folder(path: str, context: ToolContext) -> MacFile | str:
     if name is not None:
         return MacFile(f"{str(answered.result['path']).rstrip('/')}/{name}")
     if not answered.result["more"]:
-        return f"{path} isn't on this {files_computer.word()}. {_as_given()}"
+        computer = files_computer.named(answered.device_id)
+        return f"{path} isn't on this {computer}. {_as_given()}"
     return await _read_briefly(path, context)
 
 

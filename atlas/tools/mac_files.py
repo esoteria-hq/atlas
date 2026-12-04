@@ -1,11 +1,12 @@
-"""`SearchMacFiles` and `ListMacFolder`, and `Read` with a Mac's `machineId` (`read_on_mac`):
-files anywhere on the user's Mac, found with its own Spotlight and read at the moment Atlas asks
-(`atlas.devices`), never copied ahead of time
+"""`SearchComputerFiles` and `ListComputerFolder`, and `Read` with a Mac's `machineId`
+(`read_on_mac`): files anywhere on the user's Mac, found with its own Spotlight and read at the
+moment Atlas asks (`atlas.devices`), never copied ahead of time
 (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md); a PDF's scanned pages
 and a picture are read by looking at them (`file_words`). Times come from the Mac in Unix seconds
 and go to the model on the user's clock. Where the engine's own Device reads the files instead (a
 Self-hosted Atlas off a Mac), the tools say what that computer is called (`files_computer`) and
-what that Device reaches: the folders Files reads, searched by a walk, never Spotlight."""
+what that Device reaches: the folders Files reads, searched by a walk, never Spotlight. Beside a
+Mac with Files on, they say both, and each step names the computer its machineId goes to."""
 
 import json
 import mimetypes
@@ -28,6 +29,7 @@ from atlas.tools.registry import (
     OnTheMac,
     Step,
     ToolContext,
+    Words,
     register,
     tool_error,
 )
@@ -89,7 +91,7 @@ async def mac_files_search(args: JsonObject, context: ToolContext) -> str:
             return answered
         answers.append(answered)
     found = sorted(
-        (each for answer in answers for each in answer.result["files"]),
+        (_as_found(each, answer) for answer in answers for each in answer.result["files"]),
         key=lambda each: each["changed"],
         reverse=True,
     )
@@ -155,7 +157,7 @@ async def mac_folder_list(args: JsonObject, context: ToolContext) -> str:
     entries = [_on_clock(entry, zone) for entry in answered.result["entries"]]
     message = f"{answered.result['path']} holds {len(entries)} entries."
     if more := answered.result["more"]:
-        message += f" {more} more were left out: search in it with SearchMacFiles."
+        message += f" {more} more were left out: search in it with SearchComputerFiles."
     return _answer(
         answered, {"path": answered.result["path"], "entries": entries, "message": message}
     )
@@ -169,7 +171,9 @@ async def read_on_mac(args: JsonObject, context: ToolContext) -> str:
     over, was refused (live run 2026-11-12-23-39-36-5395)."""
     path = text(args, "path")
     if path is None:
-        return tool_error("path is required: a file's path from SearchMacFiles or a folder list.")
+        return tool_error(
+            "path is required: a file's path from SearchComputerFiles or a folder list."
+        )
     name = PurePosixPath(path).name
     picture = is_picture(name)
     named_type = mimetypes.guess_type(name)[0]
@@ -221,6 +225,14 @@ def _answer(answered: Answered, result: dict[str, Any]) -> str:
     return json.dumps({**on_mac(answered), **result}, ensure_ascii=False)
 
 
+def _as_found(found: JsonObject, answered: Answered) -> JsonObject:
+    """A file as the model reads it: from the computer Atlas runs on, which has no iCloud, without
+    whether it is only in iCloud."""
+    if answered.device_id != ENGINE_DEVICE_ID:
+        return found
+    return {key: value for key, value in found.items() if key != "only_in_icloud"}
+
+
 def _on_clock(found: JsonObject, zone: tzinfo) -> JsonObject:
     changed = datetime.fromtimestamp(found["changed"], UTC).astimezone(zone)
     return {**found, "changed": changed.isoformat()}
@@ -233,11 +245,31 @@ def _files(n: int) -> str:
 def machine_id() -> JsonObject:
     """The `machineId` parameter of the tools that find and read the user's files."""
     computer = files_computer.word()
-    return {
-        "type": "string",
-        "description": f"The {computer}'s machineId, from ListMachines or an earlier result, to"
-        f" stay on that {computer}; default the one the user used last.",
-    }
+    said = (
+        "The machineId of the computer to use: a Mac's, from ListMachines or an earlier result,"
+        f" or engine for {_atlas_runs_on()}; default the one the user used last."
+        if files_computer.both()
+        else f"The {computer}'s machineId, from ListMachines or an earlier result, to stay on"
+        f" that {computer}; default the one the user used last."
+    )
+    return {"type": "string", "description": said}
+
+
+def _atlas_runs_on() -> str:
+    """The computer Atlas runs on, whose files its own Device reads beside a Mac's."""
+    return f"the {files_computer.engine_word()} Atlas runs on"
+
+
+def beside_the_mac(does: str) -> str:
+    """What a call with machineId engine `does` (searches, lists a folder in, reads on) while
+    Files reads a Mac's files and those of the computer Atlas runs on; "" otherwise."""
+    if not files_computer.both():
+        return ""
+    return (
+        f" With machineId engine it {does} {_atlas_runs_on()} instead, only in the folders Files"
+        " reads there (its Desktop, Documents and Downloads, and documents mounted for Atlas, each"
+        " as switched on); a result names the computer that answered."
+    )
 
 
 def on_the_users_computer() -> str:
@@ -249,7 +281,8 @@ def on_the_users_computer() -> str:
         " code file, any other file of plain text (a coding job's transcript.jsonl among them), a"
         " notebook as its cells, or an email file (.eml, .msg) as its header, words and"
         " attachments' names, up to 50 MB (a PDF's scanned pages read by looking at them)"
-        f"{downloaded}. Find files there with SearchMacFiles and ListMacFolder."
+        f"{downloaded}.{beside_the_mac('reads the same on')} Find files there with"
+        " SearchComputerFiles and ListComputerFolder."
     )
 
 
@@ -283,7 +316,7 @@ def _search() -> JsonObject:
             " in their names) and/or words in their name. Returns them newest changed first, each"
             " with its path, size, when it changed, its kind and whether it is only in iCloud."
             " Narrow with kind, folder (~/Desktop, ~/Work/Clients, /Volumes/T7; default the whole"
-            " Mac) and after or before."
+            f" Mac) and after or before.{beside_the_mac('searches')}"
         )
         if files_computer.on_a_mac()
         else (
@@ -299,7 +332,8 @@ def _search() -> JsonObject:
             " PDFs have kind=pdf; kind=document includes Word and Pages but excludes PDF. When"
             " looking for a document whose format isn't known, omit kind and search its name"
             " first. A truncated search does not establish absence; narrow the filename or"
-            " folder. Not for listing a folder (ListMacFolder) or Obsidian notes (SearchObsidian)."
+            " folder. Not for listing a folder (ListComputerFolder) or Obsidian notes"
+            " (SearchObsidian)."
         ),
         "parameters": {
             "type": "object",
@@ -325,15 +359,19 @@ def _search() -> JsonObject:
 
 def _list() -> JsonObject:
     where, example = (
-        ("anywhere on the user's Mac", "~/Desktop, /Volumes/T7")
+        (
+            "anywhere on the user's Mac",
+            "~/Desktop, /Volumes/T7",
+        )
         if files_computer.on_a_mac()
         else (f"in {in_its_folders()}", "~/Documents, ~/Downloads")
     )
     return {
         "description": (
-            f"List one folder {where} (~ is their home folder). Returns its folders first, then"
-            " its files, each with its size and when it changed. Not for finding files by words"
-            " or name (SearchMacFiles)."
+            f"List one folder {where} (~ is the user's home folder)."
+            f"{beside_the_mac('lists a folder in')} Returns its folders first, then its files,"
+            " each with its size and when it changed. Not for finding files by words or name"
+            " (SearchComputerFiles)."
         ),
         "parameters": {
             "type": "object",
@@ -350,25 +388,29 @@ def _list() -> JsonObject:
 
 def on_your_computer(verb: Verb, rest: str) -> Step:
     """The step of a call on the user's computer, `rest` ending "your" and the computer named as
-    `files_computer` calls it."""
-    return Step((verb, f"{rest} Mac"), about=lambda _: (verb, f"{rest} {files_computer.word()}"))
+    `files_computer` names the one its machineId goes to (both while it names none)."""
+
+    def about(arguments: JsonObject) -> Words:
+        return (verb, f"{rest} {files_computer.named(text(arguments, 'machineId'))}")
+
+    return Step((verb, f"{rest} Mac"), about=about)
 
 
 register(
-    "SearchMacFiles",
+    "SearchComputerFiles",
     _search(),
     mac_files_search,
     in_toolset=lambda _toolset: _search(),
     needs=OnTheMac("mac_files"),
-    namespace="mac",
+    namespace="computer",
     step=on_your_computer("search", "files on your"),
 )
 register(
-    "ListMacFolder",
+    "ListComputerFolder",
     _list(),
     mac_folder_list,
     in_toolset=lambda _toolset: _list(),
     needs=OnTheMac("mac_files"),
-    namespace="mac",
+    namespace="computer",
     step=on_your_computer("look", "in a folder on your"),
 )

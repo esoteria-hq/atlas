@@ -2,10 +2,11 @@
 // finds (launch agents, shell startup files): off-limits to Files whatever the user asks
 // (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md) and unreadable to
 // Commands' box (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md).
-// Where keys and sign-ins are kept is off-limits to Files at any depth (a project's .ssh, a copy of
-// an old home folder among the user's documents), as on the engine's own Device
-// (atlas/devices/local_folders.py), the names both share read from one list
-// (atlas/devices/off_limits.json); the places a shell or macOS runs from only at a home folder.
+// Where keys and sign-ins are kept is off-limits at any depth (a project's .ssh, a copy of an old
+// home folder among the user's documents), to Files, Commands' box and a coding job's box alike,
+// as on the engine's own Device (atlas/devices/local_folders.py), the names the Mac and the engine
+// share read from one list (atlas/devices/off_limits.json); the places a shell or macOS runs from
+// only at a home folder.
 // Checked on where a path really is, so a link into one of these is off-limits too, and on
 // /System/Volumes/Data's spelling of the same place. macOS compares names without case.
 // Atlas started with a stand-in HOME (a verify run's `--files`) still guards the account's own home
@@ -15,8 +16,9 @@ import { basename, join } from "node:path";
 import shared from "../../../../atlas/devices/off_limits.json";
 
 /** Off-limits at any depth: the names every platform shares, and this Mac's keychains, browsers'
- * profiles and password managers as they are under a home folder. */
-const SECRETS: readonly string[] = [
+ * profiles and password managers as they are under a home folder. Commands' box and a coding
+ * job's box refuse them at any depth too. */
+export const SECRETS: readonly string[] = [
   ...shared.secrets,
   "Library/Keychains",
   // Browsers' profiles: saved passwords, cookies and sign-ins. Atlas's own Chrome (a self-hosted
@@ -56,10 +58,11 @@ export const SECRET_NAME_PATTERNS: readonly string[] = [
 ];
 const SECRET_NAMES = SECRET_NAME_PATTERNS.map((pattern) => new RegExp(`^${pattern}$`, "i"));
 
-/** Every off-limits place as a path from the root: the places above under `home` (HOME, `~` in
- * every path) and under `accountHome` (the macOS account's own home, never read from HOME; the
- * same folder unless Atlas was started with a stand-in HOME), and Atlas's own `atlasFolders`.
- * The secret places deeper down are `offLimitsOn`'s alone. */
+/** Every place off-limits from a root, as a path from the root: the places off-limits at a home
+ * folder under `home` (HOME, `~` in every path) and under `accountHome` (the macOS account's own
+ * home, never read from HOME; the same folder unless Atlas was started with a stand-in HOME), the
+ * system's keychains, and Atlas's own `atlasFolders`. The secret places, off-limits at any depth,
+ * are `SECRETS`, apart. */
 export function offLimitsRoots(
   home: string,
   accountHome: string,
@@ -67,7 +70,7 @@ export function offLimitsRoots(
 ): string[] {
   const homes = [...new Set([home, accountHome])];
   return [
-    ...homes.flatMap((folder) => [...SECRETS, ...AT_HOME].map((place) => join(folder, place))),
+    ...homes.flatMap((folder) => AT_HOME.map((place) => join(folder, place))),
     ...SYSTEM,
     ...atlasFolders,
   ];

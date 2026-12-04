@@ -443,14 +443,15 @@ def _start_schema(types: Mapping[SubagentType, str], *, listed: bool = True) -> 
                         **cast(JsonObject, SHAPE["properties"]),
                         "mac_path": {
                             "type": "string",
-                            "description": "A file on the user's Mac, by the path SearchMacFiles "
+                            "description": "A file on the user's computer, by the path"
+                            " SearchComputerFiles "
                             "gave.",
                         },
                     },
                 },
                 "description": "Optional array of images or videos to attach to the Subagent: a "
                 "file the user sent in this chat (message_file_id), one Atlas made, a path on the "
-                "cloud computer or a file on the user's Mac (mac_path). Files are read and "
+                "cloud computer or a file on the user's computer (mac_path). Files are read and "
                 "attached to the Subagent's context. Use to forward relevant media to any "
                 "Subagent (e.g. pass a user-attached image's message_file_id so the Subagent sees "
                 "the actual image rather than a prose description). A video goes only to "

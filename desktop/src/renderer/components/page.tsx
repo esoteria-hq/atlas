@@ -252,10 +252,11 @@ const ACTS_ON_ROW = "flex-none self-start pt-[9px]";
 /** The example, in the cue's look: the Compose key, "and ask", then the sentence, quoted, as a key
  * that asks it. Not drawn under 480 px of line; its phrase stays registered (R48). */
 function LineExampleCue({ example }: { example: LineExample }) {
-  const { how } = useComposeKey();
+  const key = useComposeKey();
   // While something on the page is lit, its words are the one invitation: the line's example
   // keeps its room but is not drawn (R122, W10).
   const quiet = useSomethingLit();
+  if (!key) return null;
   return (
     <span
       data-ask-cue=""
@@ -266,7 +267,7 @@ function LineExampleCue({ example }: { example: LineExample }) {
         quiet && "invisible",
       )}
     >
-      <span>{how}</span>
+      <span>{key.how}</span>
       <ComposeKeycaps />
       <span>and ask</span>
       <button
@@ -287,7 +288,7 @@ function LineExampleCue({ example }: { example: LineExample }) {
  * change waits out its Undo here, in the moves' place. */
 export function LineActs({ acts, className }: { acts: readonly LineAct[]; className?: string }) {
   const shown = acts.slice(0, 2);
-  const { how } = useComposeKey();
+  const key = useComposeKey();
   const waiting = useSaid(
     shown.flatMap(({ label, ...act }) =>
       act.primary && typeof label === "string" ? [{ ...act, words: label }] : [],
@@ -302,9 +303,9 @@ export function LineActs({ acts, className }: { acts: readonly LineAct[]; classN
   const said = shown.some((act) => act.primary && typeof act.label === "string");
   return (
     <div className={cn("flex items-center gap-1.5 max-[760px]:basis-full", className)}>
-      {said && (
+      {said && key && (
         <span className="mr-0.5 flex flex-none items-center gap-1 text-faint text-ink-3">
-          <span>{how}</span>
+          <span>{key.how}</span>
           <ComposeKeycaps />
           <span>and say</span>
         </span>

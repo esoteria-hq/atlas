@@ -210,7 +210,8 @@ DISMISSED_IS_NOT_DONE = "Dismissing a card doesn't mean its work is done."
 # (`coordinator_prompt`), each a run that has CodingAgent.
 CODE_CHANGES_HEADING = "## Code changes"
 _NEVER_RUN_IT = (
-    "never look for it, install it, or run it yourself with Shell or a command on their Mac, and "
+    "never look for it, install it, or run it yourself with Shell or a command on the user's"
+    " computer, and "
     "never write the change yourself instead."
 )
 
@@ -259,7 +260,8 @@ LEAVE_A_JOBS_WORK_TO_IT = (
     "and recordings it saved for you to attach or upload anywhere, and more work on it, "
     "checking or showing its files included, goes to that job with reply. Call a job by its "
     "title and say where its work is in words "
-    "(its Repository, or a new project on the user's Mac or on your cloud computer), never its "
+    "(its Repository, or a new project on the user's computer or on your cloud computer), never "
+    "its "
     "id or folder, in a message or a file you make for the user."
 )
 CHECKOUTS_STAY_OFF = (
@@ -381,6 +383,6 @@ FOUND_AT_THEIR_ASK = (
 # (`prompt_text.ROLODEX_USERS_WORD`).
 THE_USERS_CONTACTS = (
     'The user\'s contacts are the people in their Rolodex: "my contacts" means these pages, '
-    "unless they name their Mac, its Contacts app or an account's address book. When their words "
-    "truly fit both, ask which in one question."
+    "unless the user names the Mac, its Contacts app or an account's address book. When the "
+    "user's words truly fit both, ask which in one question."
 )

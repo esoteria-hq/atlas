@@ -201,7 +201,7 @@ atlas/
 │   │   ├── instantly_launch.py  # LaunchInstantlyCampaign: proposes an instantly.send card launching an Atlas campaign (chat only)
 │   │   ├── apple_notes.py       # MacReadNotes/read/create/append: Apple Notes on the user's Mac; supported requested edits execute within scope
 │   │   ├── imessage.py          # SearchIMessages/read, SendIMessage (an imessage.send card, its words and files in the file shape): Messages on the user's Mac
-│   │   ├── mac_files.py         # SearchMacFiles, ListMacFolder, and Read with a machineId: files anywhere on the user's Mac
+│   │   ├── mac_files.py         # SearchComputerFiles, ListComputerFolder, and Read with a machineId: files anywhere on the user's Mac
 │   │   ├── machines.py          # ListMachines: the user's computers and their machineIds
 │   │   ├── mac_file_bytes.py    # a Mac file's bytes a chunk at a time (files.read), checked against its fingerprint
 │   │   ├── file_words.py        # a file's words for the reading tools: a PDF's pages asked for, scanned pages read by a look, 20 a read
