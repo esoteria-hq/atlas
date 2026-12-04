@@ -1,7 +1,8 @@
 """Atlas's own connectors, the ones with code of their own (Google, Slack, HubSpot, Stripe and the
 rest), one entry each, in the order the Connectors page lists them within a shelf: the name the
-user knows it by, its tile, how it connects, the key file's names for Esoteria's client, its
-finance switch and whether an admin link is offered; and the page's shelves in order, which every
+user knows it by, its tile, how it connects, the key file's names for Esoteria's client and for
+its built-in desktop app, its finance switch and whether an admin link is offered, and how the user
+registers their own app; and the page's shelves in order, which every
 list of connectors follows (`in_page_order`).
 An app of the apps table is its `App` entry instead (`atlas.apps`). Data only
 (.scratch/connector-entries/spec.md, Decision 1): each layer keeps its own behaviour for a native

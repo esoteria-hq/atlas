@@ -219,6 +219,11 @@ the `token` kind (Slack, whose sign-in can't come back to an Atlas on the user's
 drawer gives the steps, Open its page, the manifest with Copy and Download (to Downloads,
 `window.atlas.files`), and a masked field for the token with Connect (`connectOwnApp`,
 `app/connectors/OwnAppTokenSetup.tsx`); it asks for a token every time, as each is a connection.
+Where the Mac download's built-in app signs in (`ownApp.builtIn` with no client ID saved,
+`signsInBuiltIn`), the drawer shows Connect at once with the usual words about Atlas's app, and the
+own app's setup sits folded under "Use your own Google app instead" (`OwnAppInstead`, Microsoft
+likewise); once one is saved there, the drawer shows it as above, and Change hands back to the
+built-in app.
 
 ## Public research
 

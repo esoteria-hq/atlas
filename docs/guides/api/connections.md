@@ -448,6 +448,20 @@ app's connector offers no admin link. GitHub, Link, QuickBooks (production keys 
 Pipedrive (an app goes live only with a public callback) and Reddit (API access needs Reddit's
 approval) have no steps.
 
+Google and Microsoft also have a built-in app: Esoteria's desktop app, whose client the Mac
+download's key file holds (`NativeConnector.built_in`, docs/guides/engine/config.md;
+docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md).
+A provider's client has one source, by precedence (`ClientSource`, `Providers.client_source`):
+Esoteria's hosted app, the user's own app, the built-in app. Saving an own app takes over from the
+built-in one; removing it hands back. The tile's `own_app.built_in` says the built-in app is there,
+so it is `offered` with no own app saved and the drawer shows Connect alone. The return address
+follows from the source (`sign_ins.return_address`): through the built-in app it is the engine's
+port at the root on the loopback host its vendor takes (`sign_in_return.loopback_return`:
+`http://127.0.0.1:8700/` for Google's desktop client, `http://localhost:8700/` for Microsoft's
+`http://localhost` registration), so the engine takes a sign-in's return at `GET /` as at
+`/oauth/callback`, with no token (`auth._is_sign_in_return`). Microsoft's built-in app is a public
+client: its token requests carry no secret (`oauth._client`).
+
 Slack's sign-in returns only to https, so its own app is one whose token the user pastes
 (`OwnAppSteps.token`, a `PastedToken`; the sign-in's `OwnToken`): its `own_app` is the `token`
 kind, carrying the manifest (`slack.manifest`: Atlas's user scopes, no bot, token rotation off)

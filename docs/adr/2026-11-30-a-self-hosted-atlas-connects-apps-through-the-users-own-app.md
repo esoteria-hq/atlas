@@ -56,3 +56,10 @@ client and Google connects in one click, the own app moving under Advanced. The 
 the signed build, not the source: Google's API terms say developer credentials may not be embedded
 in open-source projects (developers.google.com/terms, 4(b)(1)). Microsoft has no such cap, so its
 one click (a public client, no secret) can come first.
+
+## Later (2026-12-04)
+
+The official Mac download carries Esoteria's desktop apps for Google and Microsoft, so both connect
+with Connect alone, and the own app moves under "Use your own Google app instead"
+(docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md).
+The client IDs stay out of the source, in the signed build's key file.
