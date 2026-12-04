@@ -41,8 +41,9 @@ require registered-app setup and reconnect. See
   user knows it by, its tile, how it connects, the key file's names for Esoteria's client, its
   finance switch and admin link, the steps for registering the user's own app with the vendor
   where Esoteria's client isn't set up (`OwnAppSteps`, each vendor's in `atlas/own_app_steps.py`,
-  `docs/guides/api/connections.md`, The user's own app), the key file's names for Esoteria's built-in desktop app and the loopback host
-  its return goes to (`BuiltInApp`: Google's and Microsoft's), and `SHELVES`, the Connectors page's shelves in order, which
+  `docs/guides/api/connections.md`, The user's own app), the key file's names for Esoteria's built-in desktop app and how
+  its return comes back (`BuiltInApp`: a `Loopback` host for Google's and Microsoft's, Esoteria's
+  https page to `ReturnThrough` for Slack's), and `SHELVES`, the Connectors page's shelves in order, which
   orders every list of connectors (`in_page_order`): the page's tiles, and the sign-ins Settings
   and onboarding offer (`Providers.names()`). The store's `PROVIDER_NAMES` (the natives', then
   the apps'), the tiles and lines, `FINANCE_SWITCHES` and the providers set up from the key file come from them; each layer's own

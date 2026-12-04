@@ -94,12 +94,14 @@
   `~/Library/Logs/Atlas/`) or a systemd user unit
   (`~/.config/systemd/user/atlas.service`, whose `EnvironmentFile` is `keys.env`), with
   `ATLAS_HOME` set (docs/adr/2026-11-29-a-self-hosted-atlas-installs-with-one-command.md).
-  The official Mac download's key file also holds Esoteria's built-in apps for Google and
-  Microsoft, `GOOGLE_DESKTOP_CLIENT_ID`, `GOOGLE_DESKTOP_CLIENT_SECRET` and `MS_DESKTOP_CLIENT_ID`
-  (a public client, so no secret), put there by the signed build, never by the source; read with
+  The official Mac download's key file also holds Esoteria's built-in apps for Google,
+  Microsoft and Slack, `GOOGLE_DESKTOP_CLIENT_ID`, `GOOGLE_DESKTOP_CLIENT_SECRET`,
+  `MS_DESKTOP_CLIENT_ID` and `SLACK_DESKTOP_CLIENT_ID` (the last two public clients, so no
+  secret), put there by the signed build, never by the source; read with
   `secret(name)` as `Providers` is made, by the names each connector entry gives
   (`NativeConnector.built_in`;
-  docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md).
+  docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md,
+  docs/adr/2026-12-04-a-self-hosted-atlas-connects-slack-through-esoterias-built-in-app.md).
 
 - The outbound watchdog's `outbound_check:` (`integrations.outbound_watchdog.outbound_check()`,
   read as `atlas serve` and `atlas worker` start, and only under a unit with `WatchdogSec=`):

@@ -223,7 +223,10 @@ Where the Mac download's built-in app signs in (`ownApp.builtIn` with no client 
 `signsInBuiltIn`), the drawer shows Connect at once with the usual words about Atlas's app, and the
 own app's setup sits folded under "Use your own Google app instead" (`OwnAppInstead`, Microsoft
 likewise); once one is saved there, the drawer shows it as above, and Change hands back to the
-built-in app.
+built-in app. Slack's token setup folds the same way (`OwnAppTokenInstead`), opening with the one
+line that an app of the user's own reads channel history faster, as Slack lets Atlas's app read
+15 messages a minute; its submit is named "Connect with your token" there, beside the drawer's
+Connect.
 
 ## Public research
 

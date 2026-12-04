@@ -448,7 +448,7 @@ app's connector offers no admin link. GitHub, Link, QuickBooks (production keys 
 Pipedrive (an app goes live only with a public callback) and Reddit (API access needs Reddit's
 approval) have no steps.
 
-Google and Microsoft also have a built-in app: Esoteria's desktop app, whose client the Mac
+Google, Microsoft and Slack also have a built-in app: Esoteria's desktop app, whose client the Mac
 download's key file holds (`NativeConnector.built_in`, docs/guides/engine/config.md;
 docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md).
 A provider's client has one source, by precedence (`ClientSource`, `Providers.client_source`):
@@ -461,6 +461,17 @@ port, with no path, on the loopback host its vendor takes (`sign_in_return.loopb
 `http://localhost` registration); the browser asks for it at the root, so the engine takes a sign-in's return at `GET /` as at
 `/oauth/callback`, with no token (`auth._is_sign_in_return`). Microsoft's built-in app is a public
 client: its token requests carry no secret (`oauth._client`).
+
+Slack's built-in app is a public client too, with PKCE on and token rotation off (docs/adr/2026-12-04-a-self-hosted-atlas-connects-slack-through-esoterias-built-in-app.md). Slack
+takes no http return address from it, so its return address is Esoteria's https page
+(`ReturnThrough`, `sign_in_return.through`), and the sign-in's state carries the engine's port
+(`v1.<profile>.<random>.<port>`, `SignInReturn.port`); the page sends the browser on to
+`http://127.0.0.1:<port>/` with the same query, and the engine accepts only the exact state it
+handed out. Slack's page gets the S256 challenge (`slack.consent_url`), and the exchange sends the
+client ID and verifier in the form with no secret and the same https address (`slack._client`).
+The token comes back with no refresh token and is kept with no expiry, as a pasted one is; a
+refresh token Slack does give is kept and refreshed by the client ID alone. The pasted token
+below still connects beside it; the tile's `own_app` is the `token` kind with `built_in: true`.
 
 Slack's sign-in returns only to https, so its own app is one whose token the user pastes
 (`OwnAppSteps.token`, a `PastedToken`; the sign-in's `OwnToken`): its `own_app` is the `token`
