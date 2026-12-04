@@ -7,12 +7,13 @@ import json
 import re
 from datetime import UTC, datetime, tzinfo
 
+from atlas import files_computer
 from atlas.config import rep_timezone
 from atlas.store import glances
 from atlas.store.search import match_expression
 from atlas.text_security import redact
 from atlas.tools.arguments import count, text
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import JsonObject, Step, ToolContext, register, tool_error
 from atlas.tools.untrusted import FROM_OTHERS
 
 _DEFAULT_LIMIT, _MAX_LIMIT = 10, 25
@@ -144,12 +145,19 @@ _READ: JsonObject = {
     },
 }
 
+
+def _on_the_computer(verb: str, rest: str) -> Step:
+    """A step on the user's computer, named as `files_computer` calls it: a Mac, or off one the
+    computer or PC Atlas runs on."""
+    return Step((verb, f"{rest} Mac"), about=lambda _: (verb, f"{rest} {files_computer.word()}"))
+
+
 register(
     "SearchGlances",
     _SEARCH,
     search_glances,
     namespace="atlas",
-    step=("search", "what you looked at on your Mac"),
+    step=_on_the_computer("search", "what you looked at on your"),
     status="remembering",
 )
 register(
@@ -157,6 +165,6 @@ register(
     _READ,
     read_glance,
     namespace="atlas",
-    step=("read", "something you looked at on your Mac"),
+    step=_on_the_computer("read", "something you looked at on your"),
     status="remembering",
 )

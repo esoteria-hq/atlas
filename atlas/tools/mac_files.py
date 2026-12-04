@@ -360,7 +360,7 @@ def _search() -> JsonObject:
 def _list() -> JsonObject:
     where, example = (
         (
-            f"anywhere on the user's Mac{beside_the_mac('lists a folder in')}",
+            "anywhere on the user's Mac",
             "~/Desktop, /Volumes/T7",
         )
         if files_computer.on_a_mac()
@@ -368,9 +368,10 @@ def _list() -> JsonObject:
     )
     return {
         "description": (
-            f"List one folder {where} (~ is their home folder). Returns its folders first, then"
-            " its files, each with its size and when it changed. Not for finding files by words"
-            " or name (SearchComputerFiles)."
+            f"List one folder {where} (~ is the user's home folder)."
+            f"{beside_the_mac('lists a folder in')} Returns its folders first, then its files,"
+            " each with its size and when it changed. Not for finding files by words or name"
+            " (SearchComputerFiles)."
         ),
         "parameters": {
             "type": "object",

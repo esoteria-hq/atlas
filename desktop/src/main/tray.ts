@@ -120,15 +120,21 @@ function trayMenu(ports: TrayPorts): Menu {
 export function voiceItems(ports: TrayPorts, state: TrayState): MenuItemConstructorOptions[] {
   const ready = voiceReady(state);
   const keys = state.keys ?? defaultKeys(process.platform);
+  const health = state.keysHealth ?? HEALTHY;
   const dictateChord =
     keys.dictate !== "fn"
       ? systemAccelerator({ chord: keys.dictate, platform: process.platform })
       : null;
+  // A key another app holds never reaches Atlas, so the menu names none for it.
+  const dictateHeld = health.taken.includes("dictate");
+  const composeChord = health.taken.includes("compose")
+    ? null
+    : systemAccelerator({ chord: keys.compose, platform: process.platform });
   return [
     {
       // A chord sits in the menu's key column like Compose's; fn and Right Ctrl aren't chords a
       // menu can show there, so they ride the words in brackets.
-      label: `${state.dictate === "listening" ? "Stop dictation" : state.dictate === "working" ? "Finishing dictation…" : "Start dictation"}${dictateChord ? "" : ` (${dictateKeyWord(keys, state.keysHealth ?? HEALTHY, process.platform)})`}`,
+      label: `${state.dictate === "listening" ? "Stop dictation" : state.dictate === "working" ? "Finishing dictation…" : "Start dictation"}${dictateChord || dictateHeld ? "" : ` (${dictateKeyWord(keys, health, process.platform)})`}`,
       ...(dictateChord && { accelerator: dictateChord, registerAccelerator: false }),
       enabled:
         state.dictate === "listening" ||
@@ -142,12 +148,7 @@ export function voiceItems(ports: TrayPorts, state: TrayState): MenuItemConstruc
           : ["listening", "working"].includes(state.compose)
             ? "Stop Compose"
             : "Compose",
-      ...(systemAccelerator({ chord: keys.compose, platform: process.platform })
-        ? {
-            accelerator:
-              systemAccelerator({ chord: keys.compose, platform: process.platform }) ?? undefined,
-          }
-        : {}),
+      ...(composeChord ? { accelerator: composeChord } : {}),
       registerAccelerator: false,
       enabled:
         state.compose === "listening" ||
