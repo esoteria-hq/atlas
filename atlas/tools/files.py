@@ -29,7 +29,7 @@ from atlas.connections.files import (
     words_or_bytes,
 )
 from atlas.connections.reach import NO_SLACK, NotConnected, Reach, not_allowed
-from atlas.integrations import file_text, google_drive
+from atlas.integrations import file_text, google, google_drive
 from atlas.integrations.errors import ProviderError, may_have_done
 from atlas.integrations.file_types import FileItem
 from atlas.integrations.slack_files import FileLink, SlackFile, slack_file
@@ -85,7 +85,7 @@ async def connected_files_search(args: JsonObject, context: ToolContext) -> str:
     found.sort(key=lambda pair: pair[1].modified, reverse=True)
     result: dict[str, Any] = {
         "files": [_listed(reach, item) for reach, item in found[:limit]],
-        "message": _found(len(found[:limit])),
+        "message": _found(len(found[:limit])) + _only_atlas_files(reaches),
     }
     removed = await _removed(context, searched, wanted, limit)
     if removed:
@@ -371,6 +371,19 @@ def _listed(reach: Reach, item: FileItem) -> JsonObject:
         "owner": item.owner,
         "link": item.link,
     }
+
+
+def _only_atlas_files(reaches: list[Reach]) -> str:
+    """What Drive leaves out of a search of a Google account that holds only `drive.file`."""
+    if not any(
+        reach.connection.provider == "google" and not google.all_of_drive(reach.connection.scopes)
+        for reach in reaches
+    ):
+        return ""
+    return (
+        " In Google Drive, Atlas finds only the files it made; it reads any other Google Doc,"
+        " Sheet or Slides file by the link the user gives."
+    )
 
 
 def _found(count: int) -> str:

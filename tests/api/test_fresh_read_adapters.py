@@ -312,6 +312,66 @@ async def test_google_reads_a_document_without_its_comments_when_drive_fails_to_
     assert "open_comments" not in fresh.context
 
 
+def _drive_change(account: Connection, file_id: str) -> observations.Observation:
+    google_event_bindings.save(
+        ROUTE,
+        google_event_bindings.Binding(account.id, "drive", (google_event_bindings.WHOLE_DRIVE,), 1),
+    )
+    return observations.Observation(
+        "google.drive",
+        account.id,
+        file_id,
+        "v1",
+        NOW,
+        {
+            "route": ROUTE,
+            "binding_revision": 1,
+            "account_grants": observations.grants_of(account),
+            "selected_resource": google_event_bindings.WHOLE_DRIVE,
+            "item": file_id,
+        },
+    )
+
+
+async def test_google_a_users_own_document_drive_no_longer_shows_atlas_reads_through_docs(
+    database: sqlite3.Connection, google: Google, task: tasks.Task
+) -> None:
+    google.fake.drive(ADDRESS).add(
+        DriveFile(
+            "proposal",
+            "Northwind pilot proposal",
+            GOOGLE_DOC,
+            text="$18,000 for the 90-day pilot",
+            comments=[DriveComment("c1", "Lee Park", "Approve?", "2026-11-19T09:00:00.000Z")],
+            given_to_atlas=False,
+        )
+    )
+
+    fresh = await google_event_context.read(
+        google.using, task, _drive_change(google.account, "proposal"), None
+    )
+
+    assert "$18,000 for the 90-day pilot" in str(fresh.context)
+    assert "open_comments" not in fresh.context
+    assert _unchanged(database, task)
+
+
+async def test_google_another_of_the_users_own_files_drive_no_longer_shows_atlas_reads_absent(
+    database: sqlite3.Connection, google: Google, task: tasks.Task
+) -> None:
+    google.fake.drive(ADDRESS).add(
+        DriveFile("contract", "Q3 contract.pdf", "application/pdf", given_to_atlas=False)
+    )
+
+    fresh = await google_event_context.read(
+        google.using, task, _drive_change(google.account, "contract"), None
+    )
+
+    assert fresh.context["source_absent"] is True
+    assert fresh.context["current_resource"] is None
+    assert _unchanged(database, task)
+
+
 async def test_google_an_item_outside_its_binding_is_fenced(
     database: sqlite3.Connection, google: Google, task: tasks.Task
 ) -> None:

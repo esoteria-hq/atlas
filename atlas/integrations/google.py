@@ -88,3 +88,9 @@ def products(scopes: tuple[str, ...]) -> list[str]:
         for product, scope in PRODUCTS
         if any(held in scopes for held in (scope, *_BROADER.get(scope, ())))
     ]
+
+
+def all_of_drive(scopes: tuple[str, ...]) -> bool:
+    """Whether the account granted all of Drive, as accounts connected before Drive became only
+    the files Atlas makes did, so Drive shows Atlas every file in it."""
+    return any(scope in scopes for scope in _BROADER[f"{_SCOPE}drive.file"])

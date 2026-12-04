@@ -372,6 +372,9 @@ class _OneDrive:
         http = line.http
         return await line.call(lambda token: onedrive.item(http, token, file_id))
 
+    async def readable(self, line: Line, file_id: str) -> FileItem:
+        return await self.item(line, file_id)
+
     async def download(self, line: Line, file_id: str) -> bytes:
         http = line.http
         return await line.call(lambda token: onedrive.download(http, token, file_id))

@@ -1,0 +1,175 @@
+"""The user's own Google files, which Drive shows Atlas only when Atlas made them or was given them
+(`drive.file`): a Google Doc, Sheet or Slides file the user names by its link or id reads through
+its own API; another of their files is refused with what Atlas can read instead; a search finds
+only what Drive shows Atlas and says so; and an account that granted all of Drive earlier keeps
+reading it."""
+
+import json
+from dataclasses import replace
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from atlas.integrations.google import GOOGLE_SCOPES
+from tests.api.action_decisions import commit
+from tests.api.action_decisions import result as reviewed
+from tests.api.google_accounts import connect_google
+from tests.api.rpc import Rpc
+from tests.api.tool_results import result_item
+from tests.fakes.documents import pdf_with
+from tests.fakes.fake_google import FakeGoogle
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.google_data import GOOGLE_DOC, GOOGLE_SHEET, GOOGLE_SLIDES, DriveFile
+
+type Json = dict[str, Any]
+
+USER = "rowan@example.com"
+PDF = "application/pdf"
+ALL_OF_DRIVE = "https://www.googleapis.com/auth/drive.readonly"
+CANT_OPEN = (
+    "Google doesn't let Atlas open this file. Atlas reads any Google Doc, Sheet or Slides file by"
+    " its link, and in Drive the files it made; for another file, ask the user to send it in this"
+    " chat."
+)
+
+NOT_SHOWN = (
+    "Google Drive doesn't show Atlas this file: it works only with the files it made in Drive."
+    " Atlas reads a Google Doc, Sheet or Slides file the user names (ReadConnectedFile); to send"
+    " one, put its link in the message."
+)
+
+
+def run_tool(fake_openai: FakeOpenAI, rpc: Rpc, name: str, arguments: Json) -> Json:
+    fake_openai.reply(ToolCall(name, arguments, call_id="call-1"))
+    fake_openai.reply("Done.")
+    session_id = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session_id, "Look it up")
+    result = json.loads(result_item(fake_openai, "call-1")["output"])
+    if "approval_id" in result:
+        return reviewed(commit(fake_openai, rpc, events))
+    return result
+
+
+def read(fake_openai: FakeOpenAI, rpc: Rpc, file_id: str) -> Json:
+    return run_tool(fake_openai, rpc, "ReadConnectedFile", {"account": USER, "file_id": file_id})
+
+
+def users_own(*files: DriveFile) -> list[DriveFile]:
+    return [replace(found, given_to_atlas=False) for found in files]
+
+
+@pytest.fixture
+def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
+    return connect_google(rpc, browser, fake_google, USER)
+
+
+@pytest.mark.usefixtures("connected")
+def test_the_users_own_google_doc_reads_by_its_link(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    fake_google.drive(USER).add(
+        *users_own(DriveFile("plan-7", "Account plan", GOOGLE_DOC, text="Renewal: March 3."))
+    )
+
+    result = read(fake_openai, rpc, "https://docs.google.com/document/d/plan-7/edit?tab=t.0")
+
+    assert (result["name"], result["type"]) == ("Account plan", "Google Doc")
+    assert "Renewal: March 3." in result["text"]
+
+
+@pytest.mark.usefixtures("connected")
+def test_the_users_own_google_sheet_reads_by_its_id_as_csv(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    sheets = {"Q4": [["Plan", "Price"], ["Enterprise", "$40"]]}
+    fake_google.drive(USER).add(
+        *users_own(DriveFile("prices", "Price list", GOOGLE_SHEET, sheets=sheets))
+    )
+
+    result = read(fake_openai, rpc, "prices")
+
+    assert (result["name"], result["type"]) == ("Price list", "Google Sheet")
+    assert result["text"] == "Sheet: Q4\nPlan,Price\nEnterprise,$40"
+
+
+@pytest.mark.usefixtures("connected")
+def test_the_users_own_slides_read_by_their_link_slide_by_slide(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    deck = DriveFile(
+        "pitch", "Pitch", GOOGLE_SLIDES, text="Northwind pilot\n\nPrice: $18,000", slides=2
+    )
+    fake_google.drive(USER).add(*users_own(deck))
+
+    result = read(fake_openai, rpc, "https://docs.google.com/presentation/d/pitch/edit#slide=1")
+
+    assert (result["name"], result["type"]) == ("Pitch", "Google Slides")
+    assert result["text"] == "Slide 1\nNorthwind pilot\n\nSlide 2\nPrice: $18,000"
+
+
+@pytest.mark.usefixtures("connected")
+def test_another_of_the_users_own_files_is_refused_with_what_atlas_reads_instead(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    contract = DriveFile("contract", "Q3 contract.pdf", PDF, content=pdf_with("Net 30"))
+    fake_google.drive(USER).add(*users_own(contract))
+
+    result = read(fake_openai, rpc, "contract")
+
+    assert result == {"error": CANT_OPEN}
+
+
+@pytest.mark.usefixtures("connected")
+def test_a_search_finds_only_what_drive_shows_atlas_and_says_so(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    made = DriveFile("made", "Acme proposal", GOOGLE_DOC)
+    fake_google.drive(USER).add(made, *users_own(DriveFile("own", "Acme notes", GOOGLE_DOC)))
+
+    result = run_tool(fake_openai, rpc, "SearchConnectedFiles", {"name": "Acme"})
+
+    assert [found["file_id"] for found in result["files"]] == ["made"]
+    assert result["message"] == (
+        "Found 1 file. In Google Drive, Atlas finds only the files it made; it reads any other"
+        " Google Doc, Sheet or Slides file by the link the user gives."
+    )
+
+
+def test_an_account_that_granted_all_of_drive_earlier_still_reads_its_own_files(
+    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    connect_google(rpc, browser, fake_google, USER, scopes=[*GOOGLE_SCOPES, ALL_OF_DRIVE])
+    contract = DriveFile("contract", "Q3 contract.pdf", PDF, content=pdf_with("Net 30"))
+    fake_google.drive(USER).add(*users_own(contract))
+
+    found = run_tool(fake_openai, rpc, "SearchConnectedFiles", {"name": "contract"})
+    result = read(fake_openai, rpc, "contract")
+
+    assert [each["file_id"] for each in found["files"]] == ["contract"]
+    assert found["message"] == "Found 1 file."
+    assert "Net 30" in result["text"]
+
+
+@pytest.mark.usefixtures("connected")
+def test_the_users_own_google_doc_is_refused_as_an_attachment_before_any_card(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    fake_google.drive(USER).add(
+        *users_own(DriveFile("plan-7", "Account plan", GOOGLE_DOC, text="Renewal: March 3."))
+    )
+
+    result = run_tool(
+        fake_openai,
+        rpc,
+        "email_send",
+        {
+            "to": ["priya@acme.com"],
+            "subject": "Plan",
+            "body": "Attached.",
+            "attachments": [{"file_id": "plan-7"}],
+        },
+    )
+
+    assert result == {"error": NOT_SHOWN}
+    assert fake_google.sent(USER) == []
