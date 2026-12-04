@@ -214,8 +214,12 @@ routine results/questions on Approvals.
   file links, a campaign's footer, a whole-channel mention; `site_send_clear` for a website send,
   whose button mustn't pay, buy, book, delete, cancel or change access, matched by stem ("Start
   subscription", "Make a donation"; a button that pays, `store.site_buttons`, also takes the passkey); `clear_of_floor` for the rest), and in a
-  Subagent or a round, short of Always allow, which skips the review. With no reviewer in the
-  run the review fails, so the card waits too. Such a card is itself what the user gets
+  Subagent or a round, short of Always allow, which skips the review, but not in a run that
+  has read outside content (`sends.skips_review`, `outside_content.read`: work the user's own
+  words didn't start, or a session holding a result of a tool whose results are others' words),
+  where the reviewer checks the send first
+  (`docs/adr/2026-12-04-always-allow-sends-after-outside-content-are-reviewed.md`). With no
+  reviewer in the run the review fails, so the card waits too. Such a card is itself what the user gets
   (`auto_review_gate._kept`, `sends.reaches_people`), never an Auto Review card, with the
   reason kept on the block (`auto_review_blocks.carded`), waiting at the block itself whether or
   not Atlas retries: the model is told the draft waits on its card (`DRAFT_WAITS`), and a retry

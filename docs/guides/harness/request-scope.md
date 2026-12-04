@@ -9,6 +9,10 @@ log-record boundary also scrubs exception text. See
 `docs/adr/2026-10-17-credentials-stay-in-trusted-transports.md` for coverage and limits.
 
 The transport adds engine-owned `atlas_source` metadata to every model-visible function result.
+A result of a tool whose results hold words others wrote (`registry.from_others`: every app's,
+the web's and the computers' tools, and the Atlas tools that declare it) also carries
+`untrusted`, the `FROM_OTHERS` line, whatever the tool itself returned; each transport passes
+`from_others` to `source_evidence.tool_result`, which requires it.
 Existing object fields stay available; a non-object or a payload already claiming `atlas_source`
 is enclosed under `result` instead. Tool name and call identity come from stored execution,
 never payload fields. Original stored results and UI summaries retain their existing shape;
