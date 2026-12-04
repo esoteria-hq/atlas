@@ -30,6 +30,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (home / "Documents").mkdir(parents=True)
     (home / "Documents" / "Acme notes.md").write_text("Dana runs ops at Acme.")
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.setattr(config_profile, "_served_as", None)
     return home
 
@@ -44,10 +45,11 @@ def own(devices: Devices) -> Any:
     return next(d for d in devices.switched_on("mac_files") if d.device_id == ENGINE_DEVICE_ID)
 
 
-async def test_a_self_hosted_engine_on_linux_answers_for_its_computers_files(
-    devices: Devices, home: Path
+@pytest.mark.parametrize(("platform", "said"), [("linux", "linux"), ("win32", "windows")])
+async def test_a_self_hosted_engine_off_a_mac_answers_for_its_computers_files(
+    devices: Devices, home: Path, platform: str, said: str
 ) -> None:
-    EngineDevice(devices, platform="linux", home=home, name="Framework").tick(0)
+    EngineDevice(devices, platform=platform, home=home, name="Framework").tick(0)
 
     answered = await devices.ask(
         "mac_files",
@@ -59,7 +61,7 @@ async def test_a_self_hosted_engine_on_linux_answers_for_its_computers_files(
 
     assert (answered.device_id, answered.device_name) == (ENGINE_DEVICE_ID, "Framework")
     assert base64.b64decode(answered.result["data"]) == b"Dana runs ops at Acme."
-    assert own(devices).platform == "linux"
+    assert own(devices).platform == said
     assert devices.files_open()[0].files_open == frozenset({"documents"})
 
 
@@ -182,8 +184,66 @@ def test_shell_tells_of_a_command_on_a_mac_while_a_mac_app_runs_commands(
     )
     assert shell["description"].endswith("went to the background.") != on_the_mac
     ran = step_words("Shell", {"command": "ls", "machineId": "mac-1"})
-    # Only a Mac app runs a command on one of the user's computers, and a Mac is there either way.
+    # A Mac is the only app beside this Linux engine, so a command runs there either way.
     assert ran.did == "Ran a command on your Mac"
+
+
+def test_on_a_pc_shell_tells_of_no_mac_and_a_command_runs_on_the_pc(
+    devices: Devices, home: Path
+) -> None:
+    engine = EngineDevice(devices, platform="win32", home=home)
+    devices.attach(
+        "pc-1", name="DESKTOP-1", platform="windows", connectors=["mac_commands"], line=_MacApp()
+    )
+
+    engine.tick(0)
+
+    shell = next(t for t in definitions("chat") if t["name"] == "Shell")
+    assert "zsh" not in shell["description"]
+    ran = step_words("Shell", {"command": "dir", "machineId": "pc-1"})
+    assert ran.did == "Ran a command on your PC"
+
+
+GLANCES = {"SearchGlances", "ReadGlance"}
+
+
+@pytest.mark.parametrize(
+    ("platform", "app", "offered"),
+    [
+        ("linux", ("macos", ["mac_files"]), True),
+        ("win32", ("windows", list[str]()), True),
+        ("linux", None, False),
+        ("win32", None, False),
+        ("linux", ("linux", list[str]()), False),
+    ],
+    ids=[
+        "a Mac app",
+        "a Windows app, Glances still off",
+        "Linux with no app",
+        "a PC with only the engine's own Device",
+        "a Linux app",
+    ],
+)
+def test_glances_are_offered_where_an_app_that_records_them_is_the_users(
+    devices: Devices,
+    home: Path,
+    platform: str,
+    app: tuple[str, list[str]] | None,
+    offered: bool,
+) -> None:
+    engine = EngineDevice(devices, platform=platform, home=home, name="Framework", kernel="6.8.0")
+    if app is not None:
+        said, connectors = app
+        devices.detach(
+            devices.attach(
+                "app-1", name="Desk", platform=said, connectors=connectors, line=_MacApp()
+            )
+        )
+
+    engine.tick(0)
+
+    names = {tool["name"] for tool in definitions("chat")}
+    assert (names >= GLANCES, bool(GLANCES & names)) == (offered, offered)
 
 
 def test_on_the_server_beside_only_a_windows_pc_shell_takes_no_machine_id(
@@ -199,7 +259,29 @@ def test_on_the_server_beside_only_a_windows_pc_shell_takes_no_machine_id(
     shell = next(t for t in definitions("chat") if t["name"] == "Shell")
     assert "machineId" not in shell["parameters"]["properties"]
     assert "It runs in a sealed box" not in shell["description"]
-    assert not files_computer.a_mac_app()
+    assert not files_computer.on_a_mac()
+
+
+@pytest.mark.parametrize(
+    ("remembered", "offered"),
+    [
+        ([("pc-1", "windows")], True),
+        ([], True),
+        ([("box-1", "linux")], False),
+    ],
+    ids=["only a Windows PC", "no computer yet", "only a Linux app"],
+)
+def test_on_the_server_glances_are_offered_where_an_app_that_records_them_is_the_users(
+    devices: Devices, home: Path, remembered: list[tuple[str, str]], offered: bool
+) -> None:
+    config.serve_as("dana")
+    for device_id, platform in remembered:
+        devices.attach(device_id, name=device_id, platform=platform, connectors=[], line=_MacApp())
+
+    EngineDevice(devices, platform="linux", home=home, name="atlas-dana").tick(0)
+
+    names = {tool["name"] for tool in definitions("chat")}
+    assert (names >= GLANCES, bool(GLANCES & names)) == (offered, offered)
 
 
 # Computers remembered on the server: each one's id, platform and what is switched on there.
@@ -275,3 +357,9 @@ async def test_files_home_in_config_yaml_moves_what_the_engine_reads(
 
     assert base64.b64decode(answered.result["data"]) == b"Elsewhere's brief."
     assert own(devices).files_open == frozenset({"desktop"})
+
+
+def test_on_a_pc_the_engine_names_its_device_this_pc(devices: Devices, home: Path) -> None:
+    EngineDevice(devices, platform="win32", home=home).tick(0)
+
+    assert own(devices).name == "This PC"

@@ -2,6 +2,7 @@
 
 import base64
 import contextlib
+import errno
 import io
 import json
 import sys
@@ -304,6 +305,14 @@ def _old_cell(cell: Any, datemode: Literal[0, 1]) -> str:
     return _shown(cell.value)
 
 
+def _out_of_memory(error: Exception) -> bool:
+    """Whether the cap stopped the reading: Python raises MemoryError, or ENOMEM where the cap
+    stops a call into the system (an import listing a package's folder)."""
+    return isinstance(error, (ResourceLimitError, MemoryError, ImportError)) or (
+        isinstance(error, OSError) and error.errno == errno.ENOMEM
+    )
+
+
 def _main() -> None:
     request = json.loads(sys.stdin.buffer.read())
     settings = FileReadingSettings(**request["settings"])
@@ -336,11 +345,7 @@ def _main() -> None:
         result = Extraction(
             status="failed",
             problem=f"Atlas couldn't read this file: {detail}",
-            failure_kind=(
-                "retryable"
-                if isinstance(error, (ResourceLimitError, MemoryError, ImportError))
-                else "unsupported"
-            ),
+            failure_kind="retryable" if _out_of_memory(error) else "unsupported",
         )
     sys.stdout.write(result.model_dump_json(exclude_defaults=True))
 

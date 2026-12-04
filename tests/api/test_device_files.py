@@ -63,8 +63,8 @@ def test_with_files_switched_on_for_no_mac_atlas_says_where_to_switch_them_on(
         engine.ask("files.changed", {"since": None, "before": None, "cursor": None, **LIMITS})
 
     assert str(refused.value) == (
-        "Files isn't switched on for any of the user's Macs. They can switch it on in Atlas on"
-        " their Mac: Connectors, Add an app, the Files tile."
+        "Files isn't switched on for any of the user's computers. They can switch it on in Atlas"
+        " on their computer: Connectors, Add an app, the Files tile."
     )
 
 

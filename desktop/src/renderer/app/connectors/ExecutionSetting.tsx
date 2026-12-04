@@ -4,7 +4,7 @@
 // The engine keeps it per computer (`mac_execution.*`); a command's card's Always allow and Never
 // change it too (docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md).
 import { answerOf } from "../../api";
-import { thisMacOrComputer } from "../../lib/platform";
+import { onWindows, thisMacOrComputer } from "../../lib/platform";
 import { useThisDevice } from "../../lib/this-device";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -13,14 +13,21 @@ import { useEngine } from "../../api/engine-context";
 
 const KEY = ["mac-execution"] as const;
 
-const CHOICES: { mode: MacExecution; label: string; said: string }[] = [
+const choices = (): { mode: MacExecution; label: string; said: string }[] => [
   { mode: "ask", label: "Ask every time", said: "Atlas asks before each command." },
   {
     mode: "always",
     label: "Always allow",
     said: "Atlas runs what you ask for; anything nobody asked for still gets a card.",
   },
-  { mode: "never", label: "Never allow", said: "Atlas only reads, in its sealed box." },
+  {
+    mode: "never",
+    label: "Never allow",
+    // Only a Mac has the sealed box that reads; a PC runs no command at all.
+    said: onWindows()
+      ? "Atlas runs no commands on this PC."
+      : "Atlas only reads, in its sealed box.",
+  },
 ];
 
 export function ExecutionSetting() {
@@ -58,7 +65,7 @@ export function ExecutionSetting() {
     <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
       <legend className="mb-1 text-meta font-medium">Commands that change {thisOne}</legend>
       <div role="radiogroup" aria-label={`Execution on ${thisOne}`} className="flex flex-col gap-2">
-        {CHOICES.map(({ mode, label, said }) => (
+        {choices().map(({ mode, label, said }) => (
           <label key={mode} className="flex items-start gap-2 text-meta">
             <input
               type="radio"

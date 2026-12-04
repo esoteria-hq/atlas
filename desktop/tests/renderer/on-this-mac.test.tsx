@@ -233,7 +233,25 @@ describe("Connectors → the apps on this Mac", () => {
     expect(within(execution).getByRole("radio", { name: "Always allow" })).toBeChecked();
   });
 
-  it("on Windows, Commands and its Execution setting keep this computer", async () => {
+  it("on a PC, Execution on this computer's Never allow runs no command, as there is no sealed box", async () => {
+    const computer = aMac();
+    computer.macApps = [{ connector: "mac_commands", on: true, needsPermission: false }];
+    const engine = new FakeEngine();
+    engine.computers = [{ device_id: "this-mac", name: "Rowan's PC", mode: "ask" }];
+    const { user } = await openMainWindow({ computer, platform: "win32", engine });
+    await railTo(user, /^Connectors/);
+
+    await user.click(await screen.findByRole("button", { name: "Manage Commands" }));
+    const execution = await within(drawer("Commands")).findByRole("radiogroup", {
+      name: "Execution on this computer",
+    });
+    expect(
+      within(execution).getByRole("radio", { name: "Never allow" }),
+    ).toHaveAccessibleDescription("Atlas runs no commands on this PC.");
+    expect(drawer("Commands")).not.toHaveTextContent(/macOS|sealed/);
+  });
+
+  it("on Windows, Commands' tile names the PC and its Execution setting keeps this computer", async () => {
     const computer = aMac();
     computer.macApps = [{ connector: "mac_commands", on: true, needsPermission: false }];
     const engine = new FakeEngine();
@@ -243,7 +261,7 @@ describe("Connectors → the apps on this Mac", () => {
     await railTo(user, /^Connectors/);
 
     expect(await screen.findByRole("article", { name: "Commands" })).toHaveTextContent(
-      "Commands on this computer, and any app's data",
+      "Commands on this PC, run as you",
     );
     await user.click(await screen.findByRole("button", { name: "Manage Commands" }));
     expect(

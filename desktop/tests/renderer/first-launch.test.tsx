@@ -85,22 +85,49 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
     expect(reopen).not.toHaveBeenCalled();
   });
 
-  it("on Windows, keeps today's Welcome: no skip, and a sign-in opens Atlas again", async () => {
-    const { user, reopen } = await welcome({ platform: "win32" });
-    window.atlas.signIn = {
-      ...window.atlas.signIn,
-      start: async () => "signed-in",
-      reopen,
-    };
+  it("on Windows, offers Run on this PC, and a sign-in sets Atlas up on this PC too", async () => {
+    const { user, fake, reopen } = await welcome({ platform: "win32" });
+    window.atlas.signIn = { ...window.atlas.signIn, start: async () => "signed-in", reopen };
 
-    expect(screen.queryByRole("button", { name: "Run on this Mac" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Run on this PC" })).toHaveFocus();
     expect(
-      screen.getByText(
-        "Use your work account. Signing in only tells Atlas who you are; nothing is connected yet.",
-      ),
+      screen.getByText("Runs free on your PC with your Claude or ChatGPT plan, or an AI key."),
     ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Continue with Google" }));
-    expect(reopen).toHaveBeenCalledTimes(1);
+
+    expect(await heading("Setting up Atlas on this PC")).toBeVisible();
+    expect(fake.runs).toBe(1);
+    expect(reopen).not.toHaveBeenCalled();
+    expect(checklist()).toEqual([
+      "> Getting what Atlas runs on",
+      "Getting Atlas",
+      "Starting Atlas",
+      "Keeping it running when your PC starts",
+    ]);
+    expect(
+      screen.getByText(
+        "Atlas lives in your home folder. Nothing you do in Atlas leaves this PC except to the apps and AI you connect.",
+      ),
+    ).toBeVisible();
+  });
+
+  it.each([
+    [3, "This computer is missing a program Atlas needs, so nothing was installed."],
+    [
+      4,
+      "Atlas can't set itself up with administrator rights. If you opened Atlas with Run as administrator, close it and open it the usual way, then Try again. On a PC with an ARM processor, Atlas needs Windows 11.",
+    ],
+    [5, "Atlas is already being set up on this PC. Try again in a minute."],
+    [6, "Atlas couldn't download its code. Check you're online, then Try again."],
+    [8, "Atlas was set up but didn't start. Try again."],
+  ])("on Windows, a failure with exit code %s says so plainly", async (code, says) => {
+    const { user, fake } = await welcome({ platform: "win32" });
+    await user.click(screen.getByRole("button", { name: "Run on this PC" }));
+
+    await tell(fake, { phase: "failed", code });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(says);
+    expect(screen.queryByRole("button", { name: "Get Apple's tools" })).toBeNull();
   });
 });
 
@@ -164,6 +191,7 @@ describe("Setting up Atlas on this Mac", () => {
     [7, "Atlas couldn't download what it runs on. Check you're online, then Try again."],
     [8, "Atlas was set up but didn't start. Try again."],
     [1, "Atlas couldn't finish setting up. Try again."],
+    [4, "Atlas couldn't finish setting up. Try again."],
     [null, "Atlas couldn't finish setting up. Try again."],
   ])(
     "a failure with exit code %s says so plainly, and Try again runs it again",
@@ -383,6 +411,30 @@ describe("Which AI should Atlas use?", () => {
       ),
     ).toBeVisible();
     expect(screen.getByText("You can switch any time in Settings › Model.")).toBeVisible();
+  });
+
+  it("on a PC offers both plans, and Set it up installs the plan's program on this PC", async () => {
+    const fake = new FakeSelfHosting();
+    fake.plans.claude = "missing";
+    fake.plans.chatgpt = "signed-out";
+    const { user } = await openedOnThisMac(fake, "win32");
+
+    expect(
+      await within(rowOf("My Claude plan")).findByText(
+        "Claude Code isn't on this PC yet. Atlas installs it for you.",
+      ),
+    ).toBeVisible();
+    expect(
+      await within(rowOf("My ChatGPT plan")).findByText(
+        "Codex is on this PC but not signed in to your plan.",
+      ),
+    ).toBeVisible();
+
+    await user.click(within(rowOf("My Claude plan")).getByRole("button", { name: "Set it up" }));
+
+    expect(await heading("Setting up your Claude plan")).toBeVisible();
+    expect(screen.getByText("Installing Claude Code…")).toBeVisible();
+    expect(fake.isInstalling("claude")).toBe(true);
   });
 
   it("Use it on a signed-in plan runs Atlas on it, and onboarding goes on to Let Atlas in", async () => {

@@ -36,6 +36,8 @@ from atlas.api.engine_file_reach import (
     Fingerprints,
     Reach,
     Root,
+    a_link,
+    from_home,
     readable,
     resolve,
 )
@@ -106,9 +108,7 @@ class EngineFiles:
             real = os.path.realpath(folder.path)
             if off_limits(real):
                 continue
-            under = os.path.relpath(real, home)
-            shown = real if under.startswith("..") else f"~/{under}"
-            roots.append(Root(folder, real, shown))
+            roots.append(Root(folder, real, from_home(real, home)))
         return Reach(home, roots, on, off_limits)
 
     async def ask(self, method: str, params: JsonObject) -> JsonObject:
@@ -192,7 +192,8 @@ def _walk(reach: Reach, root: Root, most_bytes: int) -> _Walked:
         folders[:] = [
             name
             for name in folders
-            if not reach.skipped(os.path.join(folder, name))
+            if not a_link(os.path.join(folder, name))
+            and not reach.skipped(os.path.join(folder, name))
             and not reach.off_limits(os.path.join(folder, name))
         ]
         for name in names:

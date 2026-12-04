@@ -8,6 +8,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from atlas import paths
 from atlas.memory import daily, heard, learnings, log
 from atlas.memory.daily import Said
@@ -200,19 +202,26 @@ OLD_USER = "\n§\n".join(
 OLD_MEMORY = "Acme renews in March.\n§\nPricing starts at $40 a seat."
 
 
-def test_hermes_files_move_into_the_sections_once_with_every_line_kept_and_logged() -> None:
+@pytest.mark.parametrize("line_end", ["\n", "\r\n"], ids=["unix", "windows"])
+def test_hermes_files_move_into_the_sections_once_with_every_line_kept_and_logged(
+    line_end: str,
+) -> None:
+    old_user, old_memory = (
+        text.replace("\n", line_end).encode() for text in (OLD_USER, OLD_MEMORY)
+    )
     paths.memories_dir().mkdir(parents=True)
-    paths.user_file().write_text(OLD_USER)
-    paths.memory_file().write_text(OLD_MEMORY)
+    paths.user_file().write_bytes(old_user)
+    paths.memory_file().write_bytes(old_memory)
 
     convert_old_files()
     converted = (user_md(), memory_md())
     convert_old_files()
 
     assert (user_md(), memory_md()) == converted
+    assert b"\r" not in paths.user_file().read_bytes() + paths.memory_file().read_bytes()
     # The old files are kept beside the new ones, for a release that reads only that shape.
-    assert [p.read_text() for p in paths.memories_dir().glob("USER.md.bak.*")] == [OLD_USER]
-    assert [p.read_text() for p in paths.memories_dir().glob("MEMORY.md.bak.*")] == [OLD_MEMORY]
+    assert [p.read_bytes() for p in paths.memories_dir().glob("USER.md.bak.*")] == [old_user]
+    assert [p.read_bytes() for p in paths.memories_dir().glob("MEMORY.md.bak.*")] == [old_memory]
     assert user_md() == (
         "# USER.md\n"
         "_What you know about the person you're helping. Build this up over time, and don't "

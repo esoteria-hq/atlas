@@ -20,7 +20,9 @@ from atlas.integrations import document_runtime
 from atlas.integrations.file_text import DOCX, PPTX, XLSX, extract
 from tests.fakes.documents import docx_with, pptx_with, xlsx_with
 
-pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="the workers cap memory on Linux")
+pytestmark = pytest.mark.skipif(
+    sys.platform not in ("linux", "win32"), reason="the workers cap memory on Linux and Windows"
+)
 
 
 def _cap(memory_mb: int) -> None:
@@ -94,3 +96,11 @@ def test_a_workbooks_formulas_are_recalculated_under_a_cap_the_machines_cores_do
     assert made.verification.calculation == "passed", made.verification.warnings
     sheet = openpyxl.load_workbook(io.BytesIO(base64.b64decode(made.content)), data_only=True)
     assert sheet["Revenue"]["C2"].value == 360
+
+
+def test_a_file_whose_reading_needs_more_than_the_cap_is_not_read() -> None:
+    _cap(16)
+
+    read = extract(docx_with("Northwind's owner is Priya Shah."), DOCX)
+
+    assert (read.status, read.failure_kind) == ("failed", "retryable"), read.problem

@@ -106,6 +106,15 @@ describe("this Device", () => {
     });
   });
 
+  it("a PC kept from before keeps Glances off until the user switches it on", () => {
+    const before = fresh();
+    readThisDevice(before, () => "id-5", "win32");
+    writeFileSync(before, JSON.stringify({ device_id: "id-5", connectors: ["mac_apps"] }));
+
+    expect(readThisDevice(before, () => "id-6", "win32").connectors).toEqual(["mac_apps"]);
+    expect(readThisDevice(before, () => "id-6", "win32").connectors).toEqual(["mac_apps"]);
+  });
+
   it("a Mac kept before Glances started on gets it once; turned off after, it stays off", () => {
     const before = fresh();
     readThisDevice(before, () => "id-3", "win32");
@@ -358,14 +367,21 @@ describe("the apps on this Mac", () => {
     expect(ports.switched).toHaveBeenCalledTimes(2);
   });
 
-  it("Windows has Commands alone, with no permission to grant, and Linux has nothing", async () => {
-    const { ports } = mac();
+  it("Windows has Commands and Apps, with no permission to grant, and Linux has nothing", async () => {
+    const { ports, opened } = mac();
     const windows = createMacConnectors({ ...ports, platform: "win32" });
 
-    expect((await windows.read()).map((state) => state.connector)).toEqual(["mac_commands"]);
+    expect((await windows.read()).map((state) => state.connector)).toEqual([
+      "mac_commands",
+      "mac_apps",
+    ]);
     expect(
       (await windows.switchOn("mac_commands")).find((s) => s.connector === "mac_commands"),
     ).toMatchObject({ on: true, needsPermission: false });
+    expect(
+      (await windows.switchOn("mac_apps")).find((s) => s.connector === "mac_apps"),
+    ).toMatchObject({ on: true, needsPermission: false });
+    expect(opened).toEqual([]);
     expect(await createMacConnectors({ ...ports, platform: "linux" }).read()).toEqual([]);
   });
 });

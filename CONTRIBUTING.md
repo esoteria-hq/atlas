@@ -43,8 +43,9 @@ key for any of it.
 
 ## What you need
 
-- macOS, or Linux on x86-64 or ARM64. The desktop app also runs on Windows, but the engine and the
-  checks run on a Mac or Linux.
+- macOS, Linux on x86-64 or ARM64, or Windows 10 or 11. The engine and the desktop app run on all
+  three, but `scripts/check` is bash, so the checks run on a Mac or Linux; on Windows, run pytest
+  directly on the engine tests that hold there (the list in `.github/workflows/windows-engine.yml`).
 - git, [uv](https://docs.astral.sh/uv/) (it installs the Python 3.12 the engine pins) and
   Node 24. The repo pins its own Bun and hk; the steps below install them.
 - For the engine's tests: LibreOffice (Writer, Calc, Impress), poppler, ffmpeg and the DejaVu and
@@ -96,8 +97,8 @@ The driver's commands and each feature's cases are in `.claude/skills/verify-atl
 
 ## Run your own Atlas
 
-A Self-hosted Atlas is the engine on your own Mac or Linux computer, with its profile in
-`~/.atlas`, and the desktop app connected to it with no sign-in.
+A Self-hosted Atlas is the engine on your own Mac, Linux computer or Windows PC, with its profile
+in `~/.atlas`, and the desktop app connected to it with no sign-in.
 
 **With the installer**, from your clone (or any git address) and branch:
 
@@ -111,6 +112,14 @@ opens only with it), and runs the engine on `127.0.0.1:8700`, started at login a
 stops (a launchd agent on a Mac, a systemd user service on Linux). Running it again updates Atlas
 from the same `--from` and `--ref` and keeps your data; `--uninstall` removes it. Every flag:
 `README.md`, Installing with one line.
+
+On a Windows PC, `scripts/install.ps1` does the same in Windows PowerShell, with the same flags,
+with no administrator rights: the code goes to `%LOCALAPPDATA%\atlas`, and the engine and Atlas's
+Chrome run as two Scheduled Tasks of your own, started at sign-in.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -From $PWD
+```
 
 **By hand**, from the clone:
 

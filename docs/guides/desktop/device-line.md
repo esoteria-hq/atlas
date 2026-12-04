@@ -331,7 +331,12 @@ and `screen_recording_denied` keep their codes and name the permission (and, as 
 does, mark the tile as needing it), a stale snapshot is `changed`, a password field `off_limits`.
 Its tile, off until switched on, is checked each read through the Helper's `permissions`
 (Accessibility and Screen Recording both) and opens Accessibility's pane when switched on without
-them; it shows on a Mac only until the Windows Helper builds the commands.
+them. On Windows it shows too: the Windows Helper answers both as allowed, since UI Automation
+asks no permission, and Windows's own failures have words of their own (`elevated_window`, an
+app running as administrator, is `off_limits`; `modifiers_unsupported` is `bad_request`;
+`automation_failed` is `failed`). A test fails any error the contract lists for an `app-*`
+command that `REFUSALS` has no words for. On a PC its tile says "this PC" and names Windows
+apps (`ON_WINDOWS` in `api/local-connectors.ts`).
 `spotlight.ts`'s `anywhereSpotlight` asks for each of the user's words as text in quotes only
 (`kMDItemTextContent == "acme*"cdw || kMDItemFSName == "*acme*"cd`), a kind as its content types
 (`kMDItemContentTypeTree`: `com.adobe.pdf`, `public.presentation`, `public.spreadsheet` or
@@ -387,7 +392,13 @@ its browser reaches sites by, from `computer.update`'s `route` (`screen-words.ts
 awake), and follows it as the engine tells the session of each change
 (`tests/renderer/screen.test.tsx`).
 
-## Glances (Mac)
+## Glances (Mac and Windows)
+
+A PC has Glances too, off until the user switches it on in Settings › Privacy › On this PC: a new
+PC starts without `mac_glances` and is never switched on by itself, until the developer has
+checked by hand that private browser windows are skipped (decided 2026-12-03). Windows asks for
+no Accessibility, so the helper's grants read true there and nothing waits. The rest of this
+section holds for both.
 
 `main/glances/` (`.scratch/glances/spec.md`): while this Mac's Glances switch (`mac_glances`,
 on unless the user turns it off in Settings › Privacy › On this Mac, through

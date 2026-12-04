@@ -378,6 +378,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
         env: environment,
         detached: true,
         stdio: [told ? "pipe" : "ignore", printed ?? "ignore", errors],
+        windowsHide: true,
       });
     } finally {
       for (const fd of [printed, errors]) if (fd !== null) closeSync(fd);

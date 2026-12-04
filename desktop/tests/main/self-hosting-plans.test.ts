@@ -103,6 +103,20 @@ describe("checking the user's own programs", () => {
     expect(findProgram("chatgpt", { PATH: "/usr/bin:/bin" }, at, at)).toBe(join(bin, "codex"));
   });
 
+  it("on a PC finds each program's .exe on the Path, else in ~/.local/bin, where its installer leaves it off the Path", () => {
+    const { home: at, bin } = home();
+    place(bin, "claude.exe", CLAUDE);
+    place(bin, "claude", CLAUDE);
+    const elsewhere = join(at, "Programs", "Codex");
+    mkdirSync(elsewhere, { recursive: true });
+    place(elsewhere, "codex.exe", CODEX);
+    // Windows names it Path, and a copy of its environment keeps that spelling.
+    const env = { Path: `C:\\Windows\\system32;${elsewhere}` };
+
+    expect(findProgram("claude", env, at, at, "win32")).toBe(join(bin, "claude.exe"));
+    expect(findProgram("chatgpt", env, at, at, "win32")).toBe(join(elsewhere, "codex.exe"));
+  });
+
   it("finds a program in its installers' absolute place, under the root it is given", () => {
     const { home: at } = home();
     const homebrew = join(at, "opt", "homebrew", "bin");
@@ -330,14 +344,103 @@ ln -sf "$HOME/.local/share/claude/versions/$2" "$HOME/.local/bin/claude"
     expect(engine).toContain(`KNOWN_GOOD = "${PINS.chatgpt.version}"`);
   });
 
-  it("has a build of each program for every Mac and Linux computer Atlas runs on", () => {
+  it("has a build of each program for every Mac, Linux and Windows computer Atlas runs on", () => {
     for (const name of ["claude", "chatgpt"] as const) {
       expect(Object.keys(PINS[name].builds).sort()).toEqual([
         "darwin-arm64",
         "darwin-x64",
         "linux-arm64",
         "linux-x64",
+        "win32-arm64",
+        "win32-x64",
       ]);
     }
+    expect(PINS.claude.builds["win32-x64"]?.url).toBe(
+      "https://downloads.claude.ai/claude-code-releases/2.1.332/win32-x64/claude.exe",
+    );
+    expect(PINS.chatgpt.builds["win32-x64"]?.url).toBe(
+      "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-x86_64-pc-windows-msvc.exe.tar.gz",
+    );
+  });
+
+  it("gives an ARM PC each program's own ARM build", () => {
+    expect(PINS.claude.builds["win32-arm64"]).toEqual({
+      url: "https://downloads.claude.ai/claude-code-releases/2.1.332/win32-arm64/claude.exe",
+      sha256: "3e5f5a60279364592f2be7b35a7812f8474e5c8ac809203ceb0a4b12bcd02f32",
+    });
+    expect(PINS.chatgpt.builds["win32-arm64"]).toEqual({
+      url: "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-aarch64-pc-windows-msvc.exe.tar.gz",
+      sha256: "40e175b2f2e5e5ec53ca233f79d3635e6a6bbd411a3a078a5292d64481f2d522",
+    });
+  });
+
+  it("on a PC runs Claude Code's install step as claude.exe, which Windows runs only by that name", async () => {
+    const { home: at } = home();
+    const ran: { program: string; args: readonly string[] }[] = [];
+
+    await installPlanProgram("claude", {
+      home: at,
+      computer: "win32-x64",
+      download: async (_url, file) => {
+        writeFileSync(file, "MZ");
+        return sha256("MZ");
+      },
+      run: async (program, args) => {
+        ran.push({ program, args });
+        return 0;
+      },
+      pins: {
+        ...PINS,
+        claude: {
+          version: "2.1.332",
+          builds: {
+            "win32-x64": { url: PINS.claude.builds["win32-x64"]?.url ?? "", sha256: sha256("MZ") },
+          },
+        },
+      },
+    });
+
+    expect(ran).toEqual([
+      { program: expect.stringMatching(/[/\\]claude\.exe$/), args: ["install", "2.1.332"] },
+    ]);
+  });
+
+  it("on a PC puts Codex's program at ~/.local/bin/codex.exe, from its release's archive", async () => {
+    const { home: at } = home();
+    const packing = mkdtempSync(join(tmpdir(), "atlas-codex-archive-"));
+    writeFileSync(join(packing, "codex-x86_64-pc-windows-msvc.exe"), "MZ codex");
+    const archive = join(packing, "codex.tar.gz");
+    expect(
+      await runIn(at)("tar", ["-czf", archive, "-C", packing, "codex-x86_64-pc-windows-msvc.exe"]),
+    ).toBe(0);
+    const bytes = readFileSync(archive);
+
+    await installPlanProgram("chatgpt", {
+      home: at,
+      computer: "win32-x64",
+      download: async (_url, file) => {
+        writeFileSync(file, bytes);
+        return sha256(bytes);
+      },
+      run: runIn(at),
+      pins: {
+        ...PINS,
+        chatgpt: {
+          version: "0.172.0",
+          builds: {
+            "win32-x64": {
+              url: PINS.chatgpt.builds["win32-x64"]?.url ?? "",
+              sha256: sha256(bytes),
+            },
+          },
+        },
+      },
+    });
+
+    expect(readFileSync(join(at, ".local", "bin", "codex.exe"), "utf8")).toBe("MZ codex");
+    expect(existsSync(join(at, ".local", "bin", "codex"))).toBe(false);
+    expect(findProgram("chatgpt", { Path: "C:\\Windows" }, at, at, "win32")).toBe(
+      join(at, ".local", "bin", "codex.exe"),
+    );
   });
 });

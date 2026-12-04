@@ -34,6 +34,7 @@ from atlas.tools.registry import (
     register,
     tool_error,
 )
+from atlas.tools.status_line import on_your
 from atlas.tools.step_verbs import Verb
 from atlas.tools.untrusted import FROM_OTHERS
 
@@ -397,18 +398,10 @@ def on_your_computer(verb: Verb, rest: str) -> Step:
     return Step((verb, f"{rest} Mac"), about=about)
 
 
-_STATUS: dict[str, StatusKind] = {
-    "Mac": "on_your_mac",
-    "PC": "on_your_pc",
-    "computer": "on_your_computer",
-    "computers": "on_your_computers",
-}
-
-
 def computer_status(arguments: JsonObject) -> StatusKind:
     """The Status line's kind for a call on the user's computer: the one its machineId goes to,
     named as its step names it (`on_your_computer`)."""
-    return _STATUS.get(files_computer.named(text(arguments, "machineId")), "on_your_computer")
+    return on_your(files_computer.named(text(arguments, "machineId")))
 
 
 register(

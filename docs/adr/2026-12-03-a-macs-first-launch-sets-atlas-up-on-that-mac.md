@@ -20,7 +20,8 @@ one answer, and asking it adds a page that only slows the person down.
 - **Welcome drops its cloud line.** "To use Esoteria's cloud, sign in with your work account." no
   longer holds, so Welcome says only that Atlas runs free on the Mac.
 - **Windows is unchanged.** Atlas can't run there, so a sign-in connects to Esoteria's server and
-  opens Atlas again, as before.
+  opens Atlas again, as before. (Since amended: a PC sets Atlas up on itself too,
+  `2026-12-03-a-windows-pcs-first-launch-sets-atlas-up-on-that-pc.md`.)
 
 ## Considered options
 

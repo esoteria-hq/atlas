@@ -10,6 +10,7 @@ import type { EngineUpdate, SetUp } from "../../src/shared/self-hosting";
 import {
   engineUpdater,
   type EngineUpdatePorts,
+  installDirOf,
   installedHere,
 } from "../../src/main/self-hosting/engine-update";
 
@@ -309,5 +310,31 @@ describe("whether this computer's Atlas is one the installer set up", () => {
 
   it("never set up: no", () => {
     expect(installedHere(place({ settings: SETTINGS }))).toBe(false);
+  });
+});
+
+describe("where the installer keeps Atlas's code on each computer", () => {
+  it("on a Mac or Linux, the user's data folder, or the place ATLAS_INSTALL_DIR names", () => {
+    expect(installDirOf({}, "/home/ada", "linux")).toBe("/home/ada/.local/share/atlas");
+    expect(installDirOf({ XDG_DATA_HOME: "/data" }, "/home/ada", "linux")).toBe("/data/atlas");
+    expect(installDirOf({ ATLAS_INSTALL_DIR: "/opt/atlas" }, "/Users/ada", "darwin")).toBe(
+      "/opt/atlas",
+    );
+  });
+
+  it("on Windows, atlas in the user's local app data, or the place ATLAS_INSTALL_DIR names", () => {
+    expect(
+      installDirOf({ LOCALAPPDATA: "C:\\Users\\ada\\AppData\\Local" }, "C:\\Users\\ada", "win32"),
+    ).toBe("C:\\Users\\ada\\AppData\\Local\\atlas");
+    expect(installDirOf({}, "C:\\Users\\ada", "win32")).toBe(
+      "C:\\Users\\ada\\AppData\\Local\\atlas",
+    );
+    expect(
+      installDirOf(
+        { LOCALAPPDATA: "C:\\Users\\ada\\AppData\\Local", ATLAS_INSTALL_DIR: "D:\\atlas" },
+        "C:\\Users\\ada",
+        "win32",
+      ),
+    ).toBe("D:\\atlas");
   });
 });

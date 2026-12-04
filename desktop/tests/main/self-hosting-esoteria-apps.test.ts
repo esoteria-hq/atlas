@@ -34,7 +34,7 @@ async function installerGiven(resource: string | null) {
   );
   const logged: string[] = [];
   const setUp = installer({
-    script,
+    script: () => script,
     environment: async () => ({
       PATH: "/usr/bin:/bin",
       HOME: folder,

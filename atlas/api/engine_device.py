@@ -4,10 +4,12 @@ Mac), with Files on while a folder of it is open, and told again at each pass wh
 switches a folder or a folder comes or goes, as a Mac's switches are, so the Rolodex's readings
 read a folder newly open; and what the model and the user call that computer
 (`files_computer`: a computer, or a PC under Windows, and the Mac too while a Mac app has Files
-on, even asleep; and whether a Mac app has Commands on, which Shell tells of)
+on, even asleep; whether a Mac app has Commands on, which Shell tells of; and whether a Windows
+app is remembered, which records Glances as a Mac app does)
 (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md). Where it owns no
 files (Esoteria's server, a Mac), only an app answers for them: a Mac's, as before, unless every
-computer remembered is another, whose Atlas reads no files and runs no Shell command."""
+computer remembered is another, whose Atlas reads no files and runs no Shell command; a Windows
+app there still records Glances."""
 
 import platform as platforms
 import socket
@@ -25,8 +27,9 @@ from atlas.store import devices as stored
 class EngineDevice:
     """Keeps the engine's own Device on `devices`' line, on `platform` (`sys.platform`) with
     `home` the user's home folder (else `local_folders.home`, read at each pass), `name` the
-    computer's (its host name) and `kernel` its kernel's release (`platform.release()`), which
-    tells a Windows PC's Linux apart (`local_folders.computer_platform`)."""
+    computer's (else the platform's word for it, as "This PC", else its host name) and `kernel`
+    its kernel's release (`platform.release()`), which tells a Windows PC's Linux apart
+    (`local_folders.computer_platform`)."""
 
     def __init__(
         self,
@@ -52,14 +55,21 @@ class EngineDevice:
             # remembered is another (a Windows PC's Commands runs only RunMacCommand).
             listed = stored.listed(self._devices.database)
             a_mac = not listed or any(device.platform == "macos" for device in listed)
-            files_computer.engine_reads_on(None, beside_a_mac=a_mac, mac_commands=a_mac)
+            files_computer.engine_reads_on(
+                None,
+                beside_a_mac=a_mac,
+                mac_commands=a_mac,
+                beside_a_windows_app=_a_windows_app(self._devices.database),
+            )
             return
         home = self._home or local_folders.home()
         if self._files is None or self._files.home != home:
             self._files = EngineFiles(
                 self._platform,
                 home,
-                name=self._name or socket.gethostname(),
+                name=self._name
+                or local_folders.PLATFORMS[self._platform].computer
+                or socket.gethostname(),
                 account_home=local_folders.account_home(),
             )
             self._device = None
@@ -87,9 +97,19 @@ class EngineDevice:
             local_folders.computer_platform(self._platform, kernel),
             beside_a_mac=_a_mac_with(database, "mac_files"),
             mac_commands=_a_mac_with(database, "mac_commands"),
+            beside_a_windows_app=_a_windows_app(database),
         )
 
 
 def _a_mac_with(database: sqlite3.Connection, connector: str) -> bool:
     """Whether a Mac app is remembered with `connector` on, awake or asleep."""
     return any(mac.platform == "macos" for mac in stored.with_connector(database, connector))
+
+
+def _a_windows_app(database: sqlite3.Connection) -> bool:
+    """Whether a Windows app is remembered, awake or asleep. The engine's own Device on a PC says
+    Windows too, but it is no app."""
+    return any(
+        device.platform == "windows" and device.id != ENGINE_DEVICE_ID
+        for device in stored.listed(database)
+    )

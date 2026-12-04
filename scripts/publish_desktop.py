@@ -2,14 +2,19 @@
 each always-newest download.
 
 The target is the one Mac app, for Apple chip and Intel alike, unless `--targets` names others:
-Windows waits for a Windows signing certificate; each Linux chip's AppImage is its own target.
-After the channel manifests, the Mac DMG is copied to `stable/darwin/universal/Atlas-latest.dmg`
-and each AppImage to `stable/linux/<arch>/Atlas-latest.AppImage`, never cached and saved as
-`Atlas.dmg` or `Atlas.AppImage`, so every Download button always gives the newest
+each Windows chip's installer (x64 and arm64), and each Linux chip's AppImage. After the channel
+manifests, the Mac DMG is copied to `stable/darwin/universal/Atlas-latest.dmg`, each AppImage to
+`stable/linux/<arch>/Atlas-latest.AppImage` and each Windows installer to
+`stable/win32/<arch>/Atlas-latest.exe`, never cached and saved as `Atlas.dmg`, `Atlas.AppImage` or
+`Atlas.exe`, so every Download button always gives the newest
 (docs/specs/2026-10-10-desktop-updates-and-releases.md). The DMG is notarized and stapled after the
 build, so it is checked against the digest release.json gives it, not the manifest's: Macs update
-from the zip alone. An AppImage is both the download and the update, and Linux has no code
-signature, so a Linux target asks only that the build was a release build.
+from the zip alone. An AppImage, or the Windows installer, is both the download and the update.
+Linux has no code signature and Windows ships unsigned until there is a certificate, so those
+targets ask only that the build was a release build.
+
+`--bucket` publishes to S3; `--folder` lays the same files out in a folder by the same rules, for
+a test feed served over HTTPS (Release verification); with neither it only validates.
 """
 
 import argparse
@@ -17,6 +22,7 @@ import base64
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -38,8 +44,9 @@ class Target:
     manifest: str
     # The update payload's ending, which the manifest must list.
     payload: str
-    # Whether the build must be code-signed: Linux has no code signature.
-    signed: bool
+    # Whether only a code-signed build may be published: Linux has no code signature, and Windows
+    # is signed once there is a certificate, as its stamp says (scripts/windows-release.mjs).
+    signature_required: bool
     # The always-newest download (its ending, its type), or None when there is none.
     newest: tuple[str, str] | None
 
@@ -50,16 +57,31 @@ TARGETS = {
         "universal",
         "latest-mac.yml",
         ".zip",
-        signed=True,
+        signature_required=True,
         newest=(".dmg", "application/x-apple-diskimage"),
     ),
-    "win32-x64": Target("win32", "x64", "latest.yml", ".exe", signed=True, newest=None),
+    "win32-x64": Target(
+        "win32",
+        "x64",
+        "latest.yml",
+        ".exe",
+        signature_required=False,
+        newest=(".exe", "application/vnd.microsoft.portable-executable"),
+    ),
+    "win32-arm64": Target(
+        "win32",
+        "arm64",
+        "latest.yml",
+        ".exe",
+        signature_required=False,
+        newest=(".exe", "application/vnd.microsoft.portable-executable"),
+    ),
     "linux-x64": Target(
         "linux",
         "x64",
         "latest-linux.yml",
         ".AppImage",
-        signed=False,
+        signature_required=False,
         newest=(".AppImage", "application/vnd.appimage"),
     ),
     "linux-arm64": Target(
@@ -67,7 +89,7 @@ TARGETS = {
         "arm64",
         "latest-linux-arm64.yml",
         ".AppImage",
-        signed=False,
+        signature_required=False,
         newest=(".AppImage", "application/vnd.appimage"),
     ),
 }
@@ -115,7 +137,7 @@ def plan_release(root: Path, commit: str, targets: tuple[Target, ...] = MACS) ->
         stamp = json.loads((directory / "release.json").read_text())
         if stamp.get("release") is not True:
             raise ValueError("only release builds can be promoted, never a smoke build")
-        if target.signed and stamp.get("signed") is not True:
+        if target.signature_required and stamp.get("signed") is not True:
             raise ValueError("only signed release builds can be promoted")
         if (stamp["commit"], stamp["platform"], stamp["arch"]) != (commit, platform, arch):
             raise ValueError("all platforms must come from the requested commit")
@@ -199,13 +221,7 @@ def publish(plan: ReleasePlan, bucket: str, prefix: str) -> None:
             )
             previous[key] = found["ETag"] if found else None
             if found:
-                old = yaml.safe_load(path.read_text())
-                if stable_version(old["version"]) > stable_version(plan.version):
-                    raise ValueError("stable promotion cannot downgrade")
-                if old["version"] == plan.version and old["releaseName"] != plan.commit:
-                    raise ValueError(
-                        "a published version cannot change its commit; bump the version"
-                    )
+                _follows(plan, yaml.safe_load(path.read_text()))
         for payload in plan.payloads:
             key = "/".join(filter(None, (prefix.strip("/"), payload.key)))
             found = aws("head-object", "--bucket", bucket, "--key", key, allow_missing=True)
@@ -270,24 +286,62 @@ def publish(plan: ReleasePlan, bucket: str, prefix: str) -> None:
             )
 
 
+def _follows(plan: ReleasePlan, published: dict[str, Any]) -> None:
+    """Refuse a release that would take a channel back, or give a published version other bytes."""
+    if stable_version(published["version"]) > stable_version(plan.version):
+        raise ValueError("stable promotion cannot downgrade")
+    if published["version"] == plan.version and published["releaseName"] != plan.commit:
+        raise ValueError("a published version cannot change its commit; bump the version")
+
+
+def publish_to_folder(plan: ReleasePlan, folder: Path, prefix: str = "") -> None:
+    """The bucket's keys as files under `folder`, in the bucket's order and by its rules."""
+    root = folder / prefix.strip("/")
+    for manifest in plan.manifests:
+        if (root / manifest.key).exists():
+            _follows(plan, yaml.safe_load((root / manifest.key).read_text()))
+    for payload in plan.payloads:
+        path = root / payload.key
+        if path.exists():
+            if digest(path) != payload.digest:
+                raise ValueError(
+                    f"immutable artifact already exists with different bytes: {payload.key}"
+                )
+            continue
+        _put(payload.path, path)
+    for upload in (*plan.manifests, *plan.latest):
+        _put(upload.path, root / upload.key)
+
+
+def _put(source: Path, path: Path) -> None:
+    """Writes `source` at `path` whole: a server reading it never sees half a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".partial")
+    shutil.copyfile(source, partial)
+    partial.replace(path)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--bucket")
+    parser.add_argument("--folder", type=Path, help="lay the release out here instead of S3")
     parser.add_argument("--prefix", default="")
     parser.add_argument(
-        "--targets",
-        default="darwin-universal",
-        help="platform-arch, comma-separated (win32-x64 once Windows is signed)",
+        "--targets", default="darwin-universal", help="platform-arch, comma-separated"
     )
     args = parser.parse_args()
+    if args.bucket and args.folder:
+        parser.error("give --bucket or --folder, not both")
     names = [name.strip() for name in args.targets.split(",") if name.strip()]
     if not names or any(name not in TARGETS for name in names):
         parser.error(f"--targets takes {', '.join(TARGETS)}")
     plan = plan_release(args.artifacts, args.commit, tuple(TARGETS[name] for name in names))
     if args.bucket:
         publish(plan, args.bucket, args.prefix)
+    if args.folder:
+        publish_to_folder(plan, args.folder, args.prefix)
     print(f"validated Atlas {plan.version} from {plan.commit} for {', '.join(names)}")
 
 

@@ -1,9 +1,9 @@
 // `app-list` and `app-resolve`: the user's apps an app-* command can drive, and opening one without activating it.
 //
 // An app is a process with a taskbar button. Its `bundle_id` is its executable's file name
-// ("notepad.exe"); its name is the executable's description ("Notepad"), as `frontmost` gives it.
-// Installed apps are found by name in the Start menu's Apps folder (desktop and Store apps alike),
-// and by executable through App Paths and the search path.
+// ("notepad.exe"); its name is a Store app's Start menu name, else the executable's description
+// ("Notepad"), as `frontmost` gives it. Installed apps are found by name in the Start menu's Apps
+// folder (desktop and Store apps alike), and by executable through App Paths and the search path.
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -12,8 +12,9 @@ using Microsoft.Win32;
 
 internal static class Apps
 {
-    private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(4.5);
-    private static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(2.5);
+    // A Store app's first launch after Windows starts took 4.3-5.6 s to its window on GitHub's ARM
+    // runners, after a lookup of 0.6 s (2026-12-04).
+    private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(10);
     private const string AppsFolder = "shell:::{4234d49b-0245-4df3-b780-3893943456e1}";
     private const string AppPaths = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\";
 
@@ -28,14 +29,13 @@ internal static class Apps
     };
 
     /// The running app with this executable or name (either ignoring case), or with `launch` the
-    /// installed one opened with SW_SHOWNOACTIVATE. Windows lets a new app take the foreground only
-    /// when the user's front app started it, which the helper never is; an app may still try.
+    /// installed one opened with SW_SHOWNOACTIVATE while the foreground is locked (`Open`).
     public static JsonObject Resolve(string? name, string? bundleId, bool launch)
     {
         var deadline = DateTime.UtcNow + LaunchTimeout;
         if (Running().FirstOrDefault(app => Matches(app, name, bundleId)) is { } running)
             return Resolved(running, false);
-        var installed = bundleId is not null ? ByExecutable(bundleId) : ByName(name!);
+        var installed = bundleId is not null ? ByExecutable(bundleId) : ByName(name!, deadline);
         if (installed is null) return AppCommands.Failure("app_not_found");
         if (!launch) return AppCommands.Failure("app_not_running");
         var launched = Open(installed, name, bundleId, deadline);
@@ -87,10 +87,12 @@ internal static class Apps
     }
 
     /// The Start menu entry with this name, through the shell's Apps folder (an STA COM object).
-    private static Installed? ByName(string name)
+    /// Its first read after Windows starts can be slow, so it may take the whole launch budget, and
+    /// one that runs past it is `automation_failed`, never a missing app.
+    private static Installed? ByName(string name, DateTime deadline)
     {
         if (name.IndexOfAny(['\\', '/']) >= 0) return null;
-        return OnSta(() =>
+        var finished = OnSta(() =>
         {
             var shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!);
             dynamic items = ((dynamic)shell!).NameSpace(AppsFolder).Items();
@@ -102,14 +104,29 @@ internal static class Apps
                 return new Installed(@"shell:AppsFolder\" + id, id);
             }
             return null;
-        }, LookupTimeout);
+        }, deadline - DateTime.UtcNow, out var installed);
+        return finished ? installed : throw new Refusal("automation_failed");
     }
 
     /// Opens it without activating it, then waits for its taskbar window: the process it started,
     /// or a running app that matches the request or the Store app's id.
     private static Process? Open(Installed installed, string? name, string? bundleId, DateTime deadline)
     {
-        var started = OnSta(() =>
+        // A process started by the front app may take the foreground, and so may whatever it starts:
+        // the helper is Atlas's, so an app it opened came to the front whatever nShow said. The lock
+        // holds while it opens; it only takes when the helper could have handed the front on. It
+        // holds until the app's window shows: let go as ShellExecuteEx returns, or once the new
+        // process is input-idle, System Information and Notepad still came to the front when
+        // their window showed (measured 2026-12-04, a key just pressed in the helper's parent).
+        AppWin32.LockSetForegroundWindow(AppWin32.LSFW_LOCK);
+        try { return Started(installed, name, bundleId, deadline); }
+        finally { AppWin32.LockSetForegroundWindow(AppWin32.LSFW_UNLOCK); }
+    }
+
+    /// An app that is still opening when the time runs out is `automation_failed`: it may yet open.
+    private static Process? Started(Installed installed, string? name, string? bundleId, DateTime deadline)
+    {
+        var finished = OnSta(() =>
         {
             var info = new AppWin32.SHELLEXECUTEINFO
             {
@@ -123,43 +140,34 @@ internal static class Apps
             var pid = AppWin32.GetProcessId(info.hProcess);
             Win32.CloseHandle(info.hProcess);
             return pid;
-        }, deadline - DateTime.UtcNow);
+        }, deadline - DateTime.UtcNow, out var started);
+        if (!finished) throw new Refusal("automation_failed");
         if (started is null) return null;
         while (DateTime.UtcNow < deadline)
         {
             var opened = Running().FirstOrDefault(each => each.Id == started || Matches(each, name, bundleId)
-                || (installed.AppId is { } id && id.Contains('!') && AppId(each) == id));
+                || (installed.AppId is { } id && id.Contains('!') && StartMenu.AppId(each) == id));
             if (opened is not null) return opened;
             Thread.Sleep(100);
         }
-        return null;
+        throw new Refusal("automation_failed");
     }
 
-    /// A Store app's AppUserModelID; null for a desktop app.
-    private static string? AppId(Process app)
+    /// The work on its own STA thread, as the shell requires: whether it finished within `timeout`
+    /// without throwing, and what it returned then.
+    private static bool OnSta<T>(Func<T?> work, TimeSpan timeout, out T? result)
     {
-        var handle = Win32.OpenProcess(Win32.PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)app.Id);
-        if (handle == IntPtr.Zero) return null;
-        try
-        {
-            uint length = 256;
-            var id = new StringBuilder((int)length);
-            return AppWin32.GetApplicationUserModelId(handle, ref length, id) == 0 ? id.ToString() : null;
-        }
-        finally { Win32.CloseHandle(handle); }
-    }
-
-    /// The work on its own STA thread, as the shell requires; default after `timeout`.
-    private static T? OnSta<T>(Func<T?> work, TimeSpan timeout)
-    {
-        T? result = default;
+        T? answer = default;
+        var done = false;
         var worker = new Thread(() =>
         {
-            try { result = work(); }
+            try { answer = work(); done = true; }
             catch { }
         }) { IsBackground = true };
         worker.SetApartmentState(ApartmentState.STA);
         worker.Start();
-        return timeout > TimeSpan.Zero && worker.Join(timeout) ? result : default;
+        var finished = timeout > TimeSpan.Zero && worker.Join(timeout) && done;
+        result = finished ? answer : default;
+        return finished;
     }
 }

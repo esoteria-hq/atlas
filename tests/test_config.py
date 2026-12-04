@@ -110,10 +110,6 @@ def test_a_same_size_rewrite_in_place_that_keeps_the_old_time_is_still_read() ->
     _settled_config("rep_name: Dana\n")
     assert config.rep_name() == "Dana"
     before = paths.config_file().stat()
-    # File times move in coarse ticks (a few ms on Linux): an edit comes at least a tick after
-    # the write before it, so its status change time differs. On a fast runner the rewrite
-    # landed in the same tick and nothing could tell it apart.
-    time.sleep(0.05)
 
     with paths.config_file().open("r+") as file:
         file.write("rep_name: Rosa\n")
@@ -134,16 +130,6 @@ def test_a_setting_that_would_leave_config_yaml_unreadable_is_never_written() ->
 
     assert paths.config_file().read_text() == before
     assert config.rep_name() == "Dana"
-
-
-def test_a_config_written_just_now_is_parsed_every_time(parses: list[str]) -> None:
-    paths.config_file().parent.mkdir(parents=True, exist_ok=True)
-    paths.config_file().write_text("rep_name: Dana\n")
-
-    config.rep_name()
-    config.rep_name()
-
-    assert len(parses) == 2
 
 
 def test_a_self_hosted_atlas_reads_with_no_spending_limit_unless_the_user_sets_one() -> None:

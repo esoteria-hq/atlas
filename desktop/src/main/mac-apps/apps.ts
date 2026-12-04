@@ -82,6 +82,18 @@ const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
   action_failed: ["failed", "The app didn't do that action."],
   input_failed: ["failed", "The input couldn't be sent to the app."],
   capture_failed: ["failed", "The window's picture couldn't be taken."],
+  elevated_window: [
+    "off_limits",
+    "That app runs as administrator, so Windows keeps Atlas out of it: the user can open it again without administrator rights, or do this part themselves.",
+  ],
+  modifiers_unsupported: [
+    "bad_request",
+    "Windows can't send Ctrl, Shift or the Windows key to an app in the background: use the app's menu or button for it instead.",
+  ],
+  automation_failed: [
+    "failed",
+    "The app didn't answer Atlas in time: it may or may not have done it, so look before trying again.",
+  ],
   unknown_command: ["failed", "Atlas on this computer can't drive apps yet."],
   helper_missing: ["failed", "Atlas's helper isn't running on this computer, so nothing was done."],
   helper_exited: [

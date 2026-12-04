@@ -10,6 +10,7 @@ import { isRecord, readJson } from "../shared/narrow";
 import { atlasHome } from "./atlas-home";
 import { passkeyEdge } from "../preload/edges/passkey";
 import { answer } from "./answer";
+import { helperEnvironment } from "./helper/unpacking";
 
 /** The helper run once with `args`: its stdout, or null when it refused (usage, exit 2). */
 export type RunHelper = (args: string[]) => Promise<string | null>;
@@ -45,8 +46,11 @@ export function passkeyPlace(helper: string, deviceId: string): PasskeyPlace {
     deviceId,
     run: (args) =>
       new Promise((resolve) =>
-        execFile(helper, args, { timeout: TOUCH_ID_WAIT_MS, windowsHide: true }, (error, stdout) =>
-          resolve(error ? null : stdout),
+        execFile(
+          helper,
+          args,
+          { timeout: TOUCH_ID_WAIT_MS, windowsHide: true, env: helperEnvironment() },
+          (error, stdout) => resolve(error ? null : stdout),
         ),
       ),
   };

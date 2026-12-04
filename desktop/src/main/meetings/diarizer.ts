@@ -16,6 +16,7 @@
 // keeps Deepgram's own speaker labels.
 
 import { execFile } from "node:child_process";
+import { helperEnvironment } from "../helper/unpacking";
 import { createHash } from "node:crypto";
 import { createWriteStream, existsSync, statSync } from "node:fs";
 import { mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -208,7 +209,7 @@ const DIARIZE_TIMEOUT_MS = 10 * 60_000;
 const execHelper: ExecHelper = (file, args, opts) =>
   new Promise((resolve, reject) =>
     // windowsHide: every child main starts hides its console (ADR-1399); a no-op on the Mac.
-    execFile(file, args, { ...opts, windowsHide: true }, (err, stdout) =>
+    execFile(file, args, { ...opts, windowsHide: true, env: helperEnvironment() }, (err, stdout) =>
       err ? reject(err) : resolve({ stdout }),
     ),
   );

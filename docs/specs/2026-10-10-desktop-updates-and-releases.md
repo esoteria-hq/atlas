@@ -1,7 +1,8 @@
 # Desktop updates and releases
 
-Users install Atlas once from a signed Mac DMG, a signed per-user Windows NSIS installer, or a
-Linux AppImage (`docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md`).
+Users install Atlas once from a signed Mac DMG, a per-user Windows NSIS installer (unsigned
+until Atlas has a Windows certificate: `docs/adr/2026-12-04-a-windows-release-ships-unsigned-until-it-has-a-certificate.md`),
+or a Linux AppImage (`docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md`).
 Atlas checks its embedded HTTPS feed at launch, every 15 minutes and when focused after a minute.
 A published newer version downloads in the background; its card in the rail and Settings → Updates
 show its progress (What's new, below).
@@ -25,9 +26,10 @@ no updater and say so. Mac signature staging occurs immediately before the insta
 background download alone never hands the payload to Squirrel. Drafts finish saving and the window
 is held before native staging. Shutdown/work guards are checked again after each preparation.
 Shutdown never initiates a new native handoff; a previously requested native install cannot be
-safely cancelled once handed off. NSIS validates the publisher while
-downloading. Both use electron-updater's checksums and refuse downgrades. Before readiness, the driver compares
-the Mac bundle resource or signed NSIS Comments resource with the feed's version and full commit.
+safely cancelled once handed off. A signed NSIS release validates the publisher while
+downloading; an unsigned one names no publisher, so it checks none. Both use electron-updater's
+checksums and refuse downgrades. Before readiness, the driver compares the Mac bundle resource or
+the NSIS installer's Comments resource with the feed's version and full commit.
 
 Atlas's coding agent on a Mac (OpenCode) comes with these updates: its version is the one
 `cloud_computer/coding_agent/package-lock.json` pins, built into the app, so a new OpenCode
@@ -119,42 +121,50 @@ Server deployment interrupts active runs, as before; schedule it when users are 
 No push or merge publishes a desktop. `.github/workflows/desktop-release.yml` is manually dispatched
 against a pushed `desktop-vX.Y.Z` tag on `main` (refused otherwise) matching `desktop/package.json`. It builds one universal Mac
 app, Apple chip and Intel in one (`desktop/native/mac/build-universal.sh` joins the helper's two
-builds), and a Linux AppImage on each Linux chip, x64 and arm64, from that commit (Windows x64 waits
-for a Windows signing certificate; the workflow's matrix says how to add it back), signs packages, notarizes Mac packages, launches each packaged
-process in isolation and runs native helper conformance. `desktop-signing` supplies build secrets,
+builds), a Linux AppImage on each Linux chip, x64 and arm64, and a Windows installer for each
+PC chip, x64 and arm64, each built on its own chip (an ARM PC's on GitHub's `windows-11-arm`), from
+that commit, signs packages (Windows once its signing settings are given, below), notarizes Mac
+packages, checks a Windows release's fuses, launches each packaged process in isolation and runs
+native helper conformance. `desktop-signing` supplies build secrets,
 to the one step that builds the signed packages alone, never the install, the tests or an outside
 action; `desktop-release` gates promotion. Configure required reviewers on that environment before
 use. Both environments deploy only from `main` (a run uses the workflow on its own ref, so one
 dispatched from a pushed branch or tag could otherwise bring its own steps to the secrets): dispatch
 the release from `main`, naming the tag (`gh workflow run desktop-release.yml -f
-tag=desktop-vX.Y.Z`).
+tag=desktop-vX.Y.Z`). A dry run (`-f dry_run=true`, from any pushed branch: `--ref <branch>`)
+builds that branch's commit for Linux and Windows, unsigned, with no environment and so no secret,
+runs the same checks and keeps the packages as the run's artifacts; it publishes nothing. The Mac
+is left out, since it can't build without its signing secrets.
 
 Repository/environment variables:
 
 | Variable | Meaning |
 |---|---|
 | `ATLAS_DESKTOP_UPDATE_URL` | Public HTTPS base, such as `https://downloads.example.com/atlas`; no credentials/query |
-| `ATLAS_WINDOWS_PUBLISHER` | Exact certificate publisher expected by the Windows updater |
+| `ATLAS_WINDOWS_PUBLISHER` | Exact certificate publisher expected by the Windows updater; set only with Windows signing settings |
+| `ATLAS_WINDOWS_SIGNING_ENDPOINT`, `_ACCOUNT`, `_PROFILE` | Azure Trusted Signing's endpoint, account and certificate profile, when Windows signs that way |
 | `DESKTOP_PUBLISH_ROLE` | AWS OIDC role limited to the release bucket/prefix |
 | `AWS_REGION` | Release bucket region |
 | `DESKTOP_RELEASE_BUCKET` | Existing S3 bucket served by the HTTPS feed |
 | `DESKTOP_RELEASE_PREFIX` | Bucket key prefix corresponding to the feed base, such as `atlas` |
 
 Secrets: `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`,
-`APPLE_TEAM_ID`, `WINDOWS_CSC_LINK`, `WINDOWS_CSC_KEY_PASSWORD`, and the IDs of Esoteria's
-desktop apps the build carries for a Self-hosted Atlas's one-click Google, Microsoft and Slack sign-in:
-`GOOGLE_DESKTOP_CLIENT_ID`, `GOOGLE_DESKTOP_CLIENT_SECRET`, `MS_DESKTOP_CLIENT_ID`,
+`APPLE_TEAM_ID`, for Windows either `WINDOWS_CSC_LINK` and `WINDOWS_CSC_KEY_PASSWORD` or
+`AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET`, and the IDs of Esoteria's
+desktop apps the Mac build carries for a Self-hosted Atlas's one-click Google, Microsoft and Slack
+sign-in: `GOOGLE_DESKTOP_CLIENT_ID`, `GOOGLE_DESKTOP_CLIENT_SECRET`, `MS_DESKTOP_CLIENT_ID`,
 `SLACK_DESKTOP_CLIENT_ID`
 (`docs/adr/2026-12-04-the-signed-mac-app-carries-esoterias-desktop-app-ids.md`; a release
-without them builds, and connects through the user's own app). Use the same Mac Developer ID team
+without them builds, and connects through the user's own app, as its Windows and Linux builds
+always do). Use the same Mac Developer ID team
 and Windows publisher across releases. Certificates must permit unattended signing; a hardware
 signing service would require adapting the signing configuration. Keep secrets in GitHub, never
 in the repo. The workflow creates no bucket, distribution, role or certificate:
 `scripts/setup-releases-and-payments.sh` walks an admin through making them, the GitHub
 environments and secrets, and Stripe.
 
-The base maps to `stable/darwin/universal`, `stable/linux/x64`, `stable/linux/arm64` and, once Windows
-is signed, `stable/win32/x64`. Each gets `latest-mac.yml`, `latest-linux.yml`, `latest-linux-arm64.yml`
+The base maps to `stable/darwin/universal`, `stable/linux/x64`, `stable/linux/arm64`,
+`stable/win32/x64` and `stable/win32/arm64`. Each gets `latest-mac.yml`, `latest-linux.yml`, `latest-linux-arm64.yml`
 or `latest.yml`; payload names include version, commit and architecture, and each
 update has its `.blockmap`, so an update downloads only what changed. Macs update from the zip, so
 `latest-mac.yml` lists the zip alone: the DMG is signed, then notarized by Apple and its ticket
@@ -163,12 +173,50 @@ for the publisher to check. The publisher
 validates every target it's given (`--targets`, the Mac by default), identities and SHA-512
 checksums before changing S3. It uploads immutable payloads first, conditional channel manifests
 next, and last copies the Mac DMG to `stable/darwin/universal/Atlas-latest.dmg` (no-cache, saved as
-`Atlas.dmg`), and each AppImage to `stable/linux/<arch>/Atlas-latest.AppImage` (saved as
-`Atlas.AppImage`). The DMG's is the fixed address esoteria.ai's Download for Mac button and the server's download
+`Atlas.dmg`), each AppImage to `stable/linux/<arch>/Atlas-latest.AppImage` (saved as
+`Atlas.AppImage`) and each Windows installer to `stable/win32/<arch>/Atlas-latest.exe` (saved
+as `Atlas.exe`). The DMG's is the fixed address esoteria.ai's Download for Mac button and the server's download
 page (`/download`, `atlas.gateway.downloads`) link, always the newest. Existing payloads
 cannot change bytes; existing versions cannot change commit; stable cannot go backwards.
 CloudFront must respect `no-cache,max-age=0` for manifests (minimum TTL zero); payloads may cache
 for a year. Public artifacts contain desktop code only, never profile data or engine secrets.
+
+`--folder <dir>` lays a release out in a folder by the same keys and rules instead of S3, for a
+test feed an HTTPS server serves (Release verification).
+
+### Signing a Windows release
+
+A Windows release is signed only when one way's settings are all given, each with
+`ATLAS_WINDOWS_PUBLISHER`, the publisher exactly as the certificate names it (its subject's CN):
+a certificate file, `CSC_LINK` (a path, URL or base64 `.pfx`) and `CSC_KEY_PASSWORD`, which the
+workflow fills from `WINDOWS_CSC_LINK` and `WINDOWS_CSC_KEY_PASSWORD`; or Azure Trusted Signing,
+a service principal (`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`) with the
+Trusted Signing Certificate Profile Signer role, and `ATLAS_WINDOWS_SIGNING_ENDPOINT` (the
+account's region, such as `https://eus.codesigning.azure.net`), `ATLAS_WINDOWS_SIGNING_ACCOUNT`
+and `ATLAS_WINDOWS_SIGNING_PROFILE`. `scripts/windows-release.mjs` turns them into
+electron-builder's `signtoolOptions` or `azureSignOptions`, refuses settings half given, and
+refuses `ATLAS_WINDOWS_PUBLISHER` alone: an unsigned app naming a publisher refuses every update.
+With none given, the release builds unsigned and its stamp says `"signed": false`.
+
+To switch signing on, add one way's secrets and variables to the `desktop-signing` environment
+and `ATLAS_WINDOWS_PUBLISHER` beside them, and release. The release workflow then checks the
+installer's, `Atlas.exe`'s and the helper's Authenticode signatures; the next unsigned Atlas
+accepts that signed update, since it checks no publisher, and every signed Atlas after it holds
+each update to that publisher, so keep it, and never release unsigned again. A certificate on a
+hardware token can't sign unattended; Trusted Signing can. Check a signing setup before a release
+by building on a Windows PC with the settings in its environment (`bun run --cwd desktop package`):
+`Get-AuthenticodeSignature` on the installer then names the certificate.
+
+### Removing Atlas from Windows
+
+Settings › Apps › Atlas › Uninstall runs electron-builder's per-user uninstaller, which closes
+Atlas and its helper, then, from `scripts/windows-release.mjs`'s include: runs the app's own
+`resources\install.ps1 -Uninstall` (the engine's two Scheduled Tasks, its code and settings in
+`%LOCALAPPDATA%\atlas`, and its browser settings in `%TEMP%\atlas-cloud-computer-0`), and removes
+the login item, the app's data (`%APPDATA%\atlas-desktop`) and its downloaded updates
+(`%LOCALAPPDATA%\atlas-desktop-updater`). The user's own data in `~\.atlas` stays, as
+`install.sh --uninstall` keeps it. Every update runs the old version's uninstaller too, so this runs
+only when it isn't one (`${ifNot} ${isUpdated}`).
 
 S3 cannot atomically replace three objects: a failed promotion can advance only some feeds.
 Rerun the same staged release to finish and verify every feed before raising the server floor.

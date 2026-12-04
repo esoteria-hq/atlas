@@ -11,6 +11,7 @@ from contextlib import closing
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas import files_computer
 from atlas.store import auto_review_blocks, mac_app_grants
 from atlas.store.auto_review_blocks import FLOOR_HELD
 from atlas.store.db import connect
@@ -241,6 +242,22 @@ def test_with_no_computer_switched_on_the_start_is_refused_with_where_to_switch_
     assert "Apps isn't switched on for any of the user's computers" in refused["error"]
     assert "Connectors, Add an app, the Apps tile" in refused["error"]
     assert not [task for task in rpc.call("task.list")["tasks"] if task["parent_id"]]
+
+
+def test_on_a_computer_with_no_mac_or_windows_app_the_start_says_apps_isnt_available(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    files_computer.engine_reads_on("linux")
+    fake_openai.reply(_start("In Notes, read the Acme call note."), when=_parent)
+    fake_openai.reply("Apps isn't available here.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Read my Acme call note in Notes")
+
+    assert _output(fake_openai, "start")["error"] == (
+        "Apps isn't available here: it works only through the Atlas app on a Mac or a Windows"
+        " PC, and the user has neither."
+    )
 
 
 def test_a_routine_run_never_offers_usercomputeruse(

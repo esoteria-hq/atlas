@@ -197,8 +197,16 @@ describe("the Glance watcher", () => {
     expect(kept).toEqual([]);
   });
 
-  it("never runs off a Mac", async () => {
+  it("reads a PC's window as a Mac's once switched on", async () => {
     start("win32").switched(true);
+    await vi.advanceTimersByTimeAsync(PAUSE_MS);
+
+    expect(helper.focusWatch()).toEqual([true]);
+    expect(kept.map((glance) => glance.title)).toEqual(["Pricing"]);
+  });
+
+  it("never runs on a computer that is neither a Mac nor a PC", async () => {
+    start("linux").switched(true);
     await vi.advanceTimersByTimeAsync(ACCESS_EVERY_MS + PAUSE_MS);
     await moveAndPause({ event: "click" });
 

@@ -236,8 +236,9 @@ def _exported(connection: RpcConnection, session: stored.Session) -> ExportedSes
 
 async def forget(connection: RpcConnection, _: RepForgetParams) -> RepForgetResult:
     """Forget everything (`forgetting.forget`), this engine stopping the work it names. Turned
-    down before it began, it answers `NOTHING_CHANGED`; any other failure may have forgotten some
-    or all of it."""
+    down before it began, it answers `NOTHING_CHANGED`; any other failure, `NotFinished` among
+    them, may have forgotten some or all of it, so it breaks (`INTERNAL_ERROR`) and pressing again
+    under its key runs it again."""
     try:
         return await forgetting.forget(connection)
     except forgetting.NotForgotten as error:

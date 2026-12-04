@@ -6,6 +6,7 @@ Review gate reads it without the device line."""
 import json
 from typing import cast
 
+from atlas.store import devices as stored_devices
 from atlas.tool_names import current_name, old_names
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
@@ -61,3 +62,25 @@ def answered(context: ToolContext) -> list[tuple[str, JsonObject]]:
         if isinstance(said, dict):
             steps.append((name, cast(JsonObject, said)))
     return steps
+
+
+def pinned(context: ToolContext) -> str | None:
+    """The computer that answered the task's first app call, when one did: every later call goes
+    there, since an app's `pid` names it on that computer alone."""
+    return next(
+        (
+            device
+            for _, said in answered(context)
+            if isinstance(device := said.get("machineId"), str)
+        ),
+        None,
+    )
+
+
+def on_a_pc(context: ToolContext) -> bool:
+    """Whether the task's app calls go to a Windows PC."""
+    device_id = pinned(context)
+    return any(
+        device.id == device_id and device.platform == "windows"
+        for device in stored_devices.listed(context.database)
+    )

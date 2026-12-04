@@ -20,7 +20,7 @@ from atlas.api.contracts.mac_files import (
     MacFileKind,
     MacFolderEntry,
 )
-from atlas.api.engine_file_reach import Reach, and_, resolve
+from atlas.api.engine_file_reach import Reach, a_link, and_, resolve
 from atlas.devices.devices import Refused
 from atlas.integrations import file_text
 
@@ -200,7 +200,7 @@ def _walk(reach: Reach, scopes: list[str]) -> tuple[list[_Entry], bool]:
                 continue
             seen.add(entry.real)
             found.append(entry)
-            if entry.kind == "folder" and not os.path.islink(at) and not name.endswith(".app"):
+            if entry.kind == "folder" and not a_link(at) and not name.endswith(".app"):
                 queue.append(at)
     return found, False
 

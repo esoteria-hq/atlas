@@ -42,11 +42,12 @@ declare module "../bridge" {
       /** Switches routing the cloud computer's browsing through this Mac on or off: resolves with
        * whether it is on now (null off a Mac). */
       switchRoute(on: boolean): Promise<boolean | null>;
-      /** Whether Glances is on for this Mac (on unless switched off): Atlas reads the text of the
-       * window in front as the user moves between apps and pages. Null off a Mac. */
+      /** Whether Glances is on for this computer (on a Mac unless switched off, on a PC once
+       * switched on): Atlas reads the text of the window in front as the user moves between apps
+       * and pages. Null off a Mac or a PC. */
       glances(): Promise<boolean | null>;
-      /** Switches Glances on or off for this Mac: resolves with whether it is on now (null off a
-       * Mac). */
+      /** Switches Glances on or off for this computer: resolves with whether it is on now (null
+       * off a Mac or a PC). */
       switchGlances(on: boolean): Promise<boolean | null>;
       /** Forget everything, before the engine forgets: stops sending the Glances waiting on this
        * computer, deletes them, and keeps none taken until `releaseGlances`. */

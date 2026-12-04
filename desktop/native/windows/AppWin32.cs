@@ -162,6 +162,12 @@ internal static class AppWin32
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "ShellExecuteExW")]
     public static extern bool ShellExecuteEx(ref SHELLEXECUTEINFO lpExecInfo);
 
+    public const uint LSFW_LOCK = 1;
+    public const uint LSFW_UNLOCK = 2;
+
+    [DllImport("user32.dll")]
+    public static extern bool LockSetForegroundWindow(uint uLockCode);
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "SearchPathW")]
     public static extern uint SearchPath(
         string? lpPath, string lpFileName, string? lpExtension, int nBufferLength, StringBuilder lpBuffer, IntPtr lpFilePart);

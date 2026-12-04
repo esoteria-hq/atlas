@@ -123,8 +123,8 @@ export function SignedOut() {
                   Run on this {computerWord()}
                 </Button>
                 <p className="m-0 text-faint text-ink-3">
-                  Runs free on {onLinux() ? "this computer" : "your Mac"} with your Claude or
-                  ChatGPT plan, or an AI key.
+                  Runs free on {onLinux() ? "this computer" : `your ${computerWord()}`} with your
+                  Claude or ChatGPT plan, or an AI key.
                 </p>
               </>
             )}

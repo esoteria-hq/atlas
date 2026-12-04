@@ -21,7 +21,6 @@ three starts in a row (`MovingIn.move_left`), and the record then names only wha
 import base64
 import errno
 import filecmp
-import grp
 import hashlib
 import json
 import os
@@ -302,6 +301,9 @@ class MovingIn:
         terminal finds an old task's moved work by it."""
         partial = path.with_name(path.name + ".partial")
         partial.write_text(json.dumps(plan))
+        # Only a cloud computer moves in; Windows has no `grp`, and Atlas's Chrome imports this.
+        import grp
+
         with suppress(KeyError):
             os.chown(partial, -1, grp.getgrnam("cc-shared").gr_gid)
         os.chmod(partial, 0o640)

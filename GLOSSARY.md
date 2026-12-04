@@ -154,11 +154,11 @@ The server's only door from the internet: it recognises a user by a Device's key
 _Avoid_: proxy, router
 
 **Self-hosted Atlas**:
-Atlas a user runs on their own computer (a Mac mini) with no Gateway in front: the desktop app connects to it with no Esoteria sign-in, and leaves out what only the Gateway backs (Billing, Invite, Tell us, Sign out). The Mac app sets one up at its first launch when the user chooses On this Mac.
+Atlas a user runs on their own computer (a Mac mini) with no Gateway in front: the desktop app connects to it with no Esoteria sign-in, and leaves out what only the Gateway backs (Billing, Invite, Tell us, Sign out). The app sets one up at its first launch on a Mac or Windows PC.
 _Avoid_: local mode, open-source mode, dev server
 
 **First launch**:
-A Mac app's first opening on a computer never set up: Welcome to Atlas, where the user signs in with Esoteria or presses Run on this Mac. Either runs the installer (Setting up Atlas on this Mac) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses first. The Linux app does the same and says "this computer" where a Mac says "this Mac". Windows keeps Welcome and its sign-in alone.
+The app's first opening on a Mac, Windows PC or Linux computer never set up: Welcome to Atlas, where the user signs in with Esoteria or presses Run on this Mac (Run on this PC, or Run on this computer on Linux). Either runs the installer (Setting up Atlas on this Mac, PC or computer) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses first.
 _Avoid_: setup wizard, first run
 
 **Esoteria sign-in**:
@@ -430,7 +430,7 @@ The one key a profile made before Accounts was set up with, which every computer
 _Avoid_: token (in what the user reads), legacy key, master key
 
 **Device**:
-A computer, phone or browser signed in to the user's Account with its own key, listed with when each was last seen and signed out on its own. Atlas can reach Obsidian on a Mac or Windows computer, and iMessage, Apple Notes, Files, Commands and Apps on a Mac, each connected for that Device alone and reached only while it is awake with Atlas running.
+A computer, phone or browser signed in to the user's Account with its own key, listed with when each was last seen and signed out on its own. Atlas can reach Obsidian on a Mac or Windows computer, iMessage, Apple Notes and Files on a Mac, and Commands and Apps on a Mac or Windows computer, each connected for that Device alone and reached only while it is awake with Atlas running.
 _Avoid_: machine, client, seat
 
 **Files**:
@@ -450,15 +450,15 @@ A computer's Execution ("Execution on this Mac", on Windows "Execution on this c
 _Avoid_: shell permission, local tool policy
 
 **Apps**:
-The switch on a Device (`mac_apps`, off until the user turns it on) that lets the userComputerUse Subagent work in that computer's apps from a chat: one app at a time, in the background, through the Helper, without taking the screen or the cursor. It needs Accessibility and Screen Recording for Atlas there.
+The switch on a Device (`mac_apps`, off until the user turns it on) that lets the userComputerUse Subagent work in that computer's apps from a chat: one app at a time, in the background, through the Helper, without taking the screen or the cursor. On a Mac it needs Accessibility and Screen Recording for Atlas there; Windows asks for neither, but keeps Atlas out of an app running as administrator.
 _Avoid_: computer use (in what the user reads), remote control, Mac apps
 
 **Glance**:
-The text in the front window of the user's Mac, read when the user moves to another app, window or page while Glances is on (on unless the user turns it off), and kept by day on the user's server for 90 days. It is never a picture, and it leaves out password fields, private windows and what the built-in list keeps out (password managers, banks, payroll, health, sign-in pages). Glances are never in the prompt: Atlas searches them by keyword, as it does its chats. What Atlas learns from one is seen, never said, with the page or app and when as its evidence; only what the user typed there is their own words.
+The text in the front window of the user's Mac or PC, read when the user moves to another app, window or page while Glances is on (on a Mac unless the user turns it off; on a PC only once they switch it on), and kept by day on the user's server for 90 days. It is never a picture, and it leaves out password fields, private windows and what the built-in list keeps out (password managers, banks, payroll, health, sign-in pages). Glances are never in the prompt: Atlas searches them by keyword, as it does its chats. What Atlas learns from one is seen, never said, with the page or app and when as its evidence; only what the user typed there is their own words.
 _Avoid_: capture, snapshot, screen memory, screen reading, Rewind
 
 **App permission card**:
-The chat card that asks before Atlas first uses an app on the user's Mac in a request: "Let Atlas use Numbers on your Mac?", with Don't allow, Always allow and Allow. Allow lasts for the request; Always allow lasts until the user removes the app in Settings › Auto-review. Auto Review still checks each change Atlas makes in the app.
+The chat card that asks before Atlas first uses an app on the user's computer in a request: "Let Atlas use Numbers on your Mac?" ("on your PC" on Windows), with Don't allow, Always allow and Allow. Allow lasts for the request; Always allow lasts until the user removes the app in Settings › Auto-review. Auto Review still checks each change Atlas makes in the app.
 _Avoid_: use-app permission, Mac permission card (that is macOS's own Accessibility ask)
 
 **Allowed recipients**:

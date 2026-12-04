@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas import files_computer
 from atlas.store import approvals
 from atlas.store.db import connect
 from tests.api.fake_mac import FakeMac, mac_on_the_line
@@ -50,8 +51,8 @@ STATE = {
     "truncated": False,
 }
 NOT_ALLOWED = (
-    "The user didn't allow Atlas to use Notes on their Mac. Don't retry it; do the job another"
-    " way or ask what they'd like."
+    "The user didn't allow Atlas to use Notes on their computer. Don't retry it; do the job"
+    " another way or ask what they'd like."
 )
 
 
@@ -212,8 +213,9 @@ def test_always_allow_keeps_the_app_allowed_listed_in_settings_until_the_user_re
             ("Notes", "com.apple.Notes")
         ]
         assert _card_now(card["id"]).outcome == {
-            "said": "The user allowed Atlas to use Notes on their Mac from now on. Nothing has run"
-            " yet: make the exact same ReadMacAppState call again now, with the same arguments."
+            "said": "The user allowed Atlas to use Notes on their computer from now on. Nothing"
+            " has run yet: make the exact same ReadMacAppState call again now, with the same"
+            " arguments."
             " Auto Review still checks each change.",
             "always": True,
         }
@@ -297,7 +299,7 @@ def test_an_ask_left_unanswered_expires_in_ten_minutes(
         _until(rpc, lambda: _card_now(card["id"]).status == "dismissed", "not expired")
 
     assert _card_now(card["id"]).problem == (
-        "The request to use Notes on the user's Mac went unanswered, so nothing ran."
+        "The request to use Notes on the user's computer went unanswered, so nothing ran."
     )
 
 
@@ -315,3 +317,53 @@ def test_the_users_next_message_cancels_the_ask(
         _until(rpc, lambda: _card_now(card["id"]).status == "dismissed", "not cancelled")
 
     assert "new message" in (_card_now(card["id"]).problem or "")
+
+
+def test_on_a_windows_pc_the_card_asks_about_the_pc_and_the_run_hears_its_computer(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    notepad = {**NOTES, "name": "Notepad", "pid": 4380, "bundle_id": "Notepad.exe"}
+    fake_openai.reply(_start("In Notepad, type a line."), when=_parent)
+    fake_openai.reply("On it.", when=_parent)
+    fake_openai.reply(ToolCall("ListMacApps", {}, call_id="list"), when=_child)
+    fake_openai.reply(ToolCall("ReadMacAppState", {"pid": 4380}, call_id="state"), when=_child)
+    fake_openai.reply("Status: blocked\nWaiting for the user.", when=_child)
+    fake_openai.fallback_reply("Waiting for you.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(client, "mac_apps", device_id="pc-1", platform="windows") as pc:
+        rpc.submit(session, "Type a line in Notepad")
+        listed = pc.next_ask()
+        pc.answer(listed, {"apps": [{**notepad, "hidden": False}]})
+        card = _card(rpc)
+        _settled(rpc)
+
+    assert card["heading"] == "Let Atlas use Notepad on your PC?"
+    assert card["account"] == "Your PC", card
+
+
+@pytest.mark.parametrize(
+    ("platform", "beside_a_mac", "beside_a_windows_app", "computer"),
+    [
+        (None, True, False, "Mac"),
+        ("windows", False, True, "PC"),
+        ("windows", True, True, "computer"),
+        ("linux", False, False, None),
+    ],
+    ids=["a Mac app", "a Windows app", "both", "neither (Linux)"],
+)
+def test_settings_names_the_computer_whose_apps_are_always_allowed_and_none_off_both(
+    rpc: Rpc,
+    platform: str | None,
+    beside_a_mac: bool,
+    beside_a_windows_app: bool,
+    computer: str | None,
+) -> None:
+    files_computer.engine_reads_on(
+        platform,
+        beside_a_mac=beside_a_mac,
+        mac_commands=beside_a_mac,
+        beside_a_windows_app=beside_a_windows_app,
+    )
+
+    assert rpc.call("mac_app_grants.list")["computer"] == computer

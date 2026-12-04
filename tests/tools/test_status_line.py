@@ -3,6 +3,8 @@
 
 import re
 
+import pytest
+
 from atlas import files_computer
 from atlas.tools.registry import STATUS_PHRASES, status_kind
 from atlas.tools.step_words import step_words
@@ -102,9 +104,30 @@ def phrases_of_search(machine_id: str | None = None) -> tuple[str, ...]:
 
 
 def test_a_step_in_an_app_on_the_users_mac_says_mac() -> None:
-    # Apps runs only on a Mac; Commands also on a Windows PC, so its step names no Mac.
+    # Commands also runs on a Windows PC, so its step names no Mac.
     assert step_words("ListMacApps", {}).doing == "Checking the apps open on your Mac"
     assert step_words("CheckMacAppPermissions", {}).doing == "Checking what your Mac lets Atlas do"
     assert (
         step_words("RunMacCommand", {"command": "ls"}).doing == "Running a command on your computer"
     )
+
+
+@pytest.mark.parametrize(
+    ("platform", "beside_a_mac", "computer"),
+    [("windows", False, "PC"), (None, False, "PC"), ("windows", True, "computer")],
+    ids=["a PC's own engine", "the server beside only a PC", "a PC and a Mac"],
+)
+def test_a_step_in_an_app_on_a_windows_pc_names_the_pc(
+    platform: str | None, beside_a_mac: bool, computer: str
+) -> None:
+    files_computer.engine_reads_on(platform, beside_a_mac=beside_a_mac, beside_a_windows_app=True)
+    try:
+        assert step_words("ListMacApps", {}).doing == f"Checking the apps open on your {computer}"
+        assert step_words("ClickInMacApp", {"pid": 7}).doing == (
+            f"Clicking in an app on your {computer}"
+        )
+        kind = status_kind("ClickInMacApp", {"pid": 7})
+        assert kind is not None
+        assert STATUS_PHRASES[kind] == (f"is working on your {computer}",)
+    finally:
+        files_computer.engine_reads_on(None)
