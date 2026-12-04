@@ -1,7 +1,8 @@
 """The desktop release workflow: it builds only a tag on main, checks its notes before it builds,
-builds each native helper once, and gives its signing secrets only to the step that signs, and none
-to a Linux build."""
+builds each native helper once, has CI check the Windows helper the release carries, and gives
+its signing secrets only to the step that signs, and none to a Linux build."""
 
+import json
 import re
 from typing import Any, cast
 
@@ -49,6 +50,29 @@ def test_the_desktop_release_builds_each_native_helper_once() -> None:
         assert build in packaging, build
     assert "build-universal.sh" not in workflow
     assert "dotnet publish" not in workflow
+
+
+def test_the_windows_helper_check_runs_the_helper_the_release_carries() -> None:
+    # The app carries atlas-helper.exe alone (scripts/package-desktop.mjs): a library its publish
+    # leaves beside it is missing on a user's PC, as WPF's PresentationNative was on a clean PC.
+    packaging = (ROOT / "scripts" / "package-desktop.mjs").read_text()
+    release = re.search(
+        r'"dotnet", \["publish", join\(desktop, "native/windows"\), (.*?), "-o"', packaging
+    )
+    assert release, (
+        "package-desktop.mjs no longer publishes the Windows helper as this test reads it"
+    )
+    flags = " ".join(json.loads(flag) for flag in re.findall(r'"[^"]*"', release.group(1)))
+    helpers = yaml.safe_load((WORKFLOWS / "helpers.yml").read_text())
+    runs = [str(step.get("run", "")) for step in helpers["jobs"]["windows"]["steps"]]
+    publish = next(i for i, run in enumerate(runs) if "dotnet publish" in run)
+    conformance = next(i for i, run in enumerate(runs) if "conformance/run.py" in run)
+
+    assert flags in runs[publish], (flags, runs[publish])
+    carried = runs[conformance].split()[-1]
+    copies = [run for run in runs[publish + 1 : conformance] if carried.rsplit("/", 1)[0] in run]
+    assert carried != "desktop/native/windows/bin/publish/atlas-helper.exe"
+    assert copies and "bin/publish/atlas-helper.exe" in copies[0], (carried, copies)
 
 
 def test_the_desktop_release_gives_its_signing_secrets_only_to_the_step_that_signs() -> None:
