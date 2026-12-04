@@ -24,7 +24,8 @@ from tests.waits import until
 
 
 @pytest.fixture
-def app_options() -> dict[str, Any]:
+def app_options(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    monkeypatch.setattr("atlas.api.stuck_connections.PASS_EVERY", 0.05)
     return {"observe_sources": True}
 
 
