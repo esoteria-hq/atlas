@@ -5,6 +5,7 @@ engine's own Device reads a computer's files beside the app on it, the app says 
 its files read through that Device (`ENGINE_DEVICE_ID`)."""
 
 import json
+import socket
 
 from atlas.connector_tiles import mac_app_tile
 from atlas.devices.devices import CONNECTOR_NAMES, ENGINE_DEVICE_ID, Devices
@@ -34,6 +35,9 @@ def list_machines(_args: JsonObject, context: ToolContext) -> str:
     on_line = devices.on_line() if isinstance(devices, Devices) else frozenset[str]()
     listed = stored.listed(context.database)
     engine = next((d for d in listed if d.id == ENGINE_DEVICE_ID), None)
+    # An app names its computer by host name; the engine's own Device does too, but on a PC it is
+    # This PC.
+    here = {engine.name.casefold(), socket.gethostname().casefold()} if engine else set[str]()
     machines = [
         {
             "machineId": device.id,
@@ -44,7 +48,7 @@ def list_machines(_args: JsonObject, context: ToolContext) -> str:
             "switched_on": [CONNECTOR_NAMES.get(each, each) for each in device.connectors],
             **(
                 {"files": _THROUGH_THE_ENGINE}
-                if engine is not None and device is not engine and device.name == engine.name
+                if device is not engine and device.name.casefold() in here
                 else {}
             ),
         }
