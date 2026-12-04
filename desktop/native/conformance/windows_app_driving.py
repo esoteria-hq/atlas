@@ -32,6 +32,10 @@ FIXTURE = HERE / "windows-app-fixture" / "AtlasAppFixture.csproj"
 NOTEPAD = "notepad.exe"
 NOTEPAD_NAME = "Notepad"
 SETTLE_SECONDS = 2.0
+# How long the freshly built fixture may take to show its window: on GitHub's windows-11-arm image
+# 20261127.230.1 it took longer than REPLY_SECONDS (helpers run 47358351429), as Notepad's first
+# launch there did.
+STARTS_SECONDS = 60
 EVENTS = {"ok": True, "via": "events"}
 AX = {"ok": True, "via": "ax"}
 AX_PRESS = {"ok": True, "via": "ax_press"}
@@ -239,15 +243,21 @@ class fixture:
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )
+        began = time.monotonic()
         try:
             self.lines = lines_of(cast(IO[bytes], self.process.stdout))
             self.activated: list[str] = []
-            while (line := self.lines.get(timeout=REPLY_SECONDS).decode().strip()) != "ready":
+            while (
+                line := self.lines.get(timeout=max(0.0, began + STARTS_SECONDS - time.monotonic()))
+                .decode()
+                .strip()
+            ) != "ready":
                 if line.startswith("activated "):
                     self.activated.append(line.removeprefix("activated "))
         except queue.Empty:
             self.__exit__()
             raise RuntimeError("the fixture app never showed its window") from None
+        print(f"the fixture app showed its window in {time.monotonic() - began:.1f} s", flush=True)
         return self.process.pid
 
     def begin(self, label: str) -> None:
