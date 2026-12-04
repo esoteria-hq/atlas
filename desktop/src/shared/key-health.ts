@@ -5,7 +5,15 @@
 // does with the globe key besides Atlas. The words live here once, so Settings and the capsule
 // never disagree; each names the key that does work, and never blames the keyboard. Shared by main
 // and the renderer.
-import { type Chord, type KeyChoices, type KeyName, accelerator, chordName } from "./keys";
+import {
+  type Chord,
+  type KeyChoices,
+  type KeyName,
+  FN_STAND_IN,
+  accelerator,
+  chordName,
+  keysHold,
+} from "./keys";
 
 /** Why the tap isn't hearing the keys. */
 export type KeyTrouble =
@@ -66,7 +74,7 @@ export function troubleOf(error: string): KeyTrouble {
 // Dictate's backup chords, tried in order (old Atlas FALLBACK_SUMMON_HOTKEY and its ladder): each
 // one Carbon can hold, none macOS keeps or typing sets off.
 export const BACKUP_DICTATE: readonly Chord[] = [
-  { code: "Space", keycode: 49, modifiers: ["option", "shift"] },
+  FN_STAND_IN,
   { code: "Space", keycode: 49, modifiers: ["control", "shift"] },
   { code: "KeyD", keycode: 2, modifiers: ["option", "shift"] },
 ];
@@ -228,9 +236,10 @@ function troubleNotice(health: KeysHealth, trouble: KeyTrouble, words: KeyWords)
   }
 }
 
-/** The Dictate card's line while fn can't be heard and a backup chord stands in; null without one. */
+/** The Dictate card's line while fn can't be heard and a backup chord stands in; null without one,
+ * and on Linux, where fn is never heard and the backup is simply Dictate's key. */
 export function backupLine(health: KeysHealth, words: KeyWords): string | null {
-  if (!health.backup) return null;
+  if (!health.backup || !keysHold(words.platform)) return null;
   return `${words.dictate} can't be heard right now, so Dictate is on ${chordWord(health.backup, words.platform)} for now: tap it to start and tap it again to stop.`;
 }
 

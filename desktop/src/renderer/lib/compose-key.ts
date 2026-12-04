@@ -1,7 +1,7 @@
 // The chosen Compose and Dictate bindings and press modes, kept current in every hint.
 import { useEffect, useState } from "react";
 import { dictateKeysNow } from "../../shared/key-health";
-import { chordCaps, keyNameFor, type KeyChoices, pcKeyNames } from "../../shared/keys";
+import { chordCaps, keyHintOf, keyNameFor, type KeyChoices, pcKeyNames } from "../../shared/keys";
 import { onTheWeb } from "./platform";
 import { useKeysHealth } from "./use-keys-health";
 
@@ -22,7 +22,7 @@ export function composeKeyOf(choices: KeyChoices): ComposeKey {
       ? keyNameFor({ key: choices.compose, platform: window.atlas.platform }).split("+")
       : chordCaps(choices.compose),
     name: keyNameFor({ key: choices.compose, platform: window.atlas.platform }),
-    how: choices.composeMode === "tap" ? "Tap" : "Hold",
+    how: keyHintOf(choices, "compose", window.atlas.platform).how,
   };
 }
 
@@ -37,7 +37,7 @@ export function dictateKeyOf(choices: KeyChoices): ComposeKey | null {
         ? keyNameFor({ key, platform: window.atlas.platform }).split("+")
         : chordCaps(key),
     name,
-    how: choices.dictateMode === "tap" ? "Tap" : "Hold",
+    how: keyHintOf(choices, "dictate", window.atlas.platform).how,
   };
 }
 
