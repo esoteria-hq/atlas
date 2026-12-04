@@ -36,16 +36,23 @@ _SOURCE_WORDS = (
     ("ListChangedComputerDocuments", "the documents on the user's {computer}"),
     ("ReadRolodexUpload", "files the user handed in"),
 )
+# The sources whose words already say they are the user's, so step 3 says "the user's" before
+# the list only when it starts with another.
+_SAY_WHOSE = frozenset({"ListChangedComputerDocuments", "ReadRolodexUpload"})
 
 
 def how_a_reading_goes(names: Collection[str]) -> str:
     """How a reading goes, naming in step 3 only the sources whose tools are in `names`."""
-    computer = files_computer.word()
-    sources = [words.format(computer=computer) for tool, words in _SOURCE_WORDS if tool in names]
+    computer = files_computer.named(None)
+    read = [
+        (tool, words.format(computer=computer)) for tool, words in _SOURCE_WORDS if tool in names
+    ]
+    sources = [words for _, words in read]
     listed = (
         ", ".join(sources[:-1]) + " and " + sources[-1] if len(sources) > 1 else "".join(sources)
     )
-    with_tools = f"the source tools (the user's {listed})" if listed else "the source tools"
+    whose = "" if not read or read[0][0] in _SAY_WHOSE else "the user's "
+    with_tools = f"the source tools ({whose}{listed})" if listed else "the source tools"
     return (
         "## How a reading goes\n"
         "1. Read RULES.md first and follow it: it says what a page holds, who gets one, how to "

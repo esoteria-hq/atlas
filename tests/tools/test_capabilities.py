@@ -211,6 +211,48 @@ async def test_mac_labels_follow_what_a_switched_on_mac_allows(
 
 
 @pytest.mark.anyio
+async def test_a_windows_pc_with_commands_on_changes_the_computer_but_reads_no_apps_data(
+    database: Connection, providers: Providers
+) -> None:
+    # Commands on a Windows PC runs only commands that change it, in PowerShell; reading any
+    # app's data in a sealed box is a Mac's alone (live 2026-12-04, run
+    # 2026-12-04-12-30-32-2995283).
+    devices = Devices(database)
+    devices.attach(
+        "pc-1",
+        name="Maya's PC",
+        platform="windows",
+        connectors=["mac_commands"],
+        line=cast(Line, _Line()),
+    )
+
+    parts = _parts(capability_line(CHAT, _context(database, providers, devices)))
+
+    assert "commands that change the user's computer" in parts["Available now"]
+    assert "any app's data on a Mac" not in {e for entries in parts.values() for e in entries}
+
+
+@pytest.mark.anyio
+async def test_a_mac_with_commands_on_reads_any_apps_data_and_changes_the_computer(
+    database: Connection, providers: Providers
+) -> None:
+    devices = Devices(database)
+    devices.attach(
+        "mac-1",
+        name="Maya's MacBook",
+        platform="macos",
+        connectors=["mac_commands"],
+        line=cast(Line, _Line()),
+    )
+
+    available = _parts(capability_line(CHAT, _context(database, providers, devices)))[
+        "Available now"
+    ]
+
+    assert {"any app's data on a Mac", "commands that change the user's computer"} <= set(available)
+
+
+@pytest.mark.anyio
 async def test_cloud_tools_need_the_run_to_have_its_cloud_computer(
     database: Connection, providers: Providers
 ) -> None:

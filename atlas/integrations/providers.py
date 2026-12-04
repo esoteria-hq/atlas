@@ -18,7 +18,11 @@ Custom MCP is a dynamic connection kind, enrolled by HostedMcp and dispatched by
 slot. It uses `custom_http` rather than a fixed provider definition or shared account cookies.
 
 Built from the key file by `providers_from_config`; a provider whose client ID or secret is
-missing isn't set up, and Atlas doesn't offer it (Copper's among them). A provider that takes no
+missing isn't set up, and Atlas doesn't offer it (Copper's among them), unless it is a native
+connector the user saved their own app with (`own_apps`), set up with that app instead as
+`Providers` is made and at once when the user saves one, or else one whose desktop app of
+Esoteria's the key file holds (Google's and Microsoft's in the Mac download,
+`NativeConnector.built_in`), set up with that (`ClientSource`). A provider that takes no
 client of Esoteria's (Apollo, the apps signing in through their MCP servers and Tomba, where each
 profile registers itself at its first sign-in, and every key provider) is always set up. Stripe is
 both: a sign-in through Esoteria's Stripe App when the key file holds it, and a key provider always
@@ -29,16 +33,12 @@ import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import Protocol, cast
+from typing import Literal
 
 import httpx
 
 from atlas import apps, config
 from atlas.apps import (
-    ApiRoute,
-    App,
-    EsoteriasApp,
-    McpRoute,
     address_asked,
     app_named,
     connects_with_key,
@@ -47,9 +47,7 @@ from atlas.apps import (
     signs_in_through_mcp,
 )
 from atlas.integrations import (
-    api_apps,
     api_keys,
-    api_sign_ins,
     apollo,
     figma,
     github,
@@ -57,10 +55,10 @@ from atlas.integrations import (
     hubspot,
     linear,
     link,
-    mcp_apps,
     microsoft,
     notion,
     oauth,
+    own_apps,
     pipedrive,
     quickbooks,
     reddit_auth,
@@ -70,7 +68,7 @@ from atlas.integrations import (
     stripe,
     xero,
 )
-from atlas.integrations.access import Access, Refresh
+from atlas.integrations.access import Access
 from atlas.integrations.apollo import apollo_app
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.finance_apps import FINANCE_APPS
@@ -83,19 +81,31 @@ from atlas.integrations.limits import Sent
 from atlas.integrations.mcp_http import without_cookies
 from atlas.integrations.microsoft import microsoft_app
 from atlas.integrations.oauth import Account, OAuthApp
+from atlas.integrations.own_apps import OwnApp
 from atlas.integrations.perplexity_monitors import WebMonitors, web_monitors_from_config
 from atlas.integrations.pipedrive import pipedrive_app
 from atlas.integrations.public_address import PublicOnly
 from atlas.integrations.salesforce import salesforce_app
+from atlas.integrations.sign_in_definitions import (
+    Definition,
+    OwnToken,
+    api_sign_in,
+    at_once,
+    finance_mcp,
+    mcp_sign_in,
+    no_client,
+)
 from atlas.integrations.slack import slack_app
 from atlas.integrations.tokens import Tokens, load_key, load_tokens
 from atlas.native_connectors import (
     NATIVE_CONNECTORS,
+    BuiltInApp,
     NativeConnector,
     Shelf,
     in_page_order,
     native_connector,
 )
+from atlas.own_app_steps import OwnAppSteps
 
 # A provider that hasn't answered within these is reported as not answering.
 _TIMEOUT = httpx.Timeout(30.0, connect=10.0)
@@ -107,99 +117,11 @@ class Provider:
     http: httpx.AsyncClient
 
 
-class _ConsentPage(Protocol):
-    """A provider's consent page; Apollo's registers the profile with Apollo first, so it may
-    ask the provider. Raises OAuthError, httpx errors when the provider can't be reached."""
-
-    def __call__(
-        self,
-        app: OAuthApp,
-        http: httpx.AsyncClient,
-        *,
-        redirect_uri: str,
-        state: str,
-        challenge: str,
-    ) -> Awaitable[str]: ...
-
-
-class _ConsentLink(Protocol):
-    def __call__(self, app: OAuthApp, *, redirect_uri: str, state: str, challenge: str) -> str: ...
-
-
-def _at_once(link: _ConsentLink) -> _ConsentPage:
-    """A consent page made from the app alone, asking the provider nothing."""
-
-    async def page(
-        app: OAuthApp,
-        http: httpx.AsyncClient,
-        *,
-        redirect_uri: str,
-        state: str,
-        challenge: str,
-    ) -> str:
-        return link(app, redirect_uri=redirect_uri, state=state, challenge=challenge)
-
-    return page
-
-
-class _CodeExchange(Protocol):
-    def __call__(
-        self,
-        app: OAuthApp,
-        http: httpx.AsyncClient,
-        *,
-        code: str,
-        verifier: str,
-        redirect_uri: str,
-        now: float,
-    ) -> Awaitable[Tokens]: ...
-
-
-@dataclass(frozen=True)
-class _Definition:
-    """What Atlas does with one provider, on any server."""
-
-    app: Callable[..., OAuthApp]
-    # The key file's names for the client ID and secret `app` is made from (old Atlas's names),
-    # and any more of Esoteria's its sign-in needs (Link's publishable key), each given to `app`
-    # in order; None for a provider that takes no client of Esoteria's, always set up.
-    secrets: tuple[str, ...] | None
-    # Its sign-in: the consent page, and exchanging the code the page gives for tokens.
-    consent: _ConsentPage
-    exchange: _CodeExchange
-    refresh: Refresh
-    products: Callable[[tuple[str, ...]], list[str]]
-    # The token’s account lookup; None when the exchange supplies its identity (Notion).
-    account: Callable[[httpx.AsyncClient, Tokens], Awaitable[Account]] | None
-    # Signs Atlas out of an account, as Atlas's own client where the provider asks it to
-    # (Pipedrive); None where the provider has no way.
-    revoke: Callable[[OAuthApp, httpx.AsyncClient, Tokens], Awaitable[None]] | None
-    # `revoke` signs out with the access token (Slack's `auth.revoke`), so one that has run out
-    # is refreshed first; otherwise with the refresh token itself (Google's), and none is spent.
-    revoke_takes_access_token: bool = False
-
-
-def _no_client(app: Callable[[], OAuthApp]) -> Callable[..., OAuthApp]:
-    """The app of a provider that takes no client of Esoteria's, whatever the key file holds."""
-
-    def made(*_secrets: str) -> OAuthApp:
-        return app()
-
-    return made
-
-
-def _finance_mcp(finance: FinanceMcp) -> _Definition:
-    """A finance provider reached through its MCP server: it takes no client of Esoteria's."""
-    return _Definition(
-        app=_no_client(finance.app),
-        secrets=None,
-        consent=finance.consent_url,
-        exchange=finance.exchange_code,
-        refresh=finance.refresh,
-        products=lambda _scopes: [],
-        account=finance.account,
-        revoke=finance.revoke,
-    )
+# Where a native connector's client comes from, by precedence: Esoteria's hosted app in the key
+# file, whose sign-in returns through the server's public address; the user's own app saved in the
+# profile; or Esoteria's desktop app the Mac download carries (`NativeConnector.built_in`). Its
+# sign-in's return address follows from it (`api.sign_ins.return_address`).
+type ClientSource = Literal["esoterias", "own_app", "built_in"]
 
 
 def _secrets(provider: str) -> tuple[str, ...] | None:
@@ -212,41 +134,41 @@ def _secrets(provider: str) -> tuple[str, ...] | None:
 
 
 # Every native connector's sign-in, each the user signs in to (`check_against`).
-_DEFINITIONS: dict[str, _Definition] = {
-    "reddit": _Definition(
+_DEFINITIONS: dict[str, Definition] = {
+    "reddit": Definition(
         app=reddit_auth.reddit_app,
         secrets=_secrets("reddit"),
-        consent=_at_once(reddit_auth.consent_url),
+        consent=at_once(reddit_auth.consent_url),
         exchange=reddit_auth.exchange_code,
         refresh=reddit_auth.refresh,
         products=reddit_auth.products,
         account=reddit_auth.account,
         revoke=None,
     ),
-    "github": _Definition(
+    "github": Definition(
         app=github.github_app,
         secrets=_secrets("github"),
-        consent=_at_once(github.consent_url),
+        consent=at_once(github.consent_url),
         exchange=github.exchange_code,
         refresh=github.refresh,
         products=github.products,
         account=github.account,
         revoke=github.revoke,
     ),
-    "google": _Definition(
+    "google": Definition(
         app=google_app,
         secrets=_secrets("google"),
-        consent=_at_once(oauth.consent_url),
+        consent=at_once(oauth.consent_url),
         exchange=oauth.exchange_code,
         refresh=oauth.refresh,
         products=google.products,
         account=google.account,
         revoke=google.revoke,
     ),
-    "microsoft": _Definition(
+    "microsoft": Definition(
         app=microsoft_app,
         secrets=_secrets("microsoft"),
-        consent=_at_once(oauth.consent_url),
+        consent=at_once(oauth.consent_url),
         exchange=oauth.exchange_code,
         refresh=oauth.refresh,
         products=microsoft.products,
@@ -254,21 +176,22 @@ _DEFINITIONS: dict[str, _Definition] = {
         # Microsoft has no revoke a user's token can call: only Atlas's copy goes.
         revoke=None,
     ),
-    "slack": _Definition(
+    "slack": Definition(
         app=slack_app,
         secrets=_secrets("slack"),
-        consent=_at_once(slack.consent_url),
+        consent=at_once(slack.consent_url),
         exchange=slack.exchange_code,
         refresh=slack.refresh,
         products=slack.products,
         account=slack.account,
         revoke=slack.revoke,
         revoke_takes_access_token=True,
+        own_token=OwnToken(manifest=slack.manifest, check=slack.own_token),
     ),
-    "linear": _Definition(
+    "linear": Definition(
         app=linear.linear_app,
         secrets=_secrets("linear"),
-        consent=_at_once(linear.consent_url),
+        consent=at_once(linear.consent_url),
         exchange=linear.exchange_code,
         refresh=linear.refresh,
         products=linear.products,
@@ -276,20 +199,20 @@ _DEFINITIONS: dict[str, _Definition] = {
         revoke=linear.revoke,
         revoke_takes_access_token=True,
     ),
-    "figma": _Definition(
+    "figma": Definition(
         app=figma.figma_app,
         secrets=_secrets("figma"),
-        consent=_at_once(figma.consent_url),
+        consent=at_once(figma.consent_url),
         exchange=figma.exchange_code,
         refresh=figma.refresh,
         products=figma.products,
         account=figma.account,
         revoke=None,
     ),
-    "notion": _Definition(
+    "notion": Definition(
         app=notion.notion_app,
         secrets=_secrets("notion"),
-        consent=_at_once(notion.consent_url),
+        consent=at_once(notion.consent_url),
         exchange=notion.exchange_code,
         refresh=notion.refresh,
         products=notion.products,
@@ -297,38 +220,38 @@ _DEFINITIONS: dict[str, _Definition] = {
         revoke=notion.revoke,
         revoke_takes_access_token=True,
     ),
-    "hubspot": _Definition(
+    "hubspot": Definition(
         app=hubspot_app,
         secrets=_secrets("hubspot"),
-        consent=_at_once(hubspot.consent_url),
+        consent=at_once(hubspot.consent_url),
         exchange=hubspot.exchange_code,
         refresh=hubspot.refresh,
         products=hubspot.products,
         account=hubspot.account,
         revoke=hubspot.revoke,
     ),
-    "salesforce": _Definition(
+    "salesforce": Definition(
         app=salesforce_app,
         secrets=_secrets("salesforce"),
-        consent=_at_once(oauth.consent_url),
+        consent=at_once(oauth.consent_url),
         exchange=salesforce.exchange_code,
         refresh=salesforce.refresh,
         products=salesforce.products,
         account=salesforce.account,
         revoke=salesforce.revoke,
     ),
-    "pipedrive": _Definition(
+    "pipedrive": Definition(
         app=pipedrive_app,
         secrets=_secrets("pipedrive"),
-        consent=_at_once(pipedrive.consent_url),
+        consent=at_once(pipedrive.consent_url),
         exchange=pipedrive.exchange_code,
         refresh=pipedrive.refresh,
         products=pipedrive.products,
         account=pipedrive.account,
         revoke=pipedrive.revoke,
     ),
-    "apollo": _Definition(
-        app=_no_client(apollo_app),
+    "apollo": Definition(
+        app=no_client(apollo_app),
         secrets=None,
         consent=apollo.consent_url,
         exchange=apollo.exchange_code,
@@ -339,16 +262,16 @@ _DEFINITIONS: dict[str, _Definition] = {
     ),
     # The finance apps reached through their MCP servers, each as its integration has it.
     **{
-        provider: _finance_mcp(finance)
+        provider: finance_mcp(finance)
         for provider, finance in FINANCE_APPS.items()
         if isinstance(finance, FinanceMcp)
     },
     # Esoteria's Stripe App; Stripe is a key provider too (`KEY_DEFINITIONS`), so without the app
     # in the key file a rep still connects it by pasting a restricted key.
-    "stripe": _Definition(
+    "stripe": Definition(
         app=stripe.stripe_app,
         secrets=_secrets("stripe"),
-        consent=_at_once(stripe.consent_url),
+        consent=at_once(stripe.consent_url),
         exchange=stripe.exchange_code,
         refresh=stripe.refresh,
         products=lambda _scopes: [],
@@ -357,10 +280,10 @@ _DEFINITIONS: dict[str, _Definition] = {
         revoke=None,
     ),
     # Esoteria's Intuit app; only a QuickBooks admin can connect it.
-    "quickbooks": _Definition(
+    "quickbooks": Definition(
         app=quickbooks.quickbooks_app,
         secrets=_secrets("quickbooks"),
-        consent=_at_once(quickbooks.consent_url),
+        consent=at_once(quickbooks.consent_url),
         exchange=quickbooks.exchange_code,
         refresh=quickbooks.refresh,
         products=lambda _scopes: [],
@@ -368,10 +291,10 @@ _DEFINITIONS: dict[str, _Definition] = {
         revoke=quickbooks.revoke,
     ),
     # Esoteria's Link client, with Esoteria's Stripe publishable key; the rep's own wallet.
-    "link": _Definition(
+    "link": Definition(
         app=link.link_app,
         secrets=_secrets("link"),
-        consent=_at_once(oauth.consent_url),
+        consent=at_once(oauth.consent_url),
         exchange=link.exchange_code,
         refresh=link.refresh,
         products=lambda _scopes: [],
@@ -379,10 +302,10 @@ _DEFINITIONS: dict[str, _Definition] = {
         revoke=link.revoke,
     ),
     # Esoteria's Xero app; anyone with access to an organisation connects it, one at a time.
-    "xero": _Definition(
+    "xero": Definition(
         app=xero.xero_app,
         secrets=_secrets("xero"),
-        consent=_at_once(oauth.consent_url),
+        consent=at_once(oauth.consent_url),
         exchange=xero.exchange_code,
         refresh=xero.refresh,
         products=lambda _scopes: [],
@@ -392,68 +315,7 @@ _DEFINITIONS: dict[str, _Definition] = {
 }
 
 
-def _mcp_sign_in(entry: App, at: str | None = None) -> _Definition:
-    """What Atlas does with an app of the apps table that signs in through its MCP server; for one
-    at the rep's own address, a sign-in there starts and comes back at `at`."""
-
-    async def consent(
-        app: OAuthApp, http: httpx.AsyncClient, *, redirect_uri: str, state: str, challenge: str
-    ) -> str:
-        return await mcp_apps.consent_url(
-            app, http, redirect_uri=redirect_uri, state=state, challenge=challenge, at=at
-        )
-
-    async def exchange(
-        app: OAuthApp,
-        http: httpx.AsyncClient,
-        *,
-        code: str,
-        verifier: str,
-        redirect_uri: str,
-        now: float,
-    ) -> Tokens:
-        return await mcp_apps.exchange_code(
-            app, http, code=code, verifier=verifier, redirect_uri=redirect_uri, now=now, at=at
-        )
-
-    def app(client_id: str, client_secret: str) -> OAuthApp:
-        return mcp_apps.oauth_app(entry, client_id, client_secret)
-
-    route = cast(McpRoute, entry.route)
-    return _Definition(
-        app=app,
-        secrets=route.client,
-        consent=consent,
-        exchange=exchange,
-        refresh=mcp_apps.refresh,
-        products=lambda _scopes: [],
-        account=lambda http, tokens: mcp_apps.account(entry, http, tokens),
-        revoke=mcp_apps.revoke,
-        revoke_takes_access_token=route.revokes_by_bearer,
-    )
-
-
-def _api_sign_in(entry: App, at: str | None = None) -> _Definition:
-    """What Atlas does with an app of the apps table that signs in through its API: through
-    Esoteria's registered app (its client from the key file) or one the profile registers."""
-    sign_in = cast(ApiRoute, entry.route).sign_in
-
-    def app(client_id: str, client_secret: str) -> OAuthApp:
-        return api_sign_ins.oauth_app(entry, client_id, client_secret)
-
-    return _Definition(
-        app=app,
-        secrets=sign_in.secrets if isinstance(sign_in, EsoteriasApp) else None,
-        consent=partial(api_sign_ins.consent_url, at=at),
-        exchange=partial(api_sign_ins.exchange_code, at=at),
-        refresh=api_sign_ins.refresh,
-        products=lambda _scopes: [],
-        account=lambda http, tokens: api_apps.account(entry, http, tokens),
-        revoke=api_sign_ins.revoke,
-    )
-
-
-def _definition(provider: str, at: str | None = None) -> _Definition | None:
+def _definition(provider: str, at: str | None = None) -> Definition | None:
     """What Atlas does with a provider the rep signs in to: its own entry, or one made from its
     app's entry in the apps table as it is now (signing in at `at`, for an app at the rep's own
     address); None for any other provider."""
@@ -462,7 +324,7 @@ def _definition(provider: str, at: str | None = None) -> _Definition | None:
     if provider == "dataverse":
         from atlas.integrations import dataverse_oauth
 
-        return _Definition(
+        return Definition(
             app=dataverse_oauth.oauth_app,
             secrets=("ATLAS_DATAVERSE_CLIENT_ID", "ATLAS_DATAVERSE_CLIENT_SECRET"),
             consent=partial(dataverse_oauth.consent_url, at=at),
@@ -476,13 +338,13 @@ def _definition(provider: str, at: str | None = None) -> _Definition | None:
     if provider == "zoho_books" and app is not None:
         from atlas.integrations import zoho_books
 
-        return replace(_api_sign_in(app, at), app=zoho_books.books_app, account=zoho_books.account)
+        return replace(api_sign_in(app, at), app=zoho_books.books_app, account=zoho_books.account)
     if app is not None and signs_in_through_api(app):
-        return _api_sign_in(app, at)
-    return _mcp_sign_in(app, at) if app is not None and signs_in_through_mcp(app) else None
+        return api_sign_in(app, at)
+    return mcp_sign_in(app, at) if app is not None and signs_in_through_mcp(app) else None
 
 
-def _signing_in(provider: str, at: str | None = None) -> _Definition:
+def _signing_in(provider: str, at: str | None = None) -> Definition:
     definition = _definition(provider, at)
     if definition is None:
         raise KeyError(f"{provider} isn't a provider the user signs in to")
@@ -502,6 +364,13 @@ def check_against(connectors: Sequence[NativeConnector]) -> None:
                 f"native connectors with no {kind} definition: {sorted(wanted - defined)};"
                 f" {kind} definitions with no native connector: {sorted(defined - wanted)}"
             )
+    pasted = {c.id for c in connectors if c.own_app is not None and c.own_app.token is not None}
+    checked = {name for name, definition in _DEFINITIONS.items() if definition.own_token}
+    if pasted != checked:
+        raise ValueError(
+            f"native connectors taking a pasted token and sign-ins checking one differ:"
+            f" {sorted(pasted ^ checked)}"
+        )
 
 
 check_against(NATIVE_CONNECTORS)
@@ -519,8 +388,33 @@ class Providers:
         access: Access | None = None,
         wait: Callable[[float], Awaitable[None]] = asyncio.sleep,
         web_monitors: WebMonitors | None = None,
+        own_app_http: Callable[[], httpx.AsyncClient] | None = None,
     ) -> None:
         self._set_up = {provider.app.provider: provider for provider in set_up}
+        self._sources: dict[str, ClientSource] = {
+            name: "esoterias"
+            for name, provider in self._set_up.items()
+            if name in _DEFINITIONS and _DEFINITIONS[name].secrets and provider.app.client_id
+        }
+        # What a provider set up with the user's own app or Esoteria's desktop app reaches its
+        # vendor with; tests reach their fakes.
+        self._own_app_http = own_app_http or _http
+        self._own_apps: dict[str, OwnApp] = {}
+        # The client ID and secret ("" for a public client) of each of Esoteria's desktop apps
+        # the key file holds, for a connector its hosted app isn't set up for.
+        self._built_ins = {
+            connector.id: client
+            for connector in NATIVE_CONNECTORS
+            if connector.id not in self._sources
+            and (client := _built_in_client(connector)) is not None
+        }
+        for connector in NATIVE_CONNECTORS:
+            steps = self.own_app_steps(connector.id)
+            kept = own_apps.load(connector.id) if steps and steps.token is None else None
+            if kept is not None:
+                self._use(kept)
+            elif connector.id in self._built_ins:
+                self._use_built_in(connector.id)
         # Perplexity's monitors, which a routine's web watch reads through; None where the server
         # has no key, and then a web watch can't be saved.
         self.web_monitors = web_monitors
@@ -551,7 +445,74 @@ class Providers:
         return self._operations.setdefault(key, asyncio.Lock())
 
     def get(self, name: str) -> Provider | None:
-        return self._set_up.get(name)
+        """The provider `name`, where it is set up; one the user's own app gives a token for
+        (Slack, `PastedToken`) is set up with no client the first time it is asked for, so the
+        token can be checked and its connections reached."""
+        provider = self._set_up.get(name)
+        steps = self.own_app_steps(name) if provider is None else None
+        if steps is not None and steps.token is not None:
+            app = _signing_in(name).app("", "")
+            provider = self._set_up[name] = Provider(app, self._own_app_http())
+        return provider
+
+    def own_app_steps(self, name: str) -> OwnAppSteps | None:
+        """How the user registers their own app with `name`, where this server offers one: a
+        native connector with steps that isn't set up with Esoteria's hosted client."""
+        connector = native_connector(name)
+        if connector is None or self._sources.get(name) == "esoterias":
+            return None
+        return connector.own_app
+
+    def client_source(self, name: str) -> ClientSource | None:
+        """Where the client `name` signs in through comes from; None for a provider that isn't a
+        native connector set up with a client."""
+        return self._sources.get(name)
+
+    def built_in(self, name: str) -> BuiltInApp | None:
+        """Esoteria's desktop app with `name`, where the key file holds it and Esoteria's hosted
+        client isn't set up: what `name` signs in through while the user saved no own app."""
+        connector = native_connector(name)
+        return connector.built_in if connector and name in self._built_ins else None
+
+    def own_app(self, name: str) -> OwnApp | None:
+        """The user's own app `name` is set up with; None where it is set up with none."""
+        return self._own_apps.get(name)
+
+    async def save_own_app(self, own: OwnApp) -> None:
+        """Keep `own` and set its provider up with it at once, in place of an own app or Esoteria's
+        desktop app it had, so Connect works straight after. Raises KeyError where this server
+        offers no own app for its provider, or one whose token is pasted instead (Slack)."""
+        steps = self.own_app_steps(own.provider)
+        if steps is None or steps.token is not None:
+            raise KeyError(f"{own.provider} takes no own app's client here")
+        own_apps.save(own)
+        await self._drop(own.provider)
+        self._use(own)
+
+    async def remove_own_app(self, name: str) -> None:
+        """Forget the user's own app with `name`, which then signs in through Esoteria's desktop
+        app where the key file holds it, and is set up no more where it doesn't."""
+        own_apps.remove(name)
+        await self._drop(name)
+        if name in self._built_ins:
+            self._use_built_in(name)
+
+    def _use(self, own: OwnApp) -> None:
+        app = _DEFINITIONS[own.provider].app(own.client_id, own.client_secret)
+        self._set_up[own.provider] = Provider(app, self._own_app_http())
+        self._sources[own.provider] = "own_app"
+        self._own_apps[own.provider] = own
+
+    def _use_built_in(self, name: str) -> None:
+        app = _DEFINITIONS[name].app(*self._built_ins[name])
+        self._set_up[name] = Provider(app, self._own_app_http())
+        self._sources[name] = "built_in"
+
+    async def _drop(self, name: str) -> None:
+        self._own_apps.pop(name, None)
+        if self._sources.get(name) in ("own_app", "built_in"):
+            del self._sources[name]
+            await self._set_up.pop(name).http.aclose()
 
     def signs_in(self, name: str) -> bool:
         """Whether the rep can sign in to `name` here: it is set up with its client, where it
@@ -658,6 +619,17 @@ class Providers:
             await self.web_monitors.aclose()
 
 
+def _built_in_client(connector: NativeConnector) -> tuple[str, str] | None:
+    """The client ID and secret ("" for a public client) of Esoteria's desktop app with
+    `connector`, where the key file holds every name its entry gives."""
+    built_in = connector.built_in
+    if built_in is None:
+        return None
+    client_id = config.secret(built_in.client_id)
+    secret = config.secret(built_in.client_secret) if built_in.client_secret else ""
+    return (client_id, secret) if client_id and secret is not None else None
+
+
 def providers_from_config() -> Providers:
     """The providers whose client ID and secret the key file holds, and those that need none."""
     set_up: list[Provider] = [
@@ -679,7 +651,7 @@ def providers_from_config() -> Providers:
         if connects_with_key(app):
             set_up.append(Provider(api_keys.key_app(app), _http()))
         elif signs_in_through_mcp(app) or signs_in_through_api(app):
-            definition = _mcp_sign_in(app) if signs_in_through_mcp(app) else _api_sign_in(app)
+            definition = mcp_sign_in(app) if signs_in_through_mcp(app) else api_sign_in(app)
             at_own_address = address_asked(app) is not None
             if definition.secrets is None:
                 set_up.append(Provider(definition.app("", ""), _http(public_only=at_own_address)))
@@ -688,6 +660,13 @@ def providers_from_config() -> Providers:
             if client_id and client_secret:
                 set_up.append(Provider(definition.app(client_id, client_secret), _http()))
     return Providers(*set_up, web_monitors=web_monitors_from_config())
+
+
+def scopes_asked(provider: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The scopes Atlas's sign-in with the native connector `provider` asks for, and those it
+    asks for as optional (HubSpot's), whichever client it signs in through."""
+    app = _signing_in(provider).app("", "")
+    return app.scopes, tuple(app.consent_params.get("optional_scope", "").split())
 
 
 def _key(provider: Provider, connection_id: str, *, refused: str | None) -> str:
@@ -768,6 +747,25 @@ async def account(provider: Provider, tokens: Tokens) -> Account:
     if tokens.account is not None:
         return tokens.account
     raise oauth.OAuthError("no_account", "The provider sent no authorization identity.")
+
+
+def own_app_manifest(provider: str) -> str:
+    """The manifest the user makes their own app with `provider` from, where its token is
+    pasted in place of a sign-in (Slack's). Raises KeyError for any other provider."""
+    made = _signing_in(provider).own_token
+    if made is None:
+        raise KeyError(f"{provider} takes no token of the user's own app")
+    return made.manifest()
+
+
+async def own_token(provider: Provider, token: str) -> tuple[Account, Tokens]:
+    """Whose the token the user's own app with `provider` showed is, and the tokens to keep,
+    which never expire or refresh. Raises KeyError for a provider taking no such token,
+    KeyRefused in the user's words, httpx errors when the provider can't be reached."""
+    checks = _signing_in(provider.app.provider).own_token
+    if checks is None:
+        raise KeyError(f"{provider.app.provider} takes no token of the user's own app")
+    return await checks.check(provider.http, token)
 
 
 def connects_by_key(provider: str) -> bool:

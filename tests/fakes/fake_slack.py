@@ -18,6 +18,18 @@ address. Rotation: an access token lasts 12 hours on the fake clock (`token_expi
 `authed_user` with `fake.refreshes_nested`); each refresh token works once, and one used already
 answers `invalid_refresh_token` (`fake.refreshes`).
 
+Esoteria's desktop app (`DESKTOP_CLIENT_ID`) is a public client with PKCE on: its code
+(`fake.accept_desktop_code(code, workspace, member, challenge=)`, the page's `code_challenge`) is
+exchanged with the client ID in the form, no secret and no HTTP Basic, and a `code_verifier`
+whose S256 is that challenge (any verifier at all with `challenge=None`, for a code scripted
+before the page opens); a secret sent is refused (`invalid_client`). With token rotation
+off, as Esoteria's app has it, its token never expires and has no refresh token; `rotates=True`
+answers as an app with rotation on, whose refresh tokens refresh by the client ID alone.
+
+`fake.install(workspace, member)` installs the user's own app, made from Atlas's manifest with
+token rotation off, and gives the User OAuth Token Slack shows on its OAuth & Permissions page
+(`xoxp-`): it never expires and has no refresh token.
+
 A token opens `auth.test`, `auth.revoke` (which kills it: `fake.revoked`), and the reading
 methods over its workspace's people, channels, messages and files (`fake.content(workspace)`; see
 `tests/fakes/slack_content.py`), as its member sees them; files.slack.com serves the workspace's
@@ -53,6 +65,7 @@ many seconds are left.
 
 import asyncio
 import base64
+import hashlib
 import itertools
 import math
 import threading
@@ -76,6 +89,8 @@ type Json = dict[str, Any]
 
 CLIENT_ID = "1111.2222"
 CLIENT_SECRET = "slack-client-secret"
+# Esoteria's desktop app's client ID, which the Mac download carries; it has no secret.
+DESKTOP_CLIENT_ID = "1111.desktop"
 _API = "/api/"
 _TOKEN_LIFE = timedelta(hours=12)
 # What Slack allows an app it hasn't listed (since 2025-05-29), per workspace.
@@ -111,9 +126,20 @@ class _Grant:
 
 
 @dataclass(frozen=True)
+class _DesktopCode:
+    """A code Slack's page gave Esoteria's desktop app: its sign-in, the PKCE challenge the page
+    was opened with (None: any verifier will do), and whether the app rotates tokens."""
+
+    grant: _Grant
+    challenge: str | None
+    rotates: bool
+
+
+@dataclass(frozen=True)
 class _Access:
     grant: _Grant
-    expires_at: datetime
+    # None for a token that never expires (an app with token rotation off).
+    expires_at: datetime | None
 
 
 class FakeSlack(httpx.AsyncBaseTransport):
@@ -125,6 +151,7 @@ class FakeSlack(httpx.AsyncBaseTransport):
         self.refreshes_nested = False
         self._clock = clock
         self._codes: dict[str, _Grant] = {}
+        self._desktop_codes: dict[str, _DesktopCode] = {}
         self._tokens: dict[str, _Access] = {}
         self._refresh_tokens: dict[str, _Grant] = {}
         self._dead: set[str] = set()
@@ -162,6 +189,33 @@ class FakeSlack(httpx.AsyncBaseTransport):
         granted = tuple(scopes if scopes is not None else SLACK_SCOPES)
         with self._lock:
             self._codes[code] = _Grant(workspace, member, granted, next(self._sign_ins))
+
+    def accept_desktop_code(
+        self,
+        code: str,
+        workspace: SlackWorkspace,
+        member: SlackMember,
+        *,
+        challenge: str | None,
+        rotates: bool = False,
+    ) -> None:
+        """Slack's page, opened by Esoteria's desktop app with the PKCE `challenge`, hands the
+        browser `code` for `member` signing in to `workspace`."""
+        with self._lock:
+            grant = _Grant(workspace, member, SLACK_SCOPES, next(self._sign_ins))
+            self._desktop_codes[code] = _DesktopCode(grant, challenge, rotates)
+
+    def install(
+        self, workspace: SlackWorkspace, member: SlackMember, *, scopes: list[str] | None = None
+    ) -> str:
+        """`member` installs their own app to `workspace`: the User OAuth Token Slack shows."""
+        granted = tuple(scopes if scopes is not None else SLACK_SCOPES)
+        with self._lock:
+            token = f"xoxp-{next(self._ids)}-{member.member_id}-own"
+            self._tokens[token] = _Access(
+                _Grant(workspace, member, granted, next(self._sign_ins)), None
+            )
+        return token
 
     def content(self, workspace: SlackWorkspace) -> SlackContent:
         """What `workspace` holds: its people, channels and messages."""
@@ -270,7 +324,7 @@ class FakeSlack(httpx.AsyncBaseTransport):
             return _not_ok("not_authed" if not token else "invalid_auth")
         if refusal:
             return _not_ok(refusal)
-        if dead or self._clock() >= access.expires_at:
+        if dead or _expired(access, self._clock()):
             return _not_ok("token_expired")
         grant = access.grant
         needed = _NEEDS_SCOPE.get(method)
@@ -339,7 +393,7 @@ class FakeSlack(httpx.AsyncBaseTransport):
     def _download(self, path: str, access: _Access | None) -> httpx.Response:
         """A file's bytes from Slack's files host, to a token for its workspace; anyone else is
         sent to Slack's sign-in page, as Slack does."""
-        if access is None or self._clock() >= access.expires_at:
+        if access is None or _expired(access, self._clock()):
             return httpx.Response(302, headers={"location": "https://slack.com/signin"})
         file = self.content(access.grant.workspace).download(path)
         if file is None or file.external:
@@ -357,6 +411,8 @@ class FakeSlack(httpx.AsyncBaseTransport):
         return 0
 
     async def _oauth(self, headers: httpx.Headers, params: dict[str, str]) -> httpx.Response:
+        if "authorization" not in headers and params.get("client_id") == DESKTOP_CLIENT_ID:
+            return await self._desktop_oauth(params)
         expected = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode()).decode()
         if headers.get("authorization") != f"Basic {expected}":
             return _not_ok("invalid_client_id")
@@ -382,6 +438,32 @@ class FakeSlack(httpx.AsyncBaseTransport):
                 "is_enterprise_install": False,
             }
         )
+
+    async def _desktop_oauth(self, params: dict[str, str]) -> httpx.Response:
+        """Esoteria's desktop app, a public client: no secret, and PKCE's verifier for a code."""
+        if "client_secret" in params:
+            return _not_ok("invalid_client")
+        if params.get("grant_type") == "refresh_token":
+            return await self._refresh(params.get("refresh_token", ""))
+        with self._lock:
+            given = self._desktop_codes.pop(params.get("code", ""), None)
+            if given is None:
+                return _not_ok("invalid_code")
+            if not params.get("redirect_uri"):
+                return _not_ok("bad_redirect_uri")
+            verifier = params.get("code_verifier", "")
+            if not verifier or given.challenge not in (None, _s256(verifier)):
+                return _not_ok("invalid_code_verifier")
+            grant = given.grant
+            token = self._issue(grant) if given.rotates else self._lasting(grant)
+        return _ok({"app_id": "A0DESKTOP", "authed_user": {"id": grant.member.member_id, **token}})
+
+    def _lasting(self, grant: _Grant) -> Json:
+        """A token of an app with rotation off: no refresh token, never expiring. Called under
+        the lock."""
+        access = f"xoxp-{next(self._ids)}-{grant.member.member_id}-desktop"
+        self._tokens[access] = _Access(grant, None)
+        return {"scope": ",".join(grant.scopes), "access_token": access, "token_type": "user"}
 
     async def _refresh(self, refresh_token: str) -> httpx.Response:
         with self._lock:
@@ -423,6 +505,15 @@ class FakeSlack(httpx.AsyncBaseTransport):
                 "user_id": grant.member.member_id,
             }
         )
+
+
+def _expired(access: _Access, now: datetime) -> bool:
+    return access.expires_at is not None and now >= access.expires_at
+
+
+def _s256(verifier: str) -> str:
+    digest = hashlib.sha256(verifier.encode()).digest()
+    return base64.urlsafe_b64encode(digest).decode().rstrip("=")
 
 
 def _bearer(headers: httpx.Headers) -> str:

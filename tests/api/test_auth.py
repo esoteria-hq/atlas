@@ -156,6 +156,7 @@ def test_the_device_line_takes_the_token_as_a_subprotocol_and_refuses_any_other(
 # its area hold that check.
 REACHED_WITHOUT_THE_DESKTOP = {
     ("GET", "/oauth/callback"): "a sign-in's return; its state is checked (`sign_ins`)",
+    ("GET", "/"): "a sign-in's return through Esoteria's desktop app; its state is checked",
     ("GET", "/connect/{token}"): "an admin link; the link is checked (`admin_links`)",
     ("GET", "/shared/{link}"): "a share's page; its link is checked (`shares`)",
     **{

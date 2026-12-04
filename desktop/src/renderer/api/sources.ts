@@ -330,6 +330,14 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   connectWithKey(id: string, values: Record<string, string>): Promise<KeyAnswer>;
   /** A link the rep sends their admin to sign in to a connector only an admin may connect. */
   inviteAdmin(id: string): Promise<AdminLink>;
+  /** Keeps the client ID and secret of the user's own app with a connector's provider, which its
+   * sign-in then goes through; rejects with Atlas's words for why not. */
+  saveOwnApp(id: string, clientId: string, clientSecret: string): Promise<void>;
+  /** Forgets the user's own app with a connector's provider, while nothing is connected. */
+  removeOwnApp(id: string): Promise<void>;
+  /** Connects the account whose token the user's own app with a connector's provider showed,
+   * once Atlas has checked it: the account it reads as; rejects with Atlas's words for why not. */
+  connectOwnApp(id: string, token: string): Promise<string | null>;
   /** Keeps the rep's answers to what a connection asks, by question id. */
   saveAnswers(id: string, answers: Record<string, string>): Promise<void>;
   /** Points the rep's mail at another account: the browser's account chooser opens, and it

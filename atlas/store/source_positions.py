@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from atlas.store.db import transaction
 
 # A position read again only when its app tells Atlas of a change (a wake), never on a timer but a
-# quiet Gmail's or Google Calendar's (`api.quiet_sources`).
+# quiet Gmail's or Google Calendar's, and mail nothing tells Atlas about (`api.quiet_sources`).
 UNTIL_WOKEN = 253402300799.0
 
 

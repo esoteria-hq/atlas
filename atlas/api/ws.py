@@ -135,7 +135,7 @@ from atlas.api.recordings import RecordingProcessor
 from atlas.api.rolodex_changes import RolodexFollowers
 from atlas.api.rpc_errors import RpcError, invalid_params_message
 from atlas.api.session_follow import FOLLOW_ANSWERS, observable_session
-from atlas.api.sign_ins import CALLBACK_PATH, CantStart, NotSetUp, Refused, SignIns
+from atlas.api.sign_ins import CantStart, NotSetUp, Refused, SignIns, return_address
 from atlas.api.task_admission import take_in_message
 from atlas.api.task_cleanup import forget_session
 from atlas.api.teaching_processor import TeachingProcessor
@@ -461,11 +461,12 @@ async def _session_delete(
 async def _connection_start(
     connection: RpcConnection, params: ConnectionStartParams
 ) -> ConnectionStartResult:
-    redirect_uri = connection.public_url + CALLBACK_PATH
+    providers = connection.accounts.providers
+    back = return_address(providers, params.provider, connection.public_url)
     sign_ins = connection.accounts.sign_ins
     try:
         started = await sign_ins.start(
-            params.provider, redirect_uri, params.settings, login_hint=params.login_hint
+            params.provider, back, params.settings, login_hint=params.login_hint
         )
     except (NotSetUp, Refused) as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
@@ -504,6 +505,7 @@ async def _connector_list(connection: RpcConnection, _: ConnectorListParams) -> 
         connection.database,
         connection.accounts.providers,
         now=connection.accounts.clock().timestamp(),
+        own_app_return=sign_in_return.own_app_return(connection.public_url),
     )
 
 

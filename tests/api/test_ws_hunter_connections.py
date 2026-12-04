@@ -60,6 +60,7 @@ def test_hunter_sits_on_find_people_saying_what_atlas_reads_and_may_change_there
         " your credits, and sequences, which start only on your yes",
         "admin_invite": False,
         "connections": [],
+        "own_app": None,
         "why": None,
     }
 

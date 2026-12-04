@@ -112,6 +112,14 @@ def test_on_a_mac_what_atlas_can_do_and_where_it_heard_say_mac() -> None:
     assert said_words("heard", "mac_files") == "heard in your files on this Mac"
     assert "calendar, CRM, Slack and Mac." in people_and_companies(tools_in("chat"))
     assert "the documents on the user's Mac" in how_a_reading_goes(["ListChangedComputerDocuments"])
+    assert "the source tools (the user's mail, calendar and the documents on the user's Mac)" in (
+        how_a_reading_goes(
+            ["SearchEmailThreads", "ListCalendarEvents", "ListChangedComputerDocuments"]
+        )
+    )
+    assert "the source tools (the documents on the user's Mac and files the user handed in)" in (
+        how_a_reading_goes(["ListChangedComputerDocuments", "ReadRolodexUpload"])
+    )
 
 
 def test_beside_a_mac_the_files_tools_name_the_mac_and_the_computer_atlas_runs_on() -> None:
@@ -176,3 +184,27 @@ def test_glances_are_offered_only_where_a_mac_app_can_record_them() -> None:
 
     files_computer.engine_reads_on("linux", beside_a_mac=True)
     assert {"SearchGlances", "ReadGlance"} <= offered("chat").keys()
+
+
+def test_beside_a_mac_the_rolodex_and_memory_name_both_computers_not_the_mac_alone() -> None:
+    files_computer.engine_reads_on("linux", beside_a_mac=True)
+
+    kept = people_and_companies(tools_in("chat"))
+    reading = how_a_reading_goes(["ListChangedComputerDocuments"])
+    listing = offered("rolodex_reading")["ListChangedComputerDocuments"]
+    changed = listing["description"]
+
+    assert said_words("heard", "mac_files") == "heard in your files on your computers"
+    assert "calendar, CRM, Slack and the documents on the user's computers." in kept
+    assert "Slack and Mac" not in kept
+    assert "the source tools (the documents on the user's computers)" in reading
+    assert "the user's Mac" not in reading
+    assert "(switched on for their computers)" in changed
+    assert "their Mac" not in changed
+    assert "engine" in listing["parameters"]["properties"]["machineId"]["description"]
+
+
+def test_on_a_mac_alone_listing_changed_documents_takes_no_machine_id() -> None:
+    listing = offered("rolodex_reading")["ListChangedComputerDocuments"]
+
+    assert "machineId" not in listing["parameters"]["properties"]

@@ -47,8 +47,8 @@
   (`docs/adr/2026-11-13-the-users-own-coding-agents-are-off-until-a-legal-ok.md`), part of the
   prompt version, so a switch re-pins every session at its next run; `proactivity_settings()`: the `proactivity:` keys, `enabled` (true;
   false pauses source collection, proactive investigation and rounds, keeping receipts for
-  resume; no app is checked on a timer of its own but a quiet Gmail or Google Calendar,
-  `api/quiet_sources.py`), `catchup_days` (7, 1 to 30,
+  resume; no app is checked on a timer of its own but a quiet Gmail or Google Calendar and
+  mail nothing tells Atlas about, `api/quiet_sources.py`), `catchup_days` (7, 1 to 30,
   how far back a lost or new source position reads) and `rounds` (`every_minutes` 60, 5 to 1440;
   `day_start_hour` 8 and `day_end_hour` 20, 24 for midnight: a round every interval through the
   user's own day, `api/rounds.py`); `end_of_day_hour` is deprecated, accepted and ignored: a
@@ -113,6 +113,14 @@
   `atlas` that isn't the link is there and removed by `--uninstall`. When the login shell's
   startup files don't put `~/.local/bin` on `PATH`, one guarded line does, in zsh's
   `~/.zprofile` or the first of bash's `~/.bash_profile`, `~/.bash_login` and `~/.profile`.
+  The official Mac download's key file also holds Esoteria's built-in apps for Google,
+  Microsoft and Slack, `GOOGLE_DESKTOP_CLIENT_ID`, `GOOGLE_DESKTOP_CLIENT_SECRET`,
+  `MS_DESKTOP_CLIENT_ID` and `SLACK_DESKTOP_CLIENT_ID` (the last two public clients, so no
+  secret), put there by the signed build, never by the source; read with
+  `secret(name)` as `Providers` is made, by the names each connector entry gives
+  (`NativeConnector.built_in`;
+  docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md,
+  docs/adr/2026-12-04-a-self-hosted-atlas-connects-slack-through-esoterias-built-in-app.md).
 
 - The outbound watchdog's `outbound_check:` (`integrations.outbound_watchdog.outbound_check()`,
   read as `atlas serve` and `atlas worker` start, and only under a unit with `WatchdogSec=`):

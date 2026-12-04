@@ -1,7 +1,8 @@
 """Atlas's own connectors, the ones with code of their own (Google, Slack, HubSpot, Stripe and the
 rest), one entry each, in the order the Connectors page lists them within a shelf: the name the
-user knows it by, its tile, how it connects, the key file's names for Esoteria's client, its
-finance switch and whether an admin link is offered; and the page's shelves in order, which every
+user knows it by, its tile, how it connects, the key file's names for Esoteria's client and for
+its built-in desktop app, its finance switch and whether an admin link is offered, and how the user
+registers their own app; and the page's shelves in order, which every
 list of connectors follows (`in_page_order`).
 An app of the apps table is its `App` entry instead (`atlas.apps`). Data only
 (.scratch/connector-entries/spec.md, Decision 1): each layer keeps its own behaviour for a native
@@ -15,6 +16,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from atlas.apps_entry import AppSetting, AppShelf, KeyHelp
+from atlas.own_app_steps import OWN_APPS, OwnAppSteps
 
 # The Connectors page's shelves: the apps table's, and Slack's.
 type Shelf = AppShelf | Literal["chat"]
@@ -41,6 +43,37 @@ class Tile:
     settings: tuple[AppSetting, ...] = ()
 
 
+@dataclass(frozen=True)
+class Loopback:
+    """The vendor takes a desktop app's return at the loopback address: the engine's port on
+    `host`, `http://<host>:<port>`."""
+
+    host: Literal["127.0.0.1", "localhost"]
+
+
+@dataclass(frozen=True)
+class ReturnThrough:
+    """The vendor takes only an https return address from an app anyone may install (Slack):
+    Esoteria's page at `address` sends the browser on to `http://127.0.0.1:<port>/` with the same
+    query, the engine's port read from the sign-in's state, which carries it
+    (docs/adr/2026-12-04-a-self-hosted-atlas-connects-slack-through-esoterias-built-in-app.md)."""
+
+    address: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class BuiltInApp:
+    """Esoteria's desktop app with the vendor, whose client the official Mac download carries in
+    its key file, so a downloaded Atlas connects with no app of the user's
+    (docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md):
+    the key file's names for its client, and how its sign-in comes back to the engine."""
+
+    client_id: str
+    # None for a public client, which has no secret and must send none (Microsoft's, Slack's).
+    client_secret: str | None
+    returns: Loopback | ReturnThrough
+
+
 @dataclass(frozen=True, kw_only=True)
 class NativeConnector:
     # Its provider's id, as the wire and the store name it.
@@ -61,6 +94,13 @@ class NativeConnector:
     finance_switch: bool | None = None
     # Only an admin may connect it, so the user can send their admin an admin link.
     admin_invite: bool = False
+    # How the user registers their own app with the vendor where Esoteria's client isn't set up;
+    # None where Atlas offers no own app (the vendor takes no http return address, or the
+    # connector needs more of Esoteria's than a client).
+    own_app: OwnAppSteps | None = None
+    # Esoteria's desktop app, used where Esoteria's client isn't set up and the user saved no own
+    # app; None where the Mac download carries none.
+    built_in: BuiltInApp | None = None
 
     @property
     def signs_in(self) -> bool:
@@ -210,6 +250,7 @@ _CRM: tuple[NativeConnector, ...] = (
         name="HubSpot",
         connects_by="sign_in",
         secrets=("ATLAS_HUBSPOT_CLIENT_ID", "ATLAS_HUBSPOT_CLIENT_SECRET"),
+        own_app=OWN_APPS["hubspot"],
         tile=Tile(
             shelf="crm",
             line="Contacts, companies, deals, activity",
@@ -222,6 +263,7 @@ _CRM: tuple[NativeConnector, ...] = (
         name="Salesforce",
         connects_by="sign_in",
         secrets=("ATLAS_SALESFORCE_CLIENT_ID", "ATLAS_SALESFORCE_CLIENT_SECRET"),
+        own_app=OWN_APPS["salesforce"],
         tile=Tile(
             shelf="crm",
             line="Contacts, accounts, opportunities, activity",
@@ -409,6 +451,7 @@ _FINANCE: tuple[NativeConnector, ...] = (
         name="Xero",
         connects_by="sign_in",
         secrets=("ATLAS_XERO_CLIENT_ID", "ATLAS_XERO_CLIENT_SECRET"),
+        own_app=OWN_APPS["xero"],
         # On since Esoteria's Xero app (2026-10-20; its free plan connects 5 organisations at
         # most); anyone with access to an organisation connects it, one at a time.
         finance_switch=True,
@@ -499,6 +542,14 @@ _WORK: tuple[NativeConnector, ...] = (
         name="Google",
         connects_by="sign_in",
         secrets=("GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"),
+        # Google's desktop clients have a secret that isn't confidential, and take the bare
+        # loopback address (developers.google.com/identity/protocols/oauth2/native-app).
+        built_in=BuiltInApp(
+            client_id="GOOGLE_DESKTOP_CLIENT_ID",
+            client_secret="GOOGLE_DESKTOP_CLIENT_SECRET",
+            returns=Loopback("127.0.0.1"),
+        ),
+        own_app=OWN_APPS["google"],
         tile=Tile(
             shelf="mail_and_calendar",
             line="Gmail, Calendar, Drive, Docs, Sheets, Contacts",
@@ -511,6 +562,12 @@ _WORK: tuple[NativeConnector, ...] = (
         name="Microsoft",
         connects_by="sign_in",
         secrets=("MS_OAUTH_CLIENT_ID", "MS_OAUTH_CLIENT_SECRET"),
+        # A public client, registered with `http://localhost` under Mobile and desktop; Microsoft
+        # matches any port on localhost (learn.microsoft.com, Redirect URI restrictions).
+        built_in=BuiltInApp(
+            client_id="MS_DESKTOP_CLIENT_ID", client_secret=None, returns=Loopback("localhost")
+        ),
+        own_app=OWN_APPS["microsoft"],
         tile=Tile(
             shelf="mail_and_calendar",
             name="Microsoft 365",
@@ -524,6 +581,15 @@ _WORK: tuple[NativeConnector, ...] = (
         name="Slack",
         connects_by="sign_in",
         secrets=("SLACK_OAUTH_CLIENT_ID", "SLACK_OAUTH_CLIENT_SECRET"),
+        # A public client with PKCE on and token rotation off, separate from the hosted app
+        # (whose refresh tokens PKCE would cut to 30 days). Slack takes no http return address
+        # from an app anyone may install (docs.slack.dev, Using PKCE).
+        built_in=BuiltInApp(
+            client_id="SLACK_DESKTOP_CLIENT_ID",
+            client_secret=None,
+            returns=ReturnThrough("https://atlas.esoteria.ai/slack/return"),
+        ),
+        own_app=OWN_APPS["slack"],
         tile=Tile(
             shelf="chat",
             line="Your channels and messages; sends what you ask",
@@ -536,6 +602,7 @@ _WORK: tuple[NativeConnector, ...] = (
         name="Figma",
         connects_by="sign_in",
         secrets=("FIGMA_OAUTH_CLIENT_ID", "FIGMA_OAUTH_CLIENT_SECRET"),
+        own_app=OWN_APPS["figma"],
         tile=Tile(
             shelf="docs",
             line="Design files and frames; comments when you ask",
@@ -548,6 +615,7 @@ _WORK: tuple[NativeConnector, ...] = (
         name="Notion",
         connects_by="sign_in",
         secrets=("NOTION_OAUTH_CLIENT_ID", "NOTION_OAUTH_CLIENT_SECRET"),
+        own_app=OWN_APPS["notion"],
         tile=Tile(
             shelf="docs",
             line="Only the pages you share",
@@ -560,6 +628,7 @@ _WORK: tuple[NativeConnector, ...] = (
         name="Linear",
         connects_by="sign_in",
         secrets=("LINEAR_OAUTH_CLIENT_ID", "LINEAR_OAUTH_CLIENT_SECRET"),
+        own_app=OWN_APPS["linear"],
         tile=Tile(
             shelf="code",
             line="Issues and projects; changes what you ask",

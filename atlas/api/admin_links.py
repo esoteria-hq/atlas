@@ -30,7 +30,7 @@ from atlas.api.rpc_errors import RpcError
 from atlas.api.sign_ins import CALLBACK_PATH, CantStart, NotSetUp, SignIns
 from atlas.config import finance_switched_on
 from atlas.integrations.providers import Providers
-from atlas.sign_in_return import ADMIN_LINK_PREFIX, Page
+from atlas.sign_in_return import ADMIN_LINK_PREFIX, Page, SignInReturn
 from atlas.store.admin_links import digest_of, live_admin_link, save_admin_link
 from atlas.store.connections import PROVIDER_NAMES
 
@@ -96,7 +96,7 @@ class AdminLinks:
             return sign_in_return.EXPIRED
         try:
             started = await self._sign_ins.start(
-                link.provider, link.return_address, admin_link=link.digest
+                link.provider, SignInReturn(link.return_address), admin_link=link.digest
             )
         except (NotSetUp, CantStart) as error:
             return Page(200, "Not connected", str(error))

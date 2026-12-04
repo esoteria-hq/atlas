@@ -8,11 +8,13 @@ import sys
 from collections.abc import Iterator
 from contextlib import closing
 from pathlib import Path
+from typing import cast
 
 import pytest
 
 import atlas.tools
-from atlas.devices.devices import Devices
+from atlas import files_computer
+from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, Line
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.discovery_tools import get_dynamic_tools
@@ -143,6 +145,52 @@ def test_a_mac_tool_with_no_mac_on_the_line_is_not_connected(
     availability = _availability(name, nothing_connected)
     assert availability["category"] == "not_connected"
     assert availability["macs"] == []
+
+
+class _Line:
+    """A Device's line that nothing in these tests asks."""
+
+
+# What a Mac's Atlas alone does: open or change a file (`OnTheMac("mac_files", macs_only=True)`).
+@pytest.mark.parametrize("name", ["OpenMacFile", "EditMacFiles", "CopyFromCloudComputer"])
+def test_a_mac_only_tool_with_only_the_engines_own_device_on_the_line_is_not_connected(
+    name: str, nothing_connected: ToolContext
+) -> None:
+    # A Self-hosted Linux engine beside a Mac that sleeps: its own Device reads files, but opens
+    # or changes none.
+    files_computer.engine_reads_on("linux", beside_a_mac=True)
+    devices = cast(Devices, nothing_connected.devices)
+    devices.attach(
+        ENGINE_DEVICE_ID,
+        name="framework",
+        platform="linux",
+        connectors=["mac_files"],
+        line=cast(Line, _Line()),
+    )
+
+    availability = _availability(name, nothing_connected)
+
+    assert availability["category"] == "not_connected"
+    assert availability["macs"] == []
+
+
+@pytest.mark.parametrize("name", ["OpenMacFile", "EditMacFiles", "CopyFromCloudComputer"])
+def test_a_mac_only_tool_with_a_mac_on_the_line_is_served_by_that_mac(
+    name: str, nothing_connected: ToolContext
+) -> None:
+    devices = cast(Devices, nothing_connected.devices)
+    devices.attach(
+        "mac-1",
+        name="Maya's MacBook",
+        platform="macos",
+        connectors=["mac_files", "mac_commands"],
+        line=cast(Line, _Line()),
+    )
+
+    availability = _availability(name, nothing_connected)
+
+    assert "category" not in availability
+    assert availability["macs"] == ["Maya's MacBook"]
 
 
 def test_a_namespace_marks_each_unconnected_tool(nothing_connected: ToolContext) -> None:

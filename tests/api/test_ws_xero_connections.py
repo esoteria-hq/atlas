@@ -90,6 +90,7 @@ def test_xero_sits_on_the_finance_shelf_and_anyone_in_the_organisation_connects_
         "reads": "your organisation's contacts, invoices, payments and reports",
         "may_draft": "Contacts and invoices made, and invoices emailed; each only on your yes",
         "connections": [],
+        "own_app": None,
         "why": None,
     }
     assert "xero" in rpc.call("connection.list")["providers"]

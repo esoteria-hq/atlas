@@ -47,21 +47,29 @@ from atlas import sign_in_return
 from atlas.apps import ApiRoute, address_asked, app_named, switched_off
 from atlas.config import finance_switched_on
 from atlas.integrations import microsoft, navan, oauth
+from atlas.integrations.keys import KeyRefused
 from atlas.integrations.mcp_apps import AddressRefused, own_address
-from atlas.integrations.oauth import OAuthApp
+from atlas.integrations.oauth import Account, OAuthApp
 from atlas.integrations.providers import (
     Provider,
     Providers,
     account,
     consent_url,
     exchange_code,
+    own_token,
     products,
 )
 from atlas.integrations.public_address import NotPublic, host_refusal
-from atlas.integrations.tokens import save_tokens
-from atlas.sign_in_return import Page
+from atlas.integrations.tokens import Tokens, save_tokens
+from atlas.native_connectors import Loopback, ReturnThrough
+from atlas.sign_in_return import Page, SignInReturn
 from atlas.store.admin_links import use_admin_link
-from atlas.store.connections import PROVIDER_NAMES, save_connection, save_settings
+from atlas.store.connections import (
+    PROVIDER_NAMES,
+    Connection,
+    save_connection,
+    save_settings,
+)
 from atlas.store.db import transaction
 
 # The providers whose consent page takes the account to sign in as (`login_hint`).
@@ -211,17 +219,18 @@ class SignIns:
     async def start(
         self,
         provider_name: str,
-        redirect_uri: str,
+        back: SignInReturn,
         settings: Mapping[str, str] | None = None,
         *,
         admin_link: str | None = None,
         login_hint: str | None = None,
     ) -> Started:
-        """The consent page for a new sign-in with `provider_name` (Apollo's registers the
-        profile with Apollo first, at its first sign-in from this return address), given the
-        `settings` its connector asks before it (an app at the rep's own address: that address),
-        started by the rep or by the admin link whose SHA-256 is `admin_link`; Google and
-        Microsoft are told `login_hint`, the account to sign in as. Raises NotSetUp
+        """The consent page for a new sign-in with `provider_name` coming `back` (Apollo's
+        registers the profile with Apollo first, at its first sign-in from this return address;
+        one coming back through Esoteria's https page has its state carry the engine's port),
+        given the `settings` its connector asks before it (an app at the user's own address: that
+        address), started by the user or by the admin link whose SHA-256 is `admin_link`; Google
+        and Microsoft are told `login_hint`, the account to sign in as. Raises NotSetUp
         (also for a finance provider the profile switched off), Refused (nothing sent), or
         CantStart when the provider refused or didn't answer."""
         not_offered = switched_off(provider_name)
@@ -236,8 +245,9 @@ class SignIns:
         at, kept = _asked_first(provider_name, name, settings or {})
         self._forget_expired()
         self.problem = None
-        state = sign_in_return.mint_state(self._profile)
+        state = sign_in_return.mint_state(self._profile, back.port)
         challenge = oauth.pkce()
+        redirect_uri = back.address
         try:
             url = await consent_url(
                 provider,
@@ -316,33 +326,19 @@ class SignIns:
             words = f"{name} didn't answer, so Atlas couldn't connect it. Start again from Atlas."
             self.problem = SignInProblem(flow.provider, words)
             return Page(502, "Not connected", words)
-        workspace = signed_in.workspace
         with transaction(self._database):
             if flow.admin_link is not None and not use_admin_link(
                 self._database, flow.admin_link, now=self._now()
             ):
                 # Another sign-in from the same admin link connected first.
                 return sign_in_return.EXPIRED
-            connection = save_connection(
-                self._database,
-                provider=flow.provider,
-                address=signed_in.address,
-                name=signed_in.name,
-                scopes=tokens.scopes,
-                now=self._now(),
-                key=signed_in.key,
-                workspace=workspace,
-                crm=signed_in.crm,
-                connected_by=(signed_in.address or signed_in.name) if flow.admin_link else None,
+            connection = self._keep(
+                flow.provider, signed_in, tokens, admin_link=flow.admin_link is not None
             )
-        save_tokens(connection.id, tokens)
         if flow.settings:
             connection = save_settings(self._database, connection.id, flow.settings) or connection
         self.problem = None
-        where = f" in workspace {workspace.id}" if workspace else ""
-        where += f" in account {signed_in.crm.id}" if signed_in.crm else ""
-        logger.info("connected a %s account%s", flow.provider, where)
-        self._on_connected(connection.id)
+        self._connected(connection.id, flow.provider, signed_in)
         allowed = products(flow.provider, tokens.scopes)
         unticked = [p for p in products(flow.provider, provider.app.scopes) if p not in allowed]
         text = f"{connection.described} is connected. You can go back to Atlas."
@@ -357,6 +353,63 @@ class SignIns:
                 " and tick them if you want it to."
             )
         return Page(200, "Connected", text)
+
+    async def connect_token(self, provider_name: str, token: str) -> Connection:
+        """Connect the account whose token the user's own app with `provider_name` showed, where
+        its sign-in can't return here (Slack's User OAuth Token), as a sign-in connects it: the
+        same account again updates its connection. Raises NotSetUp where no such app is offered,
+        Refused in the user's words (nothing sent when it isn't one; the provider's reason when
+        it refuses it), CantStart when the provider didn't answer."""
+        name = PROVIDER_NAMES.get(provider_name, provider_name)
+        steps = self._providers.own_app_steps(provider_name)
+        pasted = steps.token if steps is not None else None
+        provider = self._providers.get(provider_name) if pasted is not None else None
+        if pasted is None or provider is None:
+            raise NotSetUp(f"{name} takes no pasted token on this Atlas.")
+        if not token.startswith(pasted.prefix) or token == pasted.prefix:
+            raise Refused(
+                f"Paste your app's {pasted.name}, the one that starts {pasted.prefix}, from its"
+                " OAuth & Permissions page."
+            )
+        try:
+            signed_in, tokens = await own_token(provider, token)
+        except KeyRefused as refused:
+            logger.info("a pasted %s token was refused", provider_name)
+            raise Refused(str(refused)) from refused
+        except httpx.HTTPError as error:
+            logger.warning("%s didn't answer a pasted token's check: %s", provider_name, error)
+            raise CantStart(
+                f"{name} didn't answer, so Atlas couldn't connect it. Try again."
+            ) from error
+        connection = self._keep(provider_name, signed_in, tokens, admin_link=False)
+        self._connected(connection.id, provider_name, signed_in)
+        return connection
+
+    def _keep(
+        self, provider_name: str, signed_in: Account, tokens: Tokens, *, admin_link: bool
+    ) -> Connection:
+        """The connection `signed_in` makes or updates, and its tokens kept; signed in by an admin
+        through an admin link records who."""
+        connection = save_connection(
+            self._database,
+            provider=provider_name,
+            address=signed_in.address,
+            name=signed_in.name,
+            scopes=tokens.scopes,
+            now=self._now(),
+            key=signed_in.key,
+            workspace=signed_in.workspace,
+            crm=signed_in.crm,
+            connected_by=(signed_in.address or signed_in.name) if admin_link else None,
+        )
+        save_tokens(connection.id, tokens)
+        return connection
+
+    def _connected(self, connection_id: str, provider_name: str, signed_in: Account) -> None:
+        where = f" in workspace {signed_in.workspace.id}" if signed_in.workspace else ""
+        where += f" in account {signed_in.crm.id}" if signed_in.crm else ""
+        logger.info("connected a %s account%s", provider_name, where)
+        self._on_connected(connection_id)
 
     def _refused(self, flow: _Flow, provider: Provider, returned: Returned) -> Page:
         name = PROVIDER_NAMES.get(flow.provider, flow.provider)
@@ -440,8 +493,30 @@ def _page_host(name: str, url: str) -> str:
     return host
 
 
+def return_address(providers: Providers, provider: str, public_url: str) -> SignInReturn:
+    """Where `provider`'s sign-in comes back, by where its client comes from: through Esoteria's
+    hosted app, the server's public address; through the user's own app, the engine's on
+    `localhost`; through Esoteria's desktop app, the engine's port on its vendor's loopback host,
+    at the root, or Esoteria's https page that sends the browser on there. `public_url` is where
+    the desktop reached this engine."""
+    built_in = providers.built_in(provider)
+    match providers.client_source(provider), built_in.returns if built_in else None:
+        case "own_app", _:
+            return SignInReturn(sign_in_return.own_app_return(public_url))
+        case "built_in", Loopback(host):
+            return SignInReturn(sign_in_return.loopback_return(public_url, host))
+        case "built_in", ReturnThrough(address):
+            return sign_in_return.through(public_url, address)
+        case _:
+            return SignInReturn(public_url + CALLBACK_PATH)
+
+
 def add_sign_in_routes(app: FastAPI, sign_ins: SignIns) -> None:
+    """The sign-in's return at `CALLBACK_PATH`, and at the root, where a sign-in through
+    Esoteria's desktop app comes back (`sign_in_return.LOOPBACK_PATH`)."""
+
     @app.get(CALLBACK_PATH)
+    @app.get(sign_in_return.LOOPBACK_PATH)
     async def callback(
         code: str = "",
         state: str = "",
