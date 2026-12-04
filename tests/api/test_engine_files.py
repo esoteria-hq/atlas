@@ -418,3 +418,35 @@ async def test_a_junction_to_a_folder_is_never_walked_into(
 
     assert listed(answer) == []
     assert answer["incomplete_folders"] == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a junction is Windows's link to a folder")
+async def test_an_appdata_that_is_a_junction_into_the_folders_is_never_listed_or_read(
+    home: Path,
+) -> None:
+    files = EngineFiles("win32", home, name="Framework")
+    put(home, "Documents/moved/Chrome/Login Data.txt", "the bank's sign-in")
+    put(home, "Documents/Acme notes.md")
+    junction(home / "AppData", home / "Documents" / "moved")
+
+    assert listed(await changed(files)) == ["~/Documents/Acme notes.md"]
+    for path in ("~/Documents/moved/Chrome/Login Data.txt", "~/AppData/Chrome/Login Data.txt"):
+        with pytest.raises(Refused) as refused:
+            await files.ask("files.read", {"path": path, "fingerprint": None, "offset": 0})
+        assert refused.value.code == "off_limits", path
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a junction is Windows's link to a folder")
+async def test_a_junction_from_documents_into_appdata_is_never_listed_or_read(
+    home: Path,
+) -> None:
+    files = EngineFiles("win32", home, name="Framework")
+    put(home, "AppData/Roaming/Microsoft/Protect/key.txt", "a DPAPI key")
+    junction(home / "Documents" / "protect", home / "AppData/Roaming/Microsoft/Protect")
+
+    assert listed(await changed(files)) == []
+    with pytest.raises(Refused) as refused:
+        await files.ask(
+            "files.read", {"path": "~/Documents/protect/key.txt", "fingerprint": None, "offset": 0}
+        )
+    assert refused.value.code == "off_limits"
