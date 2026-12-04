@@ -311,10 +311,15 @@ jobs:
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.real-app == 'true' }}
     runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
     outputs:
       timing: ${{ steps.timing_after.outputs.record }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          fetch-depth: 2 # the PR checkout's merge and its main parent
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
         with:
           version: "0.13.12"
@@ -358,14 +363,25 @@ jobs:
           kept: ${{ !needs.changes.outputs.machine }}
       - run: node desktop/node_modules/electron/install.js
       - run: uv sync --locked
+      - id: main-desktop
+        name: restore the verified build from the PR's main base
+        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.machine }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/ci_smoke_build.py restore
       - *timing-before
       - name: Run infra/verify-linux/smoke.sh
         id: timing_test
         env:
           CI_JOB_TIMING: ${{ runner.environment == 'self-hosted' }}
+          NO_BUILD: ${{ steps.main-desktop.outputs.restored == 'true' && '1' || '' }}
         run: |
           if [[ "$CI_JOB_TIMING" == true ]]; then
             python3 scripts/ci_budgets.py stamp >> "$GITHUB_OUTPUT"
+          fi
+          if [[ -z "$NO_BUILD" ]]; then
+            rm -rf -- desktop/out
           fi
           exec xvfb-run -a --server-args="-screen 0 1920x1200x24" infra/verify-linux/smoke.sh
       - *timing-after
@@ -379,6 +395,17 @@ jobs:
             .verify/*/evidence/smoke/*.aria.txt
             .verify/*/logs/*.log
           if-no-files-found: ${{ steps.timing_test.outcome == 'success' && 'error' || 'ignore' }}
+      - id: desktop-build
+        if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.machine }}
+        run: python3 scripts/ci_smoke_build.py key
+      - if: ${{ steps.desktop-build.outputs.key }}
+        # This archive only saves time on future PRs. The smoke and its evidence above are required.
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.desktop-build.outputs.key }}-attempt-${{ github.run_attempt }}
+          path: desktop/out/
+          retention-days: 7
 
   # The formal models (formal/), checked when a model or its tool changes: TLC runs each TLA+
   # model and Lean checks each proof, each passes, and each break fails the property or theorem
