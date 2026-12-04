@@ -345,8 +345,9 @@ meeting Atlas didn't record (`api.meeting_notes`, `brief_delivery._Notes`).
   in the wire's `Provider` or `KeyProvider` (`tests/test_native_connectors.py`) and a rebuild of
   the connections table (`tests/store/test_connections.py` names it), and on the desktop its
   sign-in hosts and hint (`Record<Provider>`). A connector taking either (`connects_by: "sign_in_or_key"`,
-  Stripe) is always offered, and listed as `key` where the server can't sign in to it; its drawer
-  signs in, or takes the key pasted instead. A tile's id is a provider of the kind it connects by
+  Stripe, Linear, GitHub, Figma, Pipedrive, Notion) is always offered, and listed as `key` where
+  the server can't sign in to it and offers no own app (`SignInOrKeyConnectorView.own_app`); its
+  drawer signs in, or takes the key pasted instead (Pasted keys, below). A tile's id is a provider of the kind it connects by
   (`ConnectorView` is a union on `connects_by`: a `Provider`, a `KeyProvider`, or for either a
   `SignInOrKeyProvider`, which both lists name), so an apps-table entry whose id the list for how it
   connects lacks raises before anything is listed. Finance connectors sit on the `finance` shelf (Stripe, QuickBooks, Xero, Ramp and Brex,
@@ -448,7 +449,7 @@ app's connector offers no admin link. GitHub, Link, QuickBooks (production keys 
 Pipedrive (an app goes live only with a public callback) and Reddit (API access needs Reddit's
 approval) have no steps.
 
-Google, Microsoft and Slack also have a built-in app: Esoteria's desktop app, whose client the Mac
+Google, Microsoft, Slack, Linear and GitHub also have a built-in app: Esoteria's desktop app, whose client the Mac
 download's key file holds (`NativeConnector.built_in`, docs/guides/engine/config.md;
 docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md).
 A provider's client has one source, by precedence (`ClientSource`, `Providers.client_source`):
@@ -461,6 +462,35 @@ port, with no path, on the loopback host its vendor takes (`sign_in_return.loopb
 `http://localhost` registration); the browser asks for it at the root, so the engine takes a sign-in's return at `GET /` as at
 `/oauth/callback`, with no token (`auth._is_sign_in_return`). Microsoft's built-in app is a public
 client: its token requests carry no secret (`oauth._client`).
+
+Linear's built-in app is a public client with PKCE, returning to `http://localhost:<port>` like
+Microsoft's (`Loopback("localhost")`); its exchange, refreshes and sign-out send the client ID or
+the token, never a secret (`linear.revoke`). GitHub's is an OAuth app that signs in by code, with
+no return at all (`DeviceFlow`, `atlas.integrations.device_flow`;
+docs/adr/2026-12-04-a-self-hosted-atlas-connects-linear-and-github-in-one-click-and-takes-keys.md):
+`connection.start` answers GitHub's page as `url` and the code to type there as `device`
+(`DeviceCodeView`), and the engine asks GitHub in a one-off task (`device_sign_in`), waiting as
+long as GitHub says between asks, until the code is entered (the connection lands), runs out or is
+refused (`sign_in_problem`, in plain words). Its state is `DeviceSignIn` (waiting, then
+connected, expired or refused); a new Connect stops asking about the last code. Its token carries
+`repo read:org` and never expires.
+
+## Pasted keys
+
+Linear, GitHub, Figma, Pipedrive and Notion take a key the user makes at the vendor in place of a
+sign-in (`connection.add_key`, `KEY_DEFINITIONS`, docs/adr/2026-12-04-a-self-hosted-atlas-connects-linear-and-github-in-one-click-and-takes-keys.md).
+Each entry's `pasted_key` (`PastedKey`) says what its keys start with (`lin_api_`, `github_pat_`
+or `ghp_`, `figd_`, `ntn_` or `secret_`; Pipedrive's carry no mark) and how a request carries one:
+Linear's alone with no `Bearer`, Figma's in `X-Figma-Token`, Pipedrive's in `x-api-token`, GitHub's
+and Notion's as a Bearer. A key that doesn't start so is refused with nothing sent; the rest is
+checked with the read a sign-in makes to learn whose account it is (`check_key` in each
+integration), and kept only when that works. The connection is the one a sign-in makes (Linear's
+organization, Notion's workspace, Pipedrive's company at its own address from `users/me`), with
+the sign-in's scopes, so every tool reaches it alike; each request takes its headers from the
+connection (`Line.presents`), which reads the key's presentation when the connection holds a key.
+A GitHub token carries OAuth scopes, so the connection lists `/user/repos` rather than the GitHub
+App's installations (`connections.github.available`). Asana's MCP server takes only tokens issued
+to an MCP app, so Asana takes no key.
 
 Slack's built-in app is a public client too, with PKCE on and token rotation off (docs/adr/2026-12-04-a-self-hosted-atlas-connects-slack-through-esoterias-built-in-app.md). Slack
 takes no http return address from it, so its return address is Esoteria's https page
