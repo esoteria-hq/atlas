@@ -7,6 +7,8 @@ on:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths: ["desktop/native/**", ".github/workflows/helpers.yml"]
+  # Checks a branch's helpers without a PR, as a release branch needs before its dry run.
+  workflow_dispatch:
 
 # A PR's newer push replaces its older run; main runs every commit to the end.
 concurrency:
