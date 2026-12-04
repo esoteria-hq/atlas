@@ -1,6 +1,7 @@
-// The native menu bar and system tray: Atlas's status, voice, meetings, pages, updates, Send logs to
-// Esoteria off a Mac, and Quit.
-import { systemAccelerator, keyNameFor, defaultKeys } from "../shared/keys";
+// The native menu bar and system tray: Atlas's status, voice, meetings, pages, updates, Save a debug
+// report… off a Mac, and Quit.
+import { systemAccelerator, defaultKeys } from "../shared/keys";
+import { HEALTHY, type KeysHealth, dictateKeyWord } from "../shared/key-health";
 import { app, Menu, type MenuItemConstructorOptions, nativeImage, Tray } from "electron";
 import { join } from "node:path";
 import type { MeetingCaptureState } from "../contract/generated";
@@ -25,6 +26,8 @@ export interface TrayState {
   compose: "idle" | "listening" | "finishing" | "working" | "review" | "answer" | "questions";
   /** The keys chosen on this computer; the defaults when absent. */
   keys?: KeyChoices;
+  /** Whether the keys work, and the backup Dictate is on; healthy when absent. */
+  keysHealth?: KeysHealth;
   meeting: MeetingCaptureState;
   update: UpdateState;
 }
@@ -39,9 +42,9 @@ export interface TrayPorts {
   notice(text: string): void;
   /** What needs the user, a line each under the status (main/needs.ts); none when nothing does. */
   needs?(): MenuItemConstructorOptions[];
-  /** Send logs to Esoteria (main/desktop-logs.ts), offered here off a Mac, which has no Help
-   * menu to offer it (app-menu.ts). */
-  sendLogs?(): void;
+  /** Save a debug report… (main/debug-report.ts), offered here off a Mac, which has no Help menu
+   * to offer it (app-menu.ts). */
+  debugReport?(): void;
 }
 
 /** Read live state on every opening. Voice actions run after the native menu gives focus back. */
@@ -56,10 +59,15 @@ export function createTray(ports: TrayPorts): Tray {
   // the name stands in for it.
   if (icon.isEmpty()) tray.setTitle("Atlas");
   tray.setToolTip("Atlas");
+  // Linux's tray (StatusNotifierItem) reports no click and can't pop a menu up: it opens the menu
+  // set on the icon, so that one is set again each time the state changes.
+  const linux = process.platform === "linux";
   const refresh = () => {
     menu = quietWhileOpen(trayMenu(ports));
+    if (linux) tray.setContextMenu(menu);
   };
   let menu = quietWhileOpen(trayMenu(ports));
+  if (linux) tray.setContextMenu(menu);
   const popup = () => {
     refresh();
     tray.popUpContextMenu(menu);
@@ -82,8 +90,8 @@ function trayMenu(ports: TrayPorts): Menu {
     { type: "separator" },
     { label: "Connectors", click: () => ports.open("connectors") },
     { label: "Settings", click: () => ports.open("settings") },
-    ...(process.platform !== "darwin" && ports.sendLogs
-      ? [{ label: "Send logs to Esoteria", click: () => ports.sendLogs?.() }]
+    ...(process.platform !== "darwin" && ports.debugReport
+      ? [{ label: "Save a debug report…", click: () => ports.debugReport?.() }]
       : []),
     { type: "separator" },
     ...(readyToInstall(state.update)
@@ -112,15 +120,21 @@ function trayMenu(ports: TrayPorts): Menu {
 export function voiceItems(ports: TrayPorts, state: TrayState): MenuItemConstructorOptions[] {
   const ready = voiceReady(state);
   const keys = state.keys ?? defaultKeys(process.platform);
+  const health = state.keysHealth ?? HEALTHY;
   const dictateChord =
     keys.dictate !== "fn"
       ? systemAccelerator({ chord: keys.dictate, platform: process.platform })
       : null;
+  // A key another app holds never reaches Atlas, so the menu names none for it.
+  const dictateHeld = health.taken.includes("dictate");
+  const composeChord = health.taken.includes("compose")
+    ? null
+    : systemAccelerator({ chord: keys.compose, platform: process.platform });
   return [
     {
       // A chord sits in the menu's key column like Compose's; fn and Right Ctrl aren't chords a
       // menu can show there, so they ride the words in brackets.
-      label: `${state.dictate === "listening" ? "Stop dictation" : state.dictate === "working" ? "Finishing dictation…" : "Start dictation"}${dictateChord ? "" : ` (${keyNameFor({ key: keys.dictate, platform: process.platform })})`}`,
+      label: `${state.dictate === "listening" ? "Stop dictation" : state.dictate === "working" ? "Finishing dictation…" : "Start dictation"}${dictateChord || dictateHeld ? "" : ` (${dictateKeyWord(keys, health, process.platform)})`}`,
       ...(dictateChord && { accelerator: dictateChord, registerAccelerator: false }),
       enabled:
         state.dictate === "listening" ||
@@ -134,12 +148,7 @@ export function voiceItems(ports: TrayPorts, state: TrayState): MenuItemConstruc
           : ["listening", "working"].includes(state.compose)
             ? "Stop Compose"
             : "Compose",
-      ...(systemAccelerator({ chord: keys.compose, platform: process.platform })
-        ? {
-            accelerator:
-              systemAccelerator({ chord: keys.compose, platform: process.platform }) ?? undefined,
-          }
-        : {}),
+      ...(composeChord ? { accelerator: composeChord } : {}),
       registerAccelerator: false,
       enabled:
         state.compose === "listening" ||

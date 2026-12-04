@@ -4,7 +4,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { dayInvites, nextToCome, OR_TRY } from "../../src/renderer/app/session/new-chat-invite";
+import { HEALTHY } from "../../src/shared/key-health";
 import { FakeEngine } from "./fake-engine";
+import { FakeKeys } from "./fake-keys";
 import { type MainWindowOptions, openMainWindow } from "./open-main-window";
 
 describe("what a new chat offers from the user's day", () => {
@@ -50,6 +52,21 @@ describe("an empty new chat", () => {
     const invite = await screen.findByRole("region", { name: "What should we work on?" });
     return { ...page, engine, invite };
   }
+
+  // Live on Linux (run 2026-12-04-10-25-46-35): with Alt+Space held by another app, the chat
+  // still said "Tap Alt Space and say it", a key that never reaches Atlas.
+  it("offers no key to say it while another app holds Talk to Atlas's key", async () => {
+    const keys = new FakeKeys();
+    keys.health = { ...HEALTHY, taken: ["compose"] };
+    const page = await openMainWindow({ platform: "linux", keys });
+    await page.user.click(screen.getByRole("button", { name: "Start a new chat" }));
+    const invite = await screen.findByRole("region", { name: "What should we work on?" });
+
+    await waitFor(() => expect(invite).not.toHaveTextContent("and say it"));
+    expect(screen.queryByText("Space")).toBeNull();
+    // The box still takes typing.
+    expect(screen.getByRole("textbox", { name: "Message Atlas" })).toBeVisible();
+  });
 
   it("invites: the greeting, the key to say it, from your day and Or try", async () => {
     const { invite } = await openNewChat();

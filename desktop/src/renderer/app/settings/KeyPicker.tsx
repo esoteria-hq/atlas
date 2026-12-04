@@ -1,18 +1,19 @@
-// One voice key as a row of Voice and keys: its name and what it does, its key, Hold or Tap, and
-// Change, which listens for a keyboard, modifier-only or mouse binding under the row.
+// One voice key as a row of Voice and keys: its name and what it does, its key, Hold or Tap (where
+// a key can be held: on Linux the row says it is tapped), and Change, which listens for a
+// keyboard, modifier-only or mouse binding under the row.
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   type Chord,
   type DictateKey,
   defaultKeys,
   keyNameFor,
+  keysHold,
   type KeyChoices,
   type KeyMode,
   type KeyName,
   type Modifier,
   keyOf,
   modeOf,
-  modifierNames,
   refusal,
   sameChord,
   withKey,
@@ -44,11 +45,14 @@ export const modeWords = (which: KeyName, mode: KeyMode): string =>
 export function KeyPicker({
   which,
   choices,
+  keyName = keyNameFor({ key: keyOf(choices, which), platform: window.atlas.platform }),
   onChoose,
   listening = false,
   children,
 }: {
   which: KeyName;
+  /** The key as it is pressed now, where that isn't the one chosen (Dictate's backup on Linux). */
+  keyName?: string;
   /** Opens listening for a new chord: a Settings notice asked for another key. */
   listening?: boolean;
   choices: KeyChoices;
@@ -62,6 +66,7 @@ export function KeyPicker({
   const current = keyOf(choices, which);
   const home = keyOf(defaultKeys(window.atlas.platform), which);
   const id = `${which}-key`;
+  const holds = keysHold(window.atlas.platform);
   /** True once main took `next`; else its words stay on the card. */
   const apply = async (next: KeyChoices, said: string) => {
     const why = await onChoose(next);
@@ -97,18 +102,24 @@ export function KeyPicker({
           <h4 id={id} className="m-0 text-body font-medium text-ink">
             {NAMES[which]}
           </h4>
-          <span className="text-faint text-ink-3">{children}</span>
+          <span className="text-faint text-ink-3">
+            {children}
+            {!holds && ` ${modeWords(which, "tap")}`}
+          </span>
         </span>
-        {!capturing && (
-          <kbd className="kc">{keyNameFor({ key: current, platform: window.atlas.platform })}</kbd>
+        {!capturing && <kbd className="kc">{keyName}</kbd>}
+        {holds && (
+          <ModeChoice
+            which={which}
+            mode={modeOf(choices, which)}
+            onMode={(mode) =>
+              void apply(
+                withMode(choices, which, mode),
+                `${NAMES[which]}: ${modeWords(which, mode)}`,
+              )
+            }
+          />
         )}
-        <ModeChoice
-          which={which}
-          mode={modeOf(choices, which)}
-          onMode={(mode) =>
-            void apply(withMode(choices, which, mode), `${NAMES[which]}: ${modeWords(which, mode)}`)
-          }
-        />
         <KeyActions
           capturing={capturing}
           current={current}
@@ -267,7 +278,14 @@ function Capture({
   }, [distinguish]);
   return (
     <div ref={area} role="status" className="flex min-h-[52px] flex-wrap items-center gap-2">
-      {held.length > 0 && <BigKey>{modifierNames(held)}</BigKey>}
+      {held.length > 0 && (
+        <BigKey>
+          {keyNameFor({
+            key: { kind: "modifiers", modifiers: held },
+            platform: window.atlas.platform,
+          })}
+        </BigKey>
+      )}
       <span className="text-meta text-ink-2">
         {held.length
           ? "Release to use these modifiers, or press another key"
@@ -282,7 +300,9 @@ function Capture({
         Distinguish left and right modifiers
       </label>
       <span className="text-faint text-ink-3">
-        A middle or side mouse button also works. Esc keeps the current key.
+        {/* A mouse button is heard by the keyboard helper, which Linux has none of (`keysHold`). */}
+        {keysHold(window.atlas.platform) && "A middle or side mouse button also works. "}
+        Esc keeps the current key.
       </span>
     </div>
   );

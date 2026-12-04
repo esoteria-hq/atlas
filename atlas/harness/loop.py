@@ -22,6 +22,7 @@ from atlas.harness import (
     conversation_notes,
     early_wake,
     guide_reminders,
+    plan_limit,
     silence_reminders,
     stopped_calls,
     subscription_choice,
@@ -53,6 +54,7 @@ from atlas.harness.events import (
 )
 from atlas.harness.loop_guards import LoopGuard
 from atlas.harness.loop_history import model_history
+from atlas.harness.model_errors import UsedUpUntil
 from atlas.harness.openai_transport import (
     ContextOverflow,
     InputTooLarge,
@@ -403,6 +405,15 @@ def _model_off(run: RunContext, task: tasks.Task, error: ModelNotSetUp, *, press
     return True
 
 
+def _tried_later(run: RunContext, task: tasks.Task, error: ModelError) -> bool:
+    """Whether the run's failed call is set to be tried later (`task_progress.defer`), as often
+    as its route allows a model too busy (`ModelError.most_tries`)."""
+    most = error.most_tries(execution_policy().model_api_attempts, side=False)
+    return task_progress.defer(
+        run.connection, task, now=run.now(), asked=error.retry_after, most=most
+    )
+
+
 async def _reply_events(
     run: RunContext, grace: bool, total: Usage
 ) -> AsyncIterator[RunEvent | ModelReply]:
@@ -442,12 +453,18 @@ async def _reply_events(
         # A Compose press never waits: its pill shows no answer that comes later, so it says why
         # at once (docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md).
         pressed = run.tool_context.run.in_compose
-        if (
+        if isinstance(error, UsedUpUntil):
+            if not grace and (waiting := plan_limit.waits(run, total, error.resets_at)):
+                if said:
+                    yield MessageRetract(said)
+                yield waiting
+                return
+        elif (
             task
             and not grace
             and not pressed
             and error.retryable
-            and task_progress.defer(run.connection, task, now=run.now(), asked=error.retry_after)
+            and _tried_later(run, task, error)
         ):
             if said:
                 yield MessageRetract(said)

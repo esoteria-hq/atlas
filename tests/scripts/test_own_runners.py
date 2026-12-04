@@ -1,6 +1,6 @@
 """A run gives our CI machine every engine test shard, and names it the machine for ci.yml's other
 Linux checks, while the machine is up, however long its line; none when it is down; anything
-wrong leaves every job on Blacksmith."""
+wrong leaves the plan using GitHub-hosted runners."""
 
 import json
 import time
@@ -144,7 +144,7 @@ def ci(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
         "SHARDS": json.dumps(PLAN),
         "GH_TOKEN": "run-token",
         "RUNNERS_TOKEN": "runners-token",
-        "GITHUB_REPOSITORY": "esoteria-hq/atlas-agent",
+        "GITHUB_REPOSITORY": "esoteria-hq/atlas",
         "GITHUB_RUN_ID": str(ME),
         "GITHUB_OUTPUT": str(output),
     }.items():
@@ -160,17 +160,29 @@ def written(output: Path) -> list[dict[str, str]]:
     return json.loads(outputs(output)["shards"])
 
 
-def test_a_run_behind_a_full_machine_and_its_line_still_gives_it_every_shard(ci: Path) -> None:
-    # The runners are read with their own token, and the runs with the run's.
+def test_a_busy_machine_takes_every_shard_without_reading_its_job_list(ci: Path) -> None:
     asked: list[tuple[str, str]] = []
 
     assert own_runners.main(api(GITHUB, asked)) == 0
 
+    assert asked == [("repos/esoteria-hq/atlas/actions/runners?per_page=100", "runners-token")]
+    assert [shard.get("runs-on") for shard in written(ci)] == [LABEL] * len(PLAN)
+    assert outputs(ci)["machine"] == LABEL
+
+
+def test_an_online_idle_machine_checks_if_its_jobs_are_stuck(ci: Path) -> None:
+    idle: dict[str, Any] = GITHUB | {
+        "/actions/runners": {"runners": [runner()] * 8},
+        "runs/400/jobs": {"jobs": []},
+    }
+    asked: list[tuple[str, str]] = []
+
+    assert own_runners.main(api(idle, asked)) == 0
+
     tokens = {path.split("?")[0].rsplit("/", 1)[-1]: token for path, token in asked}
     assert tokens["runners"] == "runners-token"
     assert tokens["runs"] == tokens["jobs"] == "run-token"
-    assert [shard.get("runs-on") for shard in written(ci)] == [LABEL] * len(PLAN)
-    assert outputs(ci)["machine"] == LABEL
+    assert outputs(ci) == {"shards": json.dumps(PLAN)}
 
 
 def test_a_run_with_no_engine_tests_still_takes_the_machine_for_its_other_checks(
@@ -186,7 +198,7 @@ def test_a_run_with_no_engine_tests_still_takes_the_machine_for_its_other_checks
 def test_a_pull_request_from_a_fork_never_reaches_the_machine(
     ci: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("HEAD_REPOSITORY", "someone/atlas-agent")
+    monkeypatch.setenv("HEAD_REPOSITORY", "someone/atlas")
     asked: list[tuple[str, str]] = []
 
     assert own_runners.main(api(GITHUB, asked)) == 0
@@ -199,7 +211,7 @@ def test_a_pull_request_from_a_fork_never_reaches_the_machine(
 def test_a_pull_request_from_this_repositorys_own_branch_still_takes_the_machine(
     ci: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("HEAD_REPOSITORY", "esoteria-hq/atlas-agent")
+    monkeypatch.setenv("HEAD_REPOSITORY", "esoteria-hq/atlas")
 
     assert own_runners.main(api(GITHUB, [])) == 0
 
@@ -216,7 +228,7 @@ def test_a_pull_request_from_this_repositorys_own_branch_still_takes_the_machine
         KeyError("runners"),
     ],
 )
-def test_any_error_leaves_every_shard_on_blacksmith(
+def test_any_error_leaves_every_shard_on_github(
     ci: Path, failure: Exception, capsys: pytest.CaptureFixture[str]
 ) -> None:
     get = api(GITHUB | {"/actions/runners": failure}, [])
@@ -224,10 +236,10 @@ def test_any_error_leaves_every_shard_on_blacksmith(
     assert own_runners.main(get) == 0
 
     assert not ci.exists()
-    assert "every job runs on Blacksmith" in capsys.readouterr().out
+    assert "every job runs on GitHub-hosted runners" in capsys.readouterr().out
 
 
-def test_no_runners_token_leaves_every_shard_on_blacksmith(
+def test_no_runners_token_leaves_every_shard_on_github(
     ci: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("RUNNERS_TOKEN", "")
@@ -237,7 +249,7 @@ def test_no_runners_token_leaves_every_shard_on_blacksmith(
     assert not ci.exists()
 
 
-def test_a_slow_github_leaves_every_shard_on_blacksmith_within_the_deadline(
+def test_a_slow_github_leaves_every_shard_on_github_within_the_deadline(
     ci: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(own_runners, "DEADLINE", 0.2)
@@ -249,13 +261,15 @@ def test_a_slow_github_leaves_every_shard_on_blacksmith_within_the_deadline(
     assert not ci.exists()
 
 
-def test_a_machine_that_is_down_leaves_every_shard_on_blacksmith(
+def test_a_machine_that_is_down_leaves_every_shard_on_github(
     ci: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     down = GITHUB | {"/actions/runners": {"runners": [runner(status="offline")] * 8}}
 
-    assert own_runners.main(api(down, [])) == 0
+    asked: list[tuple[str, str]] = []
+    assert own_runners.main(api(down, asked)) == 0
 
+    assert asked == [("repos/esoteria-hq/atlas/actions/runners?per_page=100", "runners-token")]
     assert outputs(ci) == {"shards": json.dumps(PLAN)}
     assert "0 of 8 engine test shards run on our machine" in capsys.readouterr().out
 
@@ -285,7 +299,10 @@ def test_a_wrong_token_is_not_asked_again(ci: Path) -> None:
 def test_a_line_that_cant_be_read_leaves_the_runners_answer_standing(
     ci: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    unread = GITHUB | {"runs/400/jobs": forbidden()}
+    unread = GITHUB | {
+        "/actions/runners": {"runners": [runner()] * 8},
+        "runs/400/jobs": forbidden(),
+    }
 
     assert own_runners.main(api(unread, [])) == 0
 
@@ -299,6 +316,8 @@ def test_with_its_line_unread_a_machine_with_no_runner_online_is_still_down(ci: 
         "status=queued": TimeoutError("timed out"),
     }
 
-    assert own_runners.main(api(down, [])) == 0
+    asked: list[tuple[str, str]] = []
+    assert own_runners.main(api(down, asked)) == 0
 
+    assert asked == [("repos/esoteria-hq/atlas/actions/runners?per_page=100", "runners-token")]
     assert outputs(ci) == {"shards": json.dumps(PLAN)}

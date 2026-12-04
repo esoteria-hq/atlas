@@ -1,5 +1,5 @@
 """A side call the API makes outside any run or job (a page suggestion, a write-up's parts, an
-offer reply) reaches Esoteria's Langfuse as a trace of its own, named for its kind, the profile as
+offer reply) reaches the user's Langfuse as a trace of its own, named for its kind, the profile as
 its user; one still going waits, one the engine was killed during goes once settled; Forget
 everything deletes its copy, and Langfuse's copy and the profile's call go after 90 days."""
 

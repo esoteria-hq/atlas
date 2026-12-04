@@ -47,17 +47,19 @@ export function SayRoutine({ onSay }: { onSay: () => void }) {
       <span className="min-w-0 flex-1 truncate text-row leading-[1.55] text-ink">
         Say a routine and Atlas sets it up
       </span>
-      <span
-        aria-hidden={quiet || undefined}
-        className={cn(
-          "flex flex-none items-center gap-1 text-faint text-ink-3",
-          quiet && "invisible",
-        )}
-      >
-        <span className="mr-1 max-[640px]:hidden">{composeKey.how}</span>
-        <ComposeKeycaps />
-        <span className="mx-1.5 max-[640px]:hidden">and say it</span>
-      </span>
+      {composeKey && (
+        <span
+          aria-hidden={quiet || undefined}
+          className={cn(
+            "flex flex-none items-center gap-1 text-faint text-ink-3",
+            quiet && "invisible",
+          )}
+        >
+          <span className="mr-1 max-[640px]:hidden">{composeKey.how}</span>
+          <ComposeKeycaps />
+          <span className="mx-1.5 max-[640px]:hidden">and say it</span>
+        </span>
+      )}
     </button>
   );
 }

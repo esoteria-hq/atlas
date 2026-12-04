@@ -102,11 +102,15 @@ export interface EngineClientOptions {
 }
 
 const REQUEST_TIMEOUT_MS = 30_000;
-/** Methods the engine answers only when their work ends, however long the user's history makes
- * it, and carries to that end whether or not the window still waits: no answer time, so a slow one
- * is never taken for one that failed (Forget everything on thousands of chats, ESO-213). The
- * heartbeat and a lost socket still end the wait. */
-const ANSWERED_WHEN_DONE: ReadonlySet<RpcMethod> = new Set<RpcMethod>(["rep.forget"]);
+/** Methods the engine answers only when their work ends, however long it takes, and bounds or
+ * carries to that end itself: no answer time, so a slow one is never taken for one that failed
+ * (Forget everything on thousands of chats, ESO-213; the check of the user's own model server,
+ * minutes for a model on a computer without a graphics card). The heartbeat and a lost socket
+ * still end the wait. */
+const ANSWERED_WHEN_DONE: ReadonlySet<RpcMethod> = new Set<RpcMethod>([
+  "rep.forget",
+  "model_key.save",
+]);
 /** Methods the engine runs again under their key while their outcome is unknown, so one that
  * broke (-32603) keeps its key and pressing again finishes it
  * (docs/adr/2026-11-09-one-request-key-per-user-intent.md). */

@@ -8,6 +8,7 @@ import { createTray } from "../../src/main/tray";
 import { SignInState } from "../../src/main/sign-in";
 import type { ConnectionState } from "../../src/shared/chat-socket";
 import { DEFAULT_KEYS } from "../../src/shared/keys";
+import { HEALTHY } from "../../src/shared/key-health";
 import type { Reach } from "../../src/shared/reach";
 
 const native = vi.hoisted(() => ({
@@ -18,6 +19,9 @@ const native = vi.hoisted(() => ({
   iconLoads: true,
   template: false,
   title: "",
+  // The menu set on the icon itself, which a tray that hears no click opens (Linux's).
+  contextMenu: null as MenuItemConstructorOptions[] | null,
+  changed: (() => undefined) as () => void,
 }));
 vi.mock("electron", () => ({
   app: { on: vi.fn(), quit: native.quit },
@@ -48,7 +52,7 @@ vi.mock("electron", () => ({
       native.events.set(event, listener);
     }
     setContextMenu(rows: MenuItemConstructorOptions[]) {
-      native.rows = rows;
+      native.contextMenu = rows;
     }
     popUpContextMenu(rows: MenuItemConstructorOptions[]) {
       native.rows = rows;
@@ -67,6 +71,7 @@ beforeEach(() => {
   native.events.clear();
   native.iconLoads = true;
   native.title = "";
+  native.contextMenu = null;
   vi.clearAllMocks();
 });
 
@@ -92,7 +97,10 @@ function menu() {
   };
   const ports: TrayPorts = {
     state: () => state,
-    onChange: () => () => undefined,
+    onChange: (listener) => {
+      native.changed = listener;
+      return () => undefined;
+    },
     open: vi.fn(),
     dictate: vi.fn(),
     compose: vi.fn(),
@@ -372,26 +380,93 @@ it("shows Windows shortcuts and opens Atlas on click, the menu on right click", 
   expect(native.rows[0]?.label).toBe("Atlas · Connected");
 });
 
-// A Mac has Help, Send logs to Esoteria in its menu bar (app-menu.ts); Windows has no menu bar, so
-// the tray's menu carries it.
-it("offers Send logs to Esoteria off a Mac, where there is no Help menu", () => {
+// Linux has no helper, so fn is never heard there: Dictate is its backup chord.
+it("names Dictate's key as each computer hears it: fn, Right Ctrl, Alt+Shift+Space on Linux", () => {
+  const said = (platform: string) => {
+    vi.stubGlobal("process", { ...process, platform });
+    menu();
+    native.events.get("right-click")?.();
+    return native.rows.find((row) => String(row.label).startsWith("Start dictation"))?.label;
+  };
+  expect(said("darwin")).toBe("Start dictation (fn)");
+  expect(said("win32")).toBe("Start dictation (Right Ctrl)");
+  expect(said("linux")).toBe("Start dictation (Alt+Shift+Space)");
+});
+
+it("on Linux names the backup Dictate is on while another app holds Alt+Shift+Space", () => {
+  vi.stubGlobal("process", { ...process, platform: "linux" });
+  const { state } = menu();
+  state.keysHealth = {
+    ...HEALTHY,
+    trouble: "helper_missing",
+    backup: { code: "Space", keycode: 49, modifiers: ["control", "shift"] },
+  };
+  native.events.get("right-click")?.();
+  expect(native.rows.find((row) => String(row.label).startsWith("Start dictation"))?.label).toBe(
+    "Start dictation (Ctrl+Shift+Space)",
+  );
+});
+
+it("on Linux names no key another app holds: Dictate and Compose with every key taken", () => {
+  vi.stubGlobal("process", { ...process, platform: "linux" });
+  const { state } = menu();
+  state.keysHealth = {
+    ...HEALTHY,
+    trouble: "helper_missing",
+    backup: null,
+    taken: ["dictate", "compose"],
+  };
+  native.events.get("right-click")?.();
+  const row = (start: string) => native.rows.find((each) => String(each.label).startsWith(start));
+  expect(row("Start dictation")?.label).toBe("Start dictation");
+  expect(row("Compose")?.accelerator).toBeUndefined();
+});
+
+// Linux's tray (StatusNotifierItem) tells Atlas of no click and can't pop a menu up: it opens the
+// menu set on the icon, so that menu is set there and set again as the state changes.
+it("on Linux sets its menu on the icon and keeps it current as the Dictate key changes", () => {
+  vi.stubGlobal("process", { ...process, platform: "linux" });
+  const { state } = menu();
+  const dictation = () =>
+    native.contextMenu?.find((row) => String(row.label).startsWith("Start dictation"))?.label;
+
+  expect(dictation()).toBe("Start dictation (Alt+Shift+Space)");
+  state.keysHealth = {
+    ...HEALTHY,
+    trouble: "helper_missing",
+    backup: { code: "Space", keycode: 49, modifiers: ["control", "shift"] },
+  };
+  native.changed();
+  expect(dictation()).toBe("Start dictation (Ctrl+Shift+Space)");
+});
+
+it.each(["darwin", "win32"])("on %s leaves the icon's menu to its click", (platform) => {
+  vi.stubGlobal("process", { ...process, platform });
+  menu();
+  native.changed();
+  expect(native.contextMenu).toBeNull();
+});
+
+// A Mac has Help, Save a debug report… in its menu bar (app-menu.ts); Windows and Linux have no
+// menu bar, so the tray's menu carries it.
+it("offers Save a debug report… off a Mac, where there is no Help menu", () => {
   vi.stubGlobal("process", { ...process, platform: "win32" });
-  const sendLogs = vi.fn();
+  const debugReport = vi.fn();
   const { ports } = menu();
-  createTray({ ...ports, sendLogs });
+  createTray({ ...ports, debugReport });
   native.events.get("right-click")?.();
 
   const labels = native.rows.filter((row) => row.type !== "separator").map((row) => row.label);
-  expect(labels.slice(-3)).toEqual(["Settings", "Send logs to Esoteria", "Quit Atlas"]);
+  expect(labels.slice(-3)).toEqual(["Settings", "Save a debug report…", "Quit Atlas"]);
   native.rows
-    .find((row) => row.label === "Send logs to Esoteria")
+    .find((row) => row.label === "Save a debug report…")
     ?.click?.({} as never, {} as never, {} as never);
-  expect(sendLogs).toHaveBeenCalledTimes(1);
+  expect(debugReport).toHaveBeenCalledTimes(1);
 
   vi.stubGlobal("process", { ...process, platform: "darwin" });
-  createTray({ ...ports, sendLogs });
+  createTray({ ...ports, debugReport });
   native.events.get("right-click")?.();
-  expect(native.rows.find((row) => row.label === "Send logs to Esoteria")).toBeUndefined();
+  expect(native.rows.find((row) => row.label === "Save a debug report…")).toBeUndefined();
 });
 
 it("recording and Stop remain visible while offline or permissions have been revoked", () => {

@@ -1,8 +1,8 @@
-"""Copying Traces: at the end of each of its looks, a profile's worker sends what waits in the
-trace outbox to Esoteria's Langfuse, oldest first. It is no job, so it adds no job run every few
-seconds. No run waits on it: while Langfuse is away, Traces wait and go later; with no Langfuse
-configured, nothing is sent and nothing is lost
-(docs/adr/2026-10-17-traces-stay-in-the-profile-and-copy-to-a-private-langfuse.md)."""
+"""Copying Traces: every few seconds the engine sends what waits in the trace outbox to the
+user's own Langfuse, oldest first. It is no job, so it adds no job run every few seconds. No run
+waits on it: while Langfuse is away, Traces wait and go later; with no Langfuse set up, nothing is
+sent and nothing is lost
+(docs/adr/2026-12-03-a-self-hosted-atlas-copies-traces-only-to-the-users-own-langfuse.md)."""
 
 import hashlib
 import logging
@@ -21,15 +21,17 @@ from atlas.store import desktop_beats, run_marks, runs, trace_outbox, traces
 
 logger = logging.getLogger(__name__)
 
-# At most this many things one copy sends, so a look is never held up long.
+# At most this many things one copy sends, so a copy is never held up long.
 _EACH_RUN = 50
+# Seconds between the engine's copies.
+EVERY = 5.0
 
 
 type Copier = Callable[[Using], Awaitable[Counts]]
 
 
 def copier(http: Callable[[], httpx.AsyncClient] | None = None) -> Copier:
-    """The copy a worker makes after each look, on a client `http` makes (by default one with a
+    """One copy, made every `EVERY` seconds, on a client `http` makes (by default one with a
     30-second timeout)."""
 
     looked_for_jobs_left: list[bool] = []
@@ -40,7 +42,7 @@ def copier(http: Callable[[], httpx.AsyncClient] | None = None) -> Copier:
         traces.drop_job_calls_before(using.database, now - trace_outbox.KEPT_THERE)
         desktop_beats.drop_sessionless_before(using.database, now - trace_outbox.KEPT_THERE)
         if not looked_for_jobs_left:
-            # Once a worker: the job runs the worker before it was killed during.
+            # Once a process: the job runs the one before it was killed during.
             profile = config.profile_name()
             left = trace_outbox.queue_jobs_left(
                 using.database, lambda job_run_id: traces.job_trace_id(profile, job_run_id), now=now
@@ -94,7 +96,7 @@ async def _copy(
             break
         except LangfuseUnavailable as error:
             if error.refused:
-                # Malformed as it is: set aside for an Admin, so it holds up nothing behind it.
+                # Malformed as it is: set aside for `atlas trace outbox`, holding up nothing.
                 logger.warning("Langfuse refused %s %s: %s", waiting.what, waiting.id, error)
                 trace_outbox.refuse(using.database, waiting, str(error), now=now)
                 refused += 1

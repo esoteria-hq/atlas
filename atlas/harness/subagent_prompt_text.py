@@ -233,7 +233,7 @@ def cloud_computer(names: Collection[str]) -> str:
     copies = [
         text
         for tool, text in (
-            ("CopyToCloudComputer", "CopyToCloudComputer (their computer onto yours)"),
+            ("CopyToCloudComputer", "CopyToCloudComputer (the user's computer onto yours)"),
             ("CopyFromCloudComputer", "CopyFromCloudComputer (yours onto their disk)"),
         )
         if tool in names

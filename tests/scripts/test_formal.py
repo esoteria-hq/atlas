@@ -125,3 +125,30 @@ def test_every_models_breaks_apply_to_its_text(folder: Path) -> None:
     for each in breaks(folder):
         assert broken(model, each.edits) != model, each.name
         assert each.fails in model, f"{each.name}: {each.fails} is no property of the model"
+
+
+def test_parallel_check_reports_a_failure_after_running_every_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    import formal
+
+    seen: list[str] = []
+    for name in ("broken", "healthy"):
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "Model.tla").touch()
+        (folder / "breaks.json").write_text("[]")
+
+    def check(folder: Path, *, processors: int | None = None) -> bool:
+        seen.append(folder.name)
+        return folder.name == "healthy"
+
+    monkeypatch.setattr(formal, "MODELS", tmp_path)
+    monkeypatch.setattr(formal, "check_model", check)
+    monkeypatch.setattr(formal, "install", lambda: None)
+    monkeypatch.setattr(sys, "argv", ["formal.py", "check", "--jobs", "2"])
+
+    assert formal.main() == 1
+    assert sorted(seen) == ["broken", "healthy"]

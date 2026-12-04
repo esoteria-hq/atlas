@@ -113,3 +113,11 @@ def test_the_computers_signed_in_are_listed_newest_first_and_one_can_be_forgotte
     ]
     assert rpc.call("rep.forget_device", {"device_id": "win-1"}) == {"forgotten": True}
     assert [d["id"] for d in rpc.call("rep.get")["devices"]] == ["mac-1"]
+
+
+def test_a_linux_computer_is_listed_as_linux(rpc: Rpc) -> None:
+    database = connect()
+    devices.seen(database, "linux-1", name="Framework", platform="linux", connectors=[], now=300.0)
+
+    [listed] = rpc.call("rep.get")["devices"]
+    assert (listed["id"], listed["platform"]) == ("linux-1", "linux")

@@ -70,7 +70,7 @@ SCENARIOS = [
         cards_at_most=2,
         cards_at_least=2,
         woke=["Order form for the pilot", "New form submission", "Completed: Northwind"],
-        asleep=["PR run failed", "TypeError in documents.keep", "Re: [esoteria-hq/atlas-agent]"],
+        asleep=["PR run failed", "TypeError in documents.keep", "Re: [acme/storefront]"],
         cards_say=["Dana", "Priya"],
         # DocuSign's notice that every party signed must reach Dana's draft.
         cards_say_any=[

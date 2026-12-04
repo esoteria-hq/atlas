@@ -148,4 +148,6 @@ const passes = await Promise.all(
     run(group, mine, Math.max(1, Math.ceil((CORES * timeIn(mine)) / total))),
   ),
 );
-process.exit(passes.every(Boolean) ? 0 : 1);
+// An exit code, not process.exit: on macOS a pipe takes writes asynchronously, and exiting at once
+// cut the held output short, the failures and the summary with it.
+process.exitCode = passes.every(Boolean) ? 0 : 1;

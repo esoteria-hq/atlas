@@ -21,7 +21,7 @@
         {"anchor": "rename-or-delete-chat", "label": "Rename", "path": "Sidebar › double-click or right-click a chat › Rename or Delete", "about": "Renames a chat or deletes it; the chat's row has no key of its own for this.", "controls": ["Rename", "Delete"], "confirm": "Delete this chat?", "source": "session/SessionMenu.tsx"},
         {"anchor": "what-atlas-did", "label": "What Atlas did", "path": "Sidebar › What Atlas did, or ⌥⌘I", "about": "Opens What Atlas did: everything Atlas read, wrote and did, newest first.", "link": "#atlas/trail", "source": "shell/nav.ts"},
         {"anchor": "connectors", "label": "Connectors", "path": "Sidebar › Connectors", "about": "The apps Atlas reaches, and what it may do in each.", "link": "#atlas/connectors", "source": "shell/nav.ts"},
-        {"anchor": "settings", "label": "Settings", "path": "Sidebar › Settings", "about": "A page per section, in this order: Account, Auto-review (what Atlas can do without asking), What Atlas brings you, Voice and keys, Billing, Invite, Model (whose AI Atlas runs on), Vault, Privacy, This Mac (on a Mac), then Updates.", "link": "#atlas/settings", "source": "shell/nav.ts"},
+        {"anchor": "settings", "label": "Settings", "path": "Sidebar › Settings", "about": "A page per section, in this order: Account, Auto-review (what Atlas can do without asking), What Atlas brings you, Voice and keys, Billing, Invite, Model (whose AI Atlas runs on), Vault, Privacy, This Mac (on a Mac), then Updates.", "self_hosted_about": "A page per section, in this order: Account, Auto-review (what Atlas can do without asking), What Atlas brings you, Voice and keys, Model (whose AI Atlas runs on), Vault, Privacy, This Mac (on a Mac), then Updates.", "link": "#atlas/settings", "source": "shell/nav.ts"},
         {"anchor": "fold", "label": "Collapse sidebar", "path": "Sidebar › Collapse sidebar (top)", "about": "Folds the sidebar to icons; Expand sidebar brings it back.", "controls": ["Collapse sidebar", "Expand sidebar"], "source": "shell/Rail.tsx"}
       ]
     },
@@ -117,14 +117,15 @@
       "id": "settings/account",
       "title": "Settings › Account",
       "about": "The first section: who is signed in (the user's name, edited in place, and email), on the website the browser's notifications, Atlas mailboxes, signed-in devices, signing out and deleting the account. The first line of the account menu, opened from the user's name at the foot of the sidebar, opens it too.",
+      "self_hosted_about": "The first section: the user's name, edited in place, and email, and the devices Atlas runs on. The first line of the account menu, opened from the user's name at the foot of the sidebar, opens it too.",
       "link": "#atlas/settings/account",
       "rows": [
         {"anchor": "name", "label": "Name", "path": "Settings › Account › Name", "about": "The name is plain text beside its label; click it to edit, Enter saves.", "controls": ["Name"], "link": "#atlas/settings/account/name", "source": "settings/AccountTab.tsx"},
         {"anchor": "notifications", "label": "Notifications", "path": "Settings › Account › Notifications", "about": "On the website only: Allow notifications lets this browser show one while Atlas's tab is open and Atlas needs the user.", "controls": ["Allow notifications"], "link": "#atlas/settings/account/notifications", "source": "settings/AccountTab.tsx"},
         {"anchor": "atlas-mailboxes", "label": "Atlas mailboxes", "path": "Settings › Account › Atlas mailboxes", "about": "Mailboxes Atlas sends campaign email from, and when each ends.", "link": "#atlas/settings/account/atlas-mailboxes", "source": "settings/AtlasMailboxes.tsx"},
         {"anchor": "signed-in-on", "label": "Devices", "path": "Settings › Account › Devices", "about": "Where the user is signed in to Atlas: this device marked, each other one with its own Sign out, which asks first.", "link": "#atlas/settings/account/signed-in-on", "source": "settings/AccountTab.tsx", "controls": ["Sign out"]},
-        {"anchor": "sign-out", "label": "Sign out of Atlas", "path": "Settings › Account › Sign out of Atlas", "about": "Signs out of Atlas on this computer.", "controls": ["Sign out of Atlas", "Stay signed in"], "confirm": "Sign out of Atlas?", "link": "#atlas/settings/account/sign-out", "source": "settings/AccountTab.tsx"},
-        {"anchor": "delete-account", "label": "Delete my account", "path": "Settings › Account › Delete my account", "about": "Opens the plan's page, where deleting the account is confirmed by typing the email.", "controls": ["Delete my account"], "link": "#atlas/settings/account/delete-account", "source": "settings/AccountTab.tsx"}
+        {"hosted_only": true, "anchor": "sign-out", "label": "Sign out of Atlas", "path": "Settings › Account › Sign out of Atlas", "about": "Signs out of Atlas on this computer.", "controls": ["Sign out of Atlas", "Stay signed in"], "confirm": "Sign out of Atlas?", "link": "#atlas/settings/account/sign-out", "source": "settings/AccountTab.tsx"},
+        {"hosted_only": true, "anchor": "delete-account", "label": "Delete my account", "path": "Settings › Account › Delete my account", "about": "Opens the plan's page, where deleting the account is confirmed by typing the email.", "controls": ["Delete my account"], "link": "#atlas/settings/account/delete-account", "source": "settings/AccountTab.tsx"}
       ]
     },
     {
@@ -174,6 +175,7 @@
       "id": "settings/billing",
       "title": "Settings › Billing",
       "about": "The plan, the Atlas balance and its history, the card it's charged to, invoices and cancelling.",
+      "hosted_only": true,
       "link": "#atlas/settings/billing",
       "rows": [
         {"anchor": "your-plan", "label": "Your plan", "path": "Settings › Billing › Your plan", "about": "The plan the user is on.", "link": "#atlas/settings/billing/your-plan", "source": "settings/PlanSection.tsx"},
@@ -187,6 +189,7 @@
       "id": "settings/invite",
       "title": "Settings › Invite",
       "about": "The user's own invite link, to pass Atlas on: a QR code to scan in person, the link to copy, how many of its ten places are left, the invite put on the user's phone, and who has joined through it. Each guest gets Atlas free for a week, from when they first open it. With every place taken it says so in place of the code.",
+      "hosted_only": true,
       "link": "#atlas/settings/invite",
       "rows": [
         {"anchor": "invite-link", "label": "Your invite link", "path": "Settings › Invite › Your invite link", "about": "The invite link as a QR code to scan with a phone and as a link, with Copy link and the places left.", "controls": ["Copy link"], "link": "#atlas/settings/invite/invite-link", "source": "settings/InviteTab.tsx"},
@@ -197,7 +200,8 @@
     {
       "id": "settings/model",
       "title": "Settings › Model",
-      "about": "Whose AI Atlas runs on: Atlas's own, included in the plan, or the user's own key to OpenAI, Anthropic or OpenRouter, with the model they choose. On the user's own engine, Claude subscription runs their chats on their Claude Pro or Max plan through their own Claude Code: Use it checks it is installed and signed in, and on a server takes a token from claude setup-token. On the own-key plan Atlas waits until a key is saved.",
+      "about": "Whose AI Atlas runs on: Atlas's own, included in the plan, or the user's own key to OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini, with the model they choose. On the user's own engine, Claude subscription runs their chats on their Claude Pro or Max plan through their own Claude Code: Use it checks it is installed and signed in, and on a server takes a token from claude setup-token. On the own-key plan Atlas waits until a key is saved.",
+      "self_hosted_about": "Whose AI Atlas runs on: the user's Claude Pro or Max plan through their own Claude Code, their ChatGPT plan through their own Codex, or their own key to OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini, with the model they choose, or My own model, a model they run on their own model server. Use it checks Claude Code or Codex is installed and signed in; on a server, the Claude subscription takes a token from claude setup-token. Until one is chosen, Atlas waits.",
       "link": "#atlas/settings/model",
       "rows": [
         {"anchor": "own-key", "label": "Your own key", "path": "Settings › Model › Your own key", "about": "Saves the user's key for a provider and model, checked with the provider first; the key is never shown again. Remove key goes back to Atlas's AI.", "controls": ["Provider", "Model", "Save", "Remove key"], "link": "#atlas/settings/model/own-key", "source": "settings/ModelTab.tsx"}

@@ -164,13 +164,15 @@ export function NewChatInvite() {
           What should we work on?
         </h2>
       </div>
-      <p className="m-0 flex flex-wrap items-center justify-center gap-1.5 text-meta text-ink-3">
-        <span>{key.how}</span>
-        {key.caps.map((cap) => (
-          <Keycap key={cap}>{cap}</Keycap>
-        ))}
-        <span>and say it</span>
-      </p>
+      {key && (
+        <p className="m-0 flex flex-wrap items-center justify-center gap-1.5 text-meta text-ink-3">
+          <span>{key.how}</span>
+          {key.caps.map((cap) => (
+            <Keycap key={cap}>{cap}</Keycap>
+          ))}
+          <span>and say it</span>
+        </p>
+      )}
       {fromDay.length > 0 && (
         <div className="flex w-full flex-col gap-2 text-left">
           <span id={dayId} className="text-faint text-ink-3">

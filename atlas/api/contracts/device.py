@@ -116,7 +116,7 @@ type DeviceConnector = Literal[
     "obsidian",
     "mac_glances",
 ]
-type DevicePlatform = Literal["macos", "windows"]
+type DevicePlatform = Literal["macos", "windows", "linux"]
 # One of the folders Files reads on a Mac: Desktop, Documents, Downloads and iCloud Drive.
 type FilesFolder = Literal["desktop", "documents", "downloads", "icloud_drive"]
 

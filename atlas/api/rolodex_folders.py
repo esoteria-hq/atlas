@@ -7,6 +7,7 @@ the line or an engine restart reads nothing again."""
 import sqlite3
 
 from atlas.api import rolodex_reading_due as when_due
+from atlas.devices import local_folders
 from atlas.devices.devices import Devices
 from atlas.store import rolodex_readings
 
@@ -46,17 +47,23 @@ def unread(database: sqlite3.Connection, opened: frozenset[str], now: float) -> 
     return sorted(opened - read)
 
 
+def _engines(folder: str) -> tuple[str, str]:
+    """A folder of the engine's own Device (the documents mounted for it), by its name and where
+    it is."""
+    return local_folders.NAMES.get(folder, folder), local_folders.shown(folder)
+
+
 def words(folders: list[str], back_to: str) -> str:
     """A reading's message for folders opened after the documents were read back: all of each,
     back to `back_to` (YYYY-MM-DD)."""
-    named = [_FOLDERS.get(folder, (folder, folder)) for folder in folders]
+    named = [_FOLDERS.get(folder) or _engines(folder) for folder in folders]
     them = "them" if len(named) > 1 else "it"
     return (
         "A reading of the user's documents in a folder newly open to Atlas:"
         f" {', '.join(f'{name} ({path})' for name, path in named)} opened to Atlas"
         f" after the documents were read back, so no reading has read what is in {them}. Read"
         f" every document in {them} back to {back_to}, newest first: list them with"
-        " ListChangedMacDocuments from that day and Read (its machineId) each whose path is in"
+        " ListChangedComputerDocuments from that day and Read (its machineId) each whose path is in"
         f" {them}; the documents elsewhere are read already. Write the pages as you go, and once"
         " done log `documents | read <the folder's name> whole`."
     )

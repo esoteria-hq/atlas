@@ -30,12 +30,15 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
   up --keep <name>              a profile that outlives its runs, for real accounts: .verify/kept/<name>/home,
                                 engine on 127.0.0.1:8700 (the accounts' registered development return
                                 address); sign each account in once by hand, later runs reuse it
+  up --app <executable>         drive a packaged app (a Linux AppImage) as built instead of desktop/out:
+                                no build, its own sandbox choice, no say or stand-in helper
   up --installed <profile>      the app on a profile scripts/install.sh made (its ATLAS_HOME), against the
                                 engine its service runs; starts no engine, and down keeps the profile
-  up --first-launch             the app on a profile never set up and no engine: Welcome, and On this Mac
-                                runs scripts/install.sh into the run's profile (ATLAS_INSTALL_FROM names
-                                the code's folder); down uninstalls what it set up. Only in a throwaway
-                                place: a container with systemd, or a Mac with no Atlas installed
+  up --first-launch             the app on a profile never set up and no engine: Welcome, and Run on
+                                this Mac runs scripts/install.sh into the run's profile
+                                (ATLAS_INSTALL_FROM names the code's folder); down uninstalls what it
+                                set up. Only in a throwaway place: a container with systemd, or a Mac
+                                with no Atlas installed
   doctor                      is this run worth driving? exits 1 with the failed checks
   title                         the main window's title and address
   click <role> <name> [--exact] [--right]   --right right-clicks (a chat row's menu in the rail)
@@ -62,8 +65,9 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
   say <words> [--over-app <name>]   a finished Compose press over Atlas, or capture of this exact front app
                                   with --over-app (no key, no microphone); prints what the words did
   say-undo <words> [--undo <name>]   say, then its exact Undo in the same page attachment
-  menu <item id>                chooses the app menu's item by id as a click would (help-send-logs);
-                                the menu bar is out of CDP's reach. Verify runs only
+  menu <item id> [<answers>]    chooses the app menu's item by id as a click would (help-debug-report);
+                                the menu bar is out of CDP's reach. Its dialogs take chat=include|logs|cancel,
+                                save=<evidence name>|cancel, then=done|show|issue. Verify runs only
   capsule show <state>          the capsule window shows a plain view (listening, listening-bead, working,
                                 answer, notice, hidden) as a press would; prints its state. Verify runs only
   capsule state                 the capsule window's bounds, opacity, view, work area and press timings

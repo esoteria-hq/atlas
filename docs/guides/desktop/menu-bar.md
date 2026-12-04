@@ -3,7 +3,9 @@
 The tray's menu and its connection state, the Mac's menu bar and Dock menu, and page requests from the tray. Moved from `desktop/AGENTS.md`.
 
 `main/tray.ts` builds the compact native menu from current main-process state each time the
-user clicks the Mac icon (Windows: right click; left click opens Atlas). It shows status, Open
+user clicks the Mac icon (Windows: right click; left click opens Atlas). Linux's tray reports no
+click and opens the menu set on the icon, so there the menu is set on the icon and set again each
+time the meeting, an update, Needs you, the connection or the keys change. It shows status, Open
 Atlas, Dictate, Compose, manual meeting recording, Connectors…, Settings…, a ready update's
 Restart to update, and Quit Atlas. Needs you adds the waiting list and a count of Now items,
 inside the menu: the icon in the menu bar stands alone, with no number beside it (the user,
@@ -26,8 +28,10 @@ On a Mac, `main/app-menu.ts` installs the menu bar (App with Settings… ⌘,; E
 own Undo and Redo, named through `window.atlas.menu.setUndo`, else typing's; View with the rail's
 five pages ⌘1 to ⌘5, Back ⌘[, Forward ⌘], Toggle Sidebar ⌃⌘S and full screen, Reload and the
 developer tools only in developer mode; Atlas with the tray's `voiceItems` and Connectors…;
-Window; Help with Send logs to Esoteria, `main/desktop-logs.ts`, which the tray's menu offers
-off a Mac) and the Dock's menu (the same voice and meeting items). What the window does about
+Window; Help with Save a debug report…, `main/debug-report.ts`, which the tray's menu offers
+off a Mac) and the Dock's menu (the same voice and meeting items). On Linux it takes away the
+File, Edit, View and Window menus Electron gives every window, so a Linux window has no menu bar;
+a text field's own keys (copy, paste, undo) work without them. Windows keeps them. What the window does about
 a command (`back`, `forward`, `search`, `fold`, `undo`, `redo`) comes through
 `window.atlas.menu.onCommand`; pages go through the tray's page request. The Dock's icon carries
 the Now count from Needs you (PR #94). A right click in the main window offers

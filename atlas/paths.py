@@ -6,13 +6,15 @@ Nothing else in the engine spells out ~/.atlas or a file location.
 
 import hashlib
 import os
+import sys
 from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
 
 # The PATH every program the engine starts runs with (git, LibreOffice, Poppler): the engine reads
-# no environment variable but ATLAS_HOME and its secrets. The server's apt packages are in
-# /usr/bin; a developer's Mac has them from Homebrew (/opt/homebrew/bin, /usr/local/bin on Intel).
+# no environment variable but ATLAS_HOME, ATLAS_DOCUMENTS and its secrets. The server's apt
+# packages are in /usr/bin; a developer's Mac has them from Homebrew (/opt/homebrew/bin,
+# /usr/local/bin on Intel).
 PROGRAMS = "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"
 # What a program the engine starts may see of the engine's environment besides PATH: its language
 # and temporary folder, never the server's keys (the Vault's among them).
@@ -63,6 +65,12 @@ def config_file(home: Path | None = None) -> Path:
     return (home or atlas_home()) / "config.yaml"
 
 
+def key_file(home: Path | None = None) -> Path:
+    """The profile's key file, keys.env: one `NAME=value` per line, which the installer's service
+    reads into the engine's environment as it starts."""
+    return (home or atlas_home()) / "keys.env"
+
+
 def hosted_mcp_catalog_file() -> Path:
     """Inspected hosted MCP preset metadata shipped with the engine."""
     return Path(__file__).with_name("hosted_mcp_catalog.json")
@@ -87,6 +95,11 @@ def client_file() -> Path:
     """client.json: the server and token the desktop app on this computer connects with
     (desktop/src/main/connection.ts reads it from the same home)."""
     return atlas_home() / "client.json"
+
+
+def meeting_models_dir() -> Path:
+    """The local recording transcriber's executable and model weights."""
+    return atlas_home() / "models" / "meetings"
 
 
 def credentials_dir() -> Path:
@@ -270,8 +283,24 @@ def desktop_crashes_dir() -> Path:
 
 
 def desktop_logs_dir() -> Path:
-    """The desktop logs the user sent, gzipped, newest kept (`atlas.api.desktop_logs`)."""
+    """The desktop logs an older Atlas kept when the user sent them (Send logs to Esoteria); only
+    Forget everything reads it now, to delete what is left there."""
     return atlas_home() / "desktop-logs"
+
+
+def service_logs_dir(platform: str = sys.platform) -> Path | None:
+    """~/Library/Logs/Atlas on a Mac, where launchd writes what a Self-hosted Atlas's engine
+    (`engine.log`) and Atlas's Chrome (`chrome.log`) print (`scripts/install.sh`, `mac_logs`);
+    None elsewhere, where systemd's journal keeps it."""
+    return Path.home() / "Library" / "Logs" / "Atlas" if platform == "darwin" else None
+
+
+def install_log(code: Path | None = None) -> Path | None:
+    """install.log: what the last run of `scripts/install.sh` did, beside the checkout (`code`,
+    this one by default) it set up in `$ATLAS_INSTALL_DIR`, which it marks `.atlas-install`; None
+    for a checkout it didn't set up, a developer's."""
+    folder = (code or checkout()).parent
+    return folder / "install.log" if (folder / ".atlas-install").exists() else None
 
 
 def codex_dir() -> Path:
@@ -296,9 +325,6 @@ SERVER_EMAIL = Path("/etc/atlas/email.json")
 # What the gateway and the builder are set to that isn't secret: Stripe's Price, the most reps
 # this server holds, the downloads address (`atlas.gateway.settings`).
 GATEWAY_SETTINGS = Path("/etc/atlas/gateway.json")
-# Where every profile on the server copies its Traces: Esoteria's Langfuse's address, kept by
-# profilectl and written into each profile's config.yaml (`profilectl langfuse-address`).
-LANGFUSE_RECORD = Path("/etc/atlas/langfuse.json")
 # The release the server runs now (`scripts/release.py`, stamped RELEASE).
 LIVE_RELEASE = Path("/opt/atlas/current")
 # The machine broker (`atlas machines`, root): its socket, where any local user may connect and
@@ -423,3 +449,12 @@ def canvas_runtime() -> Path:
     root = Path(__file__).parent.parent
     packaged = root / "canvas" / "runtime.js"
     return packaged if packaged.exists() else root / "desktop" / "out" / "canvas" / "runtime.js"
+
+
+def mounted_documents() -> Path:
+    """Where a Self-hosted Atlas with no desktop of its own (Docker) finds the user's documents,
+    which its own Device reads beside the home folder's Desktop, Documents and Downloads
+    (`atlas.devices.local_folders`): $ATLAS_DOCUMENTS when set (the image's `/documents`, a mount
+    of its own outside the volume), otherwise `documents` in the profile's home."""
+    named = os.environ.get("ATLAS_DOCUMENTS")
+    return Path(named) if named else atlas_home() / "documents"

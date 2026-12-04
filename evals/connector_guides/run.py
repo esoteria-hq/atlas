@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import tempfile
 import time
 from contextlib import closing
@@ -103,10 +104,12 @@ def run_case(
     client: AsyncOpenAI,
     requests: list[Json],
     guidance: str = "candidate",
+    migrated_database: Path | None = None,
 ) -> Json:
     """Run an isolated case with synthetic accounts; only the supplied model client can bill.
 
     Baseline changes only the Skills paragraph; catalogues, grants and tools are identical.
+    A migrated database is copied into the case's own profile before the app starts.
     Returned tool traces omit model reasoning. Scripted clients validate execution/scoring only.
     """
     if guidance not in {"baseline", "candidate"}:
@@ -121,6 +124,8 @@ def run_case(
         ):
             os.environ["ATLAS_HOME"] = home
             paths.config_file().write_text("execution:\n  iterations: 18\n")
+            if migrated_database is not None:
+                shutil.copyfile(migrated_database, paths.database())
             clock = fixtures.clock()
             hunter = fixtures.hunter(clock)
             google = fixtures.google(cross_thread=case["workflow"] == "cross_thread")

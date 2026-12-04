@@ -71,6 +71,26 @@ _CANT_OPEN = (
     "Your Vault can't be opened right now. Your saved details are safe; Esoteria has to fix it on "
     "Atlas's side."
 )
+# The same on a self-hosted Atlas, whose key file is the user's own (scripts/install.sh adds a key
+# when it has none).
+_NOT_SET_UP_HERE = (
+    "Your Vault isn't set up on this computer yet. Run Atlas's install command again and it sets "
+    "one up."
+)
+_CANT_OPEN_HERE = (
+    "Your Vault can't be opened: its key on this computer isn't the one your details were saved "
+    "with. They're safe, and open again once that key is back."
+)
+
+
+def _not_set_up() -> str:
+    return _NOT_SET_UP_HERE if config.self_hosted() else _NOT_SET_UP
+
+
+def _cant_open() -> str:
+    return _CANT_OPEN_HERE if config.self_hosted() else _CANT_OPEN
+
+
 # The log's words for a key that isn't the one the Vault was sealed with.
 _NOT_ITS_KEY = f"{KEY_NAME} isn't the one the Vault was sealed with"
 # How long a password typed for a saved login waits for its sign-in to be said to work.
@@ -86,7 +106,7 @@ class VaultUnavailable(Exception):
     def __init__(self, said: str, *, cause: str) -> None:
         super().__init__(said)
         self.cause = cause
-        log = logger.warning if said == _NOT_SET_UP else logger.error
+        log = logger.warning if said in (_NOT_SET_UP, _NOT_SET_UP_HERE) else logger.error
         log("the Vault can't be opened: %s", cause)
 
 
@@ -474,7 +494,7 @@ def _vault_key(database: sqlite3.Connection, server_key: bytes) -> bytes:
         if _opens_check(key, cast(bytes, row[1])):
             return key
         if _holds_entries(database):
-            raise VaultUnavailable(_CANT_OPEN, cause=_NOT_ITS_KEY)
+            raise VaultUnavailable(_cant_open(), cause=_NOT_ITS_KEY)
     vault_id = secrets.token_hex(16)
     key = _derived(server_key, vault_id)
     nonce = secrets.token_bytes(_NONCE)
@@ -485,7 +505,7 @@ def _vault_key(database: sqlite3.Connection, server_key: bytes) -> bytes:
             # Another connection made the check since this one read it: open with that one.
             return _vault_key(database, server_key)
         if row is not None and _holds_entries(database):
-            raise VaultUnavailable(_CANT_OPEN, cause=_NOT_ITS_KEY)
+            raise VaultUnavailable(_cant_open(), cause=_NOT_ITS_KEY)
         database.execute(
             "INSERT INTO vault_key (only, vault_id, key_check) VALUES (1, ?, ?) "
             "ON CONFLICT (only) DO UPDATE SET vault_id = excluded.vault_id, "
@@ -551,13 +571,15 @@ def _holds_entries(database: sqlite3.Connection) -> bool:
 def _server_key() -> bytes:
     text = config.secret(KEY_NAME)
     if not text:
-        raise VaultUnavailable(_NOT_SET_UP, cause=f"the key file has no {KEY_NAME}")
+        raise VaultUnavailable(_not_set_up(), cause=f"the key file has no {KEY_NAME}")
     try:
         key = base64.urlsafe_b64decode(text.strip())
     except (binascii.Error, ValueError):
         key = b""
     if len(key) != 32:
-        raise VaultUnavailable(_CANT_OPEN, cause=f"{KEY_NAME} in the key file isn't a 32-byte key")
+        raise VaultUnavailable(
+            _cant_open(), cause=f"{KEY_NAME} in the key file isn't a 32-byte key"
+        )
     return key
 
 

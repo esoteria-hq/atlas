@@ -221,7 +221,8 @@ def version_note(version: str | None) -> str | None:
         return None
     return (
         f"Atlas was checked with Codex {KNOWN_GOOD}; this computer has {version}. Chats should"
-        " still work. If one goes wrong, switch back to a key and tell us."
+        " still work. If one goes wrong, switch back to a key and report it with Help › Save a"
+        " debug report…"
     )
 
 

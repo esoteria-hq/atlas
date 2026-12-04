@@ -44,6 +44,7 @@ from atlas.tools.connected import acting, reach_from, reachable_from, selected_c
 from atlas.tools.drive_follow_ups import REMOVED, described, edited_in_place, removed_matching
 from atlas.tools.file_shape import file_bytes, named, said
 from atlas.tools.file_words import PAGES, FileWords, file_words
+from atlas.tools.mac_files import worded
 from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
 from atlas.tools.saved import kept
 
@@ -384,7 +385,8 @@ _SEARCH_SCHEMA: JsonObject = {
         " first: by words in"
         " them, words in their name, and type. Returns each file's account, file_id, name, type,"
         " when it changed, owner and link. To read one, call ReadConnectedFile with its"
-        " account and file_id. Not for files on the user's Mac (SearchMacFiles) or on the cloud"
+        " account and file_id. Not for files on the user's Mac (SearchComputerFiles) or on the"
+        " cloud"
         " computer (SearchFiles)."
     ),
     "parameters": {
@@ -485,6 +487,7 @@ register(
     "SearchConnectedFiles",
     _SEARCH_SCHEMA,
     connected_files_search,
+    in_toolset=lambda _toolset: worded(_SEARCH_SCHEMA),
     needs=Account("files"),
     namespace="apps",
     step=("search", "your drive"),
@@ -495,6 +498,7 @@ register(
     "UploadFile",
     _SAVE_SCHEMA,
     connected_file_save,
+    in_toolset=lambda _toolset: worded(_SAVE_SCHEMA),
     needs=Account("files"),
     card=ActionCard(
         "Drive",

@@ -1,14 +1,20 @@
-// Settings › Voice and keys, in groups: Keys (Talk to Atlas and Dictate, each held or tapped, and
-// under them what's wrong with a key and its fix), Sound (the microphone with Advanced audio, and
+// Settings › Voice and keys, in groups: Keys (Talk to Atlas and Dictate, each held or tapped, on
+// Linux tapped, and under them what's wrong with a key and its fix), Sound (the microphone with Advanced audio, and
 // Sounds), Capsule (Show the capsule in recordings) and Startup (Open Atlas at login). A group
 // whose rows this computer can't offer doesn't show.
 import { useEffect, useState } from "react";
-import type { KeyChoices, KeyName } from "../../../shared/keys";
-import { type KeyFix, type KeyNotice, backupLine, keyNotices } from "../../../shared/key-health";
+import { type KeyChoices, type KeyName, keysHold } from "../../../shared/keys";
+import {
+  type KeyFix,
+  type KeyNotice,
+  backupLine,
+  dictateKeyWord,
+  keyNotices,
+} from "../../../shared/key-health";
 import { useKeysHealth } from "../../lib/use-keys-health";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
-import { composeKeyName, dictateKeyName } from "../../lib/platform";
+import { composeKeyName } from "../../lib/platform";
 import { MicrophoneSettings } from "./MicrophoneSettings";
 import { KeyPicker } from "./KeyPicker";
 import { SettingsFrame } from "./SettingsPage";
@@ -27,13 +33,16 @@ export function KeysTab() {
   // A notice's Choose another key: that picker opens again, listening (a new key remounts it).
   const [asked, setAsked] = useState<{ key: KeyName; at: number } | null>(null);
   const change = (key: KeyName) => setAsked({ key, at: Date.now() });
-  const key = dictateKeyName();
+  const key = dictateKeyWord(choices, health, window.atlas.platform);
   const words = { dictate: key, compose: composeKeyName(), platform: window.atlas.platform };
   const backup = backupLine(health, words);
   const here = window.atlas.platform === "darwin" ? "your Mac" : "this computer";
   return (
     <SettingsFrame tab="keys">
-      <Group title="Keys" sub={`Hold or tap one anywhere on ${here}`}>
+      <Group
+        title="Keys"
+        sub={`${keysHold(window.atlas.platform) ? "Hold or tap" : "Tap"} one anywhere on ${here}`}
+      >
         <div className={BOX}>
           <KeyPicker
             key={`compose-${asked?.key === "compose" ? asked.at : 0}`}
@@ -49,6 +58,7 @@ export function KeysTab() {
             which="dictate"
             listening={asked?.key === "dictate"}
             choices={choices}
+            keyName={key}
             onChoose={(next) => window.atlas.keys.choose(next)}
           >
             {DICTATE_DOES}

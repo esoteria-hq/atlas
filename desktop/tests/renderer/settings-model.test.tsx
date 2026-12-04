@@ -5,14 +5,39 @@
 // one; Remove key back to Atlas's AI; and the user's Claude subscription for their chats, checked
 // signed in first, what's missing said plainly, a token from `claude setup-token` taken on a
 // server and never shown again, and switching back to a key; and their ChatGPT subscription the
-// same way through Codex, choosing one leaving the other.
+// same way through Codex, choosing one leaving the other; and the user's own model server, by its
+// address and model with a key only if it asks for one, checked before it is kept, what Atlas can't
+// do on it said beside it.
 import { screen, waitFor, within } from "@testing-library/react";
+import type { RpcMethods } from "../../src/contract/generated";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
 
 const CLAUDE_KEY = "sk-ant-api03-the-users-own-key";
+const DEEPSEEK_KEY = "sk-deepseek-the-users-own-key";
+const GEMINI_KEY = "AIzaSy-the-users-own-gemini-key";
+const GEMINI_FREE =
+  "Free up to Google's limits on calls a minute and a day. On the free tier, Google may use what Atlas sends to improve its products.";
 const SETUP_TOKEN = "sk-ant-oat01-the-users-own-setup-token";
+const PROVIDERS = [
+  "OpenAI",
+  "Anthropic",
+  "OpenRouter",
+  "DeepSeek",
+  "Kimi",
+  "Gemini",
+  "My own model",
+];
+const NO_PICTURES =
+  "qwen3:4b can't take pictures, so Atlas can't look at web pages or pictures you send it.";
+
+const saves = (engine: FakeEngine) =>
+  engine.requests.flatMap((request) =>
+    request.method === "model_key.save"
+      ? [request.params as RpcMethods["model_key.save"]["params"]]
+      : [],
+  );
 
 async function openModel(engine = new FakeEngine()) {
   const page = await openMainWindow({ engine });
@@ -96,6 +121,139 @@ describe("Settings › Model", () => {
     expect(engine.modelKey.saved).toBe(CLAUDE_KEY);
     expect(form.getByLabelText("Anthropic key")).toHaveValue("");
     expect(document.body.textContent).not.toContain(CLAUDE_KEY);
+  });
+
+  it("offers DeepSeek and Kimi, each with its models and where to make a key", async () => {
+    const { user, section } = await openModel();
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+    const provider = form.getByRole("combobox", { name: "Provider" });
+
+    expect(
+      within(provider)
+        .getAllByRole("option")
+        .map((each) => each.textContent),
+    ).toEqual(PROVIDERS);
+    const suggested = () =>
+      [
+        ...document.querySelectorAll(
+          `#${form.getByRole("combobox", { name: "Model" }).getAttribute("list")} option`,
+        ),
+      ].map((each) => each.getAttribute("value"));
+    await user.selectOptions(provider, "DeepSeek");
+    expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("deepseek-flash");
+    expect(suggested()).toEqual(["deepseek-flash", "deepseek-v4-pro"]);
+    expect(form.getByText("Make one at https://platform.deepseek.com/api_keys")).toBeVisible();
+    await user.selectOptions(provider, "Kimi");
+    expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("kimi-k3.1-pro");
+    expect(suggested()).toEqual(["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"]);
+    expect(form.getByText("Make one at https://platform.kimi.ai/console/api-keys")).toBeVisible();
+  });
+
+  it("offers Gemini's free models first, where to make a key, and what its free tier asks", async () => {
+    const { user, section } = await openModel();
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+    const provider = form.getByRole("combobox", { name: "Provider" });
+
+    expect(
+      within(provider)
+        .getAllByRole("option")
+        .map((each) => each.textContent),
+    ).toEqual(PROVIDERS);
+    await user.selectOptions(provider, "Gemini");
+    const model = form.getByRole("combobox", { name: "Model" });
+    expect(model).toHaveValue("gemini-3.5-flash-lite");
+    expect(
+      [...document.querySelectorAll(`#${model.getAttribute("list")} option`)].map((each) =>
+        each.getAttribute("value"),
+      ),
+    ).toEqual(["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]);
+    expect(form.getByText("Make one at https://aistudio.google.com/apikey")).toBeVisible();
+    expect(form.getByText(GEMINI_FREE)).toBeVisible();
+    await user.selectOptions(provider, "Kimi");
+    expect(form.queryByText(GEMINI_FREE)).toBeNull();
+  });
+
+  it("saves the user's own Gemini key, and says plainly when Google refuses one", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.takes.add(GEMINI_KEY);
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+    await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Gemini");
+
+    await user.type(form.getByLabelText("Gemini key"), "AIza-a-deleted-gemini-key");
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect(await form.findByRole("alert")).toHaveTextContent("Gemini refused that key.");
+    expect(engine.modelKey.saved).toBeNull();
+
+    await user.type(form.getByLabelText("Gemini key"), GEMINI_KEY);
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect(await section.findByText(/Gemini · gemini-3.5-flash-lite/)).toBeInTheDocument();
+    expect(engine.modelKey.saved).toBe(GEMINI_KEY);
+    expect(document.body.textContent).not.toContain(GEMINI_KEY);
+  });
+
+  it("changes only the model on the saved key, without the key pasted again", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.takes.add(GEMINI_KEY);
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+    await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Gemini");
+    await user.type(form.getByLabelText("Gemini key"), GEMINI_KEY);
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect(await section.findByText(/Gemini · gemini-3.5-flash-lite/)).toBeInTheDocument();
+
+    const model = form.getByRole("combobox", { name: "Model" });
+    await user.clear(model);
+    await user.type(model, "gemini-3.8-flash");
+    expect(form.getByLabelText("Gemini key")).toHaveValue("");
+    expect(form.getByLabelText("Gemini key")).toHaveAttribute(
+      "placeholder",
+      "Leave empty to keep your saved key",
+    );
+    await user.click(form.getByRole("button", { name: "Save" }));
+
+    expect(await section.findByText(/Gemini · gemini-3.8-flash/)).toBeInTheDocument();
+    expect(saves(engine).at(-1)).toEqual({
+      provider: "gemini",
+      model: "gemini-3.8-flash",
+      key: null,
+    });
+    expect(engine.modelKey.saved).toBe(GEMINI_KEY);
+  });
+
+  it("asks for the new provider's own key when the provider changes", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.takes.add(GEMINI_KEY);
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+    await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Gemini");
+    await user.type(form.getByLabelText("Gemini key"), GEMINI_KEY);
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect(await section.findByText(/Gemini · gemini-3.5-flash-lite/)).toBeInTheDocument();
+
+    await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Anthropic");
+
+    expect(form.getByLabelText("Anthropic key")).toHaveAttribute("placeholder", "");
+    expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("saves the user's own DeepSeek key, and says plainly when DeepSeek refuses one", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.takes.add(DEEPSEEK_KEY);
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+    await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "DeepSeek");
+
+    await user.type(form.getByLabelText("DeepSeek key"), "sk-a-revoked-deepseek-key");
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect(await form.findByRole("alert")).toHaveTextContent("DeepSeek refused that key.");
+    expect(engine.modelKey.saved).toBeNull();
+
+    await user.type(form.getByLabelText("DeepSeek key"), DEEPSEEK_KEY);
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect(await section.findByText(/DeepSeek · deepseek-flash/)).toBeInTheDocument();
+    expect(engine.modelKey.saved).toBe(DEEPSEEK_KEY);
+    expect(document.body.textContent).not.toContain(DEEPSEEK_KEY);
   });
 
   it("says plainly when the provider refuses the key, and keeps nothing", async () => {
@@ -289,5 +447,162 @@ describe("Settings › Model", () => {
     expect(section.queryByText("Your Claude subscription")).toBeNull();
     await user.click(section.getByRole("button", { name: "Stop using" }));
     await waitFor(() => expect(section.getByText("Atlas's AI")).toBeInTheDocument());
+  });
+
+  describe("my own model", () => {
+    it("asks for the server's address, a model and a key only if it asks for one", async () => {
+      const { user, section } = await openModel();
+      const form = within(await section.findByRole("form", { name: "Your own key" }));
+
+      await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "My own model");
+
+      expect(
+        form.getAllByRole("listitem").map((row) => row.querySelector("b")?.textContent),
+      ).toEqual(["Provider", "Address", "Model", "Key"]);
+      expect(form.getByRole("textbox", { name: "Address" })).toHaveAttribute(
+        "placeholder",
+        "http://localhost:11434",
+      );
+      expect(
+        form.getByText(
+          "Where your model server answers: Ollama, LM Studio, llama.cpp or vLLM, on this computer or another on your network.",
+        ),
+      ).toBeVisible();
+      expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("qwen3:8b");
+      expect(
+        form.getByText("One your server has that can call tools. Atlas tries it before saving."),
+      ).toBeVisible();
+      expect(form.getByText("Only if your server asks for one.")).toBeVisible();
+      expect(form.queryByText(/Make one at/)).toBeNull();
+      expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+    });
+
+    it("saves with no key once the server answers, and says what Atlas can't do on the model", async () => {
+      const engine = new FakeEngine();
+      engine.modelKey.servers.set("http://localhost:11434", ["qwen3:4b", "qwen3:8b"]);
+      engine.modelKey.serverNotes = [NO_PICTURES];
+      const { user, section } = await openModel(engine);
+      const form = within(await section.findByRole("form", { name: "Your own key" }));
+      await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "My own model");
+
+      await user.type(form.getByRole("textbox", { name: "Address" }), "http://localhost:11434");
+      await user.clear(form.getByRole("combobox", { name: "Model" }));
+      await user.type(form.getByRole("combobox", { name: "Model" }), "qwen3:4b");
+      await user.click(form.getByRole("button", { name: "Save" }));
+
+      const runsOn = within(section.getByRole("region", { name: "Runs on" }));
+      expect(await runsOn.findByText("Your own model")).toBeInTheDocument();
+      expect(runsOn.getByText(/qwen3:4b at http:\/\/localhost:11434\. Saved/)).toBeInTheDocument();
+      expect(runsOn.getByText(NO_PICTURES)).toBeInTheDocument();
+      expect(runsOn.getByRole("button", { name: "Remove" })).toBeInTheDocument();
+      expect(await screen.findByText("Atlas now runs on your own model.")).toBeInTheDocument();
+      expect(saves(engine)).toEqual([
+        {
+          provider: "model-server",
+          model: "qwen3:4b",
+          address: "http://localhost:11434",
+          key: "",
+        },
+      ]);
+    });
+
+    it("keeps the server's key for another model at the same address, never for another", async () => {
+      const engine = new FakeEngine();
+      engine.modelKey.servers.set("http://localhost:11434", ["qwen3:4b", "qwen3:8b"]);
+      engine.modelKey.servers.set("http://192.168.1.20:11434", ["qwen3:8b"]);
+      const { user, section } = await openModel(engine);
+      const form = within(await section.findByRole("form", { name: "Your own key" }));
+      await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "My own model");
+      await user.type(form.getByRole("textbox", { name: "Address" }), "http://localhost:11434");
+      await user.clear(form.getByRole("combobox", { name: "Model" }));
+      await user.type(form.getByRole("combobox", { name: "Model" }), "qwen3:4b");
+      await user.type(form.getByLabelText("Key"), "vllm-token");
+      await user.click(form.getByRole("button", { name: "Save" }));
+      const runsOn = within(section.getByRole("region", { name: "Runs on" }));
+      expect(await runsOn.findByText(/qwen3:4b at http:\/\/localhost:11434/)).toBeInTheDocument();
+
+      await user.clear(form.getByRole("combobox", { name: "Model" }));
+      await user.type(form.getByRole("combobox", { name: "Model" }), "qwen3:8b");
+      await user.click(form.getByRole("button", { name: "Save" }));
+      expect(await runsOn.findByText(/qwen3:8b at http:\/\/localhost:11434/)).toBeInTheDocument();
+      await user.clear(form.getByRole("textbox", { name: "Address" }));
+      await user.type(form.getByRole("textbox", { name: "Address" }), "http://192.168.1.20:11434");
+      await user.click(form.getByRole("button", { name: "Save" }));
+      expect(await runsOn.findByText(/qwen3:8b at http:\/\/192\.168\.1\.20/)).toBeInTheDocument();
+
+      expect(saves(engine).map((each) => each.key)).toEqual(["vllm-token", null, ""]);
+    });
+
+    it("says while it checks that a model without a graphics card can take minutes", async () => {
+      const engine = new FakeEngine();
+      const { user, section } = await openModel(engine);
+      engine.handlers["model_key.save"] = () => undefined;
+      const form = within(await section.findByRole("form", { name: "Your own key" }));
+      await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "My own model");
+
+      await user.type(form.getByRole("textbox", { name: "Address" }), "localhost:11434");
+      await user.click(form.getByRole("button", { name: "Save" }));
+
+      expect(
+        await form.findByRole("button", { name: "Checking your model server…" }),
+      ).toBeDisabled();
+      expect(
+        form.getByText(
+          "A model on a computer without a graphics card can take a few minutes to answer.",
+        ),
+      ).toBeVisible();
+    });
+
+    it("says plainly when the server has no such model, the command set as code, and keeps nothing", async () => {
+      const engine = new FakeEngine();
+      engine.modelKey.servers.set("http://localhost:11434", ["qwen3:4b"]);
+      const { user, section } = await openModel(engine);
+      const form = within(await section.findByRole("form", { name: "Your own key" }));
+      await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "My own model");
+
+      await user.type(form.getByRole("textbox", { name: "Address" }), "http://localhost:11434");
+      await user.click(form.getByRole("button", { name: "Save" }));
+
+      const alert = await form.findByRole("alert");
+      expect(alert).toHaveTextContent(
+        "Your model server has no model named qwen3:8b. It has qwen3:4b.",
+      );
+      expect(alert.querySelector("code")?.textContent).toBe("ollama pull qwen3:8b");
+      expect(engine.modelKey.saved).toBeNull();
+      expect(section.getByText("Atlas's AI")).toBeInTheDocument();
+    });
+
+    it("says plainly when nothing answers at the address", async () => {
+      const { user, section } = await openModel();
+      const form = within(await section.findByRole("form", { name: "Your own key" }));
+      await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "My own model");
+
+      await user.type(form.getByRole("textbox", { name: "Address" }), "http://localhost:1234");
+      await user.click(form.getByRole("button", { name: "Save" }));
+
+      expect(await form.findByRole("alert")).toHaveTextContent(
+        "Atlas couldn't reach a model server at http://localhost:1234. Check it's running, and that the address and port are the ones it prints.",
+      );
+      expect(section.getByText("Atlas's AI")).toBeInTheDocument();
+    });
+
+    it("sends no address with another provider's key", async () => {
+      const engine = new FakeEngine();
+      engine.modelKey.takes.add(CLAUDE_KEY);
+      const { user, section } = await openModel(engine);
+      const form = within(await section.findByRole("form", { name: "Your own key" }));
+      await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "My own model");
+      await user.type(form.getByRole("textbox", { name: "Address" }), "http://localhost:11434");
+
+      await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Anthropic");
+      expect(form.queryByRole("textbox", { name: "Address" })).toBeNull();
+      await user.type(form.getByLabelText("Anthropic key"), CLAUDE_KEY);
+      await user.click(form.getByRole("button", { name: "Save" }));
+
+      expect(await section.findByText(/Anthropic · claude-sonnet-5-5/)).toBeInTheDocument();
+      expect(saves(engine)).toEqual([
+        { provider: "anthropic", model: "claude-sonnet-5-5", key: CLAUDE_KEY },
+      ]);
+    });
   });
 });

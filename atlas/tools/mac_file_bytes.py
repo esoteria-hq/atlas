@@ -7,11 +7,13 @@ import binascii
 import hashlib
 from dataclasses import dataclass
 
+from atlas import files_computer
 from atlas.tools.on_the_mac import ask_mac
 from atlas.tools.registry import ToolContext, tool_error
 
 # Each chunk is at most 1 MiB; a Mac downloading a file from iCloud first takes up to a minute.
 _CHUNK_WITHIN_S = 120
+_NOT_WHOLE = "{path} didn't arrive whole from the {computer}: read it again."
 
 
 @dataclass(frozen=True)
@@ -47,21 +49,22 @@ async def mac_file_bytes(
         if isinstance(answered, str):
             return answered
         device_id = answered.device_id
+        computer = files_computer.named(device_id)
         read = answered.result
         if read["size"] > most_bytes:
             return tool_error(
                 f"{read['path']} is {_mb(read['size'])}: Atlas takes files of up to"
-                f" {_mb(most_bytes)} from the Mac."
+                f" {_mb(most_bytes)} from the {computer}."
             )
         fingerprint = read["fingerprint"]
         try:
             content += base64.b64decode(read["data"], validate=True)
         except binascii.Error:
-            return tool_error(f"{read['path']} didn't arrive whole from the Mac: read it again.")
+            return tool_error(_NOT_WHOLE.format(path=read["path"], computer=computer))
         if read["end"] or len(content) >= read["size"]:
             break
     if hashlib.sha256(content).hexdigest() != fingerprint or len(content) != read["size"]:
-        return tool_error(f"{read['path']} didn't arrive whole from the Mac: read it again.")
+        return tool_error(_NOT_WHOLE.format(path=read["path"], computer=computer))
     return MacBytes(bytes(content), read["path"], read["changed"], answered.device_name, device_id)
 
 

@@ -23,6 +23,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if [[ "${CI_JOB_TIMING:-}" == true ]]; then
+  python3 scripts/ci_budgets.py stamp >> "$GITHUB_OUTPUT"
+  unset CI_JOB_TIMING
+fi
+
 parts=()
 shard=""
 base=""
@@ -56,14 +61,23 @@ static_check() {
 # `--threads` started a worker for each of our CI machine's 96 in a slot held to 12 cores and
 # 15 GB, where they were killed for memory and it waited on them (PR #676's first run, 30 Nov).
 cores() {
-  python3 -c 'import os; print(len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count())'
+  python3 -c 'import os; print(len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1))'
 }
 
 python_static() {
+  local types_workers
+  types_workers=$(cores)
+  # Eight workers finish sooner on the CI slot's twelve cores while the other checks run.
+  if [ "$types_workers" -eq 12 ]; then
+    types_workers=8
+  fi
+  (
+    static_check "python types" uv run pyright --threads "$types_workers"
+    [ ${#failed[@]} -eq 0 ]
+  ) &
+  local types_pid=$!
   static_check "python format" uv run ruff format --check .
   static_check "python lint" uv run ruff check .
-  # One thread per core: pyright on one thread was most of this part's time.
-  static_check "python types" uv run pyright --threads "$(cores)"
   static_check "module boundaries" uv run lint-imports
   static_check "docs: ADR and migration names, ADR references" uv run python scripts/check_docs.py
   static_check "engine: every background task started through its owner" \
@@ -74,6 +88,7 @@ python_static() {
     uv run python scripts/check_changes.py
   static_check "formal models: the code each describes is what it last described" \
     uv run python scripts/formal.py covers
+  wait "$types_pid" || failed+=("python types")
   if [ ${#failed[@]} -gt 0 ]; then
     printf 'check: failed: %s\n' "${failed[@]}" >&2
     return 1
@@ -82,17 +97,21 @@ python_static() {
 
 python_tests() {
   echo "== python: tests"
+  local verify_files=""
+  if [ "${GITHUB_EVENT_NAME:-}" = merge_group ]; then
+    verify_files=--verify-test-files
+  fi
   # CI's checkout holds no bytecode, so each test process compiled the engine as it started:
-  # compiled here once, on every core. (Of the installed packages each process imports a few, and
-  # compiling all of them costs more than it saves.)
-  uv run python -m compileall -q -j 0 atlas tests scripts
+  # compile it once here with the slot's cores. (Each process imports only a few installed
+  # packages, so compiling all of them costs more than it saves.)
+  uv run python -m compileall -q -j "$(cores)" atlas tests scripts
   # One process per core, each given its part of the files (a pull request's selected ones, or the
   # shard's) and collecting only those (scripts/shard_parts.py). Each lists its slowest tests
   # after its tally, so a run that got slower shows which ones. A failing wait lasts the hang
   # guard (tests/waits.py), so a process stops after seven failures rather than run the shard
   # past its job's timeout and lose what failed.
   uv run python scripts/shard_parts.py ${files[@]+"${files[@]}"} ${shard:+"$shard"} \
-    -q --maxfail=7 --durations=10 ${record:+"$record"}
+    -q --maxfail=7 --durations=10 ${record:+"$record"} ${verify_files:+"$verify_files"}
 }
 
 cloud_computer() {

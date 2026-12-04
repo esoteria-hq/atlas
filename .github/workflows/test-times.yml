@@ -24,7 +24,9 @@ permissions:
 
 jobs:
   times:
-    runs-on: ubuntu-24.04
+    # Our own machine while OWN_RUNNERS is on, never for a fork's pull request: a private
+    # repository pays GitHub by the minute.
+    runs-on: ${{ vars.OWN_RUNNERS == 'on' && !github.event.pull_request.head.repo.fork && 'atlas-ci' || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1

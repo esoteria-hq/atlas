@@ -19,9 +19,17 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pydantic import SecretStr
 
+from atlas import config
 from atlas.bearer import RunsOn
 from atlas.credential_values import remember
-from atlas.model_providers import Provider, ProviderName, provider
+from atlas.model_providers import (
+    AddressRefused,
+    Provider,
+    ProviderName,
+    ServerModel,
+    provider,
+    server_address,
+)
 from atlas.store.db import transaction
 from atlas.store.vault import sealing_key
 
@@ -57,6 +65,8 @@ class OwnKey:
     # When the provider last refused it, and its words; None while it works.
     refused_at: float | None = None
     refused_said: str | None = None
+    # The user's own model server, as its check found it; None for a provider's key.
+    server: ServerModel | None = None
 
 
 @dataclass(frozen=True)
@@ -95,14 +105,30 @@ def use(plan: PlanKey | None, own: OwnKey | None, *, atlas_key: bool) -> ModelUs
     return "atlas-key"
 
 
+# Said where Atlas is hosted and the user picks their own model server.
+RUN_IT_YOURSELF = (
+    "Your own model works on Atlas you run yourself. Choose a provider's key here instead."
+)
+
+
+def takes(chosen: Provider) -> bool:
+    """Whether this Atlas offers, keeps and calls a key for `chosen`: the user's own model server
+    only on an Atlas they run themselves, since on Esoteria's server the address they type would
+    reach Esoteria's own network."""
+    return chosen.base_url is not None or config.self_hosted()
+
+
 def checked(provider_name: str, model: str, key: SecretStr) -> tuple[Provider, str, SecretStr]:
     """The provider, and the model and key as typed without the spaces around them, as they are
     checked with the provider and kept. Raises KeyRefused, in the user's words, for a provider
-    Atlas doesn't take, no model, one too long or holding a control character (a line break, a
-    tab), or a key of the wrong size."""
+    Atlas doesn't take (here, `takes`), no model, one too long or holding a control character (a
+    line break, a tab), or a key of the wrong size. A model server may take no key: an empty one
+    is kept."""
     chosen = provider(provider_name)
     if chosen is None:
         raise KeyRefused(f"Atlas doesn't take a key for {provider_name}.")
+    if not takes(chosen):
+        raise KeyRefused(RUN_IT_YOURSELF)
     plain, model = key.get_secret_value().strip(), model.strip()
     if not model:
         raise KeyRefused("Choose a model.")
@@ -113,41 +139,74 @@ def checked(provider_name: str, model: str, key: SecretStr) -> tuple[Provider, s
             "A model name can't hold a line break or tab. Type it on one line, as your provider"
             " names it."
         )
-    if len(plain) < LEAST_KEY or len(plain) > MOST_KEY or any(c.isspace() for c in plain):
+    keyless = chosen.base_url is None and not plain
+    if not keyless and (
+        len(plain) < LEAST_KEY or len(plain) > MOST_KEY or any(c.isspace() for c in plain)
+    ):
         raise KeyRefused(f"That doesn't look like a key from {chosen.shown}.")
     return chosen, model, SecretStr(plain)
 
 
 def save(
-    database: sqlite3.Connection, provider_name: str, model: str, key: SecretStr, *, now: float
+    database: sqlite3.Connection,
+    provider_name: str,
+    model: str,
+    key: SecretStr,
+    *,
+    now: float,
+    server: ServerModel | None = None,
 ) -> OwnKey:
-    """Keep `key` for `provider_name`'s `model` in place of any key before, working. Raises
-    KeyRefused as `checked` does, and VaultUnavailable."""
+    """Keep `key` for `provider_name`'s `model` in place of any key before, working; for the
+    user's own model server, with what its check found (`server`). Raises KeyRefused as `checked`
+    does, for a model server without `server` or a provider with one, and VaultUnavailable."""
     chosen, model, key = checked(provider_name, model, key)
+    if chosen.base_url is None and server is None:
+        raise KeyRefused(
+            "Type the address of your model server, such as http://localhost:11434 for Ollama."
+        )
+    if chosen.base_url is not None and server is not None:
+        raise KeyRefused(f"{chosen.shown} takes no address: Atlas knows where it is.")
     plain = key.get_secret_value()
     sealed = _seal(sealing_key(database), chosen.name, plain)
     with transaction(database):
         # A key saved is what the user's chats run on from now: off the subscription.
         database.execute("DELETE FROM model_subscription")
         database.execute(
-            "INSERT INTO own_model_key (id, provider, model, sealed, saved_at)"
-            " VALUES (1, ?, ?, ?, ?)"
+            "INSERT INTO own_model_key"
+            " (id, provider, model, sealed, saved_at, address, window_tokens, acts, sees)"
+            " VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT (id) DO UPDATE SET provider = excluded.provider,"
             " model = excluded.model, sealed = excluded.sealed, saved_at = excluded.saved_at,"
-            " refused_at = NULL, refused_said = NULL",
-            (chosen.name, model, sealed, now),
+            " refused_at = NULL, refused_said = NULL, address = excluded.address,"
+            " window_tokens = excluded.window_tokens, acts = excluded.acts, sees = excluded.sees",
+            (
+                chosen.name,
+                model,
+                sealed,
+                now,
+                server.address if server else None,
+                server.window if server else None,
+                server.acts if server else None,
+                server.sees if server else None,
+            ),
         )
     remember(plain)
-    return OwnKey(chosen.name, model, now)
+    return OwnKey(chosen.name, model, now, server=server)
 
 
 def saved(database: sqlite3.Connection) -> OwnKey | None:
     row = database.execute(
-        "SELECT provider, model, saved_at, refused_at, refused_said FROM own_model_key"
+        "SELECT provider, model, saved_at, refused_at, refused_said, address, window_tokens,"
+        " acts, sees FROM own_model_key"
     ).fetchone()
-    if row is None or provider(str(row[0])) is None:
+    if row is None or (chosen := provider(str(row[0]))) is None or not takes(chosen):
         return None
-    return OwnKey(cast(ProviderName, row[0]), str(row[1]), float(row[2]), row[3], row[4])
+    if chosen.base_url is None and row[5] is None:
+        return None
+    server = None if row[5] is None else ServerModel(row[5], row[6], bool(row[7]), bool(row[8]))
+    return OwnKey(
+        cast(ProviderName, row[0]), str(row[1]), float(row[2]), row[3], row[4], server=server
+    )
 
 
 def opened(database: sqlite3.Connection) -> OpenedKey | None:
@@ -168,6 +227,36 @@ def opened(database: sqlite3.Connection) -> OpenedKey | None:
         return None
     remember(plain)
     return OpenedKey(own, SecretStr(plain))
+
+
+def kept(database: sqlite3.Connection, provider_name: str, address: str | None) -> SecretStr:
+    """The key saved before, for a save that changes only the model: the same provider's, and for
+    the user's own model server only at the address it was saved for, so it never goes to
+    another unasked. Raises KeyRefused, in the user's words, for a provider this Atlas doesn't
+    take (`takes`) or when there is none to keep (none saved, another provider's, or one that
+    won't open), and VaultUnavailable."""
+    chosen = provider(provider_name)
+    if chosen is not None and not takes(chosen):
+        raise KeyRefused(RUN_IT_YOURSELF)
+    shown = chosen.shown if chosen else provider_name
+    saved_key = opened(database)
+    if saved_key is None or saved_key.own.provider != provider_name:
+        raise KeyRefused(f"Paste your {shown} key.")
+    server = saved_key.own.server
+    if server is not None and not _same_server(server.address, address or ""):
+        raise KeyRefused(
+            "Type the key again for this address. Atlas sends a saved key only to the address it"
+            " was saved for."
+        )
+    return saved_key.key
+
+
+def _same_server(kept_at: str, typed: str) -> bool:
+    try:
+        url = server_address(typed).url
+    except AddressRefused:
+        return False
+    return url.removesuffix("/v1") == kept_at.removesuffix("/v1")
 
 
 def refused(database: sqlite3.Connection, said: str, *, now: float, saved_at: float) -> None:

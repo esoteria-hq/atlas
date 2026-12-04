@@ -132,7 +132,8 @@ class Titler:
 
         A one-off task asks the model for a title from the user's words so far; it never holds
         up the run, and its usage is recorded as task `title` whether or not its title lands. One
-        that fails or names nothing is tried again after each of `RETRY_WAITS`; words with no topic
+        that fails or names nothing is tried again after each of `RETRY_WAITS`, a model too busy
+        to answer only as often as its route allows (`ModelError.most_tries`); words with no topic
         yet wait for the next message; a call nobody may make now (`ModelNotSetUp`) waits,
         uncounted, for the chat to go on. A message that comes while the session is being named is
         read by its next try. Forget everything stops the call, and asks again once it has
@@ -184,10 +185,12 @@ class Titler:
 
     async def _name(self, session_id: str) -> None:
         waits = iter(RETRY_WAITS)
+        tried = 0
         try:
             while True:
                 messages = count_rep_messages(self._connection, session_id)
-                asked = await self._ask(session_id)
+                asked = await self._ask(session_id, tried=tried)
+                tried += 1
                 if asked == "done":
                     return
                 if asked == "no_topic":
@@ -204,7 +207,8 @@ class Titler:
         finally:
             self._let_go(session_id, asyncio.current_task())
 
-    async def _ask(self, session_id: str) -> _Asked:
+    async def _ask(self, session_id: str, *, tried: int) -> _Asked:
+        """One title call, after `tried` before it in this naming."""
         session = find_session(self._connection, session_id)
         words = session_titles.users_words(self._connection, session_id, chars=TITLE_INPUT_CHARS)
         if session is None or session.title_source not in _UNNAMED or not words:
@@ -221,7 +225,8 @@ class Titler:
         except ModelError as error:
             logger.warning("titling session %s failed: %s", session_id, error)
             session_titles.count_try(self._connection, session_id)
-            return "again" if error.retryable else "done"
+            most = error.most_tries(1 + len(RETRY_WAITS), side=True)
+            return "again" if error.retryable and tried + 1 < most else "done"
         title = _title_from_answer(reply.text)
         with transaction(self._connection):
             record_usage(

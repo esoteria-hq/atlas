@@ -64,6 +64,24 @@ describe.runIf(process.platform === "darwin")("the box on this Mac", { timeout: 
       join(home, "Work", "settings.plist"),
       '<?xml version="1.0"?><plist version="1.0"><dict><key>theme</key><string>dark</string></dict></plist>',
     );
+    // A copy of an old Mac's home among the user's documents, and a project's look-alikes.
+    const oldMac = join(home, "Documents", "old-mac");
+    const site = join(home, "Work", "site");
+    for (const folder of [
+      join(oldMac, ".aws"),
+      join(oldMac, "Library", "Keychains"),
+      join(site, ".ssh"),
+      join(site, ".docker"),
+      join(home, "Work", "aws"),
+    ]) {
+      mkdirSync(folder, { recursive: true });
+    }
+    writeFileSync(join(oldMac, ".aws", "credentials"), "AWS-SECRET");
+    writeFileSync(join(oldMac, "Library", "Keychains", "login.keychain-db"), "KEYCHAIN-SECRET");
+    writeFileSync(join(site, ".ssh", "config"), "SSH-SECRET");
+    writeFileSync(join(site, ".docker", "config.json"), "DOCKER-SECRET");
+    writeFileSync(join(site, ".docker", "Dockerfile"), "FROM node:24");
+    writeFileSync(join(home, "Work", "aws", "credentials.md"), "how we rotate keys");
     symlinkSync(join(home, ".ssh"), join(home, "Work", "keys"));
     // A live app database: its newest row only in the -wal while the app holds it open.
     held = new DatabaseSync(join(whatsapp, "ChatStorage.sqlite"));
@@ -117,6 +135,15 @@ describe.runIf(process.platform === "darwin")("the box on this Mac", { timeout: 
     expect(readdirSync(scratchRoot)).toEqual([]);
   });
 
+  it("reads a project's files that only look like where keys are kept", async () => {
+    const ran = await box(
+      `cat ${q(join(home, "Work", "site", ".docker", "Dockerfile"))} ${q(join(home, "Work", "aws", "credentials.md"))}`,
+    );
+
+    expect(ran.exit_code).toBe(0);
+    expect(ran.output).toBe("FROM node:24how we rotate keys");
+  });
+
   it.each([
     ["write in the home folder", (home: string) => `echo x > ${q(join(home, "made.txt"))}`],
     ["delete a file", (home: string) => `rm ${q(join(home, "Work", "notes.md"))}`],
@@ -145,6 +172,33 @@ describe.runIf(process.platform === "darwin")("the box on this Mac", { timeout: 
       "an SSH key by the data volume's spelling",
       (home: string) => `/System/Volumes/Data${join(home, ".ssh", "id_ed25519")}`,
       "SSH-SECRET",
+    ],
+    [
+      "AWS's keys in a copy of an old Mac's home",
+      (home: string) => join(home, "Documents", "old-mac", ".aws", "credentials"),
+      "AWS-SECRET",
+    ],
+    [
+      "AWS's keys in that copy by another letter case and the data volume's spelling",
+      (home: string) =>
+        `/System/Volumes/Data${join(home, "Documents", "old-mac", ".AWS", "credentials")}`,
+      "AWS-SECRET",
+    ],
+    [
+      "the Keychain in that copy",
+      (home: string) =>
+        join(home, "Documents", "old-mac", "Library", "Keychains", "login.keychain-db"),
+      "KEYCHAIN-SECRET",
+    ],
+    [
+      "a project's SSH settings",
+      (home: string) => join(home, "Work", "site", ".ssh", "config"),
+      "SSH-SECRET",
+    ],
+    [
+      "a project's Docker sign-in",
+      (home: string) => join(home, "Work", "site", ".docker", "config.json"),
+      "DOCKER-SECRET",
     ],
     ["a .env file", (home: string) => join(home, "Work", ".env"), "ENV-SECRET"],
     ["a certificate's key", (home: string) => join(home, "Work", "server.pem"), "PEM-SECRET"],

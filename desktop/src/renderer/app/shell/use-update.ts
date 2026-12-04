@@ -9,6 +9,13 @@ import { type UpdateFoot, updateFoot } from "./update-foot";
 /** What a busy update key says. */
 export const UPDATING = "Updating…";
 
+/** How a build that can't update itself is replaced: a self-hosted Atlas's own install command
+ * (scripts/install.sh) gets the newest app and engine; no setup link reached its user. */
+export const reinstall = (selfHosted: boolean): string =>
+  selfHosted
+    ? "Run Atlas's install command again"
+    : "Reinstall Atlas from the setup link Esoteria sent you";
+
 export function useUpdateState() {
   return useStore(useUpdateStore().$state);
 }

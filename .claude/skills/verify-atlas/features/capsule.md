@@ -50,11 +50,36 @@ judgment), on Linux:
 Driven 2026-11-18, run `2026-11-18-11-29-51-5941`. A press that acted (`acted`, `to_type` false
 whatever it said) is proven by `tests/api/test_ws_compose.py`, not driven.
 
+## Dictate on Linux, by key and a virtual microphone
+
+`capsule-dictate-linux`: Linux has no helper, so Dictate is on its backup Alt+Shift+Space, tapped.
+In the Linux container, with `up --real-helper` (the stand-in helper arms the keys, and then no
+backup is held):
+
+1. Start the engine with `DEEPGRAM_API_KEY` in its environment: `verify` passes none in, so call
+   `docker exec -e DEEPGRAM_API_KEY -e ATLAS_VERIFY_SHARED=/verify-shared <container> node
+   .claude/skills/verify-atlas/atlas-verify.mjs up --real-helper` with the key exported in your
+   shell only.
+2. In the container (`verify exec`, root): `apt-get install pulseaudio pulseaudio-utils espeak-ng
+   xdotool xclip zenity`; `pulseaudio --daemonize=yes --exit-idle-time=-1`; a null sink
+   `voice_in` and `module-remap-source source_name=virtual_mic master=voice_in.monitor` as the
+   default source; `espeak-ng -w sentence.wav "<sentence>"`. Start pulse before the app (or
+   `restart app` after): Chromium picks its audio backend at launch.
+3. A `zenity --entry` window focused (`xdotool windowfocus`), `xdotool key alt+shift+space`, `paplay
+   -d voice_in sentence.wav`, `xdotool key alt+shift+space` again. The capsule reads `Speak, then
+   tap again` with the wave moving while the sentence plays, then `Copied. Press Ctrl+V.`;
+   `xclip -o -selection clipboard` holds the words, and `xdotool key ctrl+v` pastes them into the
+   field. The engine logs `Deepgram dictation take … N words returned` and the profile's `takes`
+   row says `left_on_clipboard`. A tap with nothing played says `Tap Alt Shift Space and speak`.
+
+Driven 2026-12-03, runs `2026-12-03-19-23-01-35` and `2026-12-03-19-30-33-7902` (script
+`.verify/linux/dictate-e2e.sh` in that checkout). espeak's "Maria" came back once as "Marie".
+
 ## Gotchas
 
 - The window opens on the developer's screen like the main window; a view shown stays until hidden or replaced (a notice hides itself after a few seconds).
 - At launch a run without the native helper shows a key-trouble notice in the capsule on its own (`Atlas's keys aren't armed: helper_missing` in `desktop.log`); a picture taken in the first seconds can catch it instead of the view you showed. Take it again.
-- The real key and microphone, the capsule's behaviour over other apps (focus, Tab typing into another app), VoiceOver reading it, and a second display stay a person's to check: no verify run presses the key or opens the microphone.
+- The real key and microphone, the capsule's behaviour over other apps (focus, Tab typing into another app), VoiceOver reading it, and a second display stay a person's to check on a Mac and Windows: no verify run there presses the key or opens the microphone. On Linux, Dictate's backup key and a virtual microphone are driven (above).
 - Not driven yet: the bead's key-to-paint timing (needs FIX-SPEC-PILL P2's marks), the lit card's brighten while a press is down (P12's `capsule pressing`), the press token (P13).
 - Atlas's window taking focus while a card waits in the capsule (FIX-SPEC-PILL-2 P-R199 a) can be driven in the Linux container. Main's focus follows the X input focus there: map another X window and `XSetInputFocus` it (Atlas's window loses focus), bring a card into the capsule, then `XSetInputFocus` Atlas's window (its `_NET_WM_NAME` ends `· Atlas`): `browser-window-focus` fires and the capsule hides with the card still pending. Read the focus in main, never with `document.hasFocus()`: Playwright turns on focus emulation in every page it attaches to, so that reads true whatever has focus. `window.atlas.clipboard.writeText(…)` answers false unless main's `isFocused()` is true. Driven 2026-11-13, run `2026-11-13-15-29-41-20`.
 - In the container every real X mouse press on the capsule passes through to the window behind, on the sheet as well as on the glass: the capsule learns that the pointer reached the sheet from moves `setIgnoreMouseEvents(true, { forward: true })` forwards, and Electron forwards them only on macOS and Windows. Click the capsule's keys over CDP there; the first click through the glass, and the sheet keeping its click, stay a Mac check (run `2026-11-13-15-29-41-20`).

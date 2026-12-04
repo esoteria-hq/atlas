@@ -1,13 +1,12 @@
-"""`atlas langfuse check`: proves, from the server, what Atlas relies on in Esoteria's Langfuse. A
-canary run made in a throwaway profile and built by Atlas's own span builder is sent and read
-back with its user, session, environment, release and token buckets; a score and a test set item
-are written, read back and deleted; the canary is deleted and confirmed gone. Everything it makes
-is in the `conformance` environment and removed, whichever steps fail, but the empty `conformance`
-test set its item goes in, which Langfuse's API can't delete and every check reuses
-(.scratch/langfuse-live/spec.md, The machine)."""
+"""`atlas langfuse check`: proves what Atlas relies on in the Langfuse this profile copies its
+Traces to. A canary run made in a throwaway profile and built by Atlas's own span builder is sent
+and read back with its user, session, environment, release and token buckets; a score and a test
+set item are written, read back and deleted; the canary is deleted and confirmed gone. Everything
+it makes is in the `conformance` environment and removed, whichever steps fail, but the empty
+`conformance` test set its item goes in, which Langfuse's API can't delete and every check
+reuses."""
 
 import asyncio
-import json
 import os
 import tempfile
 import time
@@ -20,7 +19,6 @@ from typing import Any
 
 import httpx
 
-from atlas import paths, trace_profiles
 from atlas.integrations.langfuse import Langfuse, LangfuseUnavailable
 from atlas.langfuse_config import LangfuseSettings, langfuse_settings
 from atlas.proactive import trace_spans
@@ -52,15 +50,15 @@ class Step:
     why: str = ""
 
 
-def langfuse_check_command() -> int:
-    """Run the check against the server's Langfuse (its record, else this profile's config) with
-    the server's keys; print each step; 0 when all passed."""
-    trace_profiles.server_keys()
-    settings = _server_settings()
+def langfuse_check_command(client: Callable[[], httpx.AsyncClient] | None = None) -> int:
+    """Run the check against this profile's Langfuse, with the keys in its key file, on a client
+    `client` makes (by default one with a 30-second timeout); print each step; 0 when all
+    passed, 2 when no Langfuse is set up."""
+    settings = langfuse_settings()
     if settings is None:
-        print("No Langfuse to check: no address (profilectl langfuse-address) or keys (set-key).")
+        print("No Langfuse is set up for this profile: atlas langfuse set <address> sets one up.")
         return 2
-    steps = asyncio.run(_checked(settings))
+    steps = asyncio.run(_checked(settings, client or _client))
     for step in steps:
         print(("ok   " if step.passed else "FAIL ") + step.name)
         if step.why:
@@ -68,21 +66,14 @@ def langfuse_check_command() -> int:
     return 0 if all(step.passed for step in steps) else 1
 
 
-def _server_settings() -> LangfuseSettings | None:
-    settings = langfuse_settings()
-    try:
-        address = json.loads(paths.LANGFUSE_RECORD.read_text())["address"]
-    except (OSError, ValueError, KeyError):
-        return settings
-    public_key = os.environ.get("LANGFUSE_PUBLIC_KEY")
-    secret_key = os.environ.get("LANGFUSE_SECRET_KEY")
-    if not public_key or not secret_key:
-        return None
-    return LangfuseSettings(str(address).rstrip("/"), public_key, secret_key, ENVIRONMENT)
+def _client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=30)
 
 
-async def _checked(settings: LangfuseSettings) -> list[Step]:
-    async with httpx.AsyncClient(timeout=30) as http:
+async def _checked(
+    settings: LangfuseSettings, client: Callable[[], httpx.AsyncClient]
+) -> list[Step]:
+    async with client() as http:
         return await check(Langfuse(settings, http), release=running_release(), wait=asyncio.sleep)  # noqa: TID251 - a developer command, stamped with real time
 
 

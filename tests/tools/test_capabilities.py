@@ -91,7 +91,7 @@ def test_without_a_run_the_line_names_kinds_of_work_and_what_needs_a_connection(
         "Slack",
         "Notion",
         "Mac files",
-        "any app's data on the Mac",
+        "any app's data on a Mac",
         "Notes",
         "Messages",
     } <= set(connected)

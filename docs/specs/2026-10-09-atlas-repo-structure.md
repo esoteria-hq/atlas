@@ -70,7 +70,7 @@ Processes:
 |---|---|---|---|
 | `atlas gateway` | EC2 | 1 per server | The only public door. Checks the bearer token, proxies HTTP + WS to that profile's Unix socket (docs/adr/2026-10-09-profiles-listen-on-unix-sockets.md) |
 | `atlas serve` | EC2 | 1 per profile | FastAPI: REST + WebSocket (JSON-RPC + events) + voice stream. Runs interactive agent runs (chat, Compose) and Atlas's own runs, the Rolodex's readings among them |
-| `atlas worker` | EC2 | 1 per profile | Runs the profile's due jobs (`jobs` rows) one at a time, each on a lease (no built-in kind is left), and copies runs' Traces to Langfuse. Later monitors, inbound events → proactive agent runs → approval cards |
+| `atlas worker` | EC2 | 1 per profile | Runs the profile's due jobs (`jobs` rows) one at a time, each on a lease (no built-in kind is left); the engine copies runs' Traces to Langfuse. Later monitors, inbound events → proactive agent runs → approval cards |
 | Atlas desktop | User's machine | 1 | UI + supervises the native helper |
 | `atlas-helper` | User's machine | 1 | Hotkeys, window capture, typing into other apps |
 
@@ -79,7 +79,7 @@ The agent harness is a **library**, not a process: `serve` and `worker` both cre
 ## 4. Repo tree
 
 ```
-atlas-agent/
+atlas/
 ├── AGENTS.md                    # hub for coding agents: what Atlas is, global rules, routing table
 ├── CLAUDE.md                    # one line: see AGENTS.md
 ├── README.md
@@ -201,7 +201,7 @@ atlas-agent/
 │   │   ├── instantly_launch.py  # LaunchInstantlyCampaign: proposes an instantly.send card launching an Atlas campaign (chat only)
 │   │   ├── apple_notes.py       # MacReadNotes/read/create/append: Apple Notes on the user's Mac; supported requested edits execute within scope
 │   │   ├── imessage.py          # SearchIMessages/read, SendIMessage (an imessage.send card, its words and files in the file shape): Messages on the user's Mac
-│   │   ├── mac_files.py         # SearchMacFiles, ListMacFolder, and Read with a machineId: files anywhere on the user's Mac
+│   │   ├── mac_files.py         # SearchComputerFiles, ListComputerFolder, and Read with a machineId: files anywhere on the user's Mac
 │   │   ├── machines.py          # ListMachines: the user's computers and their machineIds
 │   │   ├── mac_file_bytes.py    # a Mac file's bytes a chunk at a time (files.read), checked against its fingerprint
 │   │   ├── file_words.py        # a file's words for the reading tools: a PDF's pages asked for, scanned pages read by a look, 20 a read
@@ -466,7 +466,7 @@ atlas-agent/
 │   │   │   ├── index.ts         # app lifecycle, single instance
 │   │   │   ├── main-faults.ts · renderer-recovery.ts  # uncaught faults logged; a dead page reloaded
 │   │   │   ├── windows.ts       # main window
-│   │   │   ├── capsule.ts       # capsule window: never focused, parked transparent between takes
+│   │   │   ├── capsule.ts       # capsule window: never focused, parked transparent between takes (hidden on Linux)
 │   │   │   ├── hotkeys.ts       # helper key events → each key's gesture (hold / tap-latch / taint)
 │   │   │   ├── listening.ts     # one listening press: mic from key-down, voice socket, caps, Esc
 │   │   │   ├── keys.ts · one-mic.ts · global-key.ts  # arming and routing the keys; one mic; Esc and Tab

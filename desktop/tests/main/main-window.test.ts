@@ -2,7 +2,6 @@
 // keeps its page's timers running, so a card that needs the rep still notifies on time. Installing
 // an update closes it for real, so Atlas can quit. Started at login, it waits unshown.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { logsEdge } from "../../src/preload/edges/logs";
 
 type Options = { webPreferences?: { backgroundThrottling?: boolean } };
 
@@ -172,35 +171,5 @@ describe("the chat open in the main window", () => {
     expect(chatOf(window.webContents as never)).toBe("s-acme");
     openChat(window.webContents, null);
     expect(chatOf(window.webContents as never)).toBeNull();
-  });
-});
-
-// What main tells the user through the main window (how a send of the logs went) reaches them only
-// while that window can show it; the caller says it some other way otherwise.
-describe("telling the user through the main window", () => {
-  beforeEach(() => vi.resetModules());
-  const said = logsEdge.part.onSent;
-
-  it("brings the window forward and tells its page", async () => {
-    const { createMainWindow, showAndTellMainWindow } = await import("../../src/main/windows");
-    createMainWindow({ shown: false });
-    const window = made.at(-1);
-
-    expect(showAndTellMainWindow(said, "Logs sent to Esoteria.")).toBe(true);
-    expect(window?.shown).toBe(true);
-    expect(window?.told).toEqual([["logs:sent", "Logs sent to Esoteria."]]);
-  });
-
-  it("can't while there is no main window, or the could-not-start window stands in for it", async () => {
-    const windows = await import("../../src/main/windows");
-    expect(windows.showAndTellMainWindow(said, "Logs sent to Esoteria.")).toBe(false);
-
-    windows.createMainWindow({ shown: false });
-    const window = made.at(-1);
-    windows.standInForMainWindow({ showing: () => true, bringForward: () => undefined });
-
-    expect(windows.showAndTellMainWindow(said, "Logs sent to Esoteria.")).toBe(false);
-    expect(window?.shown).toBe(false);
-    expect(window?.told).toEqual([]);
   });
 });

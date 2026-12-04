@@ -145,7 +145,6 @@
 "tests/api/test_declared_research.py": 0.57,
 "tests/api/test_desktop_compatibility.py": 0.41,
 "tests/api/test_desktop_crashes.py": 2.19,
-"tests/api/test_desktop_logs.py": 0.17,
 "tests/api/test_device_apple_mail.py": 2.93,
 "tests/api/test_device_file_snapshot.py": 0.08,
 "tests/api/test_device_files.py": 1.77,

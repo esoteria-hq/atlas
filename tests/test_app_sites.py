@@ -15,7 +15,7 @@ def test_every_app_with_sites_is_one_atlas_can_connect() -> None:
 @pytest.mark.parametrize(
     ("url", "app"),
     [
-        ("https://github.com/esoteria-hq/atlas-agent/actions/runs/1", "github"),
+        ("https://github.com/acme/storefront/actions/runs/1", "github"),
         ("https://app.hubspot.com/contacts/4421/deals", "hubspot"),
         ("https://app-na2.hubspot.com/contacts/4421/record/0-3/18273645", "hubspot"),
         ("https://www.hubspot.com/pricing", None),

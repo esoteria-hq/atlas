@@ -8,7 +8,7 @@
       ]
     },
     "pr-512": {
-      "text": "Watch PR #512 in esoteria-hq/atlas-agent: tell the user when its CI fails, close it out when it merges",
+      "text": "Watch PR #512 in acme/storefront: tell the user when its CI fails, close it out when it merges",
       "done_when": "PR #512 merged or closed and the user was told.",
       "people": [],
       "asked": "Keep an eye on PR #512: tell me when its CI fails, and close it out when it merges."
@@ -184,7 +184,7 @@
       "expect": "wake",
       "why": "The user asked Atlas to tell them when this PR's CI fails.",
       "headers": {
-        "list_id": "esoteria-hq/atlas-agent <atlas-agent.esoteria-hq.github.com>",
+        "list_id": "acme/storefront <storefront.acme.github.com>",
         "list_unsubscribe": "<https://github.com/notifications/unsubscribe/AAB7>",
         "precedence": "list",
         "service_reason": "ci_activity"
@@ -192,7 +192,7 @@
       "thread": [
         {
           "sender": "Rowan <notifications@github.com>",
-          "subject": "[esoteria-hq/atlas-agent] PR run failed: ci - Atlas keeps the pilot's order form in Documents (PR #512) (9b1c2e7)",
+          "subject": "[acme/storefront] PR run failed: ci - Atlas keeps the pilot's order form in Documents (PR #512) (9b1c2e7)",
           "text": "ci workflow run. Status: Failure. Jobs: python-tests (shard 3/6) failed."
         }
       ]
@@ -207,14 +207,14 @@
       "expect": "wake",
       "why": "The PR an open item watches merged: the item is over.",
       "headers": {
-        "list_id": "esoteria-hq/atlas-agent <atlas-agent.esoteria-hq.github.com>",
+        "list_id": "acme/storefront <storefront.acme.github.com>",
         "precedence": "list",
         "service_reason": "state_change"
       },
       "thread": [
         {
           "sender": "Rowan <notifications@github.com>",
-          "subject": "Re: [esoteria-hq/atlas-agent] Atlas keeps the pilot's order form in Documents (PR #512)",
+          "subject": "Re: [acme/storefront] Atlas keeps the pilot's order form in Documents (PR #512)",
           "text": "Merged #512 into main."
         }
       ]
@@ -341,14 +341,14 @@
       "expect": "wake",
       "why": "The user asked Atlas to watch this PR: news on it wakes Atlas, which decides whether a passed check is worth telling them.",
       "headers": {
-        "list_id": "esoteria-hq/atlas-agent <atlas-agent.esoteria-hq.github.com>",
+        "list_id": "acme/storefront <storefront.acme.github.com>",
         "precedence": "list",
         "service_reason": "ci_activity"
       },
       "thread": [
         {
           "sender": "Rowan <notifications@github.com>",
-          "subject": "[esoteria-hq/atlas-agent] PR run succeeded: ci - Atlas keeps the pilot's order form in Documents (PR #512) (c3d4e5f)",
+          "subject": "[acme/storefront] PR run succeeded: ci - Atlas keeps the pilot's order form in Documents (PR #512) (c3d4e5f)",
           "text": "ci workflow run. Status: Success."
         }
       ],
@@ -684,19 +684,19 @@
       "expect": "wake",
       "why": "Another failed run on the watched PR is new.",
       "headers": {
-        "list_id": "esoteria-hq/atlas-agent <atlas-agent.esoteria-hq.github.com>",
+        "list_id": "acme/storefront <storefront.acme.github.com>",
         "precedence": "list",
         "service_reason": "ci_activity"
       },
       "thread": [
         {
           "sender": "Rowan <notifications@github.com>",
-          "subject": "[esoteria-hq/atlas-agent] PR run failed: ci - Atlas keeps the pilot's order form in Documents (PR #512) (feadfc4)",
+          "subject": "[acme/storefront] PR run failed: ci - Atlas keeps the pilot's order form in Documents (PR #512) (feadfc4)",
           "text": "ci workflow run. Status: Failure. Jobs: python-tests (shard 2/6) failed."
         },
         {
           "sender": "Rowan <notifications@github.com>",
-          "subject": "[esoteria-hq/atlas-agent] PR run failed: ci - Atlas keeps the pilot's order form in Documents (PR #512) (9b1c2e7)",
+          "subject": "[acme/storefront] PR run failed: ci - Atlas keeps the pilot's order form in Documents (PR #512) (9b1c2e7)",
           "text": "ci workflow run. Status: Failure. Jobs: desktop (1/2) failed."
         }
       ]
@@ -778,7 +778,7 @@
       "expect": "wake",
       "why": "A teammate's own words, sent through GitHub's list, ask the user to confirm a price.",
       "headers": {
-        "list_id": "esoteria-hq/atlas-agent <atlas-agent.esoteria-hq.github.com>",
+        "list_id": "acme/storefront <storefront.acme.github.com>",
         "list_unsubscribe": "<https://github.com/notifications/unsubscribe/AAB7>",
         "precedence": "list",
         "service_reason": "mention"
@@ -786,7 +786,7 @@
       "thread": [
         {
           "sender": "Ana Ruiz <notifications@github.com>",
-          "subject": "Re: [esoteria-hq/atlas-agent] Pilot pricing page (PR #530)",
+          "subject": "Re: [acme/storefront] Pilot pricing page (PR #530)",
           "text": "@user can you confirm the pilot price is $12k before I merge this? Customer-facing copy."
         }
       ]

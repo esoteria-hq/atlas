@@ -9,6 +9,7 @@ import logging
 
 import regex
 
+from atlas import files_computer
 from atlas.browser_state import cloud_computer_tools
 from atlas.config import finance_switched_on
 from atlas.connections.reach import Reach
@@ -470,7 +471,9 @@ def _availability(tool: JsonObject, context: ToolContext) -> JsonObject:
     reaches, macs = _reaching(needs, context)
     custom = _custom_connections(needs, context)
     if isinstance(needs, OnTheMac):
-        status["macs"] = [mac.name for mac in macs[:5]]
+        status["macs" if files_computer.on_a_mac() else "computers"] = [
+            mac.name for mac in macs[:5]
+        ]
     else:
         status["connections"] = [
             {"account": reach.connection.described, "state": reach.connection.state}
@@ -616,7 +619,7 @@ _TASK_WORDS = {
     "ReadLinkedInProfile": "profile person",
     "ReadLinkedInCompany": "company page",
     "FindApolloProspects": "prospects leads list find people titles",
-    "SearchMacFiles": "file files finder laptop computer mac",
+    "SearchComputerFiles": "file files finder laptop computer mac",
     "RunMacCommand": (
         "install build test run script npm brew pip project fix change files rename terminal"
         " shell command computer laptop mac windows powershell repository commit"

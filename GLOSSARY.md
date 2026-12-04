@@ -61,12 +61,15 @@ What lets an Account's Atlas work: paid by card every month until cancelled, or 
 _Avoid_: subscription, license, membership, campaign plan (a different thing)
 
 **Own-key plan**:
-The cheaper paid Plan, whose Atlas runs on the user's own model key (OpenAI, Anthropic or OpenRouter), added in Atlas under Settings › Model.
+The cheaper paid Plan, whose Atlas runs on the user's own model key (OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini), added in Atlas under Settings › Model.
 _Avoid_: BYOK plan, developer plan
 
 **Own model key**:
-The user's own key to a model provider (OpenAI, Anthropic or OpenRouter) and the model they chose, saved in Settings › Model after one check with the provider. While it works, every model call of their Atlas goes out on it in place of Esoteria's key; on the Own-key plan Atlas waits without one. Kept sealed beside the Vault; the model never sees it. Not a Secret, which the cloud computer's commands use.
+The user's own key to a model provider (OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini) and the model they chose, saved in Settings › Model after one check with the provider. While it works, every model call of their Atlas goes out on it in place of Esoteria's key; on the Own-key plan Atlas waits without one. Kept sealed beside the Vault; the model never sees it. Not a Secret, which the cloud computer's commands use. A Model server is saved the same way.
 _Avoid_: BYOK, API key (alone), user key
+
+**Model server**:
+A model the user runs themselves (Ollama, LM Studio, llama.cpp's llama-server or vLLM), on their own computer or another on their network, that Atlas runs on in place of a provider's. The user gives its address and the model's name, and a key only if the server asks for one; Atlas checks the server before saving it (the model listed, one tool call, a window big enough for Atlas's instructions). Shown as "My own model" in Settings › Model and Which AI.
 
 **Claude subscription**:
 The model choice of a Self-hosted Atlas whose work runs on the Claude Pro or Max plan the user already pays for, through their own Claude Code login on that computer (or a token from `claude setup-token` pasted on a server), with no model key. Chosen in Settings › Model once Atlas checks Claude Code is signed in; saving a key, or Stop using, switches back. Claude runs every run's turn and the calls beside it (titles, summaries, Auto Review); Atlas still decides every action. A look at a picture, a coding job's model and a Rerun's replay still need a model key.
@@ -155,11 +158,11 @@ Atlas a user runs on their own computer (a Mac mini) with no Gateway in front: t
 _Avoid_: local mode, open-source mode, dev server
 
 **First launch**:
-A Mac app's first opening on a computer never set up: Welcome to Atlas, where the user signs in with Esoteria or skips it, then Where should Atlas work? (On this Mac, or In Esoteria's cloud). On this Mac runs the installer (Setting up Atlas on this Mac) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses first. Windows keeps Welcome and its sign-in alone.
+A Mac app's first opening on a computer never set up: Welcome to Atlas, where the user signs in with Esoteria or presses Run on this Mac. Either runs the installer (Setting up Atlas on this Mac) and opens Atlas again on the engine it set up, whose onboarding asks which AI Atlas uses first. The Linux app does the same and says "this computer" where a Mac says "this Mac". Windows keeps Welcome and its sign-in alone.
 _Avoid_: setup wizard, first run
 
 **Esoteria sign-in**:
-An Account's key a first launch keeps on the computer apart from its connection (`esoteria-sign-in.json`), until the user chooses where Atlas works: Esoteria's cloud connects with it, and On this Mac keeps it beside the Self-hosted Atlas, whose connection it never replaces. It says who the user is and connects nothing yet.
+An Account's key a first launch keeps on the computer apart from its connection (`esoteria-sign-in.json`), beside the Self-hosted Atlas, whose connection it never replaces. It says who the user is and connects nothing yet.
 _Avoid_: account token, login file
 
 **Admin**:
@@ -391,7 +394,7 @@ A screen that fills the main window without the rail or top bar, reached through
 _Avoid_: modal, full-screen page
 
 **Onboarding**:
-The takeover a computer opens on until the user has set Atlas up on it: on a Mac or Windows Let Atlas in (that computer's Permissions: the four that talking to Atlas needs, then calls and files to allow now or later); the website asks for nothing. On a Self-hosted Atlas with no AI yet, Which AI should Atlas use? (the Claude plan, the ChatGPT plan or a key) comes first. It connects no mail: Home offers that once Atlas is open.
+The takeover a computer opens on until the user has set Atlas up on it: on a Mac or Windows Let Atlas in (that computer's Permissions: the four that talking to Atlas needs, then calls and files to allow now or later); the website and Linux, which has no helper, ask for nothing and go straight on to Home. On a Self-hosted Atlas with no AI yet, Which AI should Atlas use? (the Claude plan, the ChatGPT plan or a key) comes first. It connects no mail: Home offers that once Atlas is open.
 _Avoid_: first run, wizard, setup
 
 **Permission**:
@@ -431,7 +434,7 @@ A computer, phone or browser signed in to the user's Account with its own key, l
 _Avoid_: machine, client, seat
 
 **Files**:
-Everything on a Mac that Atlas can find, read, open in its app and change when the user asks, reached through that Mac (`mac_files`) where it sits, and none of it kept on the server; Compose only reads it. Where passwords and sign-ins are kept stays out even when asked, and anything Atlas deletes or saves over goes to the Trash.
+Everything on a Mac that Atlas can find, read, open in its app and change when the user asks, reached through that Mac (`mac_files`) where it sits, and none of it kept on the server; Compose only reads it. On a Self-hosted Atlas off a Mac, the engine reads Files itself, as its own Device: only the folders it reads (Desktop, Documents, Downloads, and documents mounted for it in Docker), which it finds, lists and reads but never changes. Where passwords and sign-ins are kept stays out even when asked, and anything Atlas deletes or saves over goes to the Trash.
 _Avoid_: Mac files, local files, the mirror
 
 **Commands**:
@@ -563,6 +566,10 @@ _Avoid_: inline chat, page chat
 The small window the desktop shows instead of its main window when a launch fails, offering an update, the last version that started on this computer, Copy details and Quit Atlas.
 _Avoid_: crash card (the in-page card when a page throws), error dialog, recovery screen
 
+**Debug report**:
+One file the user saves from Help to attach to a bug report on GitHub: Atlas's logs, how many crash reports came lately (never the reports themselves), and, only when the user includes it, the Trace of the open chat's newest runs, with known secrets masked.
+_Avoid_: logs (one part of it), diagnostics bundle, crash report (a minidump the desktop keeps)
+
 **Page copy**:
 What each page of the desktop's main window last showed, and each chat's newest messages, kept on the user's computer so the next window opens every page and chat with it at once and reads it again quietly behind it. It belongs to one sign-in, each read in it to the shape of what it holds (an app update drops only the reads it reshaped), lasts a week, and sign-out deletes it, files and all; a Forget or Forget everything empties it the same way once Atlas has forgotten, so none of the forgotten words stay on the computer. The server's data is never touched by it. The website keeps none.
 _Avoid_: cache, offline mode, local database
@@ -612,7 +619,7 @@ One way of reaching a person: an email address, a phone number, or a Slack or Wh
 _Avoid_: alias, identity, address (for all of them)
 
 **Reading**:
-Atlas going through everything since its last reading (mail, calendar, CRM, Slack, documents, messages, Glances and Rolodex notes; never another app except through Glances, and never the user's chats with Atlas, which are the Memory upkeep's to read) with its own tools and writing what it learns into the Rolodex's pages: at the top of each hour when something is new (someone's mail or meetings, a Rolodex note, a Glance), within the day's spending limit, which Glances don't count towards, and for one person whenever it is about to use their page. From Glances it writes only about other people and companies; the Memory upkeep reads the same Glances for the user. The first one at or after the user's reading time (21:00) is the day's: it reads Slack and lints, and runs while a CRM or Slack is connected even when nothing else is new. A lasting fact about the user or their business in an email the user sent or a Slack message they wrote, in their own words and never what the message quotes, forwards or shares, it hands to the Memory upkeep as a "you said" line of the Daily file; code checks a Slack message against what the reading already read, never reading Slack again. It never writes Memory itself. What it writes is held apart from the pages until its Reading check ends.
+Atlas going through everything since its last reading (mail, calendar, CRM, Slack, documents, messages, Glances and Rolodex notes; never another app except through Glances, and never the user's chats with Atlas, which are the Memory upkeep's to read) with its own tools and writing what it learns into the Rolodex's pages: at the top of each hour when something is new (someone's mail or meetings, a Rolodex note, a Glance), within the day's spending limit, which Glances don't count towards and a Self-hosted Atlas has none of, and for one person whenever it is about to use their page. From Glances it writes only about other people and companies; the Memory upkeep reads the same Glances for the user. The first one at or after the user's reading time (21:00) is the day's: it reads Slack and lints, and runs while a CRM or Slack is connected even when nothing else is new. A lasting fact about the user or their business in an email the user sent or a Slack message they wrote, in their own words and never what the message quotes, forwards or shares, it hands to the Memory upkeep as a "you said" line of the Daily file; code checks a Slack message against what the reading already read, never reading Slack again. It never writes Memory itself. What it writes is held apart from the pages until its Reading check ends.
 _Avoid_: sync, import, mining, backfill, ingest
 
 **Reading check**:
@@ -1483,7 +1490,7 @@ The company API that serves the model Atlas runs on: OpenAI's, Kimi's or DeepSee
 _Avoid_: provider (that is a connection's company), model provider, LLM vendor
 
 **Trace**:
-Everything one run did, in order: each model call exactly as sent and received, and each tool call with what went in and came out, with their timings, tokens, cost and errors. Only Admins read it, never the user; it goes when its session does, and a session Atlas started itself goes 30 days after its work ended unless a card, a document or a routine still uses it.
+Everything one run did, in order: each model call exactly as sent and received, and each tool call with what went in and came out, with their timings, tokens, cost and errors. The app never shows it; it stays in the profile, a copy goes to the user's own Langfuse only once they set one up, and a Debug report the user saves can carry their open chat's. It goes when its session does, and a session Atlas started itself goes 30 days after its work ended unless a card, a document or a routine still uses it.
 _Avoid_: log, audit log, trajectory, run record
 
 **Rerun**:
@@ -1505,7 +1512,7 @@ rebuilds a session's prompt at its next run, as a new prompt version does.
 _Avoid_: experiment, feature flag, A/B test (the comparison, not the switch)
 
 **Test set**:
-Real runs an Admin saved by name to Rerun before a release, each named by its user and run; kept in Esoteria's Langfuse, never in the code, and an item from a session the user deleted goes with it.
+Real runs an Admin saved by name to Rerun before a release, each named by its user and run; kept in the Langfuse Traces are copied to, never in the code, and an item from a session the user deleted goes with it.
 _Avoid_: golden set, eval set, dataset (Langfuse's word for it)
 
 **Desktop beat**:
@@ -1604,7 +1611,7 @@ The former name for the pages Atlas kept from Mac documents beside the Rolodex; 
 _Avoid_: Knowledge, wiki (alone), knowledge base, topics library
 
 **First fill**:
-The Rolodex's readings of each source as it is connected (mail and calendar, a CRM, iMessage, the Mac's documents; never Slack or another app), one after another and newest first, until three years of mail and messages and five of documents are read or its spending limit is reached.
+The Rolodex's readings of each source as it is connected (mail and calendar, a CRM, iMessage, the Mac's documents; never Slack or another app), one after another and newest first, until three years of mail and messages and five of documents are read or its spending limit is reached (a Self-hosted Atlas's has none).
 _Avoid_: backfill, initial sync, cold start, first read
 
 **Touches**:

@@ -9,7 +9,8 @@ import { MAX_BUILD_AGE_DAYS } from "../../../shared/client-version";
 import { readyToInstall } from "../../../shared/update-phase";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
-import { UPDATING, useInstallUpdate, useUpdateState } from "./use-update";
+import { reinstall, UPDATING, useInstallUpdate, useUpdateState } from "./use-update";
+import { useSelfHosted } from "../../api/self-hosted";
 
 /** A newer Atlas on a screen with no rail (Welcome, Signed out, the plan): the version and Restart
  * to update, or nothing. */
@@ -108,6 +109,7 @@ function TooOld({ state }: { state: NonNullable<ReturnType<typeof useUpdateState
   const { busy, failure, install, check } = useInstallUpdate();
   const box = useRef<HTMLDivElement>(null);
   const download = useDownloadPage();
+  const selfHosted = useSelfHosted();
   useEffect(() => {
     // The notice itself takes focus: its key may be held while Atlas hasn't answered.
     box.current?.focus();
@@ -185,9 +187,7 @@ function TooOld({ state }: { state: NonNullable<ReturnType<typeof useUpdateState
           )}
         </p>
         {!state.canUpdate && (
-          <output className="mt-3 text-meta">
-            Reinstall Atlas from the setup link Esoteria sent you to update this build.
-          </output>
+          <output className="mt-3 text-meta">{reinstall(selfHosted)} to update this build.</output>
         )}
         {state.error && <output className="mt-3 text-meta">{state.error}</output>}
         {failure && <output className="mt-3 text-meta">{failure}</output>}

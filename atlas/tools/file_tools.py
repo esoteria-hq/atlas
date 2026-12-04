@@ -50,7 +50,7 @@ from atlas.tools.line_pages import (
     numbered,
     offset_of,
 )
-from atlas.tools.mac_files import ON_THE_MAC, read_on_mac
+from atlas.tools.mac_files import ON_THE_MAC, read_on_mac, worded
 from atlas.tools.registry import (
     AsItRuns,
     Effects,
@@ -614,7 +614,7 @@ _SEARCH_SCHEMA: JsonObject = {
         " target files finds files whose name matches pattern as a glob ('*.csv'). path is a"
         " folder or file: saved/ (default, this session's saved results), notepad/ (this chat's"
         " Notepad), or ~/ or a folder in it on the cloud computer; file_glob keeps to file names"
-        " like '*.csv'. Not for files on the user's Mac (SearchMacFiles) or in their Drive or"
+        " like '*.csv'. Not for files on the user's Mac (SearchComputerFiles) or in their Drive or"
         " OneDrive (SearchConnectedFiles). Returns the matches with the lines around them, the"
         " files that match or the count per file, and next_offset when there are more."
     ),
@@ -737,6 +737,7 @@ register(
     "Read",
     _READ_SCHEMA,
     read,
+    in_toolset=lambda _toolset: worded(_READ_SCHEMA),
     namespace="atlas",
     step=Step(("read", "a file on the cloud computer"), about=step_words.read_file),
     status="reading",
@@ -746,6 +747,7 @@ register(
     "SearchFiles",
     _SEARCH_SCHEMA,
     search_files,
+    in_toolset=lambda _toolset: worded(_SEARCH_SCHEMA),
     namespace="atlas",
     step=Step(
         ("search", "files on the cloud computer"),

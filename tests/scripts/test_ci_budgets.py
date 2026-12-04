@@ -1,5 +1,7 @@
 """Keep CI fast: a job or a named check over its budget fails, naming its time and its budget."""
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, cast
@@ -21,6 +23,7 @@ def job(name: str, setup: int, running: int, after: int = 3) -> dict[str, Any]:
 
     return {
         "name": name,
+        "labels": ["atlas-ci"],
         "started_at": at(0),
         "completed_at": at(setup + running + after),
         "steps": [
@@ -34,11 +37,49 @@ def job(name: str, setup: int, running: int, after: int = 3) -> dict[str, Any]:
     }
 
 
+def test_a_failed_job_read_shows_the_api_error(tmp_path: Path) -> None:
+    gh = tmp_path / "gh"
+    gh.write_text("#!/bin/sh\nprintf '%s\\n' 'gh: Server Error (HTTP 502)' >&2\nexit 1\n")
+    gh.chmod(0o755)
+    done = subprocess.run(
+        [sys.executable, str(REPO / "scripts/ci_budgets.py"), "jobs"],
+        env=os.environ
+        | {
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "GITHUB_REPOSITORY": "example/atlas",
+            "GITHUB_RUN_ID": "42",
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert done.returncode != 0
+    assert "gh: Server Error (HTTP 502)" in done.stderr
+
+
+def test_the_cloud_workflows_machine_picker_checks_nothing_to_time() -> None:
+    # It runs on our machine and only picks where the cloud suite runs (merge run 47321840397).
+    picker = job("cloud-computer / where", setup=8, running=4)
+    picker["conclusion"] = "success"
+    for step in picker["steps"]:
+        step["name"] = "Run python3 scripts/own_runners.py"
+
+    assert over([picker], BUDGETS) == ([], [])
+
+
 def test_jobs_within_their_budgets_pass() -> None:
     lines, problems = over([job("desktop (2/4)", 8, 24)], BUDGETS)
 
     assert problems == []
     assert lines == ["desktop (2/4): setup 8/25 s, running 24/45 s, total 35/70 s"]
+
+
+def test_mixed_runners_only_hold_jobs_on_our_machine_to_their_budgets() -> None:
+    selector = job("changes", 1, 20) | {"labels": ["ubuntu-24.04"]}
+    _, problems = over([selector, job("python-static", 30, 30)], BUDGETS)
+
+    assert problems == ["python-static: setup took 30 s, over its budget of 25 s"]
 
 
 def test_a_slow_job_is_named_with_its_time_and_its_budget() -> None:
@@ -76,8 +117,59 @@ def test_a_job_with_no_budget_fails_so_a_new_job_gets_one() -> None:
     assert problems == ["lighthouse: no budget in .github/ci-budgets.json; add one"]
 
 
+def test_a_called_cloud_service_shard_has_a_budget() -> None:
+    called = yaml.safe_load((REPO / ".github/workflows/cloud-computer.yml").read_text())
+    service = called["jobs"]["service"]["name"].replace("${{ matrix.shard }}", "2")
+    name = f"cloud-computer / {service}"
+
+    assert over([job(name, setup=8, running=143)], BUDGETS)[1] == []
+    _, problems = over([job(name, setup=8, running=171)], BUDGETS)
+    assert problems == [
+        f"{name}: running took 171 s, over its budget of 170 s",
+        f"{name}: total took 182 s, over its budget of 180 s",
+    ]
+
+
+@pytest.mark.parametrize("steps", [[], None])
+def test_a_successful_owned_job_with_no_timing_data_cannot_pass(steps: Any) -> None:
+    record = job("formal", setup=8, running=50) | {"steps": steps, "conclusion": "success"}
+
+    assert over([record], BUDGETS) == (
+        [],
+        ["formal: no completed timing data for its checking steps"],
+    )
+
+
+@pytest.mark.parametrize("total", [0, 3])
+def test_an_empty_or_partial_job_listing_cannot_pass(tmp_path: Path, total: int) -> None:
+    jobs = "[]" if total == 0 else '[{"name":"check","labels":["atlas-ci"]}]'
+    command = tmp_path / "gh"
+    command.write_text(f"#!/bin/sh\nprintf '%s\\n' '{{\"total_count\":{total},\"jobs\":{jobs}}}'\n")
+    command.chmod(0o755)
+    checked = subprocess.run(
+        [sys.executable, str(REPO / "scripts" / "ci_budgets.py"), "jobs"],
+        env=os.environ
+        | {
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "GITHUB_REPOSITORY": "esoteria-hq/atlas",
+            "GITHUB_RUN_ID": "47242092848",
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert checked.returncode == 1
+    assert "GitHub returned an empty or incomplete job list" in checked.stderr
+
+
 def test_the_check_job_and_a_job_that_checked_nothing_are_not_held() -> None:
-    skipped: dict[str, Any] = {"name": "formal", "started_at": None, "completed_at": None}
+    skipped: dict[str, Any] = {
+        "name": "formal",
+        "labels": [],
+        "started_at": None,
+        "completed_at": None,
+    }
 
     assert over([job("check", 50, 50), skipped], BUDGETS) == ([], [])
 
@@ -87,6 +179,8 @@ def test_every_job_ci_yml_runs_has_a_budget() -> None:
     jobs = cast(dict[str, dict[str, Any]], workflow["jobs"])
     names: set[str] = set()
     for key, spec in jobs.items():
+        if "uses" in spec:
+            continue
         matrix: dict[str, Any] = spec.get("strategy", {}).get("matrix", {})
         include = cast(list[dict[str, str]] | str, matrix.get("include", []))
         named = str(spec.get("name", key))

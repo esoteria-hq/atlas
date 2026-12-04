@@ -140,6 +140,30 @@ assert.throws(
     )
 
 
+def test_a_sign_in_succeeds_keeping_its_key_apart_until_off(tmp_path: Path) -> None:
+    kept = tmp_path / "esoteria-sign-in.json"
+    _node(
+        f"""
+import assert from 'node:assert/strict';
+import {{ createRequire }} from 'node:module';
+import {{ existsSync, readFileSync }} from 'node:fs';
+const require = createRequire(import.meta.url);
+const own = async () => 'cancelled';
+const ipcMain = {{ _invokeHandlers: new Map([['atlas:sign-in-start', own]]) }};
+const change = {{ name: 'sign-in-succeeds', channel: 'atlas:sign-in-start', path: {str(kept)!r} }};
+assert.deepEqual(faults.appSignInSucceeds(change, ipcMain, require), ['atlas:sign-in-start']);
+assert.equal(existsSync(change.path), false);
+assert.equal(await ipcMain._invokeHandlers.get('atlas:sign-in-start')(), 'signed-in');
+assert.deepEqual(JSON.parse(readFileSync(change.path, 'utf8')), {{
+  server_url: 'https://atlas.esoteria.ai',
+  token: 'verify-sign-in',
+}});
+faults.appFault({{ name: 'off' }}, ipcMain);
+assert.equal(ipcMain._invokeHandlers.get('atlas:sign-in-start'), own);
+"""
+    )
+
+
 def test_a_kept_profile_or_a_website_run_takes_no_fault() -> None:
     _node(
         """

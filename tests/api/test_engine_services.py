@@ -3,6 +3,9 @@ running (every concern `atlas serve` runs, the apps' watch and the briefs), ever
 and piece of work starts as the engine starts and closes as it stops, each after what it needs
 (docs/adr/2026-11-09-engine-services-declare-what-they-need.md)."""
 
+from pathlib import Path
+
+import pytest
 from fastapi.testclient import TestClient
 
 from atlas.api.app import create_app
@@ -24,7 +27,11 @@ def test_every_declared_concern_starts_with_the_engine_and_closes_when_it_stops(
     fake_tavily: FakeTavily,
     fake_blitz: FakeBlitz,
     clock: MovableClock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # The engine's own Device reads files from HOME: an empty stand-in, never the developer's.
+    monkeypatch.setenv("HOME", str(tmp_path / "stand-in-home"))
     app = create_app(
         openai=fake_openai.client(),
         clock=clock,

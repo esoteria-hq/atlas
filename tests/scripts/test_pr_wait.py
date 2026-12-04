@@ -12,8 +12,8 @@ import pytest
 SCRIPT = (
     Path(__file__).resolve().parents[2] / ".claude" / "skills" / "full-send" / "scripts" / "pr-wait"
 )
-REPO = "esoteria-hq/atlas-agent"
-RUNS = "https://github.com/esoteria-hq/atlas-agent/actions/runs"
+REPO = "esoteria-hq/atlas"
+RUNS = "https://github.com/esoteria-hq/atlas/actions/runs"
 
 # `gh pr checks 156 --json name,bucket,link,description` on a draft: every job skipped.
 DRAFT_CHECKS = [

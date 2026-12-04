@@ -51,11 +51,14 @@ suppress redundant notifications.
 `PUT /recordings/{uuid}/audio` bounds the body to 400 MiB (about nine and a half hours at the
 96 kbps both desktops record), streams it to an atomic file under `paths.recordings_dir`,
 verifies its SHA-256, then acknowledges storage before asynchronous processing.
-`create_app(meeting_transcriber=)` takes the fake in tests; production uses
-`voice.meeting_stt.DeepgramMeetings` (stereo AAC, its speaker bleed cancelled from the mic by
-`voice.bleed` and sent as FLAC, or as recorded when that fails; its channels apart, sent by
-`integrations.deepgram`'s batch client; each voice's words make whole lines, in the order they
-began). A transcriber answers a `MeetingTranscript`: the turns, and whether the mic heard the
+`create_app(meeting_transcriber=)` takes the fake in tests. The default is
+`voice.local_meeting_stt.ParakeetMeetings`. It cancels speaker bleed, runs Parakeet locally in
+overlapping windows on each channel, and uses the desktop speaker timeline when present or local
+Nemotron to label the system channel. The recording processor retains the audio for retry if the
+first model download or transcription fails. `meeting_transcription: deepgram` under `voice:` selects
+`voice.meeting_stt.DeepgramMeetings`, which sends the cleaned stereo FLAC or original recording
+to Deepgram. Both build whole lines for each speaker in the order they began. A transcriber
+answers a `MeetingTranscript`: the turns, and whether the mic heard the
 speakers, which the recording keeps in its `speaker_bleed` column (not its capture metadata, which
 the Mac sends and can't know this) and `Recording.speaker_bleed` serves to the meeting's page;
 the write-up's input leaves it out. Deepgram listens for the meeting's own names as keyterms (`voice.vocabulary.meeting_words`):
@@ -70,7 +73,8 @@ it ends, however it ends (`integrations.deepgram.log_listened`, INFO, or WARNING
 was cancelled): `Deepgram meeting <recording id>`, the seconds Deepgram measured, the bytes sent,
 how long it was open, the HTTP status with Deepgram's `err_msg` or the error, and the words
 returned, never the audio or the words. Deepgram listening has no price in the engine, so no cost
-is recorded for it. Two process at a time, startup resumes interrupted jobs, and `recording.retry`
+is recorded for it. Two jobs can process at a time, with local inference serialized. Startup
+resumes interrupted jobs, and `recording.retry`
 retries a failed transcript with its kept audio. `transcript.download` exports timed plain
 text; `transcript.rename-speaker` corrects all matching speaker turns (without starting a new
 write-up: `write_up.rewrite` does, on the user's ask).

@@ -4,7 +4,8 @@
 import type { UpdateState } from "../../../preload/bridge";
 import { readyToInstall, type UpdatePhase } from "../../../shared/update-phase";
 import { Button } from "../../components/ui/button";
-import { UPDATING, useInstallUpdate, useUpdateState } from "../shell/use-update";
+import { reinstall, UPDATING, useInstallUpdate, useUpdateState } from "../shell/use-update";
+import { useSelfHosted } from "../../api/self-hosted";
 import { WhatsNewList } from "../shell/UpdateCard";
 import { SettingsFrame } from "./SettingsPage";
 import { CARD, Group, Row, ROWS } from "./settings-parts";
@@ -28,7 +29,10 @@ const NEWER: Record<
   installing: () => "Saving your drafts and preparing the update.",
 };
 
-export function updateWords(state: UpdateState | null): Said {
+export function updateWords(
+  state: UpdateState | null,
+  { selfHosted = false }: { selfHosted?: boolean } = {},
+): Said {
   if (!state) return { title: "Atlas", sub: "Checking for a newer Atlas." };
   const { current, latest, phase } = state;
   if (phase === "failed")
@@ -39,7 +43,7 @@ export function updateWords(state: UpdateState | null): Said {
   if (phase === "checking") return { title: `Atlas ${current}`, sub: "Checking for updates." };
   if (state.available && latest) {
     const sub = !state.canUpdate
-      ? `This build can't update itself. Reinstall Atlas from the setup link Esoteria sent you.`
+      ? `This build can't update itself. ${reinstall(selfHosted)}.`
       : NEWER[phase](latest, state);
     return { title: `Atlas ${latest} is available`, sub };
   }
@@ -55,7 +59,7 @@ export function updateWords(state: UpdateState | null): Said {
 export function UpdatesTab() {
   const state = useUpdateState();
   const { busy, failure, install, check } = useInstallUpdate();
-  const said = updateWords(state);
+  const said = updateWords(state, { selfHosted: useSelfHosted() });
   const installable = readyToInstall(state);
   return (
     <SettingsFrame tab="updates">

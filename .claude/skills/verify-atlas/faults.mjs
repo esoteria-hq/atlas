@@ -1,9 +1,10 @@
 // Fault switches (`fault <name>`): a throwaway run's app or engine misbehaves on purpose, so a
 // recipe can show what the user sees when a Stop is refused, an answer comes late, a passkey or a
 // sign-in fails, or a card is withdrawn with no reason; and so a recipe can reach a first run's
-// screens: a computer never signed in (`never-signed-in`), and a just-paid Atlas still being built
+// screens: a computer never signed in (`never-signed-in`), a just-paid Atlas still being built
 // (`setting-up`, then `built`), each by rewriting the run's own sign-in file and reopening the
-// app. Never on a kept profile or a website run.
+// app, and a first launch's sign-in that the browser finished (`sign-in-succeeds`). Never on a
+// kept profile or a website run.
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import net from "node:net";
@@ -28,6 +29,7 @@ export const FAULT_NAMES = [
   "drop",
   "passkey-fails",
   "sign-in-fails",
+  "sign-in-succeeds",
   "never-signed-in",
   "setting-up",
   "built",
@@ -115,6 +117,24 @@ export function appFault(change, ipcMain) {
   kept[change.channel] = own;
   handlers.set(change.channel, async () => {
     throw new Error(change.words);
+  });
+  return Object.keys(kept);
+}
+
+/** Runs in the app's main process: Continue with Google or Microsoft ends signed in with no browser
+ * and no Esoteria server, keeping the key apart from client.json at `change.path` as main does on a
+ * first launch where Atlas runs here (main/self-hosting/esoteria-sign-in.ts). `fault off` gives the
+ * app its own sign-in back. Returns the channels changed. */
+export function appSignInSucceeds(change, ipcMain, require) {
+  const { writeFileSync } = require("node:fs");
+  const handlers = ipcMain._invokeHandlers;
+  if (!(handlers instanceof Map)) throw new Error("this Electron keeps its IPC handlers elsewhere");
+  const kept = (globalThis.__atlasVerifyFaults ??= {});
+  kept[change.channel] ??= handlers.get(change.channel);
+  handlers.set(change.channel, async () => {
+    const key = { server_url: "https://atlas.esoteria.ai", token: "verify-sign-in" };
+    writeFileSync(change.path, JSON.stringify(key), { mode: 0o600 });
+    return "signed-in";
   });
   return Object.keys(kept);
 }
@@ -253,6 +273,16 @@ export async function fault({ state, args, rpc, withMain, fail }) {
     const change = { name, channel: FAILING_CHANNELS[name], words: `verify fault: ${name}` };
     const failing = await inMainProcess(state.inspectPort, appFault, change);
     return `failing in the app: ${failing.join(", ")} (until \`fault off\` or the app restarts)`;
+  }
+  if (name === "sign-in-succeeds") {
+    if (!state.inspectPort) fail("this run's app has no inspector: start the run again with up");
+    const change = {
+      name,
+      channel: "atlas:sign-in-start",
+      path: join(state.home, "esoteria-sign-in.json"),
+    };
+    await inMainProcess(state.inspectPort, appSignInSucceeds, change);
+    return "Continue with Google or Microsoft now signs in at once, keeping its key apart in esoteria-sign-in.json (until `fault off` or the app restarts)";
   }
   if (name === "never-signed-in" || name === "setting-up") {
     if (!state.inspectPort) fail("this run's app has no inspector: start the run again with up");

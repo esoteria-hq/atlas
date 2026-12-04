@@ -38,6 +38,26 @@ def test_trace_list_says_so_when_there_are_no_runs(isolated_home: Path) -> None:
     assert atlas(isolated_home, "trace", "list") == "No runs yet.\n"
 
 
+def test_trace_list_can_run_without_loading_the_other_reports(isolated_home: Path) -> None:
+    script = (
+        "import sys\n"
+        "for name in ('trace_proactive', 'trace_timeline', 'trace_why', 'integrations.langfuse'):\n"
+        "    sys.modules[f'atlas.{name}'] = None\n"
+        "from atlas.cli import main\n"
+        "main(['trace', 'list'])\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        env={**os.environ, "ATLAS_HOME": str(isolated_home)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "No runs yet.\n"
+
+
 def test_trace_list_says_a_run_still_in_its_stage_and_since_when(isolated_home: Path) -> None:
     still = woke("still-waiting", "waiting", "answer")
     moved = woke("moved-on", "stuck", "the sign-in failed")

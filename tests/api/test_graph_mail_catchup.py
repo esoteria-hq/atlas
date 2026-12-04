@@ -255,6 +255,7 @@ def test_a_restart_gives_an_interrupted_mailbox_its_quiet_retries_again_before_a
     """Atlas retries a source quietly only while it runs, so the day it was stopped is no part of
     the 15 minutes a source may stay Interrupted before its card (2026-11-08: "Atlas stopped
     watching Outlook" came at a restart a day later, before the first retry)."""
+    monkeypatch.setattr("atlas.api.stuck_connections.PASS_EVERY", 0.05)
     passes = Passes(monkeypatch, "atlas.api.stuck_connections.sync")
     paths.config_file().write_text("proactivity:\n  catchup_days: 14\n")
     fake_openai.reply("Connection assessed quietly.")

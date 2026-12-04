@@ -1,13 +1,14 @@
 // Filter 1, on the Mac with no AI (.scratch/llm-wiki/spec.md, Reading the Mac): what Atlas may see
 // of the rep's files. Only the folders switched on; only the kinds it reads; nothing hidden, or inside a
 // hidden folder, an app or a code folder (one holding .git, or named node_modules, dist and the
-// like). A listing also leaves out what is over the size and pages the engine asks for (files.ts).
+// like), nor where keys and sign-ins are kept (`isSecret`, off-limits.ts). A listing also leaves out what is over the size and pages the engine asks for (files.ts).
 // A file's folder is where it really is, so Desktop and Documents kept in iCloud Drive still go by
 // their own switches.
 import { lstat, realpath } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { MAC_FOLDERS, type MacFolder } from "../../preload/bridge";
 import { FOLDER_PATHS } from "./folders";
+import { isSecret } from "./off-limits";
 
 export const KINDS_READ = new Set([
   ".pdf",
@@ -93,7 +94,7 @@ export class Reach {
     if (!root || real === root.real) return { kind: "out_of_reach" };
     if (!this.on.has(root.folder)) return { kind: "switched_off", folder: root.folder };
     const below = real.slice(root.real.length + 1).split("/");
-    if (basename(real).startsWith(".")) return { kind: "out_of_reach" };
+    if (basename(real).startsWith(".") || isSecret(real)) return { kind: "out_of_reach" };
     let folder = root.real;
     for (const name of ["", ...below.slice(0, -1)]) {
       folder = name ? join(folder, name) : folder;

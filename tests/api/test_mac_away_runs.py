@@ -1,7 +1,8 @@
 """While the user's Mac is away (asleep, or Atlas not open on it), no run is offered a tool that
 needs it, and each run's Task note says the Mac is offline; once it is back on the line, its runs
 are offered those tools again and the note says nothing of it. Live, background runs called
-SearchMacFiles and ListMacFolder 53 times in two hours against a sleeping Mac (2026-11-17)."""
+SearchComputerFiles and ListComputerFolder 53 times in two hours against a sleeping Mac
+(2026-11-17)."""
 
 import json
 from typing import Any
@@ -18,8 +19,8 @@ OFFLINE = (
     "Rowan's MacBook Pro is offline (asleep, or Atlas isn't open on it), so its files, notes,"
     " messages and apps can't be reached in this run."
 )
-MAC_TOOLS = ("SearchMacFiles", "ListMacFolder")
-LOOK_FOR_MAC_TOOLS = ToolCall("GetDynamicTools", {"namespace": "mac"}, call_id="look")
+MAC_TOOLS = ("SearchComputerFiles", "ListComputerFolder")
+LOOK_FOR_MAC_TOOLS = ToolCall("GetDynamicTools", {"namespace": "computer"}, call_id="look")
 
 
 def notes_sent(body: Json) -> str:
@@ -40,10 +41,11 @@ def tools_found(fake_openai: FakeOpenAI) -> set[str]:
     return {tool["name"] for tool in output.get("tools", [])}
 
 
-def a_chat_looks(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:
-    """A chat whose model looks for the Mac's tools: its first request."""
+def a_chat_looks(fake_openai: FakeOpenAI, rpc: Rpc, namespace: str = "computer") -> Json:
+    """A chat whose model looks for the Mac's tools in `namespace` (the Files tools', else the
+    Mac's apps' `mac`): its first request."""
     before = len(fake_openai.requests)
-    fake_openai.reply(LOOK_FOR_MAC_TOOLS)
+    fake_openai.reply(ToolCall("GetDynamicTools", {"namespace": namespace}, call_id="look"))
     fake_openai.reply("Done.")
     rpc.submit(rpc.call("session.create")["session_id"], "Find the Acme MSA on my Mac")
     return fake_openai.requests[before]
@@ -67,7 +69,7 @@ def test_a_mac_app_never_switched_on_stays_findable_while_the_mac_is_away(
     with mac_on_the_line(client, "mac_files"):
         pass
 
-    a_chat_looks(fake_openai, rpc)
+    a_chat_looks(fake_openai, rpc, "mac")
 
     assert "SearchIMessages" in tools_found(fake_openai), (
         "the user can still be asked to connect it"
@@ -157,7 +159,7 @@ def _back_mid_run(client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, call: T
 def test_a_mac_tool_left_out_while_the_mac_was_away_runs_once_the_mac_is_back(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    search = ToolCall("SearchMacFiles", {"words": "Acme MSA"}, call_id="search")
+    search = ToolCall("SearchComputerFiles", {"words": "Acme MSA"}, call_id="search")
 
     found = _back_mid_run(client, rpc, fake_openai, search)
 
@@ -167,7 +169,11 @@ def test_a_mac_tool_left_out_while_the_mac_was_away_runs_once_the_mac_is_back(
 def test_a_mac_tool_left_out_while_the_mac_was_away_runs_from_the_catalog_once_it_is_back(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    named = {"namespace": "mac", "toolName": "SearchMacFiles", "arguments": {"words": "Acme"}}
+    named = {
+        "namespace": "computer",
+        "toolName": "SearchComputerFiles",
+        "arguments": {"words": "Acme"},
+    }
     search = ToolCall("CallDynamicTool", named, call_id="search")
 
     found = _back_mid_run(client, rpc, fake_openai, search)

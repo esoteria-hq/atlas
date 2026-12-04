@@ -232,6 +232,44 @@ describe("the box's profile", () => {
     }
   });
 
+  it("keeps where keys and sign-ins are kept unreadable at any depth: a project's, a copied home's", () => {
+    for (const path of [
+      "/Users/dana/Documents/old-mac/.aws/credentials",
+      "/Users/dana/Documents/project/.ssh/config",
+      "/Users/dana/Documents/project/.SSH",
+      "/System/Volumes/Data/Users/dana/Documents/old-mac/.Aws/credentials",
+      "/Volumes/Backup/Users/dana/.gnupg/pubring.kbx",
+      "/Users/dana/Documents/old-mac/.config/gcloud/credentials.db",
+      "/Users/dana/Work/site/.docker/config.json",
+      "/Users/dana/Work/site/.netrc",
+      "/Users/dana/Documents/old-mac/Library/Keychains/login.keychain-db",
+      "/Users/dana/Documents/old-mac/Library/Application Support/Google/Chrome/Default/Cookies",
+    ]) {
+      expect(isUnreadable(path), path).toBe(true);
+    }
+  });
+
+  it("keeps a project's look-alikes readable, and Docker's folder off-limits at home alone", () => {
+    for (const path of [
+      "/Users/dana/Work/site/.docker/Dockerfile",
+      "/Users/dana/Work/site/.sshrc",
+      "/Users/dana/Work/my.aws/notes.md",
+      "/Users/dana/Work/aws/credentials.md",
+      "/Users/dana/Work/site/.kubeconfig",
+      "/Users/dana/Work/site/.config/gcloud-notes.md",
+      "/Users/dana/Work/Library/Keychains-notes.md",
+    ]) {
+      expect(isUnreadable(path), path).toBe(false);
+    }
+    for (const path of [
+      "/Users/dana/.docker/run/docker.sock",
+      "/Users/dana/.kube/config",
+      "/Users/dana/.azure/msal_token_cache.json",
+    ]) {
+      expect(isUnreadable(path), path).toBe(true);
+    }
+  });
+
   it.each([
     ["the default ~/.atlas", "/Users/dana/.atlas"],
     ["another ATLAS_HOME", "/Users/dana/atlas-profiles/trial"],

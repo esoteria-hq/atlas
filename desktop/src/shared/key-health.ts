@@ -5,7 +5,17 @@
 // does with the globe key besides Atlas. The words live here once, so Settings and the capsule
 // never disagree; each names the key that does work, and never blames the keyboard. Shared by main
 // and the renderer.
-import { type Chord, type KeyName, accelerator, chordName } from "./keys";
+import {
+  type Chord,
+  type KeyChoices,
+  type KeyName,
+  FN_STAND_IN,
+  accelerator,
+  chordName,
+  keyNameFor,
+  keysHold,
+  sameChord,
+} from "./keys";
 
 /** Why the tap isn't hearing the keys. */
 export type KeyTrouble =
@@ -21,7 +31,8 @@ export interface KeysHealth {
   trouble: KeyTrouble | null;
   /** The chord Dictate is on while fn can't be heard; null when it needs none or none was free. */
   backup: Chord | null;
-  /** The chords another app holds, so pressing them never reaches Atlas. */
+  /** The chords another app holds, so pressing them never reaches Atlas; on Linux Dictate too when
+   * another app holds every backup chord, its only keys there. */
   taken: KeyName[];
   /** What macOS also does when the globe key is let go (a verb phrase); null for Do Nothing, off
    * a Mac, or Dictate not on fn. */
@@ -66,7 +77,7 @@ export function troubleOf(error: string): KeyTrouble {
 // Dictate's backup chords, tried in order (old Atlas FALLBACK_SUMMON_HOTKEY and its ladder): each
 // one Carbon can hold, none macOS keeps or typing sets off.
 export const BACKUP_DICTATE: readonly Chord[] = [
-  { code: "Space", keycode: 49, modifiers: ["option", "shift"] },
+  FN_STAND_IN,
   { code: "Space", keycode: 49, modifiers: ["control", "shift"] },
   { code: "KeyD", keycode: 2, modifiers: ["option", "shift"] },
 ];
@@ -82,6 +93,23 @@ export function pickBackup(
   }
   return null;
 }
+
+/** The keys as Dictate is pressed on them now, for the words that name it: on Linux, which has no
+ * helper (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), fn is never heard, so Dictate is
+ * its backup chord, tapped, and none before main holds one; elsewhere the user's own choice. */
+export function dictateKeysNow(
+  choices: KeyChoices,
+  health: KeysHealth,
+  platform: string,
+): KeyChoices | null {
+  if (platform !== "linux" || choices.dictate !== "fn") return choices;
+  return health.backup ? { ...choices, dictate: health.backup, dictateMode: "tap" } : null;
+}
+
+/** Dictate's key as Settings, the tray and the notices name it: the key it is pressed on now, or,
+ * with none held, the one chosen, which another app then has (`KeysHealth.taken`). */
+export const dictateKeyWord = (choices: KeyChoices, health: KeysHealth, platform: string): string =>
+  keyNameFor({ key: (dictateKeysNow(choices, health, platform) ?? choices).dictate, platform });
 
 /** A chord as this computer names it: ⌥⇧Space on a Mac, Alt+Shift+Space on Windows. */
 export const chordWord = (chord: Chord, platform: string): string =>
@@ -109,7 +137,7 @@ export type KeyFix =
   | { kind: "grant"; grant: "accessibility" | "input_monitoring"; label: string }
   | { kind: "retry"; label: string }
   | { kind: "globe"; label: string }
-  /** Opens that key's picker, listening for a new chord (on a Mac, where keys can be chosen). */
+  /** Opens that key's picker, listening for a new chord (on a Mac and Linux). */
   | { kind: "change"; key: KeyName; label: string };
 
 export interface KeyNotice {
@@ -129,10 +157,17 @@ export interface KeyWords {
   platform: string;
 }
 
+/** The tap's trouble as the user is told it. Linux has no helper
+ * (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), so there it is nothing the user can fix,
+ * and nothing is said. */
+const troubleSaid = (health: KeysHealth, platform: string): KeyTrouble | null =>
+  platform === "linux" ? null : health.trouble;
+
 /** Each thing wrong with the keys, in the order the rep should fix them; empty when all is well. */
 export function keyNotices(health: KeysHealth, words: KeyWords): KeyNotice[] {
   const notices: KeyNotice[] = [];
-  if (health.trouble) notices.push(troubleNotice(health, health.trouble, words));
+  const trouble = troubleSaid(health, words.platform);
+  if (trouble) notices.push(troubleNotice(health, trouble, words));
   for (const key of health.taken) {
     const name = key === "dictate" ? words.dictate : words.compose;
     notices.push({
@@ -140,7 +175,9 @@ export function keyNotices(health: KeysHealth, words: KeyWords): KeyNotice[] {
       title: `Another app uses ${name}.`,
       body: `So ${key === "dictate" ? "Dictate" : "Talk to Atlas"} can't. Change that app's shortcut, or choose another key here.`,
       fix:
-        words.platform === "darwin" ? { kind: "change", key, label: "Choose another key" } : null,
+        words.platform === "darwin" || words.platform === "linux"
+          ? { kind: "change", key, label: "Choose another key" }
+          : null,
     });
   }
   if (health.composeAlso && !health.taken.includes("compose"))
@@ -209,20 +246,28 @@ function troubleNotice(health: KeysHealth, trouble: KeyTrouble, words: KeyWords)
   }
 }
 
-/** The Dictate card's line while fn can't be heard and a backup chord stands in; null without one. */
+/** The Dictate card's line while fn can't be heard and a backup chord stands in; null without one.
+ * On Linux fn is never heard and the backup is simply Dictate's key, so it is said only when another
+ * app has Alt+Shift+Space and Dictate is on a later one. */
 export function backupLine(health: KeysHealth, words: KeyWords): string | null {
   if (!health.backup) return null;
-  return `${words.dictate} can't be heard right now, so Dictate is on ${chordWord(health.backup, words.platform)} for now: tap it to start and tap it again to stop.`;
+  const backup = chordWord(health.backup, words.platform);
+  if (!keysHold(words.platform))
+    return sameChord(health.backup, FN_STAND_IN)
+      ? null
+      : `Another app uses ${chordWord(FN_STAND_IN, words.platform)}, so Dictate is on ${backup}.`;
+  return `${words.dictate} can't be heard right now, so Dictate is on ${backup} for now: tap it to start and tap it again to stop.`;
 }
 
 /** The capsule's one line when the keys first can't start this launch: what's wrong, the key that
  * works meanwhile, and where the fix is. */
 export function keysCapsuleLine(health: KeysHealth, words: KeyWords): string | null {
-  if (!health.trouble) return null;
+  const trouble = troubleSaid(health, words.platform);
+  if (!trouble) return null;
   const backup = health.backup
     ? `, so Dictate is on ${chordWord(health.backup, words.platform)} for now`
     : "";
-  const permission = PERMISSION[health.trouble];
+  const permission = PERMISSION[trouble];
   const why = permission ? `${health.app} needs ${permission.pane}` : "its helper didn't start";
   return `${words.dictate} can't start Dictate yet: ${why}${backup}. See Settings, Voice and keys`;
 }

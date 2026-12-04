@@ -6,6 +6,8 @@
 #   curl -fsSL …/install.sh | bash -s -- --from ~/code/atlas --cloud-computer docker
 #
 # It never asks anything, so a program (the Mac app's first launch) can run it as a person does.
+# On Linux with no systemd user session (a container, WSL without systemd) it starts the engine
+# and Atlas's Chrome itself, and `atlas-service start` in its folder starts them after a restart.
 # Running it again updates the code and its packages and restarts the engine; the profile's data
 # and keys are never replaced. Written for macOS's /bin/bash 3.2 and both BSD and GNU tools.
 #
@@ -26,6 +28,8 @@ MAC_LABEL=ai.esoteria.atlas.engine
 MAC_EXIT_TIMEOUT=120
 LINUX_UNIT=atlas.service
 MAC_APP_URL=https://downloads.esoteria.ai/atlas/stable/darwin/universal/Atlas-latest.dmg
+# Each Linux chip's feed folder, beside its newest AppImage (scripts/publish_desktop.py).
+LINUX_APP_FEEDS=https://downloads.esoteria.ai/atlas/stable/linux
 CHROME_LABEL=ai.esoteria.atlas.chrome
 CHROME_UNIT="atlas-chrome.service"
 CHROME_PORT=8791
@@ -122,6 +126,8 @@ detect_system() {
     *) fail 4 "Atlas runs on Apple silicon, Intel or ARM64 and x86-64 Linux; this is $(uname -m)." ;;
   esac
   if [ "$os" = macos ]; then uv_target="$arch-apple-darwin"; else uv_target="$arch-unknown-linux-gnu"; fi
+  # The Linux app's name for the chip: its feed's folder.
+  if [ "$arch" = aarch64 ]; then chip=arm64; else chip=x64; fi
 }
 
 check_programs() {
@@ -211,6 +217,63 @@ get_packages() {
   atlas="$code/.venv/bin/atlas"
   python="$code/.venv/bin/python"
   [ -x "$atlas" ] || fail 7 "the packages installed, but $atlas isn't there."
+}
+
+# The `atlas` command a terminal runs: a link in ~/.local/bin, where Claude Code and Codex put
+# theirs, to the engine's own. An `atlas` there that isn't this link is the user's and stays.
+command_link() { echo "$HOME/.local/bin/atlas"; }
+own_command_link() {
+  [ -L "$(command_link)" ] && [ "$(readlink "$(command_link)")" = "$install_dir/code/.venv/bin/atlas" ]
+}
+
+# Guarded, so a shell that reads this line and another file's puts ~/.local/bin on PATH once.
+PATH_LINE='case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac'
+PATH_SET_UP='^[[:space:]]*([^#[:space:]].*)?PATH=.*\.local/bin'
+
+link_command() {
+  link=$(command_link)
+  if ! own_command_link; then
+    if [ -e "$link" ] || [ -L "$link" ]; then
+      say_note "Left $link: it isn't Atlas's own. Atlas's command is $atlas."
+      return 0
+    fi
+    if ! { mkdir -p "$(dirname "$link")" && ln -s "$atlas" "$link"; }; then
+      say_note "Couldn't link $link; Atlas's command is $atlas."
+      return 0
+    fi
+  fi
+  put_command_on_path
+}
+
+# A new terminal's PATH comes from its login shell's startup files, never from this script's: the
+# app runs it with ~/.local/bin added. A Mac's Terminal starts zsh as a login shell, which reads
+# all four of zsh's files; a login bash reads only the first of its three that exists.
+put_command_on_path() {
+  case "${SHELL:-}" in
+    */zsh) login=.zprofile; read_too=".zshenv .zshrc .zlogin" ;;
+    */bash)
+      login=.profile
+      [ -f "$HOME/.bash_login" ] && login=.bash_login
+      [ -f "$HOME/.bash_profile" ] && login=.bash_profile
+      read_too=""
+      ;;
+    *)
+      say_note "Add ~/.local/bin to your PATH to use the atlas command."
+      return 0
+      ;;
+  esac
+  on_path=""
+  for file in $login $read_too; do
+    grep -Eq "$PATH_SET_UP" "$HOME/$file" 2>/dev/null && on_path=yes
+  done
+  if [ -z "$on_path" ]; then
+    if ! printf "\n# The atlas command, from Atlas's installer\n%s\n" "$PATH_LINE" >>"$HOME/$login"; then
+      say_note "Couldn't add ~/.local/bin to your PATH in ~/$login."
+      return 0
+    fi
+    say_note "Added ~/.local/bin to your PATH in ~/$login."
+  fi
+  case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) new_terminal=yes ;; esac
 }
 
 # client.json's field `$2`, or nothing: "self_hosted" reads as true or false.
@@ -314,13 +377,81 @@ mac_plist() {
 mac_logs() { echo "$HOME/Library/Logs/Atlas"; }
 linux_unit() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$LINUX_UNIT"; }
 
+# launchd and atlas-service never rotate a log, so each service runs through this: it becomes the
+# service, keeping its process id and signals, and a reader it leaves behind writes what the
+# service and its children say to log $1, moving it aside at 5 MB and keeping three old ones.
+write_log_writer() {
+  cat >"$install_dir/log-writer" <<'EOF'
+"""Runs a command with its output in a log that stays within 20 MB, for scripts/install.sh.
+
+  python -I log-writer <log> <command> [<argument>...]
+
+It becomes the command, which keeps this process id, so launchd's and atlas-service's signals
+reach it. A reader forked first ignores those signals and writes until the command and every
+child holding its output have gone, so their last lines are kept."""
+
+import os
+import signal
+import sys
+
+LIMIT = 5 * 1024 * 1024
+KEPT = 3
+
+
+def rotate(log):
+    for number in range(KEPT, 0, -1):
+        try:
+            os.replace(f"{log}.{number - 1}" if number > 1 else log, f"{log}.{number}")
+        except FileNotFoundError:
+            pass
+
+
+def keep(reader, log):
+    for stop in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(stop, signal.SIG_IGN)
+    out = None
+    while chunk := os.read(reader, 65536):
+        try:
+            if out is not None and os.fstat(out).st_size + len(chunk) > LIMIT:
+                os.close(out)
+                out = None
+                rotate(log)
+            if out is None:
+                out = os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            os.write(out, chunk)
+        except OSError:
+            pass  # A full disk loses these lines; the command still has somewhere to write.
+
+
+log, command = sys.argv[1], sys.argv[2:]
+reader, writer = os.pipe()
+if os.fork() == 0:
+    os.close(writer)
+    keep(reader, log)
+    os._exit(0)
+os.close(reader)
+os.dup2(writer, 1)
+os.dup2(writer, 2)
+os.close(writer)
+os.execvp(command[0], command)
+EOF
+}
+
+# The words that run a service through the log writer into log $1, one to a line.
+logged_to() { printf '%s\n' "$python" -I "$install_dir/log-writer" "$1"; }
+
+# Words one to a line, as a plist's strings.
+plist_strings() { while IFS= read -r word; do printf '    <string>%s</string>\n' "$(xml "$word")"; done; }
+
 write_mac_service() {
   plist=$(mac_plist)
   logs=$(mac_logs)
   mkdir -p "$(dirname "$plist")" "$logs"
+  write_log_writer
   # launchd has no EnvironmentFile, and `launchctl print` shows a job's environment, so the plist
   # holds no key: a shell reads the profile's keys.env and then becomes the engine (exec), so
-  # launchd still holds the engine's own process.
+  # launchd still holds the engine's own process. The log writer becomes it too; launchd's own
+  # output path is the same log, for a shell or writer that can't start to say why there.
   cat >"$plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -333,6 +464,7 @@ write_mac_service() {
     <string>-c</string>
     <string>set -a &amp;&amp; . "\$0" &amp;&amp; set +a &amp;&amp; exec "\$@"</string>
     <string>$(xml "$atlas_home/keys.env")</string>
+$(logged_to "$logs/engine.log" | plist_strings)
     <string>$(xml "$atlas")</string>
     <string>serve</string>
     <string>--host</string>
@@ -386,6 +518,158 @@ WantedBy=default.target
 EOF
 }
 
+# Whether this login has a systemd user session to keep Atlas running: its manager answers. A
+# container, WSL without systemd and a distribution with another init have none, so Atlas runs as
+# processes the installer starts (atlas-service). su and sudo -u leave XDG_RUNTIME_DIR unset though
+# the user's manager may run, as Hermes Agent found.
+systemd_user_session() {
+  command -v systemctl >/dev/null 2>&1 || return 1
+  if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -O "/run/user/$(id -u)" ]; then
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+  fi
+  case "$(systemctl --user is-system-running </dev/null 2>/dev/null)" in
+    running | degraded | starting | initializing) return 0 ;;
+  esac
+  return 1
+}
+
+sh_quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+
+autostart_entry() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/$MAC_LABEL.desktop"; }
+
+# Without systemd, each service is a script in services/ that runs its command again two seconds
+# after it stops, as the unit's Restart=always does.
+write_engine_process() {
+  mkdir -p "$install_dir/services"
+  cat >"$install_dir/services/engine" <<EOF
+#!/bin/sh
+# Atlas's engine for this user, written by scripts/install.sh where there is no systemd user
+# session: $LINUX_UNIT's \`atlas serve\` on 127.0.0.1, run again whenever it stops.
+set -a && . $(sh_quote "$atlas_home/keys.env") && set +a
+export ATLAS_HOME=$(sh_quote "$atlas_home") PATH=$(sh_quote "$(service_path)")
+cd $(sh_quote "$atlas_home") || exit 1
+umask 077
+while :; do $(sh_quote "$atlas") serve --host 127.0.0.1 --port $port; sleep 2; done
+EOF
+  chmod 755 "$install_dir/services/engine"
+}
+
+write_chrome_process() {
+  mkdir -p "$install_dir/services"
+  cat >"$install_dir/services/chrome" <<EOF
+#!/bin/sh
+# Atlas's Chrome for this user, written by scripts/install.sh where there is no systemd user
+# session: $CHROME_UNIT's command, run again whenever it stops.
+export PATH=$(sh_quote "$(service_path)")
+cd $(sh_quote "$atlas_home/atlas-chrome") || exit 1
+umask 077
+while :; do $(chrome_command | while IFS= read -r word; do printf '%s ' "$(sh_quote "$word")"; done); sleep 2; done
+EOF
+  chmod 755 "$install_dir/services/chrome"
+}
+
+# The command that starts and stops the services above: the installer's, a desktop login's
+# (autostart_entry) and the user's after a restart, which the next steps name.
+write_atlas_service() {
+  write_log_writer
+  {
+    cat <<EOF
+#!/bin/sh
+# Starts or stops Atlas on this computer, which has no systemd user session to keep it running,
+# written by scripts/install.sh: Atlas's Chrome and the engine, each in a session of its own, its
+# process id in run/ and what it says in logs/, through log-writer, which keeps each log small.
+#   atlas-service start [engine|chrome]   starts each that isn't running
+#   atlas-service stop [engine|chrome]    stops each that is
+here=$(sh_quote "$install_dir")
+python=$(sh_quote "$python")
+EOF
+    cat <<'EOF'
+cd / || exit 1
+
+# The process id run/ holds for service $1 while that process is still the service: after a
+# restart the number can belong to another program.
+running() {
+  pid=$(cat "$here/run/$1.pid" 2>/dev/null) || return 1
+  case "$pid" in "" | *[!0-9]*) return 1 ;; esac
+  [ -r "/proc/$pid/cmdline" ] || return 1
+  tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | grep -qxF "$here/services/$1" || return 1
+  echo "$pid"
+}
+
+start() {
+  [ -x "$here/services/$1" ] || return 0
+  running "$1" >/dev/null && return 0
+  mkdir -p "$here/run" "$here/logs"
+  setsid "$python" -I "$here/log-writer" "$here/logs/$1.log" "$here/services/$1" \
+    </dev/null >>"$here/logs/$1.log" 2>&1 &
+  echo "$!" >"$here/run/$1.pid"
+}
+
+# Whether a process of group $1 still runs. A zombie doesn't: where the first process never reaps
+# (a container started with `sleep infinity`), one that ended stays a zombie until the container
+# does, and kill -0 still finds it.
+group_runs() {
+  group=$1
+  for stat in /proc/[0-9]*/stat; do
+    read -r line 2>/dev/null <"$stat" || continue
+    # After the name in parentheses: state, parent, group.
+    set -- ${line##*")"}
+    [ "$3" = "$group" ] && [ "$1" != Z ] && return 0
+  done
+  return 1
+}
+
+# TERM to the service's whole session, and KILL to what is left after 130 seconds, the engine's
+# time to finish its steps (TimeoutStopSec in atlas.service).
+stop() {
+  if pid=$(running "$1"); then
+    kill -TERM "-$pid" 2>/dev/null
+    tries=0
+    while group_runs "$pid" && [ "$tries" -lt 1300 ]; do
+      sleep 0.1
+      tries=$((tries + 1))
+    done
+    kill -KILL "-$pid" 2>/dev/null
+  fi
+  rm -f "$here/run/$1.pid"
+}
+
+case "${1:-}" in
+  start) for name in ${2:-chrome engine}; do start "$name"; done ;;
+  stop) for name in ${2:-engine chrome}; do stop "$name"; done ;;
+  *) echo "usage: $0 start|stop [engine|chrome]" >&2; exit 2 ;;
+esac
+EOF
+  } >"$install_dir/atlas-service"
+  chmod 755 "$install_dir/atlas-service"
+}
+
+# A desktop that runs the login entries in ~/.config/autostart starts Atlas at login.
+write_autostart() {
+  entry=$(autostart_entry)
+  mkdir -p "$(dirname "$entry")"
+  printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Atlas' \
+    "Comment=Starts Atlas's engine and Atlas's Chrome when you log in" \
+    "Exec=\"$install_dir/atlas-service\" start" 'Terminal=false' 'NoDisplay=true' \
+    'X-GNOME-Autostart-enabled=true' >"$entry"
+}
+
+# Stops the processes an earlier run started without systemd and removes what starts them, for a
+# run that hands Atlas to systemd and for --uninstall.
+leave_processes() {
+  [ -x "$install_dir/atlas-service" ] && quietly "$install_dir/atlas-service" stop
+  rm -rf "$install_dir/atlas-service" "$install_dir/services" "$install_dir/run" \
+    "$install_dir/log-writer" "$(autostart_entry)"
+}
+
+# Removes the units an earlier run gave systemd, which this login can't reach, so a systemd that
+# comes back doesn't start a second Atlas beside the processes.
+leave_systemd_units() {
+  user_units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+  rm -f "$user_units/$LINUX_UNIT" "$user_units/$CHROME_UNIT" \
+    "$user_units/default.target.wants/$LINUX_UNIT" "$user_units/default.target.wants/$CHROME_UNIT"
+}
+
 # bootout returns while the engine is still stopping, and until launchd has dropped the job it
 # refuses to bootstrap the label again; it kills the engine once ExitTimeOut has passed.
 stop_mac_service() {
@@ -408,9 +692,14 @@ start_service() {
     quietly launchctl enable "$domain/$MAC_LABEL"
     quietly launchctl bootstrap "$domain" "$(mac_plist)" ||
       fail 8 "launchd wouldn't start the engine ($(mac_plist))."
+  elif [ "$supervisor" = processes ]; then
+    write_engine_process
+    write_atlas_service
+    quietly "$install_dir/atlas-service" stop engine
+    quietly "$install_dir/atlas-service" start engine ||
+      fail 8 "the engine couldn't be started ($install_dir/atlas-service)."
+    write_autostart
   else
-    quietly systemctl --user show-environment ||
-      fail 8 "this login has no systemd user manager (systemctl --user), which keeps the engine running."
     write_linux_unit
     if ! { quietly systemctl --user daemon-reload &&
       quietly systemctl --user enable "$LINUX_UNIT" &&
@@ -423,6 +712,8 @@ start_service() {
 engine_log_tail() {
   if [ "$os" = macos ]; then
     tail -n 30 "$(mac_logs)/engine.log" >>"$log" 2>&1
+  elif [ "$supervisor" = processes ]; then
+    tail -n 30 "$install_dir/logs/engine.log" >>"$log" 2>&1
   else
     journalctl --user -u "$LINUX_UNIT" -n 30 --no-pager </dev/null >>"$log" 2>&1
   fi
@@ -473,6 +764,65 @@ get_mac_app() {
   [ -n "$app_place" ] || say_note "The app didn't download; get it from $MAC_APP_URL."
 }
 
+# A file's SHA-512 in base64, as the app's feed gives it (GNU coreutils: Linux only).
+sha512_base64() {
+  printf '%b' "$(sha512sum "$1" | cut -d' ' -f1 | sed 's/../\\x&/g')" | base64 | tr -d '\n'
+}
+
+# The app on Linux: the AppImage the feed names for this chip, the one the app updates itself from
+# (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md), kept only when its SHA-512 is the feed's,
+# then put in ~/Applications with an entry in the apps menu.
+get_linux_app() {
+  linux_app="$HOME/Applications/Atlas.AppImage"
+  if [ -x "$linux_app" ]; then
+    app_place=$linux_app
+    return 0
+  fi
+  [ -n "$no_app" ] && return 0
+  say_step app "Downloading the Atlas app"
+  feed=latest-linux.yml
+  [ "$chip" = arm64 ] && feed=latest-linux-arm64.yml
+  scratch=$(mktemp -d "${TMPDIR:-/tmp}/atlas-app.XXXXXX") || return 0
+  if quietly curl -fL --retry 3 -o "$scratch/feed.yml" "$LINUX_APP_FEEDS/$chip/$feed"; then
+    name=$(sed -n 's/^path: *//p' "$scratch/feed.yml" | head -n 1 | tr -d "\"'")
+    sum=$(sed -n 's/^sha512: *//p' "$scratch/feed.yml" | head -n 1 | tr -d "\"'")
+    # A file beside the feed, never a path elsewhere.
+    case "$name" in */* | .* | "") name="" ;; esac
+    if [ -n "$name" ] && [ -n "$sum" ] &&
+      quietly curl -fL --retry 3 -o "$scratch/Atlas.AppImage" "$LINUX_APP_FEEDS/$chip/$name" &&
+      [ "$(sha512_base64 "$scratch/Atlas.AppImage")" = "$sum" ]; then
+      mkdir -p "$HOME/Applications"
+      chmod 755 "$scratch/Atlas.AppImage"
+      mv -f "$scratch/Atlas.AppImage" "$linux_app"
+      app_place=$linux_app
+      add_to_apps_menu "$linux_app"
+    fi
+  fi
+  rm -rf "$scratch"
+  [ -n "$app_place" ] ||
+    say_note "The app didn't download; get it from $LINUX_APP_FEEDS/$chip/Atlas-latest.AppImage."
+}
+
+# The apps menu's entry for the AppImage, with the icon it carries; its name and window class are
+# the app's own (scripts/package-desktop.mjs), so the desktop matches its windows to it.
+add_to_apps_menu() {
+  shared="${XDG_DATA_HOME:-$HOME/.local/share}"
+  icons="$shared/icons/hicolor/1024x1024/apps"
+  unpacked=$(mktemp -d "${TMPDIR:-/tmp}/atlas-icon.XXXXXX") || return 0
+  (cd "$unpacked" && quietly "$1" --appimage-extract 'usr/share/icons/hicolor/1024x1024/apps/*')
+  for icon in "$unpacked"/squashfs-root/usr/share/icons/hicolor/1024x1024/apps/*.png; do
+    [ -f "$icon" ] || continue
+    mkdir -p "$icons"
+    cp "$icon" "$icons/ai.esoteria.atlas.png"
+    break
+  done
+  rm -rf "$unpacked"
+  mkdir -p "$shared/applications"
+  printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Atlas' 'Comment=Your sales agent' \
+    "Exec=\"$1\" %U" 'Icon=ai.esoteria.atlas' 'StartupWMClass=ai.esoteria.atlas' \
+    'Categories=Office;' 'Terminal=false' >"$shared/applications/ai.esoteria.atlas.desktop"
+}
+
 claude_code_found() {
   command -v claude >/dev/null 2>&1 && return 0
   for place in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" "$HOME/.npm-global/bin/claude" \
@@ -501,8 +851,10 @@ next_steps() {
     else
       say_next "Get the Atlas app for Mac from $MAC_APP_URL, move it to Applications and open it. It connects to this engine with no sign-in."
     fi
+  elif [ -n "$app_place" ]; then
+    say_next "Open Atlas from your apps menu (or run $app_place). It connects to this engine with no sign-in."
   else
-    say_next "Atlas's app runs on a Mac or Windows. To use this engine from another computer, run atlas setup with an --address it can reach (see the README)."
+    say_next "Get the Atlas app for Linux from $LINUX_APP_FEEDS/$chip/Atlas-latest.AppImage, make it executable (chmod +x) and open it. It connects to this engine with no sign-in. To use this engine from another computer instead, run atlas setup with an --address it can reach (see the README)."
   fi
   if [ -n "$app_elsewhere" ]; then
     say_next "Your profile was kept as it was, so the app doesn't connect to this engine yet. To connect it, run: ATLAS_HOME=$atlas_home $atlas setup --address http://127.0.0.1:$port (a token from before stops working)."
@@ -516,9 +868,19 @@ next_steps() {
     say_next "Choose a model: install Claude Code (curl -fsSL https://claude.ai/install.sh | bash), run claude once to sign in, then in Atlas choose Settings › Model › Use my Claude subscription."
   fi
   say_next "Or your ChatGPT plan: install Codex (curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release $CODEX_VERSION), run codex login, then Settings › Model › Use my ChatGPT subscription."
-  if [ "$os" = linux ] && [ ! -e "/var/lib/systemd/linger/$(id -un)" ]; then
+  if [ "$supervisor" = systemd ] && [ ! -e "/var/lib/systemd/linger/$(id -un)" ]; then
     say_next "To keep Atlas running while you're logged out, run: loginctl enable-linger $(id -un)"
+  elif [ "$supervisor" = processes ]; then
+    if [ -n "${XDG_CURRENT_DESKTOP:-}" ]; then
+      say_next "Atlas starts when you log in to this desktop. If it isn't running, start it with: $install_dir/atlas-service start"
+    else
+      say_next "Nothing starts Atlas when this computer restarts, as it has no systemd user session. To start it then, run: $install_dir/atlas-service start"
+    fi
+    if [ -n "${WSL_DISTRO_NAME:-}" ] || grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; then
+      say_next "On WSL, systemd keeps Atlas running: add a [boot] section with systemd=true to /etc/wsl.conf, run wsl --shutdown in Windows, then run this command again."
+    fi
   fi
+  [ -n "$new_terminal" ] && say_next "To use the atlas command, open a new terminal."
   say_next "Run this command again any time to update Atlas; your data stays."
 }
 
@@ -540,9 +902,32 @@ chrome_for_testing() {
 # Ubuntu 23.10 and later let only a program its AppArmor names make an unprivileged user
 # namespace, which Chrome's sandbox needs: Chrome for Testing aborts there ("No usable sandbox!").
 # Ubuntu names Google Chrome's own package, which also brings a setuid sandbox, so that starts.
+# A container reads its host's setting, but its own rules decide: on such a host, Docker's
+# defaults stop every Chrome's sandbox, and with --cap-add=SYS_ADMIN any Chrome's starts.
 userns_restricted() {
-  [ "$os" = linux ] &&
+  [ "$os" = linux ] && ! in_container &&
     [ "$(PATH="$PATH:/usr/sbin:/sbin" sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]
+}
+
+# Docker's and Podman's mark inside a container.
+in_container() { [ -f "$system_root/.dockerenv" ] || [ -f "$system_root/run/.containerenv" ]; }
+
+sandbox_stopped_it() { case "$chrome_said" in *sandbox*) return 0 ;; esac; return 1; }
+
+# The problem chrome_said names: libraries the computer lacks (chrome_missing, each that ldd finds
+# missing for the Chrome that said it, else the one Chrome named), or else Chrome's own words.
+problem_chrome_said() {
+  case "$chrome_said" in
+    *"error while loading shared libraries"*)
+      chrome_problem=libraries
+      chrome_missing=$(ldd "$chrome_tried" 2>/dev/null |
+        sed -n 's/^[[:space:]]*\([^[:space:]]*\) => not found.*/\1/p' | tr '\n' ' ')
+      chrome_missing=${chrome_missing% }
+      [ -n "$chrome_missing" ] ||
+        chrome_missing=$(printf '%s\n' "$chrome_said" | sed -n 's/.*shared libraries: \([^:]*\):.*/\1/p')
+      ;;
+    *) chrome_problem=said ;;
+  esac
 }
 
 # Ubuntu's Chromium is a snap (its chromium-browser a script that runs the snap), and a snap can't
@@ -554,9 +939,10 @@ snap_chrome() {
 
 # Whether Chrome $1 starts with its sandbox on: headless, on a throwaway profile, never with
 # --no-sandbox, since Atlas browses pages nobody checked. chrome_said is this trial's: empty when
-# it starts, else the line it stopped on (a fatal error, or a library it couldn't load), a missing
-# sandbox's without Chrome's advice to turn it off. It runs in a subshell that writes no core file
-# and keeps the shell's own "Aborted" line off the screen.
+# it starts, else the line it stopped on (a fatal error, a missing sandbox, which Debian's Chromium
+# says as an error, or a library it couldn't load), a missing sandbox's without Chrome's advice to
+# turn it off; chrome_tried is the Chrome that said it. It runs in a subshell that writes no core
+# file and keeps the shell's own "Aborted" line off the screen.
 chrome_starts() {
   chrome_said=""
   trial=$(mktemp -d "${TMPDIR:-/tmp}/atlas-chrome-trial.XXXXXX") || return 1
@@ -568,7 +954,9 @@ chrome_starts() {
   started=$?
   cat "$trial/said" >>"$log"
   if [ "$started" -ne 0 ]; then
-    chrome_said=$(sed -n -e 's/^\[[^]]*:FATAL:[^]]*\] *//p' -e '/error while loading shared libraries/p' \
+    chrome_tried=$1
+    chrome_said=$(sed -n -e 's/^\[[^]]*:FATAL:[^]]*\] *//p' -e 's/^\[[^]]*:ERROR:[^]]*\] *\(No usable sandbox!\)/\1/p' \
+      -e '/error while loading shared libraries/p' \
       "$trial/said" | tail -n 1 | sed 's/^\(No usable sandbox!\).*/\1/' | tr '\t' ' ' | cut -c1-300)
   fi
   rm -rf "$trial"
@@ -617,26 +1005,85 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
 GOOGLE_CHROME_COMMAND="cd /tmp && curl -fLO https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && sudo apt update && sudo apt install -y ./google-chrome-stable_current_amd64.deb"
 CHROME_BLOCKED_WORDS="Atlas can't browse the web yet: this computer's security settings (AppArmor) stop the Chrome Atlas downloads from using its sandbox, and Atlas never browses without one. Install Google Chrome, which they let use it, with this command:"
 CHROME_CANT_START_WORDS="Atlas can't browse the web yet: Atlas's Chrome can't start on this computer. Chrome said:"
+CHROME_MISSING_WORDS="Atlas can't browse the web yet: it needs Google Chrome or Chromium on this computer and found none it can use."
+CONTAINER_FLAGS="--cap-add=SYS_ADMIN (or --security-opt seccomp=unconfined)"
+
+# How to get a Chrome where none is downloaded (ARM64 Linux), by the distribution: get_words for
+# the terminal, get_fix for the app, and get_command, the command that does it where one fits.
+# Debian's and Raspberry Pi OS's Chromium is their own package; Ubuntu's is a snap.
+how_to_get_chrome() {
+  distribution=$(. "$system_root/etc/os-release" 2>/dev/null && echo " ${ID:-} ${ID_LIKE:-} ")
+  case "$distribution" in
+    *" ubuntu "*)
+      get_words="Ubuntu's own Chromium is a snap, which Atlas can't use, so install Google Chrome with this command:"
+      get_fix="Install Google Chrome with the command Copy command copies, then run Atlas's install command again."
+      get_command="cd /tmp && curl -fLO https://dl.google.com/linux/direct/google-chrome-stable_current_arm64.deb && sudo apt update && sudo apt install -y ./google-chrome-stable_current_arm64.deb"
+      ;;
+    *" debian "* | *" raspbian "*)
+      get_words="Install Chromium with this command:"
+      get_fix="Install Chromium with the command Copy command copies, then run Atlas's install command again."
+      get_command="sudo apt update && sudo apt install -y chromium"
+      ;;
+    *)
+      get_words="Install Google Chrome, or a Chromium that isn't a snap, with your system's package manager."
+      get_fix="Install Google Chrome, or a Chromium that isn't a snap, with your system's package manager, then run Atlas's install command again."
+      get_command=""
+      ;;
+  esac
+}
+
+# The Debian and Ubuntu packages that hold every library Chrome for Testing loads (ldd on it in a
+# bare ubuntu:24.04, 2026-12-03), GTK for the window Take over shows, and fonts for the pages it
+# draws. Debian 13 and Ubuntu 24.04 renamed those marked @ for 64-bit time (t64); the releases
+# before kept the old names. Each list installed and started Chrome for Testing on its release
+# (ubuntu:24.04, debian:bookworm).
+CHROME_LIBRARY_PACKAGES="fonts-liberation libasound2@ libatk-bridge2.0-0@ libatk1.0-0@ libatspi2.0-0@ libcairo2 libcups2@ libdbus-1-3 libexpat1 libgbm1 libglib2.0-0@ libgtk-3-0@ libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2"
+BEFORE_T64="stretch buster bullseye bookworm bionic focal jammy kinetic lunar mantic"
+CHROME_LIBRARIES_WORDS="Atlas can't browse the web yet: Atlas's Chrome can't start, as this computer lacks libraries it needs."
+
+# How to install the libraries Chrome lacks on this distribution: libraries_command, apt's command
+# on Debian and Ubuntu and their derivatives (by the release they're built on), else nothing;
+# as_root says to run it as root where there is no sudo (a bare container).
+how_to_get_libraries() {
+  libraries_command=""
+  as_root=""
+  release=$(. "$system_root/etc/os-release" 2>/dev/null &&
+    echo " ${ID:-} ${ID_LIKE:-} /${UBUNTU_CODENAME:-${DEBIAN_CODENAME:-${VERSION_CODENAME:-}}}")
+  case "$release" in *" debian "* | *" ubuntu "*) ;; *) return 0 ;; esac
+  case " $BEFORE_T64 " in *" ${release##*/} "*) t64="" ;; *) t64=t64 ;; esac
+  packages=$(echo "$CHROME_LIBRARY_PACKAGES" | sed "s/@/$t64/g")
+  if command -v sudo >/dev/null 2>&1; then
+    libraries_command="sudo apt-get update && sudo apt-get install -y $packages"
+  else
+    as_root=" as root"
+    libraries_command="apt-get update && apt-get install -y $packages"
+  fi
+}
 
 # Sets chrome to the Chrome the service runs: an installed one, else Chrome for Testing, fetched
 # once. Where user namespaces are restricted none is fetched, since it couldn't start, and
-# chrome_blocked says so for exit 10's words. On Linux the one chosen has started once
-# (chrome_starts), so a Chrome that can't start here is said at install with Chrome's reason, or
-# as chrome_blocked when its sandbox stopped it, never found by the user's first web ask. Where
-# Chrome for Testing has no build (ARM64 Linux), an installed Chrome's reason is the last word.
+# chrome_problem is blocked. On Linux the one chosen has started once (chrome_starts), so a Chrome
+# that can't start here is said at install with Chrome's reason, or as blocked when its sandbox
+# stopped it, never found by the user's first web ask; in a container, whose own settings stop
+# every Chrome's sandbox alike, as contained, with nothing fetched after an installed one. Where
+# Chrome for Testing has no build (ARM64 Linux), an installed Chrome's reason is the last word,
+# and with none installed chrome_problem is missing.
 get_chrome() {
   chrome=""
   chrome_said=""
   installed_chrome_found && return 0
+  if in_container && sandbox_stopped_it; then
+    chrome_problem=contained
+    return 1
+  fi
   build=$(chrome_for_testing)
   if [ -z "$build" ]; then
-    [ -n "$chrome_said" ] ||
-      say_note "Chrome for Testing has no build for this computer. Install a Chromium that isn't a snap (such as Debian's: sudo apt install chromium), then run this again."
+    [ -n "$chrome_said" ] || chrome_problem=missing
     return 1
   fi
   chrome_said=""
   if userns_restricted; then
-    chrome_blocked=yes
+    chrome_problem=blocked
     return 1
   fi
   platform=${build% *}
@@ -649,7 +1096,9 @@ get_chrome() {
   [ -x "$chrome" ] || fetch_chrome_for_testing || return 1
   [ "$os" = macos ] && return 0
   chrome_starts "$chrome" && return 0
-  case "$chrome_said" in *"No usable sandbox"*) chrome_blocked=yes ;; esac
+  if sandbox_stopped_it; then
+    if in_container; then chrome_problem=contained; else chrome_problem=blocked; fi
+  fi
   return 1
 }
 
@@ -693,6 +1142,7 @@ chrome_command() {
 write_chrome_mac_service() {
   logs=$(mac_logs)
   mkdir -p "$(dirname "$(chrome_plist)")" "$logs"
+  write_log_writer
   {
     cat <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -703,7 +1153,7 @@ write_chrome_mac_service() {
   <key>ProgramArguments</key>
   <array>
 EOF
-    chrome_command | while IFS= read -r word; do printf '    <string>%s</string>\n' "$(xml "$word")"; done
+    { logged_to "$logs/chrome.log" && chrome_command; } | plist_strings
     cat <<EOF
   </array>
   <key>EnvironmentVariables</key>
@@ -760,6 +1210,11 @@ start_chrome_service() {
     stop_mac_service "$CHROME_LABEL" || return 1
     quietly launchctl enable "gui/$(id -u)/$CHROME_LABEL"
     quietly launchctl bootstrap "gui/$(id -u)" "$(chrome_plist)"
+  elif [ "$supervisor" = processes ]; then
+    write_chrome_process
+    write_atlas_service
+    quietly "$install_dir/atlas-service" stop chrome
+    quietly "$install_dir/atlas-service" start chrome
   else
     write_chrome_linux_unit
     quietly systemctl --user daemon-reload &&
@@ -800,6 +1255,8 @@ wait_for_chrome() {
   done
   if [ "$os" = macos ]; then
     tail -n 30 "$(mac_logs)/chrome.log" >>"$log" 2>&1
+  elif [ "$supervisor" = processes ]; then
+    tail -n 30 "$install_dir/logs/chrome.log" >>"$log" 2>&1
   else
     journalctl --user -u "$CHROME_UNIT" -n 30 --no-pager </dev/null >>"$log" 2>&1
   fi
@@ -816,18 +1273,12 @@ run_atlas_chrome() {
     (cd "$atlas_home" && quietly env ATLAS_HOME="$atlas_home" "$atlas" chrome set-up --port "$chrome_port") &&
     start_chrome_service && wait_for_chrome; then
     say_note "Atlas's Chrome runs hidden on this computer, with its own profile in $atlas_home/atlas-chrome."
-  elif [ -n "$chrome_blocked" ]; then
-    say_note "$CHROME_BLOCKED_WORDS"
-    say_note "    $GOOGLE_CHROME_COMMAND"
-    say_note "Then run this again, and Atlas uses it."
-    chrome_failed=yes
-  elif [ -n "$chrome_said" ]; then
-    say_note "$CHROME_CANT_START_WORDS"
-    say_note "    $chrome_said"
-    say_note "Fix that, then run this again."
-    chrome_failed=yes
   else
-    say_note "Atlas's Chrome didn't start, so Atlas can't browse the web yet; install.log says why. Run this again to try once more."
+    [ -n "$chrome_problem" ] || [ -z "$chrome_said" ] || problem_chrome_said
+    describe_chrome_problem
+    say_note "$problem_words"
+    [ -z "$problem_detail" ] || say_note "    $problem_detail"
+    [ -z "$problem_after" ] || say_note "$problem_after"
     chrome_failed=yes
   fi
   [ -n "$chrome_failed" ] || return 0
@@ -841,6 +1292,9 @@ service_chrome() {
   if [ "$os" = macos ]; then
     [ -f "$(chrome_plist)" ] &&
       sed -n '/<string>--chrome<\/string>/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$(chrome_plist)"
+  elif [ "$supervisor" = processes ]; then
+    [ -f "$install_dir/services/chrome" ] &&
+      sed -n "s/.*'--chrome' '\([^']*\)'.*/\1/p" "$install_dir/services/chrome"
   else
     [ -f "$(chrome_unit)" ] && sed -n 's/^ExecStart=.*"--chrome" "\([^"]*\)".*/\1/p' "$(chrome_unit)"
   fi
@@ -878,33 +1332,91 @@ remove_atlas_chrome() {
     [ -f "$(chrome_plist)" ] || return 0
     quietly launchctl bootout "gui/$(id -u)/$CHROME_LABEL"
     rm -f "$(chrome_plist)"
-  elif [ -f "$(chrome_unit)" ]; then
+    return 0
+  fi
+  if [ -f "$(chrome_unit)" ]; then
     quietly systemctl --user disable --now "$CHROME_UNIT"
     rm -f "$(chrome_unit)"
     quietly systemctl --user daemon-reload
   fi
+  if [ -f "$install_dir/services/chrome" ]; then
+    quietly "$install_dir/atlas-service" stop chrome
+    rm -f "$install_dir/services/chrome"
+  fi
+}
+
+# What exit 10 says for chrome_problem: problem_words, problem_detail (a command or Chrome's own
+# line) and problem_after in the terminal; problem_line on the machine line; problem_why and
+# problem_fix for the app; problem_command, the command that fixes it where one does.
+describe_chrome_problem() {
+  problem_command=""
+  problem_after="Then run this again, and Atlas uses it."
+  case "$chrome_problem" in
+    blocked)
+      problem_words=$CHROME_BLOCKED_WORDS
+      problem_command=$GOOGLE_CHROME_COMMAND
+      problem_why="AppArmor blocks its Chrome"
+      problem_fix="This computer's security settings (AppArmor) stop the Chrome Atlas downloads from using its sandbox, and Atlas never browses without one. Install Google Chrome with the command Copy command copies, then run Atlas's install command again."
+      ;;
+    missing)
+      how_to_get_chrome
+      problem_words="$CHROME_MISSING_WORDS $get_words"
+      problem_command=$get_command
+      problem_why="it found no Chrome or Chromium it can use"
+      problem_fix=$get_fix
+      ;;
+    contained)
+      problem_words="Atlas can't browse the web yet: this container stops Chrome from using its sandbox, and Atlas never browses without one. Give the container $CONTAINER_FLAGS when you start it, then run this again."
+      problem_after=""
+      problem_why="its container stops Chrome's sandbox"
+      problem_fix="Give Atlas's container $CONTAINER_FLAGS when you start it, then run Atlas's install command again."
+      ;;
+    libraries)
+      how_to_get_libraries
+      problem_why="this computer lacks libraries its Chrome needs"
+      if [ -z "$libraries_command" ]; then
+        problem_words="$CHROME_LIBRARIES_WORDS Install the packages that have them with your system's package manager:"
+        problem_detail=$chrome_missing
+        problem_line="$problem_words $chrome_missing"
+        problem_fix="Install the packages that have these libraries with your system's package manager, then run Atlas's install command again: $chrome_missing"
+        return 0
+      fi
+      problem_words="$CHROME_LIBRARIES_WORDS Install them$as_root with this command:"
+      problem_command=$libraries_command
+      problem_fix="Install them$as_root with the command Copy command copies, then run Atlas's install command again."
+      ;;
+    said)
+      problem_words=$CHROME_CANT_START_WORDS
+      problem_detail=$chrome_said
+      problem_after="Fix that, then run this again."
+      problem_line="$CHROME_CANT_START_WORDS $chrome_said"
+      problem_why="its Chrome can't start. Chrome said: $chrome_said"
+      problem_fix="Fix what Chrome said, then run Atlas's install command again."
+      return 0
+      ;;
+    *)
+      problem_words="Atlas's Chrome didn't start, so Atlas can't browse the web yet; install.log says why. Run this again to try once more."
+      problem_detail=""
+      problem_after=""
+      problem_line="Atlas's Chrome didn't start, so Atlas can't browse the web yet."
+      problem_why="its Chrome didn't start"
+      problem_fix="Run Atlas's install command again to try once more: install.log says why."
+      return 0
+      ;;
+  esac
+  problem_detail=$problem_command
+  problem_line=$problem_words
 }
 
 # The machine line carries the words the app shows, and the command when one fixes it. Atlas keeps
 # why for the health line (`atlas chrome cant-start`) until its Chrome is set up again.
 exit_chrome_failed() {
-  if [ -n "$chrome_blocked" ]; then
-    note_chrome_cant_start "AppArmor blocks its Chrome" \
-      "This computer's security settings (AppArmor) stop the Chrome Atlas downloads from using its sandbox, and Atlas never browses without one. Install Google Chrome with the command Copy command copies, then run Atlas's install command again." \
-      "$GOOGLE_CHROME_COMMAND"
-  elif [ -n "$chrome_said" ]; then
-    note_chrome_cant_start "its Chrome can't start. Chrome said: $chrome_said" \
-      "Fix what Chrome said, then run Atlas's install command again."
-  else
-    note_chrome_cant_start "its Chrome didn't start" \
-      "Run Atlas's install command again to try once more: install.log says why."
-  fi
-  if [ -n "$machine" ] && [ -n "$chrome_blocked" ]; then
-    printf 'failed\t10\t%s\t%s\n' "$CHROME_BLOCKED_WORDS" "$GOOGLE_CHROME_COMMAND"
-  elif [ -n "$machine" ] && [ -n "$chrome_said" ]; then
-    printf 'failed\t10\t%s %s\n' "$CHROME_CANT_START_WORDS" "$chrome_said"
-  elif [ -n "$machine" ]; then
-    printf 'failed\t10\t%s\n' "Atlas's Chrome didn't start, so Atlas can't browse the web yet."
+  describe_chrome_problem
+  note_chrome_cant_start "$problem_why" "$problem_fix" "$problem_command"
+  if [ -n "$machine" ]; then
+    printf 'failed\t10\t%s' "$problem_line"
+    [ -z "$problem_command" ] || printf '\t%s' "$problem_command"
+    printf '\n'
   fi
   exit 10
 }
@@ -938,7 +1450,14 @@ write_settings() {
 
 install() {
   check_programs git curl tar
-  if [ "$os" = macos ]; then check_programs launchctl; else check_programs systemctl; fi
+  if [ "$os" = macos ]; then
+    check_programs launchctl
+  elif systemd_user_session; then
+    supervisor=systemd
+  else
+    supervisor=processes
+    check_programs setsid
+  fi
   mkdir -p "$install_dir" || fail 1 "couldn't make $install_dir."
   touch "$install_dir/.atlas-install"
   take_lock
@@ -962,15 +1481,18 @@ install() {
   get_uv
   get_code
   get_packages
+  link_command
   write_settings
   set_up_profile
   make_vault_key
   [ "$cloud_computer" = docker ] && run_cloud_computer
+  [ "$supervisor" = systemd ] && leave_processes
+  [ "$supervisor" = processes ] && leave_systemd_units
   if [ "$browser" = yes ]; then run_atlas_chrome; else stop_atlas_chrome; fi
   start_service
   wait_for_engine
   say_note "The engine answers on 127.0.0.1:$port."
-  [ "$os" = macos ] && get_mac_app
+  if [ "$os" = macos ]; then get_mac_app; else get_linux_app; fi
   next_steps
   release_lock
   if [ -n "$cloud_failed" ]; then
@@ -995,6 +1517,7 @@ uninstall() {
       rm -f "$(linux_unit)"
       quietly systemctl --user daemon-reload
     fi
+    leave_processes
   fi
   remove_atlas_chrome
   if command -v docker >/dev/null 2>&1 && quietly docker container inspect atlas-cloud-computer; then
@@ -1003,6 +1526,7 @@ uninstall() {
     [ -n "$remove_data" ] && quietly docker volume rm atlas-cloud-computer-data
   fi
   say_step code "Removing Atlas's code"
+  own_command_link && rm -f "$(command_link)"
   if [ -f "$install_dir/.atlas-install" ]; then
     rm -rf "$install_dir"
   elif [ -e "$install_dir" ]; then
@@ -1019,6 +1543,13 @@ uninstall() {
   fi
   [ "$os" = macos ] && [ -d /Applications/Atlas.app ] &&
     say_note "The Atlas app is still in Applications; drag it to the Bin to remove it."
+  if [ "$os" = linux ]; then
+    shared="${XDG_DATA_HOME:-$HOME/.local/share}"
+    rm -f "$shared/applications/ai.esoteria.atlas.desktop" \
+      "$shared/icons/hicolor/1024x1024/apps/ai.esoteria.atlas.png"
+    [ -f "$HOME/Applications/Atlas.AppImage" ] &&
+      say_note "The Atlas app is still in ~/Applications; delete Atlas.AppImage to remove it."
+  fi
   rm -f "$log"
   [ -n "$machine" ] && printf 'done\tuninstalled\n'
   exit 0
@@ -1067,17 +1598,25 @@ main() {
   fi
   [ -n "${HOME:-}" ] || { printf 'Atlas install: HOME is not set.\n' >&2; exit 4; }
   atlas_home=${ATLAS_HOME:-$HOME/.atlas}
+  # Where this computer's own files are read from (its distribution, a container's mark): / but in
+  # the installer's tests.
+  system_root=${ATLAS_INSTALL_SYSTEM_ROOT:-}
   install_dir=${ATLAS_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/atlas}
   app_elsewhere=""
   app_place=""
   cloud_failed=""
   chrome_failed=""
-  chrome_blocked=""
+  chrome_problem=""
   chrome_said=""
+  chrome_tried=""
+  chrome_missing=""
   chrome=""
+  new_terminal=""
+  supervisor=""
   detect_system
   if [ "$mode" = uninstall ]; then uninstall; else install; fi
 }
 
-# Everything above is only definitions, so a download cut short runs nothing.
-main "$@"
+# Everything above is only definitions, so a download cut short runs nothing. Read with `.`, as
+# the Docker image's start reads it for its steps (scripts/docker/start.sh), it runs nothing either.
+return 0 2>/dev/null || main "$@"

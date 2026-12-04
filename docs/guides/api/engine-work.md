@@ -40,12 +40,33 @@ background work. Recovery and routine rewrites then reuse the admitted package s
   most 10 MiB, raw bytes) and keeps it 0600 in `paths.desktop_crashes_dir()`, named by the time it
   came and the desktop version that sent it, the newest 50 kept
   (`docs/adr/2026-11-02-desktop-crash-reports-go-to-the-users-own-server.md`).
-  Desktop logs (`desktop_logs.py`): `POST /client/logs` takes the desktop's log files the user sent
-  (Help, Send logs to Esoteria), gzipped, at most 10 MiB, and keeps them the same way in
-  `paths.desktop_logs_dir()` as `.log.gz`, the newest 10, logging the profile and size at INFO.
-  Both go through `desktop_uploads.keep_upload`, which makes the folder 0700 even when it was
+  It goes through `desktop_uploads.keep_upload`, which makes the folder 0700 even when it was
   already there, and names an upload whose version header isn't one `unknown`. Forget everything
-  deletes both folders' files (`store.desktop_sends`).
+  deletes its files, and those of `paths.desktop_logs_dir()`, where an older Atlas kept the logs
+  the user sent (`store.desktop_sends`).
+
+- Debug reports (`debug_reports.py`, `atlas/debug_report.py`): `POST /client/debug-report` (Help,
+  Save a debug report…) takes the desktop's log files, gzipped, at most 10 MiB (413 past it, 400
+  when not gzip), or an empty body, and `?session=<id>` when the user included the open chat (404
+  for a session the engine no longer holds). It answers with one zip and keeps nothing:
+  README.txt, the chat's newest runs that fit in about 10 MB of Trace (at most 500, each sized
+  by `traces.run_size` before it is read) as `trace.txt` (`trace_view.shown`) and `trace.json`
+  (`trace_view.exported`), oldest first, with README.txt naming how many of the chat's runs they
+  hold; when the newest run alone is past that, `trace.txt` holds it with its middle cut out and
+  `trace.json` is left out. Then `desktop.log` (its last 20 MiB), the last 5 MiB of `engine.log` and
+  1 MiB of `chrome.log` from `paths.service_logs_dir()` on a Mac (on Linux README.txt names the
+  `journalctl` command instead), `install.log` when the installer set this Atlas up
+  (`paths.install_log()`), and how many crash reports came in the last 14 days, never the
+  reports themselves (a minidump can't be masked). Each text part is masked of
+  `paths.key_file()`'s values and by `text_security.redact`, with the user's home folder written
+  `~`; a part that would take the zip past 25 MB (GitHub's attachment limit)
+  is left out and named in README.txt with why. A long chat's whole Trace runs to hundreds of
+  megabytes: read in full, a 300-run chat's report took 90 s and was then too big to keep. The
+  Trace is read in a thread, on a read-only connection of its own, and masked a run at a time as
+  it is read: read on the event loop, or masked in one piece, it held up the app's other requests
+  for 0.7 to 1.9 s when measured. Reading files and zipping run in a
+  thread too. It changes nothing, so it takes no
+  request key (`docs/adr/2026-12-03-a-debug-report-is-a-file-the-user-attaches-to-an-issue.md`).
 
 - Engine work (`engine_work.py`, `own_work.py`; Glossary: Engine work;
   `docs/adr/2026-11-06-the-engines-own-work-is-one-list.md`,

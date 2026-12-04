@@ -30,3 +30,28 @@ describe("Settings › Updates with a newer build out", () => {
     expect(updateWords(state).sub).toBe(line);
   });
 });
+
+describe("Settings › Updates on a build that can't update itself", () => {
+  const stuck = {
+    ...NO_UPDATER,
+    latest: "0.5.0",
+    available: true,
+    checks: true,
+    canUpdate: false,
+    phase: "idle" as const,
+    progress: 0,
+    error: null,
+  };
+
+  it("sends a self-hosted user to their install command, never a setup link", () => {
+    expect(updateWords(stuck, { selfHosted: true }).sub).toBe(
+      "This build can't update itself. Run Atlas's install command again.",
+    );
+  });
+
+  it("keeps the hosted user's setup link", () => {
+    expect(updateWords(stuck).sub).toBe(
+      "This build can't update itself. Reinstall Atlas from the setup link Esoteria sent you.",
+    );
+  });
+});

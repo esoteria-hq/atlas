@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from atlas import paths
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.registry import ToolContext, dispatch
@@ -67,3 +68,32 @@ def test_an_unknown_surface_answers_with_the_valid_ids() -> None:
 @pytest.mark.parametrize("toolset", ["chat", "compose"])
 def test_chat_and_compose_may_look_things_up(toolset: str) -> None:
     assert "ReadUiMap" in tools_in(toolset)
+
+
+def _hosted() -> None:
+    paths.config_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.config_file().write_text("profile: dana\n")
+
+
+def test_a_self_hosted_atlas_has_no_billing_invite_sign_out_or_account_to_delete() -> None:
+    assert ask(surface="settings/billing")["surfaces"] == ask(surface="nowhere")["surfaces"]
+    assert "settings/billing" not in ask(surface="nowhere")["surfaces"]
+    assert "settings/invite" not in ask(surface="nowhere")["surfaces"]
+    account = [row["label"] for row in ask(surface="settings/account")["rows"]]
+    assert "Sign out of Atlas" not in account and "Delete my account" not in account
+    assert ask(surface="settings/account", item="sign out")["row"]["label"] != "Sign out of Atlas"
+    settings = ask(surface="sidebar", item="settings")["row"]["about"]
+    assert "Billing" not in settings and "Invite" not in settings
+    model = ask(surface="settings/model")["about"]
+    assert "included in the plan" not in model and "ChatGPT" in model
+    assert all("hosted_only" not in row for row in ask(surface="settings/account")["rows"])
+
+
+def test_a_hosted_atlas_keeps_its_plan_and_invite() -> None:
+    _hosted()
+
+    assert ask(surface="settings/billing")["rows"][1]["label"] == "Atlas balance"
+    assert ask(surface="settings/invite")["title"] == "Settings › Invite"
+    assert ask(surface="settings/account", item="sign-out")["row"]["label"] == "Sign out of Atlas"
+    assert "Billing, Invite" in ask(surface="sidebar", item="settings")["row"]["about"]
+    assert "included in the plan" in ask(surface="settings/model")["about"]
