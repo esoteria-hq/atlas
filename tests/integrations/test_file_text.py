@@ -38,7 +38,7 @@ def read(name: str, media_type: str = "application/octet-stream") -> str:
 def test_data_and_code_are_known_by_their_ending_and_read_as_written(
     name: str, media_type: str
 ) -> None:
-    assert read(name, media_type) == (FIXTURES / name).read_text()
+    assert read(name, media_type) == (FIXTURES / name).read_bytes().decode()
 
 
 def test_a_web_page_reads_as_its_words() -> None:
