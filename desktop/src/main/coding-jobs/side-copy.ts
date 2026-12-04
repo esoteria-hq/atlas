@@ -159,6 +159,13 @@ export async function publishSideCopy(
     { ...work, repository: copy.common, to: { url: address.output.trim(), pr } },
     summary,
   );
+  if (pushed.pushed !== null) {
+    // Pushed from a copy by its address, so the project's own git learns of it only here.
+    await run(
+      `${GIT} --git-dir=${quoted(copy.common)} update-ref ${quoted(`refs/remotes/origin/${work.branch}`)} ${quoted(pushed.pushed)}`,
+      copy.folder,
+    );
+  }
   const counted = { ...pushed, pushed_users_commits: pushed.pushed === null ? 0 : users };
   if (pushed.not_pushed !== null)
     return { ...counted, not_pushed: `${pushed.not_pushed} ${inProject}` };
