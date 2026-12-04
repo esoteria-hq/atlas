@@ -96,10 +96,11 @@ jobs:
       # Docker's mounted /documents is a Linux container's, its tests spell POSIX paths; and a
       # file rewritten at its size with its modified time set back keeps its fingerprint, since
       # st_ctime on Windows is when the file was made. The local files' link tests make symbolic
-      # links, which the runner's account, an administrator, may.
+      # links, which the runner's account, an administrator, may. pytest's own temporary folder is
+      # under AppData, where the engine reads nothing, so the tests make their homes elsewhere.
       - name: engine tests that hold on Windows
         run: >
-          uv run pytest -p no:cacheprovider -rs
+          uv run pytest -p no:cacheprovider -rs "--basetemp=$env:RUNNER_TEMP\pytest"
           tests/test_file_locks.py
           tests/test_no_follow.py
           tests/test_config.py
