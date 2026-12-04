@@ -137,7 +137,16 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   the refusal naming the folders open there (`OnTheLine.files_open`). Where the Mac says which
   are open, it gets what it meant instead of a refusal: a search with no `folder` searches each
   of them (each asked of `files.scope`, the results merged newest first), and listing `~` lists
-  them, asking the Mac nothing; an older Atlas that doesn't say still needs a `folder`. It reads a supported document in numbered pages or describes a picture
+  them, asking the Mac nothing; an older Atlas that doesn't say still needs a `folder`. Where
+  the engine's own Device reads the files (a Self-hosted Atlas off a Mac), every word the model
+  and the user read names the user's computer as `files_computer` calls it ("computer", "PC"
+  under WSL or Docker Desktop on Windows), never a Mac, Spotlight or iCloud: the descriptions
+  (each tool's `in_toolset`), the steps, a result's `computer` beside its `machineId`, and the
+  refusals; `OpenMacFile`, `EditMacFiles` and `CopyFromCloudComputer` aren't offered there, as
+  that Device only finds and reads. The tools keep their names: a rename would reach every Mac's
+  saved sessions, Auto Review rules and evals for no word a user reads. A `machineId` that is no
+  Device's id names the Device on the line called so (`Devices.called`), as the model passes a
+  computer's label for its id. It reads a supported document in numbered pages or describes a picture
   in a side call. `mac_file_bytes.py` reads chunks from one Mac and checks the whole file
   against the fingerprint of the first chunk.
   `mac_shell.py`: `RunMacCommand`, `CheckMacCommand`, `StopMacCommand` (chat only) run one command that

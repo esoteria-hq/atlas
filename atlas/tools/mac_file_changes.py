@@ -15,6 +15,7 @@ import uuid
 from pathlib import PurePosixPath
 from typing import Any, cast
 
+from atlas import files_computer
 from atlas.connections import file_sources
 from atlas.integrations.cloud_computer import CloudComputerError
 from atlas.integrations.cloud_computer_config import cloud_computer_configured
@@ -566,7 +567,9 @@ register(
     "OpenMacFile",
     _OPEN,
     mac_file_open,
-    needs=OnTheMac("mac_files"),
+    # The engine's own Device only finds and reads files: these are a Mac's Atlas's alone.
+    check_fn=files_computer.on_a_mac,
+    needs=OnTheMac("mac_files", macs_only=True),
     namespace="mac",
     step=("open", "a file on your Mac"),
     effects=Effects(scope_checked=True, acts=True),
@@ -575,7 +578,8 @@ register(
     "EditMacFiles",
     _CHANGE,
     mac_file_change,
-    needs=OnTheMac("mac_files"),
+    check_fn=files_computer.on_a_mac,
+    needs=OnTheMac("mac_files", macs_only=True),
     card=_change_card,
     namespace="mac",
     step=("change", "a file on your Mac"),
@@ -585,7 +589,8 @@ register(
     "CopyFromCloudComputer",
     _FROM_CLOUD_COMPUTER,
     copy_from_cloud_computer,
-    needs=OnTheMac("mac_files"),
+    check_fn=files_computer.on_a_mac,
+    needs=OnTheMac("mac_files", macs_only=True),
     card=ActionCard(
         "Mac files",
         "Save {computer_path|a file} to your Mac",

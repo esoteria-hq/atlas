@@ -186,7 +186,9 @@ artifact.
   only first step is that skill; evals/skill_picking); what a page already holds, so mail isn't
   searched for it; and how the hourly Rolodex reading keeps the pages, so a missing page isn't taken
   for a stranger. The round's People and companies and the main instructions' Rolodex sentences say
-  them too.
+  them too. Where the engine's own Device reads the user's files (a Self-hosted Atlas off a Mac),
+  the reading's last source is "the documents on their computer" (or PC) instead of "Mac"
+  (`how_it_is_kept`, `files_computer`).
 - Memory opens with "What you keep, and where" (`chat_sections.what_you_keep`): one line a
   file it keeps, with where each
   is and the tool that reaches it: USER.md and MEMORY.md in `<memory_context>`, the daily files

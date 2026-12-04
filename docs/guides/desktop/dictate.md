@@ -61,5 +61,10 @@ is said of the tap's trouble, and its keys and the paste hint are named as Windo
 (Ctrl, Alt, Win; `pcKeyNames`, `src/shared/keys.ts`); the rail's Search key reads Ctrl K. Its
 Dictate hints (the ask box's `Tap Alt Shift Space to dictate`, the capsule's `… and speak`) name
 the backup chord main holds there, tapped, never fn's Right Ctrl (`dictateKeysNow`,
-`src/shared/key-health.ts`); Settings › Voice and keys still shows Right Ctrl on the Dictate row,
-beside the line naming the backup.
+`src/shared/key-health.ts`). Everywhere else on Linux fn is named Alt+Shift+Space, the first
+backup chord it stands for (`FN_STAND_IN`, `keyNameFor`): Settings › Voice and keys' Dictate row,
+the tray's `Start dictation (Alt+Shift+Space)`, and the refusal when Talk to Atlas is pressed on
+it. No key is held there (`keysHold`): only the system's shortcuts hear a key, each press a tap
+(`main/key-shortcut.ts`), so both rows say `Tap anywhere to start, and tap again to stop.` with
+no Hold or Tap choice, the Keys group reads `Tap one anywhere on this computer`, and every hint
+says Tap.

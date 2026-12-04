@@ -1,0 +1,25 @@
+{
+  "secrets": [
+    ".ssh",
+    ".gnupg",
+    ".aws",
+    ".azure",
+    ".config/gcloud",
+    ".kube",
+    ".docker/config.json",
+    ".netrc",
+    ".git-credentials",
+    ".password-store"
+  ],
+  "at_roots": [
+    ".docker",
+    ".atlas",
+    ".zshenv",
+    ".zprofile",
+    ".zshrc",
+    ".zlogin",
+    ".bash_profile",
+    ".bashrc",
+    ".profile"
+  ]
+}

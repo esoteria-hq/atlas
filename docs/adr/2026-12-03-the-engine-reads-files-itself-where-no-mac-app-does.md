@@ -37,7 +37,9 @@ source and chat's Files tools refused with "switch it on in Atlas on their Mac".
   hold a copy of a home, so the places only keys and sign-ins use (`.ssh`, `.aws`, `.netrc`,
   `.git-credentials`, `.docker/config.json`, browsers' profiles, keyrings) are refused at any
   depth, and the rest (`.atlas`, `.docker`, shell start-up files) at the root of the home folder
-  and of each folder Files reads. The Mac's `off-limits.ts` still counts only from the home folder.
+  and of each folder Files reads. Since 2026-12-04 the Mac's `off-limits.ts` keeps the same rule
+  (its keychains, browsers' profiles and password managers at any depth too), and both read the
+  names they share from one list, `atlas/devices/off_limits.json`.
 - **Search without Spotlight.** A search walks names breadth first, at most 20,000 entries looked
   at and 5,000 kept, as the Mac's own fallback walk does. It also looks inside files the common
   reader reads, newest first: at most 2,000 files a search, 20 of them converted documents (about
@@ -58,10 +60,22 @@ We chose the engine over a Linux or Windows app because the engine is there on e
 computer, Docker and headless servers included, where no app runs. On a Mac the app keeps the
 folders, because macOS grants folder access to the app.
 
+## What the computer is called
+
+The model and the user read of the computer whose files Files reads: a Mac where its app answers
+for them, else that computer as the desktop calls it: a computer on Linux and in Docker, a PC
+where the kernel is Microsoft's (WSL, Docker Desktop on Windows). `atlas serve` records which as
+it attaches the engine's own Device (`atlas/files_computer.py`), and the Files tools, the Rolodex's
+readings, memory's cites and the capability line read it. The tools keep their Mac names, which
+the user never reads; a rename would reach every Mac's saved sessions, Auto Review rules and evals.
+The Rolodex names the source `computer documents` in log.md off a Mac, so a Linux profile set up
+before this reads its documents back once more.
+
 ## Consequences
 
-- The engine's own Device is remembered like any other Device, and shows in the Account's list
-  and in ListMachines under the computer's host name.
+- The engine's own Device is remembered like any other Device, and shows in ListMachines under
+  the computer's host name. The Account's list leaves it out (`rep.get`): it signs in nowhere, so
+  each computer is listed once, by the app on it, and a headless engine's computer not at all.
 - A verify run writes `files: false` to its profile, or `files: home: <stand-in>` with
   `--files`, so a Linux run never reads the developer's own home.
 - Not yet: a Settings switch for these folders (config.yaml only), XDG's localized folder names,

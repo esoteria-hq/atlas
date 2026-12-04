@@ -372,6 +372,19 @@ it("shows Windows shortcuts and opens Atlas on click, the menu on right click", 
   expect(native.rows[0]?.label).toBe("Atlas · Connected");
 });
 
+// Linux has no helper, so fn is never heard there: Dictate is its backup chord.
+it("names Dictate's key as each computer hears it: fn, Right Ctrl, Alt+Shift+Space on Linux", () => {
+  const said = (platform: string) => {
+    vi.stubGlobal("process", { ...process, platform });
+    menu();
+    native.events.get("right-click")?.();
+    return native.rows.find((row) => String(row.label).startsWith("Start dictation"))?.label;
+  };
+  expect(said("darwin")).toBe("Start dictation (fn)");
+  expect(said("win32")).toBe("Start dictation (Right Ctrl)");
+  expect(said("linux")).toBe("Start dictation (Alt+Shift+Space)");
+});
+
 // A Mac has Help, Save a debug report… in its menu bar (app-menu.ts); Windows and Linux have no
 // menu bar, so the tray's menu carries it.
 it("offers Save a debug report… off a Mac, where there is no Help menu", () => {

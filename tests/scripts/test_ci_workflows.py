@@ -664,11 +664,14 @@ def test_the_mac_commands_check_runs_whenever_a_file_its_test_runs_changes() -> 
     while waiting:
         file = waiting.pop()
         loaded.add(file)
+        if file.suffix != ".ts":
+            continue
         # Relative imports that run; `import type` is gone once compiled.
         for found in re.finditer(
             r'^import (?!type )[^;]*?from "(\.[^"]+)"', file.read_text(), re.M
         ):
-            imported = (file.parent / found.group(1)).resolve().with_suffix(".ts")
+            named = (file.parent / found.group(1)).resolve()
+            imported = named if named.suffix == ".json" else named.with_suffix(".ts")
             if imported not in loaded:
                 waiting.append(imported)
     files = sorted(str(path.relative_to(ROOT)) for path in loaded)

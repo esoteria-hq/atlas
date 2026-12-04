@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, Protocol
 
-from atlas import config, time_zones
+from atlas import config, files_computer, time_zones
 from atlas.connector_tiles import mac_app_tile
 from atlas.devices import local_folders
 from atlas.store import devices as stored
@@ -360,11 +360,15 @@ class Devices:
         """The Devices to ask in turn. Raises NotAnswered, saying why, when there are none."""
         app = CONNECTOR_NAMES.get(connector, connector)
         if device_id is not None:
-            named = [d for d in self._on_line if d.device_id == device_id]
+            called = self.called(device_id, connector)
+            named = [called] if called is not None else []
             if named and named[0].device_id == ENGINE_DEVICE_ID:
                 self._nothing_to_read_here(connector)
             if not named:
-                name = stored.name_of(self._database, device_id) or "The user's Mac"
+                name = stored.name_of(self._database, device_id)
+                if name is None and not files_computer.on_a_mac():
+                    raise NotAnswered(self._no_such_machine(device_id), asked=False)
+                name = name or "The user's Mac"
                 raise NotAnswered(
                     f"{name} isn't reachable right now: it may be asleep, or Atlas isn't running"
                     " on it.",
@@ -401,6 +405,32 @@ class Devices:
             " asleep, or Atlas isn't running on it.",
             asked=False,
             away=True,
+        )
+
+    def called(self, named: str, connector: str) -> OnTheLine | None:
+        """The Device on the line `named` names: by its id, else by its name, as ListMachines
+        labels it (a model passes the label for the id): the one Device so named, or the one of
+        them with `connector` switched on. A computer's app and the engine's own Device on it
+        share its host name."""
+        by_id = next((d for d in self._on_line if d.device_id == named), None)
+        if by_id is not None:
+            return by_id
+        so_named = [d for d in self._on_line if d.name.casefold() == named.strip().casefold()]
+        if len(so_named) > 1:
+            so_named = [d for d in so_named if connector in d.connectors]
+        return so_named[0] if len(so_named) == 1 else None
+
+    def _no_such_machine(self, machine: str) -> str:
+        """Why no Device has the machineId `machine`, naming those on the line and their ids."""
+        ids = "; ".join(f"{d.name}'s is {d.device_id}" for d in self._on_line)
+        if not ids:
+            return (
+                f"{machine} is no machineId of the user's computers, and none of them is on the"
+                " line now: Atlas may not be running there."
+            )
+        return (
+            f"{machine} is no machineId of the user's computers. {ids}: pass that as machineId,"
+            " or leave machineId out."
         )
 
     def _nothing_to_read_here(self, connector: str) -> None:

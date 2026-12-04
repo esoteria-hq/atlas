@@ -6,8 +6,9 @@ readings use it to find what is new (.scratch/rolodex-wiki/spec.md, Reading)."""
 import json
 from datetime import UTC, datetime
 
-from atlas import config
+from atlas import config, files_computer
 from atlas.tools.arguments import BadMoment, moment, text
+from atlas.tools.mac_files import on_your_computer
 from atlas.tools.on_the_mac import ask_mac, on_mac
 from atlas.tools.registry import JsonObject, OnTheMac, ToolContext, register, tool_error
 
@@ -56,15 +57,18 @@ async def list_changed_mac_documents(args: JsonObject, context: ToolContext) -> 
     return json.dumps({**on_mac(answered), **result}, ensure_ascii=False)
 
 
-register(
-    "ListChangedMacDocuments",
-    {
+def _schema() -> JsonObject:
+    switched = (
+        "switched on on their Mac"
+        if files_computer.on_a_mac()
+        else f"switched on for their {files_computer.word()}"
+    )
+    return {
         "description": (
             "List the documents changed in a span in the folders the user lets Atlas read on its"
-            " own (switched on on their Mac), newest first, a page at a time. Returns each one's"
-            " path, size, when it changed and its pages, and a cursor when more follow. Not a"
-            " search: SearchMacFiles finds files by"
-            " words or name. Read one with Read and its machineId."
+            f" own ({switched}), newest first, a page at a time. Returns each one's path, size,"
+            " when it changed and its pages, and a cursor when more follow. Not a search:"
+            " SearchMacFiles finds files by words or name. Read one with Read and its machineId."
         ),
         "parameters": {
             "type": "object",
@@ -74,9 +78,15 @@ register(
                 "cursor": {"type": "string", "description": "The cursor of the page before."},
             },
         },
-    },
+    }
+
+
+register(
+    "ListChangedMacDocuments",
+    _schema(),
     list_changed_mac_documents,
+    in_toolset=lambda _toolset: _schema(),
     needs=OnTheMac(_CONNECTOR),
     namespace="mac",
-    step=("look", "for new documents on your Mac"),
+    step=on_your_computer("look", "for new documents on your"),
 )

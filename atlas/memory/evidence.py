@@ -18,6 +18,7 @@ from datetime import date, datetime, time
 from typing import Literal, get_args
 from urllib.parse import quote, unquote
 
+from atlas import files_computer
 from atlas.memory.threats import first_threat_message
 
 # Where a learning was said: the user's chat, Compose, their discussion of a card, an email, a
@@ -138,6 +139,8 @@ def said_words(
         who = f"heard from {heard_from}"
     elif by == "you" and inferred:
         who = "inferred from what you said"
+    if where == "mac_files":
+        return f"{who} in your files on this {files_computer.word()}"
     return f"{who} {_WHERE_WORDS[where]}"
 
 

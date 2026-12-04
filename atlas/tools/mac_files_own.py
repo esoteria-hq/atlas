@@ -16,6 +16,7 @@ sent one there (runs 2026-11-17-12-29-49-88020, 2026-11-17-13-11-00-69088)."""
 
 from dataclasses import dataclass
 
+from atlas import files_computer
 from atlas.devices import local_folders
 from atlas.devices.devices import Devices
 from atlas.tools.on_the_mac import ask_mac
@@ -72,6 +73,8 @@ def open_folders(context: ToolContext, device_id: str | None) -> OpenFolders | N
     devices = context.devices
     if not isinstance(devices, Devices):
         return None
+    named = devices.called(device_id, _CONNECTOR) if device_id is not None else None
+    device_id = named.device_id if named is not None else device_id
     mac = next((d for d in devices.files_open() if device_id in (None, d.device_id)), None)
     if mac is None or mac.files_open is None:
         return None
@@ -88,7 +91,11 @@ def open_folders(context: ToolContext, device_id: str | None) -> OpenFolders | N
 def _refused(context: ToolContext, path: str, device_id: str | None) -> str:
     reach = open_folders(context, device_id)
     folders = _AS_SWITCHED_ON if reach is None else _and(reach.folders)
-    return tool_error(_OWN_REACH.format(path=path, folders=folders))
+    refused = _OWN_REACH.format(path=path, folders=folders)
+    if not files_computer.on_a_mac():
+        # Off a Mac chat too reaches only the folders Files reads.
+        refused = refused.replace("; the rest of the Mac only when the user asks.", ".")
+    return tool_error(refused)
 
 
 async def out_of_own_reach(

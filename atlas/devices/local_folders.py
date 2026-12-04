@@ -6,6 +6,7 @@ off-limits there, and whether its names ignore case. A Mac has no entry: there t
 the folders macOS grants it. Each folder is on until config.yaml's `files:` switches it off
 (`files: false` switches them all off)."""
 
+import json
 import os
 import re
 from collections.abc import Callable, Mapping
@@ -40,36 +41,29 @@ class Platform:
     ignores_case: bool = False
 
 
+# The places off-limits on every platform, the Mac app's Files included
+# (desktop/src/main/mac-files/off-limits.ts), which reads the same list.
+_SHARED = json.loads((Path(__file__).parent / "off_limits.json").read_text())
+
+
+def names_listed(listed: object) -> tuple[str, ...]:
+    """A list of off_limits.json as names, refusing any other shape: a string read as a list would
+    turn into single letters."""
+    names = cast(list[object], listed) if isinstance(listed, list) else None
+    if names is None or not all(isinstance(name, str) for name in names):
+        raise ValueError(f"off_limits.json lists names as strings, not {listed!r}")
+    return tuple(cast(list[str], names))
+
+
 # Off-limits on every platform wherever they are, at any depth of the home folder or a folder
 # Files reads (a copy of a home among the user's documents): where keys and sign-ins are kept, by
 # names nothing else uses.
-SECRETS = (
-    ".ssh",
-    ".gnupg",
-    ".aws",
-    ".azure",
-    ".config/gcloud",
-    ".kube",
-    ".docker/config.json",
-    ".netrc",
-    ".git-credentials",
-    ".password-store",
-)
+SECRETS: tuple[str, ...] = names_listed(_SHARED["secrets"])
 
 # Off-limits on every platform at the root of the home folder and of each folder Files reads, by
 # names a project uses too: Docker's and Atlas's own folders, and what a shell runs as it starts
 # (a file put there would run as the user).
-EVERYWHERE = (
-    ".docker",
-    ".atlas",
-    ".zshenv",
-    ".zprofile",
-    ".zshrc",
-    ".zlogin",
-    ".bash_profile",
-    ".bashrc",
-    ".profile",
-)
+EVERYWHERE: tuple[str, ...] = names_listed(_SHARED["at_roots"])
 
 PLATFORMS: Mapping[str, Platform] = {
     "linux": Platform(
@@ -122,6 +116,15 @@ def owns_files_here(platform: str) -> bool:
     gateway serves it, so it runs on the user's own computer, never on Esoteria's server) on a
     platform with no Mac app to ask."""
     return platform in PLATFORMS and config_profile.self_hosted()
+
+
+def computer_platform(platform: str, kernel: str) -> str:
+    """The platform of the computer whose files the engine reads on `platform`, as the device line
+    names it, by its kernel's release (`platform.release()`): Linux, or Windows where that kernel
+    is Microsoft's (WSL, and Docker Desktop on Windows), whose folders are a PC's."""
+    if "microsoft" in kernel.lower():
+        return "windows"
+    return PLATFORMS[platform].said
 
 
 def account_home() -> Path:

@@ -26,11 +26,22 @@ export const asksOnlyTheMic = (): boolean => onWindows() || onTheWeb();
 export type ComputerWord = "Mac" | "computer";
 export const computerWord = (): ComputerWord => (onLinux() ? "computer" : "Mac");
 
+/** What the copy calls this computer where the engine's words name it too (a file Atlas read on
+ * it, `atlas/files_computer.py`): a PC on Windows, a computer on Linux, else a Mac. */
+export type DeviceWord = "Mac" | "PC" | "computer";
+export const deviceWord = (): DeviceWord => (onWindows() ? "PC" : onLinux() ? "computer" : "Mac");
+
 /** The key the rep holds to dictate into any app. */
 export const dictateKeyName = (): string =>
-  keyNameFor({ key: window.atlas.keys.now().dictate, platform: window.atlas.platform });
+  keyNameFor({
+    key: window.atlas.keys.now().dictate,
+    platform: window.atlas.platform,
+  });
 
 /** The key the rep presses to ask Atlas about what is in front (Alt+Space opens every window's
  * menu on Windows). */
 export const composeKeyName = (): string =>
-  keyNameFor({ key: window.atlas.keys.now().compose, platform: window.atlas.platform });
+  keyNameFor({
+    key: window.atlas.keys.now().compose,
+    platform: window.atlas.platform,
+  });
