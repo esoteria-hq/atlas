@@ -199,4 +199,8 @@ def test_a_dry_run_builds_its_own_commit_with_no_secret_and_publishes_nothing() 
         "${{ !inputs.dry_run }}"
     )
     assert jobs["promote"]["if"] == "${{ !inputs.dry_run }}"
+    assert (
+        release["concurrency"]["group"]
+        == "desktop-release${{ inputs.dry_run && '-dry-run' || '' }}"
+    )
     assert 'b["platform"] == "darwin"' in pick  # a Mac must be signed, which a dry run can't

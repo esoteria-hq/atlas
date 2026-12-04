@@ -13,8 +13,9 @@ on:
         required: false
         type: boolean
         default: false
+# A dry run publishes nothing, so it never waits behind a release, nor holds one up.
 concurrency:
-  group: desktop-release
+  group: desktop-release${{ inputs.dry_run && '-dry-run' || '' }}
   cancel-in-progress: false
 permissions:
   contents: read
