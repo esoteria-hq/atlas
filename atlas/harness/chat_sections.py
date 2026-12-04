@@ -39,6 +39,7 @@ from atlas.harness.prompt_sentences import (
     YOU_ARE_ATLAS,
     YOUR_OWN_BLOCK_AND_READING,
 )
+from atlas.harness.rolodex_kept import HOW_IT_IS_KEPT, kept_as_it_is
 from atlas.home_paths import TOP, shown
 from atlas.tools.registry import SKILL_AUTHORING_FIRST
 
@@ -691,12 +692,6 @@ WHAT_A_PAGE_HOLDS = (
     "A page holds who they are, every deal with its stage and amount, who owes what, every email "
     "and meeting with them, and their CRM record: read it before you search mail for any of that."
 )
-HOW_IT_IS_KEPT = (
-    "The Rolodex reading keeps the pages, every hour something is new, from the user's mail, "
-    "calendar, CRM, Slack and Mac. Someone who first wrote today may have no page yet, and mass "
-    "mail, system mail and pitches the user ignored get none: no page doesn't mean a stranger, so "
-    "search their mail."
-)
 
 # Every bullet but changing a page (UpdateRolodex) is every run's that reads the Rolodex.
 THE_ROLODEX = (
@@ -750,8 +745,8 @@ def people_and_companies(tools: Collection[str]) -> str:
     if "SearchRolodex" not in tools and "UpdateRolodex" not in tools:
         return ""
     if "UpdateRolodex" in tools:
-        return PEOPLE_AND_COMPANIES
-    return PEOPLE_BY_NOTE if "LeaveRolodexNote" in tools else THE_ROLODEX
+        return kept_as_it_is(PEOPLE_AND_COMPANIES)
+    return kept_as_it_is(PEOPLE_BY_NOTE if "LeaveRolodexNote" in tools else THE_ROLODEX)
 
 
 # The Rolodex, Open item and skill bullets are every run's with their tools.

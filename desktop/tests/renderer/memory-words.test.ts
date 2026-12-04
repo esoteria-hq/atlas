@@ -117,19 +117,32 @@ describe("the prototype's header and cites", () => {
       heardFrom: "Dana (dana@globex.com)",
       at: new Date(2026, 9, 9, 8, 0).toISOString(),
     };
-    expect(heardCite(heard, now)).toBe("heard from Dana (dana@globex.com) in an email, today");
-    expect(heardCite({ ...heard, heardIn: "atlas_work", heardFrom: null }, now)).toBe(
+    expect(heardCite(heard, now, "Mac")).toBe(
+      "heard from Dana (dana@globex.com) in an email, today",
+    );
+    expect(heardCite({ ...heard, heardIn: "atlas_work", heardFrom: null }, now, "Mac")).toBe(
       "heard in Atlas's own work, today",
     );
-    expect(heardCite({ ...heard, heardIn: "mac_files", heardFrom: null }, now)).toBe(
+    expect(heardCite({ ...heard, heardIn: "mac_files", heardFrom: null }, now, "Mac")).toBe(
       "heard in your files on this Mac, today",
+    );
+    // Off a Mac the engine reads the files itself, on a computer or a PC.
+    expect(heardCite({ ...heard, heardIn: "mac_files", heardFrom: null }, now, "computer")).toBe(
+      "heard in your files on this computer, today",
+    );
+    expect(heardCite({ ...heard, heardIn: "mac_files", heardFrom: null }, now, "PC")).toBe(
+      "heard in your files on this PC, today",
     );
   });
 
   it("says a line from the user's own email is their email, to whom and on what", () => {
     const now = new Date(2026, 9, 31, 10, 0);
     const sent = new Date(2026, 9, 31, 6, 15).toISOString();
-    const email = { kind: "email" as const, title: "Re: Pricing", to: "Priya Shah" };
+    const email = {
+      kind: "email" as const,
+      title: "Re: Pricing",
+      to: "Priya Shah",
+    };
     expect(citeOf(email, sent, now)).toBe("your email to Priya Shah “Re: Pricing”, today");
     const line: LearnedLine = {
       key: "k",
@@ -170,7 +183,11 @@ describe("the prototype's header and cites", () => {
   it("says a line from what the user wrote on their Mac (a Glance) came from there, in which app and window", () => {
     const now = new Date(2026, 9, 31, 10, 0);
     const wrote = new Date(2026, 9, 31, 20, 0).toISOString();
-    const inWhatsApp = { kind: "glance" as const, channel: "WhatsApp", title: "Dana Reyes" };
+    const inWhatsApp = {
+      kind: "glance" as const,
+      channel: "WhatsApp",
+      title: "Dana Reyes",
+    };
     expect(citeOf(inWhatsApp, wrote, now)).toBe(
       "what you wrote on your Mac in WhatsApp “Dana Reyes”, today",
     );
@@ -243,7 +260,10 @@ describe("the prototype's header and cites", () => {
       ["Covers the Nordics.", "learned"],
     ]);
     expect(week.map(learnedFrom)[0]).toBe("your sent mail");
-    const lastWeek = { ...files.voice, learnedAt: new Date(2026, 8, 18, 9, 0).toISOString() };
+    const lastWeek = {
+      ...files.voice,
+      learnedAt: new Date(2026, 8, 18, 9, 0).toISOString(),
+    };
     expect(thisWeek({ ...files, voice: lastWeek }, sun).map((l) => l.section)).toEqual(["learned"]);
   });
 });

@@ -15,6 +15,7 @@ import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from atlas import files_computer
 from atlas.coding_agent_kinds import MAC
 from atlas.store import coding_jobs
 from atlas.store.coding_jobs import Job
@@ -34,9 +35,13 @@ _MOST_LISTED = 200
 # is downloaded first, so the wait is short and its end says so.
 _READ_S = 15
 _AS_GIVEN = (
-    "Attach a file on the user's Mac by its path exactly as the tool that found it gave it, such"
-    " as ~/Atlas/…, never written out from ~ or as a file:// URL."
+    "Attach a file on the user's {computer} by its path exactly as the tool that found it gave it,"
+    " such as ~/Atlas/…, never written out from ~ or as a file:// URL."
 )
+
+
+def _as_given() -> str:
+    return _AS_GIVEN.format(computer=files_computer.word())
 
 
 @dataclass(frozen=True)
@@ -55,7 +60,7 @@ async def looked_for(path: str, context: ToolContext) -> MacFile | str:
         return await _in_its_folder(path, context)
     job = coding_jobs.find(context.database, in_a_job.group(1))
     if job is None or job.place != MAC or job.deleted_at is not None:
-        return f"{path} is in no coding job's folder on the user's Mac. {_AS_GIVEN}"
+        return f"{path} is in no coding job's folder on the user's Mac. {_as_given()}"
     return await _saved_by(job, in_a_job.group(2), path, context)
 
 
@@ -82,7 +87,7 @@ async def _saved_by(job: Job, within: str, path: str, context: ToolContext) -> M
     return (
         f"{path} isn't a screenshot or recording the job saved, and a message attaches only"
         f" those of a job's files (its card's Open shows the rest). It saved: {named}."
-        f" {_AS_GIVEN}"
+        f" {_as_given()}"
     )
 
 
@@ -107,7 +112,7 @@ async def _in_its_folder(path: str, context: ToolContext) -> MacFile | str:
     if name is not None:
         return MacFile(f"{str(answered.result['path']).rstrip('/')}/{name}")
     if not answered.result["more"]:
-        return f"{path} isn't on this Mac. {_AS_GIVEN}"
+        return f"{path} isn't on this {files_computer.word()}. {_as_given()}"
     return await _read_briefly(path, context)
 
 
@@ -126,9 +131,11 @@ async def _read_briefly(path: str, context: ToolContext) -> MacFile | str:
         return MacFile(str(answered.result["path"]))
     why = _why(answered)
     if "didn't answer within" in why:
+        icloud = " it may be only in iCloud." if files_computer.on_a_mac() else ""
         return (
-            f"{why} Its folder is too big to list whole, so Atlas read it, and the Mac took too"
-            " long: it may be only in iCloud. Send it again in a minute, or without it."
+            f"{why} Its folder is too big to list whole, so Atlas read it, and the"
+            f" {files_computer.word()} took too long:{icloud} Send it again in a minute, or"
+            " without it."
         )
     return why
 
@@ -137,5 +144,5 @@ def _why(refused: str) -> str:
     """What a Mac's refusal says, in words for the model; a path it couldn't find says to send
     the path as a tool gave it."""
     said = parse_arguments(refused) or {}
-    why = str(said.get("error") or "the user's Mac didn't say it has it.")
-    return f"{why} {_AS_GIVEN}" if said.get("code") == "not_found" else why
+    why = str(said.get("error") or f"the user's {files_computer.word()} didn't say it has it.")
+    return f"{why} {_as_given()}" if said.get("code") == "not_found" else why
