@@ -32,7 +32,7 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation
 from tests.fakes.fake_typesafe import FakeTypeSafe
 from tests.fakes.google_data import Mail
-from tests.waits import quiet_for, until
+from tests.waits import until
 
 type Body = dict[str, Any]
 
@@ -131,6 +131,13 @@ def requests_of(fake_openai: FakeOpenAI, subject: str) -> list[int]:
     return [n for n, body in enumerate(fake_openai.requests) if about(subject)(body)]
 
 
+def settled_requests(fake_openai: FakeOpenAI, subject: str) -> list[int]:
+    """Requests after the engine has had a chance to take up every due run."""
+    assert fake_openai.settle is not None
+    fake_openai.settle()
+    return requests_of(fake_openai, subject)
+
+
 def wake_ups_on(thread: str) -> list[tuple[str, str | None]]:
     """The status of each task an email on `thread` started, oldest first, with its card's Open
     item."""
@@ -171,7 +178,7 @@ def test_an_email_and_a_docusign_email_on_one_open_item_run_one_after_another(
     try:
         arrives(fake_google, clock, account, "docusign-thread", SIGNED)
         assert until(lambda: wake_up_on("docusign-thread")) == ("ready", item)
-        assert quiet_for(1, lambda: requests_of(fake_openai, SIGNED))
+        assert not settled_requests(fake_openai, SIGNED)
     finally:
         dana.release()
 
@@ -197,7 +204,7 @@ def test_two_emails_on_one_thread_run_one_after_another(
     try:
         arrives(fake_google, clock, account, "dana-thread", SIGNED)
         until(lambda: len(wake_ups_on("dana-thread")) == 2)
-        assert quiet_for(1, lambda: requests_of(fake_openai, SIGNED))
+        assert not settled_requests(fake_openai, SIGNED)
         assert wake_ups_on("dana-thread") == [("running", None), ("ready", None)]
     finally:
         first.release()
@@ -301,7 +308,7 @@ def test_a_withdrawn_draft_wakes_its_work_only_once_the_withdrawing_run_ends(
     try:
         assert output_of(fake_openai, "withdraw").get("withdrawn") is True
         before = len(requests_of(fake_openai, DANA))
-        assert quiet_for(1, lambda: len(requests_of(fake_openai, DANA)) > before), (
+        assert len(settled_requests(fake_openai, DANA)) == before, (
             "the draft's work carried on while the run that withdrew it was still working"
         )
         assert wake_up_on("dana-thread") == ("ready", item)
@@ -334,7 +341,7 @@ def test_a_second_emails_run_waits_once_it_reaches_the_item_the_first_is_working
         fake_openai.reply("The signed form is read; it joins Dana's item.", when=about(SIGNED))
         arrives(fake_google, clock, account, "docusign-thread", SIGNED)
         until(lambda: requests_of(fake_openai, SIGNED))
-        assert quiet_for(1, lambda: len(requests_of(fake_openai, SIGNED)) > 1), (
+        assert len(settled_requests(fake_openai, SIGNED)) == 1, (
             "the second email's run carried on beside the run working its item"
         )
         assert until(lambda: wake_up_on("docusign-thread") == ("ready", None))
@@ -363,7 +370,7 @@ def test_a_second_emails_run_waits_before_it_drafts_on_the_thread_the_first_is_w
         fake_openai.reply("The signed form is read.", when=about(SIGNED))
         arrives(fake_google, clock, account, "docusign-thread", SIGNED)
         until(lambda: requests_of(fake_openai, SIGNED))
-        assert quiet_for(1, lambda: len(requests_of(fake_openai, SIGNED)) > 1), (
+        assert len(settled_requests(fake_openai, SIGNED)) == 1, (
             "the second email's run drafted on the thread the first email's run was working"
         )
         assert rpc.call("approval.list")["cards"] == []
@@ -400,7 +407,7 @@ def test_a_thread_a_run_drafted_on_holds_the_next_email_on_it_until_that_run_end
         assert until(lambda: len(rpc.call("approval.list")["cards"]) == 1)
         arrives(fake_google, clock, account, "dana-thread", kickoff)
         until(lambda: len(wake_ups_on("dana-thread")) == 2)
-        assert quiet_for(1, lambda: requests_of(fake_openai, kickoff)), (
+        assert not settled_requests(fake_openai, kickoff), (
             "a new email on the thread a run drafted on ran beside that run"
         )
         assert wake_ups_on("dana-thread")[1] == ("ready", None)
@@ -429,7 +436,7 @@ def test_a_run_waiting_on_a_busy_model_still_holds_its_thread(
 
     arrives(fake_google, clock, account, "docusign-thread", SIGNED)
     until(lambda: requests_of(fake_openai, SIGNED))
-    assert quiet_for(1, lambda: len(requests_of(fake_openai, SIGNED)) > 1), (
+    assert len(settled_requests(fake_openai, SIGNED)) == 1, (
         "the second email's run drafted on the thread of work waiting on a busy model"
     )
     assert rpc.call("approval.list")["cards"] == []
@@ -489,7 +496,7 @@ def test_a_second_emails_run_waits_once_its_new_item_turns_out_to_be_the_first_r
         fake_openai.reply("The signed form is read; it joins Dana's item.", when=about(SIGNED))
         arrives(fake_google, clock, account, "docusign-thread", SIGNED)
         until(lambda: requests_of(fake_openai, SIGNED))
-        assert quiet_for(1, lambda: len(requests_of(fake_openai, SIGNED)) > 1), (
+        assert len(settled_requests(fake_openai, SIGNED)) == 1, (
             "the second email's run carried on beside the run working the item it found"
         )
     finally:
