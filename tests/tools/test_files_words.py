@@ -110,3 +110,30 @@ def test_on_a_mac_what_atlas_can_do_and_where_it_heard_say_mac() -> None:
     assert said_words("heard", "mac_files") == "heard in your files on this Mac"
     assert "calendar, CRM, Slack and Mac." in people_and_companies(tools_in("chat"))
     assert "the documents on their Mac" in how_a_reading_goes(["ListChangedComputerDocuments"])
+
+
+def test_beside_a_mac_the_files_tools_name_the_mac_and_the_computer_atlas_runs_on() -> None:
+    files_computer.engine_reads_on("linux", beside_a_mac=True)
+
+    tools = offered("chat", "rolodex_reading")
+
+    for name in ("SearchComputerFiles", "ListComputerFolder", "Read"):
+        said = tools[name]["description"]
+        assert "the user's Mac" in said, f"{name}: {said}"
+        assert "machineId engine" in said and "the computer Atlas runs on" in said, said
+    assert "Spotlight" not in tools["SearchComputerFiles"]["description"].partition("engine")[2]
+    assert set(CHANGES) - {"CopyFromCloudComputer"} <= tools.keys()
+
+
+def test_beside_a_mac_each_step_names_the_computer_its_machine_id_goes_to() -> None:
+    files_computer.engine_reads_on("linux", beside_a_mac=True)
+
+    def did(name: str, **arguments: str) -> str:
+        return step_words(name, {"path": "~/a.md", "words": "Acme", **arguments}).did
+
+    assert did("SearchComputerFiles", machineId="engine") == "Searched files on your computer"
+    assert did("SearchComputerFiles", machineId="mac-1") == "Searched files on your Mac"
+    assert did("SearchComputerFiles") == "Searched files on your computers"
+    assert did("ListComputerFolder", machineId="engine") == "Looked in a folder on your computer"
+    assert did("Read", machineId="engine") == "Read a file on your computer"
+    assert did("Read", machineId="mac-1") == "Read a file on your Mac"
