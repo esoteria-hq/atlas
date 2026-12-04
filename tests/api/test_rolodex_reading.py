@@ -219,7 +219,7 @@ def test_documents_read_when_the_mac_comes_back_after_a_night_without_it(
     with mac_on_the_line(client, "mac_files"):
         wait_until(lambda: ended("documents") == ["completed"])
 
-    assert "their computer was away" in readings(fake_openai)[-1]
+    assert "the Mac was away" in readings(fake_openai)[-1]
     assert ended("first_fill") == ["completed"]
     back = [b for b in fake_openai.requests if ROLE in prompt_sent(b)][-1]
     assert "ListChangedComputerDocuments" in {tool["name"] for tool in back["tools"]}
