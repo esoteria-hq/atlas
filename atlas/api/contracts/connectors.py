@@ -143,7 +143,8 @@ class OwnAppTokenView(BaseModel):
 
     For a vendor whose sign-in can't return to this Atlas (Slack's returns only to https): made
     from Atlas's manifest and installed in the user's account, the app shows a token the user
-    pastes (connector.own_app.connect), each paste a connection.
+    pastes (connector.own_app.connect), each paste a connection. Where the Mac download carries
+    Esoteria's desktop app (`built_in`), Connect works without one.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -155,6 +156,9 @@ class OwnAppTokenView(BaseModel):
     # The token, as the vendor's page names it ("User OAuth Token"), and what it starts with.
     token_name: str
     token_prefix: str
+    # Whether this Atlas signs in through Esoteria's desktop app, so the drawer offers Connect at
+    # once and the own app, whose token reads faster, as an alternative.
+    built_in: bool
     kind: Literal["token"]
 
 

@@ -2676,6 +2676,7 @@ export interface OwnAppTokenView {
   manifest: string;
   token_name: string;
   token_prefix: string;
+  built_in: boolean;
   kind: "token";
 }
 

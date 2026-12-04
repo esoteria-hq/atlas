@@ -462,11 +462,11 @@ async def _connection_start(
     connection: RpcConnection, params: ConnectionStartParams
 ) -> ConnectionStartResult:
     providers = connection.accounts.providers
-    redirect_uri = return_address(providers, params.provider, connection.public_url)
+    back = return_address(providers, params.provider, connection.public_url)
     sign_ins = connection.accounts.sign_ins
     try:
         started = await sign_ins.start(
-            params.provider, redirect_uri, params.settings, login_hint=params.login_hint
+            params.provider, back, params.settings, login_hint=params.login_hint
         )
     except (NotSetUp, Refused) as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error

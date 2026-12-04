@@ -61,7 +61,8 @@ from atlas.integrations.providers import (
 )
 from atlas.integrations.public_address import NotPublic, host_refusal
 from atlas.integrations.tokens import Tokens, save_tokens
-from atlas.sign_in_return import Page
+from atlas.native_connectors import Loopback, ReturnThrough
+from atlas.sign_in_return import Page, SignInReturn
 from atlas.store.admin_links import use_admin_link
 from atlas.store.connections import (
     PROVIDER_NAMES,
@@ -218,14 +219,16 @@ class SignIns:
     async def start(
         self,
         provider_name: str,
-        redirect_uri: str,
+        back: SignInReturn,
         settings: Mapping[str, str] | None = None,
         *,
         admin_link: str | None = None,
         login_hint: str | None = None,
     ) -> Started:
-        """The consent page for a new sign-in with `provider_name` (Apollo's registers the
-        profile with Apollo first, at its first sign-in from this return address), given the
+        """The consent page for a new sign-in with `provider_name` coming `back` (Apollo's
+        registers the profile with Apollo first, at its first sign-in from this return address;
+        one coming back through Esoteria's https page has its state carry the engine's port),
+        given the
         `settings` its connector asks before it (an app at the rep's own address: that address),
         started by the rep or by the admin link whose SHA-256 is `admin_link`; Google and
         Microsoft are told `login_hint`, the account to sign in as. Raises NotSetUp
@@ -243,8 +246,9 @@ class SignIns:
         at, kept = _asked_first(provider_name, name, settings or {})
         self._forget_expired()
         self.problem = None
-        state = sign_in_return.mint_state(self._profile)
+        state = sign_in_return.mint_state(self._profile, back.port)
         challenge = oauth.pkce()
+        redirect_uri = back.address
         try:
             url = await consent_url(
                 provider,
@@ -490,18 +494,22 @@ def _page_host(name: str, url: str) -> str:
     return host
 
 
-def return_address(providers: Providers, provider: str, public_url: str) -> str:
+def return_address(providers: Providers, provider: str, public_url: str) -> SignInReturn:
     """Where `provider`'s sign-in comes back, by where its client comes from: through Esoteria's
     hosted app, the server's public address; through the user's own app, the engine's on
     `localhost`; through Esoteria's desktop app, the engine's port on its vendor's loopback host,
-    at the root. `public_url` is where the desktop reached this engine."""
-    match providers.client_source(provider):
-        case "own_app":
-            return sign_in_return.own_app_return(public_url)
-        case "built_in" if (built_in := providers.built_in(provider)) is not None:
-            return sign_in_return.loopback_return(public_url, built_in.loopback)
+    at the root, or Esoteria's https page that sends the browser on there. `public_url` is where
+    the desktop reached this engine."""
+    built_in = providers.built_in(provider)
+    match providers.client_source(provider), built_in.returns if built_in else None:
+        case "own_app", _:
+            return SignInReturn(sign_in_return.own_app_return(public_url))
+        case "built_in", Loopback(host):
+            return SignInReturn(sign_in_return.loopback_return(public_url, host))
+        case "built_in", ReturnThrough(address):
+            return sign_in_return.through(public_url, address)
         case _:
-            return public_url + CALLBACK_PATH
+            return SignInReturn(public_url + CALLBACK_PATH)
 
 
 def add_sign_in_routes(app: FastAPI, sign_ins: SignIns) -> None:

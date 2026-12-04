@@ -43,18 +43,35 @@ class Tile:
     settings: tuple[AppSetting, ...] = ()
 
 
+@dataclass(frozen=True)
+class Loopback:
+    """The vendor takes a desktop app's return at the loopback address: the engine's port on
+    `host`, `http://<host>:<port>`."""
+
+    host: Literal["127.0.0.1", "localhost"]
+
+
+@dataclass(frozen=True)
+class ReturnThrough:
+    """The vendor takes only an https return address from an app anyone may install (Slack):
+    Esoteria's page at `address` sends the browser on to `http://127.0.0.1:<port>/` with the same
+    query, the engine's port read from the sign-in's state, which carries it
+    (docs/adr/2026-12-04-a-self-hosted-atlas-connects-slack-through-esoterias-built-in-app.md)."""
+
+    address: str
+
+
 @dataclass(frozen=True, kw_only=True)
 class BuiltInApp:
     """Esoteria's desktop app with the vendor, whose client the official Mac download carries in
     its key file, so a downloaded Atlas connects with no app of the user's
     (docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md):
-    the key file's names for its client, and the loopback host the vendor takes in a desktop app's
-    return address, `http://<loopback>:<the engine's port>/`."""
+    the key file's names for its client, and how its sign-in comes back to the engine."""
 
     client_id: str
-    # None for a public client, which has no secret and must send none (Microsoft's).
+    # None for a public client, which has no secret and must send none (Microsoft's, Slack's).
     client_secret: str | None
-    loopback: Literal["127.0.0.1", "localhost"]
+    returns: Loopback | ReturnThrough
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -530,7 +547,7 @@ _WORK: tuple[NativeConnector, ...] = (
         built_in=BuiltInApp(
             client_id="GOOGLE_DESKTOP_CLIENT_ID",
             client_secret="GOOGLE_DESKTOP_CLIENT_SECRET",
-            loopback="127.0.0.1",
+            returns=Loopback("127.0.0.1"),
         ),
         own_app=OWN_APPS["google"],
         tile=Tile(
@@ -548,7 +565,7 @@ _WORK: tuple[NativeConnector, ...] = (
         # A public client, registered with `http://localhost` under Mobile and desktop; Microsoft
         # matches any port on localhost (learn.microsoft.com, Redirect URI restrictions).
         built_in=BuiltInApp(
-            client_id="MS_DESKTOP_CLIENT_ID", client_secret=None, loopback="localhost"
+            client_id="MS_DESKTOP_CLIENT_ID", client_secret=None, returns=Loopback("localhost")
         ),
         own_app=OWN_APPS["microsoft"],
         tile=Tile(
@@ -564,6 +581,14 @@ _WORK: tuple[NativeConnector, ...] = (
         name="Slack",
         connects_by="sign_in",
         secrets=("SLACK_OAUTH_CLIENT_ID", "SLACK_OAUTH_CLIENT_SECRET"),
+        # A public client with PKCE on and token rotation off, separate from the hosted app
+        # (whose refresh tokens PKCE would cut to 30 days). Slack takes no http return address
+        # from an app anyone may install (docs.slack.dev, Using PKCE).
+        built_in=BuiltInApp(
+            client_id="SLACK_DESKTOP_CLIENT_ID",
+            client_secret=None,
+            returns=ReturnThrough("https://atlas.esoteria.ai/slack/return"),
+        ),
         own_app=OWN_APPS["slack"],
         tile=Tile(
             shelf="chat",

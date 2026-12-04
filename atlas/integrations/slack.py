@@ -8,9 +8,14 @@ PKCE on loses its refresh tokens after 30 days), the code exchange and refresh s
 ID and secret by HTTP Basic, and the rep's token comes back under `authed_user`. Token rotation
 is on: an access token lasts 12 hours, and each refresh token works once. Every Web API answer
 is HTTP 200 with `ok` true or false, so a refused token is an error code (`invalid_auth`), not a
-401; `_PROBLEMS` turns each code into a kind of problem with words for the user. A Self-hosted
-Atlas, whose http address Slack's sign-in can't return to, takes instead the User OAuth Token of
-the user's own app made from Atlas's `manifest` (`own_token`): with token rotation off it never
+401; `_PROBLEMS` turns each code into a kind of problem with words for the user.
+
+A Self-hosted Atlas, whose http address Slack's sign-in can't return to, signs in through
+Esoteria's desktop app where the Mac download carries it: a public client with no secret, its
+sign-in returning through Esoteria's https page, sending PKCE's challenge, and its exchange the
+client ID and verifier in the form; with token rotation off its token comes back with no refresh
+token and never expires. Otherwise, or by the user's choice, it takes the User OAuth Token of the
+user's own app made from Atlas's `manifest` (`own_token`): with token rotation off it never
 expires, and having no refresh token it is never refreshed. Requests go only
 to Slack's Web API, a file's bytes only from Slack's files host (`slack_files`), and a shared
 file's bytes only to an upload address on that host (`slack_uploads`;
@@ -212,14 +217,16 @@ def slack_app(client_id: str, client_secret: str) -> OAuthApp:
 
 
 def consent_url(app: OAuthApp, *, redirect_uri: str, state: str, challenge: str) -> str:
-    """Slack's page, where the rep picks a workspace and allows Atlas's user scopes. Slack takes
-    no PKCE, so `challenge` isn't sent."""
+    """Slack's page, where the rep picks a workspace and allows Atlas's user scopes. Only a
+    public client (`_public`) sends PKCE's `challenge`."""
     query = {
         "client_id": app.client_id,
         "user_scope": ",".join(app.scopes),
         "redirect_uri": redirect_uri,
         "state": state,
     }
+    if _public(app):
+        query |= {"code_challenge": challenge, "code_challenge_method": "S256"}
     return f"{app.authorize_url}?{urlencode(query)}"
 
 
@@ -232,15 +239,20 @@ async def exchange_code(
     redirect_uri: str,
     now: float,
 ) -> Tokens:
-    """The rep's tokens for the code Slack's page gave, `now` being Unix seconds. Slack takes no
-    PKCE verifier. With token rotation on, the access token lasts 12 hours and comes with a
-    refresh token; an answer without one is refused. Raises OAuthError."""
+    """The rep's tokens for the code Slack's page gave, `now` being Unix seconds; a public
+    client sends PKCE's `verifier`. With token rotation on, the access token lasts 12 hours and
+    comes with a refresh token; an answer without one is refused, but a public client's, whose
+    token then never expires. Raises OAuthError."""
+    form, auth = _client(app)
+    if _public(app):
+        form["code_verifier"] = verifier
     response = await http.post(
         app.token_url,
-        data={"code": code, "redirect_uri": redirect_uri},
-        auth=(app.client_id, app.client_secret),
+        data={**form, "code": code, "redirect_uri": redirect_uri},
+        auth=auth,
     )
-    return _tokens(json_object(_answer(response).get("authed_user")), now=now)
+    user = json_object(_answer(response).get("authed_user"))
+    return _tokens(user, now=now, rotates=not _public(app))
 
 
 async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now: float) -> Tokens:
@@ -252,10 +264,11 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
         # The user's own app's token (`own_token`), or one Esoteria's app gave on an Atlas set up
         # for the user's own app: only a new token replaces it.
         raise SignedOut("no_refresh_token")
+    form, auth = _client(app)
     response = await http.post(
         app.token_url,
-        data={"grant_type": "refresh_token", "refresh_token": tokens.refresh_token},
-        auth=(app.client_id, app.client_secret),
+        data={**form, "grant_type": "refresh_token", "refresh_token": tokens.refresh_token},
+        auth=auth,
     )
     try:
         answer = _answer(response)
@@ -266,9 +279,25 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
     return _tokens({**answer, **json_object(answer.get("authed_user"))}, now=now, before=tokens)
 
 
-def _tokens(user: dict[str, Any], *, now: float, before: Tokens | None = None) -> Tokens:
-    """The rep's tokens in Slack's answer; scopes it leaves out are those `before` had."""
-    access, refresh = user.get("access_token"), user.get("refresh_token")
+def _public(app: OAuthApp) -> bool:
+    """A public client, with no secret and PKCE on: Esoteria's desktop app."""
+    return not app.client_secret
+
+
+def _client(app: OAuthApp) -> tuple[dict[str, str], httpx.Auth]:
+    """How a request to `oauth.v2.access` names the client: by its ID and secret by HTTP Basic,
+    or a public client by its ID in the form alone, with no authentication (`httpx.Auth()`)."""
+    if _public(app):
+        return {"client_id": app.client_id}, httpx.Auth()
+    return {}, httpx.BasicAuth(app.client_id, app.client_secret)
+
+
+def _tokens(
+    user: dict[str, Any], *, now: float, before: Tokens | None = None, rotates: bool = True
+) -> Tokens:
+    """The rep's tokens in Slack's answer; scopes it leaves out are those `before` had. An
+    answer with no refresh token is refused where Slack doesn't rotate the token (rotation off)."""
+    access, refresh = user.get("access_token"), user.get("refresh_token", None if rotates else "")
     if not isinstance(access, str) or not isinstance(refresh, str):
         raise OAuthError("no_refresh_token", "Slack sent no user token that can be refreshed.")
     granted = tuple(scope for scope in str(user.get("scope", "")).split(",") if scope)
