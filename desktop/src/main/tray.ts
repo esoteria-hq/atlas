@@ -59,10 +59,15 @@ export function createTray(ports: TrayPorts): Tray {
   // the name stands in for it.
   if (icon.isEmpty()) tray.setTitle("Atlas");
   tray.setToolTip("Atlas");
+  // Linux's tray (StatusNotifierItem) reports no click and can't pop a menu up: it opens the menu
+  // set on the icon, so that one is set again each time the state changes.
+  const linux = process.platform === "linux";
   const refresh = () => {
     menu = quietWhileOpen(trayMenu(ports));
+    if (linux) tray.setContextMenu(menu);
   };
   let menu = quietWhileOpen(trayMenu(ports));
+  if (linux) tray.setContextMenu(menu);
   const popup = () => {
     refresh();
     tray.popUpContextMenu(menu);

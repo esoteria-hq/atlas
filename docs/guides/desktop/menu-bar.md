@@ -3,7 +3,9 @@
 The tray's menu and its connection state, the Mac's menu bar and Dock menu, and page requests from the tray. Moved from `desktop/AGENTS.md`.
 
 `main/tray.ts` builds the compact native menu from current main-process state each time the
-user clicks the Mac icon (Windows: right click; left click opens Atlas). It shows status, Open
+user clicks the Mac icon (Windows: right click; left click opens Atlas). Linux's tray reports no
+click and opens the menu set on the icon, so there the menu is set on the icon and set again each
+time the meeting, an update, Needs you, the connection or the keys change. It shows status, Open
 Atlas, Dictate, Compose, manual meeting recording, Connectors…, Settings…, a ready update's
 Restart to update, and Quit Atlas. Needs you adds the waiting list and a count of Now items,
 inside the menu: the icon in the menu bar stands alone, with no number beside it (the user,
