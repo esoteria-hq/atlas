@@ -127,11 +127,19 @@ async def _whose(http: httpx.AsyncClient, auth: Mapping[str, str]) -> Account:
 
 
 async def revoke(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens) -> None:
-    response = await http.post(
-        "https://api.linear.app/oauth/revoke",
-        data={"token": tokens.access_token},
-        auth=httpx.BasicAuth(app.client_id, app.client_secret),
-    )
+    """Sign Atlas out of the connection at Linear: by the client's ID and secret, or, through a
+    public client with no secret (Esoteria's desktop app), by the access token itself."""
+    if app.client_secret:
+        client = httpx.BasicAuth(app.client_id, app.client_secret)
+        response = await http.post(
+            "https://api.linear.app/oauth/revoke", data={"token": tokens.access_token}, auth=client
+        )
+    else:
+        response = await http.post(
+            "https://api.linear.app/oauth/revoke",
+            data={"token": tokens.access_token},
+            headers=bearer(tokens.access_token),
+        )
     if response.is_error:
         raise OAuthError("revoke_failed", "Linear refused to revoke Atlas's authorization.")
 

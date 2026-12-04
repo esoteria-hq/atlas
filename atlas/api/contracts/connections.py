@@ -127,8 +127,22 @@ class ConnectionStartParams(Keyed):
     )
 
 
+class DeviceCodeView(BaseModel):
+    """The code the user types on the vendor's page to sign in (GitHub's through Esoteria's
+    desktop app). The engine asks the vendor until they have: the connection lands, or the
+    sign-in's problem says the code ran out or they said no (connection.list)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    user_code: str
+    # When the code runs out, in Unix seconds.
+    expires_at: float
+
+
 class ConnectionStartResult(BaseModel):
-    """The provider's consent page, which the desktop opens in the rep's browser."""
+    """The provider's consent page, which the desktop opens in the rep's browser; for a sign-in
+    by code, the vendor's page where the user types `device`'s code, which the desktop shows
+    first and opens only when asked."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -136,6 +150,8 @@ class ConnectionStartResult(BaseModel):
     # The host that page is on, for an app at the rep's own address (n8n), which the desktop opens
     # for this one sign-in; null for every other provider, whose sign-in hosts it knows.
     sign_in_host: str | None
+    # The code to type at `url`; null for every sign-in that comes back to Atlas.
+    device: DeviceCodeView | None
 
 
 class ConnectionInviteParams(Keyed):

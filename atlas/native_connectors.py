@@ -80,6 +80,18 @@ class ReturnThrough:
     address: str
 
 
+@dataclass(frozen=True)
+class DeviceFlow:
+    """The vendor's sign-in comes back nowhere: it shows the user a code to type on its page, and
+    the engine asks it until they have (the device flow, RFC 8628). GitHub's OAuth apps sign in so
+    with no secret
+    (docs/adr/2026-12-04-a-self-hosted-atlas-connects-linear-and-github-in-one-click-and-takes-keys.md)."""
+
+    # Where the engine asks the vendor for a code, and the scopes it asks for.
+    code_url: str
+    scopes: tuple[str, ...]
+
+
 @dataclass(frozen=True, kw_only=True)
 class BuiltInApp:
     """Esoteria's desktop app with the vendor, whose client the official Mac download carries in
@@ -90,7 +102,7 @@ class BuiltInApp:
     client_id: str
     # None for a public client, which has no secret and must send none (Microsoft's, Slack's).
     client_secret: str | None
-    returns: Loopback | ReturnThrough
+    returns: Loopback | ReturnThrough | DeviceFlow
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -673,6 +685,12 @@ _WORK: tuple[NativeConnector, ...] = (
         connects_by="sign_in_or_key",
         secrets=("LINEAR_OAUTH_CLIENT_ID", "LINEAR_OAUTH_CLIENT_SECRET"),
         own_app=OWN_APPS["linear"],
+        # Esoteria's "Atlas for Mac" app: a public client with PKCE, registered with exactly
+        # `http://localhost:8700` and `http://127.0.0.1:8700`, the installer's engine port, as
+        # Linear may match the port too. It refreshes by the client ID alone.
+        built_in=BuiltInApp(
+            client_id="LINEAR_DESKTOP_CLIENT_ID", client_secret=None, returns=Loopback("localhost")
+        ),
         # A personal API key goes alone, with no `Bearer`, which only OAuth's token takes
         # (linear.app/developers, Authentication).
         pasted_key=PastedKey(prefixes=("lin_api_",), scheme=""),
@@ -693,6 +711,16 @@ _WORK: tuple[NativeConnector, ...] = (
         name="GitHub",
         connects_by="sign_in_or_key",
         secrets=("GITHUB_APP_CLIENT_ID", "GITHUB_APP_CLIENT_SECRET"),
+        # Esoteria's "Atlas for Mac" OAuth app (a GitHub secret can't start with GITHUB_), with
+        # the device flow on and tokens that never expire; the GitHub App's routines and events
+        # don't reach a connection made through it.
+        built_in=BuiltInApp(
+            client_id="ATLAS_GITHUB_DESKTOP_CLIENT_ID",
+            client_secret=None,
+            # The least Atlas's GitHub tools need: the user's repositories, private ones too,
+            # with their issues, pull requests and checks, and the organizations they are in.
+            returns=DeviceFlow("https://github.com/login/device/code", ("repo", "read:org")),
+        ),
         # A fine-grained token, or a classic one.
         pasted_key=PastedKey(prefixes=("github_pat_", "ghp_")),
         tile=Tile(

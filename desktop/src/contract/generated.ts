@@ -2507,10 +2507,17 @@ export interface ConnectionStartParams {
   login_hint?: string | null;
 }
 
-/** The provider's consent page, which the desktop opens in the rep's browser. */
+/** The code the user types on the vendor's page to sign in (GitHub's through Esoteria's */
+export interface DeviceCodeView {
+  user_code: string;
+  expires_at: number;
+}
+
+/** The provider's consent page, which the desktop opens in the rep's browser; for a sign-in */
 export interface ConnectionStartResult {
   url: string;
   sign_in_host: string | null;
+  device: DeviceCodeView | null;
 }
 
 export interface ConnectionInviteParams {

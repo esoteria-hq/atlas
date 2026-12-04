@@ -12,9 +12,8 @@ from atlas.integrations.tokens import Tokens
 
 # The key file's name for the GitHub App's webhook secret, which signs every delivery.
 WEBHOOK_SECRET = "GITHUB_APP_WEBHOOK_SECRET"
-# The OAuth scopes a token of the user's own carries for Atlas's tools: their repositories,
-# private ones too, with their issues, pull requests and checks, and the organizations they are
-# in. A GitHub App's token has none: its permissions are the App's.
+# The OAuth scopes a token of the user's own is taken to carry, as Esoteria's OAuth app asks
+# (`native_connectors`). A GitHub App's token has none: its permissions are the App's.
 SCOPES = ("repo", "read:org")
 
 
