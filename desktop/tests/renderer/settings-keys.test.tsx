@@ -144,6 +144,13 @@ describe("the keys on Linux", () => {
     expect(screen.queryByRole("region", { name: /can't hear|couldn't start/ })).toBeNull();
   });
 
+  it("the picker offers no mouse button, which Linux can't hear", async () => {
+    const { user } = await onLinux();
+    await user.click(within(card("Dictate")).getByRole("button", { name: "Change" }));
+    expect(card("Dictate")).toHaveTextContent("Esc keeps the current key.");
+    expect(card("Dictate")).not.toHaveTextContent("mouse button");
+  });
+
   it("Talk to Atlas is Alt+Space, tapped, with no Hold", async () => {
     await onLinux();
     const compose = card("Talk to Atlas");

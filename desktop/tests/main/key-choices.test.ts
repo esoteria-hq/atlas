@@ -255,6 +255,24 @@ it("refuses native-only shortcuts while the helper is unavailable", async () => 
   expect(saved()).toEqual(DEFAULT_KEYS);
 });
 
+// Live on Linux (run 2026-12-04-10-25-46-35): Alt+Shift alone, or a chord another app grabs
+// (which reaches Atlas as its modifiers alone), was refused for a keyboard helper and its
+// permissions, which Linux has none of.
+it("on Linux asks for a key with the modifiers, never for a helper it has none of", async () => {
+  const { keys, loseHelper, saved } = runner(DEFAULT_KEYS, "linux");
+  loseHelper();
+  for (const compose of [
+    { kind: "modifiers" as const, modifiers: ["option" as const, "shift" as const] },
+    { kind: "mouse" as const, button: 2 as const, modifiers: [] },
+  ]) {
+    expect(await keys.choose({ ...DEFAULT_KEYS, compose })).toBe(
+      "Linux hears a shortcut only with a letter, number, F-key or Space in it. If you pressed" +
+        " one, another app holds that shortcut: pick another.",
+    );
+  }
+  expect(saved()).toEqual(DEFAULT_KEYS);
+});
+
 it("opening the picker cancels a prepared press before its hold timer can begin recording", () => {
   vi.useFakeTimers();
   try {
