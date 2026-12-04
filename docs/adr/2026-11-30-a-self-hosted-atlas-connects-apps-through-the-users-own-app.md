@@ -63,3 +63,6 @@ The official Mac download carries Esoteria's desktop apps for Google and Microso
 with Connect alone, and the own app moves under "Use your own Google app instead"
 (docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md).
 The client IDs stay out of the source, in the signed build's key file.
+
+This replaces the wait above: the developer decided on 2026-12-04 that Google's 100-user cap is
+acceptable until Google verifies Esoteria's app, so Google gets one click now, beside Microsoft.

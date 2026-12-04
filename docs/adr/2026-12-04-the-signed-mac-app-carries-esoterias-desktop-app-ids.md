@@ -47,9 +47,9 @@ terms say developer credentials may not be embedded in open-source projects
 - **The IDs aren't secret from a user.** Anyone can read them from the signed app's resources or
   their `keys.env`. Google and Microsoft treat a desktop app's client as public; what the terms ask
   is that the project not publish them.
-- **Which vendor gets one click is set by which secrets exist.** While Google hasn't verified
-  Esoteria's app, its 100-user cap is shared with hosted Atlas (the own app ADR, Later), so
-  Esoteria may set Microsoft's secret first and Google's later; neither needs a code change.
+- **Which vendor gets one click is set by which secrets exist.** The developer chose on
+  2026-12-04 to set both now: Google's 100-user cap, shared with hosted Atlas until Google
+  verifies Esoteria's app, is acceptable meanwhile. Unsetting a secret needs no code change.
 - **The Windows build carries the same resource,** unused: Windows runs no installer.
 - **A user who installs with the one-line command, or builds from source, gets no IDs** and
   connects through their own app.
