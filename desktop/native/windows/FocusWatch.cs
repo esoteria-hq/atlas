@@ -44,7 +44,10 @@ internal static class FocusWatch
                 if (thread is not null)
                 {
                     Win32.PostThreadMessage(threadId, Win32.WM_QUIT, IntPtr.Zero, IntPtr.Zero);
-                    thread.Join(1_000);
+                    // Waited out, not cut off: a watch still going would write events after `off`,
+                    // and its end would unhook the next one's. Its longest step is an app's Start
+                    // menu name, which gives up after 1.5 s (StartMenu.LookupTimeout).
+                    thread.Join();
                     thread = null;
                 }
             }
