@@ -27,9 +27,10 @@ def windows_own() -> tuple[str, ...]:
 
 
 # The PATH every program the engine starts runs with (git, LibreOffice, Poppler): the engine reads
-# no environment variable but ATLAS_HOME, ATLAS_DOCUMENTS and its secrets. The server's apt
-# packages are in /usr/bin; a developer's Mac has them from Homebrew (/opt/homebrew/bin,
-# /usr/local/bin on Intel).
+# no environment variable but ATLAS_HOME, ATLAS_DOCUMENTS and its secrets, and on a PC where
+# Windows keeps its own and the user's programs (SYSTEMROOT, PROGRAMFILES and LOCALAPPDATA, below).
+# The server's apt packages are in /usr/bin; a developer's Mac has them from Homebrew
+# (/opt/homebrew/bin, /usr/local/bin on Intel).
 # On Windows each program has a folder of its own, which LibreOffice's installer leaves off the
 # user's PATH; winget links the programs it installs, ffmpeg among them, into one folder.
 if sys.platform == "win32":
