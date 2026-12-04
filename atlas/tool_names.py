@@ -361,6 +361,16 @@ OLD_TOOL_NAMES: Mapping[str, str] = {
     "ListChangedMacDocuments": "ListChangedComputerDocuments",
 }
 
+# The namespace each tool was in before it moved, which a call through CallDynamicTool may still
+# name: what any of the user's computers serves was in "mac" before "computer" held it.
+OLD_NAMESPACES: Mapping[str, str] = {
+    "SearchComputerFiles": "mac",
+    "ListComputerFolder": "mac",
+    "ListChangedComputerDocuments": "mac",
+    "ListMachines": "mac",
+    "FetchConnectedActivity": "mac",
+}
+
 # The tools that name one of the user's computers by `machineId` (from ListMachines), which they
 # once named by `device_id`.
 _ON_A_MACHINE = (
