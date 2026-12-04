@@ -255,7 +255,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
   const boxedCommand = (kept: Kept, command: string) => {
     const folder = folderOf(kept.job_id);
     const shell = (ports.boxShell ?? ports.shell)(command);
-    const project = projectGit(kept.project, kept.work_branch);
+    const project = projectGit(kept.project);
     const boxed = ports.box?.(folder, kept.agent, tempOf(kept.job_id), project);
     return {
       program: boxed?.program ?? shell.program,

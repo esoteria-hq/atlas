@@ -123,8 +123,8 @@ export async function makeSideCopy(
 }
 
 /** What the job's box knows of its Project folder (`box.ts`); none for a job with no side copy. */
-export function projectGit(copy: SideCopy | undefined, branch: string): ProjectGit | null {
-  return copy ? { checkout: copy.folder, common: copy.common, admin: copy.admin, branch } : null;
+export function projectGit(copy: SideCopy | undefined): ProjectGit | null {
+  return copy ? { checkout: copy.folder, common: copy.common, admin: copy.admin } : null;
 }
 
 /** Pushes the Work branch as every job's is pushed (`pushWorkBranch`), taken from the project's

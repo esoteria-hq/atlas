@@ -7,7 +7,8 @@
 // and the user's git and GitHub sign-ins, write only in the job's repository and state folder
 // (`REPOSITORY`, `STATE`), the temporary folders and the coding agents' and build tools' own state
 // and caches (and make a browser's own empty folder, `BROWSER_FOLDERS`), and, for a job in a side
-// copy of a Project folder, the parts of the project's git folder its commits need (`ProjectGit`),
+// copy of a Project folder, the project's git folder but for what would run code or point git
+// elsewhere outside the box and what isn't the job's (`ProjectGit`, `projectGitRules`),
 // and never connect to a Unix socket but its own and macOS's name resolver's (a
 // daemon's, Docker's or an SSH agent's, would work for it outside the box), hand work to something
 // outside the box (Launch Services, Apple events, Shortcuts, a preference write), or run sudo or
@@ -63,13 +64,11 @@ export interface JobBoxPlaces {
 
 /** What the box knows of a Project folder a job works in a side copy of, each where it really
  * is: the user's checkout, the git folder it shares with every worktree of it (`common`), the
- * side copy's own folder in it (`admin`, `worktrees/<name>`, none until it is made) and the job's
- * Work branch. */
+ * side copy's own folder in it (`admin`, `worktrees/<name>`, none until it is made). */
 export interface ProjectGit {
   checkout: string;
   common: string;
   admin: string | null;
-  branch: string;
 }
 
 /** Where a coding agent or a build tool keeps its own state and caches in the home folder: Claude
@@ -203,39 +202,46 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
   ].join("\n");
 }
 
-/** What a job in a side copy of a Project folder may write of the project's git folder (C):
- * new objects (their temporary files and git's lock files whole; a finished object only made, or
- * its time freshened: never removed, changed or its mode opened), its own Work branch's ref and
- * log, and its side copy's own folder (A) but for the files naming where that copy and C are,
- * and its `locked`, which would keep `git worktree prune` from ever clearing the copy away.
- * Nothing else there: C's `config`, `hooks/` and `info/` (which git outside the box reads, so a
- * setting or hook there would run outside it), `packed-refs`, the user's other branches, stashes
- * and tags, and `objects/info/` (another place to read objects from). The user's checkout is
- * written by nothing. Denied first whatever an earlier rule allowed (a project in a cache folder),
- * since the last rule that matches wins. git's writes in a commit, an amend, a reset and a status
- * there were measured (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md). */
-function projectGitRules({ checkout, common, admin, branch }: ProjectGit): string[] {
+/** What a job in a side copy of a Project folder may write of the project's git folder (C): all
+ * of it, so any git command works there (refs of every kind, `packed-refs`, logs, objects, a
+ * stash, a rebase, gc), but for what would run code or point git elsewhere once git outside the
+ * box reads it, and what isn't the job's. Denied: C itself, `objects/` and `objects/info/` and
+ * `worktrees/` themselves (a folder made elsewhere and moved into one of those places would carry
+ * what the rules below refuse); C's `config` and `config.worktree` (settings that run programs),
+ * `commondir` (which would point git at another git folder), `hooks/`, `info/` (the shared ignore
+ * list and attributes) and `modules/` (the checkout's submodules' git folders, each with its own
+ * settings and hooks); `objects/info/alternates` and `http-alternates` (other places to read
+ * objects from); the user's checkout's own `HEAD` and `index` (its branch and staged work); each
+ * worktree's folder itself and the files naming where it and C are, and its `locked`, which would
+ * keep `git worktree prune` from ever clearing the side copy away; and every other worktree's
+ * `HEAD`, `index` and `modules/` (the user's other checkouts, other jobs' side copies). gc's reflog
+ * expiry still writes their logs and takes their `HEAD.lock`. The user's checkout is written by
+ * nothing. Denied first whatever an earlier rule allowed (a project in a cache folder), since the
+ * last rule that matches wins. git's writes in each git command a job runs were measured
+ * (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md). */
+function projectGitRules({ checkout, common, admin }: ProjectGit): string[] {
   const at = (path: string) => quotedPath(join(common, path));
-  const objects = `^${escapeRegex(join(common, "objects"))}/([^/]+/)?(tmp_[^/]*|[^/]*\\.lock)$`;
-  const folders = [
-    "refs/heads/atlas",
-    "logs",
-    "logs/refs",
-    "logs/refs/heads",
-    "logs/refs/heads/atlas",
+  const inC = (path: string) => `^${escapeRegex(join(common, path))}`;
+  const literals = [
+    "config",
+    "config.worktree",
+    "commondir",
+    "HEAD",
+    "index",
+    "objects",
+    "objects/info",
+    "objects/info/alternates",
+    "objects/info/http-alternates",
+    "worktrees",
   ];
+  const subpaths = ["hooks", "info", "modules"];
+  const pointers = `${inC("worktrees")}/[^/]+(/(gitdir|commondir|config\\.worktree|locked))?$`;
+  const othersState = `${inC("worktrees")}/[^/]+/(HEAD|index|modules(/.*)?)$`;
   return [
     `(deny file-write* (subpath ${quotedPath(checkout)}) (subpath ${quotedPath(common)}))`,
-    `(allow file-write-create file-write-times (subpath ${at("objects")}))`,
-    `(allow file-write* (regex #"${objects}"))`,
-    `(allow file-write* (literal ${at(`refs/heads/${branch}`)}) (literal ${at(`refs/heads/${branch}.lock`)}) (literal ${at(`logs/refs/heads/${branch}`)}))`,
-    `(allow file-write-create (require-all (vnode-type DIRECTORY) (require-any ${folders.map((each) => `(literal ${at(each)})`).join(" ")})))`,
-    ...(admin
-      ? [
-          `(allow file-write* (require-all (subpath ${quotedPath(admin)}) (require-not (literal ${quotedPath(admin)}))))`,
-        ]
-      : []),
-    `(deny file-write* (subpath ${at("objects/info")})${admin ? ["gitdir", "commondir", "config.worktree", "locked"].map((name) => ` (literal ${quotedPath(join(admin, name))})`).join("") : ""})`,
+    `(allow file-write* (require-all (subpath ${quotedPath(common)}) (require-not (literal ${quotedPath(common)}))))`,
+    `(deny file-write* ${literals.map((path) => `(literal ${at(path)})`).join(" ")} ${subpaths.map((path) => `(subpath ${at(path)})`).join(" ")} (regex #"${pointers}"))`,
+    `(deny file-write* (require-all (regex #"${othersState}")${admin ? ` (require-not (subpath ${quotedPath(admin)}))` : ""}))`,
   ];
 }
 
@@ -277,9 +283,10 @@ export interface Identity {
  * and their own coding agent's sign-in), git told to read none of their own or the system's
  * settings (where the credential helper is named), to make commits by the user's name and email
  * (`identity`; an older job's repository keeps them in its own settings), to leave out of commits
- * what the app's `excludes` file names, never to tidy itself up on its own (which would write
- * parts of a Project folder's git folder the box refuses), and to ask no one for a password, gh to
- * look for its sign-in in a folder of the job's own `state`, which has none, and its temporary
+ * what the app's `excludes` file names, never to tidy itself up on its own (which in a Project
+ * folder would repack the user's whole git folder unasked; the job may still run gc itself), and
+ * to ask no one for a password, gh to look for its sign-in in a folder of the job's own `state`,
+ * which has none, and its temporary
  * files kept in a folder of its own (`temp`, `jobTemp`): OpenCode tells its model to prefer
  * `$TMPDIR/opencode` over /tmp, so what one job leaves there is never another's. */
 export function boxEnvironment(

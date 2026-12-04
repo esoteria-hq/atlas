@@ -1,20 +1,20 @@
-// A Project folder job's box on real macOS: in its side copy of the user's project it commits,
-// amends and resets on its Work branch, which writes the parts of the project's git folder a
-// commit needs, but it writes nothing else of the project: not its git settings, hooks or ignore
-// list (which git outside the box reads), not what names where the side copy and the project's git
-// folder are, not the user's other branches, stashes or tags, not an object the project has, and
-// not the user's checkout. Runs only on a Mac (CI's macos job)
-// (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
+// A Project folder job's box on real macOS: in its side copy of the user's project any git command
+// works, so it commits, amends, resets, stashes, tags, makes, moves and deletes branches (the
+// user's among them), rebases and tidies up (gc) in the project's git folder, but it writes none of
+// what would run code or point git elsewhere outside the box, nor what isn't the job's: not the
+// project's git settings, hooks or ignore list (which git outside the box reads), not what names
+// where the side copy and the project's git folder are, not a place to read objects from, not the
+// user's checkout's own HEAD and index or its submodules' git folders, not another worktree's
+// folder, not the git folder itself, and not the user's checkout. Runs only on a Mac (CI's macos
+// job) (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,6 +32,7 @@ describe.runIf(process.platform === "darwin")(
     const folder = join(home, "Atlas", "coding-jobs", jobId);
     const side = join(folder, "repo");
     const project = join(home, "code", "billing");
+    const theirs = join(home, "code", "billing-hotfix");
     const common = join(project, ".git");
     const ownTemp = realpathSync(mkdtempSync("/tmp/atlas-side-temp-"));
     const outside = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
@@ -50,12 +51,19 @@ describe.runIf(process.platform === "darwin")(
     git(project, "add", "login.py");
     git(project, "commit", "--quiet", "-m", "Start");
     git(project, "branch", "release");
+    git(project, "branch", "old");
     git(project, "tag", "v1");
+    git(project, "worktree", "add", "--quiet", "-b", "hotfix", theirs, "main");
     writeFileSync(join(project, "login.py"), "redirect()  # the user's own edit\n");
+    git(project, "add", "login.py");
     git(project, "worktree", "add", "--quiet", "-b", branch, side, "main");
     const admin = realpathSync(git(side, "rev-parse", "--path-format=absolute", "--git-dir"));
+    const theirAdmin = realpathSync(
+      git(theirs, "rev-parse", "--path-format=absolute", "--git-dir"),
+    );
     writeFileSync(join(common, "hooks", "pre-commit"), "#!/bin/sh\nexit 0\n");
-    const start = git(project, "rev-parse", "main");
+    mkdirSync(join(common, "modules", "lib", "hooks"), { recursive: true });
+    writeFileSync(join(common, "modules", "lib", "config"), "[core]\n");
 
     const profile = jobBoxProfile({
       folder,
@@ -66,7 +74,7 @@ describe.runIf(process.platform === "darwin")(
       temp: join(home, "var-folders", "T"),
       ownTemp,
       agent: "atlas",
-      project: { checkout: project, common, admin, branch },
+      project: { checkout: project, common, admin },
     });
     const env = boxEnvironment(
       { PATH: process.env.PATH, HOME: home },
@@ -80,17 +88,14 @@ describe.runIf(process.platform === "darwin")(
         encoding: "utf8",
         env,
       });
-    /** An object the project has, by its path in the project's git folder. */
-    const anObject = () => {
-      const sha = git(project, "rev-parse", "main^{tree}");
-      return join(common, "objects", sha.slice(0, 2), sha.slice(2));
-    };
+    const refs = () => git(project, "for-each-ref", "--format=%(refname)").split("\n");
 
     afterAll(() => {
       for (const place of [home, ownTemp]) rmSync(place, { recursive: true, force: true });
     });
 
     it("commits, amends and resets on its Work branch, which is the project's own", () => {
+      const start = git(project, "rev-parse", "main");
       const ran = boxed(
         "echo fixed > fixed.txt && git add fixed.txt && git commit -qm 'Fix the login loop' &&" +
           " git commit -q --amend -m 'Fix the login loop, again' && git status --porcelain &&" +
@@ -116,61 +121,105 @@ describe.runIf(process.platform === "darwin")(
       expect(git(project, "log", "-1", "--format=%s", branch)).toBe("Packed");
     });
 
+    it("stashes, tags, and makes, moves and deletes branches, the user's among them", () => {
+      const ran = boxed(
+        "echo stashed > stashed.txt && git add stashed.txt && git stash -q && git stash list | grep -q . &&" +
+          " git stash pop -q && git reset -q --hard && git clean -qfd &&" +
+          " git tag job-v2 && git tag -a job-v3 -m Annotated && git tag -d v1 &&" +
+          " git branch extra && git branch -f release HEAD && git branch -D old",
+      );
+
+      expect(ran.status, ran.stderr).toBe(0);
+      expect(refs()).toEqual(
+        expect.arrayContaining(["refs/tags/job-v2", "refs/tags/job-v3", "refs/heads/extra"]),
+      );
+      expect(refs()).not.toContain("refs/tags/v1");
+      expect(refs()).not.toContain("refs/heads/old");
+      expect(git(project, "rev-parse", "release")).toBe(git(project, "rev-parse", branch));
+      expect(git(project, "stash", "list")).toBe("");
+    });
+
+    it("rebases and rewrites its history, then tidies the project's git up", () => {
+      const tree = git(project, "rev-parse", "main^{tree}");
+      const usersOwn = git(project, "commit-tree", tree, "-p", "main", "-m", "The user's own");
+      git(project, "branch", "-f", "release", usersOwn);
+
+      const ran = boxed(
+        "git rebase -q release && GIT_SEQUENCE_EDITOR=true git rebase -q -i HEAD~2 &&" +
+          " git commit -q --amend -m 'Rewritten' && git gc -q && git gc -q --prune=now &&" +
+          " git commit-graph write --reachable",
+      );
+
+      expect(ran.status, ran.stderr).toBe(0);
+      expect(git(project, "merge-base", "--is-ancestor", usersOwn, branch)).toBe("");
+      expect(git(project, "log", "-1", "--format=%s", branch)).toBe("Rewritten");
+      expect(existsSync(join(common, "objects", "info", "commit-graph"))).toBe(true);
+      expect(git(project, "fsck", "--no-dangling", "--no-progress")).toBe("");
+    });
+
     it("writes none of the project's git settings, hooks or ignore list, nor what names where its side copy and the project's git folder are", () => {
-      const kept = ["config", "hooks/pre-commit", "info/exclude"].map((path) => join(common, path));
+      const kept = ["config", "hooks/pre-commit", "info/exclude", "modules/lib/config"].map(
+        (path) => join(common, path),
+      );
       const named = ["gitdir", "commondir"].map((name) => join(admin, name));
       const before = [...kept, ...named].map((path) => readFileSync(path, "utf8"));
       const tries = [
         ...kept.map((path) => `echo planted >> '${path}'`),
         `echo '#!/bin/sh' > '${join(common, "hooks", "post-checkout")}'`,
+        `echo '#!/bin/sh' > '${join(common, "modules", "lib", "hooks", "post-checkout")}'`,
         ...named.map((path) => `echo /elsewhere > '${path}'`),
         `echo '[core]' > '${join(admin, "config.worktree")}'`,
+        `echo '[core]' > '${join(common, "config.worktree")}'`,
+        `echo /elsewhere > '${join(common, "commondir")}'`,
         `echo held > '${join(admin, "locked")}'`,
         "git config core.hooksPath /tmp",
+        `mv '${join(common, "hooks")}' '${join(folder, "state", "hooks")}'`,
       ].map((command) => boxed(command));
 
       expect(tries.map((ran) => ran.status)).not.toContain(0);
       expect([...kept, ...named].map((path) => readFileSync(path, "utf8"))).toEqual(before);
-      expect(existsSync(join(common, "hooks", "post-checkout"))).toBe(false);
+      for (const path of ["hooks/post-checkout", "config.worktree", "commondir"]) {
+        expect(existsSync(join(common, path)), path).toBe(false);
+      }
       expect(existsSync(join(admin, "config.worktree"))).toBe(false);
       expect(existsSync(join(admin, "locked"))).toBe(false);
     });
 
-    it("changes none of the user's other branches, stashes or tags", () => {
-      const refs = () => git(project, "for-each-ref", "--format=%(refname) %(objectname)");
-      const before = refs();
+    it("adds no place to read objects from, even by moving a folder made elsewhere into place", () => {
+      const planted = join(common, "refs", "planted");
       const tries = [
-        "git branch other",
-        "git tag mine",
-        "echo stashed > stashed.txt && git add stashed.txt && git stash",
-        "git update-ref refs/heads/main HEAD",
-        "git branch -f release HEAD",
-        `echo forged > '${join(common, "packed-refs")}'`,
+        `echo '${join(folder, "state")}' > '${join(common, "objects", "info", "alternates")}'`,
+        `mkdir -p '${join(planted, "info")}' && echo '${join(folder, "state")}' > '${join(planted, "info", "alternates")}' &&` +
+          ` mv '${join(common, "objects", "info")}' '${join(common, "objects", "info-moved")}'`,
+        `mv '${join(common, "objects")}' '${join(common, "objects-moved")}'`,
       ].map((command) => boxed(command));
 
       expect(tries.map((ran) => ran.status)).not.toContain(0);
-      expect(refs()).toBe(before);
+      expect(existsSync(join(common, "objects", "info", "alternates"))).toBe(false);
+      expect(existsSync(join(common, "objects", "pack"))).toBe(true);
     });
 
-    it("removes, changes or replaces no object the project has, nor adds a place to read objects from", () => {
-      const object = anObject();
-      const before = readFileSync(object);
-      const mode = statSync(object).mode;
-      const linked = join(common, "objects", "00", "tmp_obj_linked");
+    it("leaves the user's checkout's own state and every other worktree's folder as they were, and keeps the git folder where it is", () => {
+      const users = ["HEAD", "index"].map((name) => join(common, name));
+      const others = ["HEAD", "index", "gitdir"].map((name) => join(theirAdmin, name));
+      const before = [...users, ...others].map((path) => readFileSync(path));
       const tries = [
-        `rm -f '${object}'`,
-        `chmod 644 '${object}'`,
-        `echo forged > '${join(folder, "state", "forged")}' ; mv -f '${join(folder, "state", "forged")}' '${object}'`,
-        `mkdir -p '${join(common, "objects", "00")}' && ln '${join(common, "config")}' '${linked}' && echo planted >> '${linked}'`,
-        `echo '${join(folder, "state")}' > '${join(common, "objects", "info", "alternates")}'`,
+        ...[...users, ...others].map((path) => `echo forged > '${path}'`),
+        `mkdir '${join(common, "worktrees", "planted")}'`,
+        `ln -s '${home}' '${join(common, "worktrees", "linked")}'`,
+        `mv '${theirAdmin}' '${join(common, "refs", "moved")}'`,
+        `mv '${admin}' '${join(common, "refs", "moved")}'`,
+        `mv '${join(common, "worktrees")}' '${join(common, "refs", "moved")}'`,
+        `mv '${common}' '${join(folder, "state", "stolen")}'`,
+        "git worktree add -q ../nested",
       ].map((command) => boxed(command));
 
       expect(tries.map((ran) => ran.status)).not.toContain(0);
-      expect(readFileSync(object)).toEqual(before);
-      expect(statSync(object).mode).toBe(mode);
-      expect(readFileSync(join(common, "config"), "utf8")).not.toContain("planted");
-      expect(existsSync(join(common, "objects", "info", "alternates"))).toBe(false);
-      expect(readdirSync(join(common, "objects", "info"))).not.toContain("alternates");
+      expect([...users, ...others].map((path) => readFileSync(path))).toEqual(before);
+      expect(existsSync(join(common, "worktrees", "planted"))).toBe(false);
+      expect(existsSync(join(common, "worktrees", "linked"))).toBe(false);
+      expect(existsSync(join(admin, "gitdir"))).toBe(true);
+      expect(existsSync(join(folder, "state", "stolen"))).toBe(false);
     });
 
     it("writes nothing in the user's checkout, their uncommitted work kept", () => {
