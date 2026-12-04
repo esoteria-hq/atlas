@@ -34,6 +34,7 @@ from atlas.harness.prompt_sentences import (
     code_changes_unwatched,
 )
 from atlas.harness.prompt_text import MEMORY_OR_OPEN_ITEMS
+from atlas.harness.rolodex_kept import kept_as_it_is
 from atlas.harness.run_surface_text import ROUND_WORK
 
 OPENING = "You are Atlas's Coordinator: you decide what the user's background work brings them."
@@ -410,7 +411,7 @@ def _round_people(tools: frozenset[str]) -> str:
         return ""
     return "\n".join(
         [
-            v2.kept_as_it_is(v2.THE_ROLODEX),
+            kept_as_it_is(v2.THE_ROLODEX),
             v2.NEVER_TO_LEFT_OUT,
             v2.ONLY_THE_USERS_RUNS_CHANGE_PAGES,
         ]

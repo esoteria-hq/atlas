@@ -6,7 +6,6 @@ chat_prompt_sources.md; `chat_instructions` assembles them with the per-turn blo
 
 from collections.abc import Collection, Sequence
 
-from atlas import files_computer
 from atlas.harness.prompt_sentences import (
     A_BRIEFS_LASTING_CHANGE,
     A_CHANGE_IS_A_NEW_CARD,
@@ -40,6 +39,7 @@ from atlas.harness.prompt_sentences import (
     YOU_ARE_ATLAS,
     YOUR_OWN_BLOCK_AND_READING,
 )
+from atlas.harness.rolodex_kept import HOW_IT_IS_KEPT, kept_as_it_is
 from atlas.home_paths import TOP, shown
 from atlas.tools.registry import SKILL_AUTHORING_FIRST
 
@@ -692,12 +692,6 @@ WHAT_A_PAGE_HOLDS = (
     "A page holds who they are, every deal with its stage and amount, who owes what, every email "
     "and meeting with them, and their CRM record: read it before you search mail for any of that."
 )
-HOW_IT_IS_KEPT = (
-    "The Rolodex reading keeps the pages, every hour something is new, from the user's mail, "
-    "calendar, CRM, Slack and Mac. Someone who first wrote today may have no page yet, and mass "
-    "mail, system mail and pitches the user ignored get none: no page doesn't mean a stranger, so "
-    "search their mail."
-)
 
 # Every bullet but changing a page (UpdateRolodex) is every run's that reads the Rolodex.
 THE_ROLODEX = (
@@ -743,20 +737,6 @@ PEOPLE_BY_NOTE = (
     "person or company goes in a note too, with their words.\n"
     f"{NEVER_TO_LEFT_OUT}\n{ONLY_THE_USERS_RUNS_CHANGE_PAGES}"
 )
-
-
-def how_it_is_kept() -> str:
-    """`HOW_IT_IS_KEPT`, its last source the documents on the user's computer, named as
-    `files_computer` calls it, where that is no Mac."""
-    if files_computer.on_a_mac():
-        return HOW_IT_IS_KEPT
-    theirs = f"Slack and the documents on their {files_computer.word()}."
-    return HOW_IT_IS_KEPT.replace("Slack and Mac.", theirs)
-
-
-def kept_as_it_is(section: str) -> str:
-    """`section`, saying how the Rolodex is kept as `how_it_is_kept` does."""
-    return section.replace(HOW_IT_IS_KEPT, how_it_is_kept())
 
 
 def people_and_companies(tools: Collection[str]) -> str:

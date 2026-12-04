@@ -3,7 +3,7 @@ files anywhere on the user's Mac, found with its own Spotlight and read at the m
 (`atlas.devices`), never copied ahead of time
 (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md); a PDF's scanned pages
 and a picture are read by looking at them (`file_words`). Times come from the Mac in Unix seconds
-and go to the model on the rep's clock. Where the engine's own Device reads the files instead (a
+and go to the model on the user's clock. Where the engine's own Device reads the files instead (a
 Self-hosted Atlas off a Mac), the tools say what that computer is called (`files_computer`) and
 what that Device reaches: the folders Files reads, searched by a walk, never Spotlight."""
 

@@ -17,7 +17,8 @@ from atlas.devices.devices import (
 from atlas.integrations.providers import Providers
 from atlas.store import sessions
 from atlas.tools.coding_tool_homes import refused_there
-from atlas.tools.registry import ToolContext, tool_error, without_the_users_computer
+from atlas.tools.computer_away import without_the_users_computer
+from atlas.tools.registry import ToolContext, tool_error
 
 # How long a chat's Mac tool waits for the user to let Atlas in, and how often it asks again.
 PERMISSION_WAIT_S = 600

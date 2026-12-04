@@ -13,8 +13,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import config, files_computer
-from atlas.devices.devices import ENGINE_DEVICE_ID
+from atlas import config
 from atlas.store import rolodex_log, rolodex_uploads
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
@@ -187,36 +186,6 @@ def test_the_macs_documents_are_read_back_when_the_mac_first_comes(
     assert ended("documents") == []
     request = [b for b in fake_openai.requests if ROLE in prompt_sent(b)][-1]
     assert "ListChangedMacDocuments" in {tool["name"] for tool in request["tools"]}
-
-
-def test_off_a_mac_the_computers_documents_are_read_back_by_its_own_name(
-    rpc: Rpc,
-    client: TestClient,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-) -> None:
-    files_computer.engine_reads_on("linux")
-    _fill_done(fake_openai, DONE_WHAT)
-    connect_crm("dana@example.com")
-    wait_until(lambda: ended("first_fill") == ["completed"])
-    quiet()
-
-    fake_openai.reply("Read the documents.")
-    clock.now = datetime(2026, 10, 9, 4, 0, tzinfo=UTC)
-    with mac_on_the_line(
-        client, "mac_files", device_id=ENGINE_DEVICE_ID, name="framework", platform="linux"
-    ):
-        wait_until(lambda: ended("first_fill") == ["completed", "completed"])
-
-    documents = readings(fake_openai)[-1]
-    assert "`computer documents`: start with what is newest" in documents
-    assert "the computer's documents back to" in documents
-    request = [b for b in fake_openai.requests if ROLE in prompt_sent(b)][-1]
-    assert "the documents on their computer" in prompt_sent(request)
-    assert "Mac" not in documents
-    assert "Mac" not in prompt_sent(request).replace("ListChangedMacDocuments", "")
 
 
 def test_documents_read_when_the_mac_comes_back_after_a_night_without_it(

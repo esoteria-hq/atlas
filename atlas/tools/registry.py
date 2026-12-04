@@ -20,7 +20,6 @@ from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from typing import cast
 
-from atlas import files_computer
 from atlas.browser_state import OnTheScreen as OnTheScreen  # for the tools, which declare theirs
 from atlas.connection_problems import capture_problems
 from atlas.connector_action_words import Drafts as Drafts  # for the tools, which declare theirs
@@ -54,6 +53,7 @@ from atlas.tools.catalog_hints import ATLAS_TOOLS_FIRST as ATLAS_TOOLS_FIRST  # 
 from atlas.tools.catalog_hints import CATALOG_HINTS as CATALOG_HINTS  # for the harness
 from atlas.tools.coding_job_mentions import job_words_refused as job_words_refused  # the harness
 from atlas.tools.coding_job_mentions import jobs_worked_on as jobs_worked_on  # for the harness
+from atlas.tools.computer_away import without_the_users_computer
 from atlas.tools.declarations import COUNTED_AS_A_REPORT as COUNTED_AS_A_REPORT
 
 # What a tool declares where it registers, for the tools and the harness.
@@ -239,19 +239,6 @@ def files_locked(devices: object | None) -> list[str]:
         return []
     on = cast(list[object], switched_on("mac_files"))
     return [str(getattr(device, "name", "")) for device in on]
-
-
-# What a Mac tool call tells the model while the Mac that serves it is asleep or gone, in the
-# words of the Task note of a run that starts without it (`capabilities.MAC_OFFLINE`).
-WITHOUT_THE_MAC = "Do the rest of the work without the user's Mac; Mac work waits until it's back."
-
-
-def without_the_users_computer() -> str:
-    """`WITHOUT_THE_MAC`, naming the computer whose files Files reads as `files_computer` does."""
-    computer = files_computer.word()
-    if computer == "Mac":
-        return WITHOUT_THE_MAC
-    return f"Do the rest of the work without the user's {computer}; its files wait until it's back."
 
 
 def _mac_away(name: str, context: ToolContext) -> str:

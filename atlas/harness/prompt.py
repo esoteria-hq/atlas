@@ -25,7 +25,6 @@ from atlas.harness.chat_sections import (
     OPEN_THEIR_PAGE,
     WHAT_A_PAGE_HOLDS,
     WHO_YOU_ARE,
-    how_it_is_kept,
     memory_context,
     shell_starts,
     what_you_keep,
@@ -93,6 +92,7 @@ from atlas.harness.prompt_text import (
 )
 from atlas.harness.rep_time import conversation_started, started_line
 from atlas.harness.rolodex_index import index_block
+from atlas.harness.rolodex_kept import how_it_is_kept
 from atlas.harness.run_surface_text import (
     LIVE_CARDS_FIRST,
     ROUTINE_CHAT,
