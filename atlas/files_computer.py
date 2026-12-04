@@ -1,0 +1,86 @@
+"""What the model and the user call the computers whose files Files reads: "Mac" where the Atlas
+app on a Mac answers for them, and where the engine's own Device does (a Self-hosted Atlas off a
+Mac, docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md), that computer by
+its platform as the desktop names it: a PC on Windows, a computer on Linux. Beside a Mac app with
+Files on, both answer: a call goes to the one its machineId names. `atlas serve` says which as it
+attaches that Device (`api.engine_device`); every other process keeps "Mac"."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+# The machineId of the engine's own Device (`devices.ENGINE_DEVICE_ID`), the computer Atlas runs on.
+ENGINE_MACHINE_ID = "engine"
+# What a computer is called, by its platform as the device line names it (`DevicePlatform`).
+WORDS: Mapping[str, str] = {"macos": "Mac", "windows": "PC", "linux": "computer"}
+
+
+@dataclass(frozen=True)
+class FilesComputers:
+    """The computers whose files Files reads: the one the engine's own Device reads, by its
+    platform (None: it reads none), and whether a Mac app answers for a Mac's (remembered with
+    Files on, awake or asleep); and whether a Mac app runs Shell's commands (remembered with
+    Commands on)."""
+
+    engine: str | None = None
+    mac: bool = True
+    commands: bool = True
+
+
+_computers = FilesComputers()
+
+
+def engine_reads_on(
+    platform: str | None, *, beside_a_mac: bool = False, mac_commands: bool = False
+) -> None:
+    """The engine's own Device answers for the files of a computer on `platform` (as the device
+    line names it), `beside_a_mac` app that answers for a Mac's; None where only a Mac app does.
+    `mac_commands`: a Mac app runs Shell's commands there."""
+    global _computers
+    _computers = FilesComputers(
+        platform, platform is None or beside_a_mac, platform is None or mac_commands
+    )
+
+
+def commands_on_a_mac() -> bool:
+    """Whether a Mac app runs Shell's commands (Commands on), which Shell then tells of."""
+    return _computers.commands
+
+
+def on_a_mac() -> bool:
+    """Whether a Mac's files are among those Files reads, which its Atlas app answers for."""
+    return _computers.mac
+
+
+def a_mac_app() -> bool:
+    """Whether a Mac app is the user's (remembered with Files or Commands on): only it records
+    Glances and the other things a Mac alone has."""
+    return _computers.mac or _computers.commands
+
+
+def both() -> bool:
+    """Whether Files reads a Mac's files and those of the computer Atlas runs on."""
+    return _computers.mac and _computers.engine is not None
+
+
+def word() -> str:
+    """The computer whose files Files reads, as "your …" names it: "Mac" (a Mac's among them),
+    "PC" or "computer"."""
+    return "Mac" if on_a_mac() or _computers.engine is None else of(_computers.engine)
+
+
+def engine_word() -> str:
+    """The computer Atlas runs on whose files its own Device reads, as "your …" names it."""
+    return of(_computers.engine) if _computers.engine is not None else word()
+
+
+def named(machine_id: str | None) -> str:
+    """The computer a call with `machine_id` goes to, as "your …" names it: the one Atlas runs
+    on for `ENGINE_MACHINE_ID`, else a Mac's; with none, "computers" while both answer."""
+    if machine_id is None:
+        return "computers" if both() else word()
+    return engine_word() if machine_id == ENGINE_MACHINE_ID else word()
+
+
+def of(platform: str) -> str:
+    """What a computer on `platform` (as the device line names it) is called."""
+    return WORDS.get(platform, "computer")

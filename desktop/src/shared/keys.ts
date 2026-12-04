@@ -22,6 +22,24 @@ export interface KeyChord {
 /** Dictate's key: fn, or a chord for a keyboard whose fn never reaches macOS. */
 export type DictateKey = "fn" | Chord;
 
+/** Whether keys are named as a PC keyboard prints them (Ctrl, Alt, Win) rather than in a Mac's
+ * glyphs: on Windows, and on Linux, whose keyboards are PC keyboards too. */
+export const pcKeyNames = (platform: string): boolean =>
+  platform === "win32" || platform === "linux";
+
+/** The key with the logo on a PC keyboard (a Mac's ⌘), as each system calls it: Super on Linux,
+ * Win on Windows. */
+const logoKey = (platform: string): string => (platform === "linux" ? "Super" : "Win");
+
+/** Whether a voice key can be held here. Not on Linux: with no helper
+ * (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md) only the system's shortcuts hear a key,
+ * each press a tap (main/key-shortcut.ts). */
+export const keysHold = (platform: string): boolean => platform !== "linux";
+
+/** The chord Dictate's fn stands for where fn is never heard (Linux): the first backup chord main
+ * holds for it (`BACKUP_DICTATE` in key-health.ts). */
+export const FN_STAND_IN: Chord = { code: "Space", keycode: 49, modifiers: ["option", "shift"] };
+
 /** A key as a hint draws it (the renderer's composeKeyOf, for main's own words, P11): Hold or
  * Tap, and one keycap a key. */
 export function keyHintOf(
@@ -31,10 +49,13 @@ export function keyHintOf(
 ): { how: "Hold" | "Tap"; caps: string[] } {
   const key = keyOf(choices, which);
   const caps =
-    key === "fn" || platform === "win32"
+    key === "fn" || pcKeyNames(platform)
       ? keyNameFor({ key, platform }).split("+")
       : chordCaps(key);
-  return { how: modeOf(choices, which) === "tap" ? "Tap" : "Hold", caps };
+  return {
+    how: modeOf(choices, which) === "tap" || !keysHold(platform) ? "Tap" : "Hold",
+    caps,
+  };
 }
 
 /** Whether a press of `key` shows the capsule's bead the moment it goes down (FIX-SPEC-PILL P2): only
@@ -390,11 +411,13 @@ export const sameChord = (a: DictateKey, b: DictateKey): boolean =>
 
 export const keyNameFor = ({ key, platform }: { key: DictateKey; platform: string }): string =>
   key === "fn"
-    ? platform === "win32"
-      ? "Right Ctrl"
-      : "fn"
-    : platform === "win32"
-      ? accelerator(key).replaceAll("Control", "Ctrl").replaceAll("Command", "Win")
+    ? platform === "linux"
+      ? keyNameFor({ key: FN_STAND_IN, platform })
+      : pcKeyNames(platform)
+        ? "Right Ctrl"
+        : "fn"
+    : pcKeyNames(platform)
+      ? accelerator(key).replaceAll("Control", "Ctrl").replaceAll("Command", logoKey(platform))
       : chordName(key);
 
 export function physicalModifiers({
@@ -489,7 +512,7 @@ export function refusal({
   other: DictateKey;
   platform?: string;
 }): string | null {
-  if (sameChord(chord, other))
+  if (sameChord(chord, other === "fn" && !keysHold(platform) ? FN_STAND_IN : other))
     return `That is the ${which === "dictate" ? "Talk to Atlas" : "Dictate"} key (${keyNameFor({ key: other, platform: platform })}).`;
   const otherChord: Chord | null =
     other === "fn"
@@ -503,7 +526,7 @@ export function refusal({
     return "Windows exposes the middle and two side mouse buttons. Pick one of those.";
   if (chord.kind === "modifiers" || chord.kind === "mouse") return null;
   if (chord.code === "Tab") return "Tab moves between windows and fields.";
-  const name = chordName(chord);
+  const name = keyNameFor({ key: chord, platform });
   const held = new Set(
     GROUPS.filter((group) =>
       chord.modifiers.some((modifier) => modifier === group || modifier.startsWith(`${group}_`)),
@@ -522,12 +545,14 @@ export function refusal({
     return "Windows keeps that combo for itself.";
   const fKey = /^F\d+$/.test(chord.code);
   if (!fKey && !held.has("command") && !held.has("option") && !held.has("control"))
-    return platform === "win32"
-      ? "Pick an F-key alone, or hold Ctrl, Alt or Windows with that key, so typing never sets it off."
+    return pcKeyNames(platform)
+      ? `Pick an F-key alone, or hold Ctrl, Alt or ${platform === "linux" ? "Super" : "Windows"} with that key, so typing never sets it off.`
       : "Pick an F-key alone, or hold ⌘, ⌃ or ⌥ with that key, so typing never sets it off.";
   if (letter && chord.modifiers.join() === "control" && EDITING_LETTERS.has(letter))
     return `${name} moves or edits text when you type.`;
   if (!fKey && held.has("command") && !held.has("option") && !held.has("control"))
-    return "⌘ with a letter is a shortcut every app already uses (copy, paste, save…). Add ⌥, or pick another combo.";
+    return pcKeyNames(platform)
+      ? `${logoKey(platform)} with a letter is a shortcut the system already uses. Add Alt, or pick another combo.`
+      : "⌘ with a letter is a shortcut every app already uses (copy, paste, save…). Add ⌥, or pick another combo.";
   return null;
 }

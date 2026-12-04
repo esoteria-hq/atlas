@@ -207,7 +207,7 @@ layers = [
     rerun_command | slack_event_setup | trace_command""",
     # What those commands share: Reruns, Trace reads and setting up an app's events.
     """linear_event_setup : rerun : rerun_run : trace_listing : trace_misses : trace_proactive : \
-    trace_profiles : trace_sets : trace_timeline : trace_view : trace_why""",
+    trace_profiles : trace_sets : trace_timeline : trace_why""",
     # The programs that run as their own process: the profile's server (the desktop's API).
     "api",
     # The gateway and the machine broker, each standalone; the builder and the route broker read
@@ -222,8 +222,10 @@ layers = [
     "tools",
     # Cards and how they are decided; mail as the model reads it.
     "approvals | mail_evidence",
-    # What reads over the store and the user's connections; these may import each other.
-    "connections : devices : mail_times : published_results : sign_in_mail : strict_json",
+    # What reads over the store and the user's connections; these may import each other: a run's
+    # Trace as text and JSON, and the debug report the API builds from it.
+    """connections : debug_report : devices : mail_times : published_results : sign_in_mail : \
+    strict_json : trace_view""",
     # The profile's database (the store) and the provider clients, neither importing the other.
     "integrations | store",
     # The configuration, the apps table, and the settings and tables built on them; these may
@@ -248,7 +250,7 @@ layers = [
     coding_agent_kinds : coding_job_results : computer_lifecycle : config_file : \
     config_profile : config_proactivity : config_text : connection_problems : connector_tiles : credential_shapes : \
     credential_values : crm_account : desktop_version : document_models : file_kinds : \
-    file_limits : forgotten_topics : home_paths : http_pools : item_links : \
+    file_limits : files_computer : forgotten_topics : home_paths : http_pools : item_links : \
     linear_event_route : \
     local_secrets : model_providers : model_relay_route : model_settings : one_off_tasks : \
     page_ground : paths : \

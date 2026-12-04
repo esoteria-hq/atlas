@@ -27,6 +27,7 @@ from tests.api.rolodex_readings import (
     READ_PRIYA,
     ROLE,
     ended,
+    hosted,
     log_heading,
     mail_from_priya,
     to_read,
@@ -210,6 +211,7 @@ def test_a_reading_stopped_at_its_spending_limit_is_still_checked_and_lands(
 def test_a_check_its_limit_cant_pay_for_lands_the_reading_unchecked_saying_why(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> None:
+    hosted()
     mail_from_priya(fake_google)
     reading_on = Hold()
     fake_openai.reply(READ_PRIYA, when=reading)

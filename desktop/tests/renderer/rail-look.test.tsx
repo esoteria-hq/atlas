@@ -36,6 +36,16 @@ describe("the rail's look", () => {
     expect(strokes(newChat)).toEqual(["plus 1.7"]);
   });
 
+  it.each([
+    ["darwin", "⌘K"],
+    ["win32", "Ctrl K"],
+    ["linux", "Ctrl K"],
+  ])("names Search's key as the keyboard prints it on %s: %s", async (platform, key) => {
+    await openMainWindow({ engine: new FakeEngine(), platform });
+    const search = within(rail()).getByRole("button", { name: "Search or ask" });
+    expect(search.querySelector("kbd")).toHaveTextContent(new RegExp(`^${key}$`));
+  });
+
   it("draws Home as a house with its door", async () => {
     await openMainWindow({ engine: new FakeEngine() });
     const home = within(rail()).getByRole("button", { name: "Home" });

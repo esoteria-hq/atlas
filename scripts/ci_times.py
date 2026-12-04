@@ -25,15 +25,17 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from own_runners import LABEL, OWN
+from own_runners import OWN
 
-REPO = "esoteria-hq/atlas-agent"
 # The steps that check something; every step before them is setup. A new checking step in a
 # workflow is named here, or its job reads as all setup and no running.
-CHECKING_STEP = re.compile(r"scripts/check|smoke\.sh|ci_changes\.py|formal\.py|every job passed")
+CHECKING_STEP = re.compile(
+    r"scripts/check|smoke\.sh|conformance/in-docker\.sh|ci_changes\.py|formal\.py|every job passed"
+    r"|bun run test tests/main/mac-commands-box\.test\.ts|desktop/native/conformance/"
+)
 # Blacksmith's x64 price: a 2 vCPU runner is $0.004 a minute, billed by the started minute.
 DOLLARS_PER_VCPU_MINUTE = 0.002
-VCPUS = re.compile(r"(\d+)vcpu")
+VCPUS = re.compile(r"blacksmith-(\d+)vcpu-.+")
 # A shard of a job: `(3/8)`, or a pull request's `(1/2 selected)` (scripts/selected_tests.py),
 # either on our own machine (`(3/8 own)`, scripts/own_runners.py).
 SHARD = re.compile(rf"\(\d+/\d+(?: selected)?(?P<own>{OWN})?\)")
@@ -86,12 +88,13 @@ def split(job: Job) -> Split | None:
 
 
 def billed_vcpu_minutes(job: Job) -> int:
-    # Our own machine costs the same however long its jobs run.
-    if not job["started_at"] or not job["completed_at"] or LABEL in job["labels"]:
+    """Compute minutes for sized Blacksmith jobs, rounded up per job."""
+    if not job["started_at"] or not job["completed_at"]:
         return 0
-    found = next((VCPUS.search(label) for label in job["labels"] if VCPUS.search(label)), None)
-    vcpus = int(found.group(1)) if found else 2
-    return math.ceil(_seconds(job["started_at"], job["completed_at"]) / 60) * vcpus
+    size = next((match for label in job["labels"] if (match := VCPUS.fullmatch(label))), None)
+    if size is None:
+        return 0
+    return math.ceil(_seconds(job["started_at"], job["completed_at"]) / 60) * int(size[1])
 
 
 def percentile(values: Sequence[float], p: float) -> float:
@@ -135,25 +138,28 @@ def report(runs: Sequence[Run], days: float) -> list[str]:
         if times:
             p50, p95 = percentile(times, 50), percentile(times, 95)
             lines.append(f"{label}: p50 {p50:.0f} s, p95 {p95:.0f} s ({len(times)} runs)")
-    kinds: dict[str, list[Split]] = {}
+    kinds: dict[tuple[str, str], list[Split]] = {}
     for job in (j for r in counted for j in r["jobs"]):
         if (found := split(job)) is not None:
-            kinds.setdefault(job_kind(job["name"]), []).append(found)
+            labels = ", ".join(sorted(job["labels"])) or "(unlabeled)"
+            kinds.setdefault((job_kind(job["name"]), labels), []).append(found)
     heads = " | ".join(f"{b:>11}" for b in ("waiting", "setup", "running", "after"))
-    lines.append(f"{'job':30} {'n':>4} | {heads}  (p50/p95 s)")
-    for kind, splits in sorted(
+    lines.append(f"{'job':30} {'runner labels':29} {'n':>4} | {heads}  (p50/p95 s)")
+    for (kind, labels), splits in sorted(
         kinds.items(), key=lambda item: -percentile([s.running for s in item[1]], 50)
     ):
         buckets = (
             _spread([getattr(s, b) for s in splits])
             for b in ("waiting", "setup", "running", "after")
         )
-        lines.append(f"{kind:30} {len(splits):4} | " + " | ".join(buckets))
+        lines.append(f"{kind:30} {labels:29} {len(splits):4} | " + " | ".join(buckets))
     if counted:
         minutes = sum(billed_vcpu_minutes(j) for r in counted for j in r["jobs"])
         per_run = minutes * DOLLARS_PER_VCPU_MINUTE / len(counted)
         month = minutes * DOLLARS_PER_VCPU_MINUTE * 30 / days if days else math.nan
-        lines.append(f"cost: ${per_run:.2f} a run, ${month:.0f} a month at this sample's rate")
+        lines.append(
+            f"Blacksmith compute: ${per_run:.2f} a run, ${month:.0f} a month at this sample's rate"
+        )
     return lines
 
 
@@ -167,7 +173,7 @@ def _with_jobs(run: Run) -> Run:
     page = 1
     while True:
         found = _gh(
-            f"repos/{REPO}/actions/runs/{run['id']}/jobs?per_page=100&page={page}&filter=latest"
+            f"repos/{{owner}}/{{repo}}/actions/runs/{run['id']}/jobs?per_page=100&page={page}&filter=latest"
         )
         jobs += found["jobs"]
         if len(jobs) >= found["total_count"] or not found["jobs"]:
@@ -181,7 +187,7 @@ def fetch(workflow: str, count: int, branch: str | None) -> list[Run]:
     query = f"&branch={branch}" if branch else ""
     while len(runs) < count:
         found = _gh(
-            f"repos/{REPO}/actions/workflows/{workflow}/runs?per_page=100&page={page}&status=completed{query}"
+            f"repos/{{owner}}/{{repo}}/actions/workflows/{workflow}/runs?per_page=100&page={page}&status=completed{query}"
         )
         if not found["workflow_runs"]:
             break

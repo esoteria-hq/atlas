@@ -12,7 +12,15 @@ ATLAS_CHROME = (
     "profile of its own that keeps the sign-ins made in it, hidden while it works. You have no "
     "shell or files there, and no desktop; where your tools say cloud computer, they mean this "
     "browser. When a site needs the user, Take over shows the user that browser in its own window "
-    "on their computer until they hand it back."
+    "on the user's computer until the user hands it back."
+)
+
+
+# Said after the chat's "Who you are" only on a self-hosted Atlas, so a hosted chat's prompt keeps
+# its bytes; the about-atlas skill's "A self-hosted Atlas" section opens on it.
+SELF_HOSTED = (
+    "This Atlas is self-hosted: the user runs it on their own computer rather than on Esoteria's "
+    "server, and Esoteria can't see anything it keeps."
 )
 
 

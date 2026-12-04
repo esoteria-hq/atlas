@@ -15,7 +15,7 @@ import httpx
 
 type Json = dict[str, Any]
 
-# Where atlas-bench is cloned, beside atlas-agent, unless the run names another checkout.
+# Where atlas-bench is cloned, beside this checkout, unless the run names another checkout.
 BENCH_REPO = Path.home() / "code" / "atlas-bench"
 
 

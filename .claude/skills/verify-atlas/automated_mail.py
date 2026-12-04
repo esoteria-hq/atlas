@@ -16,14 +16,14 @@ from openai import AsyncOpenAI
 from atlas.integrations.typesafe import Answers, Noul, Question, answers_of
 from tests.fakes.google_data import Mail
 
-REPO = "esoteria-hq/atlas-agent"
+REPO = "acme/storefront"
 PR = "Atlas keeps the pilot's order form in Documents (PR #512)"
 _GITHUB = {
-    "List-ID": f"{REPO} <atlas-agent.esoteria-hq.github.com>",
+    "List-ID": f"{REPO} <storefront.acme.github.com>",
     "List-Unsubscribe": "<https://github.com/notifications/unsubscribe/AAB7>",
     "Precedence": "list",
 }
-_TO_REPO = f'"{REPO}" <atlas-agent@noreply.github.com>'
+_TO_REPO = f'"{REPO}" <storefront@noreply.github.com>'
 
 
 def _ci_run(thread: str, commit: str, *, passed: bool = False) -> Mail:

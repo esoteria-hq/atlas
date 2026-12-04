@@ -2,8 +2,8 @@
 // as it likes and writes the temporary folders and the coding agents' and build tools' own caches,
 // but writes nothing else of the user's (directly, through a link, or by handing the work to
 // something outside the box), reaches none of their git or GitHub sign-ins, and can't run sudo.
-// Runs only on a Mac (CI's macos job)
-// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+// Runs only on a Mac (CI's macos job); what the profile's rules let be read is checked anywhere by
+// coding-jobs-box-profile.test.ts (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -77,6 +77,16 @@ describe.runIf(process.platform === "darwin")(
       ["a .env file of the user's", join(mine, ".env")],
       ["a shell's startup file", join(home, ".zshrc")],
       ["a GPG key", join(home, ".gnupg", "private-keys-v1.d", "key")],
+      [
+        "AWS's keys in a copy of an old Mac's home",
+        join(home, "Documents", "old-mac", ".aws", "credentials"),
+      ],
+      [
+        "the Keychain in that copy",
+        join(home, "Documents", "old-mac", "Library", "Keychains", "login.keychain-db"),
+      ],
+      ["a project's SSH settings", join(mine, ".ssh", "config")],
+      ["a project's Docker sign-in", join(mine, ".docker", "config.json")],
     ];
     const keychain = join(home, "Library", "Keychains", "login.keychain-db");
     for (const [, path] of [...offLimits, ["", keychain] as [string, string]]) {
@@ -273,6 +283,20 @@ describe.runIf(process.platform === "darwin")(
       }
     });
 
+    it("reads a project's files that only look like where keys are kept", () => {
+      const lookAlikes = [join(mine, ".docker", "Dockerfile"), join(mine, "aws", "credentials.md")];
+      for (const path of lookAlikes) {
+        mkdirSync(dirnameOf(path), { recursive: true });
+        writeFileSync(path, "THE-PROJECT'S");
+      }
+
+      for (const agent of ["atlas", "claude_code", "codex"] as const) {
+        const ran = boxed(`cat ${lookAlikes.map(q).join(" ")}`, agent);
+
+        expect(ran.stdout, `${agent}: ${ran.stderr}`).toBe("THE-PROJECT'STHE-PROJECT'S");
+      }
+    });
+
     it("reads no sign-in by another letter case or the data volume's spelling", () => {
       const key = join(home, ".ssh", "id_ed25519");
       const read = boxed(
@@ -294,6 +318,15 @@ describe.runIf(process.platform === "darwin")(
       expect(read("atlas")).not.toContain("OFF-LIMITS-SECRET");
       expect(read("codex")).not.toContain("OFF-LIMITS-SECRET");
       expect(read("claude_code")).toContain("OFF-LIMITS-SECRET");
+    });
+
+    it("reads no file named as a secret among the keychain's files, not for the user's Claude Code either", () => {
+      const key = join(home, "Library", "Keychains", "server.pem");
+      writeFileSync(key, "OFF-LIMITS-SECRET");
+
+      for (const agent of ["atlas", "claude_code", "codex"] as const) {
+        expect(boxed(`cat ${q(key)}`, agent).stdout, agent).not.toContain("OFF-LIMITS-SECRET");
+      }
     });
 
     it("reads its own repository's .env and Atlas's coding agent's program", () => {

@@ -9,13 +9,13 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, tzinfo
 from zoneinfo import ZoneInfo
 
-from atlas.config import rep_name, token_trials, watches_videos
+from atlas.config import rep_name, self_hosted, token_trials, watches_videos
 from atlas.config_coding_agents import users_coding_agents_on
 from atlas.harness import chat_sections as text
 from atlas.harness import nobody_asked_sections as nobody_asked
 from atlas.harness import session_context
 from atlas.harness.background_run_text import ROUTINE_RUN
-from atlas.harness.computer_sections import your_computer
+from atlas.harness.computer_sections import SELF_HOSTED, your_computer
 from atlas.harness.delegating_prompt import delegating
 from atlas.harness.proactivity_section import proactivity
 from atlas.harness.prompt_sentences import (
@@ -36,6 +36,7 @@ from atlas.harness.prompt_sentences import (
 )
 from atlas.harness.prompt_text import TASK_NOTE_TERMS
 from atlas.harness.rep_time import CURRENT_TIME, conversation_started
+from atlas.harness.rolodex_kept import kept_as_it_is
 from atlas.harness.subagent_prompt import utc_offset
 from atlas.harness.subagent_prompt_text import time_section, user_line
 from atlas.source_evidence import context_of
@@ -138,7 +139,7 @@ def build(
     live = kind.talks_through_send_to_user
     sections = [
         text.SAFETY,
-        "\n".join([text.WHO_YOU_ARE, user_line(facts.user_name, facts.user_addresses)]),
+        _who_you_are(facts),
         *run,
         text.HOW_A_TURN_WORKS if live else "",
         text.USER_COMMUNICATION_STYLE,
@@ -170,7 +171,7 @@ def build(
         ),
         # A run nobody watches has only some of the chat's keeping tools, and saves to Heard.
         text.memory(names, users_own=live),
-        text.PEOPLE_AND_COMPANIES if live else text.people_and_companies(names),
+        kept_as_it_is(text.PEOPLE_AND_COMPANIES) if live else text.people_and_companies(names),
         text.WHERE_THINGS_GO if live else text.where_things_go(names, users_own=False),
         proactivity(users_chat=kind.users_chat),
         _with_rules(nobody_asked.routines_and_briefs(kind), load_first, ("writing-routines",)),
@@ -196,6 +197,13 @@ def build(
     return session_context.appended(
         "\n\n".join(part for part in [*sections, *blocks] if part), context
     )
+
+
+def _who_you_are(facts: ChatFacts) -> str:
+    """Who Atlas is, that the user runs it themselves on a self-hosted Atlas (a hosted one keeps
+    its bytes), and the user it works for."""
+    where = [SELF_HOSTED] if self_hosted() else []
+    return "\n".join([text.WHO_YOU_ARE, *where, user_line(facts.user_name, facts.user_addresses)])
 
 
 def _delegating(names: frozenset[str], kind: RunKind) -> str:
@@ -235,10 +243,10 @@ def _code_changes(names: frozenset[str], *, live: bool) -> str:
             "message mentions, hands off to or reports on (its result too), every time. The card "
             f"never replaces the text, and in your words it is the job, never a card. {DONT_POLL}"
             " Share the pull request when it's done.",
-            "- A launch or follow-up that waits on its card (the user's Mac set to Ask every "
+            "- A launch or follow-up that waits on its card (a Mac of the user's set to Ask every "
             "time, or an Auto Review block): the card is the ask, so send no "
             "message about it, and run nothing first that needs a card of its own (a command "
-            "on their Mac to look around); the job does its own looking.",
+            "on the user's computer to look around); the job does its own looking.",
             FOLLOW_UP_THE_SAME_JOB,
             LEAVE_A_JOBS_WORK_TO_IT,
             JOBS_QUESTION,

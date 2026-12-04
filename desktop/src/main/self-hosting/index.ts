@@ -19,7 +19,6 @@ import { readCompatibility } from "../update-runtime";
 import { sendToMainWindow } from "../windows";
 import { engineUpdater, installDirOf, installedHere, updatedForFile } from "./engine-update";
 import { readEsoteriaApps } from "./esoteria-apps";
-import { readKeptSignIn, chooseCloud } from "./esoteria-sign-in";
 import { installer } from "./installer";
 import { download, installPlanProgram } from "./plan-installs";
 import { planPrograms } from "./plan-programs";
@@ -127,8 +126,6 @@ export function answerSelfHosting(): SelfHosting {
   engine.onChange((state) => sendToMainWindow(selfHostingEdge.part.onEngineUpdate, state));
 
   answer(selfHostingEdge, {
-    signedInWithEsoteria: () => readKeptSignIn() !== null,
-    chooseCloud: () => chooseCloud(),
     setUpNow: () => setUp.state(),
     setUp: () => {
       if (!runsHere(process.platform)) throw new Error("Atlas can't run on this computer itself.");

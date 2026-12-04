@@ -1,5 +1,5 @@
 """Where a run's Linux checks run: on our own CI machine while it is up, however long its line,
-else on Blacksmith, as they ran before (docs/adr/2026-11-28-a-run-waits-for-our-own-ci-machine.md,
+else on GitHub-hosted runners (docs/adr/2026-11-28-a-run-waits-for-our-own-ci-machine.md,
 docs/adr/2026-11-30-cis-other-linux-checks-run-on-our-own-ci-machine-too.md). ci.yml's `changes`
 job runs this last, when the repository variable OWN_RUNNERS is `on`: the engine test shards it
 gives the machine, and the jobs it names the machine for (`machine=`), run on the machine's
@@ -7,12 +7,12 @@ runner label and wait there for a slot.
 
 The machine is up while one of its runners is online. A job that has waited for it longer than
 STUCK while nothing runs on it means it is down though its runners still show online, and that
-leaves the shards on Blacksmith too.
+leaves the shards on GitHub-hosted runners.
 
 A read that fails or is slow is asked again while there is time. A list of runners still
-unread at DEADLINE, any other error or a missing token leaves every job on Blacksmith: this
-writes no output, and ci.yml takes the plan `pick` wrote. The line of other runs' jobs unread
-leaves the runners' answer standing.
+unread at DEADLINE, any other error or a missing token leaves every job on GitHub-hosted runners:
+ci.yml takes the plan `pick` wrote. The job list is read only while the roster shows online runners
+and none is busy. If that read fails, the runners' answer stands.
 
     python3 scripts/own_runners.py    reads SHARDS (the plan), GH_TOKEN, RUNNERS_TOKEN,
                                       HEAD_REPOSITORY and the run's own variables; writes
@@ -60,24 +60,27 @@ def _ours(job: Json) -> bool:
     return LABEL in job.get("labels", [])
 
 
+def _runner_counts(runners: list[Json]) -> tuple[int, int, int]:
+    ours = [runner for runner in runners if LABEL in {label["name"] for label in runner["labels"]}]
+    online = [runner for runner in ours if runner["status"] == "online"]
+    return len(ours), len(online), sum(1 for runner in online if runner["busy"])
+
+
 def up(runners: list[Json], jobs: list[Json], now: datetime) -> tuple[bool, str]:
     """Whether the machine takes this run's shards, and why: `runners` as GitHub lists them,
     `jobs` those of every other ci.yml run."""
-    ours = [runner for runner in runners if LABEL in {label["name"] for label in runner["labels"]}]
-    online = [runner for runner in ours if runner["status"] == "online"]
+    total, online, busy = _runner_counts(runners)
     if not online:
-        return False, f"none of its {len(ours)} runners is online"
+        return False, f"none of its {total} runners is online"
     line = [job for job in jobs if _ours(job)]
     waiting = [job for job in line if job["status"] in WAITING]
     running = [job for job in line if job["status"] == "in_progress"]
     # Each counts the other's lag: a runner shows busy a moment after its job starts, or before.
-    busy = max(sum(1 for runner in online if runner["busy"]), len(running))
+    busy = max(busy, len(running))
     waited = max(((now - _time(job["created_at"])).total_seconds() for job in waiting), default=0)
     if waited > STUCK and not busy:
         return False, f"a job has waited {waited:.0f} s for it while nothing runs on it: it is down"
-    return True, (
-        f"{len(online)} of {len(ours)} runners online, {busy} busy, {len(waiting)} jobs waiting"
-    )
+    return True, f"{online} of {total} runners online, {busy} busy, {len(waiting)} jobs waiting"
 
 
 def routed(shards: list[dict[str, str]]) -> list[dict[str, str]]:
@@ -134,27 +137,29 @@ def _line(
 
 
 def choose(get: Get, tokens: Mapping[str, str], repo: str, run: int) -> tuple[bool, str]:
-    """Whether the machine takes this run, from GitHub's list of its runners (the runners token)
-    and ci.yml's other runs' jobs (the run's own token), all within DEADLINE. The runners say
-    whether it is up; the line only says it is down though they show online, so a line that
-    can't be read leaves the runners' answer standing."""
+    """Read the runner roster, then check for stuck jobs only if its online slots look idle."""
     if not tokens["runners"]:
         raise ValueError("no OWN_RUNNERS_TOKEN secret to read the runners with")
     until = time.monotonic() + DEADLINE
     patient = _patient(get, until)
     pool = ThreadPoolExecutor(max_workers=16)
     try:
-        line = pool.submit(_line, pool, patient, tokens["actions"], repo, run, until)
         path = f"repos/{repo}/actions/runners?per_page=100"
-        runners = _asked(pool, patient, {"runners": (path, tokens["runners"])}, until)["runners"]
+        answer = _asked(pool, patient, {path: (path, tokens["runners"])}, until)
+        runners = answer[path]["runners"]
+        total, online, busy = _runner_counts(runners)
+        if not online:
+            return False, f"none of its {total} runners is online"
+        if busy:
+            return True, f"{online} of {total} runners online, {busy} busy"
         try:
-            others = line.result(timeout=max(0.0, until - time.monotonic()))
+            others = _line(pool, patient, tokens["actions"], repo, run, until)
         except (OSError, ValueError, KeyError, TypeError) as error:
-            taken, why = up(runners["runners"], [], datetime.now(UTC))
+            taken, why = up(runners, [], datetime.now(UTC))
             return taken, f"{why}; the line of jobs went unread ({error or type(error).__name__})"
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
-    return up(runners["runners"], others, datetime.now(UTC))
+    return up(runners, others, datetime.now(UTC))
 
 
 def _get(path: str, token: str) -> Json:
@@ -182,11 +187,11 @@ def main(get: Get = _get) -> int:
         takes, why = choose(get, tokens, env["GITHUB_REPOSITORY"], int(env["GITHUB_RUN_ID"]))
     except (OSError, ValueError, KeyError, TypeError) as error:
         # urllib's errors and TimeoutError are OSErrors; a JSON one is a ValueError.
-        print(f"::warning title=Own runners::{error}; every job runs on Blacksmith")
+        print(f"::warning title=Own runners::{error}; every job runs on GitHub-hosted runners")
         return 0
     plan = routed(shards) if takes else shards
     own = sum(1 for shard in plan if "runs-on" in shard)
-    others = "our machine" if takes else "Blacksmith"
+    others = "our machine" if takes else "GitHub-hosted runners"
     print(
         f"own runners: {why}; {own} of {len(plan)} engine test shards run on our machine, "
         f"and the other Linux checks on {others}"

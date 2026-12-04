@@ -1,6 +1,8 @@
 # The Mac app's first launch sets up a self-hosted Atlas
 
-Status: accepted (2026-11-30, ESO-613).
+Status: accepted (2026-11-30, ESO-613). Where should Atlas work? and its cloud choice were removed
+by `2026-12-03-a-macs-first-launch-sets-atlas-up-on-that-mac.md`: a sign-in now sets Atlas up
+on this Mac too.
 
 A person who downloads the Atlas Mac app should get Atlas running on their own Mac, on their own
 Claude or ChatGPT plan, without opening Terminal. Step 1

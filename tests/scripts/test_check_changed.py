@@ -26,6 +26,7 @@ COPIED = (
     "scripts/desktop_packages.py",
     "scripts/affected_tests.py",
     "scripts/formal.py",
+    "scripts/shard_parts.py",
     "scripts/suppressions.py",
     "scripts/user_facing_words.py",
     "scripts/workaround_comments.py",
@@ -71,6 +72,12 @@ def scratch(tmp_path: Path) -> Path:
     write(work, "atlas/__init__.py", "")
     write(work, "atlas/a.py", "def one() -> int:\n    return 1\n")
     write(work, "docs/adr/2026-01-01-one.md", "# One\n")
+    write(
+        work,
+        "tests/conftest.py",
+        "def pytest_addoption(parser):\n"
+        "    parser.addoption('--verify-test-files', action='store_true')\n",
+    )
     write(work, "tests/test_a.py", 'def test_one() -> None:\n    assert len("a") == 1\n')
     git(work, "add", "-A")
     git(work, "commit", "-q", "-m", "base")
@@ -218,6 +225,7 @@ def test_a_folders_tests_keep_its_fixtures_whatever_order_their_files_are_named_
     )
 
     assert check.returncode == 0, check.stdout + check.stderr
+    assert "test files in " in check.stdout and "processes side by side" in check.stdout
 
 
 def test_a_waiting_check_says_what_holds_the_lock_then_runs(tmp_path: Path) -> None:

@@ -44,17 +44,27 @@ class Account:
 
 @dataclass(frozen=True)
 class OnTheMac:
-    """A tool asks a Mac on the device line that has `connector` switched on ("apple_notes")."""
+    """A tool asks a Mac on the device line that has `connector` switched on ("apple_notes"); with
+    `macs_only`, a Mac app's Device alone, never the engine's own, which reads files but opens or
+    changes none."""
 
     connector: str
+    macs_only: bool = False
+
+    def reaches(self, on_the_line: list[object]) -> bool:
+        """Whether a Device among `on_the_line` (with the connector on) can answer the tool."""
+        return any(
+            not self.macs_only or getattr(d, "platform", None) == "macos" for d in on_the_line
+        )
 
 
 # What a tool can't work without; discovery says not_connected while nothing the user has serves it.
 type Needs = Account | OnTheMac
 
 # The group GetDynamicTools lists a tool in (.scratch/atlas-harness-v2/spec.md, The catalog by
-# namespace): Atlas's own, one per app, public research and the data partner. A connected MCP
-# connector is a namespace of its own, by its connection id (`atlas.tools.discovery`).
+# namespace): Atlas's own, one per app, public research and the data partner; `computer` holds what
+# any of the user's computers serves (Files, ListMachines), `mac` what only a Mac or its apps do. A
+# connected MCP connector is a namespace of its own, by its connection id (`atlas.tools.discovery`).
 type Namespace = Literal[
     "atlas",
     "google",
@@ -67,6 +77,7 @@ type Namespace = Literal[
     "instantly",
     "finance",
     "calendar",
+    "computer",
     "mac",
     "email",
     "apps",

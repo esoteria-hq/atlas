@@ -53,6 +53,7 @@ from atlas.tools.catalog_hints import ATLAS_TOOLS_FIRST as ATLAS_TOOLS_FIRST  # 
 from atlas.tools.catalog_hints import CATALOG_HINTS as CATALOG_HINTS  # for the harness
 from atlas.tools.coding_job_mentions import job_words_refused as job_words_refused  # the harness
 from atlas.tools.coding_job_mentions import jobs_worked_on as jobs_worked_on  # for the harness
+from atlas.tools.computer_away import without_the_users_computer
 from atlas.tools.declarations import COUNTED_AS_A_REPORT as COUNTED_AS_A_REPORT
 
 # What a tool declares where it registers, for the tools and the harness.
@@ -200,7 +201,9 @@ def switched_on_somewhere(context: ToolContext, connector: str) -> bool:
 
 # The tools that read the Mac's documents, which work Atlas starts on its own reaches only in the
 # folders of Files macOS lets Atlas open (`mac_files_own`).
-FILES_FOLDER_READS = frozenset({"SearchMacFiles", "ListMacFolder", "ListChangedMacDocuments"})
+FILES_FOLDER_READS = frozenset(
+    {"SearchComputerFiles", "ListComputerFolder", "ListChangedComputerDocuments"}
+)
 
 
 def off_the_line(names: Collection[str], devices: object | None, *, asked: bool) -> frozenset[str]:
@@ -220,7 +223,7 @@ def off_the_line(names: Collection[str], devices: object | None, *, asked: bool)
         name
         for name in names
         if isinstance(needs := needs_of(name), OnTheMac)
-        and not ask(needs.connector)
+        and not needs.reaches(cast(list[object], ask(needs.connector)))
         and stored_devices.with_connector(database, needs.connector)
     )
     if asked or not files_locked(devices):
@@ -240,11 +243,6 @@ def files_locked(devices: object | None) -> list[str]:
     return [str(getattr(device, "name", "")) for device in on]
 
 
-# What a Mac tool call tells the model while the Mac that serves it is asleep or gone, in the
-# words of the Task note of a run that starts without it (`capabilities.MAC_OFFLINE`).
-WITHOUT_THE_MAC = "Do the rest of the work without the user's Mac; Mac work waits until it's back."
-
-
 def _mac_away(name: str, context: ToolContext) -> str:
     """The error for the Mac tool `name`, left out of the run while no Mac serves it
     (`off_the_line`): why it can't be reached now, as the Devices say (`Devices.unreachable`),
@@ -256,7 +254,7 @@ def _mac_away(name: str, context: ToolContext) -> str:
     if not (why := str(unreachable(needs.connector))):
         return ""
     away = name in off_the_line((name,), context.devices, asked=True)
-    return tool_error(why, **({"next": WITHOUT_THE_MAC} if away else {}))
+    return tool_error(why, **({"next": without_the_users_computer()} if away else {}))
 
 
 def _back_on_the_line(

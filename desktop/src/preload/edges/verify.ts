@@ -21,9 +21,10 @@ declare module "../bridge" {
        * the window while the capsule holds the words (P-R199 c). */
       capsuleHolds(on: boolean): Promise<void>;
       /** Chooses the app menu's item of this id as a click on it would (Help's
-       * `help-send-logs`), on any platform, the menu bar being the Mac's alone; false when the
-       * menu has no such item. */
-      menuItem(id: string): Promise<boolean>;
+       * `help-debug-report`), on any platform, the menu bar being the Mac's alone; false when the
+       * menu has no such item. With `answers`, the item's native dialogs are answered so
+       * (main/debug-report.ts `scriptedAnswers`), and it resolves with what came of it in words. */
+      menuItem(id: string, answers?: unknown): Promise<boolean | string>;
     };
   }
 }
@@ -35,7 +36,7 @@ const capsuleShow = invoke<Verify["capsuleShow"]>("atlas:verify-capsule-show", 1
 const capsuleState = invoke<Verify["capsuleState"]>("atlas:verify-capsule-state");
 const capsulePressing = invoke<Verify["capsulePressing"]>("atlas:verify-capsule-pressing", 1);
 const capsuleHolds = invoke<Verify["capsuleHolds"]>("atlas:verify-capsule-holds", 1);
-const menuItem = invoke<Verify["menuItem"]>("atlas:verify-menu-item", 1);
+const menuItem = invoke<Verify["menuItem"]>("atlas:verify-menu-item", 2);
 
 export const verifyEdge = edge(
   "verify",
@@ -47,7 +48,7 @@ export const verifyEdge = edge(
           capsuleState: () => pipe.invoke(capsuleState),
           capsulePressing: (down) => pipe.invoke(capsulePressing, down),
           capsuleHolds: (holds) => pipe.invoke(capsuleHolds, holds),
-          menuItem: (id) => pipe.invoke(menuItem, id),
+          menuItem: (id, answers) => pipe.invoke(menuItem, id, answers),
         }
       : undefined,
   ),

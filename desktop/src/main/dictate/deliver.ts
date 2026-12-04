@@ -1,6 +1,7 @@
 // Puts a take's text where the rep was typing, or on the clipboard when that isn't safe.
 import type { TakeOutcome } from "../../contract/generated";
 import type { CapsuleView } from "../../preload/bridge";
+import { pcKeyNames } from "../../shared/keys";
 import type { ClipboardPort, DictateHelper } from "./take";
 
 /** Null means neither insertion nor copying succeeded; the caller must keep the words. */
@@ -9,6 +10,9 @@ export type Delivery =
 
 /** The keys that paste on the rep's computer, as the notices name them. */
 export type PasteKey = "⌘V" | "Ctrl+V";
+
+/** The paste key as this computer's keyboard names it (`pcKeyNames`). */
+export const pasteKeyFor = (platform: string): PasteKey => (pcKeyNames(platform) ? "Ctrl+V" : "⌘V");
 
 /** Copied because Atlas may not type yet (Accessibility off): `Allow typing` fixes it (P8). */
 export const NO_ACCESSIBILITY = "Copied. Atlas can't type here yet.";

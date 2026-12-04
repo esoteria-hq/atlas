@@ -26,11 +26,18 @@
   `rep_timezone()`, `rolodex_settings()`: the `rolodex:` keys over
   `reading_settings.RolodexSettings`, `reading_time` (21:00 on the user's clock, HH:MM: the
   first hourly reading at or after it is the day's, which reads Slack and lints),
-  `first_fill_usd` (100) and `daily_usd` (5), a limit that isn't a finite positive number or a
-  time that isn't HH:MM raising ValueError; `prospects()`: a prospect list's most
+  `first_fill_usd` (100) and `daily_usd` (5), on a self-hosted Atlas none unless set (its user's
+  own model pays), a limit that isn't a finite positive number or a time that isn't HH:MM
+  raising ValueError; `prospects()`: a prospect list's most
   people, `max_per_list` 1000, and rows a page, `page` 25; `instantly()`: `stop_on_reply`, true,
   the user's setting for Atlas's campaigns, never offered to the model; `clay()`: `poll_every`, 30
   seconds, and `give_up_after`, 12 hours, each a number of seconds or `30s`, `5m`, `12h`;
+  `local_folders.switched_on`, `local_folders.home`: `files:`, the folders a Self-hosted Atlas
+  off a Mac reads itself (`desktop`, `documents`, `downloads`, and `mounted`, documents mounted
+  where `ATLAS_DOCUMENTS` names, `/documents` in Docker, else at `<ATLAS_HOME>/documents`), each
+  on unless `off`, `files: false` all off, and `home:` the home folder they are under (HOME by
+  default), read on every pass
+  (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md);
   `finance_switched_on(provider)`: `finance.providers`, each finance provider `on` or `off` over
   `FINANCE_SWITCHES` (each native connector's `finance_switch` and Zoho Books' `App.finance_switch`,
   in the Finance shelf's order), Brex, Mercury, Expensify, Navan, Xero and Zoho Books on, the rest
@@ -71,7 +78,8 @@
   for web search's results (`integrations.perplexity_search`, which the fake Tavily takes as
   `searcher=`, `tests/fakes/fake_perplexity.py`'s `searcher()`) and a routine's web watch, and
   `DEEPGRAM_API_KEY`
-  for speech to text: Dictate's stream, meetings' recordings, and a recording the user sends in
+  for speech to text: Dictate's stream, meetings when `voice.meeting_transcription` is `deepgram`,
+  and a recording the user sends in
   chat (`integrations.deepgram`, read as the engine starts; `create_app(transcriber=)` takes a
   test's fake) and for a voice memo's speech (`integrations.deepgram_speak`, in `speech_voice()`,
   models.yaml's `tts.voice`; a test replaces its `http_client`), `TYPESAFE_API_KEY` for the Decision model, TypeSafe's Jev (`create_app(decider=)` takes the test's fake), and `BLITZ_API_KEY` for Atlas's own lookups
@@ -83,6 +91,12 @@
   clock) and `rep_name:` (`save_rep_name`), editing just that line so the rest of the file
   stays as it is.
 
+- `voice.meeting_transcription` defaults to `local`. The first recording downloads the pinned
+  Parakeet, Nemotron and NeMo runtime into the profile's `models/meetings/` on a Mac or Linux
+  engine. Subsequent transcription runs offline with those assets. Set it to `deepgram` and
+  restart the engine to send meeting audio to Deepgram with your `DEEPGRAM_API_KEY`. The local
+  Parakeet decoder does not use `voice.keyterms`.
+
 - A Self-hosted Atlas installed with `scripts/install.sh` keeps its code apart from the profile:
   the checkout, Atlas's own uv and Python, `settings` (the `--from`, `--ref` and `--port` it was
   last run with) and `install.log` in `~/.local/share/atlas` (`ATLAS_INSTALL_DIR`), the profile in
@@ -91,9 +105,14 @@
   and is never rewritten after. The engine runs as `atlas serve --host 127.0.0.1 --port <port>`
   under a launchd agent (`~/Library/LaunchAgents/ai.esoteria.atlas.engine.plist`, which holds no
   key: its `/bin/sh` sources `keys.env`, then `exec`s the engine; its log in
-  `~/Library/Logs/Atlas/`) or a systemd user unit
+  `~/Library/Logs/Atlas/`, kept within 20 MB by the install folder's `log-writer`) or a systemd
+  user unit
   (`~/.config/systemd/user/atlas.service`, whose `EnvironmentFile` is `keys.env`), with
   `ATLAS_HOME` set (docs/adr/2026-11-29-a-self-hosted-atlas-installs-with-one-command.md).
+  A terminal's `atlas` is a link at `~/.local/bin/atlas` to the checkout's, made unless an
+  `atlas` that isn't the link is there and removed by `--uninstall`. When the login shell's
+  startup files don't put `~/.local/bin` on `PATH`, one guarded line does, in zsh's
+  `~/.zprofile` or the first of bash's `~/.bash_profile`, `~/.bash_login` and `~/.profile`.
   The official Mac download's key file also holds Esoteria's built-in apps for Google,
   Microsoft and Slack, `GOOGLE_DESKTOP_CLIENT_ID`, `GOOGLE_DESKTOP_CLIENT_SECRET`,
   `MS_DESKTOP_CLIENT_ID` and `SLACK_DESKTOP_CLIENT_ID` (the last two public clients, so no

@@ -7,6 +7,7 @@ import { useComposeKey, useDictateKey } from "../lib/compose-key";
 import { ComposeKeycaps } from "./say";
 import type { FormEvent, ReactNode } from "react";
 import { useKeysHealth } from "../lib/use-keys-health";
+import { onLinux } from "../lib/platform";
 import { cn } from "../lib/utils";
 import { Icon } from "./icon";
 import { Orb } from "./orb/Orb";
@@ -105,13 +106,14 @@ export function VoiceKeysHint({
 }: { rest?: boolean; said?: boolean } = {}) {
   const composeKey = useComposeKey();
   // While the keys are in trouble fn can't be heard: the box never offers "Hold fn to dictate"
-  // under a line that says so; the Compose key, as a tap, stays (R119, D10).
+  // under a line that says so; the Compose key, as a tap, stays (R119, D10). Linux is never told
+  // of its trouble, and offers the backup Dictate is on there.
   const trouble = useKeysHealth().trouble;
   const dictateKey = useDictateKey();
-  const dictate = trouble ? null : dictateKey;
+  const dictate = trouble && !onLinux() ? null : dictateKey;
   return (
     <>
-      {rest && (
+      {rest && composeKey && (
         <span
           className={cn(HINT, "flex", dictate && "group-focus-within/ask:hidden")}
           title={`${composeKey.how} ${composeKey.name} and say it`}

@@ -145,8 +145,12 @@ def _formal(change: Change) -> Ran:
 
 
 def _python_tests(change: Change) -> Ran:
-    # In path order: pytest loses a folder's conftest for a file named after another folder's.
     files = sorted(change.existing())
+    if len(files) > 1:
+        return _run(
+            [sys.executable, "scripts/shard_parts.py", *files, "-q", "--verify-test-files"],
+            change.root,
+        )
     return _run(["scripts/test.sh", *files, "-q"], change.root) if files else (True, "")
 
 

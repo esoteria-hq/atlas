@@ -1,18 +1,35 @@
 name: cloud-computer
 on:
-  push:
-    branches: [main]
-    paths:
-      ["cloud_computer/**", "infra/cloud-computer/**", "scripts/check", ".github/workflows/cloud-computer.yml"]
+  workflow_call:
+    secrets:
+      OWN_RUNNERS_TOKEN:
+        required: false
+    outputs:
+      service-1:
+        value: ${{ jobs.service.outputs.service-1 }}
+      service-2:
+        value: ${{ jobs.service.outputs.service-2 }}
+      service-3:
+        value: ${{ jobs.service.outputs.service-3 }}
+      conformance:
+        value: ${{ jobs.conformance.outputs.conformance }}
+      coding-conformance:
+        value: ${{ jobs.coding-conformance.outputs.coding-conformance }}
+      timing-1:
+        value: ${{ jobs.service.outputs.timing-1 }}
+      timing-2:
+        value: ${{ jobs.service.outputs.timing-2 }}
+      timing-3:
+        value: ${{ jobs.service.outputs.timing-3 }}
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       ["cloud_computer/**", "infra/cloud-computer/**", "scripts/check", ".github/workflows/cloud-computer.yml"]
 
-# A PR's newer push replaces its older run; main runs every commit to the end.
+# A PR's newer push replaces its older run. Merge candidates run to the end through ci.yml.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: cloud-computer-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -21,7 +38,9 @@ jobs:
   # `on`, else empty, and each job runs on GitHub's machines.
   where:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
-    runs-on: ubuntu-24.04
+    # Our own machine while OWN_RUNNERS is on, never for a fork's pull request: a private
+    # repository pays GitHub by the minute.
+    runs-on: ${{ vars.OWN_RUNNERS == 'on' && !github.event.pull_request.head.repo.fork && 'atlas-ci' || 'ubuntu-24.04' }}
     timeout-minutes: 5
     # Reads ci.yml's runs, to see whether the machine is down though its runners show online.
     permissions:
@@ -57,6 +76,13 @@ jobs:
     # for a run that falls back to two workers. Individual stalls still dump their stacks after two
     # minutes.
     timeout-minutes: 20
+    outputs:
+      timing-1: ${{ matrix.shard == 1 && steps.timing_after.outputs.record || '' }}
+      timing-2: ${{ matrix.shard == 2 && steps.timing_after.outputs.record || '' }}
+      timing-3: ${{ matrix.shard == 3 && steps.timing_after.outputs.record || '' }}
+      service-1: ${{ matrix.shard == 1 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
+      service-2: ${{ matrix.shard == 2 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
+      service-3: ${{ matrix.shard == 3 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -66,6 +92,7 @@ jobs:
       PYTEST_ADDOPTS: "-vv -o faulthandler_timeout=120"
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        id: source
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
       - run: uv sync --locked --project cloud_computer
       # browser_run_code's worker runs on Node 24, as the cloud computer's does.
@@ -85,7 +112,28 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q google-chrome-stable
           google-chrome --version
+      - name: Record before the check
+        id: timing_before
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          python3 scripts/ci_budgets.py stamp >> "$GITHUB_OUTPUT"
       - run: scripts/check cloud-computer --shard=${{ matrix.shard }}/3
+        id: tested
+        env:
+          CI_JOB_TIMING: ${{ runner.environment == 'self-hosted' }}
+      - name: Record after the check
+        id: timing_after
+        if: ${{ runner.environment == 'self-hosted' }}
+        env:
+          CHECK_RUN_ID: ${{ job.check_run_id }}
+          TIMING_SHA: ${{ steps.timing_before.outputs.sha }}
+          TIMING_BEFORE: ${{ steps.timing_before.outputs.stamp }}
+          TIMING_ENTERED: ${{ steps.tested.outputs.stamp }}
+        run: |
+          after=$(python3 scripts/ci_budgets.py stamp)
+          printf 'record=%s %s %s %s %s %s\n' \
+            "$CHECK_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TIMING_SHA" "$TIMING_BEFORE" "$TIMING_ENTERED" "${after#stamp=}" >> "$GITHUB_OUTPUT"
 
   # A stand-in cloud computer (Debian 13, systemd, Google Chrome on x86-64) provisioned from this
   # checkout, then the conformance suite proves each user is kept to its lane
@@ -93,11 +141,25 @@ jobs:
   conformance:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
     # Debian 13's user-namespace sandbox needs a host without Ubuntu 24's unconfined-userns policy,
-    # so Ubuntu 22.04, on GitHub's own runner: on another runner the screen hand-back check refused
-    # 2 of 5 runs with no answer in the log; the check runs only when the cloud computer changes,
-    # so it stays here until that is understood. The
-    # container installs Chrome stable itself (provision.sh).
+    # so use GitHub's Ubuntu 22.04 runner. The screen hand-back check failed on two of five runs
+    # on the other runner. The container installs Chrome stable itself (provision.sh).
     runs-on: ubuntu-22.04
+    outputs:
+      conformance: ${{ steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
-      - run: infra/cloud-computer/conformance/in-docker.sh
+        id: source
+      - run: infra/cloud-computer/conformance/in-docker.sh --system
+        id: tested
+
+  # Coding jobs provision their own stand-in so coding can run alongside system conformance.
+  coding-conformance:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-22.04
+    outputs:
+      coding-conformance: ${{ steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        id: source
+      - run: infra/cloud-computer/conformance/in-docker.sh --only coding_job.py --agent all
+        id: tested

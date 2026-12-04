@@ -13,6 +13,16 @@ Atlas does not fetch suffix updates at runtime.
   Mozilla Public License 2.0.
 - License: [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/).
 
+## Atlas's Docker image
+
+The image the root `Dockerfile` builds carries Debian's packages (Chromium, tini, git and their
+libraries) and the Python packages the lockfiles name, each under its own license. The image
+keeps each Debian package's terms in `/usr/share/doc/<package>/copyright` and each Python
+package's in its `*.dist-info` folder.
+
+- Base images: [python](https://hub.docker.com/_/python) (`3.12-slim-trixie`, Debian 13) and
+  [astral-sh/uv](https://github.com/astral-sh/uv) 0.11.2 (MIT or Apache 2.0), which only builds it.
+
 ## T3 Code's render counter
 
 `desktop/tests/renders/render-counter.ts`, which counts React's commits and component renders
@@ -138,6 +148,18 @@ FluidInference, distributed under NVIDIA Open Model, Data and Weights License 1.
 It is downloaded separately, not included in this repository or application. The pinned
 revision and each artifact's checksum are in `desktop/src/main/meetings/diarizer.ts`.
 Model source: https://huggingface.co/FluidInference/nemotron-3-diarization-coreml.
+
+## NVIDIA meeting transcription
+
+Atlas downloads NVIDIA NeMo-Speech.cpp v0.3.1 under the Apache License 2.0. Its release archives
+carry the license and notices for the bundled components.
+Runtime source: https://github.com/NVIDIA/NeMo-Speech.cpp/releases/tag/v0.3.1.
+
+Atlas downloads NVIDIA's Parakeet TDT 0.6B v3 Q8 weights under CC BY 4.0 and NVIDIA's Nemotron 3
+Diarization Q8 weights under the NVIDIA Open Model, Data and Weights License 1.1. NVIDIA
+published both GGUF conversions. The pins are in `atlas/voice/meeting_model.py`.
+Model sources: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 and
+https://huggingface.co/nvidia/Nemotron-3-Diarization.
 
 ## NAudio
 

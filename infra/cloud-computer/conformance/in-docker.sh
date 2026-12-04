@@ -3,7 +3,7 @@
 # the conformance suite in it. Needs Docker; the container runs privileged, for systemd and
 # nftables. Leaves nothing behind, unless KEEP=1 (the container stays for a look inside).
 #
-#   in-docker.sh [--use-built-image] [--only <script> [its options]]
+#   in-docker.sh [--use-built-image] [--system | --only <script> [its options]]
 #
 # `--only coding_job.py --agent atlas` runs that one script of the suite instead of all of it, as
 # the nightly try of OpenCode's next build does (.github/workflows/opencode-next.yml).
@@ -11,12 +11,14 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
 build=true
+run_coding=true
 only=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --use-built-image) build=false; shift ;;
+    --system) run_coding=false; shift ;;
     --only) shift; only=("$@"); break ;;
-    *) echo "usage: $0 [--use-built-image] [--only <script> [its options]]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--use-built-image] [--system | --only <script> [its options]]" >&2; exit 2 ;;
   esac
 done
 
@@ -66,7 +68,9 @@ docker exec "$name" /opt/cloud-computer/current/.venv/bin/python \
   /src/infra/cloud-computer/conformance/password_managers.py --key="$key"
 docker exec "$name" python3 /src/infra/cloud-computer/conformance/boot.py --key="$key"
 docker exec "$name" python3 /src/infra/cloud-computer/conformance/data_analysis.py --key="$key"
-docker exec "$name" python3 /src/infra/cloud-computer/conformance/coding_job.py --key="$key"
+if $run_coding; then
+  docker exec "$name" python3 /src/infra/cloud-computer/conformance/coding_job.py --key="$key"
+fi
 if [ "$(docker exec "$name" uname -m)" = x86_64 ]; then
   docker exec "$name" systemctl stop cloud-computer cloud-computer-terminal
   docker exec "$name" python3 /src/infra/cloud-computer/conformance/chrome_update.py \

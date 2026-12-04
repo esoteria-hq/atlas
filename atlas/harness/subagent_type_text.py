@@ -170,7 +170,7 @@ USER_COMPUTER_USE = (
 USER_COMPUTER_USE_REPORT = (
     "## Your report\n"
     f"{A_STATUS_LINE_FIRST} Use blocked when the next step needs the user (their "
-    "confirmation under the policy above, a permission on their computer, Apps switched on, a "
+    "confirmation under the policy above, a permission on the user's computer, Apps switched on, a "
     f"password) and say exactly what they must do or confirm. {A_TECHNICAL_FAILURE_IS_PARTIAL} "
     "Then say what you did and what you saw, with sensitive values left out. "
     f"{ALL_THE_PARENT_GETS}"

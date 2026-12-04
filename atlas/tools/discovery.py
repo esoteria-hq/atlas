@@ -19,7 +19,7 @@ from typing import Any, cast
 from jsonschema import Draft202012Validator
 
 from atlas.store.custom_mcp import SavedMcp
-from atlas.tool_names import current_call, current_name, current_tool_call
+from atlas.tool_names import OLD_NAMESPACES, current_call, current_name, current_tool_call
 from atlas.tools.registry import NAMESPACES, JsonObject, ToolContext, namespace_of, tool_error
 from atlas.tools.toolsets import (
     ASK_USER_QUESTION,
@@ -288,8 +288,10 @@ def named_call(args: JsonObject) -> DynamicCall | str:
         name, arguments = current_tool_call(tool_name, arguments)
         if name in BRIDGES:
             return "Choose one concrete tool; CallDynamicTool can't call the dynamic tools."
-        # An old name was in its old tool's namespace, which the tool now may not be in.
-        return DynamicCall(name, arguments, write, namespace if name == tool_name else None)
+        # An old name was in its old tool's namespace, which the tool now may not be in, as was a
+        # call naming the namespace a tool moved out of.
+        moved = name != tool_name or OLD_NAMESPACES.get(name) == namespace
+        return DynamicCall(name, arguments, write, None if moved else namespace)
     connector_call: JsonObject = {
         "app": "custom_mcp",
         "connection": namespace,

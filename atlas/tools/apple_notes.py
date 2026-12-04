@@ -174,7 +174,7 @@ _READ_NOTES: JsonObject = {
         " is locked. action read returns one note in full by its id from a search: its title,"
         " folder, account,"
         " when it changed, whether it is shared, and its plain words. Not for Obsidian"
-        " (SearchObsidian) or files on the Mac (SearchMacFiles)." + _WORDS_NOT_ORDERS
+        " (SearchObsidian) or files on the Mac (SearchComputerFiles)." + _WORDS_NOT_ORDERS
     ),
     "parameters": {
         "type": "object",

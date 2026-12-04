@@ -22,7 +22,6 @@ from atlas.harness import (
     background_run_text as runs,
 )
 from atlas.harness.chat_sections import (
-    HOW_IT_IS_KEPT,
     OPEN_THEIR_PAGE,
     WHAT_A_PAGE_HOLDS,
     WHO_YOU_ARE,
@@ -93,6 +92,7 @@ from atlas.harness.prompt_text import (
 )
 from atlas.harness.rep_time import conversation_started, started_line
 from atlas.harness.rolodex_index import index_block
+from atlas.harness.rolodex_kept import how_it_is_kept, kept_as_it_is
 from atlas.harness.run_surface_text import (
     LIVE_CARDS_FIRST,
     ROUTINE_CHAT,
@@ -599,7 +599,7 @@ def _people(names: frozenset[str]) -> str:
         ROLODEX_PAGES,
         OPEN_THEIR_PAGE,
         WHAT_A_PAGE_HOLDS,
-        HOW_IT_IS_KEPT,
+        how_it_is_kept(),
         *[sentence for tool, sentence in catch_up.items() if tool in names][:1],
         LEFT_OUT,
         LOOK_UP_WHEN_NEEDED,
@@ -623,7 +623,7 @@ def _where_things_go(names: frozenset[str], *, chat: bool = False) -> str:
         *([MEMORY] if memory else []),
         *([HEARD_HERE] if memory and not chat else []),
         *([PEOPLE_IN_THE_ROLODEX] if "SearchRolodex" in names else []),
-        *([ROLODEX_USERS_WORD] if "UpdateRolodex" in names else []),
+        *([kept_as_it_is(ROLODEX_USERS_WORD)] if "UpdateRolodex" in names else []),
         *([ROLODEX_NOTES] if "LeaveRolodexNote" in names and "UpdateRolodex" not in names else []),
         *([chat_prompt.OPEN_ITEMS if chat else OPEN_ITEMS] if tracking else []),
         *([MEMORY_OR_OPEN_ITEMS] if memory and tracking and not chat else []),

@@ -146,10 +146,22 @@ def test_a_config_written_just_now_is_parsed_every_time(parses: list[str]) -> No
     assert len(parses) == 2
 
 
+def test_a_self_hosted_atlas_reads_with_no_spending_limit_unless_the_user_sets_one() -> None:
+    assert config.rolodex_settings() == config.RolodexSettings("21:00", None, None)
+
+    paths.config_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.config_file().write_text("rolodex:\n  daily_usd: 2\n")
+    assert config.rolodex_settings() == config.RolodexSettings("21:00", None, 2.0)
+
+
 def test_the_rolodexs_readings_have_their_time_and_limits_and_refuse_bad_ones() -> None:
+    paths.config_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.config_file().write_text("profile: dana\n")
     assert config.rolodex_settings() == config.RolodexSettings("21:00", 100.0, 5.0)
 
-    paths.config_file().write_text("rolodex:\n  reading_time: '22:30'\n  daily_usd: 2\n")
+    paths.config_file().write_text(
+        "profile: dana\nrolodex:\n  reading_time: '22:30'\n  daily_usd: 2\n"
+    )
     assert config.rolodex_settings() == config.RolodexSettings("22:30", 100.0, 2.0)
 
     paths.config_file().write_text("rolodex:\n  first_fill_usd: lots\n")
@@ -189,6 +201,15 @@ def test_a_link_names_the_profile_the_gateway_routes_or_nobody(
     assert config.profile_name() == getpass.getuser()
     config.serve_as("verify")
     assert (config.routed_name(), config.link_name()) == ("verify", "verify")
+
+
+def test_an_atlas_no_gateway_serves_is_self_hosted(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config_profile, "_served_as", None)
+    assert config.self_hosted()
+
+    config.serve_as("verify")
+
+    assert not config.self_hosted()
 
 
 def test_the_engine_is_named_as_atlas_serve_profile_names_it_wherever_its_home_is(

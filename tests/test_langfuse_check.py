@@ -1,15 +1,18 @@
-"""`atlas langfuse check`: from the server, a canary run that Atlas's own span builder made goes to
-Esoteria's Langfuse and is read back with its user, session, environment, release and token
-buckets; a score, a test set item and the trace itself are written and removed. Each step says
-whether it passed, and nothing the check made is left there."""
+"""`atlas langfuse check`: a canary run that Atlas's own span builder made goes to the Langfuse this
+profile copies its Traces to, with the keys in its key file, and is read back with its user,
+session, environment, release and token buckets; a score, a test set item and the trace itself
+are written and removed. Each step says whether it passed, and nothing the check made is left
+there."""
 
 import asyncio
 from typing import Any
 
 import httpx
+import pytest
 
+from atlas import paths
 from atlas.integrations.langfuse import Langfuse
-from atlas.langfuse_check import Step, check
+from atlas.langfuse_check import Step, check, langfuse_check_command
 from atlas.langfuse_config import LangfuseSettings
 from tests.fakes.fake_langfuse import ADDRESS, PUBLIC_KEY, SECRET_KEY, FakeLangfuse
 
@@ -73,3 +76,37 @@ def test_a_langfuse_that_isnt_there_fails_the_first_step_and_says_why() -> None:
     steps = _checked(fake)
 
     assert not steps[0].passed and "503" in steps[0].why
+
+
+def test_the_command_checks_this_profiles_langfuse_with_the_keys_in_its_key_file(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
+    monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
+    paths.config_file().write_text(f"langfuse:\n  address: {ADDRESS}\n")
+    paths.key_file().write_text(
+        f"LANGFUSE_PUBLIC_KEY={PUBLIC_KEY}\nLANGFUSE_SECRET_KEY={SECRET_KEY}\n"
+    )
+    fake = FakeLangfuse()
+
+    status = langfuse_check_command(fake.client)
+
+    printed = capsys.readouterr().out
+    assert status == 0, printed
+    assert printed.count("ok   ") == len(STEPS)
+    assert fake.unauthorized == 0 and fake.deleted
+
+
+def test_with_no_langfuse_set_up_the_command_says_how_to_set_one_up(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
+    monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
+    paths.config_file().unlink(missing_ok=True)
+    fake = FakeLangfuse()
+
+    status = langfuse_check_command(fake.client)
+
+    assert status == 2
+    assert "atlas langfuse set" in capsys.readouterr().out
+    assert fake.exports == []

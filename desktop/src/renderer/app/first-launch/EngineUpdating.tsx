@@ -9,6 +9,7 @@ import { Orb } from "../../components/orb/Orb";
 import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
+import { computerWord } from "../../lib/platform";
 import { useEngineUpdate } from "../../store/self-hosting";
 import type { EngineUpdate } from "../../../shared/self-hosting";
 import { SetUpChecklist } from "./SetUpChecklist";
@@ -31,6 +32,7 @@ export function EngineUpdateHold({ children }: { children: ReactNode }) {
 }
 
 function EngineUpdating({ update }: { update: Holding }) {
+  const computer = computerWord();
   return (
     <div
       role="alertdialog"
@@ -42,17 +44,17 @@ function EngineUpdating({ update }: { update: Holding }) {
         <Orb size={72} state={update.phase === "running" ? "working" : undefined} />
         <div className="flex flex-col items-center gap-2">
           <h1 id="engine-update" className="m-0 font-display text-page font-normal">
-            Updating Atlas on this Mac
+            Updating Atlas on this {computer}
           </h1>
           <p className="m-0 max-w-[52ch] text-body text-ink-2">
-            Atlas updated to {update.to}, so Atlas on this Mac is updating too. Your chats, data and
-            keys stay as they are.
+            Atlas updated to {update.to}, so Atlas on this {computer} is updating too. Your chats,
+            data and keys stay as they are.
           </p>
         </div>
         {update.phase === "failed" ? (
           <div className="flex max-w-[52ch] flex-col items-center gap-4">
             <p role="alert" className="m-0 text-body text-ink-2">
-              {updateFailureOf(update.code)}
+              {updateFailureOf(update.code, computer)}
             </p>
             <div className="flex gap-2">
               <Button

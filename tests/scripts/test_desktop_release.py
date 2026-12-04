@@ -1,5 +1,5 @@
 """A desktop promotion rejects partial builds and corrupt payloads before publishing anything, and
-writes each Mac's always-newest installer last."""
+writes each always-newest download (the Mac's DMG, each Linux AppImage) last."""
 
 import base64
 import hashlib
@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.publish_desktop import PLATFORMS, plan_release
+from scripts.publish_desktop import TARGETS, plan_release
 
 COMMIT = "a" * 40
 
@@ -24,18 +24,17 @@ def sha512(content: bytes) -> str:
 
 def staged(root: Path) -> None:
     """A release as the build leaves it: each update payload in its channel manifest with its
-    blockmap, and the Mac's DMG, stapled after the build, named with its digest in release.json."""
-    for platform, arch in (("darwin", "universal"), ("win32", "x64")):
+    blockmap, and the Mac's DMG, stapled after the build, named with its digest in release.json.
+    The Linux AppImages are release builds with no code signature, as Linux has none."""
+    for target in TARGETS.values():
+        platform, arch = target.platform, target.arch
         directory = root / f"{platform}-{arch}"
         directory.mkdir()
-        files: list[dict[str, object]] = []
-        for extension in ["zip"] if platform == "darwin" else ["exe"]:
-            name = f"Atlas-0.5.0-{COMMIT[:12]}-{platform}-{arch}.{extension}"
-            (directory / name).write_bytes(b"signed-package-fixture")
-            (directory / f"{name}.blockmap").write_bytes(b"blockmap")
-            files.append({"url": name, "sha512": sha512(b"signed-package-fixture"), "size": 22})
-        manifest = "latest-mac.yml" if platform == "darwin" else "latest.yml"
-        (directory / manifest).write_text(
+        name = f"Atlas-0.5.0-{COMMIT[:12]}-{platform}-{arch}{target.payload}"
+        (directory / name).write_bytes(b"signed-package-fixture")
+        (directory / f"{name}.blockmap").write_bytes(b"blockmap")
+        files = [{"url": name, "sha512": sha512(b"signed-package-fixture"), "size": 22}]
+        (directory / target.manifest).write_text(
             yaml.safe_dump({"version": "0.5.0", "releaseName": COMMIT, "files": files})
         )
         stamp: dict[str, object] = {
@@ -43,7 +42,8 @@ def staged(root: Path) -> None:
             "commit": COMMIT,
             "platform": platform,
             "arch": arch,
-            "signed": True,
+            "release": True,
+            "signed": target.signed,
         }
         if platform == "darwin":
             dmg = f"Atlas-0.5.0-{COMMIT[:12]}-{platform}-{arch}.dmg"
@@ -54,9 +54,9 @@ def staged(root: Path) -> None:
 
 def test_complete_release_orders_all_payloads_before_channel_manifests(tmp_path: Path) -> None:
     staged(tmp_path)
-    plan = plan_release(tmp_path, COMMIT, PLATFORMS)
-    assert len(plan.payloads) == 5  # each update or installer with its blockmap, and the DMG
-    assert len(plan.manifests) == 2
+    plan = plan_release(tmp_path, COMMIT, tuple(TARGETS.values()))
+    assert len(plan.payloads) == 9  # each update or installer with its blockmap, and the DMG
+    assert len(plan.manifests) == 4
 
 
 def test_a_release_is_the_one_mac_app_and_its_newest_installer_is_named_for_good(
@@ -132,7 +132,7 @@ def test_partial_release_is_not_promotable(tmp_path: Path) -> None:
     staged(tmp_path)
     (tmp_path / "win32-x64" / "latest.yml").unlink()
     with pytest.raises(ValueError, match="manifest"):
-        plan_release(tmp_path, COMMIT, PLATFORMS)
+        plan_release(tmp_path, COMMIT, tuple(TARGETS.values()))
 
 
 def test_wrong_payload_cannot_be_promoted(tmp_path: Path) -> None:
@@ -149,7 +149,67 @@ def test_unsigned_smoke_build_is_not_promotable(tmp_path: Path) -> None:
     value["signed"] = False
     stamp.write_text(json.dumps(value))
     with pytest.raises(ValueError, match="signed"):
-        plan_release(tmp_path, COMMIT, PLATFORMS)
+        plan_release(tmp_path, COMMIT, tuple(TARGETS.values()))
+
+
+def test_a_linux_smoke_build_is_not_promotable(tmp_path: Path) -> None:
+    staged(tmp_path)
+    stamp = tmp_path / "linux-x64" / "release.json"
+    value = json.loads(stamp.read_text())
+    value["release"] = False
+    stamp.write_text(json.dumps(value))
+    with pytest.raises(ValueError, match="release build"):
+        plan_release(tmp_path, COMMIT, (TARGETS["linux-x64"],))
+
+
+def test_linux_releases_are_each_chips_appimage_with_its_own_feed_and_newest_download(
+    tmp_path: Path,
+) -> None:
+    staged(tmp_path)
+
+    plan = plan_release(tmp_path, COMMIT, (TARGETS["linux-x64"], TARGETS["linux-arm64"]))
+
+    assert [upload.key for upload in plan.manifests] == [
+        "stable/linux/x64/latest-linux.yml",
+        "stable/linux/arm64/latest-linux-arm64.yml",
+    ]
+    assert [upload.key for upload in plan.latest] == [
+        "stable/linux/x64/Atlas-latest.AppImage",
+        "stable/linux/arm64/Atlas-latest.AppImage",
+    ]
+    assert all(upload.path.suffix == ".AppImage" for upload in plan.latest)
+
+
+def test_each_newest_download_is_sent_with_its_own_type_and_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    from scripts.publish_desktop import publish
+
+    staged(tmp_path)
+    sent: dict[str, list[str]] = {}
+
+    def request(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if command[2] in ("get-object", "head-object"):
+            return subprocess.CompletedProcess(command, 1, "", "NoSuchKey")
+        sent[command[command.index("--key") + 1]] = command
+        return subprocess.CompletedProcess(command, 0, "{}", "")
+
+    monkeypatch.setattr(subprocess, "run", request)
+    targets = (TARGETS["darwin-universal"], TARGETS["linux-x64"])
+    publish(plan_release(tmp_path, COMMIT, targets), "test-bucket", "")
+
+    def header(key: str, flag: str) -> str:
+        command = sent[key]
+        return command[command.index(flag) + 1]
+
+    dmg = "stable/darwin/universal/Atlas-latest.dmg"
+    appimage = "stable/linux/x64/Atlas-latest.AppImage"
+    assert header(dmg, "--content-type") == "application/x-apple-diskimage"
+    assert header(dmg, "--content-disposition") == 'attachment; filename="Atlas.dmg"'
+    assert header(appimage, "--content-type") == "application/vnd.appimage"
+    assert header(appimage, "--content-disposition") == 'attachment; filename="Atlas.AppImage"'
 
 
 def test_failed_upload_never_promotes_a_channel(

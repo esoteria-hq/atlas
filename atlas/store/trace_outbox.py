@@ -1,12 +1,13 @@
-"""What waits to reach Esoteria's Langfuse: finished runs' Traces, job runs' model calls, side
+"""What waits to reach the user's Langfuse: finished runs' Traces, job runs' model calls, side
 calls made outside any run or job (a coding job's together, every other one alone), card presses
 kept in a run's Trace after the run was copied, traces to delete there and copies past their 90
 days, oldest first, each failure waiting longer (twice as long, up to an hour), and what Langfuse
-refused as malformed, set aside until an Admin retries or discards it; and the copies sent, by
-when, and which of them may be missing what was sent (a send whose answer was lost).
+refused as malformed, set aside until someone retries or discards it (`atlas trace outbox`);
+and the copies sent, by when, and which of them may be missing what was sent (a send whose
+answer was lost).
 
 Langfuse files a span sent twice as two, so no span is sent twice: an export whose answer was
-lost counts as sent. The worker alone queues side calls and card presses, from what the profile's
+lost counts as sent. The copy alone queues side calls and card presses, from what the profile's
 Traces hold and have not yet copied (`copied_at`), so a release that drops items it doesn't know
 loses none of them."""
 
@@ -185,7 +186,7 @@ def after_side_export(
     """Fence a side export, as `after_job_export` does a job's, by the exact calls exported: the
     trace is noted sent (whatever the outcome, so its expiry and Forget everything reach it), and
     the calls copied once Langfuse took them or may have, so a later export never sends them
-    again. Calls a refused 'coding_job' item carried are noted on it for an Admin's discard. A
+    again. Calls a refused 'coding_job' item carried are noted on it for its discard. A
     call gone meanwhile (its chat deleted, Forget everything) deletes the trace."""
     with transaction(database):
         if call_ids and all(
@@ -214,7 +215,7 @@ def queue_card_presses(database: sqlite3.Connection, *, now: float) -> int:
     each, oldest first. Only a final record goes (one Atlas can't tell went yet changes); only
     once its run ended and the run's own copy no longer waits, so the press's parent, the run's
     root span, reaches Langfuse first. A run whose copy Langfuse refused holds nothing back: its
-    presses go to its trace without it rather than wait on an Admin. A press waiting already,
+    presses go to its trace without it rather than wait on its retry. A press waiting already,
     refused or given up on is passed over. Returns how many it queued."""
     with transaction(database):
         return database.execute(

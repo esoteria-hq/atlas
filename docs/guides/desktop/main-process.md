@@ -44,20 +44,25 @@ only if that is refused too is it dropped. The engine joins them to that run's T
 show`, `timeline`); one with no session, or naming a session the engine no longer holds, shows
 only in the timeline and is deleted after 90 days.
 
-Help, Send logs to Esoteria (Mac menu bar; on Windows, which has no menu bar, the tray's menu,
-`tray.ts`) sends the log files (`desktop.log` and its rotated ones, oldest first, as written) in
-one gzipped upload to the user's own Atlas server (`main/desktop-logs.ts`, `POST /client/logs`, at
-most 10 MiB), which keeps the newest 10 uploads beside the crash reports; nothing else goes, and
-nothing goes unless the user asks. Credentials are masked as the log is written (`scrubLog`), but
-nothing else is taken out: a sent log can hold a coding job's output, names that were on screen,
-window errors quoting what the user typed, and secrets with no label, such as a signed address's
-parameters. Forget everything deletes the uploads on the server. The main window says how it went
-in a toast (`window.atlas.logs.onSent`): sent, signed out, out of reach, too large, refused or no
-log yet; with no main window to say it (the could-not-start window standing in), a message box
-says it. It is an HTTP upload like a crash report's, not a /ws method, so it carries no request
-key; pressed twice, it sends twice. The log is the signed-in user's: signing out empties it and
-deletes crash reports not yet sent (`answerSignOut`'s `forget`), so neither reaches the next
-user's server.
+Help, Save a debug report… (Mac menu bar; off a Mac, which has no menu bar, the tray's menu,
+`tray.ts`) saves one zip the user attaches to a GitHub issue (`main/debug-report.ts`,
+`docs/adr/2026-12-03-a-debug-report-is-a-file-the-user-attaches-to-an-issue.md`). With a chat open
+in the main window (`chatOf`), a message box asks Include this chat, Logs only or Cancel; a save
+dialog suggests `atlas-debug-report-<day>.zip` in Downloads; the desktop posts its log files
+(`desktop.log` and its rotated ones, oldest first, gzipped, at most 10 MiB) to `POST
+/client/debug-report`, naming the chat's session when the user included it, and writes the zip
+the engine answers. A message box then says what the report holds and that GitHub issues are
+public, so read it first and remove anything private, with Show in Finder, Open a GitHub issue
+(the repository's bug report form) and Done. When there is no report a box says why in one
+sentence: signed out, out of reach, the chat gone, too large, refused, or not saved there. A
+cancel at either question ends it. Credentials are masked as the log is written (`scrubLog`) and
+again in the report, but nothing else is taken out: the log can hold a coding job's output, names
+that were on screen and window errors quoting what the user typed. It changes nothing on the
+engine, so it carries no request key. A verify run can't press a native dialog's buttons, so
+`$V menu help-debug-report chat=… save=… then=…` hands the answers in with the click
+(`serveVerifyMenu`, `scriptedDialogs`). The log is the signed-in user's: signing out empties it
+and deletes crash reports not yet sent (`answerSignOut`'s `forget`), so neither reaches the next
+user.
 
 Every beat is first counted on this computer (`main/speech-counts.ts`, FIX-SPEC-QUEUE Q2):
 numbers only, by local day, into `$ATLAS_HOME/speech-counts.json` (else

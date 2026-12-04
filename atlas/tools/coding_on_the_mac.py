@@ -53,8 +53,10 @@ _ANSWER_S = 60
 # How long the Mac has to say how a job stands: its counts are git's read of the job's folder.
 _STATUS_S = 30
 _OFFER = " Offer to run it on the cloud computer instead (launch again with where: cloud_computer)."
-_WINDOWS = (
-    "Coding jobs run only on a Mac, and the user's computer with Commands on is a Windows PC, so"
+# What a computer that isn't a Mac is, as a refused job names it.
+_NOT_A_MAC = {"windows": "a Windows PC", "linux": "a Linux computer"}
+_ONLY_A_MAC = (
+    "Coding jobs run only on a Mac, and the user's computer with Commands on is {computer}, so"
     " nothing started."
 )
 _NO_RELAY = (
@@ -374,8 +376,9 @@ def _computer(args: JsonObject, context: ToolContext) -> OnTheLine | str:
     chosen = next((d for d in on if d.device_id == named), None) if named else next(iter(on), None)
     if chosen is None:
         return tool_error(devices.unreachable(COMMANDS, named) + _OFFER)
-    if chosen.platform == "windows":
-        return tool_error(_WINDOWS + _OFFER)
+    if chosen.platform != "macos":
+        computer = _NOT_A_MAC.get(chosen.platform, "not a Mac")
+        return tool_error(_ONLY_A_MAC.format(computer=computer) + _OFFER)
     return chosen
 
 

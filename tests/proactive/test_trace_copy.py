@@ -1,7 +1,7 @@
-"""Copying Traces, as the worker does after each look: a finished run's Trace reaches Esoteria's
-Langfuse as one trace named for the rep and session, with a generation per model call and a span
-per tool call; while Langfuse is down, Traces wait and arrive later in order; with no Langfuse
-configured nothing is sent."""
+"""Copying Traces, as the engine does every few seconds: a finished run's Trace reaches the
+user's Langfuse as one trace named for the user and session, with a generation per model call
+and a span per tool call; while Langfuse is down, Traces wait and arrive later in order; with
+no Langfuse configured nothing is sent."""
 
 import asyncio
 import json

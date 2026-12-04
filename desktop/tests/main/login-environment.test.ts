@@ -2,6 +2,29 @@
 // launchd's short PATH (main/login-environment.ts).
 import { describe, expect, it } from "vitest";
 import { loginEnvironment, withFullPath } from "../../src/main/login-environment";
+import { shellOf } from "../../src/main/mac-commands/shell";
+
+describe("the computer's own shell", () => {
+  it("is zsh as a login shell on a Mac, PowerShell on Windows", () => {
+    expect(shellOf("darwin", { SHELL: "/bin/bash" })("ls")).toEqual({
+      program: "/bin/zsh",
+      args: ["-l", "-c", "ls"],
+    });
+    expect(shellOf("win32", {})("ls").program).toBe("powershell.exe");
+  });
+
+  it("is the user's own login shell on Linux, where zsh is often missing, else bash", () => {
+    expect(shellOf("linux", { SHELL: "/usr/bin/fish" })("ls")).toEqual({
+      program: "/usr/bin/fish",
+      args: ["-l", "-c", "ls"],
+    });
+    for (const env of [{}, { SHELL: "" }, { SHELL: "fish" }])
+      expect(shellOf("linux", env)("ls")).toEqual({
+        program: "/bin/bash",
+        args: ["-l", "-c", "ls"],
+      });
+  });
+});
 
 describe("the user's environment for a program the app starts", () => {
   it("puts where Claude Code, Codex and Homebrew install after launchd's short PATH", () => {

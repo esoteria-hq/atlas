@@ -270,3 +270,28 @@ def test_an_engine_without_its_vault_starts_with_nothing_to_blank(
     assert (
         _read_back("correct-horse-9") == "Welcome back! Your password correct-horse-9 was changed."
     )
+
+
+def test_a_self_hosted_vault_with_no_key_says_how_to_set_one_up_never_to_wait_on_esoteria(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
+
+    with pytest.raises(vault.VaultUnavailable) as missing:
+        vault.save_contact(database, HOME, now=NOW)
+
+    assert "install command again" in str(missing.value)
+    assert "Esoteria" not in str(missing.value)
+
+
+def test_a_self_hosted_vault_its_key_cant_open_says_so_never_to_wait_on_esoteria(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    vault.save_contact(database, HOME, now=NOW)
+    monkeypatch.setenv("ATLAS_VAULT_KEY", OTHER_KEY)
+
+    with pytest.raises(vault.VaultUnavailable) as refused:
+        vault.entries(database)
+
+    assert "isn't the one your details were saved" in str(refused.value)
+    assert "Esoteria" not in str(refused.value)

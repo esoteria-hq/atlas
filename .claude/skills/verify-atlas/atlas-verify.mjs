@@ -26,7 +26,7 @@ import { actionTarget, clickTarget, disclose, sayToWindow, setField, undoAfter }
 import { fault } from "./faults.mjs";
 import { engineCall } from "./engine-rpc.mjs";
 import { alive, relaunched, stopGroup } from "./processes.mjs";
-import { standInRefusal } from "./stand-in-home.mjs";
+import { filesSetting, standInRefusal } from "./stand-in-home.mjs";
 import { buildDesktop, failedStarts, freePort, runFolders, setUpStep } from "./start-up.mjs";
 import { startWebsite } from "./website.mjs";
 import { VERIFY_HELPER_ENV, writeKeyHelper } from "./key-helper.mjs";
@@ -77,6 +77,7 @@ const { values: flags, positionals } = parseArgs({
     "cloud-binding": { type: "string" },
     keep: { type: "string" },
     installed: { type: "string" },
+    app: { type: "string" },
     "first-launch": { type: "boolean", default: false },
     files: { type: "string" },
     "as-rep": { type: "boolean", default: false },
@@ -88,6 +89,8 @@ const { values: flags, positionals } = parseArgs({
   },
 });
 const [command = "help", ...args] = positionals;
+// A packaged app (`--app`, e.g. a Linux AppImage) is driven as built: nothing to build.
+if (flags.app !== undefined) flags["no-build"] = true;
 
 /** The note `up` and `doctor` print when this Mac lacks what the engine draws an Office file's
  * pages with (its preview, and Atlas's own look at what it made); null when it has both. */
@@ -324,6 +327,10 @@ async function up() {
       `unknown isolated fixture; choose ${Object.keys(FIXTURES).join(" or ")}`,
     );
   mkdirSync(home, { recursive: true });
+  // The engine reads files itself where no Mac app does (a Linux engine): only the stand-in's, or
+  // none, never this computer's own.
+  const config = join(home, "config.yaml");
+  writeFileSync(config, filesSetting(existsSync(config) ? readFileSync(config, "utf8") : "", files));
   runFolders(dir, process.env.ATLAS_VERIFY_SHARED);
   // The Vault opens only under ATLAS_VAULT_KEY from the key file (`atlas/store/vault.py`). Each
   // profile gets its own, kept in the profile so a kept one's Vault opens again on reuse and a
@@ -457,7 +464,10 @@ async function startDesktop(state, dir, env, reused = false) {
   const others = (device.connectors ?? []).filter((connector) => connector !== "mac_files");
   device.connectors = state.files ? [...others, "mac_files"] : others;
   writeFileSync(devicePath, JSON.stringify({ ...device, glances_defaulted: true }));
-  if (!existsSync(join(DESKTOP, "out", "main", "index.js")))
+  // A packaged app (`--app`) runs as a user runs it: its own start-up decides Chromium's sandbox,
+  // and it ignores --atlas-verify, so `say` and the stand-in helper aren't there.
+  const packaged = flags.app === undefined ? null : resolve(flags.app);
+  if (packaged === null && !existsSync(join(DESKTOP, "out", "main", "index.js")))
     fail("no desktop build in desktop/out; run up without --no-build");
 
   state.cdpPort = await freePort();
@@ -467,19 +477,19 @@ async function startDesktop(state, dir, env, reused = false) {
   // --atlas-verify gives the window `say` (desktop/src/main/verify-run.ts); no rep's Atlas has it.
   // On Linux the run is a throwaway container (infra/verify-linux/), where Chromium's sandbox can't
   // start (root, no user namespaces): the app runs without it there, and only there.
-  const linux = process.platform === "linux" ? ["--no-sandbox"] : [];
+  const linux = process.platform === "linux" && packaged === null ? ["--no-sandbox"] : [];
   // The voice keys work on a verify run (key-helper.mjs's stand-in), so the window's key-trouble
   // line (P45) is not on every frame; `--real-helper` runs the built helper, or none.
   const desktopEnv = state.files ? { ...env, HOME: state.files } : { ...env };
   if (!state.realHelper) desktopEnv[VERIFY_HELPER_ENV] = writeKeyHelper(dir);
   state.desktopPid = background(
-    electron,
+    packaged ?? electron,
     [
       `--remote-debugging-port=${state.cdpPort}`,
       `--inspect=127.0.0.1:${state.inspectPort}`,
       "--atlas-verify",
       ...linux,
-      DESKTOP,
+      ...(packaged === null ? [DESKTOP] : []),
     ],
     desktopEnv,
     join(logs, "desktop.log"),
@@ -768,7 +778,7 @@ switch (command) {
     break;
   }
   case "menu":
-    await menuCommand({ state: readState(), args, withMain, fail });
+    await menuCommand({ state: readState(), args, withMain, evidencePath, fail });
     break;
   case "capsule":
     await capsuleCommand({ state: readState(), args, withMain, evidencePath, fail, desktop: DESKTOP, repo: REPO, timeoutMs: Number(flags.timeout) });

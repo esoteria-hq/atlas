@@ -20,6 +20,16 @@ carries no PR. A required check that never reports holds its PR in the queue for
 The queue is what lets a PR's own checks narrow to what its change can reach (Linear ESO-292): a
 change a narrowed PR check missed still meets the whole suite before it reaches main.
 
+## Build concurrency on the shared runner
+
+On 3 Dec 2026, the repository ruleset reduced merge-queue build concurrency from five to one.
+A full suite can occupy all eight esoteria-ci slots. Dispatching several full suites together
+puts extra work ahead of ordinary PR checks. One build at a time limits that backlog and can
+take longer to clear a burst of queued merges.
+
+The current ruleset requires `check` and `evidence` on every queue entry. The full suite still
+runs on each merge candidate. The setting is **Build concurrency** in GitHub's merge-queue rule.
+
 ## Considered Options
 
 - GitHub Team ($4 a user a month): protects main and requires checks, but has no merge queue on

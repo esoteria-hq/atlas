@@ -2,15 +2,17 @@
 # desktop/node_modules as bun.lock pins it. Both are kept between runs, keyed on what pins them, and
 # saved right after the install, before anything a job runs can write into node_modules. A cache
 # written on main (main-caches.yml) is read by every PR's and queue run's; a PR's own is read
-# only by that PR, and a queue run's by none. A release
-# keeps nothing: it signs what it builds, so it fetches every package fresh against bun.lock's
-# integrity.
+# only by that PR, and a queue run's by none. Esoteria-ci verifies Bun in its own tool cache.
+# A release signs what it builds, so it fetches its toolchain and packages fresh.
 name: desktop packages
 description: The pinned Bun on PATH and desktop/node_modules installed from bun.lock.
 inputs:
   kept:
     description: Whether Bun and node_modules are restored from and saved to the cache.
     default: "true"
+  runner-bun-cache:
+    description: Whether to keep the verified Linux x64 Bun executable in the runner's tool cache.
+    default: "false"
 runs:
   using: composite
   steps:
@@ -20,12 +22,17 @@ runs:
       with:
         path: ${{ runner.temp }}/bun
         key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-bun.mjs') }}
-    # On a hit this only checks the kept binary is the pinned build; on a miss it fetches it from
-    # npm and checks its integrity.
     - shell: bash
+      env:
+        USE_RUNNER_BUN_CACHE: ${{ inputs.runner-bun-cache == 'true' && runner.os == 'Linux' && runner.arch == 'X64' }}
+        BUN_INSTALLER_KEY: ${{ hashFiles('scripts/install-bun.mjs') }}
       run: |
-        node scripts/install-bun.mjs "$RUNNER_TEMP/bun"
-        echo "$RUNNER_TEMP/bun" >> "$GITHUB_PATH"
+        if [[ "$USE_RUNNER_BUN_CACHE" == "true" ]]; then
+          bun=$(node scripts/install-bun.mjs "$RUNNER_TOOL_CACHE/atlas-bun/$BUN_INSTALLER_KEY" --verify-cache)
+        else
+          bun=$(node scripts/install-bun.mjs "$RUNNER_TEMP/bun")
+        fi
+        printf '%s\n' "$(dirname "$bun")" >> "$GITHUB_PATH"
     - if: inputs.kept == 'true' && steps.bun.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:

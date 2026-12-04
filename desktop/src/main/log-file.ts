@@ -1,9 +1,9 @@
 // The desktop's own log on this computer: a line per console call in main and each warning and
 // error a window logs, in $ATLAS_HOME/logs/desktop.log, rotated by size (old Atlas's lesson: a
 // hand-launched app that logged nothing left an evening to rebuild from the system's log). It
-// stays on this computer until the user sends it (desktop-logs.ts), and is emptied at sign-out, so
-// it is only ever the signed-in user's; credentials are scrubbed before it is written or an error
-// beat leaves.
+// stays on this computer until the user saves a debug report (debug-report.ts), and is emptied at
+// sign-out, so it is only ever the signed-in user's; credentials are scrubbed before it is written
+// or an error beat leaves.
 import { appendFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { inspect } from "node:util";
@@ -95,7 +95,7 @@ export function onLoggedError(listener: ErrorListener): () => void {
 }
 
 /** Empties the desktop's log, once it has started: at sign-out, since the log is the signed-in
- * user's, and Send logs to Esoteria must never carry it to the next user's server. */
+ * user's, and the next user's debug report must never carry it. */
 export function clearLogFile(): void {
   started?.clear();
 }

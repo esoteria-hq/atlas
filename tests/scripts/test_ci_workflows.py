@@ -2,12 +2,11 @@
 its test runs does; no PR job checks a draft; a pull request's Linux checks run on GitHub's
 machines, or on our own machine while it is up, and
 the cloud computer's suite drives the stable Chrome a cloud computer installs; ci's test jobs run
-when the change can affect them, and its `check` job waits on every other job and passes a skipped
-one only when `changes` skipped it; the desktop's static checks run beside its test shards, each
+when the change can affect them, and its `check` job waits on every other job (what it lets pass is
+test_ci_gate.py); the desktop's static checks run beside its test shards, each
 engine test shard keeps its times, and the desktop's packages come from bun.lock through one action
-that keeps them between runs, at the one Bun the repo pins; the desktop release
-builds only a tag on main, each native helper once, and gives its signing secrets only to the
-step that signs."""
+that keeps them between runs, at the one Bun the repo pins. The desktop release's own checks are
+test_desktop_release_workflow.py."""
 
 import ast
 import fnmatch
@@ -19,7 +18,7 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from ci_changes import JOBS
+from ci_changes import JOBS, SUITES
 from durations_from_ci import ARTIFACTS
 from release import ROOT
 from shard_times import ARTIFACT as SHARD_TIMES
@@ -36,8 +35,15 @@ AFTER_WHERE_SKIPS_A_DRAFT = "${{ !cancelled() && !github.event.pull_request.draf
 # the mover has nothing to read in the queue, so it runs on an open, ready PR alone.
 OPEN_PR = "!github.event.pull_request.draft && github.event.pull_request.state != 'closed'"
 PR_CHECKS_RUN_WHEN = {
-    ("pr-evidence.yml", "where"): f"${{{{ {OPEN_PR} }}}}",
-    ("pr-evidence.yml", "evidence"): f"${{{{ !cancelled() && {OPEN_PR} }}}}",
+    ("ci.yml", "cloud-computer"): (
+        "${{ github.event_name == 'merge_group' && "
+        "needs.changes.outputs.cloud-computer == 'true' }}"
+    ),
+    ("ci.yml", "mac-commands"): (
+        "${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-commands == 'true' }}"
+    ),
+    ("ci.yml", "native-helpers"): "${{ github.event_name == 'merge_group' }}",
+    ("pr-evidence.yml", "evidence"): f"${{{{ {OPEN_PR} }}}}",
     ("pr-evidence.yml", "move-uploads"): (
         f"${{{{ !cancelled() && github.event_name == 'pull_request' && {OPEN_PR} }}}}"
     ),
@@ -95,6 +101,20 @@ def test_ci_runs_on_pull_requests_and_the_merge_queue_and_not_again_on_main() ->
     assert set(triggers(WORKFLOWS / "ci.yml")) == {"pull_request", "merge_group"}
 
 
+# Where a run's small jobs go (the first routing, the evidence check, the routing of other
+# workflows, main's chores): our own machine while OWN_RUNNERS is on, never for a fork's pull
+# request, else GitHub's. A private repository pays GitHub by the minute; its own machine doesn't.
+SMALL_JOBS_RUN_ON = (
+    "${{ vars.OWN_RUNNERS == 'on' && !github.event.pull_request.head.repo.fork && 'atlas-ci'"
+    " || 'ubuntu-24.04' }}"
+)
+ON_OWN_FIRST = {
+    ("ci.yml", "changes"),
+    ("pr-evidence.yml", "evidence"),
+    ("cloud-computer.yml", "where"),
+    ("evidence-uploads.yml", "move"),
+    ("test-times.yml", "times"),
+}
 CACHES = WORKFLOWS / "main-caches.yml"
 # The file times the test shards are dealt by, kept on main after every merge.
 TIMES = WORKFLOWS / "test-times.yml"
@@ -120,9 +140,11 @@ def test_every_cache_ci_reads_is_written_on_main_with_its_key_and_path() -> None
 
     assert read and read <= written
     assert any(step.get("uses") == DESKTOP_PACKAGES for job in jobs for step in job["steps"])
-    for job in jobs:
-        # On the machines ci.yml's jobs run on, whose cache those jobs read.
+    for job in jobs_of(CACHES).values():
+        # GitHub's machines read these caches; our own machine keeps its packages on its disk, so
+        # while it takes the runs the caches aren't refreshed.
         assert job["runs-on"] == "ubuntu-24.04"
+        assert job["if"] == "${{ vars.OWN_RUNNERS != 'on' }}"
 
 
 def test_main_keeps_its_caches_whenever_what_a_key_hashes_changes_and_daily() -> None:
@@ -209,16 +231,18 @@ def test_the_evidence_check_reads_a_queued_prs_description_from_github() -> None
     assert "merge_group.head_ref" in json.dumps(queued)
 
 
-def test_a_queued_change_lands_only_when_every_pr_check_job_passed() -> None:
-    # The queue requires `evidence`, so it fails when `where`, which isn't required, didn't pass;
-    # the mover, the only other job, doesn't run in the queue.
+def test_evidence_runs_without_waiting_for_the_upload_movers_runner() -> None:
     jobs = jobs_of(WORKFLOWS / "pr-evidence.yml")
-    gate = [step for step in jobs["evidence"]["steps"] if "where" in str(step.get("if"))]
-
-    assert [step["if"] for step in gate] == [
-        "${{ !cancelled() && needs.where.result != 'success' }}"
-    ]
-    assert set(jobs) == {"where", "evidence", "move-uploads"}
+    evidence = jobs["evidence"]
+    assert set(jobs) == {"evidence", "move-uploads"}
+    assert "needs" not in evidence
+    assert evidence["runs-on"] == SMALL_JOBS_RUN_ON
+    [route] = [step for step in evidence["steps"] if step.get("id") == "route"]
+    assert route["if"] == "${{ github.event_name == 'pull_request' && vars.OWN_RUNNERS == 'on' }}"
+    assert route["continue-on-error"] is True
+    assert route["env"] == {**ci_jobs()["changes"]["steps"][-1]["env"], "SHARDS": "[]"}
+    assert evidence["outputs"]["machine"] == "${{ steps.route.outputs.machine }}"
+    assert jobs["move-uploads"]["needs"] == "evidence"
 
 
 def test_merged_prs_never_share_a_pr_check_run_group() -> None:
@@ -232,7 +256,13 @@ def test_merged_prs_never_share_a_pr_check_run_group() -> None:
 def test_each_ci_test_job_runs_by_what_changes_says() -> None:
     jobs = ci_jobs()
 
-    assert set(jobs["changes"]["outputs"]) == {*JOBS, "python-tests-shards", "machine"}
+    assert set(jobs["changes"]["outputs"]) == {
+        *JOBS,
+        *SUITES,
+        "python-tests-shards",
+        "machine",
+        "shard-times",
+    }
     for job in JOBS:
         assert jobs[job]["needs"] == "changes", job
 
@@ -262,55 +292,29 @@ def test_the_ci_check_job_waits_on_every_other_job() -> None:
     assert set(jobs["check"]["needs"]) == set(jobs) - {"check"}
 
 
-def gate_passes(results: dict[str, Any]) -> bool:
-    """Whether ci's `check` step passes on these `needs` results."""
-    steps = ci_jobs()["check"]["steps"]
-    script = next(step["run"] for step in steps if step.get("name") == "every job passed")
-    done = subprocess.run(
-        ["bash", "-c", script],
-        env={"RESULTS": json.dumps(results), "PATH": "/usr/bin:/bin"},
-        capture_output=True,
-        check=False,
+def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None:
+    call = ci_jobs()["cloud-computer"]
+    workflow = WORKFLOWS / "cloud-computer.yml"
+
+    assert call["uses"] == "./.github/workflows/cloud-computer.yml"
+    assert call["needs"] == "changes"
+    assert set(triggers(workflow)) == {"pull_request", "workflow_call"}
+    assert jobs_of(workflow)["service"]["strategy"]["matrix"] == {"shard": [1, 2, 3]}
+    assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("in-docker.sh --system")
+
+
+@pytest.mark.parametrize("suite", ["cloud-computer", "mac-commands"])
+def test_a_suites_paths_are_the_ones_its_own_workflow_runs_on(suite: str) -> None:
+    paths = triggers(WORKFLOWS / f"{suite}.yml")["pull_request"]["paths"]
+    assert sorted(SUITES[suite]) == sorted(path.removesuffix("**") for path in paths)
+
+
+def test_the_queue_says_which_suites_its_change_reaches() -> None:
+    assert ci_jobs()["changes"]["outputs"]["cloud-computer"] == (
+        "${{ steps.pick.outputs.cloud-computer }}"
     )
-    return done.returncode == 0
-
-
-def needs(outcome: str, **others: str) -> dict[str, Any]:
-    """`needs` with `changes` saying every test job runs, and each job `outcome` unless named."""
-    results: dict[str, Any] = {
-        "changes": {"result": "success", "outputs": dict.fromkeys(JOBS, "true")},
-        "python-static": {"result": "success", "outputs": {}},
-    }
-    for job in JOBS:
-        results[job] = {"result": others.get(job.replace("-", "_"), outcome), "outputs": {}}
-    return results
-
-
-def test_the_ci_gate_passes_when_every_job_passed() -> None:
-    assert gate_passes(needs("success"))
-
-
-@pytest.mark.parametrize("outcome", ["failure", "cancelled"])
-def test_the_ci_gate_fails_on_a_job_that_did_not_pass(outcome: str) -> None:
-    assert not gate_passes(needs("success", desktop=outcome))
-
-
-def test_the_ci_gate_passes_a_job_changes_skipped() -> None:
-    results = needs("success", desktop="skipped")
-    results["changes"]["outputs"]["desktop"] = "false"
-
-    assert gate_passes(results)
-
-
-def test_the_ci_gate_fails_a_job_skipped_that_changes_said_should_run() -> None:
-    assert not gate_passes(needs("success", desktop="skipped"))
-
-
-def test_the_ci_gate_fails_when_changes_itself_failed() -> None:
-    results = needs("skipped")
-    results["changes"] = {"result": "failure", "outputs": {}}
-
-    assert not gate_passes(results)
+    pick = next(step for step in ci_jobs()["changes"]["steps"] if step.get("id") == "pick")
+    assert pick["env"]["MERGE_BASE"] == "${{ github.event.merge_group.base_sha }}"
 
 
 def test_a_change_breaking_many_engine_tests_stops_its_shard_before_the_job_times_out() -> None:
@@ -339,8 +343,23 @@ def test_the_desktops_types_lint_and_builds_run_beside_its_test_shards_not_befor
     assert shards == [f"desktop-tests --shard={i}/{len(shards)}" for i in range(1, len(shards) + 1)]
 
 
+def test_real_app_uploads_only_the_smoke_evidence_and_logs() -> None:
+    steps = ci_jobs()["real-app"]["steps"]
+    upload = next(step for step in steps if step.get("with", {}).get("name") == "real-app-evidence")
+    options = upload["with"]
+
+    assert any(step.get("id") == "timing_test" and "smoke.sh" in step["run"] for step in steps)
+    assert options["include-hidden-files"] is True
+    assert set(options["path"].splitlines()) == {
+        ".verify/*/evidence/smoke/*.png",
+        ".verify/*/evidence/smoke/*.aria.txt",
+        ".verify/*/logs/*.log",
+    }
+    expected_when_missing = "${{ steps.timing_test.outcome == 'success' && 'error' || 'ignore' }}"
+    assert options["if-no-files-found"] == expected_when_missing
+
+
 def test_the_gate_checks_the_desktops_test_shards_ran_every_test_file() -> None:
-    # Each test shard keeps its JUnit under the name `check` downloads; static keeps none.
     desktop = ci_jobs()["desktop"]
     include = desktop["strategy"]["matrix"]["include"]
     assert [entry.get("shard") for entry in include] == [None, None, *range(1, len(include) - 1)]
@@ -357,10 +376,11 @@ def test_the_gate_checks_the_desktops_test_shards_ran_every_test_file() -> None:
     assert fnmatch.fnmatch(name, fetched["with"]["pattern"])
     assert fetched["with"]["path"] == "${{ runner.temp }}/desktop-junit"
     assert '"$RUNNER_TEMP/desktop-junit"' in checked["run"]
-    # Only once the desktop's jobs passed: skipped, there is nothing to read.
-    for step in steps:
-        if "desktop" in json.dumps(step) and "sparse-checkout" not in step.get("with", {}):
-            assert step["if"] == "${{ needs.desktop.result == 'success' }}"
+    node = next(step for step in steps if "setup-node" in step.get("uses", ""))
+    desktop_ready = "!cancelled() && steps.gate_files.outcome == 'success'"
+    assert node["if"] == "${{ " + desktop_ready + " && needs.desktop.result == 'success' }}"
+    assert fetched["if"] == "${{ !cancelled() && steps.desktop_node.outcome == 'success' }}"
+    assert checked["if"] == "${{ !cancelled() && steps.desktop_reports.outcome == 'success' }}"
 
 
 def test_main_keeps_the_times_of_every_merge_for_the_runs_after_it() -> None:
@@ -371,11 +391,12 @@ def test_main_keeps_the_times_of_every_merge_for_the_runs_after_it() -> None:
     assert triggers(TIMES)["push"] == {"branches": ["main"]}
     assert "durations_from_ci.py" in runs and "shard_times.py keep" in runs
     assert cache_steps(job["steps"]) == {("test-times", "test-times-${{ github.run_id }}")}
-    assert job["runs-on"] == "ubuntu-24.04"
+    assert job["runs-on"] == SMALL_JOBS_RUN_ON
 
 
 def test_changes_hands_every_shard_the_newest_times_kept_or_says_it_has_none() -> None:
-    steps = ci_jobs()["changes"]["steps"]
+    job = ci_jobs()["changes"]
+    steps = job["steps"]
     restore = next(s for s in steps if str(s.get("uses", "")).startswith("actions/cache/restore@"))
     chosen = next(s for s in steps if "shard_times.py chosen" in str(s.get("run", "")))
     handed = next(s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact"))
@@ -385,6 +406,7 @@ def test_changes_hands_every_shard_the_newest_times_kept_or_says_it_has_none() -
     assert restore["with"]["restore-keys"] == "test-times-"
     assert "cache-matched-key" in chosen["env"]["MATCHED"]
     assert handed["with"]["name"] == SHARD_TIMES and handed["with"]["path"] == "test-times"
+    assert job["outputs"]["shard-times"] == f"${{{{ steps.{chosen['id']}.outputs.times }}}}"
     # The selection plans the shards by the same times the shards deal by.
     assert steps.index(chosen) < steps.index(pick)
 
@@ -396,15 +418,10 @@ def test_every_test_shard_deals_by_the_times_changes_handed_it() -> None:
     shards = {"python-tests": jobs["python-tests"], "desktop": jobs["desktop"]}
     for name, job in shards.items():
         steps = job["steps"]
-        taken = next(
-            i
-            for i, s in enumerate(steps)
-            if str(s.get("uses", "")).startswith("actions/download-artifact")
-            and s["with"]["name"] == SHARD_TIMES
-        )
         used = next(i for i, s in enumerate(steps) if "shard_times.py use" in str(s.get("run", "")))
         tests = next(i for i, s in enumerate(steps) if "scripts/check" in str(s.get("run", "")))
-        assert taken < used < tests, name
+        assert steps[used]["env"]["SHARD_TIMES"] == "${{ needs.changes.outputs.shard-times }}"
+        assert used < tests, name
 
 
 def test_each_engine_test_shard_keeps_the_times_durations_from_ci_reads() -> None:
@@ -428,7 +445,6 @@ ON_OWN = {
     "desktop": "ubuntu-24.04",
     "real-app": "ubuntu-24.04",
     "formal": "ubuntu-24.04",
-    "check": "ubuntu-24.04",
 }
 ON_MACHINE = "needs.changes.outputs.machine"
 
@@ -436,8 +452,6 @@ ON_MACHINE = "needs.changes.outputs.machine"
 # The other workflows' jobs on our own machine while it is up, each routed by its workflow's
 # `where` job, and the GitHub machine each takes when it is down.
 ROUTED_BY_WHERE = {
-    ("pr-evidence.yml", "evidence"): "ubuntu-24.04",
-    ("pr-evidence.yml", "move-uploads"): "ubuntu-24.04",
     ("cloud-computer.yml", "service"): "ubuntu-24.04",
 }
 WHERE_MACHINE = "needs.where.outputs.machine"
@@ -539,7 +553,12 @@ def test_the_desktop_names_the_one_bun_the_repo_pins() -> None:
 
 
 # Linux checks kept on GitHub's machines, each for the reason its workflow gives.
-ON_GITHUB = {("cloud-computer.yml", "conformance"): "ubuntu-22.04"}
+ON_GITHUB = {
+    ("cloud-computer.yml", "conformance"): "ubuntu-22.04",
+    ("cloud-computer.yml", "coding-conformance"): "ubuntu-22.04",
+    # Each chip on its own GitHub machine (tests/scripts/test_docker_image_workflows.py).
+    ("docker-image.yml", "build"): "${{ matrix.runner }}",
+}
 
 
 def test_a_pull_requests_linux_checks_run_on_githubs_machines() -> None:
@@ -548,12 +567,19 @@ def test_a_pull_requests_linux_checks_run_on_githubs_machines() -> None:
 
     for workflow in checked:
         for name, job in jobs_of(workflow).items():
+            if "uses" in job:
+                assert job["if"] == PR_CHECKS_RUN_WHEN[workflow.name, name]
+                continue
             runs_on = job["runs-on"]
             if (workflow.name, name) == ("ci.yml", "python-tests"):
                 # Unless own_runners routed the shard to our own machine.
                 assert runs_on == "${{ matrix.runs-on || 'ubuntu-24.04' }}"
             elif workflow.name == "ci.yml" and name in ON_OWN:
                 assert runs_on == f"${{{{ {ON_MACHINE} || '{ON_OWN[name]}' }}}}", name
+            elif (workflow.name, name) in ON_OWN_FIRST:
+                assert runs_on == SMALL_JOBS_RUN_ON, (workflow.name, name)
+            elif (workflow.name, name) == ("pr-evidence.yml", "move-uploads"):
+                assert runs_on == "${{ needs.evidence.outputs.machine || 'ubuntu-24.04' }}"
             elif (workflow.name, name) in ROUTED_BY_WHERE:
                 fallback = ROUTED_BY_WHERE[workflow.name, name]
                 assert runs_on == f"${{{{ {WHERE_MACHINE} || '{fallback}' }}}}", name
@@ -582,96 +608,51 @@ def test_the_cloud_computer_suite_drives_the_chrome_a_cloud_computer_installs() 
 
 def test_the_mac_commands_check_runs_whenever_a_file_its_test_runs_changes() -> None:
     on = triggers(WORKFLOWS / "mac-commands.yml")
+    assert set(on) == {"pull_request", "workflow_call"}
     loaded: set[Path] = set()
     waiting = [ROOT / "desktop" / "tests" / "main" / "mac-commands-box.test.ts"]
     while waiting:
         file = waiting.pop()
         loaded.add(file)
+        if file.suffix != ".ts":
+            continue
         # Relative imports that run; `import type` is gone once compiled.
         for found in re.finditer(
             r'^import (?!type )[^;]*?from "(\.[^"]+)"', file.read_text(), re.M
         ):
-            imported = (file.parent / found.group(1)).resolve().with_suffix(".ts")
+            named = (file.parent / found.group(1)).resolve()
+            imported = named if named.suffix == ".json" else named.with_suffix(".ts")
             if imported not in loaded:
                 waiting.append(imported)
     files = sorted(str(path.relative_to(ROOT)) for path in loaded)
 
-    for event in ("push", "pull_request"):
-        paths = on[event]["paths"]
-        missing = [f for f in files if not any(fnmatch.fnmatch(f, path) for path in paths)]
-        assert missing == [], event
+    paths = on["pull_request"]["paths"]
+    missing = [f for f in files if not any(fnmatch.fnmatch(f, path) for path in paths)]
+    assert missing == []
 
 
-def test_the_desktop_release_builds_only_a_tag_on_main() -> None:
-    # A tag pushed on an unmerged branch would otherwise be signed and promoted to every user.
-    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
-    steps = cast(list[dict[str, Any]], release["jobs"]["build"]["steps"])
-    checkout = next(s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@"))
-    checks = [
-        i for i, s in enumerate(steps) if "--is-ancestor HEAD origin/main" in s.get("run", "")
-    ]
-    signs = next(i for i, s in enumerate(steps) if s.get("name") == "Build signed packages")
+def test_the_queue_calls_the_mac_commands_workflow() -> None:
+    call = ci_jobs()["mac-commands"]
+    workflow = WORKFLOWS / "mac-commands.yml"
 
-    assert checkout["with"]["fetch-depth"] == 0  # origin/main's history, to find the tag in
-    assert checks and checks[0] < signs
-
-
-def test_the_desktop_release_checks_its_notes_before_it_builds() -> None:
-    # A release without notes the app can show stops before the long build, and the package step
-    # holds them to the same rules (desktop/scripts/check-release-notes.ts).
-    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
-    steps = cast(list[dict[str, Any]], release["jobs"]["build"]["steps"])
-    notes = [
-        i for i, s in enumerate(steps) if "check-release-notes.ts --release" in s.get("run", "")
-    ]
-    builds = [i for i, s in enumerate(steps) if "typecheck" in s.get("run", "")]
-    packaging = (ROOT / "scripts" / "package-desktop.mjs").read_text()
-
-    assert notes and builds and notes[0] < builds[0]
-    assert '"scripts/check-release-notes.ts", "--release"' in packaging
-
-
-def test_the_desktop_release_builds_each_native_helper_once() -> None:
-    # scripts/package-desktop.mjs builds the platform's helper itself, every time.
-    packaging = (ROOT / "scripts" / "package-desktop.mjs").read_text()
-    workflow = (WORKFLOWS / "desktop-release.yml").read_text()
-
-    for build in ("native/mac/build-universal.sh", '"dotnet", ["publish"'):
-        assert build in packaging, build
-    assert "build-universal.sh" not in workflow
-    assert "dotnet publish" not in workflow
-
-
-def test_the_desktop_release_gives_its_signing_secrets_only_to_the_step_that_signs() -> None:
-    # Every other step runs code Atlas didn't write: the packages, tests, outside actions.
-    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
-    jobs = cast(dict[str, dict[str, Any]], release["jobs"])
-    holding: list[tuple[str, str]] = []
-
-    for name, job in jobs.items():
-        if "secrets." in yaml.safe_dump(
-            {key: value for key, value in job.items() if key != "steps"}
-        ):
-            holding.append((name, "the whole job"))
-        for step in cast(list[dict[str, Any]], job.get("steps", [])):
-            if "secrets." in yaml.safe_dump(step):
-                holding.append((name, str(step.get("name", step.get("uses")))))
-
-    assert holding == [("build", "Build signed packages")]
-    [signs] = [
-        step for step in jobs["build"]["steps"] if step.get("name") == "Build signed packages"
-    ]
-    assert set(signs["env"]) == {
-        "CSC_LINK",
-        "CSC_KEY_PASSWORD",
-        "APPLE_ID",
-        "APPLE_APP_SPECIFIC_PASSWORD",
-        "APPLE_TEAM_ID",
-        "GOOGLE_DESKTOP_CLIENT_ID",
-        "GOOGLE_DESKTOP_CLIENT_SECRET",
-        "MS_DESKTOP_CLIENT_ID",
-        "SLACK_DESKTOP_CLIENT_ID",
+    assert call["uses"] == "./.github/workflows/mac-commands.yml"
+    assert call["needs"] == "changes"
+    assert "workflow_call" in triggers(workflow)
+    test = jobs_of(workflow)["box"]["steps"][-1]
+    assert set(test["run"].split()[3:]) == {
+        "tests/main/mac-commands-box.test.ts",
+        "tests/main/coding-jobs-box.test.ts",
     }
+
+
+def test_the_queue_calls_the_native_helper_workflow() -> None:
+    call = ci_jobs()["native-helpers"]
+    workflow = WORKFLOWS / "helpers.yml"
+
+    assert call["uses"] == "./.github/workflows/helpers.yml"
+    assert "needs" not in call
+    assert "workflow_call" in triggers(workflow)
+    assert set(jobs_of(workflow)) == {"mac", "windows"}
 
 
 def test_the_nightly_try_of_opencodes_next_build_blocks_nothing_and_stays_cheap() -> None:
@@ -715,19 +696,23 @@ def test_picture_uploads_move_from_mains_workflow_and_only_the_mover_may_write()
     assert pr_evidence["permissions"] == {"contents": "read"}
 
 
-def test_the_gate_holds_every_job_to_its_budget_once_they_all_passed() -> None:
-    # Keep our machine fast: a job over its budget fails the run (scripts/ci_budgets.py), read
-    # from the one data file a budget change is a reviewed diff of. A run on GitHub's machines,
-    # when ours is down or for a fork, has no budget: they are smaller than the ones the budgets
-    # were set on.
+def test_the_gate_holds_finished_jobs_to_their_budgets_even_after_another_failure() -> None:
     job = ci_jobs()["check"]
     steps = job["steps"]
     budgets = next(step for step in steps if step.get("name") == "every job within its budget")
     fetched = next(step for step in steps if "sparse-checkout" in step.get("with", {}))
 
+    assert job["runs-on"] == "ubuntu-24.04"
     assert job["permissions"] == {"actions": "read", "contents": "read"}
     assert budgets["run"] == "python3 scripts/ci_budgets.py jobs"
-    assert budgets["if"] == f"${{{{ {ON_MACHINE} != '' }}}}"
+    assert fetched["if"] == "${{ !cancelled() }}"
+    assert budgets["if"] == "${{ !cancelled() && steps.gate_files.outcome == 'success' }}"
     assert steps.index(fetched) < steps.index(budgets)
     for path in (".github/ci-budgets.json", "scripts/ci_budgets.py", "scripts/ci_times.py"):
         assert path in fetched["with"]["sparse-checkout"]
+
+
+def test_the_small_jobs_run_on_our_machine_and_a_forks_on_githubs() -> None:
+    for workflow, name in ON_OWN_FIRST:
+        assert jobs_of(WORKFLOWS / workflow)[name]["runs-on"] == SMALL_JOBS_RUN_ON, (workflow, name)
+    assert "github.event.pull_request.head.repo.fork" in SMALL_JOBS_RUN_ON
