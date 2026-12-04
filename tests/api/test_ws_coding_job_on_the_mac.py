@@ -133,7 +133,7 @@ def test_always_allow_reviews_the_launch_once_and_the_jobs_end_over_the_line_wak
         brief = start["brief"]
         assert f"atlas/{job_id}" in brief and "amended or rebased commits included" in brief
         assert "never with force" not in brief and ".github/" not in brief
-        assert "no GitHub sign-in here" in brief and "refuses a write anywhere else" in brief
+        assert "no GitHub sign-in here" in brief and "A write anywhere else is refused" in brief
         # The coding skills the desktop gives the job in its folder, named as on the cloud computer.
         for skill in SKILLS:
             assert skill in brief

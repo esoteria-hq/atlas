@@ -1,13 +1,24 @@
 // How a coding job on this Mac reaches GitHub: its coding agent sees none of the user's git or
-// GitHub sign-ins, and the desktop pushes the Work branch alone with them, from a copy of its own,
-// whatever the branch changes (.github/ too) and however the job rewrote it, but never over a
-// push that wasn't Atlas's own (--force-with-lease), and opens its pull request with the user's
-// gh (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
+// GitHub sign-ins, and the desktop pushes the branch the job ended on (its Work branch unless it
+// made or renamed another) with them, from a copy of its own, whatever the branch changes
+// (.github/ too) and however the job rewrote it, but never over a push that wasn't Atlas's own
+// (--force-with-lease on a branch Atlas pushed, a fast-forward on any other), and opens its pull
+// request with the user's gh (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
 // docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { BRANCH, boxed, git, JOB, mac, START, stopRunners, until } from "./coding-jobs-mac";
+import {
+  BRANCH,
+  boxed,
+  git,
+  JOB,
+  mac,
+  pushedByTheUser,
+  START,
+  stopRunners,
+  until,
+} from "./coding-jobs-mac";
 
 afterEach(stopRunners);
 
@@ -166,5 +177,76 @@ describe("what a coding job on this Mac commits", { timeout: 30_000 }, () => {
     const committed = git(repository, "ls-tree", "-r", "--name-only", BRANCH);
     expect(committed).toContain("fixed.txt");
     expect(committed).not.toContain("atlas-artifacts/");
+  });
+});
+
+describe("the branch a coding job on this Mac ended on", { timeout: 30_000 }, () => {
+  it("is pushed and reported when the job made it with checkout -b, its pull request opened from it", async () => {
+    const { scratch, github, runner, ended } = mac("branch-new");
+
+    await runner.handlers["coding.start"](START);
+    await until(() => ended.length === 1);
+
+    expect(ended[0]).toMatchObject({
+      state: "done",
+      branch: "feature/x",
+      not_pushed: null,
+      pr_url: "https://github.com/acme/site/pull/7",
+    });
+    expect(ended[0]?.commits?.map((each) => each.subject)).toEqual(["Fix the login loop"]);
+    expect(git(github, "rev-parse", "refs/heads/feature/x")).toBe(ended[0]?.commits?.[0]?.sha);
+    expect(git(github, "branch", "--list", BRANCH)).toBe("");
+    expect(readFileSync(join(scratch, "gh.log"), "utf8")).toContain("--head feature/x");
+  });
+
+  it("is pushed under its new name when the job renamed its Work branch", async () => {
+    const { github, runner, ended } = mac("branch-renamed");
+
+    await runner.handlers["coding.start"](START);
+    await until(() => ended.length === 1);
+
+    expect(ended[0]).toMatchObject({ state: "done", branch: "feature/renamed", not_pushed: null });
+    expect(git(github, "rev-parse", "refs/heads/feature/renamed")).toBe(
+      ended[0]?.commits?.[0]?.sha,
+    );
+  });
+
+  it("is the Work branch when the job ended on no branch", async () => {
+    const { github, runner, ended } = mac("detached");
+
+    await runner.handlers["coding.start"](START);
+    await until(() => ended.length === 1);
+
+    expect(ended[0]).toMatchObject({ state: "done", branch: BRANCH, not_pushed: null });
+    expect(git(github, "rev-parse", `refs/heads/${BRANCH}`)).toBe(ended[0]?.commits?.[0]?.sha);
+  });
+
+  it("fast-forwards a branch the user pushed first when the job built on it", async () => {
+    const { home, scratch, github, runner, ended } = mac("branch-follow");
+    const users = pushedByTheUser(scratch, github, "feature/x");
+
+    await runner.handlers["coding.start"](START);
+    await until(() => ended.length === 1);
+
+    const repository = join(home, "Atlas", "coding-jobs", JOB, "repo");
+    expect(ended[0]).toMatchObject({ state: "done", branch: "feature/x", not_pushed: null });
+    expect(git(github, "rev-parse", "refs/heads/feature/x")).toBe(
+      git(repository, "rev-parse", "feature/x"),
+    );
+    expect(git(github, "rev-parse", "refs/heads/feature/x~1")).toBe(users);
+  });
+
+  it("leaves a branch the user pushed that the job's doesn't build on, saying why", async () => {
+    const { scratch, github, runner, ended } = mac("branch-new");
+    const users = pushedByTheUser(scratch, github, "feature/x");
+
+    await runner.handlers["coding.start"](START);
+    await until(() => ended.length === 1);
+
+    expect(ended[0]).toMatchObject({ state: "done", branch: "feature/x", pr_url: null });
+    expect(ended[0]?.not_pushed).toContain("Nothing was pushed");
+    expect(ended[0]?.not_pushed).toContain("feature/x on the origin has commits");
+    expect(ended[0]?.not_pushed).toContain("Atlas doesn't overwrite that");
+    expect(git(github, "rev-parse", "refs/heads/feature/x")).toBe(users);
   });
 });

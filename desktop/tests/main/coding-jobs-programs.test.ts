@@ -9,6 +9,7 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { isRecord } from "../../src/shared/narrow";
 import { failure, lastWords, openCodeConfig, serve } from "../../src/main/coding-jobs/opencode";
 import { jsonLines, PROGRAMS, type SessionSpec } from "../../src/main/coding-jobs/programs";
 import {
@@ -62,6 +63,12 @@ const UNREACHABLE = [
 
 /** Runs a process's command line as the job does, in a folder of its own, with `binary` a program
  * that prints `printed` (none at all for null); what it printed, as JSON lines. */
+/** An OpenCode rule's resource pattern, its `*` matching anything. */
+function globbed(pattern: string): RegExp {
+  const parts = pattern.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(`^${parts.join(".*")}$`);
+}
+
 function ranProcess(
   agent: "claude_code" | "codex",
   printed: object[] | null,
@@ -213,11 +220,27 @@ describe("Atlas's coding agent on this Mac", () => {
       share: "disabled",
     });
     expect(config["permissions"]).toEqual(
-      expect.arrayContaining([
-        { action: "external_directory", resource: "*", effect: "deny" },
-        { action: "question", resource: "*", effect: "deny" },
-      ]),
+      expect.arrayContaining([{ action: "question", resource: "*", effect: "deny" }]),
     );
+  });
+
+  it("lets OpenCode read and list outside the repository, the job's box guarding it, but no .env file", () => {
+    const rules = openCodeConfig(relay, brief, `${job}/coding-skills`)["permissions"];
+    const effect = (action: string, resource: string) =>
+      (Array.isArray(rules) ? rules : [])
+        .filter(isRecord)
+        .filter(
+          (rule) =>
+            (rule["action"] === "*" || rule["action"] === action) &&
+            globbed(String(rule["resource"])).test(resource),
+        )
+        .at(-1)?.["effect"];
+
+    expect(effect("external_directory", "/private/tmp/atlas-0123456789ab/notes.txt")).toBe("allow");
+    expect(effect("read", "/private/tmp/atlas-0123456789ab/notes.txt")).toBe("allow");
+    expect(effect("read", `${job}/repo/.env`)).toBe("deny");
+    expect(effect("read", `${job}/repo/.env.local`)).toBe("deny");
+    expect(effect("read", `${job}/repo/.env.example`)).toBe("allow");
   });
 
   it("turns off OpenCode's built-in skills that work outside the job, `report` among them", () => {

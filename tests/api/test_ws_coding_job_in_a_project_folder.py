@@ -90,6 +90,55 @@ def test_its_brief_says_any_git_command_works_and_how_its_branch_is_pushed_with_
         assert gone not in brief
 
 
+def test_its_brief_says_as_facts_which_branch_is_pushed_and_where_git_config_keeps_settings(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        _, _, in_billing = launched_always(client, rpc, fake_openai, mac, IN_BILLING)
+    with mac_on_the_line(client, "mac_commands") as mac:
+        _, _, cloned = launched_always(client, rpc, fake_openai, mac, ON_THE_MAC)
+
+    side_copy, clone = in_billing["brief"], cloned["brief"]
+    assert "Atlas pushes the branch the side copy is on" in side_copy
+    assert "Atlas pushes the branch the repository is on" in clone
+    for brief in (side_copy, clone):
+        assert "this coding job on a Mac" in brief
+        assert "git config keeps its settings in a file of this job's own" in brief
+        assert "a branch Atlas never pushed goes when it adds to what the remote has" in brief
+        for rule in ("Only this Work branch", "don't push", "Work only in it", "the user's Mac"):
+            assert rule not in brief
+    assert (
+        "git remote add fails and git branch -m renames the branch but reports an error;"
+        " git checkout -b makes a new branch cleanly"
+    ) in side_copy
+
+
+def test_a_job_that_ended_on_another_branch_is_named_by_it_in_its_news_its_card_and_its_delete(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session, job_id, _ = launched_always(client, rpc, fake_openai, mac, IN_BILLING)
+        fake_openai.reply("The export is on feature/csv-export in billing.")
+        ended(
+            mac,
+            done(job_id, branch="feature/csv-export", pr_url=None, not_pushed="No remote."),
+        )
+        rpc.events_until_complete(session_id=session)
+        note = task_note(fake_openai.requests[-1])
+        [card] = rpc.call("coding_job.list", {"session_id": session})["cards"]
+
+        deleting(fake_openai, rpc, session, job_id)
+        removal = mac.next_ask()
+        mac.answer(removal, {"job_id": job_id, "removed": True})
+        rpc.events_until_complete(session_id=session)
+
+    assert "Branch: feature/csv-export, in the project billing" in note
+    assert card["branch"] == "feature/csv-export"
+    deleted = output(fake_openai, "delete")["message"]
+    assert "feature/csv-export stays in the project billing" in deleted
+    assert f"atlas/{job_id}" not in deleted
+
+
 def test_the_end_says_how_many_of_the_users_own_unpushed_commits_went_with_the_push(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
