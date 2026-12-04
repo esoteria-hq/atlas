@@ -57,8 +57,8 @@ def staged(root: Path) -> None:
 def test_complete_release_orders_all_payloads_before_channel_manifests(tmp_path: Path) -> None:
     staged(tmp_path)
     plan = plan_release(tmp_path, COMMIT, tuple(TARGETS.values()))
-    assert len(plan.payloads) == 9  # each update or installer with its blockmap, and the DMG
-    assert len(plan.manifests) == 4
+    assert len(plan.payloads) == 11  # each update or installer with its blockmap, and the DMG
+    assert len(plan.manifests) == 5
 
 
 def test_a_release_is_the_one_mac_app_and_its_newest_installer_is_named_for_good(
@@ -188,6 +188,23 @@ def test_a_windows_release_is_its_installer_with_its_feed_and_newest_download(
     assert [upload.key for upload in plan.manifests] == ["stable/win32/x64/latest.yml"]
     [newest] = plan.latest
     assert (newest.key, newest.path.name) == ("stable/win32/x64/Atlas-latest.exe", name)
+
+
+def test_each_windows_chip_is_its_own_installer_with_its_own_feed_and_newest_download(
+    tmp_path: Path,
+) -> None:
+    staged(tmp_path)
+
+    plan = plan_release(tmp_path, COMMIT, (TARGETS["win32-x64"], TARGETS["win32-arm64"]))
+
+    assert [upload.key for upload in plan.manifests] == [
+        "stable/win32/x64/latest.yml",
+        "stable/win32/arm64/latest.yml",
+    ]
+    assert [(upload.key, upload.path.name) for upload in plan.latest] == [
+        ("stable/win32/x64/Atlas-latest.exe", f"Atlas-0.5.0-{COMMIT[:12]}-win32-x64.exe"),
+        ("stable/win32/arm64/Atlas-latest.exe", f"Atlas-0.5.0-{COMMIT[:12]}-win32-arm64.exe"),
+    ]
 
 
 def test_a_linux_smoke_build_is_not_promotable(tmp_path: Path) -> None:

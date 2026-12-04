@@ -15,7 +15,7 @@ const { build, Platform, Arch } = require("electron-builder");
 const platform = process.platform;
 const smoke = process.argv.includes("--smoke");
 // Each computer a release is built on: the chips it builds on, the one it builds for (one Mac app
-// for Apple chip and Intel alike; Windows is x64; each Linux chip gets its own AppImage), how its
+// for Apple chip and Intel alike; each Windows and Linux chip gets its own), how its
 // release is code-signed from the settings given, its installer script and its native helper. A Mac
 // release is always signed; Windows is signed once its signing settings are given
 // (windows-release.mjs), unsigned until then. Linux has no code signature and no helper yet
@@ -29,15 +29,20 @@ const BUILDS = {
     },
     helper: { make: () => execFileSync(join(desktop, "native/mac/build-universal.sh"), { stdio: ["ignore", "ignore", "inherit"] }), path: join(desktop, "native/mac/.build/universal/atlas-helper"), to: "atlas-helper" },
   },
+  // A PC builds either chip's release (--arch=arm64 on an x64 PC): electron-builder fetches that
+  // chip's Electron, the app has no native module of its own, and dotnet publishes the helper for
+  // either. Only a PC of that chip can run the result, so the release builds each on its own.
   win32: {
-    chips: ["x64"], arch: (chip) => chip, builder: Platform.WINDOWS, installer: "install.ps1", sign: windowsSigning,
-    helper: { make: () => execFileSync("dotnet", ["publish", join(desktop, "native/windows"), "-c", "Release", "-r", "win-x64", "--self-contained", "true", "-p:PublishSingleFile=true", "-o", join(desktop, "native/windows/bin/publish")], { stdio: "inherit" }), path: join(desktop, "native/windows/bin/publish/atlas-helper.exe"), to: "atlas-helper.exe" },
+    chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.WINDOWS, installer: "install.ps1", sign: windowsSigning, buildsOtherChips: true,
+    helper: { make: (chip) => execFileSync("dotnet", ["publish", join(desktop, "native/windows"), "-c", "Release", "-r", `win-${chip}`, "--self-contained", "true", "-p:PublishSingleFile=true", "-o", join(desktop, "native/windows/bin/publish")], { stdio: "inherit" }), path: join(desktop, "native/windows/bin/publish/atlas-helper.exe"), to: "atlas-helper.exe" },
   },
   linux: { chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.LINUX, installer: "install.sh", sign: () => ({ signed: false }), helper: null },
 };
 const made = BUILDS[platform];
-if (!made?.chips.includes(process.arch)) throw new Error("Build on a Mac, on Windows x64, or on x64 or arm64 Linux.");
-const arch = made.arch(process.arch);
+if (!made?.chips.includes(process.arch)) throw new Error("Build on a Mac, on an x64 or arm64 PC, or on x64 or arm64 Linux.");
+const chip = process.argv.find((argument) => argument.startsWith("--arch="))?.slice("--arch=".length) ?? process.arch;
+if (chip !== process.arch && !(made.buildsOtherChips && made.chips.includes(chip))) throw new Error(`This computer builds ${platform} ${process.arch}'s release, not ${chip}'s.`);
+const arch = made.arch(chip);
 const version = JSON.parse(readFileSync(join(desktop, "package.json"), "utf8")).version;
 if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw new Error("Use a stable three-part desktop version.");
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
@@ -46,7 +51,7 @@ if (!smoke && git("status", "--porcelain", "--", "desktop", "scripts/package-des
 const base = process.env.ATLAS_DESKTOP_UPDATE_URL;
 if (!smoke && (!base || new URL(base).protocol !== "https:" || new URL(base).username || new URL(base).password || new URL(base).search || new URL(base).hash)) throw new Error("ATLAS_DESKTOP_UPDATE_URL must be an HTTPS feed base without credentials or query.");
 const signing = smoke ? { signed: false } : made.sign(process.env);
-made.helper?.make();
+made.helper?.make(chip);
 if (made.helper && !existsSync(made.helper.path)) throw new Error("Build the release native helper first.");
 const output = join(desktop, "dist", `${platform}-${arch}`);
 if (existsSync(output) && readdirSync(output).length) throw new Error("Use a fresh desktop/dist directory for each release build.");

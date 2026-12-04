@@ -41,3 +41,17 @@ jobs:
       - run: New-Item -ItemType Directory desktop/native/windows/bin/carried; Copy-Item desktop/native/windows/bin/publish/atlas-helper.exe desktop/native/windows/bin/carried
       - run: python desktop/native/conformance/run.py desktop/native/windows/bin/carried/atlas-helper.exe
       - run: dotnet run --project desktop/native/conformance/windows-shortcuts/AtlasShortcutChecks.csproj
+
+  # The ARM helper an ARM PC's release carries, on an ARM PC: an x64 runner can't run it.
+  windows-arm:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish desktop/native/windows/AtlasHelper.csproj -c Release -r win-arm64 --self-contained true -p:PublishSingleFile=true -o desktop/native/windows/bin/publish
+      - run: New-Item -ItemType Directory desktop/native/windows/bin/carried; Copy-Item desktop/native/windows/bin/publish/atlas-helper.exe desktop/native/windows/bin/carried
+      - run: python desktop/native/conformance/run.py desktop/native/windows/bin/carried/atlas-helper.exe
+      - run: dotnet run --project desktop/native/conformance/windows-shortcuts/AtlasShortcutChecks.csproj

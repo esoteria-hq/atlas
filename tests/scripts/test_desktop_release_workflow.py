@@ -54,7 +54,7 @@ def test_the_desktop_release_builds_each_native_helper_once() -> None:
     assert "dotnet publish" not in workflow
 
 
-def test_the_windows_helper_check_runs_the_helper_the_release_carries() -> None:
+def test_the_windows_helper_check_runs_the_helper_the_release_carries_on_each_chip() -> None:
     # The app carries atlas-helper.exe alone (scripts/package-desktop.mjs): a library its publish
     # leaves beside it is missing on a user's PC, as WPF's PresentationNative was on a clean PC.
     packaging = (ROOT / "scripts" / "package-desktop.mjs").read_text()
@@ -64,17 +64,27 @@ def test_the_windows_helper_check_runs_the_helper_the_release_carries() -> None:
     assert release, (
         "package-desktop.mjs no longer publishes the Windows helper as this test reads it"
     )
-    flags = " ".join(json.loads(flag) for flag in re.findall(r'"[^"]*"', release.group(1)))
     helpers = yaml.safe_load((WORKFLOWS / "helpers.yml").read_text())
-    runs = [str(step.get("run", "")) for step in helpers["jobs"]["windows"]["steps"]]
-    publish = next(i for i, run in enumerate(runs) if "dotnet publish" in run)
-    conformance = next(i for i, run in enumerate(runs) if "conformance/run.py" in run)
 
-    assert flags in runs[publish], (flags, runs[publish])
-    carried = runs[conformance].split()[-1]
-    copies = [run for run in runs[publish + 1 : conformance] if carried.rsplit("/", 1)[0] in run]
-    assert carried != "desktop/native/windows/bin/publish/atlas-helper.exe"
-    assert copies and "bin/publish/atlas-helper.exe" in copies[0], (carried, copies)
+    for job, machine, chip in (
+        ("windows", "windows-latest", "x64"),
+        ("windows-arm", "windows-11-arm", "arm64"),
+    ):
+        given = release.group(1).replace("`win-${chip}`", f'"win-{chip}"')
+        flags = " ".join(json.loads(flag) for flag in re.findall(r'"[^"]*"', given))
+        assert f"-r win-{chip}" in flags, flags
+        runs = [str(step.get("run", "")) for step in helpers["jobs"][job]["steps"]]
+        publish = next(i for i, run in enumerate(runs) if "dotnet publish" in run)
+        conformance = next(i for i, run in enumerate(runs) if "conformance/run.py" in run)
+
+        assert helpers["jobs"][job]["runs-on"] == machine
+        assert flags in runs[publish], (flags, runs[publish])
+        carried = runs[conformance].split()[-1]
+        copies = [
+            run for run in runs[publish + 1 : conformance] if carried.rsplit("/", 1)[0] in run
+        ]
+        assert carried != "desktop/native/windows/bin/publish/atlas-helper.exe"
+        assert copies and "bin/publish/atlas-helper.exe" in copies[0], (carried, copies)
 
 
 def test_the_desktop_release_gives_its_signing_secrets_only_to_the_step_that_signs() -> None:
@@ -165,6 +175,14 @@ def test_a_release_builds_and_publishes_windows() -> None:
 
     assert {"os": "windows-latest", "platform": "win32", "arch": "x64"} in _builds()
     assert "win32-x64" in release["jobs"]["promote"]["env"]["TARGETS"].split(",")
+
+
+def test_an_arm_pcs_release_is_built_and_checked_on_an_arm_pc_and_published() -> None:
+    # Its packaged app and helper run in the build's checks, which an x64 runner can't run.
+    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
+
+    assert {"os": "windows-11-arm", "platform": "win32", "arch": "arm64"} in _builds()
+    assert "win32-arm64" in release["jobs"]["promote"]["env"]["TARGETS"].split(",")
 
 
 def test_windows_signatures_are_checked_only_when_its_stamp_says_signed() -> None:

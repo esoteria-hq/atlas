@@ -2,10 +2,10 @@
 each always-newest download.
 
 The target is the one Mac app, for Apple chip and Intel alike, unless `--targets` names others:
-Windows x64's installer, and each Linux chip's AppImage. After the channel manifests, the Mac DMG
-is copied to `stable/darwin/universal/Atlas-latest.dmg`, each AppImage to
-`stable/linux/<arch>/Atlas-latest.AppImage` and the Windows installer to
-`stable/win32/x64/Atlas-latest.exe`, never cached and saved as `Atlas.dmg`, `Atlas.AppImage` or
+each Windows chip's installer (x64 and arm64), and each Linux chip's AppImage. After the channel
+manifests, the Mac DMG is copied to `stable/darwin/universal/Atlas-latest.dmg`, each AppImage to
+`stable/linux/<arch>/Atlas-latest.AppImage` and each Windows installer to
+`stable/win32/<arch>/Atlas-latest.exe`, never cached and saved as `Atlas.dmg`, `Atlas.AppImage` or
 `Atlas.exe`, so every Download button always gives the newest
 (docs/specs/2026-10-10-desktop-updates-and-releases.md). The DMG is notarized and stapled after the
 build, so it is checked against the digest release.json gives it, not the manifest's: Macs update
@@ -63,6 +63,14 @@ TARGETS = {
     "win32-x64": Target(
         "win32",
         "x64",
+        "latest.yml",
+        ".exe",
+        signature_required=False,
+        newest=(".exe", "application/vnd.microsoft.portable-executable"),
+    ),
+    "win32-arm64": Target(
+        "win32",
+        "arm64",
         "latest.yml",
         ".exe",
         signature_required=False,

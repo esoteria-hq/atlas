@@ -21,9 +21,9 @@ permissions:
   contents: read
 jobs:
   builds:
-    # What this run builds: one Mac app for Apple chip and Intel alike, an AppImage for each Linux
-    # chip (built on that chip) and Windows x64's installer; a dry run leaves out the Mac, which
-    # must be signed and notarized.
+    # What this run builds: one Mac app for Apple chip and Intel alike, and an AppImage and an
+    # installer for each Linux and Windows chip, each built on that chip, where its packaged app
+    # runs in the checks below; a dry run leaves out the Mac, which must be signed and notarized.
     runs-on: ubuntu-24.04
     outputs:
       include: ${{ steps.pick.outputs.include }}
@@ -35,7 +35,8 @@ jobs:
             [{"os": "macos-15", "platform": "darwin", "arch": "universal"},
             {"os": "ubuntu-24.04", "platform": "linux", "arch": "x64"},
             {"os": "ubuntu-24.04-arm", "platform": "linux", "arch": "arm64"},
-            {"os": "windows-latest", "platform": "win32", "arch": "x64"}]
+            {"os": "windows-latest", "platform": "win32", "arch": "x64"},
+            {"os": "windows-11-arm", "platform": "win32", "arch": "arm64"}]
         run: |
           python3 -c 'import json, os; dry = os.environ["DRY_RUN"] == "true"; print("include=" + json.dumps([b for b in json.loads(os.environ["BUILDS"]) if not (dry and b["platform"] == "darwin")]))' >> "$GITHUB_OUTPUT"
   build:
@@ -193,7 +194,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: desktop-release
     env:
-      TARGETS: darwin-universal,linux-x64,linux-arm64,win32-x64
+      TARGETS: darwin-universal,linux-x64,linux-arm64,win32-x64,win32-arm64
     permissions:
       contents: read
       id-token: write
