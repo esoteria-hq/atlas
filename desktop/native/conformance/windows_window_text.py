@@ -2,7 +2,8 @@
 
 It reads the fixture's window by pid (its name, title, label and long text, never its password),
 refuses it as a blocked app, and cuts a text longer than the cap. Registered as a program that
-opens https addresses, the fixture is a web browser with no page, which is refused. Each running
+opens https addresses, the fixture is a web browser with no page, which is refused, even when it
+runs from a folder's 8.3 short name and the registry gives the same path. Each running
 browser must answer with its page's address or a refusal; only whether it read shows, never its
 text. Private windows and real pages need a person.
 """
