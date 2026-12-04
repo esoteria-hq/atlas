@@ -25,7 +25,8 @@ import subprocess
 import sys
 import time
 from collections.abc import Sequence
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -34,8 +35,17 @@ from own_runners import LABEL
 
 BUDGETS = Path(__file__).resolve().parents[1] / ".github" / "ci-budgets.json"
 PARTS = ("setup", "running", "total")
+NS_PER_SECOND = 10**9
 
 type Job = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class StaticTiming:
+    record: str
+    run: str
+    attempt: str
+    sha: str
 
 
 def load(path: Path = BUDGETS) -> dict[str, Any]:
@@ -68,7 +78,44 @@ def budget_name(job: str) -> str:
     return job_kind(job)
 
 
-def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[str]]:
+def _epoch_ns(stamp: str) -> int:
+    elapsed = datetime.fromisoformat(stamp) - datetime(1970, 1, 1, tzinfo=UTC)
+    return (elapsed.days * 86400 + elapsed.seconds) * NS_PER_SECOND + elapsed.microseconds * 1000
+
+
+def _static_parts(job: Job, timing: StaticTiming) -> dict[str, float]:
+    """Use a same-job record that encloses the check, keeping GitHub's full job duration."""
+    check, attempt, sha, *markers = timing.record.split()
+    if (
+        check != str(job["id"])
+        or attempt != timing.attempt
+        or attempt != str(job["run_attempt"])
+        or sha != timing.sha
+        or sha != job["head_sha"]
+        or timing.run != str(job["run_id"])
+        or job["status"] != "completed"
+        or job["conclusion"] != "success"
+    ):
+        raise ValueError("runner timing belongs to a different job, attempt or commit")
+    before, before_tick, entered, entered_tick, after, after_tick = map(int, markers)
+    started, ended = (_epoch_ns(job[key]) for key in ("started_at", "completed_at"))
+    if not (
+        0 < started <= before <= entered <= after and 0 < before_tick <= entered_tick <= after_tick
+    ):
+        raise ValueError("runner timing stamps are out of order")
+    if after // NS_PER_SECOND > ended // NS_PER_SECOND:
+        raise ValueError("runner timing ends after the completed job")
+    return {
+        "setup": (entered - started + NS_PER_SECOND - 1) // NS_PER_SECOND,
+        "running": (max(after - before, after_tick - before_tick) + NS_PER_SECOND - 1)
+        // NS_PER_SECOND,
+        "total": (ended - started) / NS_PER_SECOND,
+    }
+
+
+def over(
+    jobs: Sequence[Job], budgets: dict[str, Any], *, static_timing: StaticTiming | None = None
+) -> tuple[list[str], list[str]]:
     """Each job's times beside its budget, and each job over its budget (or with none)."""
     lines: list[str] = []
     problems: list[str] = []
@@ -79,6 +126,15 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
         if name in budgets.get("unbudgeted", {}):
             continue
         took = parts(job)
+        if name == "python-static" and job.get("conclusion") == "success" and static_timing:
+            try:
+                runner = _static_parts(job, static_timing)
+            except (ValueError, KeyError, TypeError) as error:
+                lines.append(f"{job['name']}: cannot use runner timing: {error}")
+            else:
+                lines.append(f"{job['name']}: runner measured {runner}; GitHub measured {took}")
+                if took is None:
+                    took = runner
         if took is None:
             if job.get("conclusion") == "success" or job.get("status") in {
                 "queued",
@@ -147,10 +203,24 @@ def timed(name: str, command: Sequence[str], budgets: dict[str, Any]) -> int:
 
 
 def main(argv: Sequence[str]) -> int:
+    if argv == ["stamp"]:
+        print(f"stamp={time.time_ns()} {time.monotonic_ns()}")
+        return 0
     budgets = load()
     if argv[:1] == ["jobs"]:
         jobs = _run_jobs()
-        lines, problems = over(jobs, budgets)
+        record = os.environ.get("CI_STATIC_TIMING", "")
+        timing = (
+            StaticTiming(
+                record,
+                os.environ["GITHUB_RUN_ID"],
+                os.environ["GITHUB_RUN_ATTEMPT"],
+                os.environ["GITHUB_SHA"],
+            )
+            if record
+            else None
+        )
+        lines, problems = over(jobs, budgets, static_timing=timing)
         print("\n".join(lines))
         for problem in problems:
             print(f"ci budgets: {problem}")

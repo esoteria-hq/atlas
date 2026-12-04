@@ -103,8 +103,11 @@ jobs:
     runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
     # A minute's work; a stuck check stops here rather than holding a slot for six hours.
     timeout-minutes: 10
+    outputs:
+      timing: ${{ steps.static_test.outcome == 'success' && steps.static_after.outcome == 'success' && format('{0} {1} {2} {3} {4} {5}', steps.static_before.outputs.check, github.run_attempt, steps.static_source.outputs.commit, steps.static_before.outputs.stamp, steps.static_test.outputs.stamp, steps.static_after.outputs.stamp) || '' }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        id: static_source
         with:
           # Two deep, so scripts/check_changes.py can measure the change from the merge's parent.
           fetch-depth: 2
@@ -114,7 +117,27 @@ jobs:
         with:
           node-version: 24
       - run: uv sync --locked
-      - run: scripts/check python-static
+      - name: Record before Python static checks
+        id: static_before
+        if: ${{ needs.changes.outputs.machine == 'atlas-ci' }}
+        env:
+          CHECK_RUN_ID: ${{ job.check_run_id }}
+        run: |
+          printf 'check=%s\n' "$CHECK_RUN_ID" >> "$GITHUB_OUTPUT"
+          python3 scripts/ci_budgets.py stamp >> "$GITHUB_OUTPUT"
+      - name: Run scripts/check python-static
+        id: static_test
+        env:
+          OWN_TIMING: ${{ needs.changes.outputs.machine == 'atlas-ci' }}
+        run: |
+          if [[ "$OWN_TIMING" == true ]]; then
+            python3 scripts/ci_budgets.py stamp >> "$GITHUB_OUTPUT"
+          fi
+          exec scripts/check python-static
+      - name: Record after Python static checks
+        id: static_after
+        if: ${{ needs.changes.outputs.machine == 'atlas-ci' }}
+        run: python3 scripts/ci_budgets.py stamp >> "$GITHUB_OUTPUT"
 
   python-tests:
     needs: changes
@@ -384,6 +407,7 @@ jobs:
       - name: every job within its budget
         env:
           GH_TOKEN: ${{ github.token }}
+          CI_STATIC_TIMING: ${{ needs.python-static.outputs.timing }}
         run: python3 scripts/ci_budgets.py jobs
       # A test file in no shard would pass unseen: the desktop's shards together ran every test
       # file the runner covers, each once (scripts/desktop_shards_ran.py).
