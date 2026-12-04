@@ -72,6 +72,15 @@ def test_work_on_the_users_mac_names_the_mac_and_commands_name_no_computer() -> 
     )
 
 
+def test_obsidian_names_no_computer_as_it_runs_on_a_windows_pc_too() -> None:
+    # On Windows the line read "is working on your Mac".
+    obsidian = ("SearchObsidian", "ReadObsidianNote", "EditObsidianNote")
+    for name in obsidian:
+        kind = status_kind(name, {"machineId": "pc-1", "vault_id": "work"})
+        assert kind is not None
+        assert STATUS_PHRASES[kind] == ("is working in Obsidian",), name
+
+
 def test_files_on_the_computer_atlas_runs_on_name_that_computer() -> None:
     files_computer.engine_reads_on("linux")
     try:
