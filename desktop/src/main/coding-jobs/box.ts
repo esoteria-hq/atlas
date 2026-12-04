@@ -16,7 +16,12 @@
 import { lstatSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { MacCodingAgent } from "../../contract/generated";
-import { offLimitsRules, secretNameRules } from "../mac-commands/box";
+import {
+  offLimitsRules,
+  readableRules,
+  secretNameRules,
+  secretPlaceRules,
+} from "../mac-commands/box";
 import { offLimitsRoots } from "../mac-files/off-limits";
 
 /** The folders of the job's folder its coding agent writes: the repository, and its own state
@@ -79,12 +84,14 @@ const OWN_STATE = [
 const BROWSER_FOLDERS = "Library/Application Support";
 /** Files Claude Code rewrites in the home folder itself (`.claude.json`, its backups and lock). */
 const OWN_FILES = /^\.claude\.json/;
-/** The user's git and GitHub sign-ins in the home folder beyond the off-limits list's SSH keys and
- * `.netrc`: gh's sign-in and git's stored credentials. git's own settings, which name the
- * credential helper, aren't read in the box at all (`signedOut`). */
-const SIGN_INS = [".config/gh", ".git-credentials", ".config/git/credentials"];
-/** Where macOS keeps the keychain's files: `security` reads them itself, so the user's Claude
- * Code, which reads its own sign-in with it, still may. */
+/** The user's git and GitHub sign-ins in the home folder beyond the secret places' SSH keys,
+ * `.netrc` and `.git-credentials`: gh's sign-in and git's stored credentials by XDG's place.
+ * git's own settings, which name the credential helper, aren't read in the box at all
+ * (`signedOut`). */
+const SIGN_INS = [".config/gh", ".config/git/credentials"];
+/** Where macOS keeps the keychain's files, a secret place: `security` reads them itself, so the
+ * user's Claude Code, which reads its own sign-in with it, still may at its homes (a copy
+ * elsewhere stays unreadable). */
 const KEYCHAINS = "Library/Keychains";
 /** Programs that hand out a sign-in: git's credential helpers (osxkeychain, the store, Git
  * Credential Manager), wherever they are installed. */
@@ -142,7 +149,8 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
   const sharedTemps = [...SHARED_TEMPS, dirname(temp)]
     .map((place) => `(subpath ${quotedPath(place)})`)
     .join(" ");
-  const browserFolders = [...new Set([home, places.accountHome])]
+  const homes = [...new Set([home, places.accountHome])];
+  const browserFolders = homes
     .map((each) => `(regex #"^${escapeRegex(join(each, BROWSER_FOLDERS))}/[^/]+(/[^/]+)?$")`)
     .join(" ");
   const atlasOwn = places.atlasFolders.map((place) => `(subpath ${quotedPath(place)})`).join(" ");
@@ -155,6 +163,8 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     "(deny user-preference-write)",
     ...secretNameRules(),
     `(allow file-read* ${CERTIFICATES.map((regex) => `(regex #"${regex}")`).join(" ")})`,
+    ...secretPlaceRules(),
+    ...(agent === "claude_code" ? readableRules(homes.map((each) => join(each, KEYCHAINS))) : []),
     ...offLimitsRules(unreadable(places)),
     // The last rule that matches wins: the job's own folder and temporary folder read, a .env in
     // its repository or a certificate bundle pip copied to its TMPDIR (`tmp…cacert.pem`) too. A
@@ -178,16 +188,14 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
   ].join("\n");
 }
 
-/** Where the box reads nothing: the off-limits list from both homes with Atlas's own folders, and
- * the git and GitHub sign-ins; the keychain's files stay for the user's Claude Code alone. */
-function unreadable({ home, accountHome, atlasFolders, agent }: JobBoxPlaces): string[] {
-  const homes = [...new Set([home, accountHome])];
-  const keychains = new Set(homes.map((each) => join(each, KEYCHAINS)));
+/** Where the box reads nothing besides the secret places: the places off-limits at a home folder
+ * from both homes with Atlas's own folders, and the git and GitHub sign-ins. */
+function unreadable({ home, accountHome, atlasFolders }: JobBoxPlaces): string[] {
   return [
-    ...offLimitsRoots(home, accountHome, atlasFolders).filter(
-      (root) => agent !== "claude_code" || !keychains.has(root),
+    ...offLimitsRoots(home, accountHome, atlasFolders),
+    ...[...new Set([home, accountHome])].flatMap((each) =>
+      SIGN_INS.map((place) => join(each, place)),
     ),
-    ...homes.flatMap((each) => SIGN_INS.map((place) => join(each, place))),
   ];
 }
 

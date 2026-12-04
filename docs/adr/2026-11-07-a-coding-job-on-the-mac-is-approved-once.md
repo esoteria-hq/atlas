@@ -82,7 +82,9 @@ Review as a follow-up on the cloud computer is, and Never allow still refuses it
   profiles, `~/.aws`, `~/.gnupg`, gcloud's keys, `~/.ssh`, `~/.netrc`, launch agents and shell
   startup files, and any file named as a key or secret (`id_rsa…`, `*.pem`, `.env…`), in either
   letter case and by the data volume's spelling, from the account's own home too; then gh's and
-  git's stored credentials. The job's own folder stays readable (a `.env` in its repository), and
+  git's stored credentials. Since 2026-12-04 the places only keys and sign-ins use (`.ssh`, `.aws`,
+  the keychain's files, browsers' profiles…) are refused at any depth, as Files refuses them, so a
+  project's `.ssh` or a copied home's `.aws` too. The job's own folder stays readable (a `.env` in its repository), and
   so does Atlas's coding agent's program in the app's data. Changed 2026-11-12
   (`.scratch/coding-agents/issues/28-the-mac-box-holds.md`): reads stayed as the user's but for
   the five sign-in folders, so a job could read Atlas's own token and send it out.

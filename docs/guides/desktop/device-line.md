@@ -274,9 +274,10 @@ errors together, past 256 KiB its first and last halves; no `sandbox-exec`, or s
 and nothing ran. `box.ts` builds the profile: allow by default, then deny every write but the
 scratch folder, `/dev/null`, `/dev/tty` and `/dev/fd`, the network, Apple Events, every service
 lookup but `opendirectoryd.libinfo` (names) and `metadata.mds` (Spotlight), signals to other
-processes, and reading each of `off-limits.ts`'s places (`offLimitsRoots`, with Atlas's app data
-and `atlasHome()`) and secret names (`SECRET_NAME_PATTERNS`) in any letter case and by
-`/System/Volumes/Data`'s spelling. `tests/main/mac-commands-box.test.ts` proves it on a real Mac
+processes, and reading each of `off-limits.ts`'s places at a home folder (`offLimitsRoots`, with
+Atlas's app data and `atlasHome()`), its secret places at any depth as Files refuses them
+(`SECRETS`: a project's `.ssh`, a copied home's `.aws` or keychains) and its secret names
+(`SECRET_NAME_PATTERNS`), in any letter case and by `/System/Volumes/Data`'s spelling. `tests/main/mac-commands-box.test.ts` proves it on a real Mac
 (CI's `mac-commands` workflow); its tile asks for Full Disk Access as iMessage's does (found out
 by Messages' database), since reading other apps' data needs it.
 Mail (`apple_mail`, `src/main/apple-mail/`;
