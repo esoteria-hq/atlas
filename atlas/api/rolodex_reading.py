@@ -544,16 +544,25 @@ class RolodexReadings:
             "most_bytes": MOST_BYTES,
             "most_pages": MOST_PAGES,
         }
-        try:
-            answered = await devices.ask(
-                _MAC_FILES, "files.changed", params, within_s=_ASK_MAC_WITHIN_S, changes=False
-            )
-        except (NotAnswered, MacRefused) as error:
-            # Asked again next hour; a Mac away owes its documents anyway.
-            logger.info("asking the Mac whether a document changed failed: %s", error)
-            return
-        if answered.result.get("files"):
-            self._documents_changed = True
+        # Beside a Mac, each computer with a folder open, as no ask reaches more than one.
+        each = [d.device_id for d in devices.files_open()] if files_computer.both() else [None]
+        for device_id in each:
+            try:
+                answered = await devices.ask(
+                    _MAC_FILES,
+                    "files.changed",
+                    params,
+                    within_s=_ASK_MAC_WITHIN_S,
+                    device_id=device_id,
+                    changes=False,
+                )
+            except (NotAnswered, MacRefused) as error:
+                # Asked again next hour; a Mac away owes its documents anyway.
+                logger.info("asking the Mac whether a document changed failed: %s", error)
+                continue
+            if answered.result.get("files"):
+                self._documents_changed = True
+                return
 
     def _mac_on_line(self) -> bool:
         """Whether the Mac's documents can be read now: a Mac on the line has a folder open."""
