@@ -56,8 +56,8 @@ _NATIVE = {
             "https://developers.google.com/workspace/calendar/api/guides/push",
         ),
         "Drive": (
-            ("Changes to files you own or that are shared with you",),
-            ("Drive read access",),
+            ("Changes to the files Atlas made in your Drive",),
+            ("Access to the files Atlas made in your Drive",),
             ("ReadConnectedFile", "SearchConnectedFiles", "Drive change page token"),
             _SET_UP,
             "https://developers.google.com/workspace/drive/api/guides/manage-changes",

@@ -32,13 +32,18 @@ Files a tool reads or carries: a file the user sent, a file's words, connected d
   says Atlas can't read scanned pages here. Any other file, or a PDF with no scanned page and no
   `pages`, reads as `file_text.text_of` gives it.
 
-- `files.py`: `SearchConnectedFiles` (Drive's search, every account, newest first; Drive
+- `files.py`: `SearchConnectedFiles` (Drive's search, every account, newest first; Google's
+  Drive shows Atlas only the files it made (`drive.file`), and a search of an account that
+  granted no more says so in its message, pointing to a Doc, Sheet or Slides file's link; Drive
   matches `name` only from the start of a word of the name, which its description tells the
   model, pointing it to `words` for a part inside one; OneDrive's is Microsoft Search with the
   kind in its KQL, `filetype:` or `IsContainer:true` for folders, sorted newest first by
   Microsoft only when there are no words, as Drive's is) and
   `ReadConnectedFile` (Docs exported as Markdown, Slides as PowerPoint through the common reader, Sheets through
-  the Sheets API as CSV per sheet, PDF text page by page (scanned pages read by looking, `pages`
+  the Sheets API as CSV per sheet; a Google Doc, Sheet or Slides file Drive doesn't show Atlas, by
+  its id or link, through Docs, Sheets or Slides themselves (`integrations.google_documents`,
+  `Files.readable`), while a file is attached only when Drive shows it (`Files.item`); PDF text
+  page by page (scanned pages read by looking, `pages`
   reading on, `file_words`: the connection hands back the bytes, `files.words_or_bytes` and
   `slack_files.readable_content`), Word/PowerPoint Markdown, modern/legacy
   Excel rows, notebooks' cells, email files' header, words and attachments' names, and data, web

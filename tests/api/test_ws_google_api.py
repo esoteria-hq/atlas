@@ -355,7 +355,7 @@ def test_trashing_is_refused_like_deleting(
 
 
 # Live 2026-11-19 (run 2026-11-19-12-33-17-6275) a Wake-up proposed a reply to Dana's comment on a
-# document Atlas didn't make: with drive.readonly and drive.file Google refuses it, so the card
+# document Atlas didn't make: with drive.file Google refuses it, so the card
 # could only fail after the user approved it.
 @pytest.mark.parametrize(
     ("method", "parameters"),
@@ -382,7 +382,7 @@ def test_a_comment_on_a_file_atlas_didnt_make_is_refused_before_any_card(
     )
 
     assert result["error"] == (
-        "Atlas can't comment in this document: it reads Drive but writes only the files it made."
+        "Atlas can't comment in this document: Google lets it comment only on the files it made."
         " Answer the person who commented by email or Slack, as a draft, or tell the user."
     )
     assert "approval.request" not in [e["type"] for e in events]

@@ -1,8 +1,8 @@
 """The user's own Google files, which Drive shows Atlas only when Atlas made them or was given them
 (`drive.file`): a Google Doc, Sheet or Slides file the user names by its link or id reads through
-its own API; another of their files is refused with what Atlas can read instead; a search finds
-only what Drive shows Atlas and says so; and an account that granted all of Drive earlier keeps
-reading it."""
+its own API; another of their files is refused with what Atlas can read instead, and isn't
+attached; a search finds only what Drive shows Atlas and says so, as the tools' descriptions do;
+and an account that granted all of Drive earlier keeps reading it."""
 
 import json
 from dataclasses import replace
@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas.integrations.google import GOOGLE_SCOPES
+from atlas.tools.registry import definitions
 from tests.api.action_decisions import commit
 from tests.api.action_decisions import result as reviewed
 from tests.api.google_accounts import connect_google
@@ -173,3 +174,12 @@ def test_the_users_own_google_doc_is_refused_as_an_attachment_before_any_card(
 
     assert result == {"error": NOT_SHOWN}
     assert fake_google.sent(USER) == []
+
+
+def test_the_model_is_told_drive_shows_atlas_only_the_files_it_made() -> None:
+    tools = {tool["name"]: tool for tool in definitions("chat")}
+    search = tools["SearchConnectedFiles"]["description"]
+    read_one = tools["ReadConnectedFile"]["description"]
+
+    assert "the files Atlas made in their Google Drive (Google shows Atlas no others)" in search
+    assert "any Google Doc, Sheet or Slides file by its link or id" in read_one

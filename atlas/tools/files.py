@@ -394,13 +394,13 @@ def _found(count: int) -> str:
 
 _SEARCH_SCHEMA: JsonObject = {
     "description": (
-        "Find files in the user's Drive, OneDrive and SharePoint (every connected account), newest"
-        " first: by words in"
-        " them, words in their name, and type. Returns each file's account, file_id, name, type,"
-        " when it changed, owner and link. To read one, call ReadConnectedFile with its"
-        " account and file_id. Not for files on the user's Mac (SearchComputerFiles) or on the"
-        " cloud"
-        " computer (SearchFiles)."
+        "Find files in the user's OneDrive and SharePoint, and the files Atlas made in their"
+        " Google Drive (Google shows Atlas no others), every connected account, newest first: by"
+        " words in them, words in their name, and type. Returns each file's account, file_id,"
+        " name, type, when it changed, owner and link. To read one, call ReadConnectedFile with"
+        " its account and file_id; for a Google Doc, Sheet or Slides file the user means, ask for"
+        " its link and read that. Not for files on the user's Mac (SearchComputerFiles) or on the"
+        " cloud computer (SearchFiles)."
     ),
     "parameters": {
         "type": "object",
@@ -427,10 +427,12 @@ _SEARCH_SCHEMA: JsonObject = {
 
 _READ_SCHEMA: JsonObject = {
     "description": (
-        "Read a file as plain text: a Drive file (Docs, Slides, PDF, Word, PowerPoint, text,"
-        " data, web pages, code; Sheets and Excel as CSV per sheet; a notebook as its cells; an"
-        " email file as its header, words and attachments' names; a PDF's scanned pages read by"
-        " looking at them) by file_id, an email attachment by message_id and"
+        "Read a file as plain text: a Drive or OneDrive file (Docs, Slides, PDF, Word,"
+        " PowerPoint, text, data, web pages, code; Sheets and Excel as CSV per sheet; a notebook"
+        " as its cells; an email file as its header, words and attachments' names; a PDF's"
+        " scanned pages read by looking at them) by file_id; any Google Doc, Sheet or Slides file"
+        " by its link or id, though in Google Drive Atlas opens no other file it didn't make;"
+        " an email attachment by message_id and"
         " attachment_id from ReadEmailThread. For a long or failed attachment id, use the "
         "exact attachment_name and thread_id from that thread, with message_id to disambiguate; "
         "the engine resolves its current id. Never retry unchanged metadata failures. Or read "
@@ -445,7 +447,10 @@ _READ_SCHEMA: JsonObject = {
             "account": {"type": "string", "description": "The account the file is in."},
             "file_id": {
                 "type": "string",
-                "description": "A Drive or OneDrive file's id, or a Slack file's id or link.",
+                "description": (
+                    "A Drive or OneDrive file's id, a Google Docs, Sheets or Slides link, or a"
+                    " Slack file's id or link."
+                ),
             },
             "message_id": {
                 "type": "string",
