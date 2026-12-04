@@ -58,6 +58,16 @@ def test_a_failed_job_read_shows_the_api_error(tmp_path: Path) -> None:
     assert "gh: Server Error (HTTP 502)" in done.stderr
 
 
+def test_the_cloud_workflows_machine_picker_checks_nothing_to_time() -> None:
+    # It runs on our machine and only picks where the cloud suite runs (merge run 47321840397).
+    picker = job("cloud-computer / where", setup=8, running=4)
+    picker["conclusion"] = "success"
+    for step in picker["steps"]:
+        step["name"] = "Run python3 scripts/own_runners.py"
+
+    assert over([picker], BUDGETS) == ([], [])
+
+
 def test_jobs_within_their_budgets_pass() -> None:
     lines, problems = over([job("desktop (2/4)", 8, 24)], BUDGETS)
 
