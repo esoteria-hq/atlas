@@ -21,6 +21,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import cast
 
+from atlas import files_computer
 from atlas.coding_agent_kinds import KINDS, MAC, PLACES, USERS, UsersAgent
 from atlas.config_coding_agents import users_coding_agents_on
 from atlas.connections import file_sources
@@ -93,7 +94,11 @@ def _launch_said(own: Own) -> str:
         " the chat and remembered: pass where only when the user says where."
     )
     model = " Pass model only when the user explicitly asked for one (models lists them)."
-    return _LAUNCH.format(model=model if own else "", their_own=their_own if own else "")
+    # The user's cue for a job on a Mac, in the words of the computer Files names off a Mac.
+    computer = "Mac" if files_computer.commands_on_a_mac() else files_computer.word()
+    return _LAUNCH.format(
+        model=model if own else "", their_own=their_own if own else "", computer=computer
+    )
 
 
 _LAUNCH = (
@@ -112,9 +117,9 @@ _LAUNCH = (
     " limits, and how to tell it's done. Optional title (used verbatim as the job's title instead"
     " of the start of the prompt).{model} secret_names: names of the user's saved secrets to set"
     " as environment variables for all its runs (names only, never values; a GitHub token never"
-    " goes).{their_own} where: mac runs any coding agent on a Mac of the user's (when they ask"
-    " for it there:"
-    " Xcode, their local setup), in an Atlas folder of its own, cloned, pushed and its pull request"
+    " goes).{their_own} where: mac runs any coding agent on a Mac of the user's (\"do it on my"
+    " {computer}\": Xcode, the user's local setup), in an Atlas folder of its own, cloned, pushed"
+    " and its pull request"
     " opened with the user's GitHub sign-in there; it is approved once at launch by the Execution"
     " setting there (one card for the whole job under Ask every time). With no cloud computer,"
     " jobs run on a Mac of the user's. A Mac asleep, Atlas closed on it, or a Windows PC can't"

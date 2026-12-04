@@ -190,9 +190,7 @@ def test_the_users_contacts_are_the_rolodex_unless_they_name_the_mac_and_both_as
     people = _section(chat(), "People and companies")
 
     assert '"my contacts" means these pages' in people
-    assert (
-        "unless the user names the computer's Contacts app or an account's address book" in people
-    )
+    assert "unless the user names the Mac, its Contacts app or an account's address book" in people
     assert "When the user's words truly fit both, ask which in one question" in people
 
 
