@@ -51,6 +51,12 @@ def on_a_mac() -> bool:
     return _computers.mac
 
 
+def a_mac_app() -> bool:
+    """Whether a Mac app is the user's (remembered with Files or Commands on): only it records
+    Glances and the other things a Mac alone has."""
+    return _computers.mac or _computers.commands
+
+
 def both() -> bool:
     """Whether Files reads a Mac's files and those of the computer Atlas runs on."""
     return _computers.mac and _computers.engine is not None
