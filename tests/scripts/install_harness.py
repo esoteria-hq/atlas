@@ -8,6 +8,7 @@ a container's mark in its `system_root`."""
 
 import contextlib
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -18,6 +19,8 @@ from pathlib import Path
 from tests.waits import HANG_GUARD
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "install.sh"
+# The keys the installer checks a Linux feed's signature against, a copy of the key file.
+EMBEDDED_KEYS = re.compile(r"^LINUX_UPDATE_KEYS='([^']*)'$", re.M)
 MAC_LABEL = "ai.esoteria.atlas.engine"
 CHROME_LABEL = "ai.esoteria.atlas.chrome"
 CHROME_NAMES = ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser")
@@ -142,12 +145,14 @@ case "${url:-}" in
     [ -n "${authorized:-}" ] && { printf 200; exit 0; }
     printf 000; exit 7 ;;
 esac
-# The Linux app's feed and AppImage are LINUX_FEED and LINUX_APP when a test gives them; else
-# nothing is there (curl -f's 22).
+# The Linux app's feed, its signature and AppImage are LINUX_FEED, LINUX_FEED_SIG and LINUX_APP
+# when a test gives them; else nothing is there (curl -f's 22).
 if [ "${out:-/dev/null}" != /dev/null ]; then
   echo "download $url" >> "$LOG"
   case "$url" in
     */latest-linux*.yml) [ -n "${LINUX_FEED:-}" ] && cp "$LINUX_FEED" "$out" && exit 0; exit 22 ;;
+    */latest-linux*.yml.sig)
+      [ -n "${LINUX_FEED_SIG:-}" ] && cp "$LINUX_FEED_SIG" "$out" && exit 0; exit 22 ;;
     *.AppImage) [ -n "${LINUX_APP:-}" ] && cp "$LINUX_APP" "$out" && exit 0; exit 22 ;;
   esac
   echo "not chrome" > "$out"
@@ -170,6 +175,15 @@ class Computer:
     home: Path
     source: Path
     env: dict[str, str]
+    # The keys the installer carries in place of the release's, when a test gives them.
+    update_keys: str | None = None
+
+    @property
+    def script(self) -> str:
+        script = SCRIPT.read_text()
+        if self.update_keys is None:
+            return script
+        return EMBEDDED_KEYS.sub(lambda _: f"LINUX_UPDATE_KEYS='{self.update_keys}'", script)
 
     @property
     def atlas_home(self) -> Path:
@@ -252,7 +266,7 @@ class Computer:
         env = self.env if path is None else {**self.env, "PATH": path}
         return subprocess.run(
             ["bash", "-s", "--", *flags],
-            input=SCRIPT.read_text(),
+            input=self.script,
             env=env,
             capture_output=True,
             text=True,
