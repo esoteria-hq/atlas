@@ -140,7 +140,7 @@ class DeviceCodeView(BaseModel):
 
 
 class ConnectionStartResult(BaseModel):
-    """The provider's consent page, which the desktop opens in the rep's browser; for a sign-in
+    """The provider's consent page, which the desktop opens in the user's browser; for a sign-in
     by code, the vendor's page where the user types `device`'s code, which the desktop shows
     first and opens only when asked."""
 

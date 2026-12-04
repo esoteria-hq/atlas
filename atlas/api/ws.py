@@ -60,7 +60,6 @@ from atlas.api.contracts.connections import (
     ConnectionStartResult,
     ConnectionUpdateParams,
     ConnectionUpdateResult,
-    DeviceCodeView,
 )
 from atlas.api.contracts.connectors import ConnectorListParams, ConnectorListResult
 from atlas.api.contracts.registry import METHODS
@@ -473,14 +472,7 @@ async def _connection_start(
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     except CantStart as error:
         raise RpcError(RpcErrorCode.INTERNAL_ERROR, str(error)) from error
-    code = started.device
-    return ConnectionStartResult(
-        url=started.url,
-        sign_in_host=started.sign_in_host,
-        device=DeviceCodeView(user_code=code.user_code, expires_at=code.expires_at)
-        if code
-        else None,
-    )
+    return started.result()
 
 
 async def _connection_add_key(

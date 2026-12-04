@@ -50,6 +50,7 @@ from fastapi import FastAPI, Query
 from fastapi.responses import HTMLResponse
 
 from atlas import sign_in_return
+from atlas.api.contracts.connections import ConnectionStartResult, DeviceCodeView
 from atlas.apps import ApiRoute, address_asked, app_named, switched_off
 from atlas.config import finance_switched_on
 from atlas.integrations import device_flow, microsoft, navan, oauth
@@ -163,6 +164,14 @@ class Started:
     sign_in_host: str | None = None
     # The code the user types at `url`, for a sign-in by code; None for any other.
     device: device_flow.DeviceCode | None = None
+
+    def result(self) -> ConnectionStartResult:
+        """As `connection.start` answers it."""
+        code = self.device
+        device = (
+            DeviceCodeView(user_code=code.user_code, expires_at=code.expires_at) if code else None
+        )
+        return ConnectionStartResult(url=self.url, sign_in_host=self.sign_in_host, device=device)
 
 
 # Where a sign-in by code stands: waiting for the user to enter the code, then once and for good
