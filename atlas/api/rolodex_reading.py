@@ -16,7 +16,7 @@ began, at the soonest) once the open folders have stayed as they are for a minut
 allowed one after another are read by one fill. A folder that opens after their first fill is
 done, one no reading read whole, is read whole by a reading of its own once the open folders
 have stayed as they are for a minute; a folder switched off and on again isn't read again. A
-reading that began without them owes a
+reading that began without them (beside the engine's own Device, without the Mac's) owes a
 reading of the Mac's documents, which starts when they are back; and once an hour, the Mac with
 a folder open is asked whether a document in the folders left on changed since they were last
 read, and one that did is read again (decision 3a of .scratch/verification-2026-11-03/spec.md).
@@ -500,9 +500,9 @@ class RolodexReadings:
         # Until the documents' own first fill is done, it reads them; this reads what a reading
         # without the Mac missed after that.
         documents_filling = any(each.source == _documents() for each in owed)
-        if self._mac_on_line() and not documents_filling:
+        if self._documents_open() and not documents_filling:
             each = rolodex_computers.on_each(self._database)
-            if rolodex_readings.documents_owed(self._database):
+            if self._mac_on_line() and rolodex_readings.documents_owed(self._database):
                 return "documents", _documents_words() + each, (), [], None
             if self._documents_changed:
                 return "documents", _changed_words() + each, (), [], None
@@ -525,7 +525,7 @@ class RolodexReadings:
             or hour <= self._documents_asked
             or self._documents_changed
             or (self._asking is not None and not self._asking.done())
-            or not self._mac_on_line()
+            or not self._documents_open()
             or any(each.source == _documents() for each in owed)
         ):
             return
@@ -562,9 +562,13 @@ class RolodexReadings:
                 self._documents_changed = True
                 return
 
-    def _mac_on_line(self) -> bool:
-        """Whether the Mac's documents can be read now: a Mac on the line has a folder open."""
+    def _documents_open(self) -> bool:
+        """Whether a computer on the line has a folder of Files open."""
         return self._devices is not None and bool(self._devices.files_open())
+
+    def _mac_on_line(self) -> bool:
+        """Whether the Mac's documents can be read now (`rolodex_computers.mac_on_line`)."""
+        return self._devices is not None and rolodex_computers.mac_on_line(self._devices)
 
     def _folders_unread(self, now: float, owed: list[Owed]) -> list[str]:
         """The folders open now that no reading read whole (`rolodex_folders.unread`), once the

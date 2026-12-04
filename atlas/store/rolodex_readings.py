@@ -140,14 +140,14 @@ def upload_given(
 
 
 def documents_owed(database: sqlite3.Connection) -> bool:
-    """Whether a reading began with no Mac on the line after the last documents reading began
-    (or with none ever): its documents wait for the Mac. A reading of Glances reads no
-    documents, so owes none."""
+    """Whether a reading began with no Mac on the line after the last documents reading with the
+    Mac on the line began (or with none ever): its documents wait for the Mac. A reading of
+    Glances reads no documents, so owes none; one of the documents on the computer Atlas runs on
+    while the Mac was away owes the Mac's."""
     row = database.execute(
         "SELECT 1 FROM rolodex_readings WHERE mac_on_line = 0 AND kind != 'glances'"
-        " AND started_at >"
-        " coalesce((SELECT max(started_at) FROM rolodex_readings WHERE kind = 'documents'), 0)"
-        " LIMIT 1"
+        " AND started_at > coalesce((SELECT max(started_at) FROM rolodex_readings"
+        " WHERE kind = 'documents' AND mac_on_line = 1), 0) LIMIT 1"
     ).fetchone()
     return row is not None
 
