@@ -1,8 +1,8 @@
-"""Everything the model reads calls the person Atlas works for "the user", never "the rep" nor
-"their" computer (atlas/tools/AGENTS.md, Words the model and the user read): every
+"""Everything the model reads calls the person Atlas works for "the user", never "the rep": every
 toolset's tool definitions (descriptions and parameter descriptions, every tool configured or
 not), every surface's system prompt with its skills and page instructions, and every bundled
-skill's text (.scratch/instructions-rewrite/spec.md, point 3)."""
+skill's text (.scratch/instructions-rewrite/spec.md, point 3). Nor does it say "their" computer
+for the user's (atlas/tools/AGENTS.md, Words the model and the user read)."""
 
 import dataclasses
 import re
@@ -30,11 +30,12 @@ REP = re.compile(r"(?<!\")\brep(?:s|['’]s)?\b(?! in reserve)(?!\")", re.IGNORE
 # "their computer" or "their PC" for the user's: the step can't turn "their" into "your". (Their
 # Mac predates the rule, in the Mac-only tools.)
 THEIR_COMPUTER = re.compile(r"\b[Tt]heir (?:computer|PC)\b")
+WRONG_WORDS = (REP, THEIR_COMPUTER)  # allow-word: rep
 STARTED = datetime(2026, 10, 16, 9, 30, tzinfo=UTC)
 
 
 def _said(text: str) -> list[str]:
-    return [match.group(0) for pattern in (REP, THEIR_COMPUTER) for match in pattern.finditer(text)]
+    return [match.group(0) for pattern in WRONG_WORDS for match in pattern.finditer(text)]
 
 
 def _descriptions(value: Any) -> Iterator[str]:
