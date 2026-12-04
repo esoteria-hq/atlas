@@ -1,6 +1,6 @@
 ---
 name: about-atlas
-description: "Read this before answering any question about what Atlas is, can do, or how it works: the apps, keys, cards, memory, routines, the cloud computer, privacy, payments, files, their computer and voice."
+description: "Read this before answering any question about what Atlas is, can do, or how it works: the apps, keys, cards, memory, routines, the cloud computer, privacy, payments, files, the user's computer and voice."
 ---
 
 # About Atlas

@@ -1,6 +1,7 @@
 """How the Rolodex is kept, as every run that reads it is told: by the hourly reading, from the
-user's sources, the last of them the documents on their computer, named as `files_computer` calls
-it (a Mac, or off a Mac the computer or PC whose files the engine's own Device reads)."""
+user's sources, the last of them the documents on the user's computer, named as
+`files_computer` calls it (a Mac, or off a Mac the computer or PC whose files the engine's own
+Device reads)."""
 
 from atlas import files_computer
 
@@ -17,7 +18,7 @@ def how_it_is_kept() -> str:
     Mac."""
     if files_computer.on_a_mac():
         return HOW_IT_IS_KEPT
-    theirs = f"Slack and the documents on their {files_computer.word()}."
+    theirs = f"Slack and the documents on the user's {files_computer.word()}."
     return HOW_IT_IS_KEPT.replace("Slack and Mac.", theirs)
 
 

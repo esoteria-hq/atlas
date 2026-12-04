@@ -210,7 +210,7 @@ DISMISSED_IS_NOT_DONE = "Dismissing a card doesn't mean its work is done."
 # (`coordinator_prompt`), each a run that has CodingAgent.
 CODE_CHANGES_HEADING = "## Code changes"
 _NEVER_RUN_IT = (
-    "never look for it, install it, or run it yourself with Shell or a command on their"
+    "never look for it, install it, or run it yourself with Shell or a command on the user's"
     " computer, and "
     "never write the change yourself instead."
 )
@@ -383,7 +383,6 @@ FOUND_AT_THEIR_ASK = (
 # (`prompt_text.ROLODEX_USERS_WORD`).
 THE_USERS_CONTACTS = (
     'The user\'s contacts are the people in their Rolodex: "my contacts" means these pages, '
-    "unless they name their computer's Contacts app or an account's address book. When their "
-    "words "
-    "truly fit both, ask which in one question."
+    "unless the user names the computer's Contacts app or an account's address book. When the "
+    "user's words truly fit both, ask which in one question."
 )

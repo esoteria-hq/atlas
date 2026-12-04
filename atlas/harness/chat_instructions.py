@@ -246,7 +246,7 @@ def _code_changes(names: frozenset[str], *, live: bool) -> str:
             "- A launch or follow-up that waits on its card (a Mac of the user's set to Ask every "
             "time, or an Auto Review block): the card is the ask, so send no "
             "message about it, and run nothing first that needs a card of its own (a command "
-            "on their computer to look around); the job does its own looking.",
+            "on the user's computer to look around); the job does its own looking.",
             FOLLOW_UP_THE_SAME_JOB,
             LEAVE_A_JOBS_WORK_TO_IT,
             JOBS_QUESTION,

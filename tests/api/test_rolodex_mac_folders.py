@@ -72,7 +72,7 @@ def test_off_a_mac_the_computers_documents_are_read_back_by_its_own_name(
     assert "`computer documents`: start with what is newest" in documents
     assert "the computer's documents back to" in documents
     request = [b for b in fake_openai.requests if ROLE in prompt_sent(b)][-1]
-    assert "the documents on their computer" in prompt_sent(request)
+    assert "the documents on the user's computer" in prompt_sent(request)
     assert "Mac" not in documents
     assert "Mac" not in prompt_sent(request).replace("ListChangedComputerDocuments", "")
 

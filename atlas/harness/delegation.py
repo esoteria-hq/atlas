@@ -347,7 +347,7 @@ class Delegations:
         if not kind_of(root.toolset, root.subagent_type).users_chat:
             return (
                 "userComputerUse runs only in a chat with the user, who is there to confirm "
-                "what it does on their computer."
+                "what it does on the user's computer."
             )
         if not switched_on_somewhere(context, USERS_APPS):
             return (

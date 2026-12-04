@@ -62,7 +62,7 @@ section first, bullets after one opening sentence).
   - "and a desktop with a browser"; "The user can open this task's Screen to watch or help."
   - "and for images on it you need to look at" (Atlas's Read looks at an image and answers what it
     shows).
-  - The machineId lines come only with ListMachines; "CopyToCloudComputer (their computer onto
+  - The machineId lines come only with ListMachines; "CopyToCloudComputer (the user's computer onto
     yours)".
   - "- A file you make stays in this task's folder: name its path in your final message so the
     parent can deliver it." and, with WriteDocument or PublishFile, the line on files staying in

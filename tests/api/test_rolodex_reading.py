@@ -212,7 +212,7 @@ def test_documents_read_when_the_mac_comes_back_after_a_night_without_it(
         "SearchComputerFiles",
         "ListComputerFolder",
     }
-    assert "documents on their Mac" not in prompt_sent(night)
+    assert "documents on the user's Mac" not in prompt_sent(night)
     assert MAC_OFFLINE in _task_notes(night)
 
     fake_openai.reply("Read the new documents.")
@@ -456,7 +456,7 @@ def test_a_reading_has_only_the_tools_and_words_of_the_sources_there(
     }
     prompt = prompt_sent(request)
     assert "CRM" in prompt
-    assert not any(word in prompt for word in ("iMessage", "Slack,", "documents on their Mac"))
+    assert not any(word in prompt for word in ("iMessage", "Slack,", "documents on the user's Mac"))
 
 
 def test_a_file_handed_in_is_read_into_pages_by_a_reading(

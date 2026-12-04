@@ -927,8 +927,8 @@ YOUR_CLOUD_COMPUTER = (
     f"{READING_PDFS}\n"
     f"{ONE_FILESYSTEM}\n"
     f"{SEPARATE_FILESYSTEMS} Use machineId only with paths on the selected computer, omit it for "
-    "cloud computer paths, and move files across with CopyToCloudComputer (their computer onto "
-    "yours) and CopyFromCloudComputer (yours onto their disk)."
+    "cloud computer paths, and move files across with CopyToCloudComputer (the user's computer "
+    "onto yours) and CopyFromCloudComputer (yours onto their disk)."
 )
 
 
