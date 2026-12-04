@@ -60,6 +60,17 @@ def processor_fakes() -> None:
 
 
 @pytest.fixture(scope="session")
+def no_google_chrome_for_everyone() -> None:
+    """Skips a test of which Chrome install.ps1 picks where Google Chrome is installed for everyone:
+    PowerShell is told the real Program Files whatever the test PC's says (seen 2026-12-04), so
+    the test PC can't hide it. The windows-engine workflow moves the runner's aside."""
+    for folder in filter(None, map(os.environ.get, ("ProgramFiles", "ProgramFiles(x86)"))):
+        chrome = Path(folder, "Google", "Chrome", "Application", "chrome.exe")
+        if chrome.is_file():
+            pytest.skip(f"Google Chrome is installed for everyone here ({chrome})")
+
+
+@pytest.fixture(scope="session")
 def standin(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return stand_in(tmp_path_factory.mktemp("standin"))
 
@@ -174,6 +185,7 @@ def test_the_engines_task_runs_atlas_serve_at_sign_in_with_the_keys_and_keeps_it
     assert pc.task_state("engine") == "running"
 
 
+@pytest.mark.usefixtures("no_google_chrome_for_everyone")
 def test_atlas_chrome_runs_from_the_installed_google_chrome_with_no_download(pc: Computer) -> None:
     assert pc.install("-From", str(pc.source)).returncode == 0
 
@@ -328,6 +340,7 @@ def test_a_second_install_while_one_runs_exits_5_and_a_stale_lock_is_taken(pc: C
     assert not lock.exists()
 
 
+@pytest.mark.usefixtures("no_google_chrome_for_everyone")
 def test_a_downloaded_chrome_that_cant_start_ends_10_with_the_command_for_google_chrome(
     pc: Computer,
 ) -> None:
@@ -351,6 +364,7 @@ def test_a_downloaded_chrome_that_cant_start_ends_10_with_the_command_for_google
     assert pc.task_state("engine") == "running"
 
 
+@pytest.mark.usefixtures("no_google_chrome_for_everyone")
 def test_an_installed_chrome_that_cant_start_is_passed_over_for_chrome_for_testing(
     pc: Computer,
 ) -> None:
@@ -361,6 +375,7 @@ def test_an_installed_chrome_that_cant_start_is_passed_over_for_chrome_for_testi
     assert runs(task(pc, "chrome"))[-1] == str(pc.chrome_for_testing)
 
 
+@pytest.mark.usefixtures("no_google_chrome_for_everyone")
 def test_when_no_chrome_can_start_chromes_own_reason_is_given_with_no_command(pc: Computer) -> None:
     pc.place(pc.chrome_for_testing)
 
@@ -454,9 +469,11 @@ def test_a_flag_it_cant_take_ends_before_anything_is_installed(
     assert pc.log() == []
 
 
-def with_administrator_rights_under_uac() -> bool:
-    """Whether this process has its user's administrator rights while UAC is on: a PowerShell run
-    as administrator, or an administrator's SSH session, whose tasks run with less."""
+def refused_as_administrator() -> bool:
+    """Whether install.ps1 refuses this process's rights: its user's administrator rights while UAC
+    is on (a PowerShell run as administrator, or an administrator's SSH session), whose tasks run
+    with less. The built-in Administrator's aren't, as UAC leaves them whole unless
+    FilterAdministratorToken says otherwise; GitHub's Windows runners run as it."""
     assert sys.platform == "win32"
     import winreg
 
@@ -464,12 +481,29 @@ def with_administrator_rights_under_uac() -> bool:
         winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"
     ) as policies:
         uac = winreg.QueryValueEx(policies, "EnableLUA")[0]
-    return bool(ctypes.windll.shell32.IsUserAnAdmin()) and uac != 0
+        try:
+            filtered = winreg.QueryValueEx(policies, "FilterAdministratorToken")[0] == 1
+        except FileNotFoundError:
+            filtered = False
+    sid = (
+        subprocess.run(
+            ["whoami", "/user", "/fo", "csv", "/nh"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=HANG_GUARD,
+        )
+        .stdout.strip()
+        .split(",")[-1]
+        .strip('"')
+    )
+    built_in = sid.endswith("-500") and not filtered
+    return bool(ctypes.windll.shell32.IsUserAnAdmin()) and uac != 0 and not built_in
 
 
 @pytest.mark.skipif(
-    sys.platform != "win32" or not with_administrator_rights_under_uac(),
-    reason="only a PowerShell with administrator rights under UAC is refused",
+    sys.platform != "win32" or not refused_as_administrator(),
+    reason="install.ps1 refuses administrator rights under UAC, not the built-in Administrator's",
 )
 def test_an_install_from_powershell_run_as_administrator_is_refused_before_anything(
     pc: Computer,
