@@ -145,8 +145,9 @@ def migrate(connection: sqlite3.Connection, folder: Path = MIGRATIONS) -> list[s
         "CREATE TABLE IF NOT EXISTS applied_migrations (name TEXT PRIMARY KEY, applied_at TEXT)"
     )
     applied = {name for (name,) in connection.execute("SELECT name FROM applied_migrations")}
-    pending = sorted(path for path in folder.glob("*.sql") if path.name not in applied)
-    groups = _migration_groups(folder, pending)
+    migration_files = tuple(folder.glob("*.sql"))
+    pending = sorted(path for path in migration_files if path.name not in applied)
+    groups = _migration_groups(folder, pending, migration_files)
     (enforced,) = connection.execute("PRAGMA foreign_keys").fetchone()
     # The pragma is a no-op inside a transaction, so it is set around each one.
     connection.execute("PRAGMA foreign_keys=OFF")
@@ -158,12 +159,14 @@ def migrate(connection: sqlite3.Connection, folder: Path = MIGRATIONS) -> list[s
     return [migration.name for migration in pending]
 
 
-def _migration_groups(folder: Path, pending: list[Path]) -> list[list[Path]]:
+def _migration_groups(
+    folder: Path, pending: list[Path], migration_files: tuple[Path, ...]
+) -> list[list[Path]]:
     manifest = folder / "batches.json"
     if not manifest.exists():
         return [[migration] for migration in pending]
     batches = cast(list[list[str]], json.loads(manifest.read_text()))
-    available = sorted(path.name for path in folder.glob("*.sql"))
+    available = sorted(path.name for path in migration_files)
     assigned: set[str] = set()
     grouped: dict[str, list[Path]] = {}
     for batch in batches:
