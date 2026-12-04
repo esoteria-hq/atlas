@@ -1,6 +1,7 @@
 """Linear user OAuth and GraphQL transport, preserving refusals and uncertain writes."""
 
 import re
+from collections.abc import Mapping
 from typing import Any, cast
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -9,7 +10,8 @@ import httpx
 
 from atlas.integrations import bounded_http, oauth
 from atlas.integrations.errors import ProviderError, retry_after
-from atlas.integrations.oauth import Account, OAuthApp, OAuthError
+from atlas.integrations.keys import KeyAccount, KeyRefused
+from atlas.integrations.oauth import Account, OAuthApp, OAuthError, bearer
 from atlas.integrations.tokens import Tokens
 from atlas.workspace import Workspace
 
@@ -77,9 +79,35 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
 
 
 async def account(http: httpx.AsyncClient, tokens: Tokens) -> Account:
+    return await _whose(http, bearer(tokens.access_token))
+
+
+async def check_key(http: httpx.AsyncClient, auth: Mapping[str, str]) -> KeyAccount:
+    """Whose Linear a personal API key carried in `auth` is, in its organization, once the read a
+    sign-in makes works with it. Raises KeyRefused in the user's words."""
+    try:
+        found = await _whose(http, auth)
+    except ProviderError as error:
+        if error.kind == "token_refused":
+            raise KeyRefused(
+                "Linear didn't take that key. Make a new personal API key and paste it here."
+            ) from error
+        raise KeyRefused("Linear didn't answer. Nothing was saved; try again.") from error
+    except OAuthError as error:
+        raise KeyRefused("Linear didn't say whose that key is. Try again.") from error
+    return KeyAccount(
+        key=found.key,
+        name=found.name,
+        address=found.address,
+        workspace=found.workspace,
+        scopes=linear_app("", "").scopes,
+    )
+
+
+async def _whose(http: httpx.AsyncClient, auth: Mapping[str, str]) -> Account:
     result = await request(
         http,
-        tokens.access_token,
+        auth,
         "query AtlasIdentity { viewer { id email name } organization { id name urlKey } }",
         {},
     )
@@ -136,7 +164,7 @@ def issue_id(value: str) -> str:
 
 async def request(
     http: httpx.AsyncClient,
-    token: str,
+    auth: Mapping[str, str],
     query: str,
     variables: dict[str, Any],
     *,
@@ -149,7 +177,7 @@ async def request(
             http.build_request(
                 "POST",
                 API,
-                headers={"Authorization": f"Bearer {token}"},
+                headers=dict(auth),
                 json={"query": query, "variables": variables},
             ),
         )

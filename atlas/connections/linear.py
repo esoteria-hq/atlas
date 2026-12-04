@@ -320,7 +320,7 @@ async def _request(
     line: Line, token: str, query: str, variables: dict[str, Any], *, writing: bool = False
 ) -> dict[str, Any]:
     await line.keep_within((Limit(5000, 3600),), "graphql")
-    return await linear.request(line.http, token, query, variables, writing=writing)
+    return await linear.request(line.http, line.presents(token), query, variables, writing=writing)
 
 
 def _team_id(value: dict[str, Any]) -> str | None:

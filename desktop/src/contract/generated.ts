@@ -2489,9 +2489,14 @@ export type KeyProvider =
   | "zerobounce"
   | "coresignal"
   | "smartlead"
-  | "stripe";
+  | "stripe"
+  | "linear"
+  | "github"
+  | "figma"
+  | "pipedrive"
+  | "notion";
 
-export type SignInOrKeyProvider = "stripe";
+export type SignInOrKeyProvider = "stripe" | "linear" | "github" | "figma" | "pipedrive" | "notion";
 
 export type ConnectionState = "connected" | "needs_reconnect";
 
@@ -2715,7 +2720,7 @@ export interface KeyConnectorView {
   connects_by: "key";
 }
 
-/** A connector the user signs in to or pastes a key for (Stripe), a tile on the page. */
+/** A connector the user signs in to or pastes a key for (Stripe, Linear), a tile on the page. */
 export interface SignInOrKeyConnectorView {
   name: string;
   what: string;
@@ -2730,6 +2735,7 @@ export interface SignInOrKeyConnectorView {
   why?: string | null;
   id: SignInOrKeyProvider;
   connects_by: "sign_in_or_key";
+  own_app?: OwnAppView | OwnAppTokenView | null;
 }
 
 export type ConnectorView = SignInConnectorView | KeyConnectorView | SignInOrKeyConnectorView;

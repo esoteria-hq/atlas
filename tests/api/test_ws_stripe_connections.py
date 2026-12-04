@@ -90,6 +90,7 @@ def test_stripe_sits_on_the_finance_shelf_taking_a_sign_in_or_a_restricted_key(r
         ),
         "connections": [],
         "why": None,
+        "own_app": None,
     }
     assert "each only on your yes" in str(listed["may_draft"])
 
