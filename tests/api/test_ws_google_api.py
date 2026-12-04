@@ -81,6 +81,15 @@ def test_deleting_and_forwarding_are_never_offered(fake_openai: FakeOpenAI, rpc:
     assert not [m for m in found if "delete" in m.lower() or ".settings." in m]
 
 
+def test_google_chat_is_never_offered(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
+    found = search(fake_openai, rpc, "Chat spaces messages send a message in a space")
+    result, _ = run_tool(fake_openai, rpc, "RunGoogleMethod", {"method": "chat.spaces.list"})
+
+    assert found
+    assert not [method for method in found if method.startswith("chat.")]
+    assert result == {"error": "No method 'chat.spaces.list'. Find it with SearchGoogleMethods."}
+
+
 def test_a_read_runs_at_once_and_its_answer_comes_back(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:

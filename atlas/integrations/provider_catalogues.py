@@ -34,7 +34,7 @@ CATALOGUES: dict[str, Catalogue] = {
         google_catalogue.methods,
         google_catalogue.body_refusal,
         covers="Meet recordings and transcripts, Sheets and Docs editing and formatting, Tasks,"
-        " Forms, Chat, sharing the files Atlas made, labels and more",
+        " Forms, sharing the files Atlas made, labels and more",
         serves=lambda host: host.endswith(".googleapis.com"),
         notes=google_catalogue.NOTES,
         destroys=google_catalogue.destroys,

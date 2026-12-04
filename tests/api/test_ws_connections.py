@@ -26,7 +26,6 @@ EVERY_GOOGLE_SCOPE = {
     f"{GOOGLE}userinfo.profile",
     f"{GOOGLE}gmail.modify",
     f"{GOOGLE}calendar",
-    f"{GOOGLE}drive.readonly",
     f"{GOOGLE}drive.file",
     f"{GOOGLE}documents",
     f"{GOOGLE}spreadsheets",
@@ -36,12 +35,16 @@ EVERY_GOOGLE_SCOPE = {
     f"{GOOGLE}directory.readonly",
     f"{GOOGLE}tasks",
     f"{GOOGLE}meetings.space.readonly",
-    f"{GOOGLE}chat.messages",
-    f"{GOOGLE}chat.spaces.readonly",
     f"{GOOGLE}forms.body",
     f"{GOOGLE}forms.responses.readonly",
 }
-EVERY_GOOGLE_PRODUCT = ["Gmail", "Calendar", "Drive", "Contacts", "Tasks", "Meet", "Chat", "Forms"]
+EVERY_GOOGLE_PRODUCT = ["Gmail", "Calendar", "Drive", "Contacts", "Tasks", "Meet", "Forms"]
+# Google's restricted scopes, each defended in verification: Atlas asks for Gmail's alone.
+RESTRICTED = {"drive", "drive.readonly", "drive.metadata", "drive.metadata.readonly"} | {
+    "chat.messages",
+    "chat.messages.readonly",
+    "chat.readonly",
+}
 
 
 def test_connect_google_opens_googles_consent_page_asking_for_every_product(rpc: Rpc) -> None:
@@ -58,6 +61,7 @@ def test_connect_google_opens_googles_consent_page_asking_for_every_product(rpc:
     assert query["redirect_uri"] == "http://testserver/oauth/callback"
     assert query["response_type"] == "code"
     assert set(query["scope"].split()) == EVERY_GOOGLE_SCOPE
+    assert not {scope.removeprefix(GOOGLE) for scope in query["scope"].split()} & RESTRICTED
     assert (query["access_type"], query["prompt"]) == ("offline", "consent")
     assert query["code_challenge_method"] == "S256"
     assert query["state"]
@@ -233,6 +237,47 @@ def test_connecting_the_same_account_again_updates_it_and_another_account_adds_o
     ]
     assert first["products"] == ["Gmail"]
     assert connections[0]["products"] == EVERY_GOOGLE_PRODUCT
+
+
+def test_drive_is_had_with_only_the_files_atlas_makes_or_is_given(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    fake_google.accept_code(
+        "code-1", "priya@acme.com", scopes=[f"{GOOGLE}gmail.modify", f"{GOOGLE}drive.file"]
+    )
+
+    sign_in(rpc, browser, "code-1")
+
+    [connection] = rpc.call("connection.list")["connections"]
+    assert connection["products"] == ["Gmail", "Drive"]
+
+
+def test_an_account_connected_when_atlas_read_all_of_drive_still_has_drive(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    fake_google.accept_code(
+        "code-1", "priya@acme.com", scopes=[f"{GOOGLE}gmail.modify", f"{GOOGLE}drive.readonly"]
+    )
+
+    sign_in(rpc, browser, "code-1")
+
+    [connection] = rpc.call("connection.list")["connections"]
+    assert connection["products"] == ["Gmail", "Drive"]
+
+
+def test_an_account_connected_with_google_chat_no_longer_lists_it(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    fake_google.accept_code(
+        "code-1",
+        "priya@acme.com",
+        scopes=[f"{GOOGLE}gmail.modify", f"{GOOGLE}chat.messages", f"{GOOGLE}chat.spaces.readonly"],
+    )
+
+    sign_in(rpc, browser, "code-1")
+
+    [connection] = rpc.call("connection.list")["connections"]
+    assert connection["products"] == ["Gmail"]
 
 
 def test_an_account_connected_with_the_old_full_drive_scope_still_has_drive(

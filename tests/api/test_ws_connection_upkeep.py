@@ -179,7 +179,7 @@ def test_a_product_the_rep_unticked_is_named_with_how_to_allow_it(
     result = search_email(fake_openai, rpc)
 
     assert (
-        "You didn't tick Gmail, Drive, Contacts, Tasks, Meet, Chat, Forms, so Atlas can't use"
+        "You didn't tick Gmail, Drive, Contacts, Tasks, Meet, Forms, so Atlas can't use"
         " them; connect again and tick them if you want it to." in page
     )
 

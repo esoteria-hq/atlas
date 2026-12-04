@@ -24,7 +24,6 @@ APIS: dict[str, tuple[str, str]] = {
     "people": ("v1", "Contacts"),
     "tasks": ("v1", "Tasks"),
     "meet": ("v2", "Meet"),
-    "chat": ("v1", "Chat"),
     "forms": ("v1", "Forms"),
 }
 # Words a rep would use for what a generic method does, which its own description doesn't say.
