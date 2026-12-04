@@ -69,13 +69,23 @@ export function offLimitsRules(roots: readonly string[]): string[] {
 }
 
 /** The rules that let each of `roots` and everything in it be read after all, by the same
- * spellings: the coding job's box gives the user's Claude Code its own keychain's files this way. */
+ * spellings, but for a file in it named as a secret: the coding job's box gives the user's Claude
+ * Code its own keychain's files this way. */
 export function readableRules(roots: readonly string[]): string[] {
-  return roots.map((root) => readingRule("allow", placeRegex(root)));
+  return roots.flatMap((root) => [
+    readingRule("allow", placeRegex(root)),
+    ...SECRET_NAME_PATTERNS.map((name) =>
+      readingRule("deny", `${rootRegex(root)}/(.*/)?${caseless(name)}$`),
+    ),
+  ]);
 }
 
 function placeRegex(root: string): string {
-  return `^(${caseless(escapeRegex(DATA_VOLUME))})?${caseless(escapeRegex(root))}(/|$)`;
+  return `${rootRegex(root)}(/|$)`;
+}
+
+function rootRegex(root: string): string {
+  return `^(${caseless(escapeRegex(DATA_VOLUME))})?${caseless(escapeRegex(root))}`;
 }
 
 function readingRule(verdict: "allow" | "deny", regex: string): string {
