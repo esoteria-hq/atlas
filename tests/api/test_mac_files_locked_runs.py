@@ -2,7 +2,8 @@
 Atlas starts on its own is offered no tool that reads them, and its Task note says why; a chat
 the user started still is, so it can ask for the folders. A Mac coming on line, or saying the
 same switches again, starts one assessment until what is open changes. Live, an assessment and a
-Rolodex reading called ListMacFolder and SearchMacFiles 12 times against locked folders, and each
+Rolodex reading called ListComputerFolder and SearchComputerFiles 12 times against locked
+folders, and each
 folder press started another assessment (2026-11-17)."""
 
 from contextlib import closing
@@ -25,7 +26,7 @@ LOCKED = (
     "Files is on for Rowan's MacBook Pro, but no folder is open to Atlas yet, so work Atlas"
     " starts on its own can't read the Mac's documents until the user allows them."
 )
-FOLDER_TOOLS = ("SearchMacFiles", "ListMacFolder", "ListChangedMacDocuments")
+FOLDER_TOOLS = ("SearchComputerFiles", "ListComputerFolder", "ListChangedComputerDocuments")
 
 
 @pytest.fixture
@@ -71,7 +72,9 @@ def test_an_assessment_once_a_folder_is_open_finds_the_files_tools(
     with mac_on_the_line(client, "mac_files", files_open=["documents"]):
         _assessed(rpc, 1)
 
-    assert all(name in tools_found(fake_openai) for name in ("SearchMacFiles", "ListMacFolder"))
+    assert all(
+        name in tools_found(fake_openai) for name in ("SearchComputerFiles", "ListComputerFolder")
+    )
     assert "no folder is open" not in notes_sent(_first_request_of_assessment(fake_openai))
 
 
@@ -83,7 +86,9 @@ def test_a_chat_while_no_folder_is_open_still_finds_the_files_tools(
         _assessed(rpc, 1)
         first = a_chat_looks(fake_openai, rpc)
 
-    assert all(name in tools_found(fake_openai) for name in ("SearchMacFiles", "ListMacFolder"))
+    assert all(
+        name in tools_found(fake_openai) for name in ("SearchComputerFiles", "ListComputerFolder")
+    )
     assert "no folder is open" not in notes_sent(first)
 
 

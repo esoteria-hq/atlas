@@ -1,4 +1,5 @@
-"""`SearchMacFiles` and `ListMacFolder`, and `Read` with a Mac's `machineId` (`read_on_mac`):
+"""`SearchComputerFiles` and `ListComputerFolder`, and `Read` with a Mac's `machineId`
+(`read_on_mac`):
 files anywhere on the user's Mac, found with its own Spotlight and read at the moment Atlas asks
 (`atlas.devices`), never copied ahead of time
 (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md); a PDF's scanned pages
@@ -155,7 +156,7 @@ async def mac_folder_list(args: JsonObject, context: ToolContext) -> str:
     entries = [_on_clock(entry, zone) for entry in answered.result["entries"]]
     message = f"{answered.result['path']} holds {len(entries)} entries."
     if more := answered.result["more"]:
-        message += f" {more} more were left out: search in it with SearchMacFiles."
+        message += f" {more} more were left out: search in it with SearchComputerFiles."
     return _answer(
         answered, {"path": answered.result["path"], "entries": entries, "message": message}
     )
@@ -169,7 +170,9 @@ async def read_on_mac(args: JsonObject, context: ToolContext) -> str:
     over, was refused (live run 2026-11-12-23-39-36-5395)."""
     path = text(args, "path")
     if path is None:
-        return tool_error("path is required: a file's path from SearchMacFiles or a folder list.")
+        return tool_error(
+            "path is required: a file's path from SearchComputerFiles or a folder list."
+        )
     name = PurePosixPath(path).name
     picture = is_picture(name)
     named_type = mimetypes.guess_type(name)[0]
@@ -249,7 +252,7 @@ def on_the_users_computer() -> str:
         " code file, any other file of plain text (a coding job's transcript.jsonl among them), a"
         " notebook as its cells, or an email file (.eml, .msg) as its header, words and"
         " attachments' names, up to 50 MB (a PDF's scanned pages read by looking at them)"
-        f"{downloaded}. Find files there with SearchMacFiles and ListMacFolder."
+        f"{downloaded}. Find files there with SearchComputerFiles and ListComputerFolder."
     )
 
 
@@ -299,7 +302,8 @@ def _search() -> JsonObject:
             " PDFs have kind=pdf; kind=document includes Word and Pages but excludes PDF. When"
             " looking for a document whose format isn't known, omit kind and search its name"
             " first. A truncated search does not establish absence; narrow the filename or"
-            " folder. Not for listing a folder (ListMacFolder) or Obsidian notes (SearchObsidian)."
+            " folder. Not for listing a folder (ListComputerFolder) or Obsidian notes"
+            " (SearchObsidian)."
         ),
         "parameters": {
             "type": "object",
@@ -333,7 +337,7 @@ def _list() -> JsonObject:
         "description": (
             f"List one folder {where} (~ is their home folder). Returns its folders first, then"
             " its files, each with its size and when it changed. Not for finding files by words"
-            " or name (SearchMacFiles)."
+            " or name (SearchComputerFiles)."
         ),
         "parameters": {
             "type": "object",
@@ -355,20 +359,20 @@ def on_your_computer(verb: Verb, rest: str) -> Step:
 
 
 register(
-    "SearchMacFiles",
+    "SearchComputerFiles",
     _search(),
     mac_files_search,
     in_toolset=lambda _toolset: _search(),
     needs=OnTheMac("mac_files"),
-    namespace="mac",
+    namespace="computer",
     step=on_your_computer("search", "files on your"),
 )
 register(
-    "ListMacFolder",
+    "ListComputerFolder",
     _list(),
     mac_folder_list,
     in_toolset=lambda _toolset: _list(),
     needs=OnTheMac("mac_files"),
-    namespace="mac",
+    namespace="computer",
     step=on_your_computer("look", "in a folder on your"),
 )

@@ -17,7 +17,7 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   words alone. `Read`, `Shell` and the coding agent take a machineId and
   stay offered; the note covers them.
 - Work the user didn't ask for (`ToolContext.asked_by_the_user` false) is also offered none of
-  `SearchMacFiles`, `ListMacFolder` and `ListChangedMacDocuments` (`registry.FILES_FOLDER_READS`)
+  `SearchComputerFiles`, `ListComputerFolder` and `ListChangedComputerDocuments` (`registry.FILES_FOLDER_READS`)
   while Files is on for a Mac on the line but macOS lets Atlas into none of its folders yet
   (`Devices.files_open`, from the desktop's `files_open`), since `mac_files_own` could only
   refuse each call; its Task note says so (`capabilities.FILES_LOCKED`). A chat the user started
@@ -127,10 +127,10 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
 - `mac_files.py`: files anywhere on the user's Mac, at the user's request
   (`docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md`,
   `.scratch/mac-files/spec.md`), asked of the Mac over `mac_files` as the tool runs:
-  `SearchMacFiles` (Spotlight: every word of `words` in a file's contents or name and/or of
+  `SearchComputerFiles` (Spotlight: every word of `words` in a file's contents or name and/or of
   `name` in its name, narrowed by `kind`, `folder`, `after`/`before` in the user's timezone, sent
   as Unix seconds; newest first, 20, at most 50; by names only, said so, where Spotlight can't
-  help), `ListMacFolder` (one folder, folders first, 100 by default, at most 200) and `Read` with
+  help), `ListComputerFolder` (one folder, folders first, 100 by default, at most 200) and `Read` with
   a Mac's `machineId`. Work Atlas started on its own (no chat, Compose, saved routine or their
   continuation, `ToolContext.asked_by_the_user`) reaches only the folders the user leaves on:
   each path is asked of `files.scope` first, and the rest is refused with nothing listed or read,

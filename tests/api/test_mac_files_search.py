@@ -1,4 +1,5 @@
-"""Chat finds files anywhere on the rep's Mac: SearchMacFiles and ListMacFolder ask the Mac on
+"""Chat finds files anywhere on the rep's Mac: SearchComputerFiles and ListComputerFolder ask
+the Mac on
 the device line at the moment they run, and say plainly when no Mac can answer
 (.scratch/mac-files/issues/01-chat-finds-files-anywhere-on-the-mac.md)."""
 
@@ -34,7 +35,7 @@ def test_mac_files_search_asks_the_mac_and_names_the_mac_each_file_is_on(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "mac_files") as mac:
-        start_run(fake_openai, rpc, "SearchMacFiles", {"words": "Acme pricing"})
+        start_run(fake_openai, rpc, "SearchComputerFiles", {"words": "Acme pricing"})
         ask = mac.next_ask()
         mac.answer(ask, {"files": [PRICING_DECK], "more": False, "walked": False})
         events = rpc.events_until_complete()
@@ -70,7 +71,7 @@ def test_a_search_narrowed_by_folder_kind_and_time_sends_them_to_the_mac(
         "max_results": 80,
     }
     with mac_on_the_line(client, "mac_files") as mac:
-        start_run(fake_openai, rpc, "SearchMacFiles", arguments)
+        start_run(fake_openai, rpc, "SearchComputerFiles", arguments)
         ask = mac.next_ask()
         mac.answer(ask, {"files": [], "more": False, "walked": False})
         rpc.events_until_complete()
@@ -91,7 +92,9 @@ def test_a_search_with_more_matches_says_how_to_narrow_and_a_walk_says_spotlight
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "mac_files") as mac:
-        start_run(fake_openai, rpc, "SearchMacFiles", {"name": "deck", "folder": "/Volumes/T7"})
+        start_run(
+            fake_openai, rpc, "SearchComputerFiles", {"name": "deck", "folder": "/Volumes/T7"}
+        )
         ask = mac.next_ask()
         mac.answer(ask, {"files": [PRICING_DECK], "more": True, "walked": True})
         rpc.events_until_complete()
@@ -108,7 +111,7 @@ def test_a_search_the_engines_own_device_answers_names_the_computer_never_spotli
     with mac_on_the_line(
         client, "mac_files", device_id=ENGINE_DEVICE_ID, name="framework", platform="linux"
     ) as engine:
-        start_run(fake_openai, rpc, "SearchMacFiles", {"words": "Acme"})
+        start_run(fake_openai, rpc, "SearchComputerFiles", {"words": "Acme"})
         ask = engine.next_ask()
         engine.answer(ask, {"files": [PRICING_DECK], "more": False, "walked": True})
         rpc.events_until_complete()
@@ -124,7 +127,7 @@ def test_a_search_with_nothing_to_look_for_is_refused_before_asking_the_mac(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "mac_files"):
-        start_run(fake_openai, rpc, "SearchMacFiles", {"kind": "pdf"})
+        start_run(fake_openai, rpc, "SearchComputerFiles", {"kind": "pdf"})
         rpc.events_until_complete()
 
     assert "Give words" in tool_output(fake_openai)["error"]
@@ -133,7 +136,7 @@ def test_a_search_with_nothing_to_look_for_is_refused_before_asking_the_mac(
 def test_with_files_switched_on_for_no_mac_atlas_says_where_to_switch_it_on(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    start_run(fake_openai, rpc, "SearchMacFiles", {"words": "Acme"})
+    start_run(fake_openai, rpc, "SearchComputerFiles", {"words": "Acme"})
     rpc.events_until_complete()
 
     error = tool_output(fake_openai)["error"]
@@ -148,7 +151,7 @@ def test_a_folder_macos_keeps_atlas_out_of_waits_for_the_user_to_allow_it(
         " Privacy & Security, Files and Folders."
     )
     with mac_on_the_line(client, "mac_files") as mac:
-        start_run(fake_openai, rpc, "SearchMacFiles", {"words": "Acme", "folder": "~/Desktop"})
+        start_run(fake_openai, rpc, "SearchComputerFiles", {"words": "Acme", "folder": "~/Desktop"})
         for _ in range(PERMISSION_WAIT_S // LOOK_AGAIN_S):
             mac.refuse(mac.next_ask(), "no_permission", refusal)
         rpc.events_until_complete()
@@ -166,7 +169,7 @@ def test_mac_folder_list_gives_a_folders_entries_and_how_many_more(
         {"name": "Northwind.pdf", "folder": False, "size": 81_000, "changed": WEDNESDAY_NOON},
     ]
     with mac_on_the_line(client, "mac_files") as mac:
-        start_run(fake_openai, rpc, "ListMacFolder", {"path": "~/Work/Clients"})
+        start_run(fake_openai, rpc, "ListComputerFolder", {"path": "~/Work/Clients"})
         ask = mac.next_ask()
         mac.answer(ask, {"path": "~/Work/Clients", "entries": entries, "more": 12})
         rpc.events_until_complete()
@@ -189,7 +192,7 @@ def test_a_later_call_naming_a_device_asks_that_mac_alone(
     ):
         second.active()
         first.active()
-        start_run(fake_openai, rpc, "ListMacFolder", {"path": "~", "machineId": "mac-2"})
+        start_run(fake_openai, rpc, "ListComputerFolder", {"path": "~", "machineId": "mac-2"})
         ask = second.next_ask()
         second.answer(ask, {"path": "~", "entries": [], "more": 0})
         rpc.events_until_complete()
@@ -198,7 +201,7 @@ def test_a_later_call_naming_a_device_asks_that_mac_alone(
 
 
 def test_the_kinds_a_search_takes_are_the_ones_the_mac_names() -> None:
-    search = next(d for d in definitions("chat") if d["name"] == "SearchMacFiles")
+    search = next(d for d in definitions("chat") if d["name"] == "SearchComputerFiles")
     assert search["parameters"]["properties"]["kind"]["enum"] == list(
         get_args(MacFileKind.__value__)
     )

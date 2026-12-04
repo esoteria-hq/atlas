@@ -22,13 +22,11 @@ from atlas.tools.discovery_tools import get_dynamic_tools
 from atlas.tools.registry import ToolContext
 from tests.harness.run_kinds import prompt_of
 
-# What tells the model the user's computer is a Mac: a Mac said as theirs, a Mac tool's name, the
-# Mac's namespace, Spotlight, iCloud or macOS.
+# What tells the model the user's computer is a Mac: a Mac said other than as "a Mac", a Mac
+# tool's name, the Mac's namespace, Spotlight, iCloud or macOS.
 A_MAC_OF_THEIRS = re.compile(
-    r".{0,60}(?:\b(?:the user's|their|your|the|this|that|each of the user's) Macs?\b|\bMac's\b"
-    r"|\b\w*[a-z]Mac[A-Z]\w*|\bMac[A-Z]\w*|id=\"mac\"|\"namespace\": \"mac\"|Spotlight|iCloud"
-    r"|macOS).{0,40}",
-    re.IGNORECASE,
+    r".{0,60}(?:(?<!\b[Aa] )\bMac(?:s|'s)?\b|\w*[a-z]Mac[A-Z]\w*|\bMac[A-Z]\w*|id=\"mac\""
+    r"|\"namespace\": \"mac\"|Spotlight|iCloud|macOS).{0,40}"
 )
 # Each surface that talks to the user or reads their files: its trigger, toolset and surface.
 SURFACES: dict[str, tuple[Trigger, str, Surface | None]] = {

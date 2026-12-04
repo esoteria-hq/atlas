@@ -187,10 +187,10 @@ IN_A_JOBS_FOLDER = [
     ("Shell", {"command": f"tail -n 1 ~/coding-jobs/{JOB}.transcript.jsonl"}),
     ("RunMacCommand", {"command": f"tail -n 1 ~/Atlas/coding-jobs/{JOB}/transcript.jsonl"}),
     ("RunMacCommand", {"command": "npm test", "cwd": MAC_REPOSITORY}),
-    ("ListMacFolder", {"path": f"~/Atlas/coding-jobs/{JOB}", "machineId": "mac-1"}),
-    ("ListMacFolder", {"path": "~/Atlas/coding-jobs"}),
+    ("ListComputerFolder", {"path": f"~/Atlas/coding-jobs/{JOB}", "machineId": "mac-1"}),
+    ("ListComputerFolder", {"path": "~/Atlas/coding-jobs"}),
     (
-        "SearchMacFiles",
+        "SearchComputerFiles",
         {"name": "desktop.png", "folder": f"{MAC_REPOSITORY}/screenshots", "machineId": "mac-1"},
     ),
     ("Read", {"path": f"{MAC_REPOSITORY}/README.md", "machineId": "mac-1"}),
@@ -238,7 +238,11 @@ def test_a_call_into_a_coding_jobs_folder_is_refused_and_points_to_the_job(
 
 @pytest.mark.parametrize(
     ("name", "arguments"),
-    [each for each in IN_A_JOBS_FOLDER if each[0] in ("ListMacFolder", "SearchMacFiles", "Read")],
+    [
+        each
+        for each in IN_A_JOBS_FOLDER
+        if each[0] in ("ListComputerFolder", "SearchComputerFiles", "Read")
+    ],
 )
 def test_a_subagents_call_into_a_coding_jobs_folder_is_refused_without_pointing_to_coding_agent(
     database: sqlite3.Connection, name: str, arguments: JsonObject

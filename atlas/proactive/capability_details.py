@@ -113,7 +113,7 @@ _NATIVE = {
 _READS = {
     "apple_notes": ("MacReadNotes",),
     "imessage": ("SearchIMessages", "ReadIMessageConversation"),
-    "mac_files": ("SearchMacFiles", "Read"),
+    "mac_files": ("SearchComputerFiles", "Read"),
     "obsidian": ("SearchObsidian", "ReadObsidianNote"),
 }
 

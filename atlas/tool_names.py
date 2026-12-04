@@ -144,8 +144,8 @@ OLD_TOOL_NAMES: Mapping[str, str] = {
     "obsidian_create": "CreateObsidianNote",
     "obsidian_append": "AppendObsidianNote",
     "obsidian_edit": "EditObsidianNote",
-    "mac_files_search": "SearchMacFiles",
-    "mac_folder_list": "ListMacFolder",
+    "mac_files_search": "SearchComputerFiles",
+    "mac_folder_list": "ListComputerFolder",
     "mac_file_open": "OpenMacFile",
     "mac_file_change": "EditMacFiles",
     "email_search": "SearchEmailThreads",
@@ -337,7 +337,7 @@ OLD_TOOL_NAMES: Mapping[str, str] = {
     # The Drive tools' names before Read and search_files came.
     "files_search": "SearchConnectedFiles",
     "file_read": "ReadConnectedFile",
-    "mac_documents_changed": "ListChangedMacDocuments",
+    "mac_documents_changed": "ListChangedComputerDocuments",
     # The userComputerUse Subagent's tools, which drive an app on the user's own computer.
     "mac_app_list": "ListMacApps",
     "mac_app_resolve": "FindMacApp",
@@ -355,6 +355,10 @@ OLD_TOOL_NAMES: Mapping[str, str] = {
     "mac_app_wait": "WaitForMacApp",
     # A call of it goes by `current_tool_call` (`SPLIT_COPY`).
     "copy_to_cloud_computer": "CopyToCloudComputer",
+    # The Files tools before they served a computer that is no Mac.
+    "SearchMacFiles": "SearchComputerFiles",
+    "ListMacFolder": "ListComputerFolder",
+    "ListChangedMacDocuments": "ListChangedComputerDocuments",
 }
 
 # The tools that name one of the user's computers by `machineId` (from ListMachines), which they
@@ -363,8 +367,8 @@ _ON_A_MACHINE = (
     "Shell",
     "Read",
     "CopyFromCloudComputer",
-    "SearchMacFiles",
-    "ListMacFolder",
+    "SearchComputerFiles",
+    "ListComputerFolder",
     "OpenMacFile",
     "EditMacFiles",
     "SearchObsidian",

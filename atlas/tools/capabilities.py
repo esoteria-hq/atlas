@@ -206,7 +206,7 @@ _GROUPS: tuple[_Group, ...] = (
         cloud="whole",
     ),
     _Group("shell commands", _tools("Shell"), cloud="whole"),
-    _Group("{computer} files", _tools("SearchMacFiles")),
+    _Group("{computer} files", _tools("SearchComputerFiles")),
     # Named by what it reaches, not as "Commands" (its switch's name): a request about any app
     # with no connector of its own should bring it to mind.
     _Group("any app's data on the Mac", _tools("Shell"), needs=OnTheMac("mac_commands")),

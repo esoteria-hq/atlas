@@ -42,7 +42,7 @@ _ATTACHMENTS = (
     f" {MAX_ATTACHED // _MB} MB at most in all; a Slack message at most"
     f" {slack_shares.MOST_FILES} files and {slack_shares.MOST_BYTES // _MB} MB; a text at most"
     f" {text_files.MOST_FILES} files and {text_files.MOST_BYTES // _MB} MB, each as its own"
-    " bubble after the words (pictures only in an SMS conversation; a file on the user's Mac"
+    " bubble after the words (pictures only in an SMS conversation; a file on the user's computer"
     " once CopyToCloudComputer has brought it over)."
 )
 
@@ -159,7 +159,7 @@ _SCHEMA: JsonObject = {
                 "type": "string",
                 "enum": list(_PLATFORMS),
                 "description": "Required. Draft platform: email, slack, or imessage for a text"
-                " from the user's Messages on their Mac; each field says when it is required.",
+                " from Messages on a Mac of the user's; each field says when it is required.",
             },
             **_fields(),
         },

@@ -31,7 +31,7 @@ from tests.fakes.fake_openai import FakeOpenAI, prompt_sent
 type Json = dict[str, Any]
 
 FILES_LOCKED = "Files is on for Rowan's MacBook Pro, but no folder is open to Atlas yet"
-FOLDER_TOOLS = {"ListChangedMacDocuments", "SearchMacFiles", "ListMacFolder"}
+FOLDER_TOOLS = {"ListChangedComputerDocuments", "SearchComputerFiles", "ListComputerFolder"}
 # How long the open folders stay as they are before the first fill reads them.
 SETTLED = timedelta(minutes=1)
 
@@ -74,7 +74,7 @@ def test_off_a_mac_the_computers_documents_are_read_back_by_its_own_name(
     request = [b for b in fake_openai.requests if ROLE in prompt_sent(b)][-1]
     assert "the documents on their computer" in prompt_sent(request)
     assert "Mac" not in documents
-    assert "Mac" not in prompt_sent(request).replace("ListChangedMacDocuments", "")
+    assert "Mac" not in prompt_sent(request).replace("ListChangedComputerDocuments", "")
 
 
 def _notes(body: Json) -> str:
@@ -118,7 +118,7 @@ def test_the_macs_documents_wait_for_a_folder_and_are_read_back_once_one_opens(
     assert ended("nightly") == [] and ended("documents") == [], "read once, by the first fill"
     assert "`mac documents`: start with what is newest" in readings(fake_openai)[-1]
     opened = _last_reading(fake_openai)
-    assert "ListChangedMacDocuments" in {tool["name"] for tool in opened["tools"]}
+    assert "ListChangedComputerDocuments" in {tool["name"] for tool in opened["tools"]}
     assert "no folder is open" not in _notes(opened)
 
 

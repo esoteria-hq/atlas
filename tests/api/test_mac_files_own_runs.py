@@ -1,6 +1,7 @@
 """Work Atlas starts on its own reads only the folders the user leaves on for Files, as Manage
 Files promises ("any file on this Mac when you ask, and on its own the folders you leave on"):
-ListMacFolder, Read and SearchMacFiles in such a run first ask the Mac whether the path is in
+ListComputerFolder, Read and SearchComputerFiles in such a run first ask the Mac whether the
+path is in
 that reach, and refuse what isn't, with nothing listed or read; a run the user asked for still
 reaches the whole Mac. What such a run saves to memory from the user's own file is heard in their
 files, never said by someone else."""
@@ -55,7 +56,7 @@ def test_atlas_s_own_run_never_lists_the_home_folder(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     routine_id = _atlas_s_own_routine(rpc)
-    fake_openai.reply(ToolCall("ListMacFolder", {"path": "~"}, call_id="call-1"))
+    fake_openai.reply(ToolCall("ListComputerFolder", {"path": "~"}, call_id="call-1"))
     fake_openai.reply("Done.")
     with mac_on_the_line(client, "mac_files") as mac:
         task_id = rpc.call("routine.run", {"routine_id": routine_id})["task_id"]
@@ -100,7 +101,7 @@ def test_a_search_in_atlas_s_own_run_names_a_folder_left_on(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     routine_id = _atlas_s_own_routine(rpc)
-    fake_openai.reply(ToolCall("SearchMacFiles", {"words": "pricing"}, call_id="call-1"))
+    fake_openai.reply(ToolCall("SearchComputerFiles", {"words": "pricing"}, call_id="call-1"))
     fake_openai.reply("Done.")
     with mac_on_the_line(client, "mac_files") as mac:
         task_id = rpc.call("routine.run", {"routine_id": routine_id})["task_id"]
@@ -123,7 +124,7 @@ def test_atlas_s_own_run_listing_the_home_folder_lists_the_folders_open_to_it(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     routine_id = _atlas_s_own_routine(rpc)
-    fake_openai.reply(ToolCall("ListMacFolder", {"path": "~"}, call_id="call-1"))
+    fake_openai.reply(ToolCall("ListComputerFolder", {"path": "~"}, call_id="call-1"))
     fake_openai.reply("Done.")
     with mac_on_the_line(client, "mac_files", files_open=["downloads", "desktop"]) as mac:
         task_id = rpc.call("routine.run", {"routine_id": routine_id})["task_id"]
@@ -142,7 +143,7 @@ def test_a_search_in_atlas_s_own_run_with_no_folder_searches_the_folders_open_to
     older = _found("~/Desktop/Lumen renewal notes.txt", 1_791_460_800.0)
     newer = _found("~/Documents/Halvorsen order form.md", 1_791_464_400.0)
     routine_id = _atlas_s_own_routine(rpc)
-    fake_openai.reply(ToolCall("SearchMacFiles", {"words": "order form"}, call_id="call-1"))
+    fake_openai.reply(ToolCall("SearchComputerFiles", {"words": "order form"}, call_id="call-1"))
     fake_openai.reply("Done.")
     asked: list[Json] = []
     with mac_on_the_line(client, "mac_files", files_open=["documents", "desktop"]) as mac:
@@ -176,7 +177,7 @@ def test_a_refusal_in_atlas_s_own_run_names_only_the_folders_open_to_it(
     icloud = "~/Library/Mobile Documents/com~apple~CloudDocs"
     routine_id = _atlas_s_own_routine(rpc)
     fake_openai.reply(
-        ToolCall("SearchMacFiles", {"words": "Lumen", "folder": icloud}, call_id="call-1")
+        ToolCall("SearchComputerFiles", {"words": "Lumen", "folder": icloud}, call_id="call-1")
     )
     fake_openai.reply("Done.")
     with mac_on_the_line(
@@ -245,7 +246,7 @@ def test_a_read_of_a_folder_open_to_atlas_s_own_run_is_told_to_list_it(
 
     refused = _output(fake_openai)["error"]
     assert nothing_asked
-    assert "ListMacFolder" in refused
+    assert "ListComputerFolder" in refused
     assert "isn't in the folders" not in refused
 
 
