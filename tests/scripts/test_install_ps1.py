@@ -7,6 +7,7 @@ workflow)."""
 import ctypes
 import json
 import os
+import subprocess
 import sys
 import xml.etree.ElementTree as ElementTree
 from collections.abc import Iterator
@@ -15,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from tests.scripts.install_ps1_harness import Computer, computer, stand_in
+from tests.waits import HANG_GUARD
 
 pytestmark = pytest.mark.skipif(
     sys.platform != "win32", reason="Windows PowerShell runs on Windows"
@@ -40,6 +42,21 @@ def on_windows_11() -> bool:
     """Windows 11 is build 22000 and later; Windows 10 and Server 2022 come before it."""
     assert sys.platform == "win32"
     return sys.getwindowsversion().build >= 22000
+
+
+@pytest.fixture(scope="session")
+def processor_fakes() -> None:
+    """Skips a test that names the PC's processor in install.ps1's environment where Windows names
+    it itself: on an ARM PC every program is told its own (seen on windows-11-arm, 2026-12-04)."""
+    said = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-Command", "$env:PROCESSOR_ARCHITECTURE"],
+        env={**os.environ, "PROCESSOR_ARCHITECTURE": "x86"},
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD,
+    ).stdout.strip()
+    if said != "x86":
+        pytest.skip(f"Windows tells PowerShell its processor here ({said}), so it can't be faked")
 
 
 @pytest.fixture(scope="session")
@@ -226,6 +243,7 @@ def test_the_engine_and_atlas_chromes_service_get_the_x64_python_on_every_pc(pc:
 @pytest.mark.skipif(
     sys.platform != "win32" or not on_windows_11(), reason="an ARM PC runs x64 on Windows 11"
 )
+@pytest.mark.usefixtures("processor_fakes")
 def test_an_arm_pc_on_windows_11_installs_the_x64_engine_and_says_so(pc: Computer) -> None:
     installed = pc.install("-From", str(pc.source), "-Machine", PROCESSOR_ARCHITECTURE="ARM64")
 
@@ -243,6 +261,7 @@ def test_an_arm_pc_on_windows_11_installs_the_x64_engine_and_says_so(pc: Compute
 @pytest.mark.skipif(
     sys.platform != "win32" or not on_windows_11(), reason="an ARM PC runs x64 on Windows 11"
 )
+@pytest.mark.usefixtures("processor_fakes")
 def test_an_arm_pc_is_known_from_32_bit_powershell_too(pc: Computer) -> None:
     """The uninstaller runs 32-bit PowerShell, which reads x86 and the PC's processor beside it."""
     installed = pc.install(
@@ -260,6 +279,7 @@ def test_an_arm_pc_is_known_from_32_bit_powershell_too(pc: Computer) -> None:
 @pytest.mark.skipif(
     sys.platform != "win32" or on_windows_11(), reason="only Windows 10 can't run x64 on ARM"
 )
+@pytest.mark.usefixtures("processor_fakes")
 def test_an_arm_pc_on_windows_10_is_refused_before_anything_with_what_to_do(
     pc: Computer,
 ) -> None:
@@ -271,6 +291,7 @@ def test_an_arm_pc_on_windows_10_is_refused_before_anything_with_what_to_do(
     assert pc.log() == []
 
 
+@pytest.mark.usefixtures("processor_fakes")
 def test_a_32_bit_pc_is_refused_before_anything(pc: Computer) -> None:
     refused = pc.install("-From", str(pc.source), "-Machine", PROCESSOR_ARCHITECTURE="x86")
 
