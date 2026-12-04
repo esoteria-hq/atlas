@@ -449,7 +449,7 @@ export const CONNECTORS: ConnectorEntry[] = [
   {
     id: "github",
     name: "GitHub",
-    what: "Only the repositories you pick",
+    what: "Repositories, pull requests and issues",
     shelf: "code",
     connects_by: "sign_in_or_key",
     key_help: {
@@ -458,7 +458,7 @@ export const CONNECTORS: ConnectorEntry[] = [
       link: "https://github.com/settings/personal-access-tokens/new",
     },
     settings: [],
-    reads: "pull requests, issues, code and CI in the repositories you pick",
+    reads: "pull requests, issues, code and CI in the repositories you give it",
     may_draft:
       "Issues and labels; pull requests and comments after you approve. Code changes go to coding jobs",
   },

@@ -725,8 +725,8 @@ _WORK: tuple[NativeConnector, ...] = (
         pasted_key=PastedKey(prefixes=("github_pat_", "ghp_")),
         tile=Tile(
             shelf="code",
-            line="Only the repositories you pick",
-            reads="pull requests, issues, code and CI in the repositories you pick",
+            line="Repositories, pull requests and issues",
+            reads="pull requests, issues, code and CI in the repositories you give it",
             may_draft="Issues and labels; pull requests and comments after you approve. Code"
             " changes go to coding jobs",
             key_help=KeyHelp(

@@ -153,14 +153,14 @@ def test_every_connector_says_what_it_is_for_in_a_line_of_its_own(
         assert what.lower() != connector["reads"].lower(), connector["id"]
         assert "\u2014" not in what and not what.endswith("."), connector["id"]
     assert by_id(on_a_full_server, "notion")["what"] == "Only the pages you share"
-    assert by_id(on_a_full_server, "github")["what"] == "Only the repositories you pick"
+    assert by_id(on_a_full_server, "github")["what"] == "Repositories, pull requests and issues"
 
 
 def test_githubs_tile_says_atlas_reads_its_work_and_what_waits_on_a_card(
     on_a_full_server: list[Json],
 ) -> None:
     github = by_id(on_a_full_server, "github")
-    assert github["reads"] == "pull requests, issues, code and CI in the repositories you pick"
+    assert github["reads"] == "pull requests, issues, code and CI in the repositories you give it"
     assert github["may_draft"] == (
         "Issues and labels; pull requests and comments after you approve. Code changes go to"
         " coding jobs"
