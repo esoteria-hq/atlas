@@ -201,10 +201,11 @@ Attaching only reads the Drive file and never shares it; a link instead is the u
 through the sharing card.
 
 A follow-up change to a Google Drive file, in the same chat or a later one, edits that same Sheet,
-Doc or Slides file through `RunGoogleMethod` (`drive_follow_ups`;
-`tests/api/test_drive_files_follow_ups.py`): the publish step's and `UploadFile`'s
-results name its `file_id`, and a later chat finds it with `SearchConnectedFiles`, by its id
-wherever the user moved it. A requested edit runs without a card, as any requested file edit does;
+Doc or Slides file through `RunGoogleMethod` (`drive_follow_ups`,
+`tests/api/test_drive_files_follow_ups.py`, `tests/api/test_drive_files_follow_ups_docs_and_slides.py`).
+The publish step's and `UploadFile`'s results name its `file_id`. A later chat finds it by id with
+`SearchConnectedFiles` wherever the user moved it. A requested edit runs without a card, as any
+requested file edit does.
 Docs and Slides edits carry `writeControl.requiredRevisionId`, so after the user's own edit Google
 refuses one and the result asks Atlas to read the file again and redo it. `WriteDocument` from a
 published file whose Google Drive file is still there, made by other work, is refused, naming
