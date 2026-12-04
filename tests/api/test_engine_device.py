@@ -184,8 +184,24 @@ def test_shell_tells_of_a_command_on_a_mac_while_a_mac_app_runs_commands(
     )
     assert shell["description"].endswith("went to the background.") != on_the_mac
     ran = step_words("Shell", {"command": "ls", "machineId": "mac-1"})
-    # Only a Mac app runs a command on one of the user's computers, and a Mac is there either way.
+    # A Mac is the only app beside this Linux engine, so a command runs there either way.
     assert ran.did == "Ran a command on your Mac"
+
+
+def test_on_a_pc_shell_tells_of_no_mac_and_a_command_runs_on_the_pc(
+    devices: Devices, home: Path
+) -> None:
+    engine = EngineDevice(devices, platform="win32", home=home)
+    devices.attach(
+        "pc-1", name="DESKTOP-1", platform="windows", connectors=["mac_commands"], line=_MacApp()
+    )
+
+    engine.tick(0)
+
+    shell = next(t for t in definitions("chat") if t["name"] == "Shell")
+    assert "zsh" not in shell["description"]
+    ran = step_words("Shell", {"command": "dir", "machineId": "pc-1"})
+    assert ran.did == "Ran a command on your PC"
 
 
 GLANCES = {"SearchGlances", "ReadGlance"}
