@@ -48,7 +48,10 @@ is a download page that serves it.
   `atlas serve`: launchd still holds the engine's own process, so stopping and restarting it work
   as before. **The plist holds no secret**: `launchctl print` shows a job's environment, and
   backups and sync tools copy `~/Library/LaunchAgents`. The key stays with the data on
-  `--uninstall` and goes with it on `--remove-data`.
+  `--uninstall` and goes with it on `--remove-data`. Later (2026-12-04): the script also keeps the
+  IDs of Esoteria's desktop apps it is given in its environment in `keys.env`, each replacing its
+  own line and no other
+  (`docs/adr/2026-12-04-the-signed-mac-app-carries-esoterias-desktop-app-ids.md`).
 - **The engine is `atlas serve` on 127.0.0.1, as the server's `atlas-serve@.service` runs it**,
   under a launchd LaunchAgent on macOS (`RunAtLoad`, `KeepAlive`) and a systemd user service on
   Linux (`Restart=always`, the server unit's watchdog), so it starts at login and again when it

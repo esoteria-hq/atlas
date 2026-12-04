@@ -27,7 +27,9 @@ developer approved the five screens on 2026-11-30 (the Design artifact "Atlas fi
   `ATLAS_HOME`. Its step lines become the checklist; its exit code becomes plain words with Try
   again. Exit 3 on a Mac (no Apple command line tools, so no git) offers to ask macOS for them.
   Once it is done, Next opens Atlas again, since main makes its own lines to the engine as it
-  starts. While it runs, an update waits, and quitting stops it.
+  starts. While it runs, an update waits, and quitting stops it. Later (2026-12-04): the signed
+  app also gives it the IDs of Esoteria's desktop apps from its build, which it keeps for the
+  engine (`docs/adr/2026-12-04-the-signed-mac-app-carries-esoterias-desktop-app-ids.md`).
 - **The installer fetches the code from its own default source.** The app passes no `--ref`: its
   release commit is this repository's, which the public source may not hold. A developer's
   unpackaged run can name another source in `ATLAS_INSTALL_FROM`; a user's app never reads it.
