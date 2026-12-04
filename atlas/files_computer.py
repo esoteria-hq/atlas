@@ -64,6 +64,14 @@ def an_app_records_glances() -> bool:
     return _computers.mac or _computers.commands or _computers.windows_app
 
 
+def apps_word() -> str:
+    """The computer whose apps Apps drives, as "your …" names it: "PC" while a Windows app is the
+    user's and no Mac app is, "computer" while both are, else "Mac"."""
+    if not _computers.windows_app:
+        return "Mac"
+    return "computer" if _computers.mac or _computers.commands else "PC"
+
+
 def both() -> bool:
     """Whether Files reads a Mac's files and those of the computer Atlas runs on."""
     return _computers.mac and _computers.engine is not None

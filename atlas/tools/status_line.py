@@ -71,6 +71,20 @@ STATUS_PHRASES: dict[StatusKind, tuple[str, ...]] = {
 }
 
 
+def on_your(computer: str) -> StatusKind:
+    """The kind for work on the user's `computer`, as `files_computer` names it ("Mac", "PC",
+    "computer" or "computers")."""
+    match computer:
+        case "Mac":
+            return "on_your_mac"
+        case "PC":
+            return "on_your_pc"
+        case "computers":
+            return "on_your_computers"
+        case _:
+            return "on_your_computer"
+
+
 def kind_of_namespace(namespace: Namespace) -> StatusKind:
     """The kind of a tool's steps in `namespace`, for a tool that declares none of its own where it
     registers (`register(status=...)`, read by `registry.status_kind`). Every namespace has one:

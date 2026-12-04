@@ -18,6 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, cast
 
+from atlas import files_computer
 from atlas.pictures import Picture
 from atlas.tools.arguments import text
 from atlas.tools.mac_app_permission import FIND_IT_FIRST, app_of
@@ -29,11 +30,13 @@ from atlas.tools.registry import (
     JsonObject,
     LookFailed,
     OnTheMac,
+    Step,
     ToolContext,
     Words,
     register,
     tool_error,
 )
+from atlas.tools.status_line import on_your
 from atlas.tools.toolsets import USERS_APPS
 from atlas.tools.untrusted import FROM_OTHERS
 
@@ -503,6 +506,17 @@ def _schema(spec: _Spec) -> JsonObject:
 # does.
 USERS_COMPUTER_INPUT = "acts in an app on the user's own computer"
 
+
+def _on_the_users_computer(words: Words) -> Step:
+    """A step that names the computer whose apps Apps drives (`files_computer.apps_word`), a Mac
+    unless a Windows app is the user's."""
+    verb, rest = words
+    return Step(
+        words,
+        about=lambda _: (verb, rest.replace("your Mac", f"your {files_computer.apps_word()}")),
+    )
+
+
 for _spec in _SPECS:
     register(
         _spec.name,
@@ -510,7 +524,8 @@ for _spec in _SPECS:
         _handler(_spec),
         needs=OnTheMac(USERS_APPS),
         namespace="mac",
-        step=_spec.step,
+        status=lambda _: on_your(files_computer.apps_word()),
+        step=_on_the_users_computer(_spec.step),
         # An input that changes something in the app, which Auto Review checks as it runs.
         effects=Effects(
             users_computer_input=_spec.changes,
