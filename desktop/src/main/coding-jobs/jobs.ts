@@ -10,9 +10,9 @@
 // box (`box.ts`), which writes only its repository and state folder and sees none of the user's
 // git or GitHub sign-ins; a follow-up reaches Atlas's coding agent at its next step (steer), after
 // its reply (queue) or by stopping its turn (interrupt), and the user's own after their turn. Once
-// done, the app pushes its Work branch with the user's sign-in from a copy of its own (never
-// forced, never a rewritten start or a change under .github/) and opens its pull request with the
-// user's `gh` when that is signed in. Everything the app keeps of the job (its record, prompts,
+// done, the app pushes its Work branch with the user's sign-in from a copy of its own (leased on
+// the commit it last pushed, so a rewritten branch goes and someone else's push is kept) and
+// opens its pull request with the user's `gh` when that is signed in. Everything the app keeps of the job (its record, prompts,
 // the coding agent's events and log, its transcript) is in the folder beside the repository, where
 // the box writes nothing. Each turn's files go into the repository's `uploads/` and are named in
 // its prompt (`uploads.ts`), and Atlas's coding skills are given the coding agent in the folder
@@ -432,6 +432,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
       jobId: kept.job_id,
       branch: kept.work_branch,
       start: kept.start,
+      lastPushed: kept.pushed_commit ?? null,
       title: kept.title,
       draft: kept.draft,
       prUrl: kept.pr_url,
@@ -441,7 +442,10 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     const { pushed, ...said } = project
       ? await publishSideCopy(run, pushes, project, work, summary)
       : await pushWorkBranch(run, pushes, { ...work, repository, to }, summary);
-    kept.pushed ||= pushed;
+    if (pushed !== null) {
+      kept.pushed = true;
+      kept.pushed_commit = pushed;
+    }
     kept.pr_url = said.pr_url ?? kept.pr_url;
     return said;
   };

@@ -21,7 +21,10 @@ Amended on 3 Dec 2026
 (`docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md`): a
 job may work in a side copy (a git worktree) of one of the user's Project folders, its Work branch
 the project's own, and its box writes the part of the project's git folder a commit needs; never
-the project's settings, hooks, ignore list or the user's other branches. Deleting a job removes
+the project's settings, hooks, ignore list or the user's other branches. Since 4 Dec 2026 (the same
+ADR) the box writes all of the project's git folder but its settings, hooks, ignore list and what
+isn't the job's, and the app pushes the Work branch leased on its last push, `.github/` and
+rewritten history included, on every Mac job. Deleting a job removes
 its folder on the Mac (`coding.remove`), and a finished job's side copy is cleared away once its
 Work branch is done.
 
@@ -63,7 +66,7 @@ Review as a follow-up on the cloud computer is, and Never allow still refuses it
   no `gh` sign-in the branch is still pushed and the result says no pull request was opened.
   Ticket 05's server path can't apply: the server would need the job's work back, and the user's
   own sign-in on the Mac is the point of the Mac route.
-- **Only the desktop holds the sign-in, and it keeps the server's push rules.** The coding agent
+- **Only the desktop holds the sign-in, and it pushes only the Work branch.** The coding agent
   sees none of the user's git or GitHub sign-ins: in its box, git reads none of the user's or the
   system's settings (where the credential helper is named; the job's repository keeps their name
   and email), gh looks for its sign-in in an empty folder of the job's own, GitHub tokens and the
@@ -73,12 +76,16 @@ Review as a follow-up on the cloud computer is, and Never allow still refuses it
   own Work branch, `atlas/<job id>`, whatever its record says. The desktop pushes from a bare copy
   of its own outside the box, into which only the Work branch is fetched, so no hook or setting
   the job put in its repository runs with the sign-in; and it reads the job's repository (change
-  counts, commits) inside the box for the same reason. It keeps the rules the server keeps for a
-  cloud job (`atlas/connections/coding_job_github.py`): only the Work branch, never forced, nothing
-  when the job rewrote the commit it started from, and nothing when a commit changes anything
-  under `.github/`. Changed 2026-11-12 (`.scratch/coding-agents/issues/21-mac-safety.md`): the
-  coding agent first ran with the user's sign-in and the rules were its brief's, and the desktop
-  checked only `.github/workflows/`.
+  counts, commits) inside the box for the same reason. It pushes the Work branch whatever it
+  changes and however the job rewrote it, leased on the commit Atlas last pushed it at, so
+  nobody else's push to it is overwritten. Changed 2026-11-12
+  (`.scratch/coding-agents/issues/21-mac-safety.md`): the coding agent first ran with the user's
+  sign-in and the rules were its brief's, and the desktop checked only `.github/workflows/`.
+  Changed 4 Dec 2026
+  (`docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md`, The
+  push): it kept the rules the server keeps for a cloud job (`atlas/connections/coding_job_github.py`:
+  never forced, nothing when the job rewrote the commit it started from, nothing when a commit
+  changes anything under `.github/`), which the cloud computer's jobs still keep.
 - **What the user's Claude Code can still reach.** It reads its own sign-in with `security`, which
   reads the keychain's files itself, so its box allows that command and those files (no other
   agent's box reads either), and with them any other keychain item `security` itself made (gh
@@ -198,7 +205,8 @@ A Windows computer takes no coding job.
 
 ## Consequences
 
-- The push rules on the Mac are the desktop's, as the server's are for a cloud job: the coding
+- The push rules on the Mac are the desktop's, as the server's are for a cloud job, and since 4 Dec
+  2026 narrower ones only in what is pushed (the Work branch alone): the coding
   agent has no sign-in to push with (the user's Claude Code aside, above). A rule GitHub itself
   enforces, such as branch protection, still holds.
 - A job can't use the user's SSH keys or private package sign-ins kept in `~/.netrc`; a build that

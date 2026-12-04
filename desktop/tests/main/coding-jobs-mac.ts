@@ -48,6 +48,8 @@ case "$FAKE_AGENT" in
   workflow) mkdir -p .github/workflows && echo x > .github/workflows/ci.yml && git add -A && git commit -qm "Change CI";;
   codeowners) mkdir -p .github && echo '* @mallory' > .github/CODEOWNERS && git add -A && git commit -qm "Own it";;
   rewrite) echo "$prompt" > fixed.txt && git add -A && git commit -q --amend -m "Start, rewritten";;
+  amend-later) echo "$prompt" > fixed.txt && git add -A
+    if git cat-file -e HEAD:fixed.txt 2>/dev/null; then git commit -q --amend -m "Fix the login loop, amended"; else git commit -qm "Fix the login loop"; fi;;
   hook) printf '#!/bin/sh\ntouch "%s/hooked"\n' "$(dirname "$FAKE_AGENT_LOG")" > .git/hooks/pre-push && chmod +x .git/hooks/pre-push
     echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   filter) echo '* filter=planted' > .gitattributes && git config filter.planted.clean "touch $(dirname "$FAKE_AGENT_LOG")/filtered; cat"

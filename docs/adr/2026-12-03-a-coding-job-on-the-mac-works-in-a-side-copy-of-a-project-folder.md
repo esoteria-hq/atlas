@@ -92,11 +92,20 @@ user's checkout stays as it was.
   rewrite or remove its objects. That is the trade the developer chose: the box, not git rules, is
   the boundary, and what it keeps out of reach is the user's sign-ins and private files.
 - **The push.** The app fetches the Work branch into its bare copy from the project's git folder,
-  never through the side copy, with today's rules unchanged (only the job's own branch, never
-  forced, not when it rewrote its start, nothing under `.github/`). The target is `origin` as the
-  user's git names it, read outside the box: on GitHub it is pushed and its pull request opened with
-  the user's `gh`; elsewhere it is pushed and no pull request opened; with no origin nothing is
-  pushed. Each end says the branch is in the project.
+  never through the side copy. The target is `origin` as the user's git names it, read outside the
+  box: on GitHub it is pushed and its pull request opened with the user's `gh`; elsewhere it is
+  pushed and no pull request opened; with no origin nothing is pushed. Each end says the branch is
+  in the project. Atlas still does the push, since the job holds no sign-in (that is what keeps
+  the user's secrets out of it), and still pushes only the job's own Work branch. Changed 4 Dec
+  2026, for every Mac job, a clone's too: the rules "never forced", "nothing under `.github/`" and
+  "nothing when the job rewrote the commit it started from" are gone. The push leases on the commit
+  Atlas last pushed the branch at, kept in the job's record (`--force-with-lease=<ref>:<that
+  commit>`, or none before its first push), so a rebased or amended branch goes, while a commit
+  someone else pushed to it since (a reviewer's, GitHub's Update branch) is never overwritten: that
+  push is refused, saying so. Pushing the same commit again is up to date whatever the lease says,
+  so a push repeated after Atlas quit before recording it ends the same. The cloud computer's
+  server-side push (`atlas/connections/coding_job_github.py`) keeps its rules: hosted Atlas is out
+  of this change's scope.
 - **Cleared away** (ticket 05, `.scratch/self-hosted-coding/issues/05-the-side-copy-is-cleared-away.md`).
   Deleting a job (`CodingAgent` delete, after the user's yes) sends `coding.remove`: the Mac stops
   a job still working, removes the job's whole folder, a clone's or a new project's too, with a

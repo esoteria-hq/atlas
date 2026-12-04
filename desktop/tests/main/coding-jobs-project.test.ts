@@ -164,18 +164,24 @@ describe("a Project folder job's push on this Mac", { timeout: 30_000 }, () => {
     expect(git(join(home, PROJECT), "rev-parse", BRANCH)).toBe(ended[0]?.commits?.[0]?.sha);
   });
 
-  it.each([
-    ["workflow", "change .github/"],
-    ["rewrite", "rewrote the history it started from"],
-  ])("keeps the push rules: %s pushes nothing", async (mode, why) => {
-    const { github, runner, ended } = mac(mode, { project: "github" });
+  it.each(["workflow", "rewrite"])(
+    "pushes the Work branch whatever the job did with it (%s)",
+    async (mode) => {
+      const { home, github, runner, ended } = mac(mode, { project: "github" });
 
-    await runner.handlers["coding.start"](IN_PROJECT);
-    await until(() => ended.length === 1);
+      await runner.handlers["coding.start"](IN_PROJECT);
+      await until(() => ended.length === 1);
 
-    expect(ended[0]?.not_pushed).toContain(why);
-    expect(() => git(github, "rev-parse", "--verify", "--quiet", `refs/heads/${BRANCH}`)).toThrow();
-  });
+      expect(ended[0]).toMatchObject({
+        state: "done",
+        not_pushed: null,
+        pr_url: "https://github.com/acme/site/pull/7",
+      });
+      expect(git(github, "rev-parse", `refs/heads/${BRANCH}`)).toBe(
+        git(join(home, PROJECT), "rev-parse", BRANCH),
+      );
+    },
+  );
 });
 
 describe("a Project folder a coding job may not work in", { timeout: 30_000 }, () => {

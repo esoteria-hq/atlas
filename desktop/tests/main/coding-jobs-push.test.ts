@@ -1,7 +1,9 @@
 // How a coding job on this Mac reaches GitHub: its coding agent sees none of the user's git or
 // GitHub sign-ins, and the desktop pushes the Work branch alone with them, from a copy of its own,
-// refusing a change under .github/ or a rewritten start as the server does for a cloud job, and
-// opens its pull request with the user's gh (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+// whatever the branch changes (.github/ too) and however the job rewrote it, but never over a
+// push that wasn't Atlas's own (--force-with-lease), and opens its pull request with the user's
+// gh (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
+// docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -11,29 +13,64 @@ afterEach(stopRunners);
 
 describe("a coding job's push on this Mac", { timeout: 30_000 }, () => {
   it.each(["workflow", "codeowners"])(
-    "pushes nothing that changes anything under .github/ (%s)",
+    "pushes a Work branch that changes .github/ (%s)",
     async (mode) => {
       const { github, runner, ended } = mac(mode);
 
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
 
-      expect(ended[0]?.state).toBe("done");
-      expect(ended[0]?.not_pushed).toContain("change .github/");
-      expect(() =>
-        git(github, "rev-parse", "--verify", "--quiet", `refs/heads/${BRANCH}`),
-      ).toThrow();
+      expect(ended[0]).toMatchObject({ state: "done", not_pushed: null });
+      expect(git(github, "rev-parse", `refs/heads/${BRANCH}`)).toBe(ended[0]?.commits?.[0]?.sha);
     },
   );
 
-  it("pushes nothing when the job rewrote the commit it started from", async () => {
-    const { github, runner, ended } = mac("rewrite");
+  it("pushes a Work branch whose job rewrote the commit it started from", async () => {
+    const { home, github, runner, ended } = mac("rewrite");
 
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
 
-    expect(ended[0]?.not_pushed).toContain("rewrote the history it started from");
-    expect(() => git(github, "rev-parse", "--verify", "--quiet", `refs/heads/${BRANCH}`)).toThrow();
+    const repository = join(home, "Atlas", "coding-jobs", JOB, "repo");
+    expect(ended[0]).toMatchObject({ state: "done", not_pushed: null });
+    expect(git(github, "log", "-1", "--format=%s", `refs/heads/${BRANCH}`)).toBe(
+      "Start, rewritten",
+    );
+    expect(git(github, "rev-parse", `refs/heads/${BRANCH}`)).toBe(
+      git(repository, "rev-parse", BRANCH),
+    );
+  });
+
+  it("pushes again over its own earlier push once a follow-up rewrote the branch", async () => {
+    const { github, runner, ended } = mac("amend-later");
+
+    await runner.handlers["coding.start"](START);
+    await until(() => ended.length === 1);
+    const first = git(github, "rev-parse", `refs/heads/${BRANCH}`);
+    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile" });
+    await until(() => ended.length === 2);
+
+    expect(ended[1]).toMatchObject({ state: "done", not_pushed: null });
+    const second = git(github, "rev-parse", `refs/heads/${BRANCH}`);
+    expect(second).not.toBe(first);
+    expect(git(github, "log", "-1", "--format=%s", second)).toBe("Fix the login loop, amended");
+  });
+
+  it("doesn't overwrite what someone else pushed to the Work branch since Atlas last pushed it", async () => {
+    const { scratch, github, runner, ended } = mac("amend-later");
+    await runner.handlers["coding.start"](START);
+    await until(() => ended.length === 1);
+    const theirs = join(scratch, "theirs");
+    git(scratch, "clone", "--quiet", "--branch", BRANCH, github, theirs);
+    git(theirs, "commit", "--quiet", "--allow-empty", "-m", "A reviewer's fix");
+    git(theirs, "push", "--quiet", "origin", BRANCH);
+    const reviewed = git(github, "rev-parse", `refs/heads/${BRANCH}`);
+
+    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile" });
+    await until(() => ended.length === 2);
+
+    expect(ended[1]?.not_pushed).toContain("Nothing was pushed");
+    expect(git(github, "rev-parse", `refs/heads/${BRANCH}`)).toBe(reviewed);
   });
 
   it("gives the coding agent none of the user's git or GitHub sign-ins", async () => {

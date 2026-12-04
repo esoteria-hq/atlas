@@ -50,6 +50,9 @@ export interface Kept {
   /** Whether its Work branch reached its origin; a job kept before this was recorded pushed it
    * when it opened a pull request. */
   pushed?: boolean;
+  /** The commit Atlas last pushed its Work branch at, which its next push leases on; a job kept
+   * before this was recorded leases on the branch not being on the origin. */
+  pushed_commit?: string | null;
   end: CodingJobOnTheMac | null;
   told: boolean;
 }

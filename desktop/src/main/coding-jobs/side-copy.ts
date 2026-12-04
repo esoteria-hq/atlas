@@ -144,7 +144,7 @@ export async function publishSideCopy(
     return {
       pr_url: null,
       not_pushed: `The project ${copy.name} has no remote, so nothing was pushed: ${inProject}`,
-      pushed: false,
+      pushed: null,
     };
   }
   const address = await run(`${GIT} remote get-url --push origin`, copy.folder);
@@ -163,7 +163,7 @@ export async function publishSideCopy(
   return {
     pr_url: null,
     not_pushed: `Pushed ${work.branch} to the project's origin${host ? ` (${host})` : ""}, but opened no pull request: Atlas opens pull requests only on GitHub. The branch is in the project ${copy.name} on this Mac too.`,
-    pushed: true,
+    pushed: pushed.pushed,
   };
 }
 
