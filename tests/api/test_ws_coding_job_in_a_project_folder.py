@@ -7,12 +7,14 @@ the card names the folder and the job's card the project by its name
 job removes its folder there (`coding.remove`), a working one stopped first, and its Work branch
 stays in the project (.scratch/self-hosted-coding/issues/05-the-side-copy-is-cleared-away.md)."""
 
+import json
 from typing import Any
 
 from fastapi.testclient import TestClient
 
 from atlas.store import coding_jobs
 from atlas.store.db import connect
+from atlas.tools.registry import definitions
 from tests.api.fake_mac import FakeMac, mac_on_the_line
 from tests.api.picked_repository import fake_providers as fake_providers
 from tests.api.picked_repository import github as github
@@ -111,6 +113,17 @@ def test_its_brief_says_as_facts_which_branch_is_pushed_and_where_git_config_kee
         "git remote add fails and git branch -m renames the branch but reports an error;"
         " git checkout -b makes a new branch cleanly"
     ) in side_copy
+    for brief in (side_copy, clone):
+        assert "default branch and the branch the pull request goes into take" in brief
+
+
+def test_coding_agent_says_a_mac_job_may_take_the_branch_the_user_names() -> None:
+    # Told a job couldn't, Atlas once renamed a job's branch with commands in the user's own
+    # checkout, and its next push lost the job's work.
+    said = json.dumps(next(each for each in definitions("chat") if each["name"] == "CodingAgent"))
+
+    assert "A job on a Mac may make or rename its branch, a branch the user names" in said
+    assert "Atlas pushes the branch it ends on" in said
 
 
 def test_a_job_that_ended_on_another_branch_is_named_by_it_in_its_news_its_card_and_its_delete(
