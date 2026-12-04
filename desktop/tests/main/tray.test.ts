@@ -407,6 +407,21 @@ it("on Linux names the backup Dictate is on while another app holds Alt+Shift+Sp
   );
 });
 
+it("on Linux names no key another app holds: Dictate and Compose with every key taken", () => {
+  vi.stubGlobal("process", { ...process, platform: "linux" });
+  const { state } = menu();
+  state.keysHealth = {
+    ...HEALTHY,
+    trouble: "helper_missing",
+    backup: null,
+    taken: ["dictate", "compose"],
+  };
+  native.events.get("right-click")?.();
+  const row = (start: string) => native.rows.find((each) => String(each.label).startsWith(start));
+  expect(row("Start dictation")?.label).toBe("Start dictation");
+  expect(row("Compose")?.accelerator).toBeUndefined();
+});
+
 // Linux's tray (StatusNotifierItem) tells Atlas of no click and can't pop a menu up: it opens the
 // menu set on the icon, so that menu is set there and set again as the state changes.
 it("on Linux sets its menu on the icon and keeps it current as the Dictate key changes", () => {

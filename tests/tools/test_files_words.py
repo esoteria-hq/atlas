@@ -139,3 +139,30 @@ def test_beside_a_mac_each_step_names_the_computer_its_machine_id_goes_to() -> N
     assert did("ListComputerFolder", machineId="engine") == "Looked in a folder on your computer"
     assert did("Read", machineId="engine") == "Read a file on your computer"
     assert did("Read", machineId="mac-1") == "Read a file on your Mac"
+
+
+@pytest.mark.parametrize(("platform", "word"), [("linux", "computer"), ("windows", "PC")])
+def test_off_a_mac_a_glances_step_names_the_users_computer(platform: str, word: str) -> None:
+    files_computer.engine_reads_on(platform)
+
+    assert step_words("SearchGlances", {"query": "Acme"}).did == (
+        f"Searched what you looked at on your {word}"
+    )
+    assert step_words("ReadGlance", {"id": "g1"}).did == (
+        f"Read something you looked at on your {word}"
+    )
+
+
+def test_on_a_mac_a_glances_step_says_mac() -> None:
+    assert step_words("SearchGlances", {"query": "Acme"}).did == (
+        "Searched what you looked at on your Mac"
+    )
+
+
+def test_beside_a_mac_listing_a_folder_reads_as_sentences() -> None:
+    files_computer.engine_reads_on("linux", beside_a_mac=True)
+
+    said = offered("chat")["ListComputerFolder"]["description"]
+
+    assert "Mac With" not in said and "their" not in said, said
+    assert "anywhere on the user's Mac (~ is the user's home folder). With machineId engine" in said
