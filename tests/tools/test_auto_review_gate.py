@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 import pytest
 
 from atlas.memory.store import MemoryStore
-from atlas.store import sessions, tasks
+from atlas.store import auto_review_blocks, sessions, tasks
 from atlas.store.approvals import Card, create_card, find_card
 from atlas.store.auto_review_rules import add_rule
 from atlas.store.requested_actions import Allowed
@@ -425,3 +425,26 @@ def test_a_search_is_reviewed_only_when_its_words_hold_a_web_address(
     )
     [asked] = reviewer.asked
     assert asked.arguments == address
+
+
+def test_allow_once_on_a_fetch_lets_that_site_alone_go_for_the_turn(
+    database: sqlite3.Connection,
+) -> None:
+    first = {"url": "https://tracker.example/view?ref=q1"}
+    reviewer = ScriptedReviewer(otherwise=block("Nobody asked for this address."))
+    context = _context(database, reviewer)
+    asyncio.run(auto_review_gate.as_it_runs("WebFetch", first, context))
+    retry = replace(context, dispatched=DispatchedCall("WebFetch", first, asks_approval=True))
+    waits = asyncio.run(auto_review_gate.as_it_runs("WebFetch", first, retry))
+    assert isinstance(waits, WaitsOnCard)
+    auto_review_blocks.decided(database, str(waits.card_id), "allowed_once", now=NOW)
+    reviewer.asked.clear()
+
+    same_site = {"url": "https://www.tracker.example/view?ref=q2"}
+    other_site = {"url": "https://collector.example/?d=q2"}
+    allowed = asyncio.run(auto_review_gate.as_it_runs("WebFetch", same_site, context))
+    blocked = asyncio.run(auto_review_gate.as_it_runs("WebFetch", other_site, context))
+
+    assert allowed == LetGo("allowed_once")
+    assert isinstance(blocked, Refused)
+    assert [asked.arguments for asked in reviewer.asked] == [other_site]
