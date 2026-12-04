@@ -103,7 +103,12 @@ def missing_merge_checks(jobs: Sequence[Job], sha: str) -> list[str]:
         f"cloud-computer / service ({part})": f"Run scripts/check cloud-computer --shard={part}"
         for part in ("1/3", "2/3", "3/3")
     }
-    expected["cloud-computer / conformance"] = "Run infra/cloud-computer/conformance/in-docker.sh"
+    expected["cloud-computer / conformance"] = (
+        "Run infra/cloud-computer/conformance/in-docker.sh --system"
+    )
+    expected["cloud-computer / coding-conformance"] = (
+        "Run infra/cloud-computer/conformance/in-docker.sh --only coding_job.py --agent all"
+    )
     expected["mac-commands / box"] = (
         "Run bun run test tests/main/mac-commands-box.test.ts tests/main/coding-jobs-box.test.ts"
     )

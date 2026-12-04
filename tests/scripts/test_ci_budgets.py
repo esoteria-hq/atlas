@@ -98,7 +98,10 @@ def test_a_called_cloud_service_shard_has_a_budget() -> None:
 
 
 @pytest.mark.parametrize("bad", [None, "missing", "stale", "skipped", "failed"])
-@pytest.mark.parametrize("target", ["cloud-computer / conformance", "mac-commands / box"])
+@pytest.mark.parametrize(
+    "target",
+    ["cloud-computer / conformance", "cloud-computer / coding-conformance", "mac-commands / box"],
+)
 def test_the_merge_gate_checks_conformance_at_the_candidate_sha(
     bad: str | None, target: str
 ) -> None:
@@ -117,7 +120,12 @@ def test_the_merge_gate_checks_conformance_at_the_candidate_sha(
         for shard in range(1, 4)
     ]
     conformance = {
-        "cloud-computer / conformance": "Run infra/cloud-computer/conformance/in-docker.sh",
+        "cloud-computer / conformance": (
+            "Run infra/cloud-computer/conformance/in-docker.sh --system"
+        ),
+        "cloud-computer / coding-conformance": (
+            "Run infra/cloud-computer/conformance/in-docker.sh --only coding_job.py --agent all"
+        ),
         "mac-commands / box": (
             "Run bun run test tests/main/mac-commands-box.test.ts "
             "tests/main/coding-jobs-box.test.ts"

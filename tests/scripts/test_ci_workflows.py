@@ -335,7 +335,7 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
     assert "needs" not in call
     assert set(triggers(workflow)) == {"pull_request", "workflow_call"}
     assert jobs_of(workflow)["service"]["strategy"]["matrix"] == {"shard": [1, 2, 3]}
-    assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("/in-docker.sh")
+    assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("in-docker.sh --system")
 
 
 @pytest.mark.parametrize(
@@ -590,7 +590,7 @@ def test_the_desktop_names_the_one_bun_the_repo_pins() -> None:
 
 
 # Linux checks kept on GitHub's machines, each for the reason its workflow gives.
-ON_GITHUB = {("cloud-computer.yml", "conformance"): "ubuntu-22.04"}
+CLOUD_CONFORMANCE = {"conformance", "coding-conformance"}
 
 
 def test_a_pull_requests_linux_checks_run_on_githubs_machines() -> None:
@@ -613,8 +613,8 @@ def test_a_pull_requests_linux_checks_run_on_githubs_machines() -> None:
             elif (workflow.name, name) in ROUTED_BY_WHERE:
                 fallback = ROUTED_BY_WHERE[workflow.name, name]
                 assert runs_on == f"${{{{ {WHERE_MACHINE} || '{fallback}' }}}}", name
-            elif (workflow.name, name) in ON_GITHUB:
-                assert runs_on == ON_GITHUB[workflow.name, name], (workflow.name, name)
+            elif workflow.name == "cloud-computer.yml" and name in CLOUD_CONFORMANCE:
+                assert runs_on == "ubuntu-22.04", name
             else:
                 assert runs_on.startswith(("ubuntu-24.04", "macos-", "windows-")), (
                     workflow.name,

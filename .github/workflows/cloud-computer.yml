@@ -93,11 +93,17 @@ jobs:
   conformance:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
     # Debian 13's user-namespace sandbox needs a host without Ubuntu 24's unconfined-userns policy,
-    # so Ubuntu 22.04, on GitHub's own runner: on another runner the screen hand-back check refused
-    # 2 of 5 runs with no answer in the log; the check runs only when the cloud computer changes,
-    # so it stays here until that is understood. The
-    # container installs Chrome stable itself (provision.sh).
+    # so use GitHub's Ubuntu 22.04 runner. The screen hand-back check failed on two of five runs
+    # on the other runner. The container installs Chrome stable itself (provision.sh).
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
-      - run: infra/cloud-computer/conformance/in-docker.sh
+      - run: infra/cloud-computer/conformance/in-docker.sh --system
+
+  # Coding jobs provision their own stand-in so coding can run alongside system conformance.
+  coding-conformance:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - run: infra/cloud-computer/conformance/in-docker.sh --only coding_job.py --agent all
