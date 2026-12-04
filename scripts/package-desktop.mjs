@@ -83,7 +83,9 @@ const config = {
   extraResources: [
     ...["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"].map(name => ({ from: join(root, name), to: name })),
     { from: join(desktop, "src/renderer/assets/fonts/PlusJakartaSans-OFL.txt"), to: "PlusJakartaSans-OFL.txt" },
-    ...(made.helper ? [{ from: made.helper.path, to: made.helper.to }] : []), { from: join(resources, "atlas-release.json"), to: "atlas-release.json" }, { from: join(root, "cloud_computer/coding_agent/skills"), to: "coding-skills" }, { from: join(root, "scripts", made.installer), to: made.installer }],
+    // The helper from its folder, filtered to it: electron-builder signs a Windows extra resource only
+    // when it copies a folder, never one named file (fileMatcher.copyFiles).
+    ...(made.helper ? [{ from: dirname(made.helper.path), to: ".", filter: [made.helper.to] }] : []), { from: join(resources, "atlas-release.json"), to: "atlas-release.json" }, { from: join(root, "cloud_computer/coding_agent/skills"), to: "coding-skills" }, { from: join(root, "scripts", made.installer), to: made.installer }],
   forceCodeSigning: signing.signed, electronFuses: releaseFuses(platform, !smoke), releaseInfo: { releaseName: commit, ...(notes && { releaseNotes: JSON.stringify(notes) }) },
   artifactName: `Atlas-${version}-${commit.slice(0, 12)}-${platform}-${arch}.\${ext}`,
   publish: smoke ? null : { provider: "generic", url: `${base.replace(/\/$/, "")}/stable/${platform}/${arch}/` },
