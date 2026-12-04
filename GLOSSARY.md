@@ -1451,7 +1451,7 @@ The coding agent Atlas brings itself, so any user can have code written without 
 _Avoid_: default agent, OpenCode (what it runs on, not its name)
 
 **Coding job**:
-One piece of repository work Atlas hands a coding agent, in a Repository, a new project, or a Side copy of one of the user's Project folders: started, checked, followed up and stopped the same way whichever coding agent does it, shown as a card under each message of Atlas's that names it (its state, Repository or project, branch, change counts, pull request and the files it saved; Open shows its own work beside the chat), and ending with Atlas woken to carry on from the branch or pull request it brings.
+One piece of repository work Atlas hands a coding agent, in a Repository, a new project, or a Side copy of one of the user's Project folders: started, checked, followed up and stopped the same way whichever coding agent does it, shown as a card under the latest message of Atlas's that names it (its state, Repository or project, branch, change counts, pull request and the files it saved; Open shows its own work beside the chat), and ending with Atlas woken to carry on from the branch or pull request it brings.
 _Avoid_: cloud agent run, task (a task is Atlas's own), coding session
 
 **New project**:
