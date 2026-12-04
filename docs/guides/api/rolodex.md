@@ -143,7 +143,8 @@ The Rolodex's pages and methods, `rolodex.changed`, the Rolodex's readings, and 
   (`atlas.rolodex_sources.how_read`): the day's reading needs a CRM or Slack, and each one read back has a
   first fill of its own (`owed_fills`): every mail and calendar or CRM connection there now, named
   `<provider> <address>`, and the Mac's `imessage` while a Mac has it on and `mac documents` while
-  a Mac has Files on with a folder open to Atlas (`Devices.files_open`), so a folder opening
+  a Mac has Files on with a folder open to Atlas (`Devices.files_open`; `computer documents`, or
+  `pc documents`, where the engine's own Device reads them, `files_computer`), so a folder opening
   changes `owed` and the next first fill starts a minute after the last began, not a day, once
   the open folders have stayed as they are for a minute (`Devices.files_changing`): macOS asks
   for each folder in turn, and a fill begun at the first would read that one alone.

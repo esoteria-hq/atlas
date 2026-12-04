@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 import yaml
 
-from atlas import credential_values, file_locks, paths
+from atlas import credential_values, file_locks, files_computer, paths
 from atlas.api import (
     engine_work,
     first_discovery,
@@ -191,6 +191,13 @@ def nothing_asked_for_an_overview(monkeypatch: pytest.MonkeyPatch) -> None:
     (pytest cuts a test's folder name to 30 characters, deletes a passing test's folder and gives
     its name to the next)."""
     monkeypatch.setattr(rolodex_overviews, "_asked", set[tuple[str, str, str]]())
+
+
+@pytest.fixture(autouse=True)
+def files_on_a_mac(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each test starts with a Mac's app answering for the files, as an engine does until its own
+    Device attaches (`files_computer`): the process keeps the platform it attached on."""
+    monkeypatch.setattr(files_computer, "_computers", files_computer.FilesComputers())
 
 
 @pytest.fixture(autouse=True)

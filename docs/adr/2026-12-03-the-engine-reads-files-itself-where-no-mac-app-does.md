@@ -37,7 +37,9 @@ source and chat's Files tools refused with "switch it on in Atlas on their Mac".
   hold a copy of a home, so the places only keys and sign-ins use (`.ssh`, `.aws`, `.netrc`,
   `.git-credentials`, `.docker/config.json`, browsers' profiles, keyrings) are refused at any
   depth, and the rest (`.atlas`, `.docker`, shell start-up files) at the root of the home folder
-  and of each folder Files reads. The Mac's `off-limits.ts` still counts only from the home folder.
+  and of each folder Files reads. Since 2026-12-04 the Mac's `off-limits.ts` keeps the same rule
+  (its keychains, browsers' profiles and password managers at any depth too), and both read the
+  names they share from one list, `atlas/devices/off_limits.json`.
 - **Search without Spotlight.** A search walks names breadth first, at most 20,000 entries looked
   at and 5,000 kept, as the Mac's own fallback walk does. It also looks inside files the common
   reader reads, newest first: at most 2,000 files a search, 20 of them converted documents (about
@@ -58,11 +60,34 @@ We chose the engine over a Linux or Windows app because the engine is there on e
 computer, Docker and headless servers included, where no app runs. On a Mac the app keeps the
 folders, because macOS grants folder access to the app.
 
+## What the computer is called
+
+The model and the user read of the computer whose files Files reads: a Mac where its app answers
+for them, else that computer as the desktop calls it: a computer on Linux and in Docker, a PC
+on Windows and where the kernel is Microsoft's (WSL, Docker Desktop on Windows). `atlas serve` records which as
+it attaches the engine's own Device (`atlas/files_computer.py`), and the Files tools, the Rolodex's
+readings, memory's cites and the capability line read it. Beside a Mac app with Files on, both
+answer: the Files tools describe the Mac and, by `machineId` engine, the computer Atlas runs on,
+and each step names the computer its `machineId` goes to.
+
+Amended 2026-12-04: the Files tools first kept their Mac names, thought unread by the user. The
+model reads them and says them back: on Linux with no Mac, live DeepSeek told the user "your
+Mac" in 7 of 8 file searches, and a replay of that chat's first step took the computer for a
+Mac 16 of 16 times with the names changed alone, 14 of 16 with the prose changed alone, 1 of 16
+with both. So they are SearchComputerFiles, ListComputerFolder and ListChangedComputerDocuments,
+in a `computer` namespace with ListMachines and FetchConnectedActivity (`mac` keeps what only a
+Mac serves), and their old names resolve through `atlas/tool_names.py`, which carries saved
+sessions and Auto Review rules over. Every prompt and tool sentence off a Mac says computer, or
+names a Mac-only feature as "a Mac of the user's" (`tests/harness/test_no_mac_off_a_mac.py`).
+The Rolodex names the source `computer documents` in log.md off a Mac, so a Linux profile set up
+before this reads its documents back once more.
+
 ## Consequences
 
-- The engine's own Device is remembered like any other Device, and shows in the Account's list
-  and in ListMachines under the computer's host name, or "This PC" on Windows, where a host name
-  is one the user never chose (DESKTOP-7H3K2LQ).
+- The engine's own Device is remembered like any other Device, and shows in ListMachines under
+  the computer's host name, or "This PC" on Windows, where a host name is one the user never
+  chose (DESKTOP-7H3K2LQ). The Account's list leaves it out (`rep.get`): it signs in nowhere, so
+  each computer is listed once, by the app on it, and a headless engine's computer not at all.
 - On Windows (`win32`), the folders are where its known-folder API says (OneDrive's Documents
   included), the account's own home is its profile folder whatever USERPROFILE says, `AppData`
   is off-limits whole (browsers' profiles, DPAPI's keys, Credential Manager, password managers,

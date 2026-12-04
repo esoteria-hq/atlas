@@ -1,11 +1,13 @@
 """`ListMachines`: the user's computers Atlas runs on (`atlas.devices`), each with
 the `machineId` that Shell, Read and the copy tools take to act there instead of on the cloud
-computer, whether it is on the device line now, and what is switched on there."""
+computer, whether it is on the device line now, and what is switched on there. Where the
+engine's own Device reads a computer's files beside the app on it, the app says so: one computer,
+its files read through that Device (`ENGINE_DEVICE_ID`)."""
 
 import json
 
 from atlas.connector_tiles import mac_app_tile
-from atlas.devices.devices import CONNECTOR_NAMES, Devices
+from atlas.devices.devices import CONNECTOR_NAMES, ENGINE_DEVICE_ID, Devices
 from atlas.store import devices as stored
 from atlas.tools.registry import JsonObject, ToolContext, register
 
@@ -16,9 +18,22 @@ _NEEDS = (
 )
 
 
+# Where the engine's own Device reads a computer's files (a Self-hosted Atlas off a Mac).
+_NEEDS_OFF_A_MAC = (
+    "Shell needs Commands switched on there. Read reaches the files of {name} through machineId"
+    f" {ENGINE_DEVICE_ID}, which reads that computer's folders itself, as switched on in Atlas's"
+    " settings file."
+)
+_THROUGH_THE_ENGINE = (
+    f"This computer's files are read through machineId {ENGINE_DEVICE_ID}: the same computer."
+)
+
+
 def list_machines(_args: JsonObject, context: ToolContext) -> str:
     devices = context.devices
     on_line = devices.on_line() if isinstance(devices, Devices) else frozenset[str]()
+    listed = stored.listed(context.database)
+    engine = next((d for d in listed if d.id == ENGINE_DEVICE_ID), None)
     machines = [
         {
             "machineId": device.id,
@@ -27,14 +42,21 @@ def list_machines(_args: JsonObject, context: ToolContext) -> str:
             "platform": device.platform,
             "connected": device.id in on_line,
             "switched_on": [CONNECTOR_NAMES.get(each, each) for each in device.connectors],
+            **(
+                {"files": _THROUGH_THE_ENGINE}
+                if engine is not None and device is not engine and device.name == engine.name
+                else {}
+            ),
         }
-        for device in stored.listed(context.database)
+        for device in listed
     ]
     if not machines:
         message = (
             "The user has no computers registered with Atlas: Atlas works on one once they"
             " install Atlas there and sign in."
         )
+    elif engine is not None:
+        message = f"{len(machines)} registered. {_NEEDS_OFF_A_MAC.format(name=engine.name)}"
     else:
         message = f"{len(machines)} registered. {_NEEDS}"
     return json.dumps({"machines": machines, "message": message}, ensure_ascii=False)
@@ -54,5 +76,9 @@ _LIST_MACHINES: JsonObject = {
 }
 
 register(
-    "ListMachines", _LIST_MACHINES, list_machines, namespace="mac", step=("check", "your computers")
+    "ListMachines",
+    _LIST_MACHINES,
+    list_machines,
+    namespace="computer",
+    step=("check", "your computers"),
 )

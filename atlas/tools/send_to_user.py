@@ -68,7 +68,7 @@ _FILE = {
     "description": (
         "A file:// URL, such as file:///data/home/chats/Acme renewal/chart.png; the id of a "
         "file Atlas made (WriteDocument's file.id, yours or one a Subagent reported); or a file "
-        "on the user's Mac by its path exactly as the tool that found it gave it (~/…)."
+        "on the user's computer by its path exactly as the tool that found it gave it (~/…)."
     ),
 }
 
@@ -108,9 +108,10 @@ SCHEMA: JsonObject = {
         "can't fill) goes to the user through Take over (RequestTakeOver). "
         "Attach a file you made on the cloud computer by its file:// URL in the home folder "
         "(file:///data/home/…; it is published as it is sent), a file Atlas made (WriteDocument "
-        "and the like, yours or one a Subagent reported) by its id, or a file on the user's Mac "
-        "by the path a Mac tool returned, which the user opens on that Mac. A path a tool gave "
-        "(a Mac tool, or a coding job's end or list_artifacts) goes exactly as given, ~/… "
+        "and the like, yours or one a Subagent reported) by its id, or a file on the user's "
+        "computer by the path a tool there returned, which the user opens on that computer. A "
+        "path a tool gave (a tool on the user's computer, or a coding job's end or "
+        "list_artifacts) goes exactly as given, ~/… "
         "included: never write ~ out as a folder or make it a file:// URL. Not for what you are "
         "doing now (SetStatus) or a message to anyone else (DraftExternalMessage). Returns that "
         "the message was sent, or why it wasn't (a file that couldn't be attached)."
@@ -137,7 +138,7 @@ SCHEMA: JsonObject = {
                 "description": (
                     "Required for type:attachment. A file:// file, video, or image sent alone, "
                     "such as file:///data/home/chats/Acme renewal/report.pdf; the id of a file "
-                    "Atlas made; or a file on the user's Mac by its path exactly as the tool "
+                    "Atlas made; or a file on the user's computer by its path exactly as the tool "
                     "that found it gave it (~/…)."
                 ),
             },

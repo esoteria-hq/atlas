@@ -133,11 +133,12 @@ export function Caps({ caps }: { caps: readonly string[] }) {
  * pressed, its keycaps, then `then` ("and say “Send”", "and answer"). Seen, not read: the card or
  * the key it sits under carries the words for a screen reader. */
 export function Invite({ then }: { then: string }) {
-  const { how, caps } = useComposeKey();
+  const key = useComposeKey();
+  if (!key) return null;
   return (
     <p className="sheet-invite" data-invite="" aria-hidden="true">
-      <span>{how}</span>
-      <Caps caps={caps} />
+      <span>{key.how}</span>
+      <Caps caps={key.caps} />
       <span>{then}</span>
     </p>
   );

@@ -3,6 +3,7 @@
 // came from, a cite, a day, Facts' last and next upkeep, why a line left it, a learned
 // line's cite and where a heard line was heard and from whom, and what is new this week.
 import { SELLING_LABELS } from "../../../contract/generated";
+import type { DeviceWord } from "../../lib/platform";
 import type {
   DroppedLine,
   HeardLine,
@@ -27,13 +28,43 @@ export const SECTIONS: readonly {
   icon: IconName;
 }[] = [
   { key: "you", name: "About you", from: "From you", icon: "people" },
-  { key: "context", name: "Context", from: "What you're working on", icon: "book" },
-  { key: "business", name: "Facts", from: "From your work and life", icon: "layers" },
+  {
+    key: "context",
+    name: "Context",
+    from: "What you're working on",
+    icon: "book",
+  },
+  {
+    key: "business",
+    name: "Facts",
+    from: "From your work and life",
+    icon: "layers",
+  },
   { key: "sell", name: "How you sell", from: "You wrote it", icon: "target" },
-  { key: "preferences", name: "Preferences", from: "From you and your asks", icon: "chat" },
-  { key: "voice", name: "Your voice", from: "From your sent mail", icon: "mail" },
-  { key: "learned", name: "Recently learned", from: "Mail, meetings, your asks", icon: "spark" },
-  { key: "archived", name: "Archived memory", from: "Still searchable", icon: "book" },
+  {
+    key: "preferences",
+    name: "Preferences",
+    from: "From you and your asks",
+    icon: "chat",
+  },
+  {
+    key: "voice",
+    name: "Your voice",
+    from: "From your sent mail",
+    icon: "mail",
+  },
+  {
+    key: "learned",
+    name: "Recently learned",
+    from: "Mail, meetings, your asks",
+    icon: "spark",
+  },
+  {
+    key: "archived",
+    name: "Archived memory",
+    from: "Still searchable",
+    icon: "book",
+  },
 ];
 
 export const isSection = (key: string | null | undefined): key is MemorySection =>
@@ -141,18 +172,19 @@ export function learnedCite(line: LearnedLine, now: Date): string {
   return `${from}, ${clockOf(new Date(line.at))} · ${cap(dayName(line.at, now))}`;
 }
 
-const HEARD_IN: Record<HeardLine["heardIn"], string> = {
-  email: "in an email",
-  slack: "in Slack",
-  message: "in a message",
-  atlas_work: "in Atlas's own work",
-  mac_files: "in your files on this Mac",
+const HEARD_IN: Record<HeardLine["heardIn"], (computer: DeviceWord) => string> = {
+  email: () => "in an email",
+  slack: () => "in Slack",
+  message: () => "in a message",
+  atlas_work: () => "in Atlas's own work",
+  mac_files: (computer) => `in your files on this ${computer}`,
 };
 
-/** Where a heard line was heard, from whom and when: "heard from Dana in an email, today". */
-export function heardCite(line: HeardLine, now: Date): string {
+/** Where a heard line was heard, from whom and when: "heard from Dana in an email, today"; a file
+ * on this `computer` (`deviceWord`) names it. */
+export function heardCite(line: HeardLine, now: Date, computer: DeviceWord): string {
   const from = line.heardFrom ? `heard from ${line.heardFrom}` : "heard";
-  return `${from} ${HEARD_IN[line.heardIn]}, ${dayWords(line.at, now)}`;
+  return `${from} ${HEARD_IN[line.heardIn](computer)}, ${dayWords(line.at, now)}`;
 }
 
 /** Monday 00:00 of this week: where "new this week" starts. */

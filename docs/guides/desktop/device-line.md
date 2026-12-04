@@ -150,7 +150,12 @@ closest names in the deepest folder found, never a hidden or off-limits one; `of
 browser profiles, password managers, `~/.atlas` and Atlas's app data, files named as keys or
 `.env`) and where macOS or a shell runs what it finds (`~/Library/LaunchAgents`, `~/.zshrc` and
 the other shell startup files), under HOME and under the account's own home (`os.userInfo().homedir`,
-never HOME), left out of answers and refused `off_limits` when named; started with a stand-in HOME
+never HOME), left out of answers and refused `off_limits` when named. The places only keys and
+sign-ins use (`.ssh`, `.aws`, `.kube`, `.docker/config.json`, the keychains, browsers' profiles,
+password managers) are off-limits at any depth, a project's or a copied home's too (`isSecret`),
+in the background reader's Filter 1 as well; the names shared with the engine's own Device are
+read from `atlas/devices/off_limits.json`. A dotfile at home that is a link keeps what it leads
+to off-limits; started with a stand-in HOME
 (a verify run's `--files`), everything outside that folder is off-limits too; Desktop, Documents and Downloads
 are opened first (macOS's prompt) and refused `no_permission` while macOS keeps Atlas out; the
 Wiki folders' switches and Filter 1 don't apply. `changes.ts` answers `files.change` on the entry itself (a link changed as a link; a folder holding
@@ -269,9 +274,10 @@ errors together, past 256 KiB its first and last halves; no `sandbox-exec`, or s
 and nothing ran. `box.ts` builds the profile: allow by default, then deny every write but the
 scratch folder, `/dev/null`, `/dev/tty` and `/dev/fd`, the network, Apple Events, every service
 lookup but `opendirectoryd.libinfo` (names) and `metadata.mds` (Spotlight), signals to other
-processes, and reading each of `off-limits.ts`'s places (`offLimitsRoots`, with Atlas's app data
-and `atlasHome()`) and secret names (`SECRET_NAME_PATTERNS`) in any letter case and by
-`/System/Volumes/Data`'s spelling. `tests/main/mac-commands-box.test.ts` proves it on a real Mac
+processes, and reading each of `off-limits.ts`'s places at a home folder (`offLimitsRoots`, with
+Atlas's app data and `atlasHome()`), its secret places at any depth as Files refuses them
+(`SECRETS`: a project's `.ssh`, a copied home's `.aws` or keychains) and its secret names
+(`SECRET_NAME_PATTERNS`), in any letter case and by `/System/Volumes/Data`'s spelling. `tests/main/mac-commands-box.test.ts` proves it on a real Mac
 (CI's `mac-commands` workflow); its tile asks for Full Disk Access as iMessage's does (found out
 by Messages' database), since reading other apps' data needs it.
 Mail (`apple_mail`, `src/main/apple-mail/`;

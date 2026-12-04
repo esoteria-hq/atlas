@@ -6,6 +6,7 @@ from."""
 
 from collections.abc import Collection
 
+from atlas import files_computer
 from atlas.harness.chat_sections import INTERNALS
 
 # Said by a reading and by its check: neither has anyone to talk to.
@@ -32,14 +33,15 @@ _SOURCE_WORDS = (
     ("RunAppAction", "CRM"),
     ("SearchSlack", "Slack"),
     ("SearchIMessages", "iMessage"),
-    ("ListChangedMacDocuments", "the documents on their computer"),
+    ("ListChangedComputerDocuments", "the documents on the user's {computer}"),
     ("ReadRolodexUpload", "files the user handed in"),
 )
 
 
 def how_a_reading_goes(names: Collection[str]) -> str:
     """How a reading goes, naming in step 3 only the sources whose tools are in `names`."""
-    sources = [words for tool, words in _SOURCE_WORDS if tool in names]
+    computer = files_computer.word()
+    sources = [words.format(computer=computer) for tool, words in _SOURCE_WORDS if tool in names]
     listed = (
         ", ".join(sources[:-1]) + " and " + sources[-1] if len(sources) > 1 else "".join(sources)
     )

@@ -63,7 +63,7 @@ def words(folders: list[str], back_to: str) -> str:
         f" {', '.join(f'{name} ({path})' for name, path in named)} opened to Atlas"
         f" after the documents were read back, so no reading has read what is in {them}. Read"
         f" every document in {them} back to {back_to}, newest first: list them with"
-        " ListChangedMacDocuments from that day and Read (its machineId) each whose path is in"
+        " ListChangedComputerDocuments from that day and Read (its machineId) each whose path is in"
         f" {them}; the documents elsewhere are read already. Write the pages as you go, and once"
         " done log `documents | read <the folder's name> whole`."
     )

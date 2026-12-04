@@ -36,6 +36,7 @@ from atlas.harness.prompt_sentences import (
 )
 from atlas.harness.prompt_text import TASK_NOTE_TERMS
 from atlas.harness.rep_time import CURRENT_TIME, conversation_started
+from atlas.harness.rolodex_kept import kept_as_it_is
 from atlas.harness.subagent_prompt import utc_offset
 from atlas.harness.subagent_prompt_text import time_section, user_line
 from atlas.source_evidence import context_of
@@ -170,7 +171,7 @@ def build(
         ),
         # A run nobody watches has only some of the chat's keeping tools, and saves to Heard.
         text.memory(names, users_own=live),
-        text.PEOPLE_AND_COMPANIES if live else text.people_and_companies(names),
+        kept_as_it_is(text.PEOPLE_AND_COMPANIES) if live else text.people_and_companies(names),
         text.WHERE_THINGS_GO if live else text.where_things_go(names, users_own=False),
         proactivity(users_chat=kind.users_chat),
         _with_rules(nobody_asked.routines_and_briefs(kind), load_first, ("writing-routines",)),
@@ -242,10 +243,10 @@ def _code_changes(names: frozenset[str], *, live: bool) -> str:
             "message mentions, hands off to or reports on (its result too), every time. The card "
             f"never replaces the text, and in your words it is the job, never a card. {DONT_POLL}"
             " Share the pull request when it's done.",
-            "- A launch or follow-up that waits on its card (the user's Mac set to Ask every "
+            "- A launch or follow-up that waits on its card (a Mac of the user's set to Ask every "
             "time, or an Auto Review block): the card is the ask, so send no "
             "message about it, and run nothing first that needs a card of its own (a command "
-            "on their Mac to look around); the job does its own looking.",
+            "on the user's computer to look around); the job does its own looking.",
             FOLLOW_UP_THE_SAME_JOB,
             LEAVE_A_JOBS_WORK_TO_IT,
             JOBS_QUESTION,

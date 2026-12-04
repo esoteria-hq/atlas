@@ -298,11 +298,13 @@ function startAtlas(): void {
     const trayPorts: TrayPorts = {
       state: () => ({ ...keys.state(), meeting: keys.meetings.state, update: updates.state() }),
       onChange: (listener) => {
+        const stopKeys = keys.onKeysChange(listener);
         const stopMeetings = keys.meetings.subscribe(listener);
         const stopUpdates = updates.onState(listener);
         const stopNeeds = needs.onChange(listener);
         const stopReach = signIn.onReach(listener);
         return () => {
+          stopKeys();
           stopMeetings();
           stopUpdates();
           stopNeeds();
@@ -429,6 +431,8 @@ interface VoiceRuntime {
   pressing(): boolean;
   meetings: MeetingController;
   state(): Omit<TrayState, "meeting" | "update">;
+  /** Calls `listener` each time the keys or how they work change; returns how to stop. */
+  onKeysChange(listener: () => void): () => void;
   dictate(): void;
   compose(): void;
   notice(text: string): void;
@@ -516,8 +520,21 @@ function startKeys({
     signIn,
   });
   const { controller } = compose;
-  const keyChoices = startKeyChoices(helper, dictate, compose, (on) => keyWatch.capturing(on));
-  const keyWatch = startKeyWatch(helper, dictate, keyChoices);
+  const keysListeners = new Set<() => void>();
+  const keysChanged = () => {
+    for (const listener of keysListeners) listener();
+  };
+  const keyChoices = startKeyChoices(
+    helper,
+    dictate,
+    compose,
+    {
+      capturing: (on) => keyWatch.capturing(on),
+      taken: (keys) => keyWatch.setTaken(keys),
+    },
+    keysChanged,
+  );
+  const keyWatch = startKeyWatch(helper, dictate, keyChoices, keysChanged);
   interruptKeys = () => {
     dictate.gesture.interrupt();
     compose.gesture.interrupt();
@@ -555,7 +572,12 @@ function startKeys({
       dictate: dictate.controller.state,
       compose: controller.state,
       keys: keyChoices.choices,
+      keysHealth: keyWatch.now,
     }),
+    onKeysChange: (listener) => {
+      keysListeners.add(listener);
+      return () => keysListeners.delete(listener);
+    },
     dictate: () => {
       onUse();
       if (dictate.controller.state === "listening") dictate.gesture.finishFromMenu();
@@ -620,7 +642,8 @@ function startKeyChoices(
   helper: Helper,
   dictate: Dictate,
   compose: Compose,
-  capturing: (on: boolean) => void,
+  keyWatch: { capturing(on: boolean): void; taken(keys: KeyName[]): void },
+  onChanged: () => void,
 ): KeyChoicesRunner {
   const dictateShortcut = new KeyShortcut({
     key: "dictate",
@@ -641,11 +664,13 @@ function startKeyChoices(
     changed: (choices: KeyChoices) => {
       for (const window of BrowserWindow.getAllWindows())
         tell(window.webContents, keysEdge.channels.changed, keptKeyChoices(choices));
+      onChanged();
     },
     capturing: (on) => {
-      capturing(on);
+      keyWatch.capturing(on);
       void helper.suspendKeys(on);
     },
+    taken: keyWatch.taken,
   });
   answerKeyChoices(runner);
   return runner;
@@ -679,7 +704,12 @@ function keyName(choices: KeyChoices, which: KeyName): string {
 /** Whether the keys work, watched once onboarding arms them (keys.ts `KeyWatch`): served to every
  * window, tried again and the globe key set to Do Nothing from Settings. While fn can't be heard,
  * Dictate is on a backup chord a system shortcut holds. */
-function startKeyWatch(helper: Helper, dictate: Dictate, keyChoices: KeyChoicesRunner): KeyWatch {
+function startKeyWatch(
+  helper: Helper,
+  dictate: Dictate,
+  keyChoices: KeyChoicesRunner,
+  onChanged: () => void,
+): KeyWatch {
   const mac = process.platform === "darwin";
   const watch = new KeyWatch({
     helper,
@@ -709,6 +739,7 @@ function startKeyWatch(helper: Helper, dictate: Dictate, keyChoices: KeyChoicesR
     changed: (health) => {
       for (const window of BrowserWindow.getAllWindows())
         tell(window.webContents, keysEdge.part.onHealth, health);
+      onChanged();
     },
     log: (line) => console.warn(`[keys] ${line}`),
   });
@@ -739,7 +770,6 @@ function finishKeySetup(
   void onboarded
     .then(() => {
       const held = keyChoices.hold();
-      keyWatch.setTaken(held);
       // A key another app holds is said in Settings › Keys and the menu bar, never by opening the
       // capsule unasked (P13).
       for (const taken of held)

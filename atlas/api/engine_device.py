@@ -2,22 +2,30 @@
 where it owns its computer's files (`local_folders.owns_files_here`: a Self-hosted Atlas off a
 Mac), with Files on while a folder of it is open, and told again at each pass when config.yaml
 switches a folder or a folder comes or goes, as a Mac's switches are, so the Rolodex's readings
-read a folder newly open
+read a folder newly open; and what the model and the user call that computer
+(`files_computer`: a computer, or a PC under Windows, and the Mac too while a Mac app has Files
+on, even asleep; and whether a Mac app has Commands on, which Shell tells of)
 (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md)."""
 
+import platform as platforms
 import socket
+import sqlite3
 import sys
 from pathlib import Path
 
+from atlas import files_computer
 from atlas.api.engine_files import EngineFiles
 from atlas.devices import local_folders
 from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, OnTheLine
+from atlas.store import devices as stored
 
 
 class EngineDevice:
     """Keeps the engine's own Device on `devices`' line, on `platform` (`sys.platform`) with
-    `home` the user's home folder (else `local_folders.home`, read at each pass) and `name` the
-    computer's (else the platform's word for it, as "This PC", else its host name)."""
+    `home` the user's home folder (else `local_folders.home`, read at each pass), `name` the
+    computer's (else the platform's word for it, as "This PC", else its host name) and `kernel`
+    its kernel's release (`platform.release()`), which tells a Windows PC's Linux apart
+    (`local_folders.computer_platform`)."""
 
     def __init__(
         self,
@@ -26,11 +34,13 @@ class EngineDevice:
         platform: str = sys.platform,
         home: Path | None = None,
         name: str | None = None,
+        kernel: str | None = None,
     ) -> None:
         self._devices = devices
         self._platform = platform
         self._home = home
         self._name = name
+        self._kernel = kernel
         self._files: EngineFiles | None = None
         self._device: OnTheLine | None = None
 
@@ -64,3 +74,18 @@ class EngineDevice:
             )
         elif (device.connectors, device.files_open) != (frozenset(connectors), opened):
             self._devices.switched(device, connectors, opened)
+        # A Mac app with Files on answers for that Mac's files, in the Mac's words, asleep too: a
+        # chat begun while it sleeps keeps the Mac's tools for when it wakes, and is told of both.
+        # A Mac app with Commands on runs Shell's commands, which Shell tells of in the Mac's words.
+        database = self._devices.database
+        kernel = platforms.release() if self._kernel is None else self._kernel
+        files_computer.engine_reads_on(
+            local_folders.computer_platform(self._platform, kernel),
+            beside_a_mac=_a_mac_with(database, "mac_files"),
+            mac_commands=_a_mac_with(database, "mac_commands"),
+        )
+
+
+def _a_mac_with(database: sqlite3.Connection, connector: str) -> bool:
+    """Whether a Mac app is remembered with `connector` on, awake or asleep."""
+    return any(mac.platform == "macos" for mac in stored.with_connector(database, connector))

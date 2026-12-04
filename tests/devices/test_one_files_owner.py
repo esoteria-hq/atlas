@@ -4,12 +4,16 @@ words when Files has nothing to read say where to switch it on where the engine 
 
 from collections.abc import Iterator
 from contextlib import closing
+from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
-from atlas import paths
+from atlas import files_computer, paths
 from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, JsonObject, NotAnswered
 from atlas.store.db import connect
+from atlas.tools.on_the_mac import used_last
+from atlas.tools.registry import ToolContext, off_the_line
 
 pytestmark = pytest.mark.anyio
 
@@ -116,3 +120,71 @@ async def test_a_computer_named_with_files_off_is_switched_on_in_atlas_on_that_c
         "Files isn't switched on for Framework. They can switch it on in Atlas on that computer:"
         " Connectors, Add an app, the Files tile."
     )
+
+
+async def test_the_engines_own_device_is_reached_by_its_name_as_well_as_its_id(
+    devices: Devices,
+) -> None:
+    engine, app = _Line(), _Line()
+    devices.attach(
+        ENGINE_DEVICE_ID, name="framework", platform="linux", connectors=["mac_files"], line=engine
+    )
+    devices.attach("pc-1", name="framework", platform="linux", connectors=[], line=app)
+
+    answered = await devices.ask(
+        "mac_files", "files.read", {}, within_s=5, changes=False, device_id="Framework"
+    )
+
+    assert answered.device_id == ENGINE_DEVICE_ID
+    assert (engine.asked, app.asked) == (["files.read"], [])
+
+
+async def test_off_a_mac_a_machine_id_no_computer_has_is_told_the_ids_there_are(
+    devices: Devices,
+) -> None:
+    files_computer.engine_reads_on("linux")
+    devices.attach(
+        ENGINE_DEVICE_ID, name="framework", platform="linux", connectors=["mac_files"], line=_Line()
+    )
+
+    with pytest.raises(NotAnswered) as refused:
+        await devices.ask(
+            "mac_files", "files.read", {}, within_s=5, changes=False, device_id="MacBook Pro"
+        )
+
+    assert str(refused.value) == (
+        "MacBook Pro is no machineId of the user's computers. framework's is engine: pass that"
+        " as machineId, or leave machineId out."
+    )
+    assert not refused.value.away
+
+
+def test_a_file_opened_or_changed_goes_to_the_mac_never_to_the_engines_own_device(
+    devices: Devices,
+) -> None:
+    devices.attach(
+        "mac-1", name="MacBook", platform="macos", connectors=["mac_files"], line=_Line()
+    )
+    engine = devices.attach(
+        ENGINE_DEVICE_ID, name="atlas-box", platform="linux", connectors=["mac_files"], line=_Line()
+    )
+    devices.active(engine)
+
+    assert used_last(cast(ToolContext, SimpleNamespace(devices=devices)), "mac_files") == "mac-1"
+
+
+def test_while_the_mac_sleeps_its_own_file_tools_are_held_back_though_the_engine_reads_files(
+    devices: Devices,
+) -> None:
+    mac = devices.attach(
+        "mac-1", name="MacBook", platform="macos", connectors=["mac_files"], line=_Line()
+    )
+    devices.detach(mac)
+    devices.attach(
+        ENGINE_DEVICE_ID, name="atlas-box", platform="linux", connectors=["mac_files"], line=_Line()
+    )
+
+    # The Mac's tools wait for it to wake; reading files goes on through the engine's own Device.
+    assert off_the_line(["OpenMacFile", "SearchComputerFiles"], devices, asked=True) == {
+        "OpenMacFile"
+    }

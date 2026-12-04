@@ -6,11 +6,19 @@ call carries on once allowed, or says the Mac "has not granted" it."""
 
 import asyncio
 
-from atlas.devices.devices import Answered, Devices, JsonObject, NotAnswered, Refused
+from atlas.devices.devices import (
+    ENGINE_DEVICE_ID,
+    Answered,
+    Devices,
+    JsonObject,
+    NotAnswered,
+    Refused,
+)
 from atlas.integrations.providers import Providers
 from atlas.store import sessions
 from atlas.tools.coding_tool_homes import refused_there
-from atlas.tools.registry import WITHOUT_THE_MAC, ToolContext, tool_error
+from atlas.tools.computer_away import without_the_users_computer
+from atlas.tools.registry import ToolContext, tool_error
 
 # How long a chat's Mac tool waits for the user to let Atlas in, and how often it asks again.
 PERMISSION_WAIT_S = 600
@@ -91,7 +99,7 @@ async def ask_mac(
 def without_the_mac(error: NotAnswered) -> dict[str, str]:
     """What a call no Mac answered tells the model besides why: while the Mac is asleep, gone or
     silent, to do the rest of the work without it."""
-    return {"next": WITHOUT_THE_MAC} if error.away and not error.stopped else {}
+    return {"next": without_the_users_computer()} if error.away and not error.stopped else {}
 
 
 def _waits_in_chat(context: ToolContext, connector: str) -> bool:
@@ -185,8 +193,10 @@ async def wait_a_while(context: ToolContext, seconds: float) -> bool:
 
 def on_mac(answered: Answered) -> dict[str, str]:
     """The Mac an answer came from, as every Mac tool's result names it: `mac` and its
-    `machineId` (ListMachines's), which the next call passes to stay on it."""
-    return {"mac": answered.device_name, "machineId": answered.device_id}
+    `machineId` (ListMachines's), which the next call passes to stay on it; the engine's own
+    Device, which is no Mac, as `computer`."""
+    key = "computer" if answered.device_id == ENGINE_DEVICE_ID else "mac"
+    return {key: answered.device_name, "machineId": answered.device_id}
 
 
 def used_last(context: ToolContext, connector: str) -> str | None:
@@ -195,5 +205,6 @@ def used_last(context: ToolContext, connector: str) -> str | None:
     devices = context.devices
     if not isinstance(devices, Devices):
         return None
-    on = devices.switched_on(connector)
+    # The engine's own Device reads files but opens and changes none: those go to a Mac.
+    on = [d for d in devices.switched_on(connector) if d.device_id != ENGINE_DEVICE_ID]
     return on[0].device_id if on else None

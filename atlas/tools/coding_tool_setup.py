@@ -156,9 +156,9 @@ _SCHEMA: JsonObject = {
         " credentials from the user. Never copy configuration or credentials. It is the only"
         " way into that setup: when the user asks how they use Claude Code or Codex, call it"
         " first, and never read ~/.claude, ~/.claude.json or ~/.codex yourself with Read,"
-        " Shell or a command on their Mac, nor look for another way in when one is refused. Not"
-        " for a project's own files or instructions on the Mac: read those with Read and its"
-        " machineId."
+        " Shell or a command on the user's computer, nor look for another way in when one is"
+        " refused. Not for a project's own files or instructions on the user's computer: read"
+        " those with Read and its machineId."
     ),
     "parameters": {
         "type": "object",
@@ -180,6 +180,6 @@ register(
     fetch_connected_activity,
     needs=OnTheMac(CONNECTOR),
     card=_card,
-    namespace="mac",
+    namespace="computer",
     step=Step(("read", "your coding tool setup"), about=_step),
 )

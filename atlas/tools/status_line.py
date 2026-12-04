@@ -70,7 +70,7 @@ def kind_of_namespace(namespace: Namespace) -> StatusKind:
             return "slack"
         case "calendar":
             return "calendar"
-        case "mac":
+        case "computer" | "mac":
             return "on_your_computer"
         case "email":
             return "mail"

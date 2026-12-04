@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +20,35 @@ def service(data_dir: Path) -> Iterator[TestClient]:
     """Functional dialog workflows use the production operation budget."""
     with service_on(data_dir, give_up_after=25) as client:
         yield client
+
+
+@pytest.fixture
+def dismiss_from_screen(monkeypatch: pytest.MonkeyPatch) -> Callable[[TestClient], None]:
+    """Dismiss a real dialog through the browser, as a user would on the Screen."""
+    send = CDPClient.send_raw
+    clicked_target: tuple[CDPClient, str | None] | None = None
+
+    async def observe_protocol(
+        client: CDPClient, method: str, params: Any = None, session_id: str | None = None
+    ) -> dict[str, Any]:
+        nonlocal clicked_target
+        if method == "Input.dispatchMouseEvent" and params.get("type") == "mouseReleased":
+            clicked_target = (client, session_id)
+        return await send(client, method, params, session_id)
+
+    monkeypatch.setattr(CDPClient, "send_raw", observe_protocol)
+
+    def dismiss(service: TestClient) -> None:
+        async def cancel() -> None:
+            assert clicked_target is not None
+            client, session_id = clicked_target
+            async with asyncio.timeout(2):
+                await send(client, "Page.handleJavaScriptDialog", {"accept": False}, session_id)
+
+        assert service.portal is not None
+        service.portal.call(cancel)
+
+    return dismiss
 
 
 def test_confirmation_is_observed_before_its_effect_and_accepts_only_checked_scope(
@@ -132,7 +161,10 @@ def test_before_unload_requires_a_checked_decision_and_reports_the_result(
 
 
 def test_dialog_authority_does_not_outlive_its_original_action_deadline(
-    data_dir: Path, pages: str, monkeypatch: pytest.MonkeyPatch
+    data_dir: Path,
+    pages: str,
+    monkeypatch: pytest.MonkeyPatch,
+    dismiss_from_screen: Callable[[TestClient], None],
 ) -> None:
     from types import SimpleNamespace
 
@@ -174,23 +206,12 @@ def test_dialog_authority_does_not_outlive_its_original_action_deadline(
         assert refused.status_code == 409, refused.text
         assert "expired" in refused.json()["error"]
         assert handled == 0
+        dismiss_from_screen(service)
 
 
 def test_human_dismissal_during_take_over_allows_a_fresh_read_after_hand_back(
-    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+    service: TestClient, pages: str, dismiss_from_screen: Callable[[TestClient], None]
 ) -> None:
-    original = CDPClient.send_raw
-    clicked_target: tuple[CDPClient, str | None] | None = None
-
-    async def observe_protocol(
-        client: CDPClient, method: str, params: Any = None, session_id: str | None = None
-    ) -> dict[str, Any]:
-        nonlocal clicked_target
-        if method == "Input.dispatchMouseEvent" and params.get("type") == "mouseReleased":
-            clicked_target = (client, session_id)
-        return await original(client, method, params, session_id)
-
-    monkeypatch.setattr(CDPClient, "send_raw", observe_protocol)
     opened = open_page(service, f"{pages}/dialogs.html")
     clicked = service.post(
         "/browser/click", json={**ASKER, "ref": ref_of(opened, "button", "Save record")}
@@ -207,15 +228,7 @@ def test_human_dismissal_during_take_over_allows_a_fresh_read_after_hand_back(
         == 409
     )
 
-    async def human_cancels() -> None:
-        # External protocol input simulates the rep dismissing their dialog on the Screen.
-        assert clicked_target is not None
-        client, session_id = clicked_target
-        async with asyncio.timeout(2):
-            await original(client, "Page.handleJavaScriptDialog", {"accept": False}, session_id)
-
-    assert service.portal is not None
-    service.portal.call(human_cancels)
+    dismiss_from_screen(service)
     returned = service.post("/screen/hand-back")
     assert returned.status_code == 200, returned.text
     read = service.post("/browser/snapshot", json=ASKER)
@@ -226,7 +239,10 @@ def test_human_dismissal_during_take_over_allows_a_fresh_read_after_hand_back(
 
 
 def test_dialog_text_cannot_leak_a_credential_field_created_by_the_triggering_click(
-    service: TestClient, pages: str, caplog: pytest.LogCaptureFixture
+    service: TestClient,
+    pages: str,
+    caplog: pytest.LogCaptureFixture,
+    dismiss_from_screen: Callable[[TestClient], None],
 ) -> None:
     opened = open_page(service, f"{pages}/dialogs.html")
     caplog.set_level(logging.DEBUG)
@@ -238,11 +254,14 @@ def test_dialog_text_cannot_leak_a_credential_field_created_by_the_triggering_cl
     assert "dialog-private-value-729" not in clicked.text
     assert "private" in clicked.text.lower() or "credential" in clicked.text.lower()
     assert all("dialog-private-value-729" not in record.getMessage() for record in caplog.records)
+    dialog = clicked.json().get("dialog")
+    if dialog and dialog["state"] == "pending":
+        dismiss_from_screen(service)
 
 
 @pytest.mark.parametrize("change", ["stop", "supersede"])
 def test_a_pending_dialog_cannot_cross_a_stopped_or_new_execution(
-    service: TestClient, pages: str, change: str
+    service: TestClient, pages: str, change: str, dismiss_from_screen: Callable[[TestClient], None]
 ) -> None:
     owner = {**ASKER, "task_id": "dialog-owner", "epoch": 1}
     assert service.post("/tasks/claim", json=owner).status_code == 200
@@ -269,6 +288,7 @@ def test_a_pending_dialog_cannot_cross_a_stopped_or_new_execution(
     assert (
         service.post("/browser/dialog-evidence", json={**identity, "epoch": 2}).status_code == 409
     )
+    dismiss_from_screen(service)
 
 
 def test_a_confirmed_save_can_report_its_following_alert_without_another_input(
@@ -293,7 +313,10 @@ def test_a_confirmed_save_can_report_its_following_alert_without_another_input(
 
 
 def test_an_uncertain_dialog_response_is_not_retried_or_treated_as_a_crashed_tab(
-    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+    service: TestClient,
+    pages: str,
+    monkeypatch: pytest.MonkeyPatch,
+    dismiss_from_screen: Callable[[TestClient], None],
 ) -> None:
     opened = open_page(service, f"{pages}/dialogs.html")
     clicked = service.post(
@@ -335,6 +358,7 @@ def test_an_uncertain_dialog_response_is_not_retried_or_treated_as_a_crashed_tab
         == 409
     )
     assert attempts == 1
+    dismiss_from_screen(service)
 
 
 @pytest.mark.parametrize(
@@ -345,7 +369,12 @@ def test_an_uncertain_dialog_response_is_not_retried_or_treated_as_a_crashed_tab
     ],
 )
 def test_native_dialog_argument_coercion_cannot_bypass_the_private_field_audit(
-    service: TestClient, pages: str, caplog: pytest.LogCaptureFixture, button: str, secret: str
+    service: TestClient,
+    pages: str,
+    caplog: pytest.LogCaptureFixture,
+    button: str,
+    secret: str,
+    dismiss_from_screen: Callable[[TestClient], None],
 ) -> None:
     opened = open_page(service, f"{pages}/dialogs.html")
     caplog.set_level(logging.DEBUG)
@@ -356,6 +385,8 @@ def test_native_dialog_argument_coercion_cannot_bypass_the_private_field_audit(
     assert secret not in clicked.text
     assert "withheld" in clicked.json()["dialog"]["message"]
     assert all(secret not in record.getMessage() for record in caplog.records)
+    if clicked.json()["dialog"]["state"] == "pending":
+        dismiss_from_screen(service)
 
 
 def test_an_alert_on_the_confirmed_destination_retains_navigation_readiness(

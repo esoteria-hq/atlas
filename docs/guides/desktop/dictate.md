@@ -61,5 +61,14 @@ is said of the tap's trouble, and its keys and the paste hint are named as Windo
 (Ctrl, Alt, Win; `pcKeyNames`, `src/shared/keys.ts`); the rail's Search key reads Ctrl K. Its
 Dictate hints (the ask box's `Tap Alt Shift Space to dictate`, the capsule's `… and speak`) name
 the backup chord main holds there, tapped, never fn's Right Ctrl (`dictateKeysNow`,
-`src/shared/key-health.ts`); Settings › Voice and keys still shows Right Ctrl on the Dictate row,
-beside the line naming the backup.
+`src/shared/key-health.ts`). Settings › Voice and keys' Dictate row, the tray's
+`Start dictation (…)` and the window's key notices name that chord too (`dictateKeyWord`): it is
+Alt+Shift+Space (`FN_STAND_IN`) unless another app holds that, when the row says
+`Another app uses Alt+Shift+Space, so Dictate is on Ctrl+Shift+Space.` When another app holds
+every backup chord, `KeyWatch` puts Dictate in the keys another app holds, so Settings and the
+top bar say `Another app uses Alt+Shift+Space.` with Choose another key, as they do for Talk to
+Atlas's Alt+Space; Linux offers that button as a Mac does. The refusal when Talk to Atlas is
+pressed on Dictate's key names Alt+Shift+Space. No key is held there (`keysHold`): only the system's shortcuts hear a key, each press a tap
+(`main/key-shortcut.ts`), so both rows say `Tap anywhere to start, and tap again to stop.` with
+no Hold or Tap choice, the Keys group reads `Tap one anywhere on this computer`, and every hint
+says Tap.
