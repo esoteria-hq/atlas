@@ -9,6 +9,7 @@ server, a Mac) whether a Mac app is the user's: none while every computer rememb
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Literal
 
 # The machineId of the engine's own Device (`devices.ENGINE_DEVICE_ID`), the computer Atlas runs on.
 ENGINE_MACHINE_ID = "engine"
@@ -64,12 +65,19 @@ def an_app_records_glances() -> bool:
     return _computers.mac or _computers.commands or _computers.windows_app
 
 
-def apps_word() -> str:
-    """The computer whose apps Apps drives, as "your …" names it: "PC" while a Windows app is the
-    user's and no Mac app is, "computer" while both are, else "Mac"."""
+def apps_computer() -> Literal["Mac", "PC", "computer"] | None:
+    """The computer whose apps Apps drives, as "your …" names it: "Mac" while a Mac app is the
+    user's, "PC" while a Windows app is, "computer" while both are; None while neither is (Linux),
+    where Apps drives no app."""
+    a_mac = _computers.mac or _computers.commands
     if not _computers.windows_app:
-        return "Mac"
-    return "computer" if _computers.mac or _computers.commands else "PC"
+        return "Mac" if a_mac else None
+    return "computer" if a_mac else "PC"
+
+
+def apps_word() -> str:
+    """The computer whose apps Apps drives (`apps_computer`), "Mac" while no app is the user's."""
+    return apps_computer() or "Mac"
 
 
 def both() -> bool:

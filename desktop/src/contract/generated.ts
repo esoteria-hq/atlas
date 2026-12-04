@@ -4241,7 +4241,7 @@ export interface LinearEventReceipt {
   duplicate: boolean;
 }
 
-// atlas.api.contracts.mac_app_grants: Settings › Auto-review › Apps on your Mac: the apps the user pressed Always allow for on a card
+// atlas.api.contracts.mac_app_grants: Settings › Auto-review › Apps on your Mac (or PC): the apps the user pressed Always allow for
 
 /** One app the user always allows Atlas to use on their Mac. */
 export interface MacAppGrant {
@@ -4250,11 +4250,14 @@ export interface MacAppGrant {
   granted_at: number;
 }
 
+export type AppsComputer = "Mac" | "PC" | "computer";
+
 export type MacAppGrantsListParams = Record<string, never>;
 
 /** Every app the user always allows, by name. */
 export interface MacAppGrantsResult {
   apps: MacAppGrant[];
+  computer: AppsComputer | null;
 }
 
 export interface MacAppGrantsRemoveParams {

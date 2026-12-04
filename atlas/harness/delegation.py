@@ -14,7 +14,7 @@ import uuid
 from collections.abc import Callable, Sequence
 from typing import Protocol, cast
 
-from atlas import config
+from atlas import config, files_computer
 from atlas.browsing_place import has_browser
 from atlas.config import watches_videos
 from atlas.connector_tiles import mac_app_tile
@@ -348,6 +348,11 @@ class Delegations:
             return (
                 "userComputerUse runs only in a chat with the user, who is there to confirm "
                 "what it does on the user's computer."
+            )
+        if files_computer.apps_computer() is None:
+            return (
+                "Apps isn't available here: it works only through the Atlas app on a Mac or a"
+                " Windows PC, and the user has neither."
             )
         if not switched_on_somewhere(context, USERS_APPS):
             return (

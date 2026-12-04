@@ -1,13 +1,14 @@
-// Settings › Auto-review › Apps on your Mac (on your PC on Windows): the apps the user pressed Always allow for on an app
+// Settings › Auto-review › Apps on your Mac: the apps the user pressed Always allow for on an app
 // permission card ("Let Atlas use Numbers on your Mac?"), which Atlas uses without asking, each
 // with Remove, after which Atlas asks again the next time a request uses it
-// (`api/mac-app-grants.ts`). Auto Review still checks each change Atlas makes in them.
+// (`api/mac-app-grants.ts`). Auto Review still checks each change Atlas makes in them. The engine
+// names whose apps they are: a Mac's, a PC's where a Windows app is the user's, or the computer's
+// where both are; with neither (Linux) there are none, and no group.
 import { useState } from "react";
 import { useMacAppGrants, useRemoveMacAppGrant } from "../../api/mac-app-grants";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
-import { onWindows } from "../../lib/platform";
 import { useOffline } from "../../store/reach";
 import { Group, NotReady, OffNote, Row, ROWS, VALUE } from "./settings-parts";
 
@@ -22,8 +23,10 @@ export function MacAppGrantsSection() {
     if (!removed.ok) toast(`Atlas couldn't remove ${app}. It still uses it without asking.`);
     setRemoving(null);
   };
+  const computer = read.data?.computer;
+  if (read.data ? !computer : !read.isError) return null;
   return (
-    <Group title={onWindows() ? "Apps on your PC" : "Apps on your Mac"} anchor="mac-apps">
+    <Group title={computer ? `Apps on your ${computer}` : "Apps"} anchor="mac-apps">
       {!read.data ? (
         <NotReady failed={read.isError} onRetry={() => void read.refetch()} />
       ) : read.data.apps.length === 0 ? (

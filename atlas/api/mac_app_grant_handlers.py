@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from atlas import files_computer
 from atlas.api.contracts.mac_app_grants import (
     MacAppGrant,
     MacAppGrantsListParams,
@@ -38,7 +39,8 @@ def _granted(connection: RpcConnection) -> MacAppGrantsResult:
         apps=[
             MacAppGrant(bundle_id=each.bundle_id, app=each.app, granted_at=each.granted_at)
             for each in mac_app_grants.granted(connection.database)
-        ]
+        ],
+        computer=files_computer.apps_computer(),
     )
 
 
