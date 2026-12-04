@@ -44,9 +44,18 @@ class Account:
 
 @dataclass(frozen=True)
 class OnTheMac:
-    """A tool asks a Mac on the device line that has `connector` switched on ("apple_notes")."""
+    """A tool asks a Mac on the device line that has `connector` switched on ("apple_notes"); with
+    `macs_only`, a Mac app's Device alone, never the engine's own, which reads files but opens or
+    changes none."""
 
     connector: str
+    macs_only: bool = False
+
+    def reaches(self, on_the_line: list[object]) -> bool:
+        """Whether a Device among `on_the_line` (with the connector on) can answer the tool."""
+        return any(
+            not self.macs_only or getattr(d, "platform", None) == "macos" for d in on_the_line
+        )
 
 
 # What a tool can't work without; discovery says not_connected while nothing the user has serves it.

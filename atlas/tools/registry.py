@@ -221,7 +221,7 @@ def off_the_line(names: Collection[str], devices: object | None, *, asked: bool)
         name
         for name in names
         if isinstance(needs := needs_of(name), OnTheMac)
-        and not ask(needs.connector)
+        and not needs.reaches(cast(list[object], ask(needs.connector)))
         and stored_devices.with_connector(database, needs.connector)
     )
     if asked or not files_locked(devices):

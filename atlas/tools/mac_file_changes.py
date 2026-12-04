@@ -569,7 +569,7 @@ register(
     mac_file_open,
     # The engine's own Device only finds and reads files: these are a Mac's Atlas's alone.
     check_fn=files_computer.on_a_mac,
-    needs=OnTheMac("mac_files"),
+    needs=OnTheMac("mac_files", macs_only=True),
     namespace="mac",
     step=("open", "a file on your Mac"),
     effects=Effects(scope_checked=True, acts=True),
@@ -579,7 +579,7 @@ register(
     _CHANGE,
     mac_file_change,
     check_fn=files_computer.on_a_mac,
-    needs=OnTheMac("mac_files"),
+    needs=OnTheMac("mac_files", macs_only=True),
     card=_change_card,
     namespace="mac",
     step=("change", "a file on your Mac"),
@@ -590,7 +590,7 @@ register(
     _FROM_CLOUD_COMPUTER,
     copy_from_cloud_computer,
     check_fn=files_computer.on_a_mac,
-    needs=OnTheMac("mac_files"),
+    needs=OnTheMac("mac_files", macs_only=True),
     card=ActionCard(
         "Mac files",
         "Save {computer_path|a file} to your Mac",
