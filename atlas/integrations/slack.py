@@ -217,7 +217,7 @@ def slack_app(client_id: str, client_secret: str) -> OAuthApp:
 
 
 def consent_url(app: OAuthApp, *, redirect_uri: str, state: str, challenge: str) -> str:
-    """Slack's page, where the rep picks a workspace and allows Atlas's user scopes. Only a
+    """Slack's page, where the user picks a workspace and allows Atlas's user scopes. Only a
     public client (`_public`) sends PKCE's `challenge`."""
     query = {
         "client_id": app.client_id,
@@ -239,7 +239,7 @@ async def exchange_code(
     redirect_uri: str,
     now: float,
 ) -> Tokens:
-    """The rep's tokens for the code Slack's page gave, `now` being Unix seconds; a public
+    """The user's tokens for the code Slack's page gave, `now` being Unix seconds; a public
     client sends PKCE's `verifier`. With token rotation on, the access token lasts 12 hours and
     comes with a refresh token; an answer without one is refused, but a public client's, whose
     token then never expires. Raises OAuthError."""
@@ -295,7 +295,7 @@ def _client(app: OAuthApp) -> tuple[dict[str, str], httpx.Auth]:
 def _tokens(
     user: dict[str, Any], *, now: float, before: Tokens | None = None, rotates: bool = True
 ) -> Tokens:
-    """The rep's tokens in Slack's answer; scopes it leaves out are those `before` had. An
+    """The user's tokens in Slack's answer; scopes it leaves out are those `before` had. An
     answer with no refresh token is refused where Slack doesn't rotate the token (rotation off)."""
     access, refresh = user.get("access_token"), user.get("refresh_token", None if rotates else "")
     if not isinstance(access, str) or not isinstance(refresh, str):
