@@ -85,7 +85,7 @@ def test_a_new_mail_change_has_current_thread_context_before_open_items(
     # claims new mail reaches Atlas as it arrives; it says when Atlas last read it.
     mail = next(entry for entry in health if entry["product"] == "Gmail")
     assert mail["state"] == "none"
-    assert mail["reason"].startswith("Gmail doesn't tell Atlas of changes")
+    assert mail["reason"].startswith("Gmail doesn't tell Atlas of new mail")
     assert mail["last_observed_at"] is not None
     calendar = next(entry for entry in health if entry["product"] == "Calendar")
     assert calendar["state"] == "none"

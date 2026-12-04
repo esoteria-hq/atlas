@@ -334,8 +334,9 @@ meeting Atlas didn't record (`api.meeting_notes`, `brief_delivery._Notes`).
   thread before each look asks for the connectors, so the one-second look never counts on the
   event loop. A
   sign-in connector is offered when its provider is set up (its
-  client ID and secret are in the key file, Copper's among them; Apollo, needing none, always is); one that isn't is
-  listed, never connectable, and the desktop shows no tile for it. A key connector is always offered. A native connector's tile is
+  client ID and secret are in the key file, Copper's among them, or the user saved their own app
+  with it; Apollo, needing none, always is); one that isn't is
+  listed, never connectable, and the desktop shows no tile for it unless it offers an own app. A key connector is always offered. A native connector's tile is
   made from its entry (`atlas/native_connectors.py`: its name, shelf, line, reads, may draft, key
   help, settings and admin link), and each app of the apps table's from its entry as the table is
   at the call (its tile's words, key help and settings), after the native connectors on its
@@ -425,6 +426,38 @@ or task carries one (`docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.
 `projects` and `routine_projects` rows stay in the database, unread, until the move into the home
 folder (`.scratch/home-folder/issues/10-old-folders-move-into-the-home-folder-once.md`). Published output
 reads use Server storage without waking EC2.
+
+## The user's own app
+
+On an Atlas with no client of Esoteria's for a native connector (a Self-hosted Atlas), the user
+connects it through an OAuth app they register with the vendor themselves
+(`.scratch/own-app-connections/spec.md`): an own app. Its connector's tile carries `own_app` when
+its entry has `OwnAppSteps` and the key file holds no client for it (`Providers.own_app_steps`):
+the vendor's page, the steps, the return address to register, the scopes Atlas asks for where the
+vendor wants them by name (`scopes_asked`), and the saved app's client ID, never its secret.
+`connector.own_app.save` keeps the client ID and secret in a 0600 file per provider
+(`paths.own_app`, `integrations.own_apps`) and sets the provider up at once
+(`Providers.save_own_app`), so `connection.start` works straight after; `connector.own_app.remove`
+forgets it (`own_app_handlers.py`). Both are refused while an account of that provider is
+connected, whose next refresh would break, and where no own app is offered. The engine sets every
+saved own app up again as it starts. A sign-in through an own app returns to
+`sign_in_return.own_app_return`: the engine's own address with its loopback host written
+`localhost` (`http://localhost:8700/oauth/callback`), the one http host the vendors take; a page
+look (`page_changes`) leaves that address out, as it never changes while the engine runs. An own
+app's connector offers no admin link. GitHub, Link, QuickBooks (production keys take https only),
+Pipedrive (an app goes live only with a public callback) and Reddit (API access needs Reddit's
+approval) have no steps.
+
+Slack's sign-in returns only to https, so its own app is one whose token the user pastes
+(`OwnAppSteps.token`, a `PastedToken`; the sign-in's `OwnToken`): its `own_app` is the `token`
+kind, carrying the manifest (`slack.manifest`: Atlas's user scopes, no bot, token rotation off)
+and the token's name and prefix (`User OAuth Token`, `xoxp-`). The provider is set up with no
+client the first time it is asked for (`Providers.get`), and never signs in.
+`connector.own_app.connect` checks a pasted token (`SignIns.connect_token`: the prefix first, then
+`auth.test` and `users.info` through `slack.own_token`, refusals in the user's words) and keeps it
+as a sign-in keeps a Slack connection, with no refresh token and no expiry, so it is never
+refreshed; one Slack refuses later asks for a new token, as a refresh with no refresh token signs
+out (`slack.refresh`). Each token is a connection; `connector.own_app.save` refuses Slack.
 
 ## Notion and Obsidian
 

@@ -104,8 +104,47 @@ export type HowItConnects =
       /** Only an admin may sign in (Stripe's app): the rep can send their admin a link to sign
        * in with instead (`inviteAdmin`). */
       adminInvite?: boolean;
+      /** This Atlas connects through an app the user registers with the provider themselves (a
+       * Self-hosted Atlas): its client saved before the first Connect (`saveOwnApp`), or, where
+       * the provider's sign-in can't come back to this Atlas, its token pasted
+       * (`connectOwnApp`). */
+      ownApp?: OwnApp | null;
     }
   | ({ kind: "key" } & PastedKeys);
+
+/** The app a user registers with a provider in their own account, for an Atlas with no app of
+ * Esoteria's there: one whose client Atlas signs in through, or one whose token the user pastes. */
+export type OwnApp = OwnClientApp | OwnTokenApp;
+
+/** An own app Atlas signs in through: how to make it, and the one they saved. Its secret never
+ * comes back. */
+export interface OwnClientApp {
+  kind: "client";
+  /** The provider's page where the app is made. */
+  console: string;
+  steps: string[];
+  /** The address to register as the app's return address, exactly as written. */
+  returnAddress: string;
+  /** The scopes to add by name where the provider asks; empty where it doesn't. */
+  scopes: string[];
+  optionalScopes: string[];
+  /** The saved app's client ID; null until one is saved. */
+  clientId: string | null;
+}
+
+/** An own app made from Atlas's manifest, for a provider whose sign-in can't come back to this
+ * Atlas (Slack's returns only to https): the token it shows once installed connects the account,
+ * each token a connection of its own. */
+export interface OwnTokenApp {
+  kind: "token";
+  console: string;
+  steps: string[];
+  /** The manifest to paste into the provider's page as it is (JSON). */
+  manifest: string;
+  /** The token as the provider's page names it ("User OAuth Token"), and what it starts with. */
+  tokenName: string;
+  tokenPrefix: string;
+}
 
 export interface Connector {
   /** The connector's own id, or for one of the rep's connections to it, that connection's. */

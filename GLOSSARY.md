@@ -858,6 +858,10 @@ listed while connection is not yet available.
 The company whose sign-in or key a connection uses: Google, Microsoft, Slack, Notion, Linear, Figma, HubSpot, Salesforce, Pipedrive, GitHub, Apollo, Instantly, Clay, a public research source (ScrapeCreators, YouTube, X, Xquik, Reddit), Meta (for WhatsApp), an app of the apps table (Attio, Close, folk, Streak, Day.ai, Affinity, ActiveCampaign, Copper, Nutshell, Hunter, Prospeo, RocketReach, Anymail Finder, Findymail, Lusha, LeadMagic, Dropcontact, Bouncer, SignalHire, Tomba, Icypeas, FullEnrich, ZeroBounce, TheirStack, Store Leads, Explorium, Coresignal, Smartlead, n8n, Intercom, Calendly, Fireflies, Dropbox, Gamma, Canva, Miro, Atlassian, Asana, monday.com, ClickUp, Todoist, Airtable, Zoho CRM, Zoho Desk, Firecrawl, Mailgun, Exa, Apify, Bright Data, AgentMail, Twilio, Microsoft Dataverse or Glean), or one of the user's money apps: Stripe, Link, Ramp, Brex, Mercury, Expensify, Navan, QuickBooks, Xero or Zoho Books. One sign-in covers all of that provider's products the user allowed.
 _Avoid_: platform, vendor, service
 
+**Own app**:
+The OAuth app a user of a Self-hosted Atlas registers with a provider in their own account, so Atlas signs in to that provider through it rather than through an app of Esoteria's: the Connectors page shows the provider's steps and the return address to register, the user pastes its client ID and secret once, and Connect then works as with Esoteria's app. Offered only where Esoteria's client isn't set up; replaced or removed only while nothing is connected through it. Slack's sign-in can't return to an Atlas on the user's computer, so the user makes their Slack app from Atlas's manifest and pastes the User OAuth Token it shows instead, each token a connection.
+_Avoid_: custom OAuth app, BYO client, developer app
+
 **Apps table**:
 The one list of the CRMs, prospecting, scheduling, document and project apps Atlas reaches beyond its own connectors (Attio, Hunter, n8n, Calendly, Asana and the rest), an entry each: its shelf, how Atlas reaches it (its MCP server or its API), how the user connects it (a sign-in, or a key Atlas tests with a free read before keeping it), what its tile says, whether it is switched off, the read that says who the user is there, and its sheet: what it never offers, what it reads or changes at no cost, what spends credits and what launches a campaign. Adding an app is adding its entry and naming its provider wherever the wire and the desktop list providers and their sign-ins.
 _Avoid_: registry, catalogue (a catalogue is an API's list of actions), app config
@@ -967,7 +971,7 @@ A protected profile-local record tying a callback route to one exact connection,
 _Avoid_: subscription (the provider's side of it), webhook
 
 **Wake**:
-A due signal that makes Atlas read a source again or revisit an Open item: a provider notice, a quiet quarter hour on a Gmail or Google Calendar Google is set up to tell Atlas about (Google's notices can be lost, so Atlas reads it anyway), an approaching meeting or an Open item's next check. It carries no content, and a notice arriving during a read leaves another wake due rather than being lost.
+A due signal that makes Atlas read a source again or revisit an Open item: a provider notice, a quiet quarter hour on a Gmail or Google Calendar Google is set up to tell Atlas about (Google's notices can be lost, so Atlas reads it anyway), three minutes passing on mail nothing tells Atlas about (a Self-hosted Atlas has no push), an approaching meeting or an Open item's next check. It carries no content, and a notice arriving during a read leaves another wake due rather than being lost.
 
 **Echo**:
 A source change Atlas itself made, such as its own sent email or Slack message, known by that send's exact successful receipt. An echo is progress evidence and does not restart the same work; the user's own independent changes are never echoes.

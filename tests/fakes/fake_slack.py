@@ -18,6 +18,10 @@ address. Rotation: an access token lasts 12 hours on the fake clock (`token_expi
 `authed_user` with `fake.refreshes_nested`); each refresh token works once, and one used already
 answers `invalid_refresh_token` (`fake.refreshes`).
 
+`fake.install(workspace, member)` installs the user's own app, made from Atlas's manifest with
+token rotation off, and gives the User OAuth Token Slack shows on its OAuth & Permissions page
+(`xoxp-`): it never expires and has no refresh token.
+
 A token opens `auth.test`, `auth.revoke` (which kills it: `fake.revoked`), and the reading
 methods over its workspace's people, channels, messages and files (`fake.content(workspace)`; see
 `tests/fakes/slack_content.py`), as its member sees them; files.slack.com serves the workspace's
@@ -113,7 +117,8 @@ class _Grant:
 @dataclass(frozen=True)
 class _Access:
     grant: _Grant
-    expires_at: datetime
+    # None for a token that never expires (an app with token rotation off).
+    expires_at: datetime | None
 
 
 class FakeSlack(httpx.AsyncBaseTransport):
@@ -162,6 +167,18 @@ class FakeSlack(httpx.AsyncBaseTransport):
         granted = tuple(scopes if scopes is not None else SLACK_SCOPES)
         with self._lock:
             self._codes[code] = _Grant(workspace, member, granted, next(self._sign_ins))
+
+    def install(
+        self, workspace: SlackWorkspace, member: SlackMember, *, scopes: list[str] | None = None
+    ) -> str:
+        """`member` installs their own app to `workspace`: the User OAuth Token Slack shows."""
+        granted = tuple(scopes if scopes is not None else SLACK_SCOPES)
+        with self._lock:
+            token = f"xoxp-{next(self._ids)}-{member.member_id}-own"
+            self._tokens[token] = _Access(
+                _Grant(workspace, member, granted, next(self._sign_ins)), None
+            )
+        return token
 
     def content(self, workspace: SlackWorkspace) -> SlackContent:
         """What `workspace` holds: its people, channels and messages."""
@@ -270,7 +287,7 @@ class FakeSlack(httpx.AsyncBaseTransport):
             return _not_ok("not_authed" if not token else "invalid_auth")
         if refusal:
             return _not_ok(refusal)
-        if dead or self._clock() >= access.expires_at:
+        if dead or _expired(access, self._clock()):
             return _not_ok("token_expired")
         grant = access.grant
         needed = _NEEDS_SCOPE.get(method)
@@ -339,7 +356,7 @@ class FakeSlack(httpx.AsyncBaseTransport):
     def _download(self, path: str, access: _Access | None) -> httpx.Response:
         """A file's bytes from Slack's files host, to a token for its workspace; anyone else is
         sent to Slack's sign-in page, as Slack does."""
-        if access is None or self._clock() >= access.expires_at:
+        if access is None or _expired(access, self._clock()):
             return httpx.Response(302, headers={"location": "https://slack.com/signin"})
         file = self.content(access.grant.workspace).download(path)
         if file is None or file.external:
@@ -423,6 +440,10 @@ class FakeSlack(httpx.AsyncBaseTransport):
                 "user_id": grant.member.member_id,
             }
         )
+
+
+def _expired(access: _Access, now: datetime) -> bool:
+    return access.expires_at is not None and now >= access.expires_at
 
 
 def _bearer(headers: httpx.Headers) -> str:
