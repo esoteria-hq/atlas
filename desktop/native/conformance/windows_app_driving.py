@@ -131,7 +131,7 @@ def checks(binary: str) -> int:
                 drive(session, report, pid)
                 session.watch = None
                 session.foreground = None
-            windows_window_text.web_browsers(session, report, fixture)
+            windows_window_text.web_browsers(session, report, lambda: fixture(short_folder=True))
         launch_notepad(session, report)
     finally:
         session.close()
@@ -191,7 +191,12 @@ def running_pids(session: Session) -> set[int]:
 
 
 class fixture:
-    """The fixture app, built and running; its pid while inside the block."""
+    """The fixture app, built and running; its pid while inside the block. `short_folder` runs it
+    from its folder's 8.3 short name, as GitHub's Windows runner does (its temp folder is under
+    RUNNER~1)."""
+
+    def __init__(self, short_folder: bool = False) -> None:
+        self.short_folder = short_folder
 
     def __enter__(self) -> int:
         self.folder = tempfile.TemporaryDirectory(
@@ -202,7 +207,13 @@ class fixture:
             check=True,
             capture_output=True,
         )
-        self.exe = os.path.join(self.folder.name, "AtlasAppFixture.exe")
+        folder = self.folder.name
+        if self.short_folder:
+            folder = windows_window_text.powershell(
+                "(New-Object -ComObject Scripting.FileSystemObject).GetFolder("
+                f"'{folder.replace("'", "''")}').ShortPath"
+            ).strip()
+        self.exe = os.path.join(folder, "AtlasAppFixture.exe")
         self.process = subprocess.Popen(
             [self.exe],
             stdin=subprocess.PIPE,

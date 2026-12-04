@@ -47,7 +47,9 @@ internal static class WebBrowsers
     {
         if (Named.Contains(app.ProcessName)) return true;
         string? path;
-        try { path = app.MainModule?.FileName; }
+        // GetFullPath expands an 8.3 short name (RUNNER~1), as Command does the registry's path:
+        // a program started by its short path reports that path.
+        try { path = System.IO.Path.GetFullPath(app.MainModule?.FileName ?? ""); }
         catch { return false; }
         if (string.IsNullOrEmpty(path)) return false;
         if (Known.TryGetValue(path, out var known)) return known;
