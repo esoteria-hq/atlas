@@ -1,7 +1,7 @@
 // A coding job's folder on this Mac cleared away: all of it when the job is deleted
-// (`coding.remove`), and only a Project folder job's side copy once the job finished and its Work
-// branch is done, so side copies don't pile up and the user can delete the branch (git refuses to
-// delete a branch a worktree has checked out). The branch itself is never deleted, and a working
+// (`coding.remove`), and only a Project folder job's side copy once the job finished and the
+// branch it ended on is done, so side copies don't pile up and the user can delete the branch
+// (git refuses to delete a branch a worktree has checked out). The branch itself is never deleted, and a working
 // job's side copy never goes. Removal never follows a link the job planted. git runs on the
 // project out of the box with no hook and no file system monitor (`GIT`), from the project's own
 // git folder as the job's record keeps it, never through the side copy's `.git` file, which the
@@ -14,9 +14,9 @@ import { REPOSITORY } from "./box";
 import { quoted } from "./programs";
 import type { Run } from "./push";
 import { GIT, type SideCopy } from "./side-copy";
-import type { Kept } from "./turn";
+import { type Kept, pushedOf } from "./turn";
 
-/** Why a finished job's Work branch is done: its project or the branch is gone, the branch is
+/** Why the branch a finished job ended on is done: its project or the branch is gone, the branch is
  * merged into the branch the job targets, its pull request was merged or closed (a squash or a
  * rebase merge leaves the branch unmerged), or the branch it pushed is gone from the origin. */
 export type Done =
@@ -67,7 +67,7 @@ export interface ClearAwayPorts {
   run: Run;
 }
 
-/** Clears away the side copy of each finished Project folder job whose Work branch is done,
+/** Clears away the side copy of each finished Project folder job whose branch is done,
  * keeping its record and transcript; one that fails is logged and tried again the next time. */
 export async function clearDoneSideCopies(ports: ClearAwayPorts): Promise<void> {
   if (!existsSync(ports.jobs)) return;
@@ -97,14 +97,14 @@ async function clearIfDone(ports: ClearAwayPorts, kept: Kept, project: SideCopy)
   if (refused !== null) throw new Error(`git worktree prune said ${refused}`);
 }
 
-/** Why the job's Work branch is done, read from the project's own git folder and, for a branch it
- * pushed, its origin and pull request with the user's own sign-in; null while it isn't, or can't
- * be told. */
+/** Why the branch the job ended on (its Work branch unless it made or renamed another) is done,
+ * read from the project's own git folder and, for a branch Atlas pushed, its origin and pull
+ * request with the user's own sign-in; null while it isn't, or can't be told. */
 export async function doneBecause(run: Run, kept: Kept, project: SideCopy): Promise<Done | null> {
   if (isGone(project.common)) return "project_gone";
   const git = (args: string) =>
     run(`${GIT} --git-dir=${quoted(project.common)} ${args}`, project.common);
-  const branch = `refs/heads/${kept.work_branch}`;
+  const branch = `refs/heads/${kept.branch ?? kept.work_branch}`;
   const there = await git(`rev-parse --verify --quiet ${quoted(branch)}`);
   if (there.code === 1 && !there.output.trim()) return "branch_gone";
   if (there.code !== 0) return null;
@@ -113,9 +113,10 @@ export async function doneBecause(run: Run, kept: Kept, project: SideCopy): Prom
       return "merged";
     }
   }
-  if (kept.pr_url) {
+  const pushed = pushedOf(kept, kept.branch ?? kept.work_branch);
+  if (pushed?.prUrl) {
     const asked = await run(
-      `gh pr view ${quoted(kept.pr_url)} --json state --jq .state`,
+      `gh pr view ${quoted(pushed.prUrl)} --json state --jq .state`,
       project.common,
     );
     const state = asked.code === 0 ? asked.output.trim() : "";
@@ -123,7 +124,7 @@ export async function doneBecause(run: Run, kept: Kept, project: SideCopy): Prom
     if (state === "CLOSED") return "pull_request_closed";
     if (state === "OPEN") return null;
   }
-  if (!kept.pushed && !kept.pr_url) return null;
+  if (!pushed?.pushed && !pushed?.prUrl) return null;
   const origin = await git(`ls-remote --heads origin ${quoted(branch)}`);
   return origin.code === 0 && !origin.output.trim() ? "gone_from_origin" : null;
 }

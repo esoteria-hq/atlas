@@ -133,8 +133,44 @@ describe("a Project folder job's push on this Mac", { timeout: 30_000 }, () => {
     await until(() => ended.length === 1);
 
     const theirs = git(join(home, PROJECT), "rev-parse", BRANCH);
+    expect(ended[0]?.branch).toBe(BRANCH);
     expect(ended[0]?.commits?.map((each) => each.sha)).toEqual([theirs]);
     expect(git(github, "rev-parse", `refs/heads/${BRANCH}`)).toBe(theirs);
+  });
+
+  it("pushes the branch its side copy ended on, counting the user's own commits that went with it", async () => {
+    const { home, github, runner, ended } = mac("branch-new", { project: "github" });
+
+    await runner.handlers["coding.start"]({ ...IN_PROJECT, starting_ref: "release" });
+    await until(() => ended.length === 1);
+
+    const project = join(home, PROJECT);
+    expect(ended[0]).toMatchObject({
+      state: "done",
+      branch: "feature/x",
+      not_pushed: null,
+      pr_url: "https://github.com/acme/site/pull/7",
+      pushed_users_commits: 1,
+    });
+    expect(ended[0]?.commits?.map((each) => each.subject)).toEqual(["Fix the login loop"]);
+    expect(git(github, "rev-parse", "refs/heads/feature/x")).toBe(
+      git(project, "rev-parse", "feature/x"),
+    );
+    expect(git(project, "rev-parse", "refs/remotes/origin/feature/x")).toBe(
+      ended[0]?.commits?.[0]?.sha,
+    );
+  });
+
+  it("pushes a Work branch the job renamed under its new name", async () => {
+    const { home, github, runner, ended } = mac("branch-renamed", { project: "github" });
+
+    await runner.handlers["coding.start"](IN_PROJECT);
+    await until(() => ended.length === 1);
+
+    expect(ended[0]).toMatchObject({ state: "done", branch: "feature/renamed", not_pushed: null });
+    expect(git(github, "rev-parse", "refs/heads/feature/renamed")).toBe(
+      git(join(home, PROJECT), "rev-parse", "feature/renamed"),
+    );
   });
 
   it("pushes to an origin elsewhere but opens no pull request, saying where the branch is", async () => {

@@ -3,7 +3,8 @@ run there by the desktop app as one long-running job in an Atlas folder of its o
 (`~/Atlas/coding-jobs/<job id>`), never in the user's own checkout: a picked Repository cloned
 there, or a side copy of one of the user's Project folders (`folder`, or a `repo` the user never
 picked whose origin a Project folder names), either from the launch's `starting_ref` when it names
-one, its Work branch pushed with the user's own sign-in on the Mac, its pull request opened with
+one, the branch it ends on (its Work branch unless it made another) pushed with the user's own
+sign-in on the Mac, its pull request opened with
 their `gh` when that is signed in
 (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
 docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md). The job
@@ -77,49 +78,51 @@ _SKILLS = (
     " Your coding skills fit this work: systematic-debugging, test-driven-development,"
     " code-review, simplify-code, spike, fix-ci and fix-merge-conflicts."
 )
-# How a job on the Mac takes its screenshots: Chrome's own sandbox can't start inside the Mac's
-# box (desktop/src/main/coding-jobs/box.ts), and Docker and other daemons are refused there.
+# How a job on a Mac takes its screenshots: Chrome's own sandbox can't start inside the job's box
+# (desktop/src/main/coding-jobs/box.ts), and Docker and other daemons are refused there.
 _BROWSER = (
     " Take screenshots with headless Chrome or Chromium started with --no-sandbox (Playwright"
-    " does this itself); its own sandbox can't start inside the Mac's."
+    " does this itself); Chrome's own sandbox can't start inside this job's."
 )
-# What a job on the Mac is told beside the user's task: the same work as on the cloud computer,
-# kept in its own folder, and what Atlas does with its Work branch, which no rule of git binds
+# What a job on a Mac is told beside the user's task, as facts: the same work as on the cloud
+# computer, kept in its own folder, git's settings kept in a file of its own, and which branch
+# Atlas pushes, which no rule of git binds
 # (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 _BRIEF = (
-    "Atlas, the user's assistant, handed you this coding job on the user's Mac. The repository is"
-    " the folder you work in, {what}, on its Work branch {branch}. Work only in"
-    " it: the Mac refuses a write anywhere else but its temporary folders and build caches, the"
-    " user's own copies of their repositories included. Find the cause before you"
-    " change anything, make the change the task asks for, run the tests, and commit your work on"
-    " this branch with clear messages as you go: it is the branch Atlas pushes."
-    + _SKILLS
-    + SHOW_IT_AND_SUM_UP
-    + _BROWSER
-    + ASK_THE_USER
+    "Atlas, the user's assistant, handed you this coding job on a Mac. The repository is the"
+    " folder you work in, {what}, on its Work branch {branch}. A write anywhere else is refused"
+    " but in its temporary folders and build caches, the user's own copies of their repositories"
+    " included. Find the cause before you change anything, make the change the task asks for, run"
+    " the tests, and commit your work with clear messages as you go. git config keeps its"
+    " settings in a file of this job's own and reads only that file (git remote -v names the"
+    " remotes)." + _SKILLS + SHOW_IT_AND_SUM_UP + _BROWSER + ASK_THE_USER
+)
+# How the branch goes, whichever it is: over Atlas's own push of it, else only made or moved on.
+_HOW_IT_GOES = (
+    " A branch Atlas pushed before goes as it stands, amended or rebased commits included, unless"
+    " someone else pushed to it since; a branch Atlas never pushed goes when it adds to what the"
+    " remote has. The remote's default branch and the branch the pull request goes into take"
+    " the work only through that pull request, so a job that ends on one has nothing pushed."
 )
 _PUSHED = (
-    " When you're done, Atlas pushes this branch with the user's own GitHub sign-in on this Mac"
-    " and opens its pull request from your summary. You have no GitHub sign-in here, so don't"
-    " push or open one yourself. Only this Work branch is pushed, as it stands then, amended or"
-    " rebased commits included, over Atlas's own earlier push of it but never over one someone"
-    " else made."
+    " When you're done, Atlas pushes the branch the repository is on, this Work branch or another"
+    " you made, with the user's own GitHub sign-in, and opens its pull request from your summary;"
+    " you have no GitHub sign-in here." + _HOW_IT_GOES
 )
-_STAYS = (
-    " This repository is new and stays in its folder on the user's Mac; there is nothing to push."
-)
+_STAYS = " This repository is new and stays in its folder; there is nothing to push."
 # A Project folder's job: its branch ends in the user's project, whose git data the side copy
 # shares with the user's own checkout.
 _IN_THE_PROJECT = (
-    " When you're done, the branch is in the user's project, and Atlas pushes it with the user's"
-    " own sign-in when the project has a remote, opening its pull request from your summary when"
-    " that is on GitHub. You have no sign-in here, so don't push or open one yourself. Only this"
-    " Work branch is pushed, as it stands then, amended or rebased commits included, over Atlas's"
-    " own earlier push of it but never over one someone else made. The project's git data is"
-    " shared with the user's own checkout: any git command works here (stash, tag, other"
-    " branches, rebase, gc), and the branches, tags and stashes you see are the user's too. Its"
-    " settings, hooks and info/ can't be written from here, so git config, git remote add and git"
-    " branch -m fail."
+    " When you're done, the branch is in the user's project, and Atlas pushes the branch the side"
+    " copy is on, this Work branch or another you made, with the user's own sign-in when the"
+    " project has a remote, opening its pull request from your summary when that is on GitHub;"
+    " you have no sign-in here."
+    + _HOW_IT_GOES
+    + " The project's git data is shared with the user's own checkout: any git command works here"
+    " (stash, tag, other branches, rebase, gc), and the branches, tags and stashes you see are the"
+    " user's too. The project's own settings, hooks and info/ stay the user's, so git remote add"
+    " fails and git branch -m renames the branch but reports an error; git checkout -b makes a"
+    " new branch cleanly."
 )
 
 
