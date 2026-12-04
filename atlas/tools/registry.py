@@ -20,6 +20,7 @@ from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from typing import cast
 
+from atlas import files_computer
 from atlas.browser_state import OnTheScreen as OnTheScreen  # for the tools, which declare theirs
 from atlas.connection_problems import capture_problems
 from atlas.connector_action_words import Drafts as Drafts  # for the tools, which declare theirs
@@ -245,6 +246,14 @@ def files_locked(devices: object | None) -> list[str]:
 WITHOUT_THE_MAC = "Do the rest of the work without the user's Mac; Mac work waits until it's back."
 
 
+def without_the_users_computer() -> str:
+    """`WITHOUT_THE_MAC`, naming the computer whose files Files reads as `files_computer` does."""
+    computer = files_computer.word()
+    if computer == "Mac":
+        return WITHOUT_THE_MAC
+    return f"Do the rest of the work without the user's {computer}; its files wait until it's back."
+
+
 def _mac_away(name: str, context: ToolContext) -> str:
     """The error for the Mac tool `name`, left out of the run while no Mac serves it
     (`off_the_line`): why it can't be reached now, as the Devices say (`Devices.unreachable`),
@@ -256,7 +265,7 @@ def _mac_away(name: str, context: ToolContext) -> str:
     if not (why := str(unreachable(needs.connector))):
         return ""
     away = name in off_the_line((name,), context.devices, asked=True)
-    return tool_error(why, **({"next": WITHOUT_THE_MAC} if away else {}))
+    return tool_error(why, **({"next": without_the_users_computer()} if away else {}))
 
 
 def _back_on_the_line(

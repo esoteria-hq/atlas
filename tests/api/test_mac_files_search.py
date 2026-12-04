@@ -6,7 +6,9 @@ from typing import Any, get_args
 
 from fastapi.testclient import TestClient
 
+from atlas import files_computer
 from atlas.api.contracts.mac_files import MacFileKind
+from atlas.devices.devices import ENGINE_DEVICE_ID
 from atlas.tools.on_the_mac import LOOK_AGAIN_S, NOT_GRANTED, PERMISSION_WAIT_S
 from atlas.tools.registry import definitions
 from tests.api.conftest import Waits
@@ -97,6 +99,25 @@ def test_a_search_with_more_matches_says_how_to_narrow_and_a_walk_says_spotlight
     message = tool_output(fake_openai)["message"]
     assert "More files matched" in message
     assert "Spotlight" in message
+
+
+def test_a_search_the_engines_own_device_answers_names_the_computer_never_spotlight(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    files_computer.engine_reads_on("linux")
+    with mac_on_the_line(
+        client, "mac_files", device_id=ENGINE_DEVICE_ID, name="framework", platform="linux"
+    ) as engine:
+        start_run(fake_openai, rpc, "SearchMacFiles", {"words": "Acme"})
+        ask = engine.next_ask()
+        engine.answer(ask, {"files": [PRICING_DECK], "more": False, "walked": True})
+        rpc.events_until_complete()
+
+    found = tool_output(fake_openai)
+    assert (found["computer"], found["machineId"]) == ("framework", ENGINE_DEVICE_ID)
+    assert "mac" not in found
+    assert "Spotlight" not in found["message"]
+    assert "Some files weren't looked inside" in found["message"]
 
 
 def test_a_search_with_nothing_to_look_for_is_refused_before_asking_the_mac(
