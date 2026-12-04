@@ -157,12 +157,33 @@ describe("Settings › Auto-review, apps on your Mac", () => {
     expect(await within(apps).findByRole("listitem")).toHaveTextContent("Always allowedNone yet");
   });
 
-  it("names the PC on Windows", async () => {
+  it("names the PC where a Windows app is the user's, on the website too", async () => {
     const engine = new FakeEngine();
+    engine.macAppGrants.computer = "PC";
     engine.macAppGrants.allow("Notepad", "Notepad.exe");
-    await openSettings(engine, "win32");
+    await openSettings(engine, "web");
 
     const apps = await screen.findByRole("region", { name: cardOf("Apps on your PC") });
     expect(await within(apps).findByText("Notepad")).toBeInTheDocument();
+  });
+
+  it("names neither where a Mac app and a Windows app are both the user's", async () => {
+    const engine = new FakeEngine();
+    engine.macAppGrants.computer = "computer";
+    await openSettings(engine, "linux");
+
+    expect(
+      await screen.findByRole("region", { name: cardOf("Apps on your computer") }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows no apps where no Mac or Windows app is the user's, as on Linux", async () => {
+    const engine = new FakeEngine();
+    engine.macAppGrants.computer = null;
+    await openSettings(engine, "linux");
+
+    await waitFor(() => expect(engine.macAppGrants.reads).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.queryByRole("region", { name: cardOf(/^Apps/) })).toBeNull());
+    expect(screen.getByRole("region", { name: cardOf("Texts") })).toBeInTheDocument();
   });
 });

@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas import files_computer
 from atlas.store import approvals
 from atlas.store.db import connect
 from tests.api.fake_mac import FakeMac, mac_on_the_line
@@ -339,3 +340,30 @@ def test_on_a_windows_pc_the_card_asks_about_the_pc_and_the_run_hears_its_comput
 
     assert card["heading"] == "Let Atlas use Notepad on your PC?"
     assert card["account"] == "Your PC", card
+
+
+@pytest.mark.parametrize(
+    ("platform", "beside_a_mac", "beside_a_windows_app", "computer"),
+    [
+        (None, True, False, "Mac"),
+        ("windows", False, True, "PC"),
+        ("windows", True, True, "computer"),
+        ("linux", False, False, None),
+    ],
+    ids=["a Mac app", "a Windows app", "both", "neither (Linux)"],
+)
+def test_settings_names_the_computer_whose_apps_are_always_allowed_and_none_off_both(
+    rpc: Rpc,
+    platform: str | None,
+    beside_a_mac: bool,
+    beside_a_windows_app: bool,
+    computer: str | None,
+) -> None:
+    files_computer.engine_reads_on(
+        platform,
+        beside_a_mac=beside_a_mac,
+        mac_commands=beside_a_mac,
+        beside_a_windows_app=beside_a_windows_app,
+    )
+
+    assert rpc.call("mac_app_grants.list")["computer"] == computer
