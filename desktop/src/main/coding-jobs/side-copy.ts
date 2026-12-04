@@ -166,7 +166,7 @@ export async function publishSideCopy(
   const host = hostOf(origin.output.trim());
   return {
     ...counted,
-    not_pushed: `Pushed ${work.branch} to the project's origin${host ? ` (${host})` : ""}, but opened no pull request: Atlas opens pull requests only on GitHub. The branch is in the project ${copy.name} on this Mac too.`,
+    not_pushed: `Atlas pushed ${work.branch} to the project's origin${host ? ` (${host})` : ""}, as it does at every job's end, but opened no pull request: Atlas opens pull requests only on GitHub. The branch is in the project ${copy.name} on this Mac too.`,
   };
 }
 

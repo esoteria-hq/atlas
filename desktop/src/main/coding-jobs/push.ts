@@ -155,7 +155,7 @@ async function pushFrom(
   if (signedIn.code !== 0) {
     return {
       pr_url: null,
-      not_pushed: `Pushed ${work.branch} to ${pr.repo} with the user's GitHub sign-in on their Mac, but opened no pull request: GitHub's command-line tool (gh) isn't installed or signed in there. The user can open it from the branch on GitHub.`,
+      not_pushed: `Atlas pushed ${work.branch} to ${pr.repo} with the user's GitHub sign-in on their Mac, but opened no pull request: GitHub's command-line tool (gh) isn't installed or signed in there. The user can open it from the branch on GitHub.`,
       pushed: at,
     };
   }
@@ -173,7 +173,7 @@ async function pushFrom(
   if (opened.code !== 0 || !url) {
     return {
       pr_url: null,
-      not_pushed: `Pushed ${work.branch}, but gh opened no pull request: ${opened.output.trim().slice(-500)}`,
+      not_pushed: `Atlas pushed ${work.branch}, but gh opened no pull request: ${opened.output.trim().slice(-500)}`,
       pushed: at,
     };
   }

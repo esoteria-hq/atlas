@@ -50,7 +50,7 @@ _ASKS = (
 # A Mac job's push that took commits of the user's own the remote didn't have yet: its Work branch
 # started on top of them. Information for the user, never a refusal.
 _USERS_COMMITS = (
-    "\nThis also pushed {count} of the user's own commits that weren't on the remote yet: the"
+    "\nAtlas's push also took {count} of the user's own commits that weren't on the remote yet: the"
     " Work branch started on top of them."
 )
 
