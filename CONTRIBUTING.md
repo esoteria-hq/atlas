@@ -138,3 +138,10 @@ Atlas browses in its own Chrome on your computer
 Esoteria's hosted service, which runs many users' profiles on its own servers (accounts and
 billing, its public website, the broker that starts cloud computers in its cloud, its deploys and
 monitoring), isn't part of this repository. Everything a Self-hosted Atlas runs is.
+
+## Your contributions' license
+
+Atlas is under the Apache License, Version 2.0 (`LICENSE`). Whatever you send in a pull request
+comes in under the same license, as its section 5 says; there is nothing else to sign. Code you
+didn't write keeps its own license: credit it in `THIRD_PARTY_NOTICES.md` and keep its notice
+with the files.
