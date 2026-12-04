@@ -8,6 +8,7 @@ import { createTray } from "../../src/main/tray";
 import { SignInState } from "../../src/main/sign-in";
 import type { ConnectionState } from "../../src/shared/chat-socket";
 import { DEFAULT_KEYS } from "../../src/shared/keys";
+import { HEALTHY } from "../../src/shared/key-health";
 import type { Reach } from "../../src/shared/reach";
 
 const native = vi.hoisted(() => ({
@@ -383,6 +384,20 @@ it("names Dictate's key as each computer hears it: fn, Right Ctrl, Alt+Shift+Spa
   expect(said("darwin")).toBe("Start dictation (fn)");
   expect(said("win32")).toBe("Start dictation (Right Ctrl)");
   expect(said("linux")).toBe("Start dictation (Alt+Shift+Space)");
+});
+
+it("on Linux names the backup Dictate is on while another app holds Alt+Shift+Space", () => {
+  vi.stubGlobal("process", { ...process, platform: "linux" });
+  const { state } = menu();
+  state.keysHealth = {
+    ...HEALTHY,
+    trouble: "helper_missing",
+    backup: { code: "Space", keycode: 49, modifiers: ["control", "shift"] },
+  };
+  native.events.get("right-click")?.();
+  expect(native.rows.find((row) => String(row.label).startsWith("Start dictation"))?.label).toBe(
+    "Start dictation (Ctrl+Shift+Space)",
+  );
 });
 
 // A Mac has Help, Save a debug report… in its menu bar (app-menu.ts); Windows and Linux have no

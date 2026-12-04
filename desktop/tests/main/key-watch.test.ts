@@ -18,6 +18,7 @@ function watch(
     globe?: number | null;
     composeAlso?: string;
     keys?: KeyChoices;
+    platform?: string;
   } = {},
 ) {
   const replies = [...(options.replies ?? [])];
@@ -50,14 +51,14 @@ function watch(
     globeKeyAlso: async () => (options.globe === undefined ? 0 : options.globe),
     composeAlso: async () => options.composeAlso ?? null,
     app: "Atlas",
-    words: () => ({ dictate: "fn", compose: "⌥Space", platform: "darwin" }),
+    words: () => ({ dictate: "fn", compose: "⌥Space", platform: options.platform ?? "darwin" }),
     changed: (health) => told.push(health),
     log: (line) => logged.push(line),
   });
   const choose = (next: KeyChoices) => {
     keys = next;
   };
-  return { keyWatch, helper, held, shown, told, logged, choose };
+  return { keyWatch, helper, held, shown, told, logged, choose, taken };
 }
 
 describe("the keys watched", () => {
@@ -203,5 +204,45 @@ describe("the keys watched", () => {
     const { keyWatch, told } = watch();
     keyWatch.setTaken(["compose"]);
     expect(told.at(-1)?.taken).toEqual(["compose"]);
+  });
+
+  const everyBackup = ["Alt+Shift+Space", "Control+Shift+Space", "Alt+Shift+D"];
+
+  it("on Linux, where the backup is Dictate's only key, another app holding every one takes Dictate", async () => {
+    const { keyWatch, held, logged } = watch({ taken: everyBackup, platform: "linux" });
+    await keyWatch.start();
+    expect(held).toEqual([]);
+    expect(keyWatch.now).toMatchObject({ backup: null, taken: ["dictate"] });
+    expect(logged).toContain(
+      "Dictate has no key: another app holds Alt+Shift+Space, Ctrl+Shift+Space and Alt+Shift+D.",
+    );
+    keyWatch.setTaken(["compose"]);
+    expect(keyWatch.now.taken).toEqual(["compose", "dictate"]);
+    keyWatch.stop();
+  });
+
+  it("on Linux, Dictate is given back once the other app lets one go", async () => {
+    const { keyWatch, held, taken } = watch({ taken: everyBackup, platform: "linux" });
+    await keyWatch.start();
+    taken.delete("Alt+Shift+D");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(held).toEqual(["Alt+Shift+D"]);
+    expect(keyWatch.now.taken).toEqual([]);
+    keyWatch.stop();
+  });
+
+  it("on Linux, the notice steps aside while Settings listens for Dictate's new key", async () => {
+    const { keyWatch } = watch({ taken: everyBackup, platform: "linux" });
+    await keyWatch.start();
+    keyWatch.capturing(true);
+    expect(keyWatch.now.taken).toEqual([]);
+    keyWatch.stop();
+  });
+
+  it("on a Mac, every backup taken leaves fn's own trouble to say it, as before", async () => {
+    const { keyWatch } = watch({ taken: everyBackup });
+    await keyWatch.start();
+    expect(keyWatch.now).toMatchObject({ trouble: "helper_failed", backup: null, taken: [] });
+    keyWatch.stop();
   });
 });
