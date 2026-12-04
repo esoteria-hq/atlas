@@ -95,6 +95,20 @@ def test_ci_runs_on_pull_requests_and_the_merge_queue_and_not_again_on_main() ->
     assert set(triggers(WORKFLOWS / "ci.yml")) == {"pull_request", "merge_group"}
 
 
+# Where a run's small jobs go (the first routing, the evidence check, the routing of other
+# workflows, main's chores): our own machine while OWN_RUNNERS is on, never for a fork's pull
+# request, else GitHub's. A private repository pays GitHub by the minute; its own machine doesn't.
+SMALL_JOBS_RUN_ON = (
+    "${{ vars.OWN_RUNNERS == 'on' && !github.event.pull_request.head.repo.fork && 'atlas-ci'"
+    " || 'ubuntu-24.04' }}"
+)
+ON_OWN_FIRST = {
+    ("ci.yml", "changes"),
+    ("pr-evidence.yml", "evidence"),
+    ("cloud-computer.yml", "where"),
+    ("evidence-uploads.yml", "move"),
+    ("test-times.yml", "times"),
+}
 CACHES = WORKFLOWS / "main-caches.yml"
 # The file times the test shards are dealt by, kept on main after every merge.
 TIMES = WORKFLOWS / "test-times.yml"
@@ -120,9 +134,11 @@ def test_every_cache_ci_reads_is_written_on_main_with_its_key_and_path() -> None
 
     assert read and read <= written
     assert any(step.get("uses") == DESKTOP_PACKAGES for job in jobs for step in job["steps"])
-    for job in jobs:
-        # On the machines ci.yml's jobs run on, whose cache those jobs read.
+    for job in jobs_of(CACHES).values():
+        # GitHub's machines read these caches; our own machine keeps its packages on its disk, so
+        # while it takes the runs the caches aren't refreshed.
         assert job["runs-on"] == "ubuntu-24.04"
+        assert job["if"] == "${{ vars.OWN_RUNNERS != 'on' }}"
 
 
 def test_main_keeps_its_caches_whenever_what_a_key_hashes_changes_and_daily() -> None:
@@ -214,7 +230,7 @@ def test_evidence_runs_without_waiting_for_the_upload_movers_runner() -> None:
     evidence = jobs["evidence"]
     assert set(jobs) == {"evidence", "move-uploads"}
     assert "needs" not in evidence
-    assert evidence["runs-on"] == "ubuntu-24.04"
+    assert evidence["runs-on"] == SMALL_JOBS_RUN_ON
     [route] = [step for step in evidence["steps"] if step.get("id") == "route"]
     assert route["if"] == "${{ github.event_name == 'pull_request' && vars.OWN_RUNNERS == 'on' }}"
     assert route["continue-on-error"] is True
@@ -426,7 +442,7 @@ def test_main_keeps_the_times_of_every_merge_for_the_runs_after_it() -> None:
     assert triggers(TIMES)["push"] == {"branches": ["main"]}
     assert "durations_from_ci.py" in runs and "shard_times.py keep" in runs
     assert cache_steps(job["steps"]) == {("test-times", "test-times-${{ github.run_id }}")}
-    assert job["runs-on"] == "ubuntu-24.04"
+    assert job["runs-on"] == SMALL_JOBS_RUN_ON
 
 
 def test_changes_hands_every_shard_the_newest_times_kept_or_says_it_has_none() -> None:
@@ -611,6 +627,8 @@ def test_a_pull_requests_linux_checks_run_on_githubs_machines() -> None:
                 assert runs_on == "${{ matrix.runs-on || 'ubuntu-24.04' }}"
             elif workflow.name == "ci.yml" and name in ON_OWN:
                 assert runs_on == f"${{{{ {ON_MACHINE} || '{ON_OWN[name]}' }}}}", name
+            elif (workflow.name, name) in ON_OWN_FIRST:
+                assert runs_on == SMALL_JOBS_RUN_ON, (workflow.name, name)
             elif (workflow.name, name) == ("pr-evidence.yml", "move-uploads"):
                 assert runs_on == "${{ needs.evidence.outputs.machine || 'ubuntu-24.04' }}"
             elif (workflow.name, name) in ROUTED_BY_WHERE:
@@ -732,3 +750,9 @@ def test_the_gate_holds_every_job_to_its_budget_once_they_all_passed() -> None:
     assert steps.index(fetched) < steps.index(budgets)
     for path in (".github/ci-budgets.json", "scripts/ci_budgets.py", "scripts/ci_times.py"):
         assert path in fetched["with"]["sparse-checkout"]
+
+
+def test_the_small_jobs_run_on_our_machine_and_a_forks_on_githubs() -> None:
+    for workflow, name in ON_OWN_FIRST:
+        assert jobs_of(WORKFLOWS / workflow)[name]["runs-on"] == SMALL_JOBS_RUN_ON, (workflow, name)
+    assert "github.event.pull_request.head.repo.fork" in SMALL_JOBS_RUN_ON

@@ -28,7 +28,9 @@ jobs:
     # to its description still runs here, but checks out the base branch's tip and would judge
     # whatever merged last, on this PR's head. In the queue there is no PR, so every job runs.
     if: ${{ !github.event.pull_request.draft && github.event.pull_request.state != 'closed' }}
-    runs-on: ubuntu-24.04
+    # Our own machine while OWN_RUNNERS is on, never for a fork's pull request: a private
+    # repository pays GitHub by the minute.
+    runs-on: ${{ vars.OWN_RUNNERS == 'on' && !github.event.pull_request.head.repo.fork && 'atlas-ci' || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
       # Routes the upload mover and reads the queued PR's description.

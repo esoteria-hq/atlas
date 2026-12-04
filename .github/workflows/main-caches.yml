@@ -27,6 +27,8 @@ concurrency:
 jobs:
   # The pinned Bun, the desktop's packages (the action keeps both) and Electron's binary.
   desktop:
+    # Only GitHub's machines read these caches.
+    if: ${{ vars.OWN_RUNNERS != 'on' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -43,6 +45,8 @@ jobs:
 
   # The document tools' packages and the bundled skills' scan results the engine's tests read.
   engine:
+    # Only GitHub's machines read these caches.
+    if: ${{ vars.OWN_RUNNERS != 'on' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -72,6 +76,8 @@ jobs:
 
   # The app's Linux libraries and a virtual screen, which ci.yml's real-app job installs.
   real-app:
+    # Only GitHub's machines read these caches.
+    if: ${{ vars.OWN_RUNNERS != 'on' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -94,6 +100,8 @@ jobs:
 
   # Java and TLC for the formal models; Lean, which ci.yml doesn't keep either, isn't fetched.
   formal:
+    # Only GitHub's machines read these caches.
+    if: ${{ vars.OWN_RUNNERS != 'on' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

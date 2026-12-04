@@ -15,6 +15,7 @@ from tests.scripts.test_ci_workflows import (
     ON_OWN,
     PR_CHECKS_RUN_WHEN,
     ROUTED_BY_WHERE,
+    SMALL_JOBS_RUN_ON,
     WORKFLOWS,
     ci_jobs,
     jobs_of,
@@ -54,7 +55,7 @@ def test_a_workflows_where_job_chooses_as_cis_routing_does() -> None:
         where = jobs_of(WORKFLOWS / workflow)["where"]
         step = where["steps"][-1]
 
-        assert where["runs-on"] == "ubuntu-24.04", workflow
+        assert where["runs-on"] == SMALL_JOBS_RUN_ON, workflow
         assert where["outputs"]["machine"] == "${{ steps.route.outputs.machine }}", workflow
         assert where["permissions"] == {"actions": "read", "contents": "read"}, workflow
         assert {k: step[k] for k in ("id", "if", "continue-on-error", "run")} == {

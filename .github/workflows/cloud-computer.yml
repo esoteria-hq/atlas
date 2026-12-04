@@ -21,7 +21,9 @@ jobs:
   # `on`, else empty, and each job runs on GitHub's machines.
   where:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
-    runs-on: ubuntu-24.04
+    # Our own machine while OWN_RUNNERS is on, never for a fork's pull request: a private
+    # repository pays GitHub by the minute.
+    runs-on: ${{ vars.OWN_RUNNERS == 'on' && !github.event.pull_request.head.repo.fork && 'atlas-ci' || 'ubuntu-24.04' }}
     timeout-minutes: 5
     # Reads ci.yml's runs, to see whether the machine is down though its runners show online.
     permissions:
