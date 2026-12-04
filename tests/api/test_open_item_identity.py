@@ -36,6 +36,26 @@ def initial(goal: str, resource: str) -> dict[str, Any]:
     }
 
 
+def test_another_chat_cannot_take_the_script_for_an_open_item(
+    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = rpc.call("session.create")["session_id"]
+    other = rpc.call("session.create")["session_id"]
+    submit = rpc.submit
+
+    def submit_after_other_chat(session_id: str, text: str) -> list[dict[str, Any]]:
+        fake_openai.reply("The weather is clear.")
+        events = submit(other, "What is the weather like?")
+        assert events[-1]["payload"]["text"] == "The weather is clear."
+        return submit(session_id, text)
+
+    monkeypatch.setattr(rpc, "submit", submit_after_other_chat)
+
+    result = perform(fake_openai, rpc, session, initial("pricing", "pricing-thread"))
+
+    assert result["item"]["source_refs"][0]["resource"] == "pricing-thread"
+
+
 def test_one_outcome_keeps_cross_app_references_through_payment(
     fake_openai: FakeOpenAI,
     rpc: Rpc,
