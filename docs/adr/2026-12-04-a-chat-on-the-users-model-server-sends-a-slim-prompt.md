@@ -19,7 +19,7 @@ end. Its runner was then killed for memory when it kept that prompt's state for 
   provider table (`Provider.prompt`, a `PromptSize`): `slim` for `model-server`, `full` for
   every other provider. `model_keys.prompt_size` reads it for the saved own model while its key
   works and no subscription runs the chats; the frozen prompt asks it only for the user's chat
-  (`frozen_prompt._size`, `RunKind.users_chat`).
+  (`frozen_prompt.prompt_size`, `RunKind.users_chat`).
 - **What it holds** (`slim_chat_prompt.py`): the safety lines, Who you are, a short How a turn
   works, Tools, Rules, Memory and Time, the tool catalog by name only, and the closing lines,
   then the same session context (memory, the Rolodex's index). No Subagent types, no skill list,

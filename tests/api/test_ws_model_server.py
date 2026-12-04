@@ -207,6 +207,24 @@ def test_the_chat_answers_on_the_users_own_model_server(
     assert fake_openai.requests == []
 
 
+def test_the_chat_on_a_model_server_sends_neither_the_skill_list_nor_the_tools_it_leaves_out(
+    rpc: Rpc, server: FakeModelServer
+) -> None:
+    _save(rpc)
+    assert server.openai is not None
+    server.openai.reply("Acme renews first.")
+
+    rpc.submit(rpc.call("session.create")["session_id"], "Who renews first?")
+
+    sent = next(body for _, body in server.calls if body.get("stream"))
+    words = json.dumps(sent)
+    assert "Skills changed since this chat began" not in words
+    assert "about-atlas" not in words
+    assert {tool["name"] for tool in sent["tools"]} >= {"SendToUser", "GetDynamicTools"}
+    assert "UpdateRoutine" not in {tool["name"] for tool in sent["tools"]}
+    assert len(words) < 40_000, f"the chat's first request is {len(words):,} characters"
+
+
 @pytest.fixture
 def hosted(monkeypatch: pytest.MonkeyPatch) -> None:
     """A profile the gateway serves on Esoteria's server, as `atlas serve --profile` names it."""

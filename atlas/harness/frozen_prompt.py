@@ -60,7 +60,7 @@ def _working(
     return names - off_the_line(names, devices, asked=False)
 
 
-def _size(database: sqlite3.Connection, kind: RunKind) -> PromptSize:
+def prompt_size(database: sqlite3.Connection, kind: RunKind) -> PromptSize:
     """The prompt a session of `kind` is built with: the user's chat's follows the model its calls
     go out on (`model_keys.prompt_size`); every other kind's is the full one."""
     return model_keys.prompt_size(database) if kind.users_chat else "full"
@@ -126,8 +126,8 @@ def frozen(
     and its prompt built again. A sealed run is pinned only the tools that work now, the Mac's
     only while a Mac in `devices` serves them (`_working`). The tools are the user's own work's
     (`pinned_for_the_user`, `from_atlas` saying Atlas's words begin the run) or other work's.
-    The user's chat on the user's own model server is built slim (`_size`), and built again when
-    the user moves to or from one."""
+    The user's chat on the user's own model server is built slim (`prompt_size`), and built
+    again when the user moves to or from one."""
     session = find_session(database, session_id)
     users_own = pinned_for_the_user(
         database,
@@ -149,7 +149,7 @@ def frozen(
                 surface=surface,
             )
         kind = kind_of(toolset, subagent[0], subagent=parent_id is not None)
-        size = _size(database, kind)
+        size = prompt_size(database, kind)
         tools, catalog = kind_tools(
             kind,
             working=_working(database, kind, devices),
@@ -176,7 +176,7 @@ def frozen(
         freeze_system_prompt(database, session_id, prompt)
         set_prompt_version(database, session_id, prompt_version(size))
         return prompt, tools
-    size = _size(database, kind_of(toolset, subagent[0], subagent=parent_id is not None))
+    size = prompt_size(database, kind_of(toolset, subagent[0], subagent=parent_id is not None))
     _refreshed(
         database,
         session_id,
@@ -221,7 +221,7 @@ def _refreshed(
         subagent_type or (task.subagent_type if task else None),
         subagent=bool(parent_id or (task and task.parent_id)),
     )
-    size = _size(database, kind)
+    size = prompt_size(database, kind)
     tools, catalog = kind_tools(
         kind,
         pinned=pinned,
@@ -252,7 +252,7 @@ def rebuilt(
     are now, the session's own start date and trigger instructions, its pinned tools' sections,
     and the connector guides of what the user has connected now. `toolset` is the run's, else its
     current task's; a Subagent's type and readonly are `subagent`'s, else its current task's. The
-    user's chat is built slim on the user's own model server (`_size`)."""
+    user's chat is built slim on the user's own model server (`prompt_size`)."""
     session = find_session(database, session_id)
     assert session is not None, "only a stored session is rebuilt"
     tools = frozen_tools(database, session_id)
@@ -274,7 +274,7 @@ def rebuilt(
         readonly=subagent[1] or bool(task and task.readonly),
         connected=connected_connectors(database),
         chat_facts=chat_facts(database),
-        size=_size(database, kind),
+        size=prompt_size(database, kind),
         **_home(database, session_id, datetime.fromtimestamp(session.started_at, UTC)),
     )
 

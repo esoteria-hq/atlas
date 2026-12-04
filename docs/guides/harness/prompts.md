@@ -24,7 +24,7 @@ chat's folder is where Your cloud computer says Shell starts. Files are attached
 
 On the user's own model server the user's chat reads the slim prompt instead (`slim_chat_prompt.py`,
 the provider's `Provider.prompt` read by `model_keys.prompt_size`, decided in
-`frozen_prompt._size`): the safety lines, Who you are, short How a turn works, Tools, Rules and
+`frozen_prompt.prompt_size`): the safety lines, Who you are, short How a turn works, Tools, Rules and
 Memory sections, Time, `<dynamic_tool_catalog>` by name only, and the closing lines, then the same
 session context; it defines only `discovery.SLIM_CHAT_SENT` and the two dynamic tools, every
 other chat tool in the catalog. A computer without a graphics card read the whole prompt and tools

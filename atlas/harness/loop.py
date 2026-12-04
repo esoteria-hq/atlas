@@ -21,6 +21,7 @@ from atlas.harness import (
     codex_subscription,
     conversation_notes,
     early_wake,
+    frozen_prompt,
     guide_reminders,
     plan_limit,
     silence_reminders,
@@ -699,10 +700,16 @@ async def _compress(
 
 
 async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | CorrectionTaken]:
-    """Take in the corrections waiting, then stream the model call that reads them."""
-    run.skill_note = await skill_context_prompt(
-        replace(
-            run.tool_context, offered=capability_names(run.tools, run.tool_context.tool_catalog)
+    """Take in the corrections waiting, then stream the model call that reads them. The slim
+    prompt lists no skills, so its chat isn't sent the list as changed: about 20,000 tokens."""
+    run.skill_note = (
+        ""
+        if frozen_prompt.prompt_size(run.connection, run.tool_context.run.kind) == "slim"
+        else await skill_context_prompt(
+            replace(
+                run.tool_context,
+                offered=capability_names(run.tools, run.tool_context.tool_catalog),
+            )
         )
     )
     for taken in await take_corrections(run):
