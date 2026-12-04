@@ -164,6 +164,28 @@ def test_beside_a_mac_asleep_a_search_says_it_reads_the_computer_atlas_runs_on(
     assert searched.did == "Searched files on your computer"
 
 
+@pytest.mark.parametrize(
+    ("connectors", "on_the_mac"), [(["mac_commands"], True), (["mac_files"], False)]
+)
+def test_shell_tells_of_a_command_on_a_mac_while_a_mac_app_runs_commands(
+    devices: Devices, home: Path, connectors: list[str], on_the_mac: bool
+) -> None:
+    engine = EngineDevice(devices, platform="linux", home=home, name="atlas-box", kernel="6.8.0")
+    devices.attach("mac-1", name="MacBook", platform="macos", connectors=connectors, line=_MacApp())
+
+    engine.tick(0)
+
+    shell = next(t for t in definitions("chat") if t["name"] == "Shell")
+    assert ("runs with zsh" in shell["description"], "plutil" in shell["description"]) == (
+        on_the_mac,
+        on_the_mac,
+    )
+    assert shell["description"].endswith("went to the background.") != on_the_mac
+    ran = step_words("Shell", {"command": "ls", "machineId": "mac-1"})
+    # Only a Mac app runs a command on one of the user's computers, and a Mac is there either way.
+    assert ran.did == "Ran a command on your Mac"
+
+
 @pytest.fixture
 def app_options(home: Path) -> dict[str, Any]:
     return {"own_work": {"engine_files"}}
