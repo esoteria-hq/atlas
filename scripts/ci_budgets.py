@@ -46,6 +46,7 @@ class StaticTiming:
     run: str
     attempt: str
     sha: str
+    source_sha: str
 
 
 def load(path: Path = BUDGETS) -> dict[str, Any]:
@@ -91,7 +92,7 @@ def _static_parts(job: Job, timing: StaticTiming) -> dict[str, float]:
         or attempt != timing.attempt
         or attempt != str(job["run_attempt"])
         or sha != timing.sha
-        or sha != job["head_sha"]
+        or timing.source_sha != job["head_sha"]
         or timing.run != str(job["run_id"])
         or job["status"] != "completed"
         or job["conclusion"] != "success"
@@ -216,6 +217,7 @@ def main(argv: Sequence[str]) -> int:
                 os.environ["GITHUB_RUN_ID"],
                 os.environ["GITHUB_RUN_ATTEMPT"],
                 os.environ["GITHUB_SHA"],
+                os.environ.get("CI_SOURCE_SHA", os.environ["GITHUB_SHA"]),
             )
             if record
             else None
