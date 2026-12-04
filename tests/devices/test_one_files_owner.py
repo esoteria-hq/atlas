@@ -4,12 +4,16 @@ words when Files has nothing to read say where to switch it on where the engine 
 
 from collections.abc import Iterator
 from contextlib import closing
+from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
 from atlas import files_computer, paths
 from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, JsonObject, NotAnswered
 from atlas.store.db import connect
+from atlas.tools.on_the_mac import used_last
+from atlas.tools.registry import ToolContext
 
 pytestmark = pytest.mark.anyio
 
@@ -153,3 +157,17 @@ async def test_off_a_mac_a_machine_id_no_computer_has_is_told_the_ids_there_are(
         " as machineId, or leave machineId out."
     )
     assert not refused.value.away
+
+
+def test_a_file_opened_or_changed_goes_to_the_mac_never_to_the_engines_own_device(
+    devices: Devices,
+) -> None:
+    devices.attach(
+        "mac-1", name="MacBook", platform="macos", connectors=["mac_files"], line=_Line()
+    )
+    engine = devices.attach(
+        ENGINE_DEVICE_ID, name="atlas-box", platform="linux", connectors=["mac_files"], line=_Line()
+    )
+    devices.active(engine)
+
+    assert used_last(cast(ToolContext, SimpleNamespace(devices=devices)), "mac_files") == "mac-1"

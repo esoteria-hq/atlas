@@ -129,8 +129,16 @@ def test_with_a_mac_app_on_the_line_the_files_stay_the_macs(devices: Devices, ho
     engine.tick(0)
     assert (files_computer.word(), files_computer.on_a_mac()) == ("Mac", True)
 
+    # Asleep, the Mac still answers for its files when it wakes: a chat begun now keeps its tools.
     devices.detach(mac)
     engine.tick(1)
+    assert (files_computer.word(), files_computer.on_a_mac()) == ("Mac", True)
+
+    mac = devices.attach(
+        "mac-1", name="MacBook", platform="macos", connectors=["mac_files"], line=_MacApp()
+    )
+    devices.switched(mac, [])
+    engine.tick(2)
     assert (files_computer.word(), files_computer.on_a_mac()) == ("computer", False)
 
 

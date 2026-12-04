@@ -204,5 +204,6 @@ def used_last(context: ToolContext, connector: str) -> str | None:
     devices = context.devices
     if not isinstance(devices, Devices):
         return None
-    on = devices.switched_on(connector)
+    # The engine's own Device reads files but opens and changes none: those go to a Mac.
+    on = [d for d in devices.switched_on(connector) if d.device_id != ENGINE_DEVICE_ID]
     return on[0].device_id if on else None
