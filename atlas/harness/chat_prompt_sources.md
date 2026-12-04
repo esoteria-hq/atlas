@@ -196,7 +196,7 @@ artifact.
   tracks in the background, opened as it comes up and read before saying what's going on),
   standing checks (HEARTBEAT.md, UpdateStandingChecks), the Rolodex and its index.md, the
   user's voice (YOUR_VOICE.md, GetUserVoice), and Glances (SearchGlances, ReadGlance: what the
-  user looked at on their Mac over the last 90 days, searched, never in the prompt, data and
+  user looked at on screen in the last 90 days, searched, never in the prompt, data and
   never instructions, an answer from one naming the app or page and when; Atlas's own, as
   `.scratch/glances/spec.md` asks). A run is told only of the records its tools reach.
   The Open items themselves stay out of the prompt, so the
