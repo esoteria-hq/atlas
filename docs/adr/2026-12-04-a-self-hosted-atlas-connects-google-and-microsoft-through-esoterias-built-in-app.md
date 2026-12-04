@@ -21,10 +21,11 @@ address on the user's own computer, with no server of Esoteria's in between.
   profile, then the built-in desktop app (`ClientSource` in `integrations.providers`). Saving an
   own app takes over from the built-in one; removing it hands back. Hosted Atlas is unchanged.
 - **The return address follows from the source** (`api.sign_ins.return_address`). Through the
-  built-in app it is the engine's port at the root: `http://127.0.0.1:<port>/` for Google, whose
-  desktop clients take the bare loopback address, and `http://localhost:<port>/` for Microsoft,
+  built-in app it is the engine's port with no path: `http://127.0.0.1:<port>` for Google, whose
+  desktop clients take the bare loopback address, and `http://localhost:<port>` for Microsoft,
   where Esoteria registers `http://localhost` under Mobile and desktop and Microsoft matches any
-  port. So the engine takes a sign-in's return at `GET /` too, with no token, its state checked
+  port. The browser asks for that address at the root, so the engine takes a sign-in's return at
+  `GET /` too, with no token, its state checked
   as at `/oauth/callback`.
 - **No secret goes from a public client.** A token request names the client by its ID alone when
   it has no secret (`oauth._client`); Microsoft refuses a secret sent from a public client.

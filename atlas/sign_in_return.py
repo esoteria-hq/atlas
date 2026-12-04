@@ -60,12 +60,11 @@ def own_app_return(public_url: str) -> str:
 
 def loopback_return(public_url: str, loopback: str) -> str:
     """Where a sign-in through Esoteria's desktop app comes back: the engine's port on the
-    `loopback` host its vendor takes from a desktop app, at the root (`LOOPBACK_PATH`), which is
-    how Google's desktop clients and Microsoft's `http://localhost` registration match it."""
+    `loopback` host its vendor takes from a desktop app, with no path, written exactly as Google's
+    desktop clients (`http://127.0.0.1:port`) and Microsoft's `http://localhost` registration
+    expect it. The browser asks for it at the root (`LOOPBACK_PATH`)."""
     port = urlsplit(public_url).port
-    return (
-        f"http://{loopback}:{port}{LOOPBACK_PATH}" if port else f"http://{loopback}{LOOPBACK_PATH}"
-    )
+    return f"http://{loopback}:{port}" if port else f"http://{loopback}"
 
 
 def _last_hop(value: str | None) -> str:

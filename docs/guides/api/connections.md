@@ -456,9 +456,9 @@ Esoteria's hosted app, the user's own app, the built-in app. Saving an own app t
 built-in one; removing it hands back. The tile's `own_app.built_in` says the built-in app is there,
 so it is `offered` with no own app saved and the drawer shows Connect alone. The return address
 follows from the source (`sign_ins.return_address`): through the built-in app it is the engine's
-port at the root on the loopback host its vendor takes (`sign_in_return.loopback_return`:
-`http://127.0.0.1:8700/` for Google's desktop client, `http://localhost:8700/` for Microsoft's
-`http://localhost` registration), so the engine takes a sign-in's return at `GET /` as at
+port, with no path, on the loopback host its vendor takes (`sign_in_return.loopback_return`:
+`http://127.0.0.1:8700` for Google's desktop client, `http://localhost:8700` for Microsoft's
+`http://localhost` registration); the browser asks for it at the root, so the engine takes a sign-in's return at `GET /` as at
 `/oauth/callback`, with no token (`auth._is_sign_in_return`). Microsoft's built-in app is a public
 client: its token requests carry no secret (`oauth._client`).
 
