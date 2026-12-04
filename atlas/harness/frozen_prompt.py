@@ -29,6 +29,8 @@ from atlas.store.run_kind import RunKind, kind_of, pinned_for_the_user
 from atlas.store.sessions import JsonObject, create_session, find_session
 from atlas.tool_names import OLD_TOOL_NAMES, current_names
 from atlas.tools.registry import (
+    CALL_DYNAMIC_TOOL,
+    GET_DYNAMIC_TOOLS,
     RETIRED,
     ToolContext,
     capability_names,
@@ -66,10 +68,19 @@ def prompt_size(database: sqlite3.Connection, kind: RunKind) -> PromptSize:
     return model_keys.prompt_size(database) if kind.users_chat else "full"
 
 
-def _left_to_find(kind: RunKind, size: PromptSize) -> frozenset[str]:
-    """The tools a session of `kind` would send that the prompt of `size` leaves in its catalog,
-    found with GetDynamicTools: on the slim prompt, all but the chat's core tools."""
-    return defined_tools(kind.toolset) - defined_tools(kind.toolset, size)
+def _sent(
+    pinned: tuple[list[JsonObject], list[JsonObject]], kind: RunKind, size: PromptSize
+) -> list[JsonObject]:
+    """The tools a session of `kind` sends on the prompt of `size`, of its `pinned` tools and
+    catalog: on the slim prompt, the catalog's core tools (`defined_tools`, the user's files
+    among them while Files serves them) and the two dynamic tools; every other tool stays in
+    the catalog, found with GetDynamicTools."""
+    tools, catalog = pinned
+    if size == "full":
+        return tools
+    core = defined_tools(kind.toolset, size)
+    bridges = [tool for tool in tools if tool["name"] in (GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL)]
+    return [tool for tool in catalog if tool["name"] in core] + bridges
 
 
 def on_the_line(
@@ -154,8 +165,9 @@ def frozen(
             kind,
             working=_working(database, kind, devices),
             users_own=users_own,
-            unserved=unserved_sent(database, toolset) | _left_to_find(kind, size),
+            unserved=unserved_sent(database, toolset),
         )
+        tools = _sent((tools, catalog), kind, size)
         freeze_tools(database, session_id, tools)
         freeze_tool_catalog(database, session_id, catalog)
         prompt = build_system_prompt(
@@ -227,8 +239,9 @@ def _refreshed(
         pinned=pinned,
         renamed=renamed,
         users_own=users_own,
-        unserved=unserved_sent(database, toolset) | _left_to_find(kind, size),
+        unserved=unserved_sent(database, toolset),
     )
+    tools = _sent((tools, catalog), kind, size)
     freeze_tools(database, session_id, tools)
     freeze_tool_catalog(database, session_id, catalog)
     set_session_model(database, session_id, model)

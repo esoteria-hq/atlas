@@ -25,13 +25,16 @@ end. Its runner was then killed for memory when it kept that prompt's state for 
   then the same session context (memory, the Rolodex's index). No Subagent types, no skill list,
   no examples. Cards, Auto Review, the floor and the rules on sends are the tools', so they hold
   whatever the prompt leaves out.
-- **It defines the chat's core tools only** (`discovery.SLIM_CHAT_SENT`, a part of the chat's
-  always-sent tools): SendToUser, Read, UpdateMemory, RecallMemory, SearchRolodex, ReadRolodexFile,
-  WebSearch and WebFetch while a search key serves them, and the two dynamic tools. Every other
-  chat tool stays in the session's catalog, found with GetDynamicTools and called with
-  CallDynamicTool, so nothing the chat could do before is out of reach. The tools that search and
-  list the user's own files are among them, named in the prompt's Tools section: they are
-  served only while Files is on, and sending them would grow every request.
+- **It defines the chat's core tools only** (`discovery.SLIM_CHAT_SENT`, taken from the session's
+  catalog, `frozen_prompt._sent`): SendToUser, Read, SearchComputerFiles and ListComputerFolder
+  (while Files serves them), UpdateMemory, RecallMemory, SearchRolodex, ReadRolodexFile, WebSearch
+  and WebFetch (while a search key serves them), and the two dynamic tools. Every other chat tool
+  stays in the catalog, found with GetDynamicTools and called with CallDynamicTool, so nothing the
+  chat could do before is out of reach. The user's files are sent rather than found: in the app,
+  qwen3:4b reasoned its way to SearchComputerFiles, then answered nothing, never reaching for
+  CallDynamicTool.
+- **It isn't sent the skill list.** Its prompt has none, so the Task note's "skills changed" list
+  would carry all of them, 21,000 tokens on the first request (`loop._call`).
 - **The trigger is the provider, not the window.** The cost is reading the prompt, which a large
   window doesn't make cheaper: the measured runs had a 64K window, and the user is told to set
   128K. A window says nothing about a graphics card either. A small model also follows a short
@@ -48,9 +51,9 @@ end. Its runner was then killed for memory when it kept that prompt's state for 
 ## Consequences
 
 - Measured after, the same way: 7,355 input tokens, and the first token in 76 seconds (median of
-  five runs, 75.7 to 79.0), each on a freshly loaded model. That version also sent SearchFiles;
-  without it the request is 7,350 tokens by Qwen's tokenizer (7,800 before), and the heaviest
-  sample user's (five apps, a Mac, a cloud computer, a search key) 8,700.
+  five runs, 75.7 to 79.0), each on a freshly loaded model. That version sent SearchFiles where
+  the user's files tools are now: the request is 8,000 tokens by Qwen's tokenizer (7,800 then),
+  and the heaviest sample user's (five apps, a Mac, a cloud computer, a search key) 9,400.
 - The window check keeps its 96K floor: a routine's run, a Wake-up, a brief and a Subagent the
   chat starts still send the whole prompt on a model server, and a smaller window would refuse
   them. Their calls also hold the server while they run, so the chat waits behind them.

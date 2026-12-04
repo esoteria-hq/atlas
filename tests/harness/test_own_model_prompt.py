@@ -27,11 +27,13 @@ QWEN = ServerModel("http://127.0.0.1:11434/v1", window=65_536, acts=True, sees=F
 # Atlas's prompt at about 80 tokens a second (measured 2026-12-04), so this is about two minutes
 # before the first word, where the full prompt and tools (51,000 tokens) took far longer.
 SLIM_BUDGET = 10_000
-# The chat's core tools, sent up front on a model server: replying, reading a file, memory, the
+# The chat's core tools, sent up front on a model server: replying, the user's files, memory, the
 # Rolodex and the web, and the two that find and call every other tool.
 CORE = {
     "SendToUser",
     "Read",
+    "SearchComputerFiles",
+    "ListComputerFolder",
     "UpdateMemory",
     "RecallMemory",
     "SearchRolodex",
