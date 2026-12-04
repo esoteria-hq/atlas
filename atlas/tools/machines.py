@@ -11,14 +11,21 @@ from atlas.devices.devices import CONNECTOR_NAMES, ENGINE_DEVICE_ID, Devices
 from atlas.store import devices as stored
 from atlas.tools.registry import JsonObject, ToolContext, register
 
-# What each tool that takes a machineId needs switched on there, for the model. Shell runs only
-# on a Mac (`mac_commands`), so where no Mac is listed these words are said of a Mac.
-_SHELL_NEEDS = "Shell needs Commands switched on there"
-# The same, beside a computer that isn't a Mac, whose Commands (a Windows PC's) Shell never uses.
-_SHELL_ON_A_MAC = "Shell takes only a Mac's machineId, with Commands switched on there"
+# What each tool that takes a machineId needs switched on there, for the model, where every
+# computer listed is a Mac.
 _NEEDS = (
-    f"{_SHELL_NEEDS}, Read and the copy tools Files; the user switches them on in Atlas on that"
-    f" computer: {mac_app_tile('Commands')} and the Files tile."
+    "Shell needs Commands switched on there, Read and the copy tools Files; the user switches them"
+    f" on in Atlas on that computer: {mac_app_tile('Commands')} and the Files tile."
+)
+# The same where a computer listed isn't a Mac: Shell runs only on a Mac (`mac_commands`), never
+# with a Windows PC's Commands; Read and the copy tools take any desktop's machineId.
+_SHELL_ON_A_MAC = (
+    "Shell takes only a Mac's machineId, with Commands switched on there:"
+    f" {mac_app_tile('Commands')}."
+)
+_READ_NEEDS = (
+    "Read and the copy tools need Files switched on there, in Atlas on that computer:"
+    f" {mac_app_tile('Files')}."
 )
 
 
@@ -39,9 +46,6 @@ def list_machines(_args: JsonObject, context: ToolContext) -> str:
     listed = stored.listed(context.database)
     engine = next((d for d in listed if d.id == ENGINE_DEVICE_ID), None)
     a_mac = any(device.platform == "macos" for device in listed)
-    shell = (
-        _SHELL_NEEDS if all(device.platform == "macos" for device in listed) else _SHELL_ON_A_MAC
-    )
     machines = [
         {
             "machineId": device.id,
@@ -65,10 +69,13 @@ def list_machines(_args: JsonObject, context: ToolContext) -> str:
         )
     elif engine is not None:
         reads = _READ_OFF_A_MAC.format(name=engine.name)
-        message = f"{len(machines)} registered. " + (f"{shell}. {reads}" if a_mac else reads)
+        message = f"{len(machines)} registered. " + (
+            f"{_SHELL_ON_A_MAC} {reads}" if a_mac else reads
+        )
+    elif all(device.platform == "macos" for device in listed):
+        message = f"{len(machines)} registered. {_NEEDS}"
     else:
-        needs = _NEEDS.replace(_SHELL_NEEDS, shell)
-        message = f"{len(machines)} registered. {needs if a_mac else 'On a Mac, ' + _NEEDS}"
+        message = f"{len(machines)} registered. {_SHELL_ON_A_MAC} {_READ_NEEDS}"
     return json.dumps({"machines": machines, "message": message}, ensure_ascii=False)
 
 
@@ -78,11 +85,9 @@ _LIST_MACHINES: JsonObject = {
         " current local-exec connection status. Pass a desktop's machineId to Read (a Mac's to"
         " Shell) to use that machine instead of the cloud computer, or to CopyToCloudComputer and"
         " CopyFromCloudComputer for file transfers. Each also lists what is switched on there"
-        " (Files, Commands, Apps, Apple Notes, iMessage, Obsidian): on a Mac, "
-        + _NEEDS
-        + " A machine not"
-        " connected may be asleep, or Atlas isn't running on it. Returns the machines, the one"
-        " seen last first."
+        f" (Files, Commands, Apps, Apple Notes, iMessage, Obsidian). {_SHELL_ON_A_MAC}"
+        f" {_READ_NEEDS} A machine not connected may be asleep, or Atlas isn't running on it."
+        " Returns the machines, the one seen last first."
     ),
     "parameters": {"type": "object", "properties": {}},
 }

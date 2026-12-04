@@ -104,10 +104,12 @@ def test_a_computer_that_is_no_mac_is_never_told_shell_needs_commands(
 def _read_needs_files(words: str) -> bool:
     """Whether `words` say Read needs Files in a clause of its own, said of any computer, never of
     a Mac alone."""
-    read = [clause for clause in re.split(r"[.;]\s", words) if re.search(r"\bRead\b", clause)]
-    return any("Files" in clause for clause in read) and not any(
-        re.search(r"\bMac\b", clause) for clause in read
-    )
+    read = [
+        clause
+        for clause in re.split(r"[.;]\s", words)
+        if re.search(r"\bRead\b", clause) and "Files" in clause
+    ]
+    return bool(read) and not any(re.search(r"\bMac\b", clause) for clause in read)
 
 
 def test_a_windows_pc_alone_is_told_read_needs_files_there(
