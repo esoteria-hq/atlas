@@ -201,6 +201,7 @@ def _own_app(
         scopes=list(scopes),
         optional_scopes=list(optional),
         client_id=own.client_id if own else None,
+        built_in=providers.built_in(connector_id) is not None,
         kind="client",
     )
 

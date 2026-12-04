@@ -69,6 +69,20 @@ class OwnAppSteps:
 
 
 @dataclass(frozen=True, kw_only=True)
+class BuiltInApp:
+    """Esoteria's desktop app with the vendor, whose client the official Mac download carries in
+    its key file, so a downloaded Atlas connects with no app of the user's
+    (docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md):
+    the key file's names for its client, and the loopback host the vendor takes in a desktop app's
+    return address, `http://<loopback>:<the engine's port>/`."""
+
+    client_id: str
+    # None for a public client, which has no secret and must send none (Microsoft's).
+    client_secret: str | None
+    loopback: Literal["127.0.0.1", "localhost"]
+
+
+@dataclass(frozen=True, kw_only=True)
 class NativeConnector:
     # Its provider's id, as the wire and the store name it.
     id: str
@@ -92,6 +106,9 @@ class NativeConnector:
     # None where Atlas offers no own app (the vendor takes no http return address, or the
     # connector needs more of Esoteria's than a client).
     own_app: OwnAppSteps | None = None
+    # Esoteria's desktop app, used where Esoteria's client isn't set up and the user saved no own
+    # app; None where the Mac download carries none.
+    built_in: BuiltInApp | None = None
 
     @property
     def signs_in(self) -> bool:
@@ -563,6 +580,13 @@ _WORK: tuple[NativeConnector, ...] = (
         name="Google",
         connects_by="sign_in",
         secrets=("GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"),
+        # Google's desktop clients have a secret that isn't confidential, and take the bare
+        # loopback address (developers.google.com/identity/protocols/oauth2/native-app).
+        built_in=BuiltInApp(
+            client_id="GOOGLE_DESKTOP_CLIENT_ID",
+            client_secret="GOOGLE_DESKTOP_CLIENT_SECRET",
+            loopback="127.0.0.1",
+        ),
         # A Web application client takes a localhost return address with its path
         # (developers.google.com/identity/protocols/oauth2/web-server); an External app left in
         # Testing ends each sign-in after 7 days (developers.google.com/identity/protocols/oauth2).
@@ -598,6 +622,11 @@ _WORK: tuple[NativeConnector, ...] = (
         name="Microsoft",
         connects_by="sign_in",
         secrets=("MS_OAUTH_CLIENT_ID", "MS_OAUTH_CLIENT_SECRET"),
+        # A public client, registered with `http://localhost` under Mobile and desktop; Microsoft
+        # matches any port on localhost (learn.microsoft.com, Redirect URI restrictions).
+        built_in=BuiltInApp(
+            client_id="MS_DESKTOP_CLIENT_ID", client_secret=None, loopback="localhost"
+        ),
         # Microsoft takes http only for localhost (learn.microsoft.com, Redirect URI restrictions).
         own_app=OwnAppSteps(
             console="https://entra.microsoft.com/",

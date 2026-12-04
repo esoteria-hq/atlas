@@ -4,7 +4,9 @@ profile without a rep token.
 
 The return address is the server's public address (`public_url`: the host Caddy saw, the same for
 the engine naming it and the gateway describing it) followed by `PATH`; through the user's own app
-with a vendor, the engine's own address with `localhost` for its loopback host (`own_app_return`).
+with a vendor, the engine's own address with `localhost` for its loopback host (`own_app_return`);
+through Esoteria's desktop app, the engine's port on the loopback host its vendor takes, at the
+root (`loopback_return`).
 
 The state is `v1.<profile>.<64 hex random>`: the gateway reads the profile from it to forward
 the return, which carries no rep token, and that profile accepts it only if it handed out this
@@ -27,6 +29,8 @@ from urllib.parse import urlsplit
 from starlette.types import Scope
 
 PATH = "/oauth/callback"
+# Where a sign-in through Esoteria's desktop app comes back (`loopback_return`).
+LOOPBACK_PATH = "/"
 ADMIN_LINK_PREFIX = "/connect/"
 _STATE = re.compile(r"v1\.([a-z][a-z0-9-]{0,25})\.[0-9a-f]{64}")
 _ADMIN_LINK = re.compile(r"([a-z][a-z0-9-]{0,25})\.[0-9a-f]{64}")
@@ -52,6 +56,16 @@ def own_app_return(public_url: str) -> str:
         return public_url + PATH
     port = f":{parts.port}" if parts.port else ""
     return f"http://localhost{port}{PATH}"
+
+
+def loopback_return(public_url: str, loopback: str) -> str:
+    """Where a sign-in through Esoteria's desktop app comes back: the engine's port on the
+    `loopback` host its vendor takes from a desktop app, at the root (`LOOPBACK_PATH`), which is
+    how Google's desktop clients and Microsoft's `http://localhost` registration match it."""
+    port = urlsplit(public_url).port
+    return (
+        f"http://{loopback}:{port}{LOOPBACK_PATH}" if port else f"http://{loopback}{LOOPBACK_PATH}"
+    )
 
 
 def _last_hop(value: str | None) -> str:

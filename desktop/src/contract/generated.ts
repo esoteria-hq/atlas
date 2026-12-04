@@ -2665,6 +2665,7 @@ export interface OwnAppView {
   scopes: string[];
   optional_scopes: string[];
   client_id: string | null;
+  built_in: boolean;
   kind: "client";
 }
 

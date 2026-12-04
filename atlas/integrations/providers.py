@@ -20,7 +20,9 @@ slot. It uses `custom_http` rather than a fixed provider definition or shared ac
 Built from the key file by `providers_from_config`; a provider whose client ID or secret is
 missing isn't set up, and Atlas doesn't offer it (Copper's among them), unless it is a native
 connector the user saved their own app with (`own_apps`), set up with that app instead as
-`Providers` is made and at once when the user saves one. A provider that takes no
+`Providers` is made and at once when the user saves one, or else one whose desktop app of
+Esoteria's the key file holds (Google's and Microsoft's in the Mac download,
+`NativeConnector.built_in`), set up with that (`ClientSource`). A provider that takes no
 client of Esoteria's (Apollo, the apps signing in through their MCP servers and Tomba, where each
 profile registers itself at its first sign-in, and every key provider) is always set up. Stripe is
 both: a sign-in through Esoteria's Stripe App when the key file holds it, and a key provider always
@@ -31,6 +33,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
+from typing import Literal
 
 import httpx
 
@@ -96,6 +99,7 @@ from atlas.integrations.slack import slack_app
 from atlas.integrations.tokens import Tokens, load_key, load_tokens
 from atlas.native_connectors import (
     NATIVE_CONNECTORS,
+    BuiltInApp,
     NativeConnector,
     OwnAppSteps,
     Shelf,
@@ -111,6 +115,13 @@ _TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 class Provider:
     app: OAuthApp
     http: httpx.AsyncClient
+
+
+# Where a native connector's client comes from, by precedence: Esoteria's hosted app in the key
+# file, whose sign-in returns through the server's public address; the user's own app saved in the
+# profile; or Esoteria's desktop app the Mac download carries (`NativeConnector.built_in`). Its
+# sign-in's return address follows from it (`api.sign_ins.return_address`).
+type ClientSource = Literal["esoterias", "own_app", "built_in"]
 
 
 def _secrets(provider: str) -> tuple[str, ...] | None:
@@ -380,20 +391,30 @@ class Providers:
         own_app_http: Callable[[], httpx.AsyncClient] | None = None,
     ) -> None:
         self._set_up = {provider.app.provider: provider for provider in set_up}
-        # The providers set up with Esoteria's client, which never offer the user's own app.
-        self._esoterias = frozenset(
-            name
+        self._sources: dict[str, ClientSource] = {
+            name: "esoterias"
             for name, provider in self._set_up.items()
             if name in _DEFINITIONS and _DEFINITIONS[name].secrets and provider.app.client_id
-        )
-        # What an own app's provider is set up to reach its vendor with; tests reach their fakes.
+        }
+        # What a provider set up with the user's own app or Esoteria's desktop app reaches its
+        # vendor with; tests reach their fakes.
         self._own_app_http = own_app_http or _http
         self._own_apps: dict[str, OwnApp] = {}
+        # The client ID and secret ("" for a public client) of each of Esoteria's desktop apps
+        # the key file holds, for a connector its hosted app isn't set up for.
+        self._built_ins = {
+            connector.id: client
+            for connector in NATIVE_CONNECTORS
+            if connector.id not in self._sources
+            and (client := _built_in_client(connector)) is not None
+        }
         for connector in NATIVE_CONNECTORS:
             steps = self.own_app_steps(connector.id)
             kept = own_apps.load(connector.id) if steps and steps.token is None else None
             if kept is not None:
                 self._use(kept)
+            elif connector.id in self._built_ins:
+                self._use_built_in(connector.id)
         # Perplexity's monitors, which a routine's web watch reads through; None where the server
         # has no key, and then a web watch can't be saved.
         self.web_monitors = web_monitors
@@ -436,18 +457,31 @@ class Providers:
 
     def own_app_steps(self, name: str) -> OwnAppSteps | None:
         """How the user registers their own app with `name`, where this server offers one: a
-        native connector with steps that isn't set up with Esoteria's client."""
+        native connector with steps that isn't set up with Esoteria's hosted client."""
         connector = native_connector(name)
-        return None if connector is None or name in self._esoterias else connector.own_app
+        if connector is None or self._sources.get(name) == "esoterias":
+            return None
+        return connector.own_app
+
+    def client_source(self, name: str) -> ClientSource | None:
+        """Where the client `name` signs in through comes from; None for a provider that isn't a
+        native connector set up with a client."""
+        return self._sources.get(name)
+
+    def built_in(self, name: str) -> BuiltInApp | None:
+        """Esoteria's desktop app with `name`, where the key file holds it and Esoteria's hosted
+        client isn't set up: what `name` signs in through while the user saved no own app."""
+        connector = native_connector(name)
+        return connector.built_in if connector and name in self._built_ins else None
 
     def own_app(self, name: str) -> OwnApp | None:
         """The user's own app `name` is set up with; None where it is set up with none."""
         return self._own_apps.get(name)
 
     async def save_own_app(self, own: OwnApp) -> None:
-        """Keep `own` and set its provider up with it at once, replacing an own app it had, so
-        Connect works straight after. Raises KeyError where this server offers no own app for its
-        provider, or one whose token is pasted instead (Slack)."""
+        """Keep `own` and set its provider up with it at once, in place of an own app or Esoteria's
+        desktop app it had, so Connect works straight after. Raises KeyError where this server
+        offers no own app for its provider, or one whose token is pasted instead (Slack)."""
         steps = self.own_app_steps(own.provider)
         if steps is None or steps.token is not None:
             raise KeyError(f"{own.provider} takes no own app's client here")
@@ -456,17 +490,28 @@ class Providers:
         self._use(own)
 
     async def remove_own_app(self, name: str) -> None:
-        """Forget the user's own app with `name`, which is then set up no more."""
+        """Forget the user's own app with `name`, which then signs in through Esoteria's desktop
+        app where the key file holds it, and is set up no more where it doesn't."""
         own_apps.remove(name)
         await self._drop(name)
+        if name in self._built_ins:
+            self._use_built_in(name)
 
     def _use(self, own: OwnApp) -> None:
         app = _DEFINITIONS[own.provider].app(own.client_id, own.client_secret)
         self._set_up[own.provider] = Provider(app, self._own_app_http())
+        self._sources[own.provider] = "own_app"
         self._own_apps[own.provider] = own
 
+    def _use_built_in(self, name: str) -> None:
+        app = _DEFINITIONS[name].app(*self._built_ins[name])
+        self._set_up[name] = Provider(app, self._own_app_http())
+        self._sources[name] = "built_in"
+
     async def _drop(self, name: str) -> None:
-        if self._own_apps.pop(name, None) is not None:
+        self._own_apps.pop(name, None)
+        if self._sources.get(name) in ("own_app", "built_in"):
+            del self._sources[name]
             await self._set_up.pop(name).http.aclose()
 
     def signs_in(self, name: str) -> bool:
@@ -572,6 +617,17 @@ class Providers:
             await provider.http.aclose()
         if self.web_monitors is not None:
             await self.web_monitors.aclose()
+
+
+def _built_in_client(connector: NativeConnector) -> tuple[str, str] | None:
+    """The client ID and secret ("" for a public client) of Esoteria's desktop app with
+    `connector`, where the key file holds every name its entry gives."""
+    built_in = connector.built_in
+    if built_in is None:
+        return None
+    client_id = config.secret(built_in.client_id)
+    secret = config.secret(built_in.client_secret) if built_in.client_secret else ""
+    return (client_id, secret) if client_id and secret is not None else None
 
 
 def providers_from_config() -> Providers:

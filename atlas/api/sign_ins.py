@@ -490,8 +490,26 @@ def _page_host(name: str, url: str) -> str:
     return host
 
 
+def return_address(providers: Providers, provider: str, public_url: str) -> str:
+    """Where `provider`'s sign-in comes back, by where its client comes from: through Esoteria's
+    hosted app, the server's public address; through the user's own app, the engine's on
+    `localhost`; through Esoteria's desktop app, the engine's port on its vendor's loopback host,
+    at the root. `public_url` is where the desktop reached this engine."""
+    match providers.client_source(provider):
+        case "own_app":
+            return sign_in_return.own_app_return(public_url)
+        case "built_in" if (built_in := providers.built_in(provider)) is not None:
+            return sign_in_return.loopback_return(public_url, built_in.loopback)
+        case _:
+            return public_url + CALLBACK_PATH
+
+
 def add_sign_in_routes(app: FastAPI, sign_ins: SignIns) -> None:
+    """The sign-in's return at `CALLBACK_PATH`, and at the root, where a sign-in through
+    Esoteria's desktop app comes back (`sign_in_return.LOOPBACK_PATH`)."""
+
     @app.get(CALLBACK_PATH)
+    @app.get(sign_in_return.LOOPBACK_PATH)
     async def callback(
         code: str = "",
         state: str = "",

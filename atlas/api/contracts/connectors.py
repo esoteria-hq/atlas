@@ -114,7 +114,9 @@ class _ConnectorTile(BaseModel):
 
 class OwnAppView(BaseModel):
     """How the user registers their own app with a vendor, on an Atlas with no client of
-    Esoteria's there (a Self-hosted Atlas), and the one they saved; its secret never comes."""
+    Esoteria's there (a Self-hosted Atlas), and the one they saved; its secret never comes. Where
+    the Mac download carries Esoteria's desktop app (`built_in`), Connect works without one, and
+    an own app saved signs in instead until it is removed."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -130,6 +132,9 @@ class OwnAppView(BaseModel):
     optional_scopes: list[str]
     # The saved app's client ID; null until the user saves one.
     client_id: str | None
+    # Whether this Atlas signs in through Esoteria's desktop app when no own app is saved, so the
+    # drawer offers Connect at once and the own app as an alternative.
+    built_in: bool
     kind: Literal["client"]
 
 
@@ -159,8 +164,9 @@ class SignInConnectorView(_ConnectorTile):
     id: Provider
     connects_by: Literal["sign_in"]
     # The user's own app, where this Atlas offers one; null where it signs in through Esoteria's
-    # app or offers none. `offered` turns true once a client is saved; an app whose token is
-    # pasted leaves it false, as each token is a connection of its own.
+    # hosted app or offers none. `offered` turns true once a client is saved, or at once through
+    # Esoteria's desktop app (`built_in`); an app whose token is pasted leaves it false, as each
+    # token is a connection of its own.
     own_app: Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")] | None = None
 
 
