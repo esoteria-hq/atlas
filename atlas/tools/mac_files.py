@@ -27,6 +27,7 @@ from atlas.tools.registry import (
     JsonObject,
     LookFailed,
     OnTheMac,
+    StatusKind,
     Step,
     ToolContext,
     Words,
@@ -396,6 +397,20 @@ def on_your_computer(verb: Verb, rest: str) -> Step:
     return Step((verb, f"{rest} Mac"), about=about)
 
 
+_STATUS: dict[str, StatusKind] = {
+    "Mac": "on_your_mac",
+    "PC": "on_your_pc",
+    "computer": "on_your_computer",
+    "computers": "on_your_computers",
+}
+
+
+def computer_status(arguments: JsonObject) -> StatusKind:
+    """The Status line's kind for a call on the user's computer: the one its machineId goes to,
+    named as its step names it (`on_your_computer`)."""
+    return _STATUS.get(files_computer.named(text(arguments, "machineId")), "on_your_computer")
+
+
 register(
     "SearchComputerFiles",
     _search(),
@@ -403,6 +418,7 @@ register(
     in_toolset=lambda _toolset: _search(),
     needs=OnTheMac("mac_files"),
     namespace="computer",
+    status=computer_status,
     step=on_your_computer("search", "files on your"),
 )
 register(
@@ -412,5 +428,6 @@ register(
     in_toolset=lambda _toolset: _list(),
     needs=OnTheMac("mac_files"),
     namespace="computer",
+    status=computer_status,
     step=on_your_computer("look", "in a folder on your"),
 )

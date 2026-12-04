@@ -6,15 +6,12 @@ chooses its provider's set once, so individual operations never branch on provid
 has no client for work that provider does not offer.
 """
 
-import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
-import httpx
-
-from atlas.crm_account import CrmAccount
+from atlas.connections.line import Line, ResearchLine
 from atlas.integrations.apollo import ApolloTool
 from atlas.integrations.app_actions import AppAction
 from atlas.integrations.calendar_types import (
@@ -39,7 +36,6 @@ from atlas.integrations.crm_types import (
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.file_types import FileItem
 from atlas.integrations.finance_catalogue import Catalogue
-from atlas.integrations.limits import Limit
 from atlas.integrations.mail_types import (
     Attachment,
     DraftInMail,
@@ -63,52 +59,6 @@ from atlas.integrations.slack_web import (
     SlackPerson,
 )
 from atlas.store.drive_files import DriveFileKind
-
-
-class Line(Protocol):
-    """What a provider's clients use of a connection (its `Reach`): the account, the CRM account
-    a CRM's connection is in (where its API is reached, when that differs by account), the
-    answers the rep gave when connecting it (an app at the rep's own address: where it is), the
-    provider's HTTP client, the time, a call made with a fresh token, a wait that keeps the next
-    request of a kind within the provider's published limits, and a cap on its requests in flight
-    at once."""
-
-    @property
-    def account(self) -> str: ...
-
-    @property
-    def crm(self) -> CrmAccount | None: ...
-
-    @property
-    def settings(self) -> Mapping[str, str]: ...
-
-    @property
-    def http(self) -> httpx.AsyncClient: ...
-
-    def now(self) -> float:
-        """The run's time, in Unix seconds."""
-        ...
-
-    async def call[T](self, request: Callable[[str], Awaitable[T]]) -> T: ...
-
-    async def keep_within(
-        self, limits: tuple[Limit, ...], kind: str, *, units: int = 1
-    ) -> None: ...
-
-    def at_once(self, most: int) -> asyncio.Semaphore:
-        """A hold on one of `most` places for the connection's requests in flight at once, shared
-        by every run in this process (Xero allows five an organisation)."""
-        ...
-
-
-class ResearchLine(Line, Protocol):
-    async def research_call(
-        self,
-        operation: str,
-        request: Callable[[], Awaitable[dict[str, Any]]],
-        *,
-        minimum_units: int = 1,
-    ) -> dict[str, Any]: ...
 
 
 class Mail(Protocol):

@@ -173,7 +173,7 @@ their own environment (`/bin/zsh -l -c`, or `powershell.exe -NoProfile -NonInter
 on Windows, where Commands is the one switch) in the folder named (home by default), in the
 foreground until they end or their seconds pass, or as a background job whose output is kept for a
 check; running jobs make the device line busy, so an update never installs over one, and the line
-stopping stops them all. The Commands drawer shows its Execution on this computer
+stopping stops them all. The Commands drawer shows its Execution on this Mac (on Windows, this computer)
 (`app/connectors/ExecutionSetting.tsx`: Ask every time, Always allow, Never allow, read and set
 through `mac_execution.*` for this computer), and a command's card has Never beside Always allow
 (`card.never_allow`, the `never` decision).

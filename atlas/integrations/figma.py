@@ -1,16 +1,19 @@
 """Figma REST OAuth with Basic client authentication and stable user identity."""
 
+from collections.abc import Mapping
 from typing import Any, cast
 
 import httpx
 
 from atlas.integrations import bounded_http
 from atlas.integrations.errors import ProviderError, retry_after
+from atlas.integrations.keys import KeyAccount, KeyRefused
 from atlas.integrations.oauth import (
     Account,
     OAuthApp,
     OAuthError,
     SignedOut,
+    bearer,
 )
 from atlas.integrations.oauth import (
     consent_url as consent_url,
@@ -134,7 +137,27 @@ def _tokens(
 
 
 async def account(http: httpx.AsyncClient, tokens: Tokens) -> Account:
-    answer = await request(http, tokens.access_token, "GET", "me")
+    return await _whose(http, bearer(tokens.access_token))
+
+
+async def check_key(http: httpx.AsyncClient, auth: Mapping[str, str]) -> KeyAccount:
+    """Whose Figma a personal access token carried in `auth` is, once the read a sign-in makes
+    works with it. Raises KeyRefused in the user's words."""
+    try:
+        found = await _whose(http, auth)
+    except ProviderError as error:
+        if error.kind in ("token_refused", "not_allowed"):
+            raise KeyRefused(
+                "Figma didn't take that token. Make a new personal access token and paste it here."
+            ) from error
+        raise KeyRefused("Figma didn't answer. Nothing was saved; try again.") from error
+    except OAuthError as error:
+        raise KeyRefused("Figma didn't say whose that token is. Try again.") from error
+    return KeyAccount(key=found.key, name=found.name, address=found.address, scopes=SCOPES)
+
+
+async def _whose(http: httpx.AsyncClient, auth: Mapping[str, str]) -> Account:
+    answer = await request(http, auth, "GET", "me")
     member = answer.get("id")
     if not isinstance(member, str) or not member:
         raise OAuthError("no_account", "Figma sent no stable user identity.")
@@ -149,7 +172,7 @@ def products(scopes: tuple[str, ...]) -> list[str]:
 
 async def request(
     http: httpx.AsyncClient,
-    token: str,
+    auth: Mapping[str, str],
     method: str,
     path: str,
     *,
@@ -164,7 +187,7 @@ async def request(
             http.build_request(
                 method,
                 API + path,
-                headers={"Authorization": f"Bearer {token}"},
+                headers=dict(auth),
                 params=params,
                 json=body,
             ),

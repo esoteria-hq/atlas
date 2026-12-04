@@ -1,9 +1,10 @@
-// Execution on this computer, a setting in the Commands drawer: whether Atlas may run
-// commands that change this computer, asked every time (the default), always allowed, or never.
+// Execution on this Mac (on Windows, this computer), a setting in the Commands drawer: whether
+// Atlas may run commands that change this computer, asked every time (the default), always
+// allowed, or never.
 // The engine keeps it per computer (`mac_execution.*`); a command's card's Always allow and Never
 // change it too (docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md).
 import { answerOf } from "../../api";
-import { onWindows } from "../../lib/platform";
+import { onWindows, thisMacOrComputer } from "../../lib/platform";
 import { useThisDevice } from "../../lib/this-device";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -33,6 +34,7 @@ export function ExecutionSetting() {
   const engine = useEngine();
   const queries = useQueryClient();
   const here = useThisDevice();
+  const thisOne = thisMacOrComputer();
   const listed = useQuery({
     queryKey: KEY,
     queryFn: () => engine.request("mac_execution.list", {}),
@@ -61,12 +63,8 @@ export function ExecutionSetting() {
   };
   return (
     <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-      <legend className="mb-1 text-meta font-medium">Commands that change this computer</legend>
-      <div
-        role="radiogroup"
-        aria-label="Execution on this computer"
-        className="flex flex-col gap-2"
-      >
+      <legend className="mb-1 text-meta font-medium">Commands that change {thisOne}</legend>
+      <div role="radiogroup" aria-label={`Execution on ${thisOne}`} className="flex flex-col gap-2">
         {choices().map(({ mode, label, said }) => (
           <label key={mode} className="flex items-start gap-2 text-meta">
             <input

@@ -31,6 +31,7 @@ import type {
   KeyAnswer,
   LinkedInRead,
   Refused,
+  SignInCode,
   WaysIn,
 } from "./connectors";
 import type { DocumentsList, OpenDocument } from "./documents";
@@ -318,12 +319,15 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** Opens a connector's sign-in in the rep's browser and resolves once the connection lands,
    * with the account it reads as when it says; `signal` gives up waiting. `answers`: what its
    * drawer asks before the sign-in (an app at the rep's own address: that address), by id; `as`:
-   * the email to sign in as, for Google and Microsoft. */
+   * the email to sign in as, for Google and Microsoft. Where the sign-in is a code to type on the
+   * provider's page (GitHub's), nothing opens: `shown` is handed the code before the wait, and
+   * without `shown` it rejects, as the code would go unseen. */
   signInTo(
     id: string,
     signal: AbortSignal,
     answers?: Record<string, string>,
     as?: string,
+    shown?: (code: SignInCode) => void,
   ): Promise<string | null>;
   /** Connects one with the key the rep pasted (`values.key`, beside what else its drawer asks),
    * once Atlas has checked it: the connection, or the connector's own words for why not. */

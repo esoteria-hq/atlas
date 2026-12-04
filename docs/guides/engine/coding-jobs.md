@@ -148,8 +148,11 @@ A Mac job may work in a Side copy of a Project folder
 `CodingAgent` launch with `folder` (exclusive with `repo` and `new_repo`; a cloud launch with one is
 refused), or with a `repo` the user never picked, which `coding_on_the_mac._where_it_works` turns
 into the one Project folder whose origin names it (`coding.projects`, asked before the card; none
-or several are said, and nothing starts). A picked Repository is cloned as before. `coding.start`
-carries `folder` and `starting_ref`; the job keeps the folder in `coding_jobs.folder` and the
+or several are said, and nothing starts). A picked Repository is cloned as before, its Work
+branch from the launch's `starting_ref` as on the cloud computer (the origin's branch of that name,
+its pull request into it; else a tag or commit the clone has; a ref it hasn't fails the job before
+its coding agent runs; `desktop/src/main/coding-jobs/clone.ts`). `coding.start` carries `folder`
+and `starting_ref`; the job keeps the folder in `coding_jobs.folder` and the
 project's name in `repo`, so `Job.project` names the project and its folder for the model, and its
 card the project's name alone. The approval card has a Folder line. The desktop checks the folder
 and makes the side copy (`desktop/src/main/coding-jobs/side-copy.ts`), its box writes all of the

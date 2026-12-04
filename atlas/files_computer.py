@@ -3,7 +3,9 @@ app on a Mac answers for them, and where the engine's own Device does (a Self-ho
 Mac, docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md), that computer by
 its platform as the desktop names it: a PC on Windows, a computer on Linux. Beside a Mac app with
 Files on, both answer: a call goes to the one its machineId names. `atlas serve` says which as it
-attaches that Device (`api.engine_device`); every other process keeps "Mac"."""
+attaches that Device (`api.engine_device`), and where the engine reads no files (Esoteria's
+server, a Mac) whether a Mac app is the user's: none while every computer remembered is another
+(a Windows PC). Every other process keeps "Mac"."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -38,16 +40,11 @@ def engine_reads_on(
     beside_a_windows_app: bool = False,
 ) -> None:
     """The engine's own Device answers for the files of a computer on `platform` (as the device
-    line names it), `beside_a_mac` app that answers for a Mac's; None where only a Mac app does.
+    line names it), `beside_a_mac` app that answers for a Mac's; None where it reads none.
     `mac_commands`: a Mac app runs Shell's commands there. `beside_a_windows_app`: a Windows app
     is remembered on the device line."""
     global _computers
-    _computers = FilesComputers(
-        platform,
-        platform is None or beside_a_mac,
-        platform is None or mac_commands,
-        beside_a_windows_app,
-    )
+    _computers = FilesComputers(platform, beside_a_mac, mac_commands, beside_a_windows_app)
 
 
 def commands_on_a_mac() -> bool:

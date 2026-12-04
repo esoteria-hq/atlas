@@ -246,6 +246,74 @@ def test_glances_are_offered_where_an_app_that_records_them_is_the_users(
     assert (names >= GLANCES, bool(GLANCES & names)) == (offered, offered)
 
 
+def test_on_the_server_beside_only_a_windows_pc_shell_takes_no_machine_id(
+    devices: Devices, home: Path
+) -> None:
+    # Esoteria's server reads no files of its own, and a Windows PC's Commands runs only
+    # RunMacCommand: no Mac app is the user's, so Shell never offers one.
+    config.serve_as("dana")
+    devices.attach("pc-1", name="Dana's PC", platform="windows", connectors=[], line=_MacApp())
+
+    EngineDevice(devices, platform="linux", home=home, name="atlas-dana").tick(0)
+
+    shell = next(t for t in definitions("chat") if t["name"] == "Shell")
+    assert "machineId" not in shell["parameters"]["properties"]
+    assert "It runs in a sealed box" not in shell["description"]
+    assert not files_computer.on_a_mac()
+
+
+@pytest.mark.parametrize(
+    ("remembered", "offered"),
+    [
+        ([("pc-1", "windows")], True),
+        ([], True),
+        ([("box-1", "linux")], False),
+    ],
+    ids=["only a Windows PC", "no computer yet", "only a Linux app"],
+)
+def test_on_the_server_glances_are_offered_where_an_app_that_records_them_is_the_users(
+    devices: Devices, home: Path, remembered: list[tuple[str, str]], offered: bool
+) -> None:
+    config.serve_as("dana")
+    for device_id, platform in remembered:
+        devices.attach(device_id, name=device_id, platform=platform, connectors=[], line=_MacApp())
+
+    EngineDevice(devices, platform="linux", home=home, name="atlas-dana").tick(0)
+
+    names = {tool["name"] for tool in definitions("chat")}
+    assert (names >= GLANCES, bool(GLANCES & names)) == (offered, offered)
+
+
+# Computers remembered on the server: each one's id, platform and what is switched on there.
+_WITH_A_MAC: list[list[tuple[str, str, list[str]]]] = [
+    [],
+    [("mac-1", "macos", [])],
+    [("pc-1", "windows", ["mac_commands"]), ("mac-1", "macos", [])],
+]
+
+
+@pytest.mark.parametrize(
+    "remembered",
+    _WITH_A_MAC,
+    ids=["no computer yet", "a Mac with Files and Commands off", "a PC and a Mac"],
+)
+def test_on_the_server_a_mac_app_keeps_shells_mac_path(
+    devices: Devices, home: Path, remembered: list[tuple[str, str, list[str]]]
+) -> None:
+    config.serve_as("dana")
+    before = next(t for t in definitions("chat") if t["name"] == "Shell")
+    for device_id, platform, connectors in remembered:
+        devices.attach(
+            device_id, name=device_id, platform=platform, connectors=connectors, line=_MacApp()
+        )
+
+    EngineDevice(devices, platform="linux", home=home, name="atlas-dana").tick(0)
+
+    assert next(t for t in definitions("chat") if t["name"] == "Shell") == before
+    assert "machineId" in before["parameters"]["properties"]
+    assert (files_computer.word(), files_computer.on_a_mac()) == ("Mac", True)
+
+
 @pytest.fixture
 def app_options(home: Path) -> dict[str, Any]:
     return {"own_work": {"engine_files"}}

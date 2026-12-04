@@ -107,7 +107,7 @@ async def _page(
     result = await reach.call(
         lambda token: linear.request(
             reach.http,
-            token,
+            reach.presents(token),
             QUERY,
             {"after": position.cursor, "filter": where},
         )

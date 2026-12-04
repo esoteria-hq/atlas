@@ -6,7 +6,10 @@ read a folder newly open; and what the model and the user call that computer
 (`files_computer`: a computer, or a PC under Windows, and the Mac too while a Mac app has Files
 on, even asleep; whether a Mac app has Commands on, which Shell tells of; and whether a Windows
 app is remembered, which records Glances as a Mac app does)
-(docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md)."""
+(docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md). Where it owns no
+files (Esoteria's server, a Mac), only an app answers for them: a Mac's, as before, unless every
+computer remembered is another, whose Atlas reads no files and runs no Shell command; a Windows
+app there still records Glances."""
 
 import platform as platforms
 import socket
@@ -48,6 +51,16 @@ class EngineDevice:
     def tick(self, now: float) -> None:
         """Attach the Device, or tell what changed of its folders since the last pass."""
         if not local_folders.owns_files_here(self._platform):
+            # Only an app answers for files and runs commands: a Mac's unless every computer
+            # remembered is another (a Windows PC's Commands runs only RunMacCommand).
+            listed = stored.listed(self._devices.database)
+            a_mac = not listed or any(device.platform == "macos" for device in listed)
+            files_computer.engine_reads_on(
+                None,
+                beside_a_mac=a_mac,
+                mac_commands=a_mac,
+                beside_a_windows_app=_a_windows_app(self._devices.database),
+            )
             return
         home = self._home or local_folders.home()
         if self._files is None or self._files.home != home:

@@ -1,15 +1,20 @@
 """GitHub App user authorization; expiring credentials stay in the Server key store."""
 
+from collections.abc import Mapping
 from typing import Any, cast
 
 import httpx
 
-from atlas.integrations.oauth import Account, OAuthApp, OAuthError, SignedOut
+from atlas.integrations.keys import KeyAccount, KeyRefused
+from atlas.integrations.oauth import Account, OAuthApp, OAuthError, SignedOut, bearer
 from atlas.integrations.oauth import consent_url as consent_url
 from atlas.integrations.tokens import Tokens
 
 # The key file's name for the GitHub App's webhook secret, which signs every delivery.
 WEBHOOK_SECRET = "GITHUB_APP_WEBHOOK_SECRET"
+# The OAuth scopes a token of the user's own is taken to carry, as Esoteria's OAuth app asks
+# (`native_connectors`). A GitHub App's token has none: its permissions are the App's.
+SCOPES = ("repo", "read:org")
 
 
 def github_app(client_id: str, client_secret: str) -> OAuthApp:
@@ -86,14 +91,38 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
 
 
 async def account(http: httpx.AsyncClient, tokens: Tokens) -> Account:
-    response = await http.get(
-        "https://api.github.com/user",
-        headers={
-            "Authorization": "Bearer " + tokens.access_token,
-            "Accept": "application/vnd.github+json",
-        },
-    )
+    response = await _user(http, bearer(tokens.access_token))
     response.raise_for_status()
+    return _whose(response)
+
+
+async def check_key(http: httpx.AsyncClient, auth: Mapping[str, str]) -> KeyAccount:
+    """Whose GitHub a personal access token carried in `auth` is, once the read a sign-in makes
+    works with it. Such a token reaches the user's own repositories, never the GitHub App's
+    installations (`connections.github`). Raises KeyRefused in the user's words."""
+    try:
+        response = await _user(http, auth)
+    except httpx.HTTPError as error:
+        raise KeyRefused("GitHub didn't answer. Nothing was saved; try again.") from error
+    if response.status_code in (401, 403):
+        raise KeyRefused(
+            "GitHub didn't take that token. Make a new personal access token and paste it here."
+        )
+    try:
+        response.raise_for_status()
+        found = _whose(response)
+    except (httpx.HTTPError, KeyError, ValueError) as error:
+        raise KeyRefused("GitHub didn't say whose that token is. Try again.") from error
+    return KeyAccount(key=found.key, name=found.name, address=found.address, scopes=SCOPES)
+
+
+async def _user(http: httpx.AsyncClient, auth: Mapping[str, str]) -> httpx.Response:
+    return await http.get(
+        "https://api.github.com/user", headers={**auth, "Accept": "application/vnd.github+json"}
+    )
+
+
+def _whose(response: httpx.Response) -> Account:
     body = cast(dict[str, Any], response.json())
     return Account(str(body["login"]).lower(), str(body.get("name") or ""), member=str(body["id"]))
 

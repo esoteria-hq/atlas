@@ -30,8 +30,12 @@ type StatusKind = Literal[
     "on_its_cloud_computer",
     "commands",
     "coding",
+    "on_your_mac",
+    "on_your_pc",
     "on_your_computer",
+    "on_your_computers",
     "slack",
+    "obsidian",
 ]
 
 # Each kind's phrases, in the third person as SetStatus takes one, drawn in turn each time a run's
@@ -55,9 +59,15 @@ STATUS_PHRASES: dict[StatusKind, tuple[str, ...]] = {
     "commands": ("is running a few commands",),
     # A coding job: starting one, following one up, reading one.
     "coding": ("is coding",),
-    # The user's own Mac.
+    # The user's own computer, named as `files_computer` names it: a Mac's apps, notes and mail, and
+    # files on whichever computer a call goes to (`mac_files.computer_status`).
+    "on_your_mac": ("is working on your Mac",),
+    "on_your_pc": ("is working on your PC",),
     "on_your_computer": ("is working on your computer",),
+    "on_your_computers": ("is working on your computers",),
     "slack": ("is checking Slack",),
+    # A vault on a Mac or a Windows PC alike, so it names no computer.
+    "obsidian": ("is working in Obsidian",),
 }
 
 
@@ -70,7 +80,9 @@ def kind_of_namespace(namespace: Namespace) -> StatusKind:
             return "slack"
         case "calendar":
             return "calendar"
-        case "computer" | "mac":
+        case "mac":
+            return "on_your_mac"
+        case "computer":
             return "on_your_computer"
         case "email":
             return "mail"

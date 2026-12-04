@@ -1,213 +1,220 @@
-# Atlas
+<p align="center">
+  <img src="desktop/build/icon.png" alt="Atlas" width="112">
+</p>
 
-Atlas is a proactive agent that runs on your Mac or Linux computer. Ask it for something in chat,
-and it also picks up work nobody asked for: it reads your mail, calendar and apps,
-drafts what needs your yes, and brings you what needs you. It is free and runs on
-your own Claude or ChatGPT plan, or an AI key you choose.
+<h1 align="center">Atlas</h1>
 
-The desktop app talks to a Python engine on your computer. When Atlas browses, it
-uses a separate Chrome profile. **Take over** opens its window and **Hand back**
-returns control to Atlas.
+<p align="center">
+  <strong>The AI agent that gets to work before you ask.</strong>
+</p>
 
-## Install
+<p align="center">
+  Atlas reads your mail, calendar and apps, notices what needs doing, does the work, and brings
+  you only what needs your yes. Free, open source, and running on your own computer.
+</p>
 
-On a Mac, or on Linux on x64 or arm64:
+<p align="center">
+  <a href="https://esoteria.ai">Website</a> ·
+  <a href="https://downloads.esoteria.ai/atlas/stable/darwin/universal/Atlas-latest.dmg">Download for Mac</a> ·
+  <a href="#get-atlas">Install</a> ·
+  <a href="#what-atlas-does">Features</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+<p align="center">
+  <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue">
+  <img alt="Runs on macOS, Linux and Docker" src="https://img.shields.io/badge/runs%20on-macOS%20%7C%20Linux%20%7C%20Docker-lightgrey">
+  <img alt="69 connections" src="https://img.shields.io/badge/connections-69-brightgreen">
+  <img alt="740 skills" src="https://img.shields.io/badge/skills-740-orange">
+</p>
+
+---
+
+## What Atlas is
+
+Most AI assistants wait for you to type. Atlas doesn't.
+
+**You ask, it does.** Chat with Atlas and it does the work itself: research, replies, documents,
+decks, spreadsheets, bookings, code. A status line says what it is doing while it works.
+
+**It notices, it acts.** A new email, a Slack message or tomorrow's meeting wakes Atlas up, and
+once an hour it goes over everything that can't tell it about a change. It prepares the work
+privately, then brings you a card to approve, a document, or a finished result.
+
+Atlas leans to action. It does what you have allowed, tells you what is worth knowing, and asks
+only when the decision is yours. Everything waiting on you sits in one place, **Needs you**, as a
+card you can approve, edit or dismiss.
+
+It runs on your own computer, on the AI you choose, and keeps your data in a folder you own.
+
+## Get Atlas
+
+### Mac
+
+**[Download Atlas for Mac](https://downloads.esoteria.ai/atlas/stable/darwin/universal/Atlas-latest.dmg)**
+(Apple chip and Intel). Drag it to Applications and open it. Atlas sets itself up on your Mac,
+connects Google, Microsoft and Slack in one click, and the app keeps itself up to date.
+
+Prefer the terminal? This installs the same Atlas:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash
 ```
 
-It installs the engine as a service that starts when you log in, and the Atlas
-app: in Applications on a Mac, and on Linux as `~/Applications/Atlas.AppImage`
-with an entry in your apps menu. Open Atlas and it connects with no sign-in.
-Running it again updates Atlas; `--uninstall` removes it.
+### Linux
 
-Where Linux has no systemd user session, such as a Docker container or WSL
-without systemd, the installer starts Atlas itself. After a restart, start it
-again with `~/.local/share/atlas/atlas-service start`. In Docker, Atlas's browser
-needs the container started with `--cap-add=SYS_ADMIN`. On arm64 Linux, Atlas's
-browser uses your own Google Chrome or Chromium, not a snap; the installer says
-how to get one. To run Atlas in Docker, use its image instead (below).
+On x64 or arm64, the same command installs Atlas's engine as a service and the app as
+`~/Applications/Atlas.AppImage`, with an entry in your apps menu:
 
-## Run in Docker
+```sh
+curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash
+```
 
-Atlas's image runs anywhere Docker does, on x64 or arm64: a home server, a NAS,
-a cloud server or your own computer. The engine and Atlas's browser run in one
-container, and everything of yours stays in a Docker volume, never in the image.
+Run it again to update; add `--uninstall` to remove Atlas.
+
+### Docker
+
+Run Atlas on a home server, a NAS or a cloud machine, then connect the app from your own computer:
 
 ```sh
 docker run -d --name atlas --restart unless-stopped --cap-add=SYS_ADMIN --stop-timeout 120 \
   -p 127.0.0.1:8700:8700 -v atlas-data:/data ghcr.io/esoteria-hq/atlas
-```
-
-`--cap-add=SYS_ADMIN` lets Chrome's sandbox start in the container; Atlas never
-browses without it. Nothing in the container runs as root, so no Atlas process
-holds that capability. Without it Atlas still runs but can't browse, and the
-app says how to start the container again.
-
-Then connect the Atlas app. On the computer running Docker:
-
-```sh
 docker exec atlas atlas-connect
 ```
 
-It prints one line. Paste it in a terminal on the computer where you use the
-Atlas app, then open Atlas. The line writes `~/.atlas/client.json` there with
-the engine's address and token, in place of any Atlas the app used before.
+### Windows
 
-- **The app on the same computer:** run it as above. The engine is reachable
-  from this computer only.
-- **The app on another computer:** publish the port on an address that
-  computer can reach, such as `-p 192.168.1.20:8700:8700`, and run
-  `docker exec atlas atlas-connect --address http://192.168.1.20:8700`. Over
-  plain http the token and everything Atlas shows cross the network
-  unencrypted, so use it only on your own private network or a VPN such as
-  Tailscale. Across the internet, put HTTPS in front of the engine with a
-  reverse proxy and give that `https://` address.
+A Windows app is on the way. Until then, run Atlas in Docker.
 
-To update, pull the new image and start a new container on the same volume;
-your data, Vault key and token stay:
+Installer flags, Docker on another computer, updates and backups:
+[Running Atlas yourself](docs/self-hosting.md).
 
-```sh
-docker pull ghcr.io/esoteria-hq/atlas
-docker rm -f atlas
-# then the docker run command above
-```
+### Choose your AI
 
-The volume `atlas-data` holds your profile (`/data/atlas`) with its `keys.env`,
-the key to your Vault: back it up securely. To keep it in a folder of your own
-instead, give the folder to the container's user, uid 1000
-(`sudo chown -R 1000:1000 <folder>`), and mount it with `-v <folder>:/data`.
-Choose your AI in **Settings → Model**: your own AI key works as it is. Take
-over can't show Atlas's browser from a container, which has no screen.
+Open **Settings → Model** and pick one:
 
-On Linux and on a Windows PC, Atlas reads the documents in your Desktop,
-Documents and Downloads folders for its Rolodex and for chat; on Windows, where
-Windows keeps them, OneDrive's included. In Docker, mount your documents at
-`/documents` by adding `-v "$HOME/Documents:/documents:ro"` to the `docker run`
-command. Mount nothing inside `/data`: Docker would make a folder there that
-Atlas can't write, and Atlas stops. To leave a folder out, add it to
-`~/.atlas/config.yaml` (in Docker, `/data/atlas/config.yaml`) under `files:`, as
-in `downloads: off`. Use `files: false` to leave out all of them. Atlas never
-opens where keys and sign-ins are kept,
-such as `~/.ssh`, browser profiles, password managers, `~/.atlas` itself and
-files named like keys; on Windows, nothing under `AppData`.
+- **Your Claude or ChatGPT plan.** Atlas runs on the subscription you already pay for.
+- **An API key** from OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini. On Gemini's free
+  tier, Atlas costs nothing to run.
+- **Your own model server**: Ollama, LM Studio, llama.cpp or vLLM, on your computer or your
+  network.
 
-## Run from this checkout
+## What Atlas does
 
-Start in the root of your Git checkout. This installs the engine and its local
-browser service from your checked-out commit. The installer starts the engine at
-login with a launch agent on a Mac and a systemd user service on Linux, or
-starts it itself where Linux has no systemd user session.
+**Needs you.** One list of everything waiting on you: drafts to send, actions to approve,
+questions only you can answer, work that got stuck. Each is a card. Approve it and Atlas carries
+it out.
 
-```sh
-bash scripts/install.sh --from "$PWD" --ref "$(git rev-parse HEAD)" --no-app
-```
+**Proactive work.** Atlas watches the apps you connect. When something changes, it checks
+whether it matters, does the preparation, and brings you the result instead of a notification.
 
-To run the matching desktop app from the same checkout, install Node.js 24 and
-run the following commands. The first command installs the version of Bun pinned
-by the project.
+**Chat.** Ask from Home or any chat. Atlas plans, uses its tools, and comes back to a chat by
+itself when something it left unfinished comes due.
 
-```sh
-node scripts/install-bun.mjs
-export PATH="$HOME/.bun/bin:$PATH"
-python3 scripts/desktop_packages.py
-bun run --cwd desktop dev
-```
+**Meetings.** A brief before each meeting. Atlas records the meeting, transcribes it on your
+computer, and writes it up with the decisions made and who promised what.
 
-Only Esoteria can build the signed Mac download, which connects Google and Microsoft in one
-click. A build from source connects them through an app you register with each, and
-**Connectors** shows you how.
+**Calendar.** Your day at a glance. Atlas finds a time that works and sends the invites.
 
-Open **Settings → Model** to configure your AI provider. The provider receives
-the requests it answers. Atlas stores its chats and run traces in the local
-profile, under `~/.atlas` by default. To copy traces to Langfuse, see
-[Copy traces to your own Langfuse](#copy-traces-to-your-own-langfuse). Back up
-the profile securely, including its `keys.env` file, which holds the key to your
-Vault.
+**Rolodex.** A page for every person and company you deal with, written from your mail, meetings
+and files, and kept up to date as things happen.
 
-Meeting recordings are transcribed on your Atlas engine by default. The first
-recording downloads about 800 MiB of local models. Transcription runs offline
-after that and needs no API key. A Write-up uses the model you choose in Settings.
+**Routines.** Describe work in plain words and Atlas does it on a schedule, at a set time, or
+whenever an app tells it something happened.
 
-## Read your traces
+**Make.** Decks, documents, spreadsheets, pictures and small tools, made on request. **Documents**
+keeps everything Atlas has written for you.
 
-Atlas keeps a trace of each run: what started it, every model call as sent, each tool call and
-its result, and how the run ended. The traces live in your profile, `~/.atlas` by default, and
-never leave your Mac unless you copy them to your own Langfuse. Deleting a chat deletes its
-traces.
+**Its own browser.** Atlas browses in a Chrome profile of its own and can sign in, fill forms and
+book things. **Take over** opens its window; **Hand back** returns control.
 
-The installer puts the `atlas` command on your PATH. Open a new terminal after installing to use
-it. The list prints times in UTC; add an offset such as `-08:00` to give a time in your own zone.
-Each run's line shows its run id and its chat's session id.
+**Coding jobs.** Point Atlas at a repository. It works on its own copy and opens a pull request
+when the job is done.
 
-```sh
-atlas trace list                    # the newest 50 runs
-atlas trace list --since 2026-12-03T04:00-08:00 --until 2026-12-03T05:00-08:00
-atlas trace list --since 24h --grep "Acme renewal"
-atlas trace list --session <the first 8 characters of a session id>
-atlas trace list --failed           # runs that failed, crashed or got a thumbs-down
-atlas trace show <run id>           # one run, every model call as sent
-atlas trace timeline --since 24h    # runs and cards in time order
-```
+**Purchases.** Atlas can buy what you approve, and nothing moves without your Approve and your
+passkey.
 
-## Copy traces to your own Langfuse
+**Compose and Dictate** (Mac). Two keys that work in every app: one asks Atlas, one types what you
+say.
 
-Atlas keeps a trace of every run in your profile. It can also copy each trace to
-a [Langfuse](https://langfuse.com) project of your own, on Langfuse Cloud or a
-server you run. Copying is off until you set it up.
+**What Atlas knows.** Everything Atlas remembers about you, in one place to add to, edit or
+forget.
 
-A trace holds each model call and tool call of a run in full, including the
-mail, documents and other content from your apps that the run read. Atlas
-removes secrets and records pictures only as their size. While copying is on,
-it deletes its copies after 90 days, and when you delete the chat they came
-from. Traces recorded before you set it up are copied too.
+## Works with your tools
 
-Create a Langfuse project and its API keys, then run the following command. It
-asks for the public key (`pk-lf-...`) and the secret key (`sk-lf-...`).
+**69 connections**, plus any MCP server you add yourself.
 
-```sh
-atlas langfuse set https://cloud.langfuse.com
-```
+| | |
+|---|---|
+| **Mail and calendar** | Google, Microsoft 365, Calendly |
+| **Chat** | Slack |
+| **CRM** | HubSpot, Salesforce, Pipedrive, Attio, Close, folk, Streak, Copper, Nutshell, Microsoft Dataverse, Zoho CRM |
+| **Docs and design** | Figma, Notion, Dropbox, Gamma, Canva, Miro, Glean |
+| **Projects** | Atlassian, Asana, monday.com, ClickUp, Todoist, Airtable, Zoho Desk |
+| **Code** | GitHub, Linear |
+| **Finance** | Stripe, Link, QuickBooks, Xero, Ramp, Brex, Mercury, Expensify, Navan, Zoho Books |
+| **Outreach** | Instantly, Mailgun, AgentMail, Twilio, WhatsApp Business |
+| **Finding people** | Apollo, Hunter, Prospeo, RocketReach, Anymail Finder, Findymail, SignalHire, Tomba, Icypeas |
+| **Research** | Reddit, X, YouTube, Firecrawl, Exa, Apify, Bright Data, Clay, Coresignal, TheirStack, Store Leads, ScrapeCreators, Xquik |
+| **Automation** | n8n |
 
-For Langfuse's US region, use `https://us.cloud.langfuse.com`. For your own
-server, use its address. Atlas saves the address in `~/.atlas/config.yaml` and
-the keys in `~/.atlas/keys.env`. The engine starts copying within a few seconds,
-without a restart.
+You decide what Atlas may do with each action in each app: Always allow, Auto-review, Needs
+approval, or Off.
 
-`atlas langfuse check` sends a test run to the project, reads it back and
-deletes it. It leaves an empty dataset named `conformance`.
+## 740 skills
 
-`atlas langfuse off` stops copying and removes the address and keys. Copies
-already in Langfuse stay there until you delete them, and so do the copies in a
-Langfuse you used before you set another address.
+A skill is a written playbook Atlas follows for one kind of work. Atlas ships with 740 of them and
+picks the right one for the job:
 
-## Report a bug
+- **Sales**: qualify a lead, build a competitor battlecard, score a sales call, update the CRM,
+  write cold outreach.
+- **Marketing**: plan a launch, review ads, build campaign shells, watch a competitor's site.
+- **Finance**: forecast cash, answer a spend question, review a contract.
+- **Hiring**: prepare an interviewer's packet, draft candidate messages, track the pipeline.
+- **Design and engineering**: turn a Figma design into code, babysit a pull request, fix CI.
+- **Everyday life**: book a flight, order groceries, search for a home, track your fitness.
+- **Your apps**: how to get the most out of HubSpot, Figma, Canva, Atlassian, Glean, Airtable and
+  more.
 
-Choose **Help → Save a debug report…** (on Linux, in the tray's menu) and attach the
-file it saves to a [bug report](https://github.com/esoteria-hq/atlas/issues/new?template=bug_report.yml).
-It holds Atlas's logs and, if you include it, the open chat's messages and what Atlas
-read for it. GitHub issues are public, so read the report first and remove anything
-private.
+Show Atlas how you do something once and it can learn it as a skill of your own.
 
-## Develop and test
+## Private and safe by design
 
-Work in this repository for changes to the engine, desktop, and bundled skills.
-With Git, uv, Node.js 24 and the desktop dependencies above, you can install the
-Python dependencies, run a focused engine test, and build the desktop app.
+- **Runs on your computer.** Your chats, Rolodex and settings live in `~/.atlas`. Your AI
+  provider sees what it answers; each app sees what Atlas does in it.
+- **No telemetry.** Atlas sends nothing about you or your usage to Esoteria.
+- **A Vault for secrets.** Passwords and keys are sealed with a key only you hold.
+- **Limits no setting can lift.** Payments need your Approve and your passkey. Deletes, access
+  changes, and messages to many people or with attachments always wait for your yes.
+- **Every run is on the record.** `atlas trace` shows what started a run, every model call, and
+  every tool Atlas used.
 
-```sh
-uv sync --locked
-scripts/test.sh tests/test_config.py
-bun run --cwd desktop build
-```
+## How it's built
 
-Before opening a pull request, run `scripts/check changed` on your branch.
-For a change to the running app, include the steps you drove and the result.
-See the [contributor instructions](AGENTS.md) and [coding standards](CODING_STANDARDS.md).
+A Python engine runs on your computer and does the work. An Electron app for Mac and Linux is
+where you work with it. Atlas browses in a Chrome profile of its own, and everything it keeps sits
+in a local SQLite profile.
+
+The parts where a mistake would cost the most are proven with formal models in TLA+ and Lean
+([`formal/`](formal)): a card can't send twice or go out after you said no, a purchase can't be
+paid twice, and a paused routine can't run.
+
+## Feedback and contributing
+
+- **Found a bug?** In Atlas, choose **Help → Save a debug report…** and attach the file to a
+  [bug report](https://github.com/esoteria-hq/atlas/issues/new?template=bug_report.yml). Issues
+  are public, so read the report first and remove anything private.
+- **Have an idea or a question?** [Open an issue](https://github.com/esoteria-hq/atlas/issues/new).
+- **Want to contribute?** [CONTRIBUTING.md](CONTRIBUTING.md) takes you from a fresh clone to a
+  passing check and an Atlas of your own. Run `scripts/check changed` before you open a pull
+  request, and say in it what you tried in the running app.
+
+Building from source works on Mac and Linux. Only Esoteria can build the signed Mac download,
+which is what connects Google, Microsoft and Slack in one click. A build of your own connects
+them through an app you register with each provider, and **Connectors** shows you how.
 
 ## License
 
-Esoteria licenses its own Atlas code and documentation under the [MIT License](LICENSE).
+Esoteria licenses its own Atlas code and documentation under the [Apache License, Version 2.0](LICENSE).
 Third-party material retains its own terms. See [third-party notices](THIRD_PARTY_NOTICES.md)
 and the notices accompanying individual files. See [NOTICE](NOTICE) for Atlas trademarks.

@@ -2,13 +2,15 @@
 the floor (`floor.computer_command_refusal`): each simple command's words with quotes and
 backslashes removed, commands inside `$(…)`, backticks, `sh -c`, `eval`, `cmd /c`, PowerShell's
 `-Command`, `osascript`'s `do shell script` and `find -exec` included. A word that only mentions
-a command (a commit message, a grep pattern) is never read as running it. A refused line is
-refused for one of two reasons (`Refusal`): a command it runs destroys, or code it runs can't be
-read (inline code, a command named by what another prints, an encoded command)."""
+a command (a commit message, a grep pattern) is never read as running it, and neither is a
+heredoc's body unless a shell, cmd, PowerShell or osascript reads it as code; with an unquoted
+delimiter, the body's `$(…)` and backticks still run. A refused line is refused for one of two
+reasons (`Refusal`): a command it runs destroys, or code it runs can't be read (inline code, a
+command named by what another prints, an encoded command)."""
 
 import re
 from collections.abc import Callable, Iterable
-from typing import Literal
+from typing import Literal, NamedTuple
 
 # Why a line is refused: a command it runs deletes for good, erases, throws away uncommitted work
 # or changes access ("destructive"), or it runs code the floor can't read, so can't clear
@@ -187,7 +189,7 @@ def _powershell_line(rest: list[str]) -> _Inner:
     return None
 
 
-def _osascript_line(rest: list[str]) -> _Inner:
+def _osascript_line(rest: list[str]) -> str | None:
     scripts = [match.group(1) for word in rest for match in _SHELL_SCRIPT.finditer(word)]
     return "; ".join(scripts) if scripts else None
 
@@ -253,6 +255,12 @@ _INNER_LINES: dict[str, Callable[[list[str]], _Inner]] = {
     "powershell": _powershell_line,
     "pwsh": _powershell_line,
     "osascript": _osascript_line,
+}
+# The command line each command that runs the code in its input runs when a heredoc's body is that
+# input, by its name.
+_READS_INPUT: dict[str, Callable[[str], str | None]] = {
+    **dict.fromkeys(_SHELLS | {"cmd", "powershell", "pwsh"}, lambda body: body),
+    "osascript": lambda body: _osascript_line([body]),
 }
 # perl's option letters that take the rest of their word, or the next word, as a value: a folder, a
 # split pattern, a module to load (which runs its import, so it counts as code).
@@ -384,16 +392,38 @@ def _name(word: str) -> str:
     return base.removesuffix(".exe")
 
 
-def _commands(line: str) -> list[list[str]]:
-    """The simple commands in `line`, each as its words, in the order a shell meets them."""
+def _commands(line: str, text: bool = False) -> list[list[str]]:
+    """The simple commands in `line`, each as its words, in the order a shell meets them; with
+    `text`, `line` is a heredoc's body, where only `$(…)` and backticks run."""
     reader = _Reader()
-    reader.read(line)
+    reader.read(line, "text" if text else "plain")
     return reader.done
+
+
+class _Heredoc(NamedTuple):
+    """A heredoc opened on the line being read, and the words of its command, filled as the
+    command is read."""
+
+    words: list[str]
+    delimiter: str
+    strip_tabs: bool
+    quoted: bool
+
+    def commands(self, body: str) -> list[list[str]]:
+        """The commands `body` runs: its `$(…)` and backticks unless the delimiter is quoted, and
+        the body itself when the command runs the code in its input."""
+        runs = [] if self.quoted else _commands(body, text=True)
+        words = _past_prefixes(self.words)
+        read = _READS_INPUT.get(_name(words[0])) if words else None
+        code = read(body) if read is not None else None
+        return runs + (_commands(code) if code else [])
 
 
 class _Reader:
     """Splits a shell line into simple commands: separators (`;`, `&`, `|`, newlines, parens) end
-    one; `$(…)` and backticks hold their own, inside double quotes too. A brace is a word, so
+    one; `$(…)` and backticks hold their own, inside double quotes too. A heredoc's body, from the
+    end of the line that opens it to its delimiter line, adds only the commands it runs
+    (`_Heredoc`); a `<<` in a comment or in arithmetic's `((…))` opens none. A brace is a word, so
     `${x}` stays one and a group's `{` is read past as a keyword."""
 
     def __init__(self) -> None:
@@ -401,9 +431,10 @@ class _Reader:
         # The command being read, and those a `$(` or backtick interrupted, innermost last.
         self.open: list[tuple[list[str], list[str]]] = [([], [])]
         self.started = False
+        self.heredocs: list[_Heredoc] = []
 
-    def read(self, line: str) -> None:
-        modes = ["plain"]
+    def read(self, line: str, first: str = "plain") -> None:
+        modes = [first]
         at = 0
         while at < len(line):
             char, after = line[at], line[at + 1 : at + 2]
@@ -418,6 +449,8 @@ class _Reader:
             elif mode == "double" and char == "\\" and after in '"\\$`':
                 self._add(after)
                 at += 1
+            elif mode == "text" and char == "\\":
+                at += 1
             elif char == "$" and after == "(":
                 self._enter()
                 modes.append("sub")
@@ -430,6 +463,28 @@ class _Reader:
                 modes.pop()
             elif mode == "double":
                 self._add(char)
+            elif mode == "text":
+                pass
+            elif char == "#" and not (self.open[-1][1] or self.started):
+                at = line.find("\n", at) if "\n" in line[at:] else len(line)
+                continue
+            elif char == "\n" and self.heredocs:
+                self._end()
+                at = self._bodies(line, at + 1)
+                continue
+            elif char == "(" and (mode == "arith" or "(" in (after, line[at - 1 : at])):
+                self._end()
+                modes.append("arith")
+            elif char == ")" and mode == "arith":
+                self._end()
+                modes.pop()
+            elif line.startswith("<<<", at):
+                self._word()
+                at += 2
+            elif line.startswith("<<", at) and mode != "arith":
+                self._word()
+                at = self._open_heredoc(line, at + 2)
+                continue
             elif char == "'":
                 modes.append("single")
                 self.started = True
@@ -451,7 +506,43 @@ class _Reader:
             at += 1
         while len(self.open) > 1:
             self._leave()
-        self._end()
+        if first != "text":
+            self._end()
+
+    def _open_heredoc(self, line: str, at: int) -> int:
+        """Notes the heredoc whose `<<` ends at `at`, and returns where its delimiter word ends."""
+        strip_tabs = line.startswith("-", at)
+        at += strip_tabs
+        while at < len(line) and line[at] in " \t":
+            at += 1
+        start = at
+        while at < len(line) and line[at] not in " \t\n;&|<>()":
+            if line[at] in "'\"":
+                close = line.find(line[at], at + 1)
+                at = len(line) if close == -1 else close + 1
+            else:
+                at += 2 if line[at] == "\\" else 1
+        word = line[start:at]
+        delimiter = re.sub(r"\\(.)|[\"']", r"\1", word)
+        self.heredocs.append(_Heredoc(self.open[-1][0], delimiter, strip_tabs, delimiter != word))
+        return at
+
+    def _bodies(self, line: str, at: int) -> int:
+        """Reads the bodies, from `at` on, of the heredocs opened on the line just ended, in
+        order, and returns where the line goes on after them. A body with no delimiter line runs
+        to the end."""
+        for heredoc in self.heredocs:
+            body: list[str] = []
+            while at < len(line):
+                end = line.find("\n", at)
+                end = len(line) if end == -1 else end
+                text, at = line[at:end], end + 1
+                if (text.lstrip("\t") if heredoc.strip_tabs else text) == heredoc.delimiter:
+                    break
+                body.append(text)
+            self.done.extend(heredoc.commands("\n".join(body)))
+        self.heredocs.clear()
+        return at
 
     def _add(self, char: str) -> None:
         self.open[-1][1].append(char)
@@ -468,8 +559,9 @@ class _Reader:
         self._word()
         words = self.open[-1][0]
         if words:
-            self.done.append(list(words))
-            words.clear()
+            # Handed over whole, so a heredoc opened in this command keeps its words.
+            self.done.append(words)
+            self.open[-1] = ([], self.open[-1][1])
 
     def _enter(self) -> None:
         self.open.append(([], []))

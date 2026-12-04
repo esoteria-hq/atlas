@@ -11,6 +11,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import type { RpcMethods } from "../../src/contract/generated";
 import { describe, expect, it } from "vitest";
+import type { ServerConnection } from "../../src/preload/bridge";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
 
@@ -39,8 +40,17 @@ const saves = (engine: FakeEngine) =>
       : [],
   );
 
-async function openModel(engine = new FakeEngine()) {
-  const page = await openMainWindow({ engine });
+const ELSEWHERE: ServerConnection = {
+  serverUrl: "https://atlas.example.com",
+  token: "engine-token",
+  selfHosted: true,
+};
+
+async function openModel(
+  engine = new FakeEngine(),
+  where: { server?: ServerConnection; platform?: string } = {},
+) {
+  const page = await openMainWindow({ engine, ...where });
   await railTo(page.user, "Settings");
   await page.user.click(
     within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
@@ -380,6 +390,50 @@ describe("Settings › Model", () => {
     await waitFor(() => expect(section.getByText("Your own key")).toBeInTheDocument());
   });
 
+  it("names this Mac where Claude Code and Codex run when Atlas runs on this Mac", async () => {
+    const { user, section } = await openModel();
+    const claude = within(await section.findByRole("form", { name: "Your Claude subscription" }));
+    const chatgpt = within(section.getByRole("form", { name: "Your ChatGPT subscription" }));
+
+    expect(
+      claude.getByText(
+        "Atlas runs on your Claude Pro or Max plan, through Claude Code on this Mac. No key needed.",
+      ),
+    ).toBeVisible();
+    expect(
+      chatgpt.getByText(
+        "Atlas runs on your ChatGPT plan, through Codex on this Mac. No key needed.",
+      ),
+    ).toBeVisible();
+    await user.click(claude.getByRole("button", { name: "Use it" }));
+    expect(
+      await section.findByText(/run on your Claude plan through Claude Code on this Mac\./),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["an engine on another computer", { server: ELSEWHERE }, "this computer"],
+    ["Linux", { platform: "linux" }, "this computer"],
+    // An engine on this PC, in WSL or Docker, answers on its own address too.
+    ["Windows", { platform: "win32" }, "this PC"],
+  ])("names the engine's computer for %s", async (_, where, computer) => {
+    const { user, section } = await openModel(new FakeEngine(), where);
+    const claude = within(await section.findByRole("form", { name: "Your Claude subscription" }));
+    const own = within(section.getByRole("form", { name: "Your own key" }));
+
+    expect(
+      await claude.findByText(
+        `Atlas runs on your Claude Pro or Max plan, through Claude Code on ${computer}. No key needed.`,
+      ),
+    ).toBeVisible();
+    await user.selectOptions(own.getByRole("combobox", { name: "Provider" }), "My own model");
+    expect(
+      own.getByText(
+        `Where your model server answers: Ollama, LM Studio, llama.cpp or vLLM, on ${computer} or another on your network.`,
+      ),
+    ).toBeVisible();
+  });
+
   it("runs the chats on the user's ChatGPT subscription once Codex is signed in", async () => {
     const { user, section, engine } = await openModel();
     const form = within(await section.findByRole("form", { name: "Your ChatGPT subscription" }));
@@ -465,7 +519,7 @@ describe("Settings › Model", () => {
       );
       expect(
         form.getByText(
-          "Where your model server answers: Ollama, LM Studio, llama.cpp or vLLM, on this computer or another on your network.",
+          "Where your model server answers: Ollama, LM Studio, llama.cpp or vLLM, on this Mac or another on your network.",
         ),
       ).toBeVisible();
       expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("qwen3:8b");

@@ -23,6 +23,7 @@ keep within before each request).
 """
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -33,11 +34,16 @@ import httpx
 from atlas.crm_account import CrmAccount
 from atlas.integrations.errors import ProviderError, provider_error, retry_after
 from atlas.integrations.json_shapes import decoded_json, json_list, json_object
+from atlas.integrations.keys import KeyAccount, KeyRefused
 from atlas.integrations.limits import Limit
-from atlas.integrations.oauth import Account, OAuthApp, OAuthError, SignedOut, lasting
+from atlas.integrations.oauth import Account, OAuthApp, OAuthError, SignedOut, bearer, lasting
 from atlas.integrations.tokens import Tokens
 
 OAUTH = "https://oauth.pipedrive.com/oauth"
+# Where a personal API token is first asked whose it is, before its company's own address is known.
+_ANY_COMPANY = "https://api.pipedrive.com"
+# The headers carrying a sign-in's token or a pasted API token on a request.
+type Auth = Mapping[str, str]
 
 # Pipedrive's burst limit is per token, 20 requests in two seconds on its smallest plan (more on
 # larger ones), and every request spends some of the company's daily budget of API tokens: Atlas
@@ -143,17 +149,53 @@ async def account(http: httpx.AsyncClient, tokens: Tokens) -> Account:
     (`users/me`), with their company account; the user's id is whose records are the rep's.
     Raises OAuthError."""
     response = await http.get(
-        f"{tokens.api_domain}/api/v1/users/me", headers=_bearer(tokens.access_token)
+        f"{tokens.api_domain}/api/v1/users/me", headers=bearer(tokens.access_token)
     )
-    me = json_object(_answer(response).get("data"))
+    return _whose(json_object(_answer(response).get("data")), tokens.api_domain)
+
+
+async def check_key(http: httpx.AsyncClient, auth: Auth) -> KeyAccount:
+    """Whose Pipedrive a personal API token carried in `auth` is, and in which company, whose
+    own address (https://<company>.pipedrive.com) every later request goes to as a sign-in's
+    does. Raises KeyRefused in the user's words."""
+    try:
+        response = await http.get(f"{_ANY_COMPANY}/api/v1/users/me", headers=dict(auth))
+    except httpx.HTTPError as error:
+        raise KeyRefused("Pipedrive didn't answer. Nothing was saved; try again.") from error
+    if response.status_code == 401:
+        raise KeyRefused(
+            "Pipedrive didn't take that token. Copy your personal API token again and paste it"
+            " here."
+        )
+    try:
+        me = json_object(_answer(response).get("data"))
+        domain = str(me.get("company_domain") or "").lower()
+        api = f"https://{domain}.pipedrive.com"
+        if not _API_DOMAIN.fullmatch(api):
+            raise OAuthError("no_api_domain", "Pipedrive didn't say where the company is.")
+        found = _whose(me, api)
+    except OAuthError as error:
+        raise KeyRefused("Pipedrive didn't say whose that token is. Try again.") from error
+    return KeyAccount(
+        key=found.key,
+        name=found.name,
+        address=found.address,
+        crm=found.crm,
+        scopes=PIPEDRIVE_SCOPES,
+    )
+
+
+def _whose(me: dict[str, Any], api: str) -> Account:
+    """Who `me` (`users/me`'s answer) is, in the company whose API is at `api`. Raises
+    OAuthError."""
     email = str(me.get("email") or "")
     if not email:
         raise OAuthError("no_email", "Pipedrive didn't say the user's email.")
     company = str(me.get("company_name") or me.get("company_domain") or "")
     crm = CrmAccount(
         id=str(me.get("company_id") or ""),
-        name=company or tokens.api_domain,
-        address=tokens.api_domain,
+        name=company or api,
+        address=api,
         user=str(me.get("id") or ""),
     )
     return Account(email.lower(), str(me.get("name") or ""), crm=crm)
@@ -175,7 +217,7 @@ def products(scopes: tuple[str, ...]) -> list[str]:
 
 async def call(
     http: httpx.AsyncClient,
-    access_token: str,
+    auth: Auth,
     api: str,
     path: str,
     *,
@@ -188,7 +230,7 @@ async def call(
     doesn't answer."""
     if not _API_DOMAIN.fullmatch(api) or not _PATH.fullmatch(path):
         raise ValueError(f"not a Pipedrive API address: {api!r} {path!r}")
-    response = await http.get(f"{api}{path}", params=params, headers=_bearer(access_token))
+    response = await http.get(f"{api}{path}", params=params, headers=dict(auth))
     if response.is_error:
         raise _problem(response)
     return json_object(decoded_json(response))
@@ -203,7 +245,7 @@ class ListPage:
 
 async def changed(
     http: httpx.AsyncClient,
-    access_token: str,
+    auth: Auth,
     api: str,
     object: str,
     *,
@@ -231,14 +273,14 @@ async def changed(
         params["owner_id"] = owner
     if cursor is not None:
         params["cursor"] = cursor
-    answer = await call(http, access_token, api, _listed(object, archived), params=params)
+    answer = await call(http, auth, api, _listed(object, archived), params=params)
     next_cursor = json_object(answer.get("additional_data")).get("next_cursor")
     return ListPage(_records(answer), str(next_cursor) if next_cursor else None)
 
 
 async def by_ids(
     http: httpx.AsyncClient,
-    access_token: str,
+    auth: Auth,
     api: str,
     object: str,
     ids: list[str],
@@ -251,7 +293,7 @@ async def by_ids(
         return []
     params = {"ids": ",".join(ids[:IDS]), "limit": str(PAGE)}
     path = _listed(object, archived)
-    return _records(await call(http, access_token, api, path, params=params))
+    return _records(await call(http, auth, api, path, params=params))
 
 
 def _listed(object: str, archived: bool) -> str:
@@ -262,7 +304,7 @@ def _listed(object: str, archived: bool) -> str:
 
 async def notes_back(
     http: httpx.AsyncClient,
-    access_token: str,
+    auth: Auth,
     api: str,
     *,
     since: float,
@@ -274,7 +316,7 @@ async def notes_back(
     what changed since, and the page reaching one older than `since` is the last. Raises
     ProviderError."""
     params = {"sort": "update_time DESC", "start": str(start), "limit": str(PAGE)}
-    answer = await call(http, access_token, api, "/api/v1/notes", params=params)
+    answer = await call(http, auth, api, "/api/v1/notes", params=params)
     found = [(note, seconds(str(note.get("update_time") or ""))) for note in _records(answer)]
     kept = [
         note
@@ -286,7 +328,7 @@ async def notes_back(
 
 
 async def notes_since(
-    http: httpx.AsyncClient, access_token: str, api: str, *, since: float, start: int
+    http: httpx.AsyncClient, auth: Auth, api: str, *, since: float, start: int
 ) -> ListPage:
     """One page of the account's notes updated from `since` (Unix seconds), oldest first: v1's
     notes from `start`. Raises ProviderError."""
@@ -296,44 +338,44 @@ async def notes_since(
         "start": str(start),
         "limit": str(PAGE),
     }
-    answer = await call(http, access_token, api, "/api/v1/notes", params=params)
+    answer = await call(http, auth, api, "/api/v1/notes", params=params)
     return ListPage(_records(answer), _next_start(answer))
 
 
 async def search_persons(
-    http: httpx.AsyncClient, access_token: str, api: str, words: str, *, limit: int
+    http: httpx.AsyncClient, auth: Auth, api: str, words: str, *, limit: int
 ) -> list[dict[str, Any]]:
     """The persons Pipedrive's search finds for `words` in their names, email addresses and phones
     (at least `SEARCH_SHORTEST` characters), whoever owns them, best first, at most `limit` (and
     `SEARCH_MOST`): each as the search answers it (`owner` and `organization` as objects, emails
     and phones as plain values). Raises ProviderError."""
     params = {"term": words, "fields": "name,email,phone", "limit": str(min(limit, SEARCH_MOST))}
-    return await _found(http, access_token, api, "/api/v2/persons/search", params)
+    return await _found(http, auth, api, "/api/v2/persons/search", params)
 
 
 async def search_organizations(
-    http: httpx.AsyncClient, access_token: str, api: str, words: str, *, limit: int
+    http: httpx.AsyncClient, auth: Auth, api: str, words: str, *, limit: int
 ) -> list[dict[str, Any]]:
     """The organizations Pipedrive's search finds for `words` in their names (at least
     `SEARCH_SHORTEST` characters), whoever owns them, best first, at most `limit` (and
     `SEARCH_MOST`): each its `id` and `name`. Raises ProviderError."""
     params = {"term": words, "fields": "name", "limit": str(min(limit, SEARCH_MOST))}
-    return await _found(http, access_token, api, "/api/v2/organizations/search", params)
+    return await _found(http, auth, api, "/api/v2/organizations/search", params)
 
 
 async def persons_at(
-    http: httpx.AsyncClient, access_token: str, api: str, organization: str, *, limit: int
+    http: httpx.AsyncClient, auth: Auth, api: str, organization: str, *, limit: int
 ) -> list[dict[str, Any]]:
     """The persons of `organization` (its id), whoever owns them, at most `limit`, as v2's list
     answers them. Raises ProviderError."""
     params = {"org_id": organization, "limit": str(min(limit, PAGE))}
-    return _records(await call(http, access_token, api, "/api/v2/persons", params=params))
+    return _records(await call(http, auth, api, "/api/v2/persons", params=params))
 
 
 async def _found(
-    http: httpx.AsyncClient, access_token: str, api: str, path: str, params: dict[str, str]
+    http: httpx.AsyncClient, auth: Auth, api: str, path: str, params: dict[str, str]
 ) -> list[dict[str, Any]]:
-    answer = await call(http, access_token, api, path, params=params)
+    answer = await call(http, auth, api, path, params=params)
     items = map(json_object, json_list(json_object(answer.get("data")).get("items")))
     return [found for found in (json_object(item.get("item")) for item in items) if found]
 
@@ -347,9 +389,9 @@ class Stage:
     pipeline: str = ""
 
 
-async def deal_stages(http: httpx.AsyncClient, access_token: str, api: str) -> dict[str, Stage]:
+async def deal_stages(http: httpx.AsyncClient, auth: Auth, api: str) -> dict[str, Stage]:
     """Every pipeline's stages, by stage id. Raises ProviderError."""
-    answer = await call(http, access_token, api, "/api/v2/stages", params={"limit": str(PAGE)})
+    answer = await call(http, auth, api, "/api/v2/stages", params={"limit": str(PAGE)})
     stages: dict[str, Stage] = {}
     for stage in _records(answer):
         chance = stage.get("deal_probability")
@@ -362,13 +404,13 @@ async def deal_stages(http: httpx.AsyncClient, access_token: str, api: str) -> d
     return stages
 
 
-async def user_name(http: httpx.AsyncClient, access_token: str, api: str, user_id: str) -> str:
+async def user_name(http: httpx.AsyncClient, auth: Auth, api: str, user_id: str) -> str:
     """The name of the company's user `user_id` (else their email); "" when Pipedrive has no such
     user. Raises ProviderError."""
     if not user_id.isdigit():
         return ""
     try:
-        answer = await _sent(http, access_token, api, "GET", f"/api/v1/users/{user_id}", None)
+        answer = await _sent(http, auth, api, "GET", f"/api/v1/users/{user_id}", None)
     except ProviderError as error:
         if error.kind == "not_found":
             return ""
@@ -379,7 +421,7 @@ async def user_name(http: httpx.AsyncClient, access_token: str, api: str, user_i
 
 async def update(
     http: httpx.AsyncClient,
-    access_token: str,
+    auth: Auth,
     api: str,
     object: str,
     id: str,
@@ -390,16 +432,14 @@ async def update(
     Pipedrive's words when it refuses the values)."""
     if not id.isdigit():
         raise ValueError(f"not a Pipedrive record id: {id!r}")
-    answer = await _sent(http, access_token, api, "PATCH", f"/api/v2/{object}/{id}", body)
+    answer = await _sent(http, auth, api, "PATCH", f"/api/v2/{object}/{id}", body)
     return json_object(answer.get("data"))
 
 
-async def persons_by_email(
-    http: httpx.AsyncClient, access_token: str, api: str, email: str
-) -> list[str]:
+async def persons_by_email(http: httpx.AsyncClient, auth: Auth, api: str, email: str) -> list[str]:
     found = await _found(
         http,
-        access_token,
+        auth,
         api,
         "/api/v2/persons/search",
         {"term": email, "fields": "email", "exact_match": "true", "limit": "3"},
@@ -407,26 +447,22 @@ async def persons_by_email(
     return [str(item["id"]) for item in found]
 
 
-async def create_person(
-    http: httpx.AsyncClient, access_token: str, api: str, body: dict[str, Any]
-) -> str:
+async def create_person(http: httpx.AsyncClient, auth: Auth, api: str, body: dict[str, Any]) -> str:
     """Create a person with observed identity; keep the actual returned native record ID."""
-    answer = await _sent(http, access_token, api, "POST", "/api/v2/persons", body)
+    answer = await _sent(http, auth, api, "POST", "/api/v2/persons", body)
     return str(json_object(answer.get("data")).get("id") or "")
 
 
-async def add_note(
-    http: httpx.AsyncClient, access_token: str, api: str, body: dict[str, Any]
-) -> str:
+async def add_note(http: httpx.AsyncClient, auth: Auth, api: str, body: dict[str, Any]) -> str:
     """Make a note (v1) of `body`'s content on the record it names; its id. Raises ProviderError
     (`failed` with Pipedrive's words when it refuses it)."""
-    answer = await _sent(http, access_token, api, "POST", "/api/v1/notes", body)
+    answer = await _sent(http, auth, api, "POST", "/api/v1/notes", body)
     return str(json_object(answer.get("data")).get("id") or "")
 
 
 async def _sent(
     http: httpx.AsyncClient,
-    access_token: str,
+    auth: Auth,
     api: str,
     method: str,
     path: str,
@@ -434,7 +470,7 @@ async def _sent(
 ) -> dict[str, Any]:
     if not _API_DOMAIN.fullmatch(api) or not _RECORD.fullmatch(path):
         raise ValueError(f"not a Pipedrive API address: {api!r} {path!r}")
-    response = await http.request(method, f"{api}{path}", json=body, headers=_bearer(access_token))
+    response = await http.request(method, f"{api}{path}", json=body, headers=dict(auth))
     # A person's title is refused 403 when the company has no contact sync: Pipedrive refusing
     # that field, not who is asking (developers.pipedrive.com/docs/api/v1/Persons#updatePerson).
     refused_field = response.status_code == 403 and method != "GET" and "job_title" in (body or {})
@@ -532,7 +568,3 @@ def _answer(response: httpx.Response) -> dict[str, Any]:
 
 def _basic(app: OAuthApp) -> httpx.BasicAuth:
     return httpx.BasicAuth(app.client_id, app.client_secret)
-
-
-def _bearer(access_token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {access_token}"}

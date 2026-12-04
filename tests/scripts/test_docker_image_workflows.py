@@ -183,16 +183,16 @@ def test_the_dockerfile_pins_each_base_by_digest_and_runs_atlas_as_its_own_user(
     assert 'VOLUME ["/data"]' in lines
 
 
-def test_the_readme_mounts_documents_where_the_image_reads_them_outside_its_volume() -> None:
+def test_the_guide_mounts_documents_where_the_image_reads_them_outside_its_volume() -> None:
     # A mount inside the volume makes Docker create the folders above it as root, and the profile
     # becomes one the image's user can't write (paths.mounted_documents reads ATLAS_DOCUMENTS).
     dockerfile = (ROOT / "Dockerfile").read_text()
     [atlas_home] = re.findall(r"\bATLAS_HOME=(\S+)", dockerfile)
     [documents] = re.findall(r"\bATLAS_DOCUMENTS=(\S+)", dockerfile)
     [volume] = re.findall(r'^VOLUME \["([^"]+)"\]', dockerfile, re.MULTILINE)
-    readme = (ROOT / "README.md").read_text()
-    mounts = re.findall(r'-v "\$HOME/Documents:([^":]+)', readme)
+    guide = (ROOT / "docs" / "self-hosting.md").read_text()
+    mounts = re.findall(r'-v "\$HOME/Documents:([^":]+)', guide)
 
     assert mounts == [documents]
     assert documents != volume and not documents.startswith(volume.rstrip("/") + "/")
-    assert f"{atlas_home}/config.yaml" in readme
+    assert f"{atlas_home}/config.yaml" in guide

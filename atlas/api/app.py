@@ -194,7 +194,7 @@ def create_app(
         followers,
         paid[1],
         HostedMcp(connection, providers, clock, link_name),
-        (sign_ins := _sign_ins(using, link_name, voice, instant, sessions)),
+        (sign_ins := _sign_ins(using, link_name, voice, instant, sessions, one_offs)),
     )
     app = _app(EngineWork(loops, concerns(engine, own_work, systemd), clock))
     heard = device_bootstrap.listener(using, _not_listening) if observe_sources else _not_listening
@@ -253,6 +253,7 @@ def _sign_ins(
     voice: YourVoice,
     instant: InstantSources | None,
     sessions: LiveSessions,
+    one_offs: OneOffTasks,
 ) -> SignIns:
     """Sign-ins, each connect telling the voice learner (`YourVoice.connected`) and setting up
     the app's notices."""
@@ -264,7 +265,12 @@ def _sign_ins(
             instant.connected(connection_id)
 
     return SignIns(
-        using.database, using.providers, profile=profile, clock=using.clock, on_connected=connected
+        using.database,
+        using.providers,
+        profile=profile,
+        clock=using.clock,
+        on_connected=connected,
+        one_offs=one_offs,
     )
 
 

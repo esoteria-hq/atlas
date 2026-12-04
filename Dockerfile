@@ -36,7 +36,7 @@ FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6
 LABEL org.opencontainers.image.title="Atlas" \
       org.opencontainers.image.description="A Self-hosted Atlas: its engine and its own Chrome, for the Atlas app to connect to" \
       org.opencontainers.image.source="https://github.com/esoteria-hq/atlas" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="Apache-2.0"
 # Chromium is Atlas's Chrome on both chips (Chrome for Testing has no ARM64 Linux build); git keeps
 # the Rolodex; tini is the first process, which reaps what Chrome leaves and passes on docker stop.
 # No program keeps a setuid bit, so the capability Chrome's sandbox needs (--cap-add=SYS_ADMIN,
