@@ -54,6 +54,10 @@ export const PINS: Readonly<
         "win32-x64",
         "e6652f9170a07df45f1db3e0520f1df0f7b385181ff74f70f49398a67b5fd320",
       ),
+      "win32-arm64": claudeBuild(
+        "win32-arm64",
+        "3e5f5a60279364592f2be7b35a7812f8474e5c8ac809203ceb0a4b12bcd02f32",
+      ),
     },
   },
   chatgpt: {
@@ -78,6 +82,10 @@ export const PINS: Readonly<
       "win32-x64": codexBuild(
         "x86_64-pc-windows-msvc.exe",
         "95400b6b3f43f32ebdef9f02b444cc3fe7a9a16d10ce7db1dd8df7a7f5d584a4",
+      ),
+      "win32-arm64": codexBuild(
+        "aarch64-pc-windows-msvc.exe",
+        "40e175b2f2e5e5ec53ca233f79d3635e6a6bbd411a3a078a5292d64481f2d522",
       ),
     },
   },

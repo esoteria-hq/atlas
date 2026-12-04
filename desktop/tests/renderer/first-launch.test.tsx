@@ -115,7 +115,7 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
     [3, "This computer is missing a program Atlas needs, so nothing was installed."],
     [
       4,
-      "Atlas can't set itself up with administrator rights. If you opened Atlas with Run as administrator, close it and open it the usual way, then Try again. Atlas can't run on a PC with an ARM processor yet.",
+      "Atlas can't set itself up with administrator rights. If you opened Atlas with Run as administrator, close it and open it the usual way, then Try again. On a PC with an ARM processor, Atlas needs Windows 11.",
     ],
     [5, "Atlas is already being set up on this PC. Try again in a minute."],
     [6, "Atlas couldn't download its code. Check you're online, then Try again."],

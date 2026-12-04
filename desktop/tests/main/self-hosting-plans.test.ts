@@ -351,6 +351,7 @@ ln -sf "$HOME/.local/share/claude/versions/$2" "$HOME/.local/bin/claude"
         "darwin-x64",
         "linux-arm64",
         "linux-x64",
+        "win32-arm64",
         "win32-x64",
       ]);
     }
@@ -360,6 +361,17 @@ ln -sf "$HOME/.local/share/claude/versions/$2" "$HOME/.local/bin/claude"
     expect(PINS.chatgpt.builds["win32-x64"]?.url).toBe(
       "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-x86_64-pc-windows-msvc.exe.tar.gz",
     );
+  });
+
+  it("gives an ARM PC each program's own ARM build", () => {
+    expect(PINS.claude.builds["win32-arm64"]).toEqual({
+      url: "https://downloads.claude.ai/claude-code-releases/2.1.332/win32-arm64/claude.exe",
+      sha256: "3e5f5a60279364592f2be7b35a7812f8474e5c8ac809203ceb0a4b12bcd02f32",
+    });
+    expect(PINS.chatgpt.builds["win32-arm64"]).toEqual({
+      url: "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-aarch64-pc-windows-msvc.exe.tar.gz",
+      sha256: "40e175b2f2e5e5ec53ca233f79d3635e6a6bbd411a3a078a5292d64481f2d522",
+    });
   });
 
   it("on a PC runs Claude Code's install step as claude.exe, which Windows runs only by that name", async () => {

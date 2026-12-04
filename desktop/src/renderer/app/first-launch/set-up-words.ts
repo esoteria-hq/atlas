@@ -65,11 +65,12 @@ export function failureOf(code: number | null, computer: ComputerWord): Failure 
             appleTools: true,
           }
         : { says: "This computer is missing a program Atlas needs, so nothing was installed." };
-    // install.ps1 can't tell the app which: an app opened as administrator, or an ARM PC.
+    // install.ps1 can't tell the app which: an app opened as administrator, or an ARM PC on
+    // Windows 10, which can't run the x64 engine.
     case 4:
       return computer === "PC"
         ? {
-            says: "Atlas can't set itself up with administrator rights. If you opened Atlas with Run as administrator, close it and open it the usual way, then Try again. Atlas can't run on a PC with an ARM processor yet.",
+            says: "Atlas can't set itself up with administrator rights. If you opened Atlas with Run as administrator, close it and open it the usual way, then Try again. On a PC with an ARM processor, Atlas needs Windows 11.",
           }
         : { says: "Atlas couldn't finish setting up. Try again." };
     case 5:
