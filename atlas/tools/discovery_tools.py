@@ -497,11 +497,13 @@ def _availability(tool: JsonObject, context: ToolContext) -> JsonObject:
 
 
 def _reaching(needs: Needs, context: ToolContext) -> tuple[list[Reach], list[OnTheLine]]:
-    """The connections doing a need's work, or the switched-on Macs allowing its connector."""
+    """The connections doing a need's work, or the switched-on Devices allowing its connector that
+    can answer it (a Mac's alone for a `macs_only` need)."""
     match needs:
         case OnTheMac(connector):
             devices = context.devices
-            return [], devices.switched_on(connector) if isinstance(devices, Devices) else []
+            on = devices.switched_on(connector) if isinstance(devices, Devices) else []
+            return [], needs.serving(on)
         case Account(kind, provider):
             reaches = [
                 reach
