@@ -112,6 +112,8 @@ def test_where_keys_and_sign_ins_are_kept_is_off_limits(
         "home/Documents/copy/.azure/accessTokens.json",
         "home/Documents/copy/.docker/config.json",
         "home/Documents/copy/.config/gcloud/credentials.db",
+        "home/Documents/copy/.config/gh/hosts.yml",
+        "home/Documents/copy/.config/git/credentials",
         "home/Documents/copy/.mozilla/firefox/profile/logins.json",
         "home/Documents/copy/.config/BraveSoftware/Default/Login Data",
         "home/Documents/copy/.config/Bitwarden/data.json",
