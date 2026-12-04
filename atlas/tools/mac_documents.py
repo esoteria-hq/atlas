@@ -1,6 +1,7 @@
 """`ListChangedComputerDocuments`: the documents in the folders the user lets Atlas read on its own
 (Desktop, Documents, Downloads, iCloud Drive, each switched on or off on the Mac), changed in a
-span, newest first, a page at a time; read each with Read and its machineId. The Rolodex's
+span, newest first, a page at a time, on the computer its machineId names while a Mac and the
+computer Atlas runs on both answer; read each with Read and its machineId. The Rolodex's
 readings use it to find what is new (.scratch/rolodex-wiki/spec.md, Reading)."""
 
 import json
@@ -8,7 +9,7 @@ from datetime import UTC, datetime
 
 from atlas import config, files_computer
 from atlas.tools.arguments import BadMoment, moment, text
-from atlas.tools.mac_files import on_your_computer
+from atlas.tools.mac_files import machine_id, on_your_computer
 from atlas.tools.on_the_mac import ask_mac, on_mac
 from atlas.tools.registry import JsonObject, OnTheMac, ToolContext, register, tool_error
 
@@ -33,7 +34,13 @@ async def list_changed_mac_documents(args: JsonObject, context: ToolContext) -> 
         "most_pages": MOST_PAGES,
     }
     answered = await ask_mac(
-        context, _CONNECTOR, "files.changed", params, within_s=_WITHIN_S, changes=False
+        context,
+        _CONNECTOR,
+        "files.changed",
+        params,
+        within_s=_WITHIN_S,
+        device_id=text(args, "machineId"),
+        changes=False,
     )
     if isinstance(answered, str):
         return answered
@@ -77,6 +84,8 @@ def _schema() -> JsonObject:
                 "since": {"type": "string", "description": "Changed on or after (ISO 8601)."},
                 "before": {"type": "string", "description": "Changed before (ISO 8601)."},
                 "cursor": {"type": "string", "description": "The cursor of the page before."},
+                # Only while a Mac and the computer Atlas runs on both answer: one names which.
+                **({"machineId": machine_id()} if files_computer.both() else {}),
             },
         },
     }

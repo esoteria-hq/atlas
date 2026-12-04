@@ -38,7 +38,7 @@ from zoneinfo import ZoneInfo
 
 from atlas import config, files_computer
 from atlas.api import rolodex_batches as batches
-from atlas.api import rolodex_folders
+from atlas.api import rolodex_computers, rolodex_folders
 from atlas.api import rolodex_notes_handed as notes_handed
 from atlas.api import rolodex_reading_due as when_due
 from atlas.api.rolodex_checks import RolodexChecks
@@ -408,7 +408,10 @@ class RolodexReadings:
             return
         if fill_next:
             words = _first_fill_words(
-                local.date(), read_by_it, batches.batch_words(database, batch)
+                local.date(),
+                read_by_it,
+                batches.batch_words(database, batch),
+                rolodex_computers.on_each(database),
             )
             begun = _owed_as_begun(owed, to_read.waiting(database))
             documents = any(each.source == _documents() for each in owed)
@@ -500,14 +503,16 @@ class RolodexReadings:
         # without the Mac missed after that.
         documents_filling = any(each.source == _documents() for each in owed)
         if self._mac_on_line() and not documents_filling:
+            each = rolodex_computers.on_each(self._database)
             if rolodex_readings.documents_owed(self._database):
-                return "documents", _documents_words(), (), [], None
+                return "documents", _documents_words() + each, (), [], None
             if self._documents_changed:
-                return "documents", _changed_words(), (), [], None
+                return "documents", _changed_words() + each, (), [], None
             unread = self._folders_unread(local.timestamp(), owed)
             if unread:
                 back_to = _years_back(local.date(), _DOCUMENT_YEARS)
-                return "documents", rolodex_folders.words(unread, back_to), (), [], unread
+                words = rolodex_folders.words(unread, back_to) + each
+                return "documents", words, (), [], unread
         return None
 
     def _ask_documents_changed(self, local: datetime, owed: list[Owed]) -> None:
@@ -622,8 +627,9 @@ class RolodexReadings:
         return reading
 
 
-def _first_fill_words(today: date, owed: list[Owed], batch: str) -> str:
-    """The first fill's message: the people handed it, then the sources it reads back itself."""
+def _first_fill_words(today: date, owed: list[Owed], batch: str, on_each: str = "") -> str:
+    """The first fill's message: the people handed it, then the sources it reads back itself, the
+    documents `on_each` of the user's computers (`rolodex_computers`)."""
     words = f"The Rolodex's first fill, on {today.isoformat()}."
     if batch:
         words += f"\n\n{_PEOPLE_WORDS}\n\n{batch}"
@@ -643,6 +649,8 @@ def _first_fill_words(today: date, owed: list[Owed], batch: str) -> str:
             " back to <the oldest day read>`. A source with nothing about the people the user"
             " works with is done at once."
         )
+        if documents:
+            words += on_each
     return words
 
 
