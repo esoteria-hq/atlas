@@ -23,11 +23,28 @@ describe("key names", () => {
     for (const platform of ["win32", "linux"]) {
       expect(keyNameFor({ key: optionSpace, platform })).toBe("Alt+Space");
       expect(keyNameFor({ key: controlOptionK, platform })).toBe("Ctrl+Alt+K");
-      expect(keyNameFor({ key: "fn", platform })).toBe("Right Ctrl");
       expect(keyHintOf(DEFAULT_KEYS, "compose", platform).caps).toEqual(["Alt", "Space"]);
-      expect(keyHintOf(DEFAULT_KEYS, "dictate", platform).caps).toEqual(["Right Ctrl"]);
       expect(pasteKeyFor(platform)).toBe("Ctrl+V");
     }
+  });
+
+  it("Dictate's fn is Right Ctrl on Windows and, never heard on Linux, Alt+Shift+Space there", () => {
+    expect(keyNameFor({ key: "fn", platform: "win32" })).toBe("Right Ctrl");
+    expect(keyHintOf(DEFAULT_KEYS, "dictate", "win32")).toEqual({
+      how: "Hold",
+      caps: ["Right Ctrl"],
+    });
+    expect(keyNameFor({ key: "fn", platform: "linux" })).toBe("Alt+Shift+Space");
+    expect(keyHintOf(DEFAULT_KEYS, "dictate", "linux")).toEqual({
+      how: "Tap",
+      caps: ["Alt", "Shift", "Space"],
+    });
+  });
+
+  it("no key is held on Linux, where only the system's shortcuts hear it", () => {
+    expect(keyHintOf(DEFAULT_KEYS, "compose", "linux").how).toBe("Tap");
+    expect(keyHintOf(DEFAULT_KEYS, "compose", "win32").how).toBe("Hold");
+    expect(keyHintOf(DEFAULT_KEYS, "compose", "darwin").how).toBe("Hold");
   });
 
   it("a chord typing would set off is refused in the keyboard's own words", () => {

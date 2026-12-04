@@ -1,6 +1,7 @@
 """The folders the engine reads itself where no Mac app answers for files, and the places it never
 opens there, as data per platform."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -140,6 +141,29 @@ def test_the_places_off_limits_at_home_are_off_limits_at_each_open_folder_too(
     off_limits: local_folders.OffLimits, tmp_path: Path, where: str
 ) -> None:
     assert off_limits(str(tmp_path / where))
+
+
+SHARED = json.loads(
+    (Path(__file__).parents[2] / "atlas" / "devices" / "off_limits.json").read_text()
+)
+
+
+@pytest.mark.parametrize("name", SHARED["secrets"])
+def test_each_name_the_mac_app_shares_is_off_limits_at_any_depth(
+    off_limits: local_folders.OffLimits, tmp_path: Path, name: str
+) -> None:
+    # The Mac app's Files reads the same list (desktop/tests/main/mac-files-secrets.test.ts).
+    assert off_limits(str(tmp_path / "home" / name))
+    assert off_limits(str(tmp_path / "home" / "Documents" / "project" / name / "inside"))
+
+
+@pytest.mark.parametrize("name", SHARED["at_roots"])
+def test_each_name_the_mac_app_shares_at_a_root_is_off_limits_only_there(
+    off_limits: local_folders.OffLimits, tmp_path: Path, name: str
+) -> None:
+    assert off_limits(str(tmp_path / "home" / name))
+    assert off_limits(str(tmp_path / "home" / "Documents" / name))
+    assert not off_limits(str(tmp_path / "home" / "Documents" / "project" / name))
 
 
 @pytest.mark.parametrize(

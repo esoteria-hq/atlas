@@ -37,7 +37,9 @@ source and chat's Files tools refused with "switch it on in Atlas on their Mac".
   hold a copy of a home, so the places only keys and sign-ins use (`.ssh`, `.aws`, `.netrc`,
   `.git-credentials`, `.docker/config.json`, browsers' profiles, keyrings) are refused at any
   depth, and the rest (`.atlas`, `.docker`, shell start-up files) at the root of the home folder
-  and of each folder Files reads. The Mac's `off-limits.ts` still counts only from the home folder.
+  and of each folder Files reads. Since 2026-12-04 the Mac's `off-limits.ts` keeps the same rule
+  (its keychains, browsers' profiles and password managers at any depth too), and both read the
+  names they share from one list, `atlas/devices/off_limits.json`.
 - **Search without Spotlight.** A search walks names breadth first, at most 20,000 entries looked
   at and 5,000 kept, as the Mac's own fallback walk does. It also looks inside files the common
   reader reads, newest first: at most 2,000 files a search, 20 of them converted documents (about

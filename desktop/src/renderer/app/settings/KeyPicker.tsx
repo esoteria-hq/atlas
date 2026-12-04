@@ -1,11 +1,13 @@
-// One voice key as a row of Voice and keys: its name and what it does, its key, Hold or Tap, and
-// Change, which listens for a keyboard, modifier-only or mouse binding under the row.
+// One voice key as a row of Voice and keys: its name and what it does, its key, Hold or Tap (where
+// a key can be held: on Linux the row says it is tapped), and Change, which listens for a
+// keyboard, modifier-only or mouse binding under the row.
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   type Chord,
   type DictateKey,
   defaultKeys,
   keyNameFor,
+  keysHold,
   type KeyChoices,
   type KeyMode,
   type KeyName,
@@ -62,6 +64,7 @@ export function KeyPicker({
   const current = keyOf(choices, which);
   const home = keyOf(defaultKeys(window.atlas.platform), which);
   const id = `${which}-key`;
+  const holds = keysHold(window.atlas.platform);
   /** True once main took `next`; else its words stay on the card. */
   const apply = async (next: KeyChoices, said: string) => {
     const why = await onChoose(next);
@@ -97,18 +100,26 @@ export function KeyPicker({
           <h4 id={id} className="m-0 text-body font-medium text-ink">
             {NAMES[which]}
           </h4>
-          <span className="text-faint text-ink-3">{children}</span>
+          <span className="text-faint text-ink-3">
+            {children}
+            {!holds && ` ${modeWords(which, "tap")}`}
+          </span>
         </span>
         {!capturing && (
           <kbd className="kc">{keyNameFor({ key: current, platform: window.atlas.platform })}</kbd>
         )}
-        <ModeChoice
-          which={which}
-          mode={modeOf(choices, which)}
-          onMode={(mode) =>
-            void apply(withMode(choices, which, mode), `${NAMES[which]}: ${modeWords(which, mode)}`)
-          }
-        />
+        {holds && (
+          <ModeChoice
+            which={which}
+            mode={modeOf(choices, which)}
+            onMode={(mode) =>
+              void apply(
+                withMode(choices, which, mode),
+                `${NAMES[which]}: ${modeWords(which, mode)}`,
+              )
+            }
+          />
+        )}
         <KeyActions
           capturing={capturing}
           current={current}
