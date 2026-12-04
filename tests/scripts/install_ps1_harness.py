@@ -79,6 +79,8 @@ here = Path.cwd()
 scripts = here / ".venv" / "Scripts"
 scripts.mkdir(parents=True, exist_ok=True)
 standin = os.environ["STANDIN"]
+python = os.environ.get("UV_PYTHON", "of uv's choice")
+say("uv " + args[0] + " in " + here.name + " with Python " + python)
 if here.name == "cloud_computer":
     say("uv " + " ".join(args) + " in cloud_computer")
     shutil.copy(standin, scripts / "cloud-computer.exe")

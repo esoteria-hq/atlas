@@ -22,6 +22,24 @@ pytestmark = pytest.mark.skipif(
 
 TASK = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
 GOOGLE_CHROME_COMMAND = "winget install --exact --id Google.Chrome"
+X64_PYTHON = "cpython-3.12-windows-x86_64-none"
+ARM_NOTE = (
+    "This PC has an ARM processor, so Atlas's engine runs as an x64 program, which Windows 11"
+    " runs on ARM."
+)
+
+
+PACKAGES_STEP = "Installing Python and Atlas's packages (the first time takes a few minutes)"
+WINDOWS_10_ON_ARM = (
+    "Atlas needs Windows 11 on a PC with an ARM processor: its engine is an x64 program, which"
+    " Windows 10 can't run on ARM. Update this PC to Windows 11, then run this again."
+)
+
+
+def on_windows_11() -> bool:
+    """Windows 11 is build 22000 and later; Windows 10 and Server 2022 come before it."""
+    assert sys.platform == "win32"
+    return sys.getwindowsversion().build >= 22000
 
 
 @pytest.fixture(scope="session")
@@ -91,6 +109,7 @@ def test_a_first_install_says_each_step_and_ends_done_at_the_engines_address(pc:
     assert len(pc.vault_keys()) == 1
     assert (pc.install_dir / "code" / "VERSION").read_text() == "first\n"
     assert "uv sync --locked --no-dev --extra claude UV_PYTHON_INSTALL_REGISTRY=0" in pc.log()
+    assert ARM_NOTE not in installed.stdout
     setup = f"atlas setup --address http://127.0.0.1:{pc.engine_port} ATLAS_HOME={pc.atlas_home}"
     assert f"{setup} PYTHONUTF8=1" in pc.log()
     assert f"atlas finds programs first in {pc.git}" in pc.log()
@@ -195,6 +214,76 @@ def test_running_it_again_updates_the_code_in_place_and_keeps_the_keys_and_profi
     assert log.index(f"schtasks /Change /TN {pc.task('engine')} /DISABLE") < stopped
     assert stopped < next(i for i, line in enumerate(log) if line.startswith("uv sync"))
     assert pc.task_state("engine") == pc.task_state("chrome") == "running"
+
+
+def test_the_engine_and_atlas_chromes_service_get_the_x64_python_on_every_pc(pc: Computer) -> None:
+    assert pc.install("-From", str(pc.source)).returncode == 0
+
+    assert f"uv sync in code with Python {X64_PYTHON}" in pc.log()
+    assert f"uv sync in cloud_computer with Python {X64_PYTHON}" in pc.log()
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32" or not on_windows_11(), reason="an ARM PC runs x64 on Windows 11"
+)
+def test_an_arm_pc_on_windows_11_installs_the_x64_engine_and_says_so(pc: Computer) -> None:
+    installed = pc.install("-From", str(pc.source), "-Machine", PROCESSOR_ARCHITECTURE="ARM64")
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    said = lines(installed.stdout)
+    assert ["note", ARM_NOTE] in said
+    assert said.index(["note", ARM_NOTE]) > said.index(["step", "packages", PACKAGES_STEP]), (
+        installed.stdout
+    )
+    assert said[-1] == ["done", f"http://127.0.0.1:{pc.engine_port}"]
+    assert f"uv sync in code with Python {X64_PYTHON}" in pc.log()
+    assert f"uv sync in cloud_computer with Python {X64_PYTHON}" in pc.log()
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32" or not on_windows_11(), reason="an ARM PC runs x64 on Windows 11"
+)
+def test_an_arm_pc_is_known_from_32_bit_powershell_too(pc: Computer) -> None:
+    """The uninstaller runs 32-bit PowerShell, which reads x86 and the PC's processor beside it."""
+    installed = pc.install(
+        "-From",
+        str(pc.source),
+        "-Machine",
+        PROCESSOR_ARCHITECTURE="x86",
+        PROCESSOR_ARCHITEW6432="ARM64",
+    )
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert ["note", ARM_NOTE] in lines(installed.stdout)
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32" or on_windows_11(), reason="only Windows 10 can't run x64 on ARM"
+)
+def test_an_arm_pc_on_windows_10_is_refused_before_anything_with_what_to_do(
+    pc: Computer,
+) -> None:
+    refused = pc.install("-From", str(pc.source), "-Machine", PROCESSOR_ARCHITECTURE="ARM64")
+
+    assert refused.returncode == 4, refused.stdout + refused.stderr
+    assert lines(refused.stdout) == [["failed", "4", WINDOWS_10_ON_ARM]]
+    assert not (pc.install_dir / ".atlas-install").exists()
+    assert pc.log() == []
+
+
+def test_a_32_bit_pc_is_refused_before_anything(pc: Computer) -> None:
+    refused = pc.install("-From", str(pc.source), "-Machine", PROCESSOR_ARCHITECTURE="x86")
+
+    assert refused.returncode == 4, refused.stdout + refused.stderr
+    assert lines(refused.stdout) == [
+        [
+            "failed",
+            "4",
+            "Atlas runs on 64-bit Windows: an Intel or AMD (x64) PC, or an ARM PC with Windows 11;"
+            " this is x86.",
+        ]
+    ]
+    assert pc.log() == []
 
 
 def test_a_second_install_while_one_runs_exits_5_and_a_stale_lock_is_taken(pc: Computer) -> None:

@@ -24,8 +24,13 @@
 #   step <id> <words> | note <words> | next <words> | done <engine address> |
 #   failed <code> <words> [<a command that fixes it, for the user to run>]
 
+# Atlas's engine side is x64 on every PC, an ARM one included: four of the engine's packages
+# (onnxruntime, cryptography, httptools, claude-agent-sdk) have no build for Windows on ARM, and
+# Windows 11 runs x64 programs on ARM. So uv, Python and its packages, git, the Visual C++ runtime
+# and Chrome for Testing below are each x64's build, and uv is told the x64 Python by name.
 $UvVersion = "0.11.2"
 $UvSha256 = "171b7ccda1bbd562da6babeffcf533a1c6cc7862cf998da826e1db534fc43e48"
+$Python = "cpython-3.12-windows-x86_64-none"
 $DefaultSource = "https://github.com/esoteria-hq/atlas"
 $DefaultPort = 8700
 $DefaultChromePort = 8791
@@ -180,7 +185,7 @@ function Invoke-Uv([string]$Directory, [string[]]$Arguments) {
   return Invoke-Program $script:Uv $Arguments -Directory $Directory -Environment @{
     VIRTUAL_ENV = $null; UV_PROJECT_ENVIRONMENT = $null
     UV_CACHE_DIR = "$dir\cache"; UV_PYTHON_INSTALL_DIR = "$dir\python"
-    UV_PYTHON_PREFERENCE = "only-managed"; UV_PYTHON_INSTALL_BIN = "0"
+    UV_PYTHON = $Python; UV_PYTHON_PREFERENCE = "only-managed"; UV_PYTHON_INSTALL_BIN = "0"
     UV_PYTHON_INSTALL_REGISTRY = "0"; UV_NO_CONFIG = "1"; UV_NO_PROGRESS = "1"
   }
 }
@@ -283,9 +288,16 @@ function Test-NotElevated {
 
 function Test-System {
   if ($env:OS -ne "Windows_NT") { Fail 4 "install.ps1 installs on Windows; on a Mac or Linux, run install.sh." }
+  # A 32-bit PowerShell (the uninstaller's) reads x86, with the PC's own processor beside it.
   $arch = $env:PROCESSOR_ARCHITEW6432
   if (-not $arch) { $arch = $env:PROCESSOR_ARCHITECTURE }
-  if ($arch -ne "AMD64") { Fail 4 "Atlas runs on Intel or AMD (x64) Windows PCs for now; this is $arch." }
+  $script:OnArm = $arch -eq "ARM64"
+  if ($script:OnArm -and [Environment]::OSVersion.Version.Build -lt 22000) {
+    Fail 4 "Atlas needs Windows 11 on a PC with an ARM processor: its engine is an x64 program, which Windows 10 can't run on ARM. Update this PC to Windows 11, then run this again."
+  }
+  if (-not $script:OnArm -and $arch -ne "AMD64") {
+    Fail 4 "Atlas runs on 64-bit Windows: an Intel or AMD (x64) PC, or an ARM PC with Windows 11; this is $arch."
+  }
   if ($PSVersionTable.PSVersion.Major -lt 5) {
     Fail 4 "Atlas's installer needs Windows PowerShell 5.1, which Windows 10 and 11 have; this is $($PSVersionTable.PSVersion)."
   }
@@ -388,6 +400,7 @@ function Get-ZipComment([string]$Zip) {
 
 function Get-Packages {
   Say-Step packages "Installing Python and Atlas's packages (the first time takes a few minutes)"
+  if ($script:OnArm) { Say-Note "This PC has an ARM processor, so Atlas's engine runs as an x64 program, which Windows 11 runs on ARM." }
   if ((Invoke-Uv $script:Code @("sync", "--locked", "--no-dev", "--extra", "claude")).Code -ne 0) {
     Fail 7 "couldn't install Atlas's packages."
   }
