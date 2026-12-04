@@ -92,7 +92,11 @@ jobs:
           foreach ($folder in "$env:ProgramFiles\Google\Chrome", "${env:ProgramFiles(x86)}\Google\Chrome") {
             if (Test-Path $folder) { Rename-Item $folder "$folder-aside"; "moved $folder aside" }
           }
-      # Known to fail on Windows: the page renderer's tests need Poppler, which the runner lacks.
+      # Known to fail on Windows: the page renderer's tests need Poppler, which the runner lacks;
+      # Docker's mounted /documents is a Linux container's, its tests spell POSIX paths; and a
+      # file rewritten at its size with its modified time set back keeps its fingerprint, since
+      # st_ctime on Windows is when the file was made. The local files' link tests make symbolic
+      # links, which the runner's account, an administrator, may.
       - name: engine tests that hold on Windows
         run: >
           uv run pytest -p no:cacheprovider -rs
@@ -129,8 +133,18 @@ jobs:
           tests/tools/test_rolodex_forget_asks.py
           tests/tools/test_rolodex_forget_held.py
           tests/tools/test_rolodex_forget_keeps_out.py
+          tests/devices/test_local_folders.py
+          tests/devices/test_windows_folders.py
+          tests/devices/test_one_files_owner.py
+          tests/api/test_engine_files.py
+          tests/api/test_engine_file_search.py
+          tests/api/test_engine_device.py
+          tests/tools/test_own_work_engine_folders.py
           --deselect tests/integrations/test_file_text.py::test_a_page_renders_as_a_jpeg_whose_long_side_is_what_the_model_takes
           --deselect tests/integrations/test_file_text.py::test_a_page_the_pdf_doesnt_have_is_refused_with_a_reason
+          --deselect tests/devices/test_local_folders.py::test_the_mounted_documents_are_where_atlas_documents_names_them
+          --deselect "tests/api/test_engine_files.py::test_secrets_anywhere_in_an_open_folder_are_never_listed_searched_read_or_changed[mounted]"
+          --deselect tests/api/test_engine_files.py::test_files_read_refuses_a_file_that_changed_while_it_was_read
       # Everything it downloads, Chrome for Testing among it: minutes and hundreds of megabytes, so
       # only when run by hand or by the release, whether or not the tests passed.
       - name: install.ps1 installs Atlas for real, then removes it
