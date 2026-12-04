@@ -101,11 +101,11 @@ from atlas.native_connectors import (
     NATIVE_CONNECTORS,
     BuiltInApp,
     NativeConnector,
-    OwnAppSteps,
     Shelf,
     in_page_order,
     native_connector,
 )
+from atlas.own_app_steps import OwnAppSteps
 
 # A provider that hasn't answered within these is reported as not answering.
 _TIMEOUT = httpx.Timeout(30.0, connect=10.0)

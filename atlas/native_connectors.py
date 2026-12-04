@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from atlas.apps_entry import AppSetting, AppShelf, KeyHelp
+from atlas.own_app_steps import OWN_APPS, OwnAppSteps
 
 # The Connectors page's shelves: the apps table's, and Slack's.
 type Shelf = AppShelf | Literal["chat"]
@@ -40,33 +41,6 @@ class Tile:
     key_help: KeyHelp | None = None
     # What its key drawer asks besides the key, kept as the connection's settings.
     settings: tuple[AppSetting, ...] = ()
-
-
-@dataclass(frozen=True, kw_only=True)
-class PastedToken:
-    """The token the user's own app shows once installed, pasted in place of a sign-in where the
-    vendor returns a sign-in only to an https address, which a Self-hosted Atlas doesn't have
-    (Slack). The app is made from the manifest its sign-in gives (`integrations.providers`)."""
-
-    # As the vendor's page names it.
-    name: str
-    # What it starts with, which tells it from the vendor's other tokens.
-    prefix: str
-
-
-@dataclass(frozen=True, kw_only=True)
-class OwnAppSteps:
-    """How the user registers their own app with the vendor, for an Atlas with no client of
-    Esoteria's (a Self-hosted Atlas): the vendor's page where the app is made, then the steps in
-    plain words. The page the steps sit on gives the return address to register beside them and,
-    where `lists_scopes`, the scopes Atlas asks for, which the vendor wants added by name; where
-    the user pastes the app's `token` instead, it gives the app's manifest and takes the token."""
-
-    console: str
-    steps: tuple[str, ...]
-    lists_scopes: bool = False
-    # None where the user pastes the app's client ID and secret and Atlas signs in through it.
-    token: PastedToken | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -259,18 +233,7 @@ _CRM: tuple[NativeConnector, ...] = (
         name="HubSpot",
         connects_by="sign_in",
         secrets=("ATLAS_HUBSPOT_CLIENT_ID", "ATLAS_HUBSPOT_CLIENT_SECRET"),
-        # HubSpot takes http only for localhost (developers.hubspot.com, app configuration).
-        own_app=OwnAppSteps(
-            console="https://developers.hubspot.com/",
-            steps=(
-                "Sign in to a HubSpot developer account, which is free, and create an app.",
-                "On its Auth page, add the return address below as a redirect URL.",
-                "Add the scopes listed below as required, and the optional ones as optional.",
-                "Copy the client ID and client secret from the Auth page into the fields below.",
-                "When Atlas opens HubSpot, install the app as a Super Admin of your account.",
-            ),
-            lists_scopes=True,
-        ),
+        own_app=OWN_APPS["hubspot"],
         tile=Tile(
             shelf="crm",
             line="Contacts, companies, deals, activity",
@@ -283,18 +246,7 @@ _CRM: tuple[NativeConnector, ...] = (
         name="Salesforce",
         connects_by="sign_in",
         secrets=("ATLAS_SALESFORCE_CLIENT_ID", "ATLAS_SALESFORCE_CLIENT_SECRET"),
-        own_app=OwnAppSteps(
-            console="https://login.salesforce.com/",
-            steps=(
-                "In Salesforce Setup, open External Client App Manager and press New External"
-                " Client App.",
-                "Turn on OAuth, paste the return address below as the callback URL, and add the"
-                " scopes listed below.",
-                "Copy the consumer key and consumer secret into the fields below.",
-                "A new app can take a few minutes before Salesforce lets it sign in.",
-            ),
-            lists_scopes=True,
-        ),
+        own_app=OWN_APPS["salesforce"],
         tile=Tile(
             shelf="crm",
             line="Contacts, accounts, opportunities, activity",
@@ -482,15 +434,7 @@ _FINANCE: tuple[NativeConnector, ...] = (
         name="Xero",
         connects_by="sign_in",
         secrets=("ATLAS_XERO_CLIENT_ID", "ATLAS_XERO_CLIENT_SECRET"),
-        own_app=OwnAppSteps(
-            console="https://developer.xero.com/app/manage",
-            steps=(
-                "In Xero's developer portal, under My Apps, press New app and choose Web app.",
-                "Paste the return address below as the redirect URI and create the app.",
-                "Under Configuration, press Generate a secret, then copy the client ID and the"
-                " secret into the fields below.",
-            ),
-        ),
+        own_app=OWN_APPS["xero"],
         # On since Esoteria's Xero app (2026-10-20; its free plan connects 5 organisations at
         # most); anyone with access to an organisation connects it, one at a time.
         finance_switch=True,
@@ -588,29 +532,7 @@ _WORK: tuple[NativeConnector, ...] = (
             client_secret="GOOGLE_DESKTOP_CLIENT_SECRET",
             loopback="127.0.0.1",
         ),
-        # A Web application client takes a localhost return address with its path
-        # (developers.google.com/identity/protocols/oauth2/web-server); an External app left in
-        # Testing ends each sign-in after 7 days (developers.google.com/identity/protocols/oauth2).
-        own_app=OwnAppSteps(
-            console="https://console.cloud.google.com/auth/clients",
-            steps=(
-                "In Google Cloud, create a project for Atlas, or pick one of yours.",
-                "Under APIs and services, Library, enable the Gmail, Google Calendar, Google"
-                " Drive, Google Docs, Google Sheets, Google Slides, People, Tasks, Google Meet"
-                " REST, Google Chat and Google Forms APIs. The Chat API also asks for an app name"
-                " on its Configuration tab.",
-                "Under Google Auth Platform, Branding, give the app a name. Choose Internal if"
-                " yours is a Google Workspace account; otherwise choose External, add yourself"
-                " as a test user, then under Audience press Publish app, or Google ends your"
-                " sign-in after 7 days.",
-                "Under Data Access, add the scopes listed below.",
-                "Under Clients, press Create client, choose Web application, and add the return"
-                " address below under Authorized redirect URIs.",
-                "Copy the client ID and secret Google shows into the fields below. Google shows"
-                " the secret only once.",
-            ),
-            lists_scopes=True,
-        ),
+        own_app=OWN_APPS["google"],
         tile=Tile(
             shelf="mail_and_calendar",
             line="Gmail, Calendar, Drive, Docs, Sheets, Contacts",
@@ -628,21 +550,7 @@ _WORK: tuple[NativeConnector, ...] = (
         built_in=BuiltInApp(
             client_id="MS_DESKTOP_CLIENT_ID", client_secret=None, loopback="localhost"
         ),
-        # Microsoft takes http only for localhost (learn.microsoft.com, Redirect URI restrictions).
-        own_app=OwnAppSteps(
-            console="https://entra.microsoft.com/",
-            steps=(
-                "Sign in to Microsoft Entra with your work account or a free Azure account, open"
-                " App registrations and press New registration.",
-                "Name it Atlas and, under Supported account types, choose accounts in any"
-                " organizational directory and personal Microsoft accounts.",
-                "Under Redirect URI, choose Web, paste the return address below, then press"
-                " Register.",
-                "Copy the Application (client) ID from Overview into the field below.",
-                "Under Certificates and secrets, press New client secret and copy its Value into"
-                " the field below.",
-            ),
-        ),
+        own_app=OWN_APPS["microsoft"],
         tile=Tile(
             shelf="mail_and_calendar",
             name="Microsoft 365",
@@ -656,21 +564,7 @@ _WORK: tuple[NativeConnector, ...] = (
         name="Slack",
         connects_by="sign_in",
         secrets=("SLACK_OAUTH_CLIENT_ID", "SLACK_OAUTH_CLIENT_SECRET"),
-        # Slack's sign-in returns only to https (docs.slack.dev, Installing with OAuth), so the
-        # user installs their own app and pastes its user token; with token rotation off, as its
-        # manifest has it, the token never expires.
-        own_app=OwnAppSteps(
-            console="https://api.slack.com/apps",
-            steps=(
-                "On Slack's apps page, press Create New App, choose From a manifest, and pick your"
-                " workspace.",
-                "Choose JSON, replace Slack's example with the manifest below, then press Next and"
-                " Create.",
-                "Press Install to Workspace and allow what it asks.",
-                "Under OAuth & Permissions, copy the User OAuth Token into the field below.",
-            ),
-            token=PastedToken(name="User OAuth Token", prefix="xoxp-"),
-        ),
+        own_app=OWN_APPS["slack"],
         tile=Tile(
             shelf="chat",
             line="Your channels and messages; sends what you ask",
@@ -683,19 +577,7 @@ _WORK: tuple[NativeConnector, ...] = (
         name="Figma",
         connects_by="sign_in",
         secrets=("FIGMA_OAUTH_CLIENT_ID", "FIGMA_OAUTH_CLIENT_SECRET"),
-        # A private Figma app needs no review (developers.figma.com, OAuth apps).
-        own_app=OwnAppSteps(
-            console="https://www.figma.com/developers/apps",
-            steps=(
-                "In Figma's developer apps, create a new app in your team.",
-                "Under OAuth credentials, add the return address below as a redirect URL.",
-                "Under OAuth scopes, tick the scopes listed below.",
-                "Copy the client ID and client secret into the fields below. Figma shows the"
-                " secret only once.",
-                "Publish the app as private to your team, which Figma doesn't review.",
-            ),
-            lists_scopes=True,
-        ),
+        own_app=OWN_APPS["figma"],
         tile=Tile(
             shelf="docs",
             line="Design files and frames; comments when you ask",
@@ -708,18 +590,7 @@ _WORK: tuple[NativeConnector, ...] = (
         name="Notion",
         connects_by="sign_in",
         secrets=("NOTION_OAUTH_CLIENT_ID", "NOTION_OAUTH_CLIENT_SECRET"),
-        # A public connection works unlisted, with no review (developers.notion.com,
-        # Authorization); Notion takes http for localhost alone, never 127.0.0.1.
-        own_app=OwnAppSteps(
-            console="https://app.notion.com/developers/connections",
-            steps=(
-                "In Notion's developer page, press New connection and choose OAuth.",
-                "Add the return address below as a redirect URI, and under Installable in choose"
-                " Any workspace.",
-                "Copy the client ID and client secret from its Configuration tab into the fields"
-                " below.",
-            ),
-        ),
+        own_app=OWN_APPS["notion"],
         tile=Tile(
             shelf="docs",
             line="Only the pages you share",
@@ -732,14 +603,7 @@ _WORK: tuple[NativeConnector, ...] = (
         name="Linear",
         connects_by="sign_in",
         secrets=("LINEAR_OAUTH_CLIENT_ID", "LINEAR_OAUTH_CLIENT_SECRET"),
-        own_app=OwnAppSteps(
-            console="https://linear.app/settings/api/applications/new",
-            steps=(
-                "In Linear's settings, under API, create a new OAuth application named Atlas.",
-                "Add the return address below as a callback URL and save it.",
-                "Copy the client ID and client secret Linear shows into the fields below.",
-            ),
-        ),
+        own_app=OWN_APPS["linear"],
         tile=Tile(
             shelf="code",
             line="Issues and projects; changes what you ask",
