@@ -196,6 +196,20 @@ def test_work_on_the_users_computer_says_what_it_does_there(
     assert card["heading"] == title
 
 
+def test_a_command_on_the_users_computer_shows_the_command_and_its_folder_never_an_id() -> None:
+    # Its card once listed "Device id cc2a6055-…" and "Cwd ~" under the command.
+    arguments = {"command": "echo hi > hi.txt", "cwd": "~/code/billing", "timeout": 60}
+    card = _card("RunMacCommand", {**arguments, "device_id": "cc2a6055-f7cd"})
+
+    block = auto_review_block(card)
+
+    assert block is not None
+    assert [(line.label, line.value) for line in block.lines] == [
+        ("Command", "echo hi > hi.txt"),
+        ("Folder", "~/code/billing"),
+    ]
+
+
 @pytest.mark.parametrize(
     ("action", "title"),
     [
