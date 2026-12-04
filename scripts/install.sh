@@ -33,6 +33,7 @@ CHROME_VERSION=158.0.8127.88
 # The Codex the app installs for the ChatGPT plan, into ~/.local/bin as Codex's own installer does
 # (codex_program.KNOWN_GOOD, desktop/src/main/self-hosting/plan-installs.ts).
 CODEX_VERSION=0.172.0
+ESOTERIA_APPS="GOOGLE_DESKTOP_CLIENT_ID GOOGLE_DESKTOP_CLIENT_SECRET MS_DESKTOP_CLIENT_ID"
 
 set -u
 set -o pipefail
@@ -57,6 +58,9 @@ Installs Atlas's engine on this computer and keeps it running.
 
 ATLAS_HOME names the data's folder (default: ~/.atlas), ATLAS_INSTALL_DIR the code's
 (default: ~/.local/share/atlas), ATLAS_INSTALL_UV a uv to use instead of downloading one.
+GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET and MS_DESKTOP_CLIENT_ID, when set, go
+into the data's keys.env for the engine, each replacing its earlier line; the signed Mac app
+passes Esoteria's own.
 EOF
 }
 
@@ -274,6 +278,51 @@ os.fsync(descriptor)
 os.close(descriptor)
 os.chmod(path, 0o600)' "$keys" </dev/null || fail 1 "couldn't make your Vault's key in $keys."
   say_note "Made your Vault's key in $keys. Keep a copy: what your Vault holds opens only with it."
+}
+
+# The IDs of Esoteria's desktop apps for Google and Microsoft, which only the signed Mac app carries
+# (docs/adr/2026-12-04-the-signed-mac-app-carries-esoterias-desktop-app-ids.md), kept in keys.env
+# where the engine reads them. Each given name replaces its own line; every other line stays.
+# The LaunchAgent's shell sources the file, so an ID holding anything a shell reads as code is
+# left out.
+keep_esoteria_apps() {
+  given=""
+  for name in $ESOTERIA_APPS; do
+    value=${!name:-}
+    [ -n "$value" ] || continue
+    case "$value" in
+      *[!A-Za-z0-9._~-]*) printf 'Left out %s: a key file cannot hold it.\n' "$name" >>"$log" ;;
+      *) given="$given $name" ;;
+    esac
+  done
+  [ -n "$given" ] || return 0
+  "$python" -c 'import os, sys
+path, names = sys.argv[1], sys.argv[2:]
+before = open(path, "rb").read() if os.path.exists(path) else b""
+lines, placed = [], set()
+for line in before.splitlines(keepends=True):
+    name = line.split(b"=", 1)[0].decode(errors="replace")
+    if name in names:
+        if name in placed:
+            continue
+        placed.add(name)
+        line = (name + "=" + os.environ[name] + "\n").encode()
+    lines.append(line)
+if lines and not lines[-1].endswith(b"\n"):
+    lines[-1] += b"\n"
+lines += [(name + "=" + os.environ[name] + "\n").encode() for name in names if name not in placed]
+after = b"".join(lines)
+if after == before:
+    sys.exit(0)
+staged = path + ".tmp"
+descriptor = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+os.write(descriptor, after)
+os.fsync(descriptor)
+os.close(descriptor)
+os.chmod(staged, 0o600)
+os.replace(staged, path)' "$atlas_home/keys.env" $given </dev/null ||
+    fail 1 "couldn't keep Esoteria's app IDs in $atlas_home/keys.env."
+  printf 'Kept%s in keys.env.\n' "$given" >>"$log"
 }
 
 run_cloud_computer() {
@@ -965,6 +1014,7 @@ install() {
   write_settings
   set_up_profile
   make_vault_key
+  keep_esoteria_apps
   [ "$cloud_computer" = docker ] && run_cloud_computer
   if [ "$browser" = yes ]; then run_atlas_chrome; else stop_atlas_chrome; fi
   start_service
