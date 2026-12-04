@@ -5,7 +5,9 @@ another script."""
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -37,7 +39,6 @@ def stand_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str) -> Path
     script = tmp_path / "compile.mjs"
     script.write_text(_STAND_IN % (json.dumps(str(log)), json.dumps(mode)))
     monkeypatch.setattr(paths, "canvas_compiler", lambda: (script, tmp_path))
-    monkeypatch.setattr(canvas_compiler, "MOST_SECONDS", 5)
     return log
 
 
@@ -53,16 +54,26 @@ async def test_a_canvas_the_compiler_died_on_goes_once_more_to_a_fresh_one(
     compiled = await canvas_compiler.compile_canvas("export default 1;")
 
     assert compiled.module == "drawn"
-    assert len(starts(log)) == 2
+    assert [("--max-old-space-size=512" in flags) for flags in starts(log)] == [True, True]
 
 
 async def test_a_compile_that_takes_too_long_isn_t_sent_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    log = stand_in(tmp_path, monkeypatch, "hangs")
+    stand_in(tmp_path, monkeypatch, "hangs")
+    monkeypatch.setattr(canvas_compiler, "MOST_SECONDS", 5)
+    # Counted as started, not by the stand-in's own line: on a fresh Windows runner Node took more
+    # than these 5 s to start, twice running (desktop release dry run, 2026-12-04).
+    started: list[list[str]] = []
+    popen = subprocess.Popen
+
+    def counted(command: list[str], **options: Any) -> subprocess.Popen[Any]:
+        started.append(command)
+        return popen(command, **options)
+
+    monkeypatch.setattr(subprocess, "Popen", counted)
 
     with pytest.raises(TimeoutError):
         await canvas_compiler.compile_canvas("export default 1;")
 
-    [flags] = starts(log)
-    assert "--max-old-space-size=512" in flags
+    assert len(started) == 1
