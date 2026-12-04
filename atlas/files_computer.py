@@ -72,6 +72,13 @@ def both() -> bool:
     return _computers.mac and _computers.engine is not None
 
 
+def said(alone: str, beside: str) -> str:
+    """The words naming the computers whose files Files reads: `alone`, its {computer} what the
+    one computer is called (`word`), or `beside` while a Mac and the computer Atlas runs on both
+    answer."""
+    return beside if both() else alone.format(computer=word())
+
+
 def word() -> str:
     """The computer whose files Files reads, as "your …" names it: "Mac" (a Mac's among them),
     "PC" or "computer"."""

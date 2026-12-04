@@ -39,7 +39,7 @@ from atlas.tools.cloud_computer_asks import (
 )
 from atlas.tools.computer_cards import APP
 from atlas.tools.mac_commands import ON_THE_MAC, run_on_mac
-from atlas.tools.no_cloud_computer import NO_COMPUTER_FOR_COMMANDS
+from atlas.tools.no_cloud_computer import no_computer_for_commands
 from atlas.tools.on_the_mac import wait_a_while
 from atlas.tools.registry import (
     AsItRuns,
@@ -96,7 +96,7 @@ async def shell(args: JsonObject, context: ToolContext) -> str:
         block_ms = _block_ms(args, MOST_BLOCK_MS)
         return await run_on_mac(_in_folder(command, args), block_ms, args, context)
     if context.cloud_computer is None or not cloud_computer_configured():
-        return tool_error(NO_COMPUTER_FOR_COMMANDS)
+        return tool_error(no_computer_for_commands(context.database))
     return await _on_the_cloud_computer(_in_folder(command, args), args, context)
 
 
@@ -400,9 +400,15 @@ _RUNS = (
     " large output comes back as its start and end and is saved whole in saved/ for Read.\n"
     "- Run independent commands as parallel Shell calls. Chain dependent commands with"
     " `&&`.\n\n"
+)
+# Offered only while a Mac app runs Shell's commands (`files_computer.commands_on_a_mac`): no other
+# computer runs them, so elsewhere the model is never told to pass a machineId.
+_ON_A_MACHINE = (
     "Omit machineId to run on your cloud computer. To run on one of the user's computers"
     " instead, call ListMachines and pass its machineId. Machine-targeted commands use that"
     " computer's filesystem and require the user's local-tool approval.\n\n"
+)
+_ON_THE_CLOUD_COMPUTER = (
     "On the cloud computer a command starts in this task's folder in the home folder"
     " (/data/home, shown as ~), with public internet access (private and infrastructure"
     " addresses are blocked), python3, Node, ffmpeg and ripgrep; files the browser"
@@ -427,7 +433,7 @@ _RUNS = (
 )
 
 _SHELL: JsonObject = {
-    "description": f"{_RUNS}\n\n{ON_THE_MAC}",
+    "description": f"{_RUNS}{_ON_A_MACHINE}{_ON_THE_CLOUD_COMPUTER}\n\n{ON_THE_MAC}",
     "parameters": {
         "type": "object",
         "properties": {
@@ -462,6 +468,18 @@ _SHELL: JsonObject = {
             "machineId": _MACHINE_ID,
         },
         "required": ["command"],
+    },
+}
+# Shell where no Mac app runs its commands: the cloud computer's alone.
+_SHELL_ON_THE_CLOUD_COMPUTER: JsonObject = {
+    "description": f"{_RUNS}{_ON_THE_CLOUD_COMPUTER}",
+    "parameters": {
+        **_SHELL["parameters"],
+        "properties": {
+            name: field
+            for name, field in _SHELL["parameters"]["properties"].items()
+            if name != "machineId"
+        },
     },
 }
 
@@ -560,9 +578,9 @@ def _card(call: Call) -> ActionCard:
 
 
 def _offered(_toolset: str) -> JsonObject:
-    """Shell's schema, with what a command on a Mac does only while a Mac app runs Shell's
-    commands (`files_computer.commands_on_a_mac`)."""
-    return _SHELL if files_computer.commands_on_a_mac() else {**_SHELL, "description": _RUNS}
+    """Shell's schema, with its machineId and what a command on a Mac does only while a Mac app
+    runs Shell's commands (`files_computer.commands_on_a_mac`)."""
+    return _SHELL if files_computer.commands_on_a_mac() else _SHELL_ON_THE_CLOUD_COMPUTER
 
 
 def _ran_on(arguments: JsonObject) -> Words | None:
