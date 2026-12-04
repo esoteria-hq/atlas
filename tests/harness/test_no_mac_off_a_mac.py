@@ -20,7 +20,7 @@ from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_tool_catalog, frozen_tools
 from atlas.tools.capabilities import capability_line
 from atlas.tools.discovery_tools import get_dynamic_tools
-from atlas.tools.registry import ToolContext
+from atlas.tools.registry import OnTheMac, ToolContext, definitions, needs_of
 from atlas.tools.toolsets import TOOLSETS, tools_in
 from tests.harness.run_kinds import prompt_of
 
@@ -118,3 +118,27 @@ def test_off_a_mac_the_capability_line_each_turn_says_no_mac(toolset: str) -> No
         lines = [capability_line(tools_in(toolset)), capability_line(tools_in(toolset), context)]
 
     assert [hit for line in lines for hit in _said(line)] == []
+
+
+def _reaches_off_a_mac(name: str) -> bool:
+    """Whether a call of tool `name` can reach anything with no Mac app: it needs no Device, or
+    Files, which the engine's own Device answers."""
+    needs = needs_of(name)
+    return not isinstance(needs, OnTheMac) or (
+        needs.connector == "mac_files" and not needs.macs_only
+    )
+
+
+@pytest.mark.parametrize("toolset", sorted(TOOLSETS))
+def test_off_a_mac_no_tool_a_run_can_reach_says_the_users_computer_is_a_mac(toolset: str) -> None:
+    files_computer.engine_reads_on("linux")
+    offered = [
+        tool
+        for users_own in (True, False)
+        for tool in definitions(toolset, users_own=users_own)
+        if _reaches_off_a_mac(tool["name"])
+    ]
+
+    said = {tool["name"]: _said(json.dumps(tool)) for tool in offered}
+
+    assert {name: hits for name, hits in said.items() if hits} == {}
