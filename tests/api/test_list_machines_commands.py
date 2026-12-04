@@ -1,0 +1,84 @@
+"""What ListMachines tells the model of Commands: Shell's machineId runs only on a Mac with
+Commands switched on, so the words that Shell needs Commands come only where a Mac is listed, or
+say it is a Mac's (live DeepSeek run on a Self-hosted Atlas on Linux told the user browser history
+"needs Commands switched on for that computer", where Linux has no Commands)."""
+
+import re
+
+from fastapi.testclient import TestClient
+
+from atlas.devices.devices import ENGINE_DEVICE_ID
+from atlas.tools.declarations import description_of
+from tests.api.fake_mac import mac_on_the_line
+from tests.api.rpc import Rpc
+from tests.api.tool_runs import run_tool
+from tests.fakes.fake_openai import FakeOpenAI
+
+_MAC_ALONE = (
+    "1 registered. Shell needs Commands switched on there, Read and the copy tools Files; the user"
+    " switches them on in Atlas on that computer: Connectors, Add an app, the Commands tile and"
+    " the Files tile."
+)
+
+
+def _claims_without_a_mac(words: str) -> list[str]:
+    """Each clause of `words` that says Shell needs Commands and names no Mac."""
+    return [
+        clause
+        for clause in re.split(r"[.:]\s", words)
+        if "Shell needs Commands" in clause and not re.search(r"\bMac\b", clause)
+    ]
+
+
+def test_on_linux_alone_the_message_says_nothing_of_commands(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with (
+        mac_on_the_line(
+            client, "mac_files", device_id=ENGINE_DEVICE_ID, name="esoteria-dev", platform="linux"
+        ),
+        mac_on_the_line(client, device_id="pc-1", name="esoteria-dev", platform="linux"),
+    ):
+        listed = run_tool(fake_openai, rpc, "ListMachines", {}).result
+
+    assert "Commands" not in listed["message"]
+    assert "Read reaches the files of esoteria-dev through machineId engine" in listed["message"]
+
+
+def test_a_mac_beside_the_engines_own_device_still_needs_commands_for_shell(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with (
+        mac_on_the_line(
+            client, "mac_files", device_id=ENGINE_DEVICE_ID, name="esoteria-dev", platform="linux"
+        ),
+        mac_on_the_line(client, "mac_commands", "mac_files"),
+    ):
+        listed = run_tool(fake_openai, rpc, "ListMachines", {}).result
+
+    assert listed["message"].startswith("2 registered. Shell needs Commands switched on there.")
+
+
+def test_a_mac_alone_is_told_shell_needs_commands_as_before(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands", "mac_files"):
+        listed = run_tool(fake_openai, rpc, "ListMachines", {}).result
+
+    assert listed["message"] == _MAC_ALONE
+
+
+def test_a_computer_that_is_no_mac_is_never_told_shell_needs_commands(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands", device_id="pc-1", platform="windows"):
+        listed = run_tool(fake_openai, rpc, "ListMachines", {}).result
+
+    assert _claims_without_a_mac(listed["message"]) == []
+
+
+def test_the_description_says_shell_needs_commands_only_of_a_mac() -> None:
+    description = description_of("ListMachines")
+
+    assert description is not None and "Shell needs Commands" in description
+    assert _claims_without_a_mac(description) == []
