@@ -28,6 +28,9 @@ on:
       - ".github/workflows/windows-engine.yml"
 
 # A PR's newer push replaces its older run.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

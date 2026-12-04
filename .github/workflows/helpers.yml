@@ -17,6 +17,9 @@ on:
   workflow_dispatch:
 
 # A PR's newer push replaces its older run; main runs every commit to the end.
+permissions:
+  contents: read
+
 concurrency:
   group: native-helpers-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

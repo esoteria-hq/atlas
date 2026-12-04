@@ -721,3 +721,11 @@ def test_the_small_jobs_run_on_our_machine_and_a_forks_on_githubs() -> None:
     for workflow, name in ON_OWN_FIRST:
         assert jobs_of(WORKFLOWS / workflow)[name]["runs-on"] == SMALL_JOBS_RUN_ON, (workflow, name)
     assert "github.event.pull_request.head.repo.fork" in SMALL_JOBS_RUN_ON
+
+
+@pytest.mark.parametrize("name", ["helpers.yml", "windows-engine.yml"])
+def test_the_windows_check_workflows_read_the_repository_and_write_nothing(name: str) -> None:
+    workflow = yaml.safe_load((WORKFLOWS / name).read_text())
+
+    assert workflow["permissions"] == {"contents": "read"}
+    assert all("permissions" not in job for job in workflow["jobs"].values())
