@@ -26,6 +26,12 @@ type ResponsesApi = Literal["openai", "kimi", "deepseek", "server"]
 # How the key rides a request: `Authorization: Bearer`, Anthropic's `x-api-key`, or Google's
 # `x-goog-api-key` (never the `key=` query, which a log of the address would keep).
 type KeyHeader = Literal["bearer", "x-api-key", "x-goog-api-key"]
+# How much the user's chat sends its model up front: Atlas's whole prompt and the chat's
+# always-sent tools, or the slim prompt and the chat's core tools, every other tool found with
+# GetDynamicTools, for a model the user runs on their own computer, which without a graphics card
+# reads a prompt at tens of tokens a second
+# (docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md).
+type PromptSize = Literal["full", "slim"]
 
 
 @dataclass(frozen=True)
@@ -65,6 +71,8 @@ class Provider:
     free_tier: str | None = None
     # Fewer tries than Atlas's own model gets while the model is too busy; None: as many.
     busy_tries: BusyTries | None = None
+    # What the user's chat sends up front on the provider's models.
+    prompt: PromptSize = "full"
 
     @property
     def default_model(self) -> str:
@@ -179,6 +187,7 @@ PROVIDERS: dict[ProviderName, Provider] = {
         ("qwen3:8b", "qwen3:4b", "gpt-oss:20b"),
         131_072,
         None,
+        prompt="slim",
     ),
 }
 

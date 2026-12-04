@@ -4,9 +4,11 @@ a throwaway ATLAS_HOME, then each section's size. It reaches no network and leav
 home and the process's environment as they were."""
 
 import argparse
+import base64
 import json
 import os
 import re
+import secrets
 import sqlite3
 import sys
 import tempfile
@@ -19,6 +21,7 @@ from datetime import UTC, datetime
 from typing import cast
 
 import yaml
+from pydantic import SecretStr
 
 from atlas import config, paths
 from atlas import hosted_mcp_catalog as hosted
@@ -28,8 +31,9 @@ from atlas.harness.delegation import subagent_tools
 from atlas.harness.prompt import Surface, Trigger
 from atlas.integrations.tavily import KEY_NAME as SEARCH_KEY
 from atlas.linear_event_setup import CommandParsers
+from atlas.model_providers import PROVIDERS, ProviderName, ServerModel
 from atlas.proactive import routine_block
-from atlas.store import custom_mcp, devices, routines, sessions, tasks
+from atlas.store import custom_mcp, devices, model_keys, routines, sessions, tasks
 from atlas.store.connections import PROVIDER_NAMES, save_connection
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_tool_catalog
@@ -89,12 +93,17 @@ CONNECTED = ("google", "slack", "hubspot", "apollo", "linear")
 # The Mac apps switched on in the desktop app, by `CONNECTOR_NAMES`' ids.
 MAC_APPS = ("imessage", "apple_notes", "mac_files")
 TIMEZONE = "America/New_York"
+# The sample user's own model on a provider's key, or on a model server at this address.
+_OWN_KEY = SecretStr("sk-sample-own-model-key")
+_SERVER = ServerModel("http://127.0.0.1:11434/v1", window=65_536, acts=True, sees=False)
 
 
 @dataclass(frozen=True)
 class SampleUser:
     """The profile the prompt is built for. A connected id is a provider's (`PROVIDER_NAMES`) or
-    a hosted MCP server's (`hosted_mcp_catalog`); an empty `mac` means no Mac on the device line."""
+    a hosted MCP server's (`hosted_mcp_catalog`); an empty `mac` means no Mac on the device line.
+    `own_model` names the provider of the user's own model key, the model server included; None
+    runs on Atlas's model."""
 
     model: str
     connected: tuple[str, ...] = CONNECTED
@@ -104,6 +113,7 @@ class SampleUser:
     timezone: str = TIMEZONE
     trials: tuple[str, ...] = field(default=())
     readonly: bool = False
+    own_model: ProviderName | None = None
 
 
 @dataclass(frozen=True)
@@ -127,11 +137,13 @@ def dump(kind: str, user: SampleUser, *, now: datetime) -> Dump:
 
 @contextmanager
 def _throwaway_home(user: SampleUser) -> Generator[None]:
-    """ATLAS_HOME a new folder with `user`'s config.yaml (and cloud computer key), and the search
-    key set or not, each put back as it was after."""
-    kept = {name: os.environ.get(name) for name in ("ATLAS_HOME", SEARCH_KEY)}
+    """ATLAS_HOME a new folder with `user`'s config.yaml (and cloud computer key), the search
+    key set or not, and a Vault key of its own to seal a sample model key with, each put back as
+    it was after."""
+    kept = {name: os.environ.get(name) for name in ("ATLAS_HOME", SEARCH_KEY, "ATLAS_VAULT_KEY")}
     with tempfile.TemporaryDirectory(prefix="atlas-prompt-") as home:
         os.environ["ATLAS_HOME"] = home
+        os.environ["ATLAS_VAULT_KEY"] = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
         if user.search_key:
             os.environ[SEARCH_KEY] = "sample-search-key"  # never sent: nothing here searches
         else:
@@ -155,7 +167,14 @@ def _throwaway_home(user: SampleUser) -> Generator[None]:
 
 
 def _set_up(database: sqlite3.Connection, user: SampleUser, now: datetime) -> None:
-    """The user's connections, hosted MCP servers and Mac, stored as connecting them stores them."""
+    """The user's connections, hosted MCP servers, Mac and own model, stored as connecting and
+    saving them stores them."""
+    if user.own_model is not None:
+        server = _SERVER if PROVIDERS[user.own_model].base_url is None else None
+        model = PROVIDERS[user.own_model].default_model
+        model_keys.save(
+            database, user.own_model, model, _OWN_KEY, now=now.timestamp(), server=server
+        )
     presets = {preset.id: preset for preset in hosted.presets()}
     for app in user.connected:
         if app in presets:
@@ -342,6 +361,7 @@ def summary(kind: str, user: SampleUser, made: Dump) -> str:
             f"A {kind} run (trigger {run.trigger}, toolset {run.toolset}, surface "
             f"{run.surface or 'from its trigger'}{subagent}) on {user.model}.",
             f"Sample user: {USER_NAME}; connected {', '.join(user.connected) or 'nothing'}; "
+            f"own model {user.own_model or 'none'}; "
             f"Mac apps {', '.join(user.mac) or 'none'}; cloud computer "
             f"{'yes' if user.cloud_computer else 'no'}; search key "
             f"{'yes' if user.search_key else 'no'}; time zone {user.timezone}; token trials "
@@ -397,6 +417,11 @@ def add_command(commands: CommandParsers) -> None:
         "--trial", action="append", choices=config.TOKEN_TRIALS, default=[], help="a token trial"
     )
     command.add_argument("--readonly", action="store_true", help="a readonly Subagent")
+    command.add_argument(
+        "--own-model",
+        choices=list(PROVIDERS),
+        help="the provider of the user's own model key (model-server: their own model server)",
+    )
     command.add_argument("--summary", action="store_true", help="print only the sizes")
 
 
@@ -413,6 +438,7 @@ def run_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> No
         timezone=_zone(args.timezone, parser),
         trials=tuple(args.trial),
         readonly=args.readonly,
+        own_model=args.own_model,
     )
     made = dump(args.surface, user, now=datetime.now(UTC))  # noqa: TID251 - a developer command, stamped with real time
     if not args.summary:
