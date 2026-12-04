@@ -211,10 +211,10 @@ function shutTo(ports: SideCopyPorts, home: string): (real: string) => boolean {
     ports.offLimits(real) || !real.startsWith(`${home}/`) || `${jobs}/`.startsWith(`${real}/`);
 }
 
-/** The branch `ref` names in the project, as a pull request goes into it; none for a tag or a
- * commit. `ref` never starts with a dash (the contract's `StartingRef`): rev-parse prints the
- * `--end-of-options` other commands take. */
-async function branchNamed(run: Run, folder: string, ref: string): Promise<string | null> {
+/** The branch `ref` names in the project or a clone, as a pull request goes into it; none for a
+ * tag or a commit. `ref` never starts with a dash (the contract's `StartingRef`): rev-parse prints
+ * the `--end-of-options` other commands take. */
+export async function branchNamed(run: Run, folder: string, ref: string): Promise<string | null> {
   const named = await run(`${GIT} rev-parse --symbolic-full-name ${quoted(ref)}`, folder);
   const full = named.code === 0 ? named.output.trim() : "";
   return /^refs\/(?:heads|remotes\/origin)\/(.+)$/.exec(full)?.[1] ?? null;

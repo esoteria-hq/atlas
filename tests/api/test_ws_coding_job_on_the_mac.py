@@ -277,6 +277,21 @@ def test_a_new_projects_job_is_told_as_a_new_project_on_the_mac(
     assert card["project"] == "New project"
 
 
+def test_a_picked_repositorys_job_starts_from_the_branch_the_launch_names(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        _, _, start = launched_always(
+            client, rpc, fake_openai, mac, {**ON_THE_MAC, "starting_ref": "release"}
+        )
+
+    assert (start["repo"], start["folder"], start["starting_ref"]) == (
+        "acme/private",
+        None,
+        "release",
+    )
+
+
 def test_never_allow_refuses_the_job_and_offers_the_cloud_computer(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

@@ -26,6 +26,7 @@ import { READ_COLUMN } from "../../components/page";
 import { cn } from "../../lib/utils";
 import type { RateRequest } from "../../store/chat-rating";
 import type { ReplyText, TranscriptMessage } from "../../store/chat";
+import { jobCardsUnderLatest } from "../../store/chat-transcript";
 import type { Rating } from "./AnswerKeys";
 import { LongChat, type ReadingPlace, showsEnd } from "./LongChat";
 import { RepMessageView } from "./RepMessageView";
@@ -33,7 +34,7 @@ import { ReplyView } from "./ReplyView";
 
 export function SessionMessages({
   sessionId = null,
-  messages,
+  messages: transcript,
   opening,
   hasOlder = false,
   onShowOlder,
@@ -82,6 +83,7 @@ export function SessionMessages({
   children?: ReactNode;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
+  const messages = jobCardsUnderLatest(transcript);
   const questions = messages.filter((message) => message.role === "rep");
   // A long chat draws only the messages in view, and follows its newest words itself.
   const long = isLong(messages.length);
