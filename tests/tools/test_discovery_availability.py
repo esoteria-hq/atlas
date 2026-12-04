@@ -230,3 +230,17 @@ def test_a_tool_that_keeps_atlas_own_rows_needs_nothing_connected(
     availability = _availability("EditProspectList", nothing_connected)
     assert "category" not in availability
     assert "connections" not in availability
+
+
+def test_the_catalog_says_which_files_each_search_reaches_before_its_cut(
+    nothing_connected: ToolContext,
+) -> None:
+    # "Search my files" weighed SearchFiles off the catalog's cut descriptions, which never said it
+    # searches Atlas's own files, not the user's Mac (verify-atlas run 2026-12-04-14-13-06-55623).
+    listed = json.loads(get_dynamic_tools({}, nothing_connected))
+    short = {
+        tool["name"]: tool["description"]
+        for namespace in listed["namespaces"]
+        for tool in namespace["tools"]
+    }
+    assert "not the user's Mac (SearchComputerFiles)" in short["SearchFiles"]

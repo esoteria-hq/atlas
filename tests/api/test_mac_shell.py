@@ -68,6 +68,7 @@ def test_asking_every_time_shows_the_commands_card_and_allow_once_runs_it(
         result = settled_result(rpc)
 
     assert (card["yes_word"], card["no_word"]) == ("Allow once", "Deny")
+    assert card["heading"] == "Allow Atlas to run a command on your Mac?"
     assert card["always_allow"] is True
     assert card["never_allow"] is True
     assert ask["method"] == "commands.shell"

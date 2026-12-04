@@ -9,9 +9,11 @@ access-changing command first in every mode
 
 import json
 
+from atlas import files_computer
 from atlas.connector_tiles import mac_app_tile
 from atlas.devices.devices import Devices
 from atlas.store import mac_execution
+from atlas.tools.action_cards import ActionCard, Call
 from atlas.tools.action_decision.floor import COMPUTER_COMMAND_REFUSED, computer_command_refusal
 from atlas.tools.arguments import count, text
 from atlas.tools.computer_commands import COMMANDS, MAC_SHELL, chosen_computer
@@ -185,6 +187,13 @@ def _shown(context: ToolContext, label: str, ran: JsonObject) -> JsonObject:
     return shown
 
 
+def _card(_call: Call) -> ActionCard:
+    """A command's card names the computer it changes, as its step and Shell's do: a Mac while a
+    Mac app runs the commands."""
+    computer = "Mac" if files_computer.commands_on_a_mac() else files_computer.word()
+    return ActionCard(computer, f"Run a command on your {computer}", "Run", no="Deny")
+
+
 def _name(context: ToolContext, device: str) -> str:
     devices = context.devices
     on = devices.switched_on(_CONNECTOR) if isinstance(devices, Devices) else []
@@ -241,6 +250,7 @@ register(
     },
     mac_shell,
     needs=OnTheMac(_CONNECTOR),
+    card=_card,
     namespace="mac",
     # A Mac or a Windows PC runs them, so its line names no computer.
     status="commands",
