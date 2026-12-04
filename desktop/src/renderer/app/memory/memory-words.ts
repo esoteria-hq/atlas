@@ -3,7 +3,7 @@
 // came from, a cite, a day, Facts' last and next upkeep, why a line left it, a learned
 // line's cite and where a heard line was heard and from whom, and what is new this week.
 import { SELLING_LABELS } from "../../../contract/generated";
-import type { MachineWord } from "../../lib/platform";
+import type { DeviceWord } from "../../lib/platform";
 import type {
   DroppedLine,
   HeardLine,
@@ -172,7 +172,7 @@ export function learnedCite(line: LearnedLine, now: Date): string {
   return `${from}, ${clockOf(new Date(line.at))} · ${cap(dayName(line.at, now))}`;
 }
 
-const HEARD_IN: Record<HeardLine["heardIn"], (computer: MachineWord) => string> = {
+const HEARD_IN: Record<HeardLine["heardIn"], (computer: DeviceWord) => string> = {
   email: () => "in an email",
   slack: () => "in Slack",
   message: () => "in a message",
@@ -181,8 +181,8 @@ const HEARD_IN: Record<HeardLine["heardIn"], (computer: MachineWord) => string> 
 };
 
 /** Where a heard line was heard, from whom and when: "heard from Dana in an email, today"; a file
- * on this `computer` (`machineWord`) names it. */
-export function heardCite(line: HeardLine, now: Date, computer: MachineWord): string {
+ * on this `computer` (`deviceWord`) names it. */
+export function heardCite(line: HeardLine, now: Date, computer: DeviceWord): string {
   const from = line.heardFrom ? `heard from ${line.heardFrom}` : "heard";
   return `${from} ${HEARD_IN[line.heardIn](computer)}, ${dayWords(line.at, now)}`;
 }

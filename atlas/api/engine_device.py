@@ -3,7 +3,7 @@ where it owns its computer's files (`local_folders.owns_files_here`: a Self-host
 Mac), with Files on while a folder of it is open, and told again at each pass when config.yaml
 switches a folder or a folder comes or goes, as a Mac's switches are, so the Rolodex's readings
 read a folder newly open; and what the model and the user call that computer
-(`files_computer`: a computer, or a PC under Windows)
+(`files_computer`: a computer, or a PC under Windows, unless a Mac app on the line has Files on)
 (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md)."""
 
 import platform as platforms
@@ -44,8 +44,6 @@ class EngineDevice:
         """Attach the Device, or tell what changed of its folders since the last pass."""
         if not local_folders.owns_files_here(self._platform):
             return
-        kernel = platforms.release() if self._kernel is None else self._kernel
-        files_computer.engine_reads_on(local_folders.computer_platform(self._platform, kernel))
         home = self._home or local_folders.home()
         if self._files is None or self._files.home != home:
             self._files = EngineFiles(
@@ -70,3 +68,11 @@ class EngineDevice:
             )
         elif (device.connectors, device.files_open) != (frozenset(connectors), opened):
             self._devices.switched(device, connectors, opened)
+        # A Mac app on the line answers for that Mac's files, in the Mac's words.
+        macs = [
+            d for d in self._devices.switched_on("mac_files") if d.device_id != ENGINE_DEVICE_ID
+        ]
+        kernel = platforms.release() if self._kernel is None else self._kernel
+        files_computer.engine_reads_on(
+            None if macs else local_folders.computer_platform(self._platform, kernel)
+        )

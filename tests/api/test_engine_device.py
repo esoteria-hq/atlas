@@ -115,6 +115,25 @@ def test_the_computer_whose_files_atlas_reads_is_called_as_the_desktop_calls_it(
     )
 
 
+class _MacApp:
+    async def ask(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        return {}
+
+
+def test_with_a_mac_app_on_the_line_the_files_stay_the_macs(devices: Devices, home: Path) -> None:
+    engine = EngineDevice(devices, platform="linux", home=home, name="atlas-box", kernel="6.8.0")
+    mac = devices.attach(
+        "mac-1", name="MacBook", platform="macos", connectors=["mac_files"], line=_MacApp()
+    )
+
+    engine.tick(0)
+    assert (files_computer.word(), files_computer.on_a_mac()) == ("Mac", True)
+
+    devices.detach(mac)
+    engine.tick(1)
+    assert (files_computer.word(), files_computer.on_a_mac()) == ("computer", False)
+
+
 @pytest.fixture
 def app_options(home: Path) -> dict[str, Any]:
     return {"own_work": {"engine_files"}}

@@ -28,8 +28,8 @@ export const computerWord = (): ComputerWord => (onLinux() ? "computer" : "Mac")
 
 /** What the copy calls this computer where the engine's words name it too (a file Atlas read on
  * it, `atlas/files_computer.py`): a PC on Windows, a computer on Linux, else a Mac. */
-export type MachineWord = "Mac" | "PC" | "computer";
-export const machineWord = (): MachineWord => (onWindows() ? "PC" : onLinux() ? "computer" : "Mac");
+export type DeviceWord = "Mac" | "PC" | "computer";
+export const deviceWord = (): DeviceWord => (onWindows() ? "PC" : onLinux() ? "computer" : "Mac");
 
 /** The key the rep holds to dictate into any app. */
 export const dictateKeyName = (): string =>

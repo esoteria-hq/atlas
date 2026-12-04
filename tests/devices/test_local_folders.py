@@ -271,3 +271,11 @@ def test_files_home_in_config_yaml_names_the_home_folder_files_reads(
     assert folders is not None
     on = [f.key for f in local_folders.switched_on(folders)]
     assert on == ["desktop", "documents", "mounted"]
+
+
+@pytest.mark.parametrize(
+    "listed", [".ssh", [".ssh", 1], None], ids=["a string", "a number", "none"]
+)
+def test_a_shared_list_of_any_other_shape_is_refused_as_it_loads(listed: object) -> None:
+    with pytest.raises(ValueError, match="off_limits.json"):
+        local_folders.names_listed(listed)

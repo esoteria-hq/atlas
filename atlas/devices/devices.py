@@ -407,15 +407,15 @@ class Devices:
             away=True,
         )
 
-    def called(self, machine: str, connector: str) -> OnTheLine | None:
-        """The Device on the line `machine` names: by its id, else by its name, as ListMachines
+    def called(self, named: str, connector: str) -> OnTheLine | None:
+        """The Device on the line `named` names: by its id, else by its name, as ListMachines
         labels it (a model passes the label for the id): the one Device so named, or the one of
         them with `connector` switched on. A computer's app and the engine's own Device on it
         share its host name."""
-        by_id = next((d for d in self._on_line if d.device_id == machine), None)
+        by_id = next((d for d in self._on_line if d.device_id == named), None)
         if by_id is not None:
             return by_id
-        so_named = [d for d in self._on_line if d.name.casefold() == machine.strip().casefold()]
+        so_named = [d for d in self._on_line if d.name.casefold() == named.strip().casefold()]
         if len(so_named) > 1:
             so_named = [d for d in so_named if connector in d.connectors]
         return so_named[0] if len(so_named) == 1 else None

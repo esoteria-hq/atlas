@@ -45,15 +45,24 @@ class Platform:
 # (desktop/src/main/mac-files/off-limits.ts), which reads the same list.
 _SHARED = json.loads((Path(__file__).parent / "off_limits.json").read_text())
 
+
+def names_listed(listed: object) -> tuple[str, ...]:
+    """A list of off_limits.json as names, refusing any other shape: a string read as a list would
+    turn into single letters."""
+    if not isinstance(listed, list) or not all(isinstance(name, str) for name in listed):
+        raise ValueError(f"off_limits.json lists names as strings, not {listed!r}")
+    return tuple(cast(list[str], listed))
+
+
 # Off-limits on every platform wherever they are, at any depth of the home folder or a folder
 # Files reads (a copy of a home among the user's documents): where keys and sign-ins are kept, by
 # names nothing else uses.
-SECRETS: tuple[str, ...] = tuple(_SHARED["secrets"])
+SECRETS: tuple[str, ...] = names_listed(_SHARED["secrets"])
 
 # Off-limits on every platform at the root of the home folder and of each folder Files reads, by
 # names a project uses too: Docker's and Atlas's own folders, and what a shell runs as it starts
 # (a file put there would run as the user).
-EVERYWHERE: tuple[str, ...] = tuple(_SHARED["at_roots"])
+EVERYWHERE: tuple[str, ...] = names_listed(_SHARED["at_roots"])
 
 PLATFORMS: Mapping[str, Platform] = {
     "linux": Platform(
