@@ -120,8 +120,9 @@ export class FakeConnectionsEngine {
 
   /** An engine with no Slack client of its own (a Self-hosted Atlas): the user's own Slack app is
    * made from Atlas's manifest, and the token it shows connects the workspace. */
-  offerOwnSlackApp(): void {
+  offerOwnSlackApp(builtIn = false): void {
     this.providers = this.providers.filter((each) => each !== "slack");
+    if (builtIn) this.providers.push("slack");
     this.ownApps.slack = {
       console: "https://api.slack.com/apps",
       steps: [
@@ -131,8 +132,15 @@ export class FakeConnectionsEngine {
       manifest: SLACK_MANIFEST,
       token_name: "User OAuth Token",
       token_prefix: "xoxp-",
+      built_in: builtIn,
       kind: "token",
     };
+  }
+
+  /** An engine whose key file holds Esoteria's desktop Slack app (the Mac download): Connect
+   * works at once, and the user's own app's token connects too. */
+  offerBuiltInSlackApp(): void {
+    this.offerOwnSlackApp(true);
   }
 
   /** Slack's check accepts `token` as `address`, who goes by `name` in `workspace`. */

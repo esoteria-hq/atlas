@@ -589,7 +589,7 @@ export function connectorsRead(
 function howItConnects(c: ConnectorView): HowItConnects {
   if (c.connects_by === "key") return { kind: "key", ...pastedKeys(c) };
   const ownApp = c.connects_by === "sign_in" && c.own_app ? ownAppOf(c.own_app) : null;
-  const throughOwnApp = ownApp && !(ownApp.kind === "client" && signsInBuiltIn(ownApp));
+  const throughOwnApp = ownApp && !signsInBuiltIn(ownApp);
   const { hint, beforehand } = { ...SIGN_INS[c.id], ...(throughOwnApp && OWN_APP_SIGN_INS[c.id]) };
   const fields = c.settings
     .filter((setting) => setting.asked === "before_sign_in")
@@ -616,6 +616,7 @@ function ownAppOf(view: OwnAppView | OwnAppTokenView): OwnApp {
       manifest: view.manifest,
       tokenName: view.token_name,
       tokenPrefix: view.token_prefix,
+      builtIn: view.built_in,
     };
   return {
     kind: "client",

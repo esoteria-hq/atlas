@@ -44,7 +44,7 @@ import { ConnectorMark, type Fact, Kv, SignInProblemNote } from "./connector-par
 import { ALWAYS_ASKS, NOT_SWITCHED_ON } from "./connector-words";
 import { MessagingSetup } from "./MessagingSetup";
 import { OwnAppInstead, OwnAppSaved, OwnAppSetup } from "./OwnAppSetup";
-import { OwnAppTokenSetup } from "./OwnAppTokenSetup";
+import { OwnAppTokenInstead, OwnAppTokenSetup } from "./OwnAppTokenSetup";
 import { TypedField } from "./TypedField";
 import { type LandedKey, usePastedKeys } from "./usePastedKeys";
 import { after } from "../../lib/timers";
@@ -235,11 +235,12 @@ function SignIn({
   );
   const [refusal, setRefusal] = useState<string | null>(null);
   const ready = fields.every((f) => (values[f.id] ?? "").trim());
-  if (how.ownApp?.kind === "token")
-    return <OwnAppTokenSetup c={c} app={how.ownApp} onDone={onDone} />;
   const ownApp = how.ownApp ?? null;
   const builtIn = !!ownApp && signsInBuiltIn(ownApp);
-  if (ownApp && ownApp.clientId === null && !builtIn) return <OwnAppSetup c={c} app={ownApp} />;
+  if (ownApp?.kind === "token" && !builtIn)
+    return <OwnAppTokenSetup c={c} app={ownApp} onDone={onDone} />;
+  if (ownApp?.kind === "client" && ownApp.clientId === null && !builtIn)
+    return <OwnAppSetup c={c} app={ownApp} />;
   const signIn = () => {
     setRefusal(null);
     const answers = fields.length
@@ -266,7 +267,7 @@ function SignIn({
       <SignInWords reads={how.reads} never={how.never} />
       {!waiting && c.signInProblem && <SignInProblemNote problem={c.signInProblem} />}
       {how.beforehand && <p className="m-0 text-meta text-ink-2">{how.beforehand}</p>}
-      {ownApp && !builtIn && !waiting && <OwnAppSaved c={c} app={ownApp} />}
+      {ownApp?.kind === "client" && !builtIn && !waiting && <OwnAppSaved c={c} app={ownApp} />}
       {!waiting &&
         fields.map((f) => (
           <TypedField
@@ -301,7 +302,14 @@ function SignIn({
         </div>
       )}
       {how.adminInvite && !waiting && <SendToAdmin c={c} />}
-      {ownApp && builtIn && !waiting && <OwnAppInstead c={c} app={ownApp} />}
+      {ownApp &&
+        builtIn &&
+        !waiting &&
+        (ownApp.kind === "token" ? (
+          <OwnAppTokenInstead c={c} app={ownApp} onDone={onDone} />
+        ) : (
+          <OwnAppInstead c={c} app={ownApp} />
+        ))}
     </div>
   );
 }
