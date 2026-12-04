@@ -1,12 +1,14 @@
 """Forget everything in the store: every store's declaration (`FORGETTING`), run phase by phase
 (`forgetting.Phase`), with the Agent's part asked of a `Stopping`. What each table holds of the
 user's words, and what happens to it, is `forget_everything_tables`; the memory files and Your
-voice are the API's, before this, and the frozen prompts' rebuild after it."""
+voice are the API's, before this, and the frozen prompts' rebuild after it; then the forgotten
+bytes come off the disk (`off_the_disk`)."""
 
 import asyncio
 import datetime
 import inspect
 import sqlite3
+from contextlib import closing
 from dataclasses import dataclass
 
 from atlas.store import (
@@ -44,6 +46,7 @@ from atlas.store import (
     traces,
     wake_ups,
 )
+from atlas.store.db import open_database
 from atlas.store.forgetting import Declaration, Forgetting, Phase, Sessions, Step, Stopping
 
 # Within a phase, in this order.
@@ -115,26 +118,35 @@ async def forget_everything(
             outcome = step.run(forgetting)
             if inspect.isawaitable(outcome):
                 await outcome
-    _off_the_disk(database)
     return Forgot(sessions=counted, kept_left_out=forgetting.kept_left_out)
 
 
-def _off_the_disk(database: sqlite3.Connection) -> None:
+class LeftOnDisk(Exception):
+    """The forgotten rows' old bytes are still in the database's files."""
+
+
+def off_the_disk() -> None:
     """The deleted rows' bytes taken off the disk: a delete leaves them in the database's free
     pages and in the write-ahead log's frames until something overwrites them, and a search
     index keeps a deleted row's words in its segments until they merge. Each index is rebuilt
     from what is left, VACUUM rebuilds the database from its rows alone, and the checkpoint
-    writes that into the file and empties the log. Raises when another connection's read keeps
-    the log from emptying."""
-    indexes = database.execute(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE '%USING fts5%'"
-    ).fetchall()
-    for (index,) in indexes:
-        database.execute(f'INSERT INTO "{index}"("{index}") VALUES (\'rebuild\')')
-    database.execute("VACUUM")
-    busy, _, _ = database.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
-    if busy:
-        raise sqlite3.OperationalError("the database's log was in use, so it wasn't emptied")
+    writes that into the file and empties the log. On a connection of its own, so it may run off
+    the engine's thread; the checkpoint waits out the connection's busy timeout for another
+    connection's read to end. Raises LeftOnDisk when VACUUM fails (no room on the disk for its
+    copy, another writer) or a read keeps the log from emptying."""
+    with closing(open_database()) as database:
+        indexes = database.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE '%USING fts5%'"
+        ).fetchall()
+        try:
+            for (index,) in indexes:
+                database.execute(f'INSERT INTO "{index}"("{index}") VALUES (\'rebuild\')')
+            database.execute("VACUUM")
+        except sqlite3.OperationalError as error:
+            raise LeftOnDisk(f"the database wasn't rebuilt: {error}") from error
+        busy, _, _ = database.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+        if busy:
+            raise LeftOnDisk("another connection's read kept the database's log from emptying")
 
 
 def steps(phase: Phase, also: tuple[Declaration, ...] = ()) -> list[Step]:
