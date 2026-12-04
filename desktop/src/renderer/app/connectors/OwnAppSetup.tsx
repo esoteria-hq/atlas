@@ -2,7 +2,9 @@
 // there (a Self-hosted Atlas): before the first Connect, the provider's steps for making the app,
 // a link to its page, the return address and scopes to copy into it, and its client ID and secret
 // to save; once saved, which app the sign-in goes through, with Change while nothing is connected.
-// The secret is masked as it is typed and never shown again.
+// Where Esoteria's desktop app signs in (the Mac download), the same setup folded under "Use your
+// own … app instead", and Change hands back to Atlas's app. The secret is masked as it is typed and
+// never shown again.
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { reason } from "../../api";
@@ -47,8 +49,9 @@ export function OwnAppSetup({ c, app }: { c: Connector; app: OwnClientApp }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="m-0 text-body">
-        This Atlas signs in to {c.name} through an app of your own, made in your {c.name} account.
-        Make it once, then paste its client ID and secret here.
+        {app.builtIn
+          ? `To sign in through an app of your own instead of Atlas's, make it once in your ${c.name} account, then paste its client ID and secret here.`
+          : `This Atlas signs in to ${c.name} through an app of your own, made in your ${c.name} account. Make it once, then paste its client ID and secret here.`}
       </p>
       <ol
         aria-label={`Making your ${c.name} app`}
@@ -101,6 +104,20 @@ export function OwnAppSetup({ c, app }: { c: Connector; app: OwnClientApp }) {
         </div>
       </form>
     </div>
+  );
+}
+
+/** Where Esoteria's desktop app signs in: the own app's steps, folded away under the Connect that
+ * already works, for a user Atlas's app can't take (Google's cap on an unverified app) or whose
+ * company wants its own. */
+export function OwnAppInstead({ c, app }: { c: Connector; app: OwnClientApp }) {
+  return (
+    <details className="text-meta text-ink-2">
+      <summary className="cursor-pointer">Use your own {c.name} app instead</summary>
+      <div className="pt-3">
+        <OwnAppSetup c={c} app={app} />
+      </div>
+    </details>
   );
 }
 

@@ -8,7 +8,8 @@
 // it comes back unconnected, said with the IT admin's link to copy; where only an admin may sign
 // in, a link to send them instead; on an Atlas that signs in through the user's own app with the
 // provider, that app saved first, or its token pasted where the provider's sign-in can't come back
-// to this Atlas) or a key Atlas checks before it keeps it, with a link to where
+// to this Atlas; where Esoteria's desktop app signs in, Connect at once with the own app folded
+// away as an alternative) or a key Atlas checks before it keeps it, with a link to where
 // the key is, then what the connector asks once the key is good. Manage reuses the flow for a new
 // key or another account. Nothing claims an outcome it didn't have: it is connected when Atlas
 // says so.
@@ -22,6 +23,7 @@ import {
   type PastedKeys,
   needsYou,
   SignInNotConnected,
+  signsInBuiltIn,
 } from "../../api/connectors";
 import { reason } from "../../api";
 import { HEALTH_KEY } from "../../api/health";
@@ -41,7 +43,7 @@ import { ConnectorAsks } from "./ConnectorAsks";
 import { ConnectorMark, type Fact, Kv, SignInProblemNote } from "./connector-parts";
 import { ALWAYS_ASKS, NOT_SWITCHED_ON } from "./connector-words";
 import { MessagingSetup } from "./MessagingSetup";
-import { OwnAppSaved, OwnAppSetup } from "./OwnAppSetup";
+import { OwnAppInstead, OwnAppSaved, OwnAppSetup } from "./OwnAppSetup";
 import { OwnAppTokenSetup } from "./OwnAppTokenSetup";
 import { TypedField } from "./TypedField";
 import { type LandedKey, usePastedKeys } from "./usePastedKeys";
@@ -235,7 +237,9 @@ function SignIn({
   const ready = fields.every((f) => (values[f.id] ?? "").trim());
   if (how.ownApp?.kind === "token")
     return <OwnAppTokenSetup c={c} app={how.ownApp} onDone={onDone} />;
-  if (how.ownApp && how.ownApp.clientId === null) return <OwnAppSetup c={c} app={how.ownApp} />;
+  const ownApp = how.ownApp ?? null;
+  const builtIn = !!ownApp && signsInBuiltIn(ownApp);
+  if (ownApp && ownApp.clientId === null && !builtIn) return <OwnAppSetup c={c} app={ownApp} />;
   const signIn = () => {
     setRefusal(null);
     const answers = fields.length
@@ -262,7 +266,7 @@ function SignIn({
       <SignInWords reads={how.reads} never={how.never} />
       {!waiting && c.signInProblem && <SignInProblemNote problem={c.signInProblem} />}
       {how.beforehand && <p className="m-0 text-meta text-ink-2">{how.beforehand}</p>}
-      {how.ownApp && !waiting && <OwnAppSaved c={c} app={how.ownApp} />}
+      {ownApp && !builtIn && !waiting && <OwnAppSaved c={c} app={ownApp} />}
       {!waiting &&
         fields.map((f) => (
           <TypedField
@@ -297,6 +301,7 @@ function SignIn({
         </div>
       )}
       {how.adminInvite && !waiting && <SendToAdmin c={c} />}
+      {ownApp && builtIn && !waiting && <OwnAppInstead c={c} app={ownApp} />}
     </div>
   );
 }

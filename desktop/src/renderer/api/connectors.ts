@@ -130,6 +130,15 @@ export interface OwnClientApp {
   optionalScopes: string[];
   /** The saved app's client ID; null until one is saved. */
   clientId: string | null;
+  /** This Atlas signs in through Esoteria's desktop app while no own app is saved (the Mac
+   * download), so Connect works at once and the own app is an alternative. */
+  builtIn: boolean;
+}
+
+/** Whether the sign-in goes through Esoteria's desktop app: it is there, and no own app is saved
+ * in its place. */
+export function signsInBuiltIn(app: OwnClientApp): boolean {
+  return app.builtIn && app.clientId === null;
 }
 
 /** An own app made from Atlas's manifest, for a provider whose sign-in can't come back to this

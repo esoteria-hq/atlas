@@ -42,6 +42,7 @@ import {
   type OwnApp,
   type PastedKeys,
   SignInNotConnected,
+  signsInBuiltIn,
 } from "./connectors";
 import type { AtlasSources, HealthAlert } from "./sources";
 import { every } from "../lib/timers";
@@ -588,7 +589,8 @@ export function connectorsRead(
 function howItConnects(c: ConnectorView): HowItConnects {
   if (c.connects_by === "key") return { kind: "key", ...pastedKeys(c) };
   const ownApp = c.connects_by === "sign_in" && c.own_app ? ownAppOf(c.own_app) : null;
-  const { hint, beforehand } = { ...SIGN_INS[c.id], ...(ownApp && OWN_APP_SIGN_INS[c.id]) };
+  const throughOwnApp = ownApp && !(ownApp.kind === "client" && signsInBuiltIn(ownApp));
+  const { hint, beforehand } = { ...SIGN_INS[c.id], ...(throughOwnApp && OWN_APP_SIGN_INS[c.id]) };
   const fields = c.settings
     .filter((setting) => setting.asked === "before_sign_in")
     .map(settingField);
@@ -623,6 +625,7 @@ function ownAppOf(view: OwnAppView | OwnAppTokenView): OwnApp {
     scopes: view.scopes,
     optionalScopes: view.optional_scopes,
     clientId: view.client_id,
+    builtIn: view.built_in,
   };
 }
 
