@@ -3154,6 +3154,8 @@ export type DeviceMethod =
   | "coding.status"
   | "coding.dump"
   | "coding.transcript"
+  | "coding.remove"
+  | "coding.projects"
   | "apps.list"
   | "apps.resolve"
   | "apps.permissions"
@@ -3210,6 +3212,8 @@ export type DeviceParams =
   | CodingStatusParams
   | CodingDumpParams
   | CodingTranscriptParams
+  | CodingRemoveParams
+  | CodingProjectsParams
   | AppsListParams
   | AppsResolveParams
   | AppsPermissionsParams
@@ -3262,6 +3266,8 @@ export type DeviceResult =
   | CodingJobOnTheMac
   | CodingDumpResult
   | CodingTranscriptResult
+  | CodingRemoveResult
+  | CodingProjectsResult
   | AppsListResult
   | AppsResolveResult
   | AppsPermissionsResult
@@ -4437,10 +4443,17 @@ export type CodingModel = string;
 
 export type NamedSecrets = { [key: string]: string };
 
+export type ProjectFolderPath = string;
+
+export type StartingRef = string;
+
+export type CodingWire = "responses" | "messages";
+
 /** The model relay Atlas's coding agent's model calls go to, and the job's token for it. */
 export interface CodingRelay {
   base_url: string;
   token: string;
+  wire?: CodingWire;
 }
 
 /** A file handed to the job with a launch or follow-up: put in its repository's `uploads/`, */
@@ -4455,6 +4468,8 @@ export interface CodingStartParams {
   job_id: JobId;
   agent: MacCodingAgent;
   repo: string | null;
+  folder?: ProjectFolderPath | null;
+  starting_ref?: StartingRef | null;
   work_branch: string;
   title: string;
   prompt: string;
@@ -4489,6 +4504,16 @@ export interface CodingStatusParams {
 /** Write the job's full transcript, as it stands, to a file in its folder. */
 export interface CodingDumpParams {
   job_id: JobId;
+}
+
+/** Remove the job's folder on the Mac, its record and its repository or side copy with it, a */
+export interface CodingRemoveParams {
+  job_id: JobId;
+}
+
+export interface CodingRemoveResult {
+  job_id: JobId;
+  removed: boolean;
 }
 
 /** The job's messages and steps as they stand, for its view (the card's Open). Refused as */
@@ -4548,6 +4573,7 @@ export interface CodingJobOnTheMac {
   trouble?: MacCodingTrouble | null;
   pr_url?: string | null;
   not_pushed?: string | null;
+  pushed_users_commits?: number;
   transcript?: string | null;
   changes?: CodingChangesOnTheMac | null;
   artifacts?: CodingArtifactOnTheMac[];
@@ -5963,6 +5989,46 @@ export interface PlanView {
   manage: string;
   price: string | null;
   can_pay: boolean;
+}
+
+// atlas.api.contracts.project_folders: The user's Project folders over the device line (`coding.projects`, under Commands;
+
+export type GuardedFolder = "desktop" | "documents" | "downloads";
+
+/** List the project folders in the user's home folder on this Mac. */
+export type CodingProjectsParams = Record<string, never>;
+
+/** `origin` is a GitHub address (https or ssh): the repository it names, as owner/name. */
+export interface GitHubOrigin {
+  kind: "github";
+  repo: string;
+}
+
+/** `origin` is somewhere other than GitHub: another host, a folder, or a name only the user's */
+export interface OtherOrigin {
+  kind: "other";
+}
+
+/** The project has no `origin`. */
+export interface NoOrigin {
+  kind: "none";
+}
+
+export type ProjectOrigin = GitHubOrigin | OtherOrigin | NoOrigin;
+
+/** One git project: its folder's `name`, its `path` from the home folder (`~/…`), the branch */
+export interface ProjectFolder {
+  name: string;
+  path: string;
+  branch: string | null;
+  origin: ProjectOrigin;
+}
+
+/** What the walk found, nearest the home folder first. `cut` when it stopped at its count or */
+export interface CodingProjectsResult {
+  folders: ProjectFolder[];
+  cut: boolean;
+  not_allowed: GuardedFolder[];
 }
 
 // atlas.api.contracts.rep: The rep's own methods: the rep as Account shows them (rep.get, rep.rename, rep.forget_device),
@@ -9151,6 +9217,10 @@ export interface DeviceMethods {
   "apps.wait": { params: AppsWaitParams; result: AppsWaitResult };
   /** Write a coding job's full transcript to a file in its folder on the Mac. */
   "coding.dump": { params: CodingDumpParams; result: CodingDumpResult };
+  /** List the Project folders in the user's home folder on the Mac: each git project's name, path, current branch and the GitHub repository its origin names, found by a bounded walk that reads git's files as text and never runs git. */
+  "coding.projects": { params: CodingProjectsParams; result: CodingProjectsResult };
+  /** Remove a coding job's folder on the Mac, a job still working stopped first: its record and its repository, or its side copy of a Project folder, whose git is told it is gone; its Work branch stays in the project. */
+  "coding.remove": { params: CodingRemoveParams; result: CodingRemoveResult };
   /** Send a coding job on the Mac more work as `mode` says: at its coding agent's next step (steer), after its current reply (queue), or ending its turn first (interrupt). */
   "coding.reply": { params: CodingReplyParams; result: CodingJobOnTheMac };
   /** Start a coding job on the Mac in its own Atlas folder: the repository cloned there with the user's GitHub sign-in, the coding agent run as one long-running job, its Work branch pushed and its pull request opened with that sign-in when it's done. */

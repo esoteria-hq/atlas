@@ -21,7 +21,9 @@ import { readConnection } from "../connection";
 import type { AppsHelper } from "../mac-apps/apps";
 import { startMacRoute } from "../mac-route";
 import { foldersOpen } from "../full-disk-access";
-import { folderOpensNow } from "../mac-files/folders";
+import { folderAccess, folderOpensNow } from "../mac-files/folders";
+import { offLimitsOn } from "../mac-files/off-limits";
+import { projectFolders } from "../project-folders/find";
 import { answerer, CONNECTOR_OF, DeviceRefused } from "./asks";
 import { anywherePorts, localApps } from "./local-apps";
 import { localConnectors } from "./local-connectors";
@@ -30,7 +32,7 @@ import { watchOnline } from "./online";
 import { macShell, shellOf, stopTree } from "../mac-commands/shell";
 import { hasSandboxExec } from "../mac-commands/run";
 import { jobBoxProfile } from "../coding-jobs/box";
-import { macCodingJobs } from "../coding-jobs/jobs";
+import { CODING_JOBS_FOLDER, macCodingJobs } from "../coding-jobs/jobs";
 import { codingSkillsFolder } from "../coding-jobs/skills";
 import { installedOpenCode } from "../coding-jobs/opencode-install";
 import {
@@ -44,6 +46,9 @@ import { readTimeZone, watchTimeZone } from "./time-zone";
 
 /** The rep using this computer is told the engine this often at most. */
 const ACTIVE_EVERY_MS = 60_000;
+/** How often finished coding jobs' side copies are looked at again once Atlas started: a Work
+ * branch merged while the app runs for days is freed for the user to delete within the hour. */
+const CLEAR_AWAY_EVERY_MS = 60 * 60_000;
 /** The refusals that mean the computer withholds a permission, which the app's tile then asks for. */
 const WITHHELD = new Set<DeviceRefusalCode>([
   "no_permission",
@@ -95,8 +100,16 @@ export async function startDeviceLine({
     shell: shellOf(process.platform),
     stop: stopTree(process.platform),
   });
+  // Atlas's own folders, its coding jobs' among them, are no project of the user's: a coding job
+  // never works in them, and the walk for Project folders never lists them.
+  const offLimitsToJobs = offLimitsOn(
+    home,
+    [app.getPath("userData"), atlasHome(), join(home, CODING_JOBS_FOLDER)],
+    accountHome,
+  );
   // Coding jobs, on a Mac only: each one long-running job in an Atlas folder of its own
-  // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+  // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md), a Project folder's in a
+  // side copy of it.
   const openCodeFolder = join(app.getPath("userData"), "coding-agent");
   const codingJobs =
     process.platform === "darwin"
@@ -112,7 +125,7 @@ export async function startDeviceLine({
               fetch: async (url) => new Uint8Array(await (await net.fetch(url)).arrayBuffer()),
               untar,
             }),
-          box: (folder, agent, temp) =>
+          box: (folder, agent, temp, project) =>
             hasSandboxExec()
               ? {
                   program: "/usr/bin/sandbox-exec",
@@ -127,6 +140,7 @@ export async function startDeviceLine({
                       temp: realpathSync(tmpdir()),
                       ownTemp: temp,
                       agent,
+                      project,
                     }),
                   ],
                 }
@@ -138,12 +152,28 @@ export async function startDeviceLine({
           }),
           pushes: join(app.getPath("userData"), "coding-job-pushes"),
           stop: stopTree(process.platform),
+          engine: () => readConnection()?.serverUrl ?? null,
+          offLimits: offLimitsToJobs,
           ended: (job) => line.codingJobEnded(job),
+        })
+      : undefined;
+  const clearAway = () => void codingJobs?.clearAway();
+  clearAway();
+  const clearing = codingJobs ? setInterval(clearAway, CLEAR_AWAY_EVERY_MS) : undefined;
+  // The user's Project folders, which a coding job here starts from.
+  const projects =
+    process.platform === "darwin"
+      ? projectFolders({
+          home,
+          offLimits: offLimitsToJobs,
+          access: (folder) => folderAccess({ home, folder, mayOpen: foldersOpen }),
+          now: () => Date.now(),
         })
       : undefined;
   const handlers = localApps(() => device, home, anywhere, commands, helper, {
     ...commandsShell.handlers,
     ...codingJobs?.handlers,
+    ...projects,
   });
   const answerAsk = answerer(() => device.connectors, handlers);
   const connectors = localConnectors(
@@ -244,6 +274,7 @@ export async function startDeviceLine({
       line.stop();
       route?.stop();
       commandsShell.stopAll();
+      clearInterval(clearing);
       codingJobs?.stopAll();
     },
     busy: () => pendingAsks > 0 || commandsShell.busy() || (codingJobs?.busy() ?? false),

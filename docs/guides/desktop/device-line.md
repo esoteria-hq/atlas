@@ -198,8 +198,8 @@ of the job's own, `/private/tmp/atlas-<12 hex of its id>` (`jobTemp`: short enou
 socket in it, which a folder in the job's would not be), made private before each start of its
 coding agent, the start refused when a link or another's or an open folder is already there, and
 removed once the job's run ends or Atlas quits, then, once done, the
-job's own Work branch pushed (never forced, nothing when a commit touches `.github/`) and its pull
-request opened with `gh pr create` when `gh` is signed in (else the branch is pushed and the end
+job's own Work branch pushed (leased on Atlas's last push of it, so a rewritten branch goes and
+someone else's push is kept; `.github/` changes too) and its pull request opened with `gh pr create` when `gh` is signed in (else the branch is pushed and the end
 says no pull request was opened). Stop (taken with Commands off), a day's time limit and quitting
 end its process group and any process it left working in its folder or its temporary folder
 (`strays.ts`); a follow-up
@@ -307,6 +307,19 @@ pasted stand-in left out; sessions are only counted. At most 24 setup items, the
 prompts up to 40; every title is one line of at most 160 characters with secrets, links, emails and
 paths replaced (`shortened.ts`). The engine asks only after the user's Allow on its card
 (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).
+The user's Project folders (`src/main/project-folders/find.ts`, under Commands' switch, on a Mac
+only): `coding.projects` walks the home folder nearest-first, by name within a folder, skipping
+hidden folders, `~/Library`, the off-limits places (Atlas's own folders and `~/Atlas/coding-jobs`
+among them), dependency folders (`node_modules`, `venv`, `vendor`, `target`, `dist`, `build`,
+`__pycache__`), macOS packages (`.app`, Photos' and Music's libraries) and links. A folder holding
+`.git` is a project and its insides aren't walked; the home folder itself never is one (a dotfiles
+repository). A `.git` file (a linked worktree) is followed to its own git folder for the branch and
+to the shared one (`commondir`) for the origin; one leading nowhere or off-limits leaves the folder
+out. HEAD and `config` are read as text, never through a link or from anything but a plain file,
+and git is never run there. Only `origin`'s first `url` is read, and only a GitHub address's
+owner/name is sent. Desktop, Documents and Downloads are walked only while macOS lets Atlas in
+(`folderAccess`, no prompt); the others are named in `not_allowed`. The walk stops at five folders
+deep, 200 projects or five seconds (`cut`).
 Apps (`mac_apps`, `src/main/mac-apps/`;
 `docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md`): `apps.ts`
 answers each `apps.*` ask with the Helper's matching `app-*` command (`permissions` for

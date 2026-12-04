@@ -72,11 +72,11 @@ _Avoid_: BYOK, API key (alone), user key
 A model the user runs themselves (Ollama, LM Studio, llama.cpp's llama-server or vLLM), on their own computer or another on their network, that Atlas runs on in place of a provider's. The user gives its address and the model's name, and a key only if the server asks for one; Atlas checks the server before saving it (the model listed, one tool call, a window big enough for Atlas's instructions). Shown as "My own model" in Settings › Model and Which AI.
 
 **Claude subscription**:
-The model choice of a Self-hosted Atlas whose work runs on the Claude Pro or Max plan the user already pays for, through their own Claude Code login on that computer (or a token from `claude setup-token` pasted on a server), with no model key. Chosen in Settings › Model once Atlas checks Claude Code is signed in; saving a key, or Stop using, switches back. Claude runs every run's turn and the calls beside it (titles, summaries, Auto Review); Atlas still decides every action. A look at a picture, a coding job's model and a Rerun's replay still need a model key.
+The model choice of a Self-hosted Atlas whose work runs on the Claude Pro or Max plan the user already pays for, through their own Claude Code login on that computer (or a token from `claude setup-token` pasted on a server), with no model key. Chosen in Settings › Model once Atlas checks Claude Code is signed in; saving a key, or Stop using, switches back. Claude runs every run's turn and the calls beside it (titles, summaries, Auto Review); Atlas still decides every action. A look at a picture, a coding job's model and a Rerun's replay still need a model key; a coding job asked for without one is refused before it starts, saying so.
 _Avoid_: Claude login mode, Claude Max mode, subscription key
 
 **ChatGPT subscription**:
-The model choice of a Self-hosted Atlas whose work runs on the ChatGPT plan the user already pays for, through their own Codex on that computer, signed in with `codex login`, with no model key. Chosen in Settings › Model once Atlas checks Codex is signed in with ChatGPT; choosing the Claude subscription leaves it, and saving a key, or Stop using, switches back. Codex runs every run's turn and the calls beside it (titles, summaries, Auto Review) with its own tools off; Atlas still decides every action. A look at a picture, a coding job's model and a Rerun's replay still need a model key.
+The model choice of a Self-hosted Atlas whose work runs on the ChatGPT plan the user already pays for, through their own Codex on that computer, signed in with `codex login`, with no model key. Chosen in Settings › Model once Atlas checks Codex is signed in with ChatGPT; choosing the Claude subscription leaves it, and saving a key, or Stop using, switches back. Codex runs every run's turn and the calls beside it (titles, summaries, Auto Review) with its own tools off; Atlas still decides every action. A look at a picture, a coding job's model and a Rerun's replay still need a model key; a coding job asked for without one is refused before it starts, saying so.
 _Avoid_: Codex mode, OpenAI login, ChatGPT key
 
 **Card box**:
@@ -882,8 +882,16 @@ changing the Mailgun sending domain or Zoho Desk organization requires connectin
 A GitHub repository the user picked when connecting GitHub: the only code on GitHub Atlas reads or changes.
 _Avoid_: repo (in what the user reads), codebase, Project
 
+**Project folder**:
+A git project in the user's home folder on their Mac: its name (the folder's), its path, its current branch, and the GitHub repository its `origin` names when that is on GitHub. Atlas finds one without running git in it, and it need not be a Repository: the user never picked it for Atlas, and it may not be on GitHub at all.
+_Avoid_: project (alone), local repo, checkout, clone
+
+**Side copy**:
+A second working copy of one of the user's Project folders, made for a Coding job on their Mac and sharing the project's history, in which the job works on its Work branch while the user's own copy, its open files and uncommitted changes stay as they were. Atlas clears it away once the job is deleted, or once the job finished and its Work branch is done with (merged, its pull request closed, or deleted); the branch itself stays in the project.
+_Avoid_: worktree (in what the user reads), clone, sandbox copy
+
 **Work branch**:
-A branch Atlas made in a Repository for its own changes, the only place it writes code; the user's other branches change only through a pull request a person merges.
+A branch Atlas made in a Repository or a Project folder for a Coding job's changes, the one branch Atlas pushes and opens a pull request from. Outside a Project folder the user's other branches change only through a pull request a person merges; in a Project folder they are shared with the job's Side copy, so a job there may also make, move or delete them, though only its Work branch leaves the Mac.
 _Avoid_: task branch, Atlas branch
 
 **CRM**:
@@ -1443,7 +1451,7 @@ The coding agent Atlas brings itself, so any user can have code written without 
 _Avoid_: default agent, OpenCode (what it runs on, not its name)
 
 **Coding job**:
-One piece of repository work Atlas hands a coding agent: started, checked, followed up and stopped the same way whichever coding agent does it, shown as a card under each message of Atlas's that names it (its state, Repository, branch, change counts, pull request and the files it saved; Open shows its own work beside the chat), and ending with Atlas woken to carry on from the branch or pull request it brings.
+One piece of repository work Atlas hands a coding agent, in a Repository, a new project, or a Side copy of one of the user's Project folders: started, checked, followed up and stopped the same way whichever coding agent does it, shown as a card under each message of Atlas's that names it (its state, Repository or project, branch, change counts, pull request and the files it saved; Open shows its own work beside the chat), and ending with Atlas woken to carry on from the branch or pull request it brings.
 _Avoid_: cloud agent run, task (a task is Atlas's own), coding session
 
 **New project**:
@@ -1459,7 +1467,7 @@ What Atlas reads of the user's Claude Code or Codex on their Mac when they ask, 
 _Avoid_: connected activity, AI tool setup, Claude Code import
 
 **Model relay**:
-The engine's door through which Atlas's coding agent calls Atlas's own model, with a token made for its coding job and ended with it, so the cloud computer never holds a model key.
+The engine's door through which Atlas's coding agent calls the model the user's chats run on (their Own model key while it works, else the key Atlas runs on), with a token made for its coding job and ended with it, so neither the cloud computer nor the user's Mac holds a model key. A Mac reaches it at the same address the app reaches the engine at when the engine has no public one (a Self-hosted Atlas). On the Claude or ChatGPT subscription with no key it serves nothing, and a coding job is refused, saying it still needs a model key.
 _Avoid_: model proxy, API key, LLM gateway
 
 **Coordinator**:

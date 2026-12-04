@@ -291,6 +291,7 @@ describe("coding jobs on this Mac, past their first turn", { timeout: 30_000 }, 
       shell: (command) => ({ program: "/bin/sh", args: ["-c", command] }),
       env: {},
       openCode: () => Promise.reject(new Error("not in this test")),
+      offLimits: () => false,
       ended: (job) => told.push(job),
     });
     runners.push(reopened);

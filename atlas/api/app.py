@@ -149,8 +149,8 @@ def create_app(
         # A chat card's settled outcome, or a card group press's, carries its chat on.
         chat_wakes.wake(agent, connection, cards, now=clock().timestamp())
 
-    desk = _desk(using, sessions, devices, followers, routine_control, wake, one_offs)
     clients, language_model, transport = _model(openai, language_model, profile, connection)
+    desk = _desk(using, sessions, devices, followers, routine_control, wake, one_offs, transport)
     agent = _agent(
         using,
         clients,
@@ -201,7 +201,7 @@ def create_app(
     http_routes(app, using, speech_to_text, recordings, devices, heard, sign_ins, loops)
     mac_route(app, mac_tunnel or tunnel_from_config(), cloud_computer, devices, mac_route_timing)
     accounts = _accounts(app, sign_ins, side, engine)
-    add_model_relay_routes(app, connection, clients[0], language_model, profile, clock)
+    add_model_relay_routes(app, connection, transport, language_model.effort.run, profile, clock)
     composer = Composer(agent, connection, clock)
     socket = (agent, composer, voice, sessions, connection, accounts, devices, followers, loops)
     app.include_router(websocket_router(*socket))
@@ -407,15 +407,18 @@ def _desk(
     routine_control: Delegator,
     wake: Callable[[list[Card]], None],
     one_offs: OneOffTasks,
+    transport: openai_transport.OpenAITransport,
 ) -> ApprovalDesk:
     """The desk taking the rep's decisions, carrying out reviewed actions with the tools'
-    context a run would have, each as a one-off task (`one_offs`)."""
+    context a run would have, each as a one-off task (`one_offs`), whose coding job's model
+    `transport` says (`coding_wire`)."""
     review_context = ToolContext(
         session_id="",
         memory=MemoryStore(),
         database=using.database,
         providers=using.providers,
         devices=devices,
+        coding_wire=lambda messages: transport.coding_wire(messages=messages),
         cloud_computer=using.cloud_computer,
         clock=using.clock,
         routine_control=routine_control,

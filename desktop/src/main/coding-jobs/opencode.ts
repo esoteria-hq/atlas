@@ -3,12 +3,14 @@
 // its own (cloud_computer/cloud_computer/opencode.py, ported). Its sessions run the primary agent
 // `atlas` its configuration defines, whose system text is Atlas's (the job's brief), so OpenCode's
 // own prompt never reaches the model. Its one provider is the engine's model relay through the
-// app's forwarder (`relay.ts`), keyed by the forwarder's key from its environment, so the job's
+// app's forwarder (`relay.ts`), on the API the relay takes the job's calls on (the Responses API,
+// or the Messages API on the user's own Anthropic or OpenRouter key), keyed by the forwarder's key
+// from its environment, so the job's
 // own relay token never enters its box; it runs unattended (what would ask a person is refused), with no
 // web search, sharing or updating itself, none of its built-in skills that work outside the job, and
 // its own state in the job's folder. Its basic auth
 // (user `opencode`) takes a password made for each start, so nothing else on the Mac drives it.
-import type { CodingRelay } from "../../contract/generated";
+import type { CodingRelay, CodingWire } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
 import { quoted } from "./programs";
 
@@ -67,7 +69,15 @@ export function system(brief: string): string {
   return brief ? `${IDENTITY}\n\n${brief}` : IDENTITY;
 }
 
-/** OpenCode's configuration for one job: the relay as its one provider on the Responses wire, the
+/** The AI SDK provider OpenCode speaks to the relay with, by the API the relay takes the job's
+ * calls on: the Responses API, or, on the user's own Anthropic or OpenRouter key, the Messages API,
+ * which keys a call with `x-api-key`. */
+const PACKAGES: Record<CodingWire, string> = {
+  responses: "aisdk:@ai-sdk/openai",
+  messages: "aisdk:@ai-sdk/anthropic",
+};
+
+/** OpenCode's configuration for one job: the relay as its one provider on the relay's wire, the
  * `atlas` agent as its default (its subagents told who they work for too, so none of OpenCode's own
  * prompts reaches the model), and the coding skills in the job's folder. */
 export function openCodeConfig(
@@ -91,7 +101,7 @@ export function openCodeConfig(
     })),
     providers: {
       [PROVIDER]: {
-        package: "aisdk:@ai-sdk/openai",
+        package: PACKAGES[relay.wire ?? "responses"],
         name: "Atlas",
         settings: { baseURL: relay.base_url, apiKey: `{env:${TOKEN_VARIABLE}}` },
         models: {

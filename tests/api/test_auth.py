@@ -164,6 +164,7 @@ REACHED_WITHOUT_THE_DESKTOP = {
     },
     ("GET", "/events/whatsapp_business/{route}"): "WhatsApp's challenge, verified",
     ("POST", "/model-relay/{named}/v1/responses"): "a coding job's model call, on its job's token",
+    ("POST", "/model-relay/{named}/v1/messages"): "a coding job's model call, on its job's token",
 }
 # A path parameter's stand-in: a route id's shape, so a provider's route is reached as it would be.
 _ANY = "0123456789abcdef0123456789abcdef"

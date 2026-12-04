@@ -353,8 +353,9 @@ def _prepare_command(name: str, args: JsonObject, context: ToolContext) -> str:
     from atlas.tools.computer_commands import chosen_computer
 
     command = args.get("command")
-    if isinstance(command, str) and not floor.computer_command_clear(command):
-        return tool_error(floor.COMPUTER_COMMAND_REFUSED)
+    refusal = floor.computer_command_refusal(command) if isinstance(command, str) else None
+    if refusal is not None:
+        return tool_error(floor.COMPUTER_COMMAND_REFUSED[refusal])
     devices = context.devices
     on_line = devices.switched_on("mac_commands") if isinstance(devices, Devices) else []
     device = chosen_computer(args, context)

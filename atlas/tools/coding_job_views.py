@@ -92,6 +92,8 @@ def shown(job: Job, result: Result | None) -> JsonObject:
             said["pr_url"] = result.pr_url
         if result.not_pushed:
             said["not_pushed"] = result.not_pushed
+        if result.pushed_users_commits:
+            said["pushed_users_commits"] = result.pushed_users_commits
         if result.transcript:
             said["transcript"] = result.transcript
         if result.artifacts:

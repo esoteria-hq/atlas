@@ -281,7 +281,9 @@ THE_PROBLEM_NOT_A_FIX = (
 )
 NEW_REPO_OR_A_REPOSITORY = (
     "- For a greenfield request pass new_repo: true and no repo. Otherwise pass a Repository the "
-    "user picked, as CodingAgent's repo asks for it."
+    "user picked, as CodingAgent's repo asks for it, or a project's folder on a Mac as "
+    "folder. The user's code projects on a Mac, all of them or one they name, come from "
+    'CodingAgent action "projects", never from searching a Mac with Shell.'
 )
 WOKEN_WHEN_IT_ENDS = "- Launch and reply return immediately, and you're woken when the job ends."
 DONT_POLL = 'Don\'t poll "get".'
@@ -304,9 +306,9 @@ NEVER_OPEN_ITS_PULL_REQUEST = (
     "- The job's pull request is opened for it when the coding agent reports done. If the job "
     "reports that its pull request was refused, relay that and the reason. A job's work reaches "
     "GitHub only that way and through publish_repository: never open its pull request, push its "
-    "work, make its repository, or sign a GitHub command-line tool in yourself (`gh`, git, the "
-    "GitHub tools, or an API), even to get round GitHub not being connected, and never tell the "
-    "coding agent to. Without GitHub, the connect card is the way, and the work waits for it."
+    "work, or make its repository yourself (`gh`, git, the GitHub tools, or an API), and never "
+    "tell the coding agent to. The job commits its work and Atlas pushes it when the job ends, "
+    "so never tell the job not to commit or push."
 )
 
 

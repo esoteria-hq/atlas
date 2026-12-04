@@ -23,10 +23,10 @@ import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Final, cast
+from typing import Final
 
 from atlas.coding_agent_kinds import MAC, CodingAgentName, Place
-from atlas.coding_job_results import Changes, Result, artifact_of, changes_of
+from atlas.coding_job_results import Changes, Result, changes_of, from_kept
 from atlas.store import background_commands, coding_job_repositories, coding_job_tokens, tasks
 from atlas.store.coding_job_allowance import said_at_the_end
 from atlas.store.db import transaction
@@ -96,6 +96,9 @@ class Job:
     # The task its place knows it by (the cloud computer's owner of the job); `task_id` until a
     # hand-over moves the telling of its end to a later turn. A job just launched runs as its task.
     runs_as: str = ""
+    # The Project folder on the user's Mac it works in a side copy of (`~/…`); its `repo` is then
+    # the project's name. None for a job in a Repository or a new project.
+    folder: str | None = None
 
     def __post_init__(self) -> None:
         if not self.runs_as:
@@ -107,9 +110,12 @@ class Job:
 
     @property
     def project(self) -> str:
-        """Where its work is, as the user may be told it: its Repository, or a new project on the
-        user's Mac or the cloud computer, never the folder it works in (ticket 31: the folder's
-        path and the job's id reached messages)."""
+        """Where its work is, as the user may be told it: its Repository, the user's Project
+        folder whose side copy it works in, or a new project on the user's Mac or the cloud
+        computer, never the folder it works in (ticket 31: the folder's path and the job's id
+        reached messages)."""
+        if self.folder is not None:
+            return f"the project {self.repo} on the user's Mac ({self.folder})"
         if _REPOSITORY.match(self.repo):
             return self.repo
         where = "the user's Mac" if self.place == MAC else "your cloud computer"
@@ -166,8 +172,8 @@ def started(
     with transaction(database):
         inserted = database.execute(
             "INSERT INTO coding_jobs(job_id,task_id,runs_as,agent,place,repo,title,work_branch,"
-            "give_up_at,started_at,tool_call_id,device_id,model,secret_names,run_by,"
-            f"unattended_runs) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,{_STARTED_BY},"
+            "give_up_at,started_at,tool_call_id,device_id,model,secret_names,folder,run_by,"
+            f"unattended_runs) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,{_STARTED_BY},"
             f"CASE WHEN {_STARTED_BY}='chat' THEN 0 ELSE 1 END) "
             "ON CONFLICT(job_id) DO NOTHING",
             (
@@ -185,6 +191,7 @@ def started(
                 job.device_id,
                 job.model,
                 json.dumps(list(job.secret_names)) if job.secret_names else None,
+                job.folder,
                 job.task_id,
                 job.task_id,
             ),
@@ -715,6 +722,7 @@ def _observe(database: sqlite3.Connection, job_id: str, result: Result, *, now: 
         "error": redact(error) if error else None,
         "pr_url": result.pr_url,
         "not_pushed": result.not_pushed,
+        "pushed_users_commits": result.pushed_users_commits,
         "transcript": result.transcript,
         "artifacts": [
             {"path": each.path, "kind": each.kind, "bytes": each.bytes} for each in result.artifacts
@@ -736,7 +744,7 @@ def _jobs(
     rows = database.execute(
         "SELECT job_id,task_id,agent,place,repo,title,work_branch,started_at,outcome,"
         "tool_call_id,state,device_id,archived_at,deleted_at,changes,model,secret_names,runs,"
-        f"run_by,unattended_runs,{_RUNS_AS} FROM coding_jobs {where}",
+        f"run_by,unattended_runs,{_RUNS_AS},folder FROM coding_jobs {where}",
         parameters,
     ).fetchall()
     jobs: list[Job] = []
@@ -744,7 +752,7 @@ def _jobs(
         (job_id, task, agent, place, repo, title, branch, at, outcome, call, state, device) = row[
             :12
         ]
-        archived, deleted, counted, model, secrets, runs, run_by, unattended, runs_as = row[12:]
+        archived, deleted, counted, model, secrets, runs, run_by, unattended, runs_as = row[12:21]
         jobs.append(
             Job(
                 job_id,
@@ -755,7 +763,7 @@ def _jobs(
                 title,
                 branch,
                 at,
-                _result(outcome),
+                from_kept(outcome),
                 call,
                 state,
                 device,
@@ -768,6 +776,7 @@ def _jobs(
                 run_by=run_by,
                 unattended_runs=unattended,
                 runs_as=runs_as,
+                folder=row[21],
             )
         )
     return jobs
@@ -775,26 +784,3 @@ def _jobs(
 
 def _counts(changes: Changes) -> dict[str, int]:
     return {"added": changes.added, "removed": changes.removed, "files": changes.files}
-
-
-def _result(outcome: str | None) -> Result | None:
-    if outcome is None:
-        return None
-    kept = cast(dict[str, Any], json.loads(outcome))
-    commits = cast(list[list[str]], kept.get("commits") or [])
-    return Result(
-        state=str(kept["state"]),
-        branch=kept.get("branch"),
-        commits=tuple((sha, subject) for sha, subject in commits),
-        summary=str(kept.get("summary") or ""),
-        error=kept.get("error"),
-        pr_url=kept.get("pr_url"),
-        not_pushed=kept.get("not_pushed"),
-        transcript=kept.get("transcript"),
-        artifacts=tuple(
-            each
-            for each in map(artifact_of, cast(list[object], kept.get("artifacts") or []))
-            if each is not None
-        ),
-        changes=changes_of(kept.get("changes")),
-    )

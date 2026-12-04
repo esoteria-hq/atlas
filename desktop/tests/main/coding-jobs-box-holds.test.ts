@@ -397,10 +397,10 @@ describe("the desktop's push of a coding job's work", { timeout: 30_000 }, () =>
       {
         jobId: JOB,
         repository: join(home, "Atlas", "coding-jobs", JOB, "repo"),
-        repo: "acme/site",
-        url: github,
+        to: { url: github, pr: { repo: "acme/site", into: null } },
         branch: "main",
         start: null,
+        lastPushed: null,
         title: "Fix the login loop",
         draft: false,
         prUrl: null,
@@ -411,6 +411,7 @@ describe("the desktop's push of a coding job's work", { timeout: 30_000 }, () =>
     expect(pushed).toEqual({
       pr_url: null,
       not_pushed: `Nothing was pushed: main isn't the job's own Work branch, ${BRANCH}.`,
+      pushed: null,
     });
     expect(git(github, "rev-parse", "refs/heads/main")).toBe(main);
   });

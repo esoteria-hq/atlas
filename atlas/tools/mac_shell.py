@@ -12,7 +12,7 @@ import json
 from atlas.connector_tiles import mac_app_tile
 from atlas.devices.devices import Devices
 from atlas.store import mac_execution
-from atlas.tools.action_decision.floor import COMPUTER_COMMAND_REFUSED, computer_command_clear
+from atlas.tools.action_decision.floor import COMPUTER_COMMAND_REFUSED, computer_command_refusal
 from atlas.tools.arguments import count, text
 from atlas.tools.computer_commands import COMMANDS, MAC_SHELL, chosen_computer
 from atlas.tools.on_the_mac import ask_mac, on_mac, used_last
@@ -53,8 +53,8 @@ async def mac_shell(args: JsonObject, context: ToolContext) -> str:
     command = text(args, "command")
     if command is None:
         return tool_error("command is required: what to run, as typed in the computer's shell.")
-    if not computer_command_clear(command):
-        return tool_error(COMPUTER_COMMAND_REFUSED)
+    if (refusal := computer_command_refusal(command)) is not None:
+        return tool_error(COMPUTER_COMMAND_REFUSED[refusal])
     device = chosen_computer(args, context)
     if device is not None:
         mode = mac_execution.mode(context.database, device)

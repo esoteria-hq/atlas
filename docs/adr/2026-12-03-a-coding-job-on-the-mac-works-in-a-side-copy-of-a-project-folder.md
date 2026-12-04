@@ -1,0 +1,195 @@
+# A coding job on the Mac works in a side copy of a Project folder
+
+Amends `docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md`, whose job worked "never
+in the user's own copy of the repository": a job may now work in a Side copy (a git worktree) of
+one of the user's Project folders, still in its own Atlas folder, and its box writes the project's
+git folder. Ticket:
+`.scratch/self-hosted-coding/issues/04-a-coding-job-works-in-a-project-folder.md`; spec:
+`.scratch/self-hosted-coding/spec.md`.
+
+Amended on 4 Dec 2026, the developer's call: a Mac job gets the freedom a coding agent has on a
+machine of its own. Such an agent runs with no per-command sandbox and no git rules, approved once
+at launch, and is safe because its machine never sees the user's secrets. On the Mac the job's box
+plays that machine: total freedom inside the project, the user's private things out of reach, one
+approval at launch (the Execution setting, as before). So the box writes all of the project's git
+folder but what would run code or point git elsewhere outside the box and what isn't the job's
+(The box, below), and the app pushes the Work branch with `--force-with-lease`, `.github/`
+included, telling the model how many of the user's own unpushed commits went with it (The push).
+
+A Self-hosted Atlas can't connect GitHub, so a Mac job could only start a new project. The user's
+code is already on their Mac, with branches never pushed and their local setup. A clone would miss
+all of that; the user's checkout would collide with their open files and uncommitted work. A
+worktree shares the project's history and lands the Work branch in the project itself, while the
+user's checkout stays as it was.
+
+## Decision
+
+- **Where a job works.** `CodingAgent` launch takes `folder`, a Project folder's path as `projects`
+  gives it, exclusive with `repo` and `new_repo`, on the Mac only. On the Mac a picked Repository is
+  still cloned as before; a `repo` the user never picked is the one Project folder whose `origin`
+  names it (asked of the Mac before the card, so the card's Folder line names it); none is refused
+  as not on the Mac, several are asked about. `starting_ref` is where the side copy starts (else the
+  project's current commit) and the branch its pull request goes into.
+- **Checked before anything is made.** `coding.start` refuses a folder outside the home folder,
+  off-limits, Atlas's own or holding Atlas's coding jobs, one with no `.git`, a project whose git
+  folder is any of those, a starting ref with no commit, and a project with no commit yet. A linked
+  worktree of the user's own is taken: its project's git folder is what git names.
+- **The side copy.** The app runs, outside the box, `git worktree add -b atlas/<job id> <job
+  folder>/repo <base>` with hooks and the file system monitor off, then reads the copy's own folder
+  in the project's git folder (`worktrees/<name>`, which git names) once, before the job ran, and
+  keeps it in the job's record. It never reads the side copy's `.git` file again: the job may
+  rewrite it. Every job's commits take the user's name and email from its environment
+  (`GIT_AUTHOR_*`, `GIT_COMMITTER_*`, read outside the box before the job ran) and its ignore list
+  from a file of the app's in the job folder (`core.excludesFile` through `GIT_CONFIG_*`), so the
+  app writes neither the user's `.git/config` nor the `info/exclude` the project shares; the same
+  settings turn git's own tidying off (`gc.auto`, `maintenance.auto`), which would repack the
+  user's whole git folder unasked; the job may still run `git gc` itself.
+- **The box.** After denying all of the checkout and the project's git folder (the last matching
+  rule wins), the box allows the whole git folder but the folder itself, so any git command works
+  there, then denies three kinds of place (`box.ts`, `projectGitRules`):
+  - What would run code or point git elsewhere once git outside the box reads it (the app's reads
+    and push, the user's own git, with the user's sign-ins): `config` and `config.worktree` (a
+    setting runs a program: a hooks path, a file system monitor, a filter), `hooks/`, `info/` (the
+    shared ignore list and attributes), `modules/` (the checkout's submodules' git folders, each
+    with settings and hooks of its own), `commondir` (which points git at another git folder),
+    `objects/info/alternates` and `http-alternates` (other places to read objects from), and in
+    each worktree's folder `gitdir`, `commondir`, `config.worktree` and `locked` (the user's `git
+    worktree remove` and `prune` trust the first two to say which folder to delete; a lock would
+    keep `prune` from ever clearing the side copy away).
+  - The folders above those: the git folder itself, `objects/`, `objects/info/`, `worktrees/` and
+    each worktree's folder. A folder made elsewhere and moved into one of those places would carry
+    what the rules above refuse, and git's `prune` empties a worktree's folder by following it, so
+    one made a link to a folder of the user's would have that folder emptied outside the box.
+  - What isn't the job's: the user's checkout's own `HEAD` and `index` (its branch and staged
+    work), and every other worktree's `HEAD`, `index` and `modules/` (the user's other checkouts,
+    other jobs' side copies). Their logs and `HEAD.lock` stay writable: gc's reflog expiry writes
+    them.
+
+  The user's checkout's files stay unwritable: the side copy exists so the user's open work is
+  never touched. The box reads the project's git folder.
+
+  Measured with strace on git 2.43 in a linked worktree, with the user's own linked worktree beside
+  it: a commit, an amend, a stash (push, apply, pop, drop), a tag (light, annotated, deleted), a
+  branch (made, renamed, moved with `-f`, deleted with `-D`, the user's among them), a checkout, a
+  rebase onto the user's unpushed branch, an interactive rebase, `reset --hard`, a cherry-pick, a
+  merge, a fetch, `update-ref`, notes, `pack-refs --all`, `repack -a -d`, `gc`, `gc --prune=now
+  --aggressive`, `prune`, `reflog expire --all` and `commit-graph write`. In the git folder they
+  write refs of every kind, their locks and logs, `packed-refs`, loose objects and packs,
+  `objects/info/packs` and `commit-graph`, `gc.pid`, the side copy's own folder, and, by gc's
+  reflog expiry, every worktree's `logs/HEAD` and `HEAD.lock`. Four writes land where the box
+  refuses: `info/refs` (update-server-info, in repack and gc: git says it couldn't and goes on),
+  `config` in `git branch -D` (git warns; the branch is deleted) and `git branch -m` (the branch is
+  renamed, then git fails saying the settings weren't updated), and `worktrees/<name>` in `git
+  worktree add`. Run again with those places read-only (bubblewrap's read-only binds standing in
+  for the box's refusals), every command succeeds but `branch -m` (exit 128) and `worktree add`.
+  Two narrower rules first tried failed there: denying all of `objects/info/` failed gc
+  (`objects/info/packs`) and `commit-graph write` with exit 128, and denying another worktree's
+  whole folder failed gc's reflog expiry with exit 128.
+- **Freedom over the spec's narrowing.** The spec let the box write all of `refs/`, `logs/` and
+  `packed-refs`; the 3 Dec box wrote only new objects, the job's own ref, its lock and log, and the
+  side copy's own folder, so a job couldn't stash, tag or make a second branch. Changed 4 Dec 2026
+  (above): a job may move or delete the user's other branches, tags and stashes in the project, and
+  rewrite or remove its objects. That is the trade the developer chose: the box, not git rules, is
+  the boundary, and what it keeps out of reach is the user's sign-ins and private files.
+- **The push.** The app fetches the Work branch into its bare copy from the project's git folder,
+  never through the side copy. The target is `origin` as the user's git names it, read outside the
+  box: on GitHub it is pushed and its pull request opened with the user's `gh`; elsewhere it is
+  pushed and no pull request opened; with no origin nothing is pushed. Each end says the branch is
+  in the project. Atlas still does the push, since the job holds no sign-in (that is what keeps
+  the user's secrets out of it), and still pushes only the job's own Work branch. Changed 4 Dec
+  2026, for every Mac job, a clone's too: the rules "never forced", "nothing under `.github/`" and
+  "nothing when the job rewrote the commit it started from" are gone. The push leases on the commit
+  Atlas last pushed the branch at, kept in the job's record (`--force-with-lease=<ref>:<that
+  commit>`, or none before its first push), so a rebased or amended branch goes, while a commit
+  someone else pushed to it since (a reviewer's, GitHub's Update branch) is never overwritten: that
+  push is refused, saying so. Pushing the same commit again is up to date whatever the lease says,
+  so a push repeated after Atlas quit before recording it ends the same. The cloud computer's
+  server-side push (`atlas/connections/coding_job_github.py`) keeps its rules: hosted Atlas is out
+  of this change's scope.
+- **Cleared away** (ticket 05, `.scratch/self-hosted-coding/issues/05-the-side-copy-is-cleared-away.md`).
+  Deleting a job (`CodingAgent` delete, after the user's yes) sends `coding.remove`: the Mac stops
+  a job still working, removes the job's whole folder, a clone's or a new project's too, with a
+  removal that never follows a link, and runs `git worktree prune` from the project's git folder
+  the record keeps. A Mac that doesn't remove it leaves the job undeleted, so asking again
+  finishes it. And as the app starts, then hourly (the app runs for days, and a branch merged
+  meanwhile should be free to delete the same day), it clears away the side copy alone of each
+  finished job whose Work branch is done, keeping the job's record and transcript so its card still
+  reads: the project or the branch is gone; the branch is merged into the branch the job targets
+  or the project's default (the origin's, else the checkout's); its pull request was merged or
+  closed (`gh pr view` with the user's sign-in, since a squash or rebase merge leaves the branch
+  unmerged); or the origin no longer has the branch the job pushed (`git ls-remote`). A job that
+  committed nothing has nothing to merge, so its side copy goes too. What a job left uncommitted
+  goes with it: the job's, not the user's, whose own checkout is never touched, and never pushed.
+  A working job's side copy never goes, nor one whose branch is unmerged and still there. Atlas
+  never deletes a Work branch. Every git command here reads the project's git folder, never the
+  side copy's `.git` file; one that fails is logged and tried again next time.
+
+## Considered options
+
+- **A clone into the job's folder, as for a picked Repository:** misses unpushed branches and local
+  setup, and needs the network and a sign-in for a project already on the Mac.
+- **The job in the user's own checkout:** collides with open files and uncommitted work.
+- **A clone sharing the project's objects (`--shared`), its branch fetched into the project at the
+  end:** the box would write nothing of the project, and git would check every object as it fetched.
+  But the branch would reach the project only at the end, the copy would read none of the project's
+  own settings (its Git LFS and hooks), and the spec chose a worktree. Kept as the way to close the
+  risk below.
+- **The whole of `refs/`, `logs/` and `packed-refs` writable (the spec):** above; now the whole
+  git folder but the places named.
+- **Only the job's own ref, its lock and log writable (3 Dec 2026):** safe for the user's other
+  branches, but a job couldn't stash, tag, make a second branch, rebase onto a moved base or gc,
+  and its brief had to list those as rules. Restricting git feature by feature is what the
+  developer ruled out.
+- **Removing exactly the side copy's own folder in the project's git folder instead of `git
+  worktree prune`:** git names that folder after the side copy's (`repo`, `repo1`, …), so once
+  pruned by the user's git its name can be another job's, which the app would then delete. Prune
+  forgets only a worktree whose folder is gone, as the user's own `git worktree prune` would,
+  the user's other stale worktrees included.
+- **Clearing a side copy as its job ends:** a follow-up often comes next and works on in the same
+  side copy, and what a stopped or cut-short job left uncommitted would go before anyone looked.
+
+## Consequences
+
+- **A job can change the project's history.** It can move, delete or rewrite the user's branches,
+  tags and stashes, prune or repack objects, and put a wrong object under a name the project
+  doesn't have yet, which a later commit of the user's would then point to (changed 4 Dec 2026:
+  before, it could add objects and nothing else). None of it leaves the Mac but the Work branch,
+  which Atlas pushes, and none of it reaches the user's sign-ins. A user who wants a branch safe
+  from a job keeps it pushed. The shared clone above closes this if it matters.
+- **Settings stay the user's.** A git command that writes the project's settings fails in the box:
+  `git config`, `git remote add`, `--set-upstream`, and `git branch -m`, which renames the branch
+  and then fails saying the settings weren't updated (`git branch -D` only warns). `git worktree
+  add` is refused too, since a new worktree's folder is one of the places above; a job clones
+  inside its own folder instead.
+- **The user's own git follows links in the git folder.** A job may make, say, `objects/ab` a link
+  to a folder of the user's; the user's `git prune` would then delete files there named as loose
+  objects or git's temporary files (`tmp_*`). Only those names, so unlikely to matter.
+- **The base's unpushed commits go with the push, and the end says how many.** A side copy started
+  from a branch the user never pushed carries those commits to the origin with the Work branch.
+  Since 4 Dec 2026 the app counts them before the Work branch's first push, outside the box with
+  hooks off, in the project's git folder: `git rev-list --count <where the start meets the branch>
+  --not --remotes=origin`. The ref set is the push target's remote-tracking branches, the user's
+  git's own word for what the origin has (what `git status` counts "ahead" against); asking the
+  origin itself would need its history fetched, and a commit on another remote isn't on this one.
+  It can be off: a remote never fetched counts all of history, and the job may have changed those
+  refs. Later pushes count none, the first having taken them. The end carries the count
+  (`pushed_users_commits`) and the model is told "This also pushed N of the user's own commits that
+  weren't on the remote yet". Information only: nothing is held back.
+- **A side copy holds its branch until it is cleared away:** git refuses to delete a branch
+  checked out in a worktree. A branch the job never pushed and that is squashed or rebased into
+  the project, or one whose pull request is still open, keeps its side copy until the user deletes
+  the job or the branch (or removes it with `git worktree remove`); a branch merged on GitHub
+  is free within the hour while Atlas runs.
+- **A follow-up to a job whose side copy was cleared away** makes it again from the Work branch,
+  or from where the job first started when the branch is gone.
+- **Refs kept in git's newer reftable format** live in `reftable/`, which the box now writes too
+  (changed 4 Dec 2026: the 3 Dec box's rules named loose ref files, so a commit there failed).
+  Unmeasured: the git 2.43 measured has no reftable.
+- **Proven on a Mac only by CI:** `desktop/tests/main/coding-jobs-box-project.test.ts` holds the box
+  to these rules (a commit, an amend, a reset, a stash, tags, branches made, moved and deleted, a
+  rebase, an interactive rebase, gc and `commit-graph write` succeed; the settings, hooks, ignore
+  list, a submodule's settings, the copy's `gitdir` and `commondir`, a lock, alternates, the user's
+  checkout's `HEAD` and `index`, another worktree's folder and state, moving the git folder,
+  `objects/`, `objects/info/` or `worktrees/`, and the checkout are refused). The strace
+  measurement above ran on Linux; what macOS's sandbox does with these rules is what that test
+  decides.

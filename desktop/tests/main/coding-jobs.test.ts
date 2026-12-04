@@ -7,9 +7,10 @@
 // ones (coding-jobs-mac.ts), and a local bare repository for GitHub
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { CodingStartParams } from "../../src/contract/generated";
+import type { CodingRelay, CodingStartParams } from "../../src/contract/generated";
 import { PROGRAMS } from "../../src/main/coding-jobs/programs";
 import { BRANCH, files, git, JOB, mac, START, stopRunners, until } from "./coding-jobs-mac";
 import { stillRunning } from "./processes";
@@ -374,6 +375,99 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
     expect((reply?.tools ?? []).map((step) => [step.tool, step.title])).toEqual([
       ["Bash", "pytest -q"],
       ["Edit", "/work/repo/src/app.py"],
+    ]);
+  });
+
+  /** A job of Atlas's coding agent started with `relay` on a Mac whose app reaches a stand-in
+   * engine, which answers every call and keeps what reached it; `call` makes one model call the
+   * way OpenCode would, through what the job's OpenCode was configured with. */
+  const throughTheRelay = async (
+    relay: (engine: string) => CodingRelay,
+    call: (baseURL: string, key: string) => Promise<Response>,
+  ) => {
+    const calls: { path?: string; key?: string; other?: string; body: string }[] = [];
+    const engine = createServer((request, response) => {
+      let body = "";
+      request.on("data", (chunk: Buffer) => (body += chunk.toString()));
+      request.on("end", () => {
+        const { authorization: key, "x-api-key": other } = request.headers;
+        calls.push({ path: request.url, key, ...(other ? { other: String(other) } : {}), body });
+        response.writeHead(200, { "content-type": "text/event-stream" }).end("data: [DONE]\n\n");
+      });
+    });
+    await new Promise<void>((resolve) => engine.listen(0, "127.0.0.1", resolve));
+    const address = engine.address();
+    const engineUrl = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
+    try {
+      const { scratch, runner } = mac("commit", { engine: engineUrl });
+      await runner.handlers["coding.start"]({
+        ...ATLAS,
+        prompt: "Work SLOW",
+        relay: relay(engineUrl),
+      });
+      await until(() => existsSync(join(scratch, "opencode.json")));
+      const config = JSON.parse(readFileSync(join(scratch, "opencode.json"), "utf8")) as {
+        providers: Record<string, { package: string; settings: { baseURL: string } }>;
+      };
+      const [provider] = Object.values(config.providers);
+      const key = readFileSync(join(scratch, "token.log"), "utf8").trim();
+      const answer = await call(provider?.settings.baseURL ?? "", key);
+      await runner.handlers["coding.stop"]({ job_id: JOB });
+      return { status: answer.status, provider: provider?.package, calls };
+    } finally {
+      engine.close();
+      engine.closeAllConnections();
+    }
+  };
+
+  it.each([
+    ["a path, read against the engine's address the app reaches", "/model-relay/dana/v1"],
+    ["an address, used as it is", "ENGINE/model-relay/dana/v1"],
+  ])(
+    "sends its coding agent's model calls to the relay the engine named as %s",
+    async (_, given) => {
+      const relayed = await throughTheRelay(
+        (engine) => ({ base_url: given.replace("ENGINE", engine), token: "the-jobs-token" }),
+        (baseURL, key) =>
+          fetch(`${baseURL}/responses`, {
+            method: "POST",
+            headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+            body: '{"input":"Fix it","stream":true}',
+          }),
+      );
+
+      expect(relayed.status).toBe(200);
+      expect(relayed.provider).toBe("aisdk:@ai-sdk/openai");
+      expect(relayed.calls).toEqual([
+        {
+          path: "/model-relay/dana/v1/responses",
+          key: "Bearer the-jobs-token",
+          body: '{"input":"Fix it","stream":true}',
+        },
+      ]);
+    },
+  );
+
+  it("speaks the Messages API to the relay on the user's Anthropic or OpenRouter key, keyed as that API keys a call", async () => {
+    const relayed = await throughTheRelay(
+      () => ({ base_url: "/model-relay/dana/v1", token: "the-jobs-token", wire: "messages" }),
+      (baseURL, key) =>
+        fetch(`${baseURL}/messages`, {
+          method: "POST",
+          headers: { "x-api-key": key, "content-type": "application/json" },
+          body: '{"messages":[],"stream":true}',
+        }),
+    );
+
+    expect(relayed.status).toBe(200);
+    expect(relayed.provider).toBe("aisdk:@ai-sdk/anthropic");
+    // The forwarder's own key stays in the app: the engine gets the job's token alone.
+    expect(relayed.calls).toEqual([
+      {
+        path: "/model-relay/dana/v1/messages",
+        key: "Bearer the-jobs-token",
+        body: '{"messages":[],"stream":true}',
+      },
     ]);
   });
 

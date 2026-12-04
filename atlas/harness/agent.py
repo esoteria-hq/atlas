@@ -9,12 +9,7 @@ from zoneinfo import ZoneInfo
 
 from openai import AsyncOpenAI
 
-from atlas.config import (
-    LanguageModelConfig,
-    rep_timezone,
-    secret,
-    subagent_models,
-)
+from atlas.config import LanguageModelConfig, rep_timezone, secret, subagent_models
 from atlas.harness import (
     app_act_reading,
     auto_review,
@@ -556,6 +551,7 @@ class Agent:
             clock=self._clock,
             stopped=control.stopped,
             devices=self._devices,
+            coding_wire=lambda messages: self._transport.coding_wire(messages=messages),
             task=task,
             delegate=self._delegations.invoke,
             authorize=request_scope.check,

@@ -6,13 +6,18 @@
 // `../mac-files/off-limits.ts`, `CERTIFICATES`)
 // and the user's git and GitHub sign-ins, write only in the job's repository and state folder
 // (`REPOSITORY`, `STATE`), the temporary folders and the coding agents' and build tools' own state
-// and caches (and make a browser's own empty folder, `BROWSER_FOLDERS`), and never connect to a Unix socket but its own and macOS's name resolver's (a
+// and caches (and make a browser's own empty folder, `BROWSER_FOLDERS`), and, for a job in a side
+// copy of a Project folder, the project's git folder but for what would run code or point git
+// elsewhere outside the box and what isn't the job's (`ProjectGit`, `projectGitRules`),
+// and never connect to a Unix socket but its own and macOS's name resolver's (a
 // daemon's, Docker's or an SSH agent's, would work for it outside the box), hand work to something
 // outside the box (Launch Services, Apple events, Shortcuts, a preference write), or run sudo or
 // su; Atlas's coding agent also reads none of the user's personal skills.
 // Its commands start with a short environment (`boxEnvironment`), none of the user's exported keys
-// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
-// What macOS does with it is proven on a Mac by tests/main/coding-jobs-box.test.ts.
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
+// docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
+// What macOS does with it is proven on a Mac by tests/main/coding-jobs-box.test.ts and
+// tests/main/coding-jobs-box-project.test.ts.
 import { lstatSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { MacCodingAgent } from "../../contract/generated";
@@ -31,6 +36,10 @@ import { offLimitsRoots } from "../mac-files/off-limits";
  * the app follow a link out of it or trust a record the job wrote. */
 export const REPOSITORY = "repo";
 export const STATE = "state";
+/** The file in the job's folder that names what the job's git leaves out of commits (the files it
+ * is handed, the screenshots it saves): the app's own, never the repository's `info/exclude`,
+ * which a side copy shares with the user's checkout. */
+export const EXCLUDES = "excludes";
 /** Where each job's temporary folder is made (`jobTemp`). */
 const TEMPS = "/private/tmp";
 
@@ -54,6 +63,17 @@ export interface JobBoxPlaces {
   /** Whose coding agent works in the box: the user's Claude Code reads its own sign-in with
    * macOS's `security` command, which the others never run. */
   agent: MacCodingAgent;
+  /** The Project folder whose side copy the job works in; none for a clone or a new project. */
+  project?: ProjectGit | null;
+}
+
+/** What the box knows of a Project folder a job works in a side copy of, each where it really
+ * is: the user's checkout, the git folder it shares with every worktree of it (`common`), the
+ * side copy's own folder in it (`admin`, `worktrees/<name>`, none until it is made). */
+export interface ProjectGit {
+  checkout: string;
+  common: string;
+  admin: string | null;
 }
 
 /** Where a coding agent or a build tool keeps its own state and caches in the home folder: Claude
@@ -135,9 +155,12 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     ...OWN_STATE.map((place) => join(home, place)),
   ];
   const ownFiles = `^${escapeRegex(home)}/${OWN_FILES.source.slice(1)}`;
-  const readable = [folder, places.ownTemp, ...places.programs].map(
-    (place) => `(subpath ${quotedPath(place)})`,
-  );
+  const readable = [
+    folder,
+    places.ownTemp,
+    ...places.programs,
+    ...(places.project ? [places.project.common] : []),
+  ].map((place) => `(subpath ${quotedPath(place)})`);
   // Where the job's own sockets are: where it writes that is its alone.
   const own = [join(folder, REPOSITORY), join(folder, STATE), places.ownTemp];
   const inOwn = `(require-any ${own.map((place) => `(subpath ${quotedPath(place)})`).join(" ")})`;
@@ -166,6 +189,7 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     // link there to a file of the user's is read where it leads, and a hard link to one the box
     // can't read is refused, so neither reads anything of the user's.
     `(allow file-read* ${readable.join(" ")})`,
+    ...(places.project ? projectGitRules(places.project) : []),
     ...(agent === "atlas" ? [`(deny file-read* (regex #"${skillsAbove(folder)}"))`] : []),
     `(deny process-exec (regex #"${CREDENTIAL_HELPERS}")${agent === "claude_code" ? "" : ' (literal "/usr/bin/security")'})`,
     "(deny network-outbound (remote unix-socket))",
@@ -183,6 +207,49 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
   ].join("\n");
 }
 
+/** What a job in a side copy of a Project folder may write of the project's git folder (C): all
+ * of it, so any git command works there (refs of every kind, `packed-refs`, logs, objects, a
+ * stash, a rebase, gc), but for what would run code or point git elsewhere once git outside the
+ * box reads it, and what isn't the job's. Denied: C itself, `objects/` and `objects/info/` and
+ * `worktrees/` themselves (a folder made elsewhere and moved into one of those places would carry
+ * what the rules below refuse); C's `config` and `config.worktree` (settings that run programs),
+ * `commondir` (which would point git at another git folder), `hooks/`, `info/` (the shared ignore
+ * list and attributes) and `modules/` (the checkout's submodules' git folders, each with its own
+ * settings and hooks); `objects/info/alternates` and `http-alternates` (other places to read
+ * objects from); the user's checkout's own `HEAD` and `index` (its branch and staged work); each
+ * worktree's folder itself and the files naming where it and C are, and its `locked`, which would
+ * keep `git worktree prune` from ever clearing the side copy away; and every other worktree's
+ * `HEAD`, `index` and `modules/` (the user's other checkouts, other jobs' side copies). gc's reflog
+ * expiry still writes their logs and takes their `HEAD.lock`. The user's checkout is written by
+ * nothing. Denied first whatever an earlier rule allowed (a project in a cache folder), since the
+ * last rule that matches wins. git's writes in each git command a job runs were measured
+ * (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md). */
+function projectGitRules({ checkout, common, admin }: ProjectGit): string[] {
+  const at = (path: string) => quotedPath(join(common, path));
+  const inC = (path: string) => `^${escapeRegex(join(common, path))}`;
+  const literals = [
+    "config",
+    "config.worktree",
+    "commondir",
+    "HEAD",
+    "index",
+    "objects",
+    "objects/info",
+    "objects/info/alternates",
+    "objects/info/http-alternates",
+    "worktrees",
+  ];
+  const subpaths = ["hooks", "info", "modules"];
+  const pointers = `${inC("worktrees")}/[^/]+(/(gitdir|commondir|config\\.worktree|locked))?$`;
+  const othersState = `${inC("worktrees")}/[^/]+/(HEAD|index|modules(/.*)?)$`;
+  return [
+    `(deny file-write* (subpath ${quotedPath(checkout)}) (subpath ${quotedPath(common)}))`,
+    `(allow file-write* (require-all (subpath ${quotedPath(common)}) (require-not (literal ${quotedPath(common)}))))`,
+    `(deny file-write* ${literals.map((path) => `(literal ${at(path)})`).join(" ")} ${subpaths.map((path) => `(subpath ${at(path)})`).join(" ")} (regex #"${pointers}"))`,
+    `(deny file-write* (require-all (regex #"${othersState}")${admin ? ` (require-not (subpath ${quotedPath(admin)}))` : ""}))`,
+  ];
+}
+
 /** The user's environment a job's commands get, by name: where their programs are, their language and time zone, and how they reach the network (a proxy, their
  * certificates). Nothing else they export (API keys, cloud and package sign-ins, GitHub tokens, an
  * SSH agent) reaches the box. */
@@ -197,32 +264,60 @@ const AGENTS_OWN: Record<MacCodingAgent, RegExp | null> = {
   codex: /^(OPENAI|CODEX)_/,
 };
 
+/** Who the job's commits are by: the user's name and email as their git names them, read outside
+ * the box before the job ran. */
+export interface Identity {
+  name: string;
+  email: string;
+}
+
 /** The environment every command of the job starts with: the short list of the user's (`SHARED`,
  * and their own coding agent's sign-in), git told to read none of their own or the system's
- * settings (where the credential helper is named; the job's repository keeps their name and
- * email) and to ask no one for a password, gh to look for its sign-in in a folder of the job's
- * own `state`, which has none, and its temporary files kept in a folder of its own (`temp`,
- * `jobTemp`): OpenCode tells its model to prefer `$TMPDIR/opencode` over /tmp, so what one job
- * leaves there is never another's. */
+ * settings (where the credential helper is named), to make commits by the user's name and email
+ * (`identity`; an older job's repository keeps them in its own settings), to leave out of commits
+ * what the app's `excludes` file names, never to tidy itself up on its own (which in a Project
+ * folder would repack the user's whole git folder unasked; the job may still run gc itself), and
+ * to ask no one for a password, gh to look for its sign-in in a folder of the job's own `state`,
+ * which has none, and its temporary
+ * files kept in a folder of its own (`temp`, `jobTemp`): OpenCode tells its model to prefer
+ * `$TMPDIR/opencode` over /tmp, so what one job leaves there is never another's. */
 export function boxEnvironment(
   user: Record<string, string | undefined>,
   agent: MacCodingAgent,
-  state: string,
-  temp: string,
+  places: { state: string; temp: string; excludes: string },
+  identity: Identity | null,
 ): Record<string, string> {
   const own = AGENTS_OWN[agent];
   const kept = Object.entries(user).flatMap(([name, value]): [string, string][] =>
     value !== undefined && (SHARED.test(name) || own?.test(name)) ? [[name, value]] : [],
   );
+  const settings = [
+    ["core.excludesFile", places.excludes],
+    ["gc.auto", "0"],
+    ["maintenance.auto", "false"],
+  ];
   return {
     ...Object.fromEntries(kept),
+    ...(identity && {
+      GIT_AUTHOR_NAME: identity.name,
+      GIT_AUTHOR_EMAIL: identity.email,
+      GIT_COMMITTER_NAME: identity.name,
+      GIT_COMMITTER_EMAIL: identity.email,
+    }),
+    GIT_CONFIG_COUNT: String(settings.length),
+    ...Object.fromEntries(
+      settings.flatMap(([key, value], at) => [
+        [`GIT_CONFIG_KEY_${at}`, key],
+        [`GIT_CONFIG_VALUE_${at}`, value],
+      ]),
+    ),
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_TERMINAL_PROMPT: "0",
     GCM_INTERACTIVE: "never",
     GH_PROMPT_DISABLED: "1",
-    GH_CONFIG_DIR: join(state, "gh"),
-    TMPDIR: temp,
+    GH_CONFIG_DIR: join(places.state, "gh"),
+    TMPDIR: places.temp,
   };
 }
 
