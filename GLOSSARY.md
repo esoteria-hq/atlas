@@ -69,7 +69,11 @@ The user's own key to a model provider (OpenAI, Anthropic, OpenRouter, DeepSeek,
 _Avoid_: BYOK, API key (alone), user key
 
 **Model server**:
-A model the user runs themselves (Ollama, LM Studio, llama.cpp's llama-server or vLLM), on their own computer or another on their network, that Atlas runs on in place of a provider's. The user gives its address and the model's name, and a key only if the server asks for one; Atlas checks the server before saving it (the model listed, one tool call, a window big enough for Atlas's instructions). Shown as "My own model" in Settings › Model and Which AI.
+A model the user runs themselves (Ollama, LM Studio, llama.cpp's llama-server or vLLM), on their own computer or another on their network, that Atlas runs on in place of a provider's. The user gives its address and the model's name, and a key only if the server asks for one; Atlas checks the server before saving it (the model listed, one tool call, a window big enough for Atlas's instructions). Shown as "My own model" in Settings › Model and Which AI. The user's chat on it reads the Slim prompt.
+
+**Slim prompt**:
+What the user's chat sends up front on a Model server in place of Atlas's whole prompt: who Atlas is, how a turn goes through SendToUser, the rules that keep the user safe, memory and the Rolodex, the time, and the names of every other tool, with only the chat's core tools defined (replying, files, memory, the Rolodex, the web) and the rest found with GetDynamicTools. A computer without a graphics card reads a prompt at tens of tokens a second, so the whole one kept the user waiting many minutes for a first word. Every other provider's chat, and Atlas's own work on a Model server, reads the whole prompt.
+_Avoid_: small prompt, lite mode, CPU mode
 
 **Claude subscription**:
 The model choice of a Self-hosted Atlas whose work runs on the Claude Pro or Max plan the user already pays for, through their own Claude Code login on that computer (or a token from `claude setup-token` pasted on a server), with no model key. Chosen in Settings › Model once Atlas checks Claude Code is signed in; saving a key, or Stop using, switches back. Claude runs every run's turn and the calls beside it (titles, summaries, Auto Review); Atlas still decides every action. A look at a picture, a coding job's model and a Rerun's replay still need a model key; a coding job asked for without one is refused before it starts, saying so.

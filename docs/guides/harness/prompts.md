@@ -22,6 +22,17 @@ the closing lines. The user's routines are never in the prompt: as an
 the conversation holds. Every Task note of a chat with coding jobs names them in `<coding_jobs>` (each one's id, title and state; `coding_job_news.in_the_chat`: those not archived, the newest `NAMED_IN_THE_NOTE`, and how many older ones `CodingAgent` list finds), so the ids SendToUser `coding_jobs` takes are at hand whenever the user asks about one. There is no `<task>`: the Task note names its own fields, and the
 chat's folder is where Your cloud computer says Shell starts. Files are attached to messages; SendToUser's description says how.
 
+On the user's own model server the user's chat reads the slim prompt instead (`slim_chat_prompt.py`,
+the provider's `Provider.prompt` read by `model_keys.prompt_size`, decided in
+`frozen_prompt._size`): the safety lines, Who you are, short How a turn works, Tools, Rules and
+Memory sections, Time, `<dynamic_tool_catalog>` by name only, and the closing lines, then the same
+session context; it defines only `discovery.SLIM_CHAT_SENT` and the two dynamic tools, every
+other chat tool in the catalog. A computer without a graphics card read the whole prompt and tools
+(about 51,000 tokens) for many minutes before a first word
+(docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md);
+`tests/harness/test_own_model_prompt.py` holds it to its budget and every other provider's chat
+to the whole prompt, byte for byte. Atlas's own work on a model server still reads the whole one.
+
 A routine's run, a brief's and an Open item's check (Subagent types routineRun, brief and
 openItemCheck) read the chat's prompt:
 `prompt._background_run` builds it through
