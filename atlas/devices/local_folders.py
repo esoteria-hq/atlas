@@ -6,6 +6,7 @@ off-limits there, and whether its names ignore case. A Mac has no entry: there t
 the folders macOS grants it. Each folder is on until config.yaml's `files:` switches it off
 (`files: false` switches them all off)."""
 
+import json
 import os
 import re
 from collections.abc import Callable, Mapping
@@ -40,36 +41,19 @@ class Platform:
     ignores_case: bool = False
 
 
+# The places off-limits on every platform, the Mac app's Files included
+# (desktop/src/main/mac-files/off-limits.ts), which reads the same list.
+_SHARED = json.loads((Path(__file__).parent / "off_limits.json").read_text())
+
 # Off-limits on every platform wherever they are, at any depth of the home folder or a folder
 # Files reads (a copy of a home among the user's documents): where keys and sign-ins are kept, by
 # names nothing else uses.
-SECRETS = (
-    ".ssh",
-    ".gnupg",
-    ".aws",
-    ".azure",
-    ".config/gcloud",
-    ".kube",
-    ".docker/config.json",
-    ".netrc",
-    ".git-credentials",
-    ".password-store",
-)
+SECRETS: tuple[str, ...] = tuple(_SHARED["secrets"])
 
 # Off-limits on every platform at the root of the home folder and of each folder Files reads, by
 # names a project uses too: Docker's and Atlas's own folders, and what a shell runs as it starts
 # (a file put there would run as the user).
-EVERYWHERE = (
-    ".docker",
-    ".atlas",
-    ".zshenv",
-    ".zprofile",
-    ".zshrc",
-    ".zlogin",
-    ".bash_profile",
-    ".bashrc",
-    ".profile",
-)
+EVERYWHERE: tuple[str, ...] = tuple(_SHARED["at_roots"])
 
 PLATFORMS: Mapping[str, Platform] = {
     "linux": Platform(
