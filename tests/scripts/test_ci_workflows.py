@@ -43,6 +43,9 @@ PR_CHECKS_RUN_WHEN = {
         "${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-commands == 'true' }}"
     ),
     ("ci.yml", "native-helpers"): "${{ github.event_name == 'merge_group' }}",
+    ("helpers.yml", "windows-arm"): (
+        "${{ !github.event.pull_request.draft && github.event_name != 'merge_group' }}"
+    ),
     ("pr-evidence.yml", "evidence"): f"${{{{ {OPEN_PR} }}}}",
     ("pr-evidence.yml", "move-uploads"): (
         f"${{{{ !cancelled() && github.event_name == 'pull_request' && {OPEN_PR} }}}}"
@@ -654,7 +657,7 @@ def test_the_queue_calls_the_native_helper_workflow() -> None:
     assert call["uses"] == "./.github/workflows/helpers.yml"
     assert "needs" not in call
     assert "workflow_call" in triggers(workflow)
-    assert set(jobs_of(workflow)) == {"mac", "windows"}
+    assert set(jobs_of(workflow)) == {"mac", "windows", "windows-arm"}
 
 
 def test_the_nightly_try_of_opencodes_next_build_blocks_nothing_and_stays_cheap() -> None:
