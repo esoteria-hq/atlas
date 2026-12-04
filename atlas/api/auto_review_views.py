@@ -57,6 +57,9 @@ _DOES = {
     "SendSlackMessage": "send from Slack",
     "SendIMessage": "send a text",
 }
+# Work on a computer whose own card already says what it does there ("Run a command on your PC",
+# "Start a coding job on your Mac"), which the title says in the same words.
+_AS_ITS_CARD_SAYS = frozenset({"RunMacCommand", "CodingAgent"})
 
 
 def auto_review_block(card: Card) -> AutoReviewBlock | None:
@@ -103,6 +106,8 @@ def auto_review_title(card: Card, routine: str | None = None) -> str:
     if works_the_computer(tool) and tool not in _DOES:
         site = site_of(_evidence(card))
         does = f"act on {site}" if site else "act on a website"
+    elif tool in _AS_ITS_CARD_SAYS and (drawn := _drawn(card, tool)) is not None:
+        does = drawn.heading[:1].lower() + drawn.heading[1:]
     else:
         does = _DOES.get(tool, "make changes in {app}").format(
             app=_app(card), account=card.account or "your email"
@@ -116,15 +121,22 @@ def _app(card: Card) -> str:
     tool = current_name(str(card.payload["tool"]))
     if works_the_computer(tool) or tool in COMMAND_TOOLS:
         return "Cloud computer"
-    declared = registry.action_card(tool)
-    if declared is not None:
-        arguments = cast(dict[str, Any], card.payload.get("arguments") or {})
-        call = action_cards.Call(arguments, _evidence(card), {})
-        app = action_cards.drawn(declared, call).app.strip()
-        if app and app != "Action":
-            return app
+    drawn = _drawn(card, tool)
+    app = drawn.app.strip() if drawn is not None else ""
+    if app and app != "Action":
+        return app
     family = registry.namespace_of(tool) or tool.split("_", 1)[0]
     return _APPS.get(tool) or PROVIDER_NAMES.get(family) or "Atlas"
+
+
+def _drawn(card: Card, tool: str) -> action_cards.Drawn | None:
+    """The blocked call as its tool's own card draws it (`action_cards`); None for a tool that
+    declares no card."""
+    declared = registry.action_card(tool)
+    if declared is None:
+        return None
+    arguments = cast(dict[str, Any], card.payload.get("arguments") or {})
+    return action_cards.drawn(declared, action_cards.Call(arguments, _evidence(card), {}))
 
 
 def _evidence(card: Card) -> dict[str, Any]:
