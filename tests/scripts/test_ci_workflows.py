@@ -2,8 +2,8 @@
 its test runs does; no PR job checks a draft; a pull request's Linux checks run on GitHub's
 machines, or on our own machine while it is up, and
 the cloud computer's suite drives the stable Chrome a cloud computer installs; ci's test jobs run
-when the change can affect them, and its `check` job waits on every other job and passes a skipped
-one only when `changes` skipped it; the desktop's static checks run beside its test shards, each
+when the change can affect them, and its `check` job waits on every other job (what it lets pass is
+test_ci_gate.py); the desktop's static checks run beside its test shards, each
 engine test shard keeps its times, and the desktop's packages come from bun.lock through one action
 that keeps them between runs, at the one Bun the repo pins. The desktop release's own checks are
 test_desktop_release_workflow.py."""
@@ -292,64 +292,6 @@ def test_the_ci_check_job_waits_on_every_other_job() -> None:
     assert set(jobs["check"]["needs"]) == set(jobs) - {"check"}
 
 
-def gate_passes(results: dict[str, Any], *, event: str = "pull_request") -> bool:
-    """Whether ci's `check` step passes on these `needs` results."""
-    steps = ci_jobs()["check"]["steps"]
-    script = next(step["run"] for step in steps if step.get("name") == "every job passed")
-    done = subprocess.run(
-        ["bash", "-c", script],
-        env={
-            "RESULTS": json.dumps(results),
-            "GITHUB_EVENT_NAME": event,
-            "PATH": "/usr/bin:/bin",
-        },
-        capture_output=True,
-        check=False,
-    )
-    return done.returncode == 0
-
-
-def needs(outcome: str, **others: str) -> dict[str, Any]:
-    """`needs` with `changes` saying every test job runs, and each job `outcome` unless named."""
-    results: dict[str, Any] = {
-        "changes": {"result": "success", "outputs": dict.fromkeys((*JOBS, *SUITES), "true")},
-        "python-static": {"result": "success", "outputs": {}},
-        "cloud-computer": {"result": "skipped", "outputs": {}},
-        "mac-commands": {"result": "skipped", "outputs": {}},
-        "native-helpers": {"result": "skipped", "outputs": {}},
-    }
-    for job in JOBS:
-        results[job] = {"result": others.get(job.replace("-", "_"), outcome), "outputs": {}}
-    return results
-
-
-def test_the_ci_gate_passes_when_every_job_passed() -> None:
-    assert gate_passes(needs("success"))
-
-
-@pytest.mark.parametrize("outcome", ["failure", "cancelled"])
-def test_the_ci_gate_fails_on_a_job_that_did_not_pass(outcome: str) -> None:
-    assert not gate_passes(needs("success", desktop=outcome))
-
-
-def test_the_ci_gate_passes_a_job_changes_skipped() -> None:
-    results = needs("success", desktop="skipped")
-    results["changes"]["outputs"]["desktop"] = "false"
-
-    assert gate_passes(results)
-
-
-def test_the_ci_gate_fails_a_job_skipped_that_changes_said_should_run() -> None:
-    assert not gate_passes(needs("success", desktop="skipped"))
-
-
-def test_the_ci_gate_fails_when_changes_itself_failed() -> None:
-    results = needs("skipped")
-    results["changes"] = {"result": "failure", "outputs": {}}
-
-    assert not gate_passes(results)
-
-
 def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None:
     call = ci_jobs()["cloud-computer"]
     workflow = WORKFLOWS / "cloud-computer.yml"
@@ -359,32 +301,6 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
     assert set(triggers(workflow)) == {"pull_request", "workflow_call"}
     assert jobs_of(workflow)["service"]["strategy"]["matrix"] == {"shard": [1, 2, 3]}
     assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("in-docker.sh --system")
-
-
-@pytest.mark.parametrize(
-    ("result", "passes"),
-    [("success", True), ("skipped", False), ("failure", False), ("cancelled", False)],
-)
-@pytest.mark.parametrize("workflow", ["cloud-computer", "mac-commands", "native-helpers"])
-def test_the_merge_gate_requires_each_merge_only_workflow_to_pass(
-    workflow: str, result: str, passes: bool
-) -> None:
-    results = needs("success")
-    for name in ("cloud-computer", "mac-commands", "native-helpers"):
-        results[name] = {"result": result if name == workflow else "success", "outputs": {}}
-
-    assert gate_passes(results, event="merge_group") is passes
-
-
-@pytest.mark.parametrize("suite", ["cloud-computer", "mac-commands"])
-def test_the_merge_gate_passes_a_suite_the_candidates_change_doesnt_reach(suite: str) -> None:
-    results = needs("success")
-    for name in (*SUITES, "native-helpers"):
-        results[name] = {"result": "success", "outputs": {}}
-    results["changes"]["outputs"][suite] = "false"
-    results[suite] = {"result": "skipped", "outputs": {}}
-
-    assert gate_passes(results, event="merge_group")
 
 
 @pytest.mark.parametrize("suite", ["cloud-computer", "mac-commands"])
