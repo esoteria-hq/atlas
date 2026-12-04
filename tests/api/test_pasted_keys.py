@@ -257,6 +257,8 @@ def test_a_notion_secret_connects_its_workspace_and_searches_the_pages_shared_wi
     )
 
     assert connection["workspace"] == {"id": "workspace-one", "name": "Acme", "address": ""}
+    # An integration has its name, kept as Notion writes it, and no email.
+    assert (connection["name"], connection["address"]) == ("Atlas", "")
     assert connection["products"] == ["Notion"]
     assert result["items"][0]["title"] == "Pilot"
     search = notion.requests[-1]

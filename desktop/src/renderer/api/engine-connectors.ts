@@ -679,7 +679,8 @@ function pastedKeys(c: ConnectorView): PastedKeys {
  * CRM with its account, and for one with no address (an Instantly workspace) its name. */
 function account(connection: ConnectionView | null): string | null {
   if (!connection) return null;
-  if (connection.workspace) return `${connection.address} in ${connection.workspace.name}`;
+  if (connection.workspace)
+    return `${connection.address || connection.name} in ${connection.workspace.name}`;
   if (connection.crm_account) return `${connection.address} in ${connection.crm_account.name}`;
   return connection.address || connection.name;
 }

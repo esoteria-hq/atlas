@@ -296,6 +296,18 @@ describe("Connectors from the engine", () => {
     expect(engineRequests(engine, "connection.start")).toEqual([{ provider: "brex" }]);
   });
 
+  it("A workspace connection with no address, an integration's key, reads as its name there", async () => {
+    const engine = new FakeEngine();
+    engine.connectSlack("", "Atlas", { name: "Acme", address: "" });
+    await openConnectors(engine);
+
+    expect(
+      await within(await screen.findByRole("region", { name: "Connected" })).findByRole("article", {
+        name: "Slack",
+      }),
+    ).toHaveAccessibleDescription(/Atlas in Acme/);
+  });
+
   it("Connected shows each real connection as whom it reads, what needs reconnecting first", async () => {
     const engine = new FakeEngine();
     engine.connect("priya@acme.com");

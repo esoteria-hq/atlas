@@ -111,10 +111,9 @@ async def check_key(http: httpx.AsyncClient, auth: Mapping[str, str]) -> KeyAcco
     workspace = Workspace(
         str(bot.get("workspace_id") or member), str(bot.get("workspace_name") or "Notion"), ""
     )
-    found = Account(name, name, workspace, member)
-    return KeyAccount(
-        key=found.key, name=name, address=name, workspace=workspace, scopes=("Notion",)
-    )
+    # An integration has a name and no email, so no address.
+    found = Account("", name, workspace, member)
+    return KeyAccount(key=found.key, name=name, workspace=workspace, scopes=("Notion",))
 
 
 async def revoke(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens) -> None:
