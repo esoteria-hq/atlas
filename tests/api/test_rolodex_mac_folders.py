@@ -10,6 +10,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas import files_computer
+from atlas.devices.devices import ENGINE_DEVICE_ID
 from tests.api.fake_mac import mac_on_the_line
 from tests.api.rolodex_readings import (
     DONE_WHAT,
@@ -42,6 +44,37 @@ def clock() -> MovableClock:
 @pytest.fixture
 def app_options() -> dict[str, Any]:
     return {"run_briefs": False, "own_work": {"rolodex_readings", "rolodex_envelopes"}}
+
+
+def test_off_a_mac_the_computers_documents_are_read_back_by_its_own_name(
+    rpc: Rpc,
+    client: TestClient,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    clock: MovableClock,
+) -> None:
+    files_computer.engine_reads_on("linux")
+    fake_openai.reply(log_heading(DONE_WHAT))
+    fake_openai.reply("Read back to 2023-10-09.")
+    connect_crm("dana@example.com")
+    wait_until(lambda: ended("first_fill") == ["completed"])
+    quiet()
+
+    fake_openai.reply("Read the documents.")
+    clock.now = datetime(2026, 10, 9, 4, 0, tzinfo=UTC)
+    with mac_on_the_line(
+        client, "mac_files", device_id=ENGINE_DEVICE_ID, name="framework", platform="linux"
+    ):
+        wait_until(lambda: ended("first_fill") == ["completed", "completed"])
+
+    documents = readings(fake_openai)[-1]
+    assert "`computer documents`: start with what is newest" in documents
+    assert "the computer's documents back to" in documents
+    request = [b for b in fake_openai.requests if ROLE in prompt_sent(b)][-1]
+    assert "the documents on their computer" in prompt_sent(request)
+    assert "Mac" not in documents
+    assert "Mac" not in prompt_sent(request).replace("ListChangedMacDocuments", "")
 
 
 def _notes(body: Json) -> str:

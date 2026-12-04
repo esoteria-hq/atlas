@@ -1,10 +1,14 @@
 // The fake engine's Settings › Model, as atlas/api/model_key_handlers.py carries it out: a key in
 // `takes` is kept (the key itself only in `saved`, as the engine seals it), any other is refused in
-// the provider's name; Remove goes back to Atlas's key, or to waiting for one on the own-key plan.
+// the provider's name; a save with no key keeps the one saved for the same provider (a model
+// server's only at the same address), or is refused; Remove goes back to Atlas's key, or to waiting
+// for one on the own-key plan.
 // The Claude subscription is chosen once the user's Claude Code (`claude`) is found signed in, or a
 // token in `takesTokens` is pasted (kept only in `token`); the ChatGPT subscription once their
 // Codex (`codex`) is found signed in with ChatGPT, named when it isn't the version Atlas was
 // proven with (`codexNote`). Choosing one leaves the other; saving a key or leaving switches back.
+// The user's own model server is kept once one of `servers` answers at its address with the model,
+// its `/v1` address and `serverNotes` beside it; any other is refused in the engine's words.
 import {
   type ModelKeyView,
   type ModelPlan,
@@ -50,25 +54,59 @@ const PROVIDERS: ModelProviderView[] = [
     shown: "OpenAI",
     models: ["gpt-6-luna", "gpt-5.6-luna"],
     keys_page: "https://platform.openai.com/api-keys",
+    free_tier: null,
   },
   {
     name: "anthropic",
     shown: "Anthropic",
     models: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
     keys_page: "https://platform.claude.com/settings/keys",
+    free_tier: null,
   },
   {
     name: "openrouter",
     shown: "OpenRouter",
     models: ["anthropic/claude-sonnet-5.5", "anthropic/claude-opus-5.5"],
     keys_page: "https://openrouter.ai/settings/keys",
+    free_tier: null,
+  },
+  {
+    name: "deepseek",
+    shown: "DeepSeek",
+    models: ["deepseek-flash", "deepseek-v4-pro"],
+    keys_page: "https://platform.deepseek.com/api_keys",
+    free_tier: null,
+  },
+  {
+    name: "kimi",
+    shown: "Kimi",
+    models: ["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"],
+    keys_page: "https://platform.kimi.ai/console/api-keys",
+    free_tier: null,
+  },
+  {
+    name: "gemini",
+    shown: "Gemini",
+    models: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"],
+    keys_page: "https://aistudio.google.com/apikey",
+    free_tier:
+      "Free up to Google's limits on calls a minute and a day. On the free tier, Google may use what Atlas sends to improve its products.",
+  },
+  {
+    name: "model-server",
+    shown: "Your model server",
+    models: ["qwen3:8b", "qwen3:4b", "gpt-oss:20b"],
+    keys_page: null,
+    free_tier: null,
   },
 ];
+
+const AND = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 export class FakeModelKey {
   /** The keys the providers take. */
   readonly takes = new Set<string>();
-  /** The key kept, as the engine seals it; null when none is. */
+  /** The key kept, as the engine seals it (empty for a model server that asks none); null when none is. */
   saved: string | null = null;
   plan: ModelPlan | null = null;
   claude: ClaudeCode = "signed-in";
@@ -81,6 +119,10 @@ export class FakeModelKey {
   codexNote: string | null = null;
   /** Atlas's key file holds a model key: with no gateway naming a plan, Atlas's AI runs on it. */
   keyFile = true;
+  /** The model servers the user runs, by the address they type: the models each has. */
+  readonly servers = new Map<string, string[]>();
+  /** What the engine says beside a saved model server: what Atlas can't do on the model. */
+  serverNotes: string[] = [];
   view: ModelKeyView = this.atlasKey();
 
   private atlasKey(): ModelKeyView {
@@ -92,6 +134,8 @@ export class FakeModelKey {
       model: null,
       saved_at: null,
       refused: null,
+      address: null,
+      notes: [],
       providers: PROVIDERS,
       subscription: null,
     };
@@ -100,25 +144,58 @@ export class FakeModelKey {
   /** The Plan the gateway named: on the own-key plan with no key, Atlas waits for one. */
   onPlan(plan: ModelPlan): void {
     this.plan = plan;
-    this.view = this.saved ? { ...this.view, plan } : this.atlasKey();
+    this.view = this.saved !== null ? { ...this.view, plan } : this.atlasKey();
   }
 
   /** No gateway and no model key in Atlas's key file: Atlas waits for the user's key or plan. */
   noKeyFile(): void {
     this.keyFile = false;
-    this.view = this.saved ? this.view : this.atlasKey();
+    this.view = this.saved !== null ? this.view : this.atlasKey();
   }
 
   readonly handlers: Pick<Handlers, Method> = {
     "model_key.get": (_params, { answer }) => answer(structuredClone(this.view)),
-    "model_key.save": ({ provider, model, key }, { answer, refuse }) => {
+    "model_key.save": ({ provider, model, key = "", address }, { answer, refuse }) => {
       const shown = PROVIDERS.find((each) => each.name === provider)?.shown ?? provider;
-      if (!this.takes.has(key))
+      let sent = key;
+      if (sent === null) {
+        const sameServer = provider !== "model-server" || this.view.address === `${address}/v1`;
+        if (this.saved === null || this.view.provider !== provider || !sameServer)
+          return refuse({
+            code: RPC_ERROR_CODES.INVALID_PARAMS,
+            message:
+              provider === "model-server"
+                ? "Type the key again for this address. Atlas sends a saved key only to the address it was saved for."
+                : `Paste your ${shown} key.`,
+          });
+        sent = this.saved;
+      }
+      let kept: Pick<ModelKeyView, "address" | "notes"> = { address: null, notes: [] };
+      if (provider === "model-server") {
+        const typed = address ?? "";
+        const has = this.servers.get(typed);
+        if (!has)
+          return refuse({
+            code: RPC_ERROR_CODES.UNAVAILABLE,
+            message: `Atlas couldn't reach a model server at ${typed}. Check it's running, and that the address and port are the ones it prints.`,
+          });
+        if (!has.includes(model))
+          return refuse({
+            code: RPC_ERROR_CODES.INVALID_PARAMS,
+            message: `Your model server has no model named ${model}. It has ${AND.format(has)}. Download it with \`ollama pull ${model}\`.`,
+          });
+        kept = { address: `${typed}/v1`, notes: [...this.serverNotes] };
+      } else if (address !== undefined && address !== null)
+        return refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message: `${shown} takes no address: Atlas knows where it is.`,
+        });
+      else if (!this.takes.has(sent))
         return refuse({
           code: RPC_ERROR_CODES.INVALID_PARAMS,
           message: `${shown} refused that key. Check you copied all of it, or make a new one.`,
         });
-      this.saved = key;
+      this.saved = sent;
       this.view = {
         use: "own-key",
         plan: this.plan,
@@ -126,6 +203,7 @@ export class FakeModelKey {
         model,
         saved_at: NOW,
         refused: null,
+        ...kept,
         providers: PROVIDERS,
         subscription: null,
       };
@@ -148,9 +226,10 @@ export class FakeModelKey {
     },
     "model_key.leave_subscription": (_params, { answer }) => {
       this.token = null;
-      this.view = this.saved
-        ? { ...this.view, use: "own-key", subscription: null }
-        : this.atlasKey();
+      this.view =
+        this.saved !== null
+          ? { ...this.view, use: "own-key", subscription: null }
+          : this.atlasKey();
       answer(structuredClone(this.view));
     },
   };

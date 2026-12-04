@@ -9,13 +9,13 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, tzinfo
 from zoneinfo import ZoneInfo
 
-from atlas.config import rep_name, token_trials, watches_videos
+from atlas.config import rep_name, self_hosted, token_trials, watches_videos
 from atlas.config_coding_agents import users_coding_agents_on
 from atlas.harness import chat_sections as text
 from atlas.harness import nobody_asked_sections as nobody_asked
 from atlas.harness import session_context
 from atlas.harness.background_run_text import ROUTINE_RUN
-from atlas.harness.computer_sections import your_computer
+from atlas.harness.computer_sections import SELF_HOSTED, your_computer
 from atlas.harness.delegating_prompt import delegating
 from atlas.harness.proactivity_section import proactivity
 from atlas.harness.prompt_sentences import (
@@ -138,7 +138,7 @@ def build(
     live = kind.talks_through_send_to_user
     sections = [
         text.SAFETY,
-        "\n".join([text.WHO_YOU_ARE, user_line(facts.user_name, facts.user_addresses)]),
+        _who_you_are(facts),
         *run,
         text.HOW_A_TURN_WORKS if live else "",
         text.USER_COMMUNICATION_STYLE,
@@ -196,6 +196,13 @@ def build(
     return session_context.appended(
         "\n\n".join(part for part in [*sections, *blocks] if part), context
     )
+
+
+def _who_you_are(facts: ChatFacts) -> str:
+    """Who Atlas is, that the user runs it themselves on a self-hosted Atlas (a hosted one keeps
+    its bytes), and the user it works for."""
+    where = [SELF_HOSTED] if self_hosted() else []
+    return "\n".join([text.WHO_YOU_ARE, *where, user_line(facts.user_name, facts.user_addresses)])
 
 
 def _delegating(names: frozenset[str], kind: RunKind) -> str:

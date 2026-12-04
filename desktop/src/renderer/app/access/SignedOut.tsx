@@ -5,12 +5,11 @@
 // through the rep's browser (main/browser-sign-in.ts) and opens Atlas again with its new key, and
 // Check again, which asks the server again. The window goes back where it belongs once the server
 // takes the sign-in (see useReachChanges). A self-hosted Atlas has no Esoteria sign-in to go
-// through: it asks for `atlas setup` again, then Check again. A new Mac runs setup from Welcome.
-// If the user signs in instead, Where should Atlas work? keeps the sign-in apart until they choose.
+// through: it asks for `atlas setup` again, then Check again. A new Mac runs setup from Welcome,
+// with or without signing in; a sign-in there is kept apart from the connection it sets up.
 import { useStore } from "@nanostores/react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { esoteriaSignInQuery, selfHosting } from "../../api/self-hosting";
+import { selfHosting } from "../../api/self-hosting";
 import { runsHere } from "../../../shared/self-hosting";
 import { Icon } from "../../components/icon";
 import { Orb } from "../../components/orb/Orb";
@@ -21,6 +20,7 @@ import type { SignInProvider } from "../../../preload/bridge";
 import type { SignInVerdict } from "../../api/sign-in";
 import { useSelfHosted } from "../../api/self-hosted";
 import { attempt } from "../../lib/attempt";
+import { computerWord, onLinux } from "../../lib/platform";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { useScreenMeta } from "../shell/screen-meta";
@@ -44,7 +44,6 @@ export function SignedOut() {
   const reach = useReach();
   const never = useStore(reach.$reach) === "not-set-up";
   const selfHosted = useSelfHosted();
-  const queries = useQueryClient();
   const canRunHere =
     never && runsHere(window.atlas.platform) && window.atlas.selfHosting !== undefined;
   const [step, setStep] = useState<Step>(null);
@@ -58,6 +57,11 @@ export function SignedOut() {
     else setStep(verdict);
   };
 
+  const runHere = () => {
+    void attempt(selfHosting().setUp());
+    navigator.go("settingUpHere");
+  };
+
   // A start or reopen main couldn't do leaves no browser to wait on: the try failed.
   const signIn = async (provider?: SignInProvider) => {
     setStep("waiting");
@@ -69,19 +73,11 @@ export function SignedOut() {
     }
     if (canRunHere) {
       setStep(null);
-      await queries.invalidateQueries({
-        queryKey: esoteriaSignInQuery().queryKey,
-      });
-      navigator.go("whereAtlasWorks");
+      runHere();
       return;
     }
     const reopened = await attempt(window.atlas.signIn.reopen());
     if (!reopened.ok) setStep("failed");
-  };
-
-  const runHere = () => {
-    void attempt(selfHosting().setUp());
-    navigator.go("settingUpHere");
   };
 
   return (
@@ -124,13 +120,11 @@ export function SignedOut() {
             {canRunHere && (
               <>
                 <Button variant="primary" size="lg" ref={firstKey} onClick={runHere}>
-                  Run on this Mac
+                  Run on this {computerWord()}
                 </Button>
                 <p className="m-0 text-faint text-ink-3">
-                  Runs free on your Mac with your Claude or ChatGPT plan, or an AI key.
-                </p>
-                <p className="m-0 text-faint text-ink-3">
-                  To use Esoteria&apos;s cloud, sign in with your work account.
+                  Runs free on {onLinux() ? "this computer" : "your Mac"} with your Claude or
+                  ChatGPT plan, or an AI key.
                 </p>
               </>
             )}

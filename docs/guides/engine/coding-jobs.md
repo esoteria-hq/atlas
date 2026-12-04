@@ -254,8 +254,9 @@ boundary, here and on the Mac.
 `sandbox-exec` profile that starts from `(allow default)` (`desktop/src/main/coding-jobs/box.ts`,
 `jobBoxProfile`). It reads what the user can read, except Atlas's own folders (its app data and
 `~/.atlas`: `atlasFolders`, `desktop/src/main/device/index.ts`), the places
-`desktop/src/main/mac-files/off-limits.ts` lists (`IN_HOME`: the keychain's files, `.ssh`,
-`.gnupg`, `.aws`, `.config/gcloud`, `.netrc`, the profiles of Safari, Chrome, Arc, Brave, Edge and
+`desktop/src/main/mac-files/off-limits.ts` lists under the home folder (`offLimitsRoots`: the
+keychain's files, the names shared with the engine in `atlas/devices/off_limits.json`, among them
+`.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`, `.docker`, `.config/gcloud`, `.netrc`, the profiles of Safari, Chrome, Arc, Brave, Edge and
 Firefox, the folders of 1Password, Bitwarden, Dashlane, Keeper and LastPass, launch agents and
 shell startup files), files named like secrets (`.env`, `.pem`, SSH keys; certificate bundles
 excepted) outside its own folder, and gh's and git's stored sign-ins (`SIGN_INS`: `.config/gh`,

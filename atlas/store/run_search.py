@@ -46,6 +46,15 @@ def found(
     return [run for run in listed if run is not None]
 
 
+def counted(database: sqlite3.Connection, search: Search) -> int:
+    """How many runs match `search`."""
+    trace_words.register(database)
+    clauses, args = _clauses(search)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    (matching,) = database.execute(f"SELECT count(*) FROM runs {where}", args).fetchone()
+    return int(matching)
+
+
 def sessions_starting(database: sqlite3.Connection, prefix: str) -> list[str]:
     """The ids of the sessions with runs whose id starts with `prefix` (or is it), sorted."""
     rows = database.execute(

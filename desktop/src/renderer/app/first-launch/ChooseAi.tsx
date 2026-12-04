@@ -1,13 +1,14 @@
 // Which AI should Atlas use? (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md):
 // onboarding's first screen on a Self-hosted Atlas that has no AI yet (`needs-key`). The user's
 // Claude plan or ChatGPT plan, each row saying whether its program (Claude Code, Codex) is on this
-// computer and signed in, or an AI key: Settings › Model's own methods, so the choice is the same
-// one (`model_key.use_subscription`, `model_key.save`), and onboarding goes on once the engine
+// computer and signed in, an AI key, or the user's own model on a server they run (Settings ›
+// Model's key form opened on My own model): Settings › Model's own methods, so the choice is the
+// same one (`model_key.use_subscription`, `model_key.save`), and onboarding goes on once the engine
 // says Atlas has an AI. A plan whose program is missing or signed out is set up first
 // (`PlanSetUp`): Atlas installs the program and opens its own sign-in in the browser.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useRef, useState } from "react";
-import type { ModelKeyView } from "../../../contract/generated";
+import type { ModelKeyView, ModelProviderName } from "../../../contract/generated";
 import type { PlanName, PlanProgram } from "../../../shared/self-hosting";
 import { reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
@@ -17,21 +18,27 @@ import { Icon } from "../../components/icon";
 import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
+import { computerWord } from "../../lib/platform";
 import { bringIntoView } from "../../lib/scroll-into-view";
-import { Commands, KeyForm } from "../settings";
+import { Commands, isModelServer, KeyForm } from "../settings";
 import { PLAN_WORDS, PlanSetUp, type Stage } from "./PlanSetUp";
 
 export function ChooseAi({ model }: { model: ModelKeyView }) {
   const engine = useEngine();
   const queries = useQueryClient();
   const [setting, setSetting] = useState<{ name: PlanName; stage: Stage } | null>(null);
-  const [keyShown, setKeyShown] = useState(false);
+  // The key form, once a row's button opens it: on the first provider, or on My own model.
+  const [form, setForm] = useState<KeyFormOn | null>(null);
   const [using, setUsing] = useState<PlanName | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   // The set-up a stage belongs to: Back or a new set-up leaves the last one's late answers unshown.
   const run = useRef(0);
-  // Add a key's press, until the form it opens is drawn.
+  // Add a key's or Set it up's press, until the form it opens is drawn.
   const opening = useRef(false);
+  const open = (on: KeyFormOn) => {
+    opening.current = form !== on;
+    setForm(on);
+  };
 
   /** Runs the plan's subscription in Atlas: the engine checks the program again and keeps the
    * choice, and onboarding goes on once it says Atlas has an AI. */
@@ -110,19 +117,18 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
             }}
           />
         ))}
-        <Row
-          mark={<Icon name="key" size="s" />}
-          title="An AI key"
-          says={`${PROVIDERS.format(model.providers.map((each) => each.shown))}. You pay that provider for what Atlas uses.`}
-        >
-          <Button
-            variant="quiet"
-            onClick={() => {
-              opening.current = !keyShown;
-              setKeyShown(true);
-            }}
-          >
+        <Row mark={<Icon name="key" size="s" />} title="An AI key" says={keyWords(model)}>
+          <Button variant="quiet" onClick={() => open("key")}>
             Add a key
+          </Button>
+        </Row>
+        <Row
+          mark={<Icon name="computer" size="s" />}
+          title="My own model"
+          says="A model you run with Ollama, LM Studio, llama.cpp or vLLM, on this computer or another on your network. Free, but slow without a graphics card."
+        >
+          <Button variant="quiet" onClick={() => open("model-server")}>
+            Set it up
           </Button>
         </Row>
       </ul>
@@ -131,8 +137,10 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
           <Commands words={problem} />
         </p>
       )}
-      {keyShown && (
+      {form && (
         <div
+          // Drawn afresh for each row's button, so the form starts on that row's provider.
+          key={form}
           // The form opens below the plans: it comes into view, Save included, with the cursor in
           // its first field, so the press shows its result where the user is looking.
           ref={(box) => {
@@ -143,7 +151,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
           }}
           className="w-full max-w-[560px] text-left"
         >
-          <KeyForm shown={model} />
+          <KeyForm shown={model} provider={form === "key" ? undefined : form} />
         </div>
       )}
       <p className="m-0 text-faint text-ink-3">You can switch any time in Settings › Model.</p>
@@ -151,21 +159,37 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
   );
 }
 
+/** Which row opened the key form: An AI key, or My own model on the user's own model server. */
+type KeyFormOn = "key" | Extract<ModelProviderName, "model-server">;
+
 /** The providers an AI key may be for, as the engine names them: "A, B or C". */
 const PROVIDERS = new Intl.ListFormat("en-GB", { type: "disjunction" });
+
+/** What An AI key's row says: the providers, who pays, and the ones whose models offered are
+ * free within their free tier. The user's own model server has a row of its own. */
+function keyWords(model: ModelKeyView): string {
+  const keyed = model.providers.filter((each) => !isModelServer(each));
+  const names = PROVIDERS.format(keyed.map((each) => each.shown));
+  const free = keyed.filter((each) => each.free_tier).map((each) => each.shown);
+  const nothing = free.length
+    ? `, or nothing within ${PROVIDERS.format(free.map((each) => `${each}'s`))} free allowance`
+    : "";
+  return `${names}. You pay that provider for what Atlas uses${nothing}.`;
+}
 
 /** What each state of a plan's program says on its row. */
 function programSays(name: PlanName, program: PlanProgram | undefined): string {
   const { program: app } = PLAN_WORDS[name];
+  const computer = computerWord();
   switch (program) {
     case undefined:
-      return `Looking for ${app} on this Mac…`;
+      return `Looking for ${app} on this ${computer}…`;
     case "signed-in":
-      return `${app} is signed in on this Mac.`;
+      return `${app} is signed in on this ${computer}.`;
     case "signed-out":
-      return `${app} is on this Mac but not signed in to your plan.`;
+      return `${app} is on this ${computer} but not signed in to your plan.`;
     case "missing":
-      return `${app} isn't on this Mac yet. Atlas installs it for you.`;
+      return `${app} isn't on this ${computer} yet. Atlas installs it for you.`;
     default: {
       const _exhaustive: never = program;
       return _exhaustive;

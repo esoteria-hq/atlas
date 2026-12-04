@@ -33,13 +33,16 @@ jobs:
   changes:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
     # The selection reads every Python file, one process a core, in seconds.
-    runs-on: ubuntu-24.04
+    # Our own machine while OWN_RUNNERS is on, never for a fork's pull request: a private
+    # repository pays GitHub by the minute.
+    runs-on: ${{ vars.OWN_RUNNERS == 'on' && !github.event.pull_request.head.repo.fork && 'atlas-ci' || 'ubuntu-24.04' }}
     timeout-minutes: 5
     # Reads ci.yml's runs, to route the shards.
     permissions:
       actions: read
       contents: read
     outputs:
+      shard-times: ${{ steps.shard-times.outputs.times }}
       python-tests: ${{ steps.pick.outputs.python-tests }}
       python-tests-shards: ${{ steps.route.outputs.shards || steps.pick.outputs.python-tests-shards }}
       # Our machine's runner label while it takes this run, else empty: the jobs below run on
@@ -48,6 +51,9 @@ jobs:
       desktop: ${{ steps.pick.outputs.desktop }}
       real-app: ${{ steps.pick.outputs.real-app }}
       formal: ${{ steps.pick.outputs.formal }}
+      # Whether a merge candidate's change reaches each suite (scripts/ci_changes.py, SUITES).
+      cloud-computer: ${{ steps.pick.outputs.cloud-computer }}
+      mac-commands: ${{ steps.pick.outputs.mac-commands }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
@@ -69,7 +75,8 @@ jobs:
           path: test-times
           key: test-times-${{ github.run_id }}
           restore-keys: test-times-
-      - run: python3 scripts/shard_times.py chosen test-times "$MATCHED"
+      - id: shard-times
+        run: python3 scripts/shard_times.py chosen test-times "$MATCHED"
         env:
           MATCHED: ${{ steps.times.outputs.cache-matched-key }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -80,6 +87,8 @@ jobs:
           retention-days: 7
       - id: pick
         run: python3 scripts/ci_changes.py
+        env:
+          MERGE_BASE: ${{ github.event.merge_group.base_sha }}
       # Gives our machine every shard, and names it for the other Linux checks, while it is up.
       # Off, down, or on any failure, `pick`'s plan stands and every job runs on GitHub's machines.
       - name: route the jobs to our machine
@@ -180,11 +189,9 @@ jobs:
       - if: ${{ matrix.runs-on }}
         run: mkdir -p ~/.cache/skill-admissions .pytest_cache/d && ln -sfn ~/.cache/skill-admissions .pytest_cache/d/skill-admissions
       # The times `changes` dealt the shards by, so this shard's parts are dealt by them too.
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: shard-times
-          path: test-times
-      - run: python3 scripts/shard_times.py use test-times
+      - run: python3 scripts/shard_times.py use
+        env:
+          SHARD_TIMES: ${{ needs.changes.outputs.shard-times }}
       # Each shard records its files' times and keeps them; on a merge-queue run, main keeps the
       # shards' times for the next runs to deal by (test-times.yml, scripts/durations_from_ci.py).
       # `--shard=i/8`, or a selected shard's test files.
@@ -226,12 +233,9 @@ jobs:
           kept: ${{ !needs.changes.outputs.machine }}
       # The times `changes` chose, so the four test shards deal the desktop's files by the same.
       - if: ${{ matrix.shard }}
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: shard-times
-          path: test-times
-      - if: ${{ matrix.shard }}
-        run: python3 scripts/shard_times.py use test-times
+        run: python3 scripts/shard_times.py use
+        env:
+          SHARD_TIMES: ${{ needs.changes.outputs.shard-times }}
       # A test shard writes its files' results as JUnit and keeps them, so `check` can prove the
       # shards together ran every test file once, and main keeps their times for the next runs.
       - run: scripts/check ${{ matrix.check }}
@@ -296,15 +300,18 @@ jobs:
           kept: ${{ !needs.changes.outputs.machine }}
       - run: node desktop/node_modules/electron/install.js
       - run: uv sync --locked
-      - run: xvfb-run -a --server-args="-screen 0 1920x1200x24" infra/verify-linux/smoke.sh
+      - id: smoke
+        run: xvfb-run -a --server-args="-screen 0 1920x1200x24" infra/verify-linux/smoke.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: real-app-evidence
+          include-hidden-files: true
           path: |
-            .verify/*/evidence
-            .verify/*/logs
-          if-no-files-found: ignore
+            .verify/*/evidence/smoke/*.png
+            .verify/*/evidence/smoke/*.aria.txt
+            .verify/*/logs/*.log
+          if-no-files-found: ${{ steps.smoke.outcome == 'success' && 'error' || 'ignore' }}
 
   # The formal models (formal/), checked when a model or its tool changes: TLC runs each TLA+
   # model and Lean checks each proof, each passes, and each break fails the property or theorem
@@ -327,14 +334,31 @@ jobs:
           key: atlas-formal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/formal.py') }}
       - run: scripts/check formal
 
+  # A merge candidate runs these two suites only when its change reaches their files: they run on
+  # GitHub's machines, the conformance alone for about 15 minutes.
+  cloud-computer:
+    needs: changes
+    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.cloud-computer == 'true' }}
+    uses: ./.github/workflows/cloud-computer.yml
+    permissions:
+      actions: read
+      contents: read
+    secrets:
+      OWN_RUNNERS_TOKEN: ${{ secrets.OWN_RUNNERS_TOKEN }}
+
+  mac-commands:
+    needs: changes
+    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-commands == 'true' }}
+    uses: ./.github/workflows/mac-commands.yml
+    permissions:
+      contents: read
+
   # One check that stands for this workflow: it passes only when every job above passed, or was
-  # skipped because `changes` said the change can't affect it, so a PR's merge waits on one name
-  # and splitting or adding a job changes nothing else (tests/scripts/test_ci_workflows.py holds
-  # `needs` to every other job). It runs even when a job failed, because a job skipped after a
-  # failure would otherwise read as passed.
+  # skipped on PR feedback by the selector. The standalone workflows check affected PRs. A
+  # merge candidate requires each suite's result for its own commit.
   check:
     if: ${{ always() && !github.event.pull_request.draft }}
-    needs: [changes, python-static, python-tests, desktop, real-app, formal]
+    needs: [changes, python-static, python-tests, desktop, real-app, formal, cloud-computer, mac-commands]
     # With `changes` failed or skipped there is no machine named, and it runs on GitHub's machines.
     runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 5
@@ -348,8 +372,12 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e '.changes.outputs as $runs | all(to_entries[];
-            .value.result == "success" or (.value.result == "skipped" and $runs[.key] == "false"))' > /dev/null
+          echo "$RESULTS" | jq -e --arg event "$GITHUB_EVENT_NAME" '
+            .changes.outputs as $runs | all(to_entries[];
+              .value.result == "success" or
+              (.value.result == "skipped" and
+                ($runs[.key] == "false" or ($event == "pull_request" and
+                  (.key == "cloud-computer" or .key == "mac-commands")))))' > /dev/null
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
           sparse-checkout: |
@@ -363,11 +391,14 @@ jobs:
           sparse-checkout-cone-mode: false
       # Keep our machine fast: a job over its budget for setup, running or in all fails the run,
       # naming the job, its time and its budget (.github/ci-budgets.json, scripts/ci_budgets.py).
-      # GitHub's machines, when ours is down or for a fork, are smaller: no budget there.
+      # The gate checks each job's runner label. The selector always runs on GitHub.
+      # For a merge candidate, also verify the cloud and macOS conformance tests ran.
       - name: every job within its budget
-        if: ${{ needs.changes.outputs.machine != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          # The suites the merge candidate's change reaches, whose conformance the gate checks.
+          CLOUD_COMPUTER: ${{ needs.changes.outputs.cloud-computer }}
+          MAC_COMMANDS: ${{ needs.changes.outputs.mac-commands }}
         run: python3 scripts/ci_budgets.py jobs
       # A test file in no shard would pass unseen: the desktop's shards together ran every test
       # file the runner covers, each once (scripts/desktop_shards_ran.py).

@@ -24,6 +24,7 @@ campaigns treat a reply, and tunes the Rolodex through RolodexSettings:
     rolodex:
       reading_time: "21:00"      # the day's reading from then, on the user's clock
       first_fill_usd: 100        # what the first fill may spend in all; daily_usd: 5 a day after
+                                 # (a self-hosted Atlas has no limit it doesn't set)
     finance:
       providers:                 # each finance provider on or off; FINANCE_SWITCHES has defaults
         stripe: on
@@ -92,6 +93,7 @@ from atlas.config_proactivity import WritingFirst as WritingFirst
 from atlas.config_profile import link_name as link_name
 from atlas.config_profile import profile_name as profile_name
 from atlas.config_profile import routed_name as routed_name
+from atlas.config_profile import self_hosted as self_hosted
 from atlas.config_profile import serve_as as serve_as
 from atlas.config_supplies import MODEL_ALLOWANCE_USED_UP
 from atlas.config_supplies import BlitzShare as BlitzShare
@@ -214,12 +216,15 @@ def link_test_mode() -> bool:
 
 def rolodex_settings() -> RolodexSettings:
     """config.yaml's `rolodex:` over the defaults; a limit that isn't a finite positive number, or
-    a reading time that isn't HH:MM, raises ValueError."""
+    a reading time that isn't HH:MM, raises ValueError. A self-hosted Atlas's readings have no
+    limit config.yaml doesn't set, as its user's own model pays for them."""
     section = _section(_load(paths.config_file()), "rolodex")
-    defaults = RolodexSettings()
+    defaults = (
+        RolodexSettings(first_fill_usd=None, daily_usd=None) if self_hosted() else RolodexSettings()
+    )
     for key in ("first_fill_usd", "daily_usd"):
         value = section.get(key, getattr(defaults, key))
-        if (
+        if value is not None and (
             isinstance(value, bool)
             or not isinstance(value, int | float)
             or not 0 < value < float("inf")
@@ -232,9 +237,14 @@ def rolodex_settings() -> RolodexSettings:
         raise ValueError("config.yaml rolodex.reading_time must be HH:MM") from error
     return RolodexSettings(
         reading_time=reading_time,
-        first_fill_usd=float(section.get("first_fill_usd", defaults.first_fill_usd)),
-        daily_usd=float(section.get("daily_usd", defaults.daily_usd)),
+        first_fill_usd=_dollars(section.get("first_fill_usd", defaults.first_fill_usd)),
+        daily_usd=_dollars(section.get("daily_usd", defaults.daily_usd)),
     )
+
+
+def _dollars(value: object) -> float | None:
+    """A limit read from config.yaml, checked already: dollars, or None for no limit."""
+    return None if value is None else float(cast(float, value))
 
 
 def language_model() -> LanguageModelConfig:
@@ -600,6 +610,11 @@ class ExecutionPolicy(BaseModel):
     model_first_token_seconds: float = Field(default=150, gt=0, le=1800)
     model_idle_seconds: float = Field(default=90, gt=0, le=1800)
     model_thinking_seconds: float = Field(default=600, gt=0, le=1800)
+    # The same two for a model on the user's own server: on a computer without a graphics card
+    # a small model reads Atlas's first request of about 52,000 tokens for many minutes before
+    # its first word (about 20 on 32 cores, measured 2026-12-03), and writes a few words a second.
+    model_server_first_token_seconds: float = Field(default=1800, gt=0, le=7200)
+    model_server_idle_seconds: float = Field(default=300, gt=0, le=1800)
     compression_attempts: int = Field(default=3, ge=1, le=5)
     compression_retry_seconds: float = Field(default=1, ge=0, le=30)
     active_tasks: int = Field(default=8, ge=1, le=32)

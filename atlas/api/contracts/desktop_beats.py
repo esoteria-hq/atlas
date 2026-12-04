@@ -1,6 +1,6 @@
 """The desktop's timings (`desktop.beats`): what happened on the rep's computer and when, sent to
 the engine to join the Trace of the run it belongs to. Never the desktop's whole log, which the
-user sends only by asking (`POST /client/logs`)."""
+user saves only by asking (Help, Save a debug report…)."""
 
 from typing import Literal, Self
 

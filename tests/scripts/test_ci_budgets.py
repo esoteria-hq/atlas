@@ -6,7 +6,7 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from ci_budgets import budget_name, check_budget, load, over, timed
+from ci_budgets import budget_name, check_budget, load, missing_merge_checks, over, timed
 from own_runners import OWN
 
 REPO = Path(__file__).resolve().parents[2]
@@ -21,6 +21,7 @@ def job(name: str, setup: int, running: int, after: int = 3) -> dict[str, Any]:
 
     return {
         "name": name,
+        "labels": ["atlas-ci"],
         "started_at": at(0),
         "completed_at": at(setup + running + after),
         "steps": [
@@ -39,6 +40,13 @@ def test_jobs_within_their_budgets_pass() -> None:
 
     assert problems == []
     assert lines == ["desktop (2/4): setup 8/25 s, running 24/45 s, total 35/70 s"]
+
+
+def test_mixed_runners_only_hold_jobs_on_our_machine_to_their_budgets() -> None:
+    selector = job("changes", 1, 20) | {"labels": ["ubuntu-24.04"]}
+    _, problems = over([selector, job("python-static", 30, 30)], BUDGETS)
+
+    assert problems == ["python-static: setup took 30 s, over its budget of 25 s"]
 
 
 def test_a_slow_job_is_named_with_its_time_and_its_budget() -> None:
@@ -76,8 +84,78 @@ def test_a_job_with_no_budget_fails_so_a_new_job_gets_one() -> None:
     assert problems == ["lighthouse: no budget in .github/ci-budgets.json; add one"]
 
 
+def test_a_called_cloud_service_shard_has_a_budget() -> None:
+    called = yaml.safe_load((REPO / ".github/workflows/cloud-computer.yml").read_text())
+    service = called["jobs"]["service"]["name"].replace("${{ matrix.shard }}", "2")
+    name = f"cloud-computer / {service}"
+
+    assert over([job(name, setup=8, running=143)], BUDGETS)[1] == []
+    _, problems = over([job(name, setup=8, running=171)], BUDGETS)
+    assert problems == [
+        f"{name}: running took 171 s, over its budget of 170 s",
+        f"{name}: total took 182 s, over its budget of 180 s",
+    ]
+
+
+MERGE_SUITES = {"cloud-computer", "mac-commands"}
+
+
+@pytest.mark.parametrize("bad", [None, "missing", "stale", "skipped", "failed"])
+@pytest.mark.parametrize("target", ["cloud-computer / conformance", "mac-commands / box"])
+def test_the_merge_gate_checks_conformance_at_the_candidate_sha(
+    bad: str | None, target: str
+) -> None:
+    jobs = [
+        {
+            "name": f"cloud-computer / service ({shard}/3)",
+            "head_sha": "queued",
+            "conclusion": "success",
+            "steps": [
+                {
+                    "name": f"Run scripts/check cloud-computer --shard={shard}/3",
+                    "conclusion": "success",
+                }
+            ],
+        }
+        for shard in range(1, 4)
+    ]
+    conformance = {
+        "cloud-computer / conformance": "Run infra/cloud-computer/conformance/in-docker.sh",
+        "mac-commands / box": (
+            "Run bun run test tests/main/mac-commands-box.test.ts "
+            "tests/main/coding-jobs-box.test.ts"
+        ),
+    }
+    for name, step in conformance.items():
+        outcome = bad if name == target else None
+        if outcome == "missing":
+            continue
+        jobs.append(
+            {
+                "name": name,
+                "head_sha": "different" if outcome == "stale" else "queued",
+                "conclusion": "failure" if outcome == "failed" else "success",
+                "steps": [
+                    {"name": step, "conclusion": "skipped" if outcome == "skipped" else "success"}
+                ],
+            }
+        )
+
+    assert missing_merge_checks(jobs, "queued", MERGE_SUITES) == ([target] if bad else [])
+
+
+def test_the_merge_gate_asks_only_for_the_suites_the_change_touched() -> None:
+    assert missing_merge_checks([], "queued", set()) == []
+    assert missing_merge_checks([], "queued", {"mac-commands"}) == ["mac-commands / box"]
+
+
 def test_the_check_job_and_a_job_that_checked_nothing_are_not_held() -> None:
-    skipped: dict[str, Any] = {"name": "formal", "started_at": None, "completed_at": None}
+    skipped: dict[str, Any] = {
+        "name": "formal",
+        "labels": [],
+        "started_at": None,
+        "completed_at": None,
+    }
 
     assert over([job("check", 50, 50), skipped], BUDGETS) == ([], [])
 
@@ -87,6 +165,8 @@ def test_every_job_ci_yml_runs_has_a_budget() -> None:
     jobs = cast(dict[str, dict[str, Any]], workflow["jobs"])
     names: set[str] = set()
     for key, spec in jobs.items():
+        if "uses" in spec:
+            continue
         matrix: dict[str, Any] = spec.get("strategy", {}).get("matrix", {})
         include = cast(list[dict[str, str]] | str, matrix.get("include", []))
         named = str(spec.get("name", key))

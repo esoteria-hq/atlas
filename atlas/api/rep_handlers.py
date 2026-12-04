@@ -2,9 +2,12 @@
 Account shows them, their name (saved, else their first Google or Microsoft connection's), that
 mailbox, their time zone and the computer it came from (said on the device line,
 atlas/devices/devices.py) and the computers signed in to their Atlas, with a rename and forgetting a
-computer when it signs out; their business address (`atlas.business_address`), read and saved; and
-Privacy's two doors, every session the user had with Atlas, its memory of them and the Glances kept
-exported as one file, or forgotten for good."""
+computer when it signs out (never the engine's own Device, which signs in nowhere: its computer is
+listed once, by the app on it,
+docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md); their business
+address (`atlas.business_address`), read and saved; and Privacy's two doors, every session the user
+had with Atlas, its memory of them and the Glances kept exported as one file, or forgotten for
+good."""
 
 from __future__ import annotations
 
@@ -55,6 +58,7 @@ from atlas.api.contracts.rep import (
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
+from atlas.devices.devices import ENGINE_DEVICE_ID
 from atlas.memory import store as memory
 from atlas.memory import your_voice
 from atlas.store import devices, glances, rolodex_forget
@@ -102,7 +106,7 @@ def _mailbox(connections: list[Connection]) -> RepMailbox | None:
 
 def _device(stored: StoredDevice) -> RepDevice | None:
     platform: DevicePlatform | None = _known(_PLATFORMS, stored.platform)
-    if not platform:
+    if not platform or stored.id == ENGINE_DEVICE_ID:
         return None
     return RepDevice(
         id=stored.id,

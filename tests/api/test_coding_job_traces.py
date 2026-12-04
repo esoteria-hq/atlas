@@ -1,4 +1,4 @@
-"""A coding job's model calls through the model relay reach Esoteria's Langfuse as one trace of
+"""A coding job's model calls through the model relay reach the user's Langfuse as one trace of
 their own: named for the coding job, the profile as its user, the launching chat as its session,
 the job and the run that launched it in its metadata; calls made later join that trace, and no
 span Langfuse accepted is ever sent again."""

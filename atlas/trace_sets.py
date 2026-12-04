@@ -1,5 +1,6 @@
-"""Test sets: real runs an Admin saves by name in Esoteria's Langfuse (a dataset), and Reruns whole
-before a release (`rerun_run`), each from its own profile, its results there as an experiment.
+"""Test sets: real runs an Admin saves by name in the Langfuse Traces are copied to (a
+dataset), and Reruns whole before a release (`rerun_run`), each from its own profile, its
+results there as an experiment.
 
 An item names its rep and run and holds the recorded answer, never more of the rep's words: the
 Trace stays in the profile, so a Rerun reads it there, and an item from a session the rep deleted

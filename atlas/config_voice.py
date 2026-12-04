@@ -3,7 +3,7 @@ keyterms (`atlas.config` describes the files). A meeting's names need only the k
 read without the model."""
 
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from atlas import paths
 from atlas.config_file import load, section
@@ -30,6 +30,11 @@ def voice_keyterms() -> tuple[str, ...]:
     """The words the user listed under config.yaml's `voice: keyterms:`; none unless a list."""
     terms = _voice().get("keyterms")
     return tuple(str(term) for term in cast(list[Any], terms)) if isinstance(terms, list) else ()
+
+
+def meeting_transcription() -> Literal["local", "deepgram"]:
+    """Only an explicit profile choice sends meeting audio to Deepgram."""
+    return "deepgram" if _voice().get("meeting_transcription") == "deepgram" else "local"
 
 
 def _voice() -> dict[str, Any]:

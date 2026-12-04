@@ -1,6 +1,7 @@
-"""What the user's desktops sent their server for the developer to read: the crash reports and logs
-`atlas.api.desktop_uploads` keeps. Either can hold the user's words (a window error quoting what
-they typed, a coding job's output), so Forget everything deletes both folders' files."""
+"""What the user's desktops sent their server for the developer to read: the crash reports
+`atlas.api.desktop_uploads` keeps, and the logs an older Atlas kept when the user sent them.
+Either can hold the user's words (a window error quoting what they typed, a coding job's output),
+so Forget everything deletes both folders' files."""
 
 from pathlib import Path
 

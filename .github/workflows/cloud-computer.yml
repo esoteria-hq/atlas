@@ -1,18 +1,18 @@
 name: cloud-computer
 on:
-  push:
-    branches: [main]
-    paths:
-      ["cloud_computer/**", "infra/cloud-computer/**", "scripts/check", ".github/workflows/cloud-computer.yml"]
+  workflow_call:
+    secrets:
+      OWN_RUNNERS_TOKEN:
+        required: false
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       ["cloud_computer/**", "infra/cloud-computer/**", "scripts/check", ".github/workflows/cloud-computer.yml"]
 
-# A PR's newer push replaces its older run; main runs every commit to the end.
+# A PR's newer push replaces its older run. Merge candidates run to the end through ci.yml.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: cloud-computer-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -21,7 +21,9 @@ jobs:
   # `on`, else empty, and each job runs on GitHub's machines.
   where:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
-    runs-on: ubuntu-24.04
+    # Our own machine while OWN_RUNNERS is on, never for a fork's pull request: a private
+    # repository pays GitHub by the minute.
+    runs-on: ${{ vars.OWN_RUNNERS == 'on' && !github.event.pull_request.head.repo.fork && 'atlas-ci' || 'ubuntu-24.04' }}
     timeout-minutes: 5
     # Reads ci.yml's runs, to see whether the machine is down though its runners show online.
     permissions:

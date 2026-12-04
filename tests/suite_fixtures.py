@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 import yaml
 
-from atlas import credential_values, paths
+from atlas import credential_values, files_computer, paths
 from atlas.api import (
     engine_work,
     first_discovery,
@@ -48,12 +48,11 @@ from tests.fakes.side_calls import (
 
 @pytest.fixture(scope="session")
 def migrated_database(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A database with every migration applied, built once per run: the first test process to need
-    it builds it in the run's own temporary folder, every xdist worker's beside it, named by what
-    the migrations are, and the rest take that one (each worker migrated its own, a second and a
-    half of CPU apiece, while every worker was starting at once)."""
+    """The migrated database every test in this shard copies into its own profile."""
     run = tmp_path_factory.getbasetemp()
-    if "PYTEST_XDIST_WORKER" in os.environ:
+    if shared := os.environ.get("ATLAS_TEST_SHARD_DIR"):
+        run = Path(shared)
+    elif "PYTEST_XDIST_WORKER" in os.environ:
         run = run.parent
     built = run / f"migrated-{_migrations_key()}.db"
     with (run / "migrated.lock").open("w") as lock:
@@ -125,15 +124,28 @@ def isolated_home(
 SUITE_MODEL = "gpt-6-luna"
 
 
-@pytest.fixture(autouse=True)
-def shipped_models(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """The shipped models.yaml's path. Every test reads a copy of it with SUITE_MODEL as its
-    model, so a change of default model is a config change the suite doesn't see."""
+@pytest.fixture(scope="session")
+def suite_models_template(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    """The shipped model settings and the suite's default, serialized once per process."""
     shipped = paths.models_file()
-    models = tmp_path / "models.yaml"
+    template = tmp_path_factory.mktemp("models") / "models.yaml"
     settings = yaml.safe_load(shipped.read_text())
     settings["llm"]["model"] = SUITE_MODEL
-    models.write_text(yaml.safe_dump(settings))
+    template.write_text(yaml.safe_dump(settings))
+    # The shipped settings start settled. A test's own write still gets a fresh timestamp.
+    written = shipped.stat()
+    os.utime(template, ns=(written.st_atime_ns, written.st_mtime_ns))
+    return shipped, template
+
+
+@pytest.fixture(autouse=True)
+def shipped_models(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suite_models_template: tuple[Path, Path]
+) -> Path:
+    """The shipped models.yaml's path. Each test can edit its own copy of the suite's settings."""
+    shipped, template = suite_models_template
+    models = tmp_path / "models.yaml"
+    shutil.copy2(template, models)
     monkeypatch.setattr(paths, "models_file", lambda: models)
     return shipped
 
@@ -181,6 +193,13 @@ def nothing_asked_for_an_overview(monkeypatch: pytest.MonkeyPatch) -> None:
     (pytest cuts a test's folder name to 30 characters, deletes a passing test's folder and gives
     its name to the next)."""
     monkeypatch.setattr(rolodex_overviews, "_asked", set[tuple[str, str, str]]())
+
+
+@pytest.fixture(autouse=True)
+def files_on_a_mac(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each test starts with a Mac's app answering for the files, as an engine does until its own
+    Device attaches (`files_computer`): the process keeps the platform it attached on."""
+    monkeypatch.setattr(files_computer, "_engine_reads_on", None)
 
 
 @pytest.fixture(autouse=True)

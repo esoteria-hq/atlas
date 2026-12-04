@@ -113,7 +113,6 @@ links.open(0 arguments): send atlas:open-link [null] -> undefined
 links.open(3 arguments): send atlas:open-link ["a"] -> undefined
 links.openDriveFile(0 arguments): send atlas:open-drive-file [null] -> undefined
 links.openDriveFile(3 arguments): send atlas:open-drive-file ["a"] -> undefined
-logs.onSent(listener): on logs:sent; main telling it: nothing, heard [["told on logs:sent"]]; unsubscribing: off logs:sent
 mac.file(0 arguments): invoke atlas:mac-file [null] -> "answer on atlas:mac-file"
 mac.file(3 arguments): invoke atlas:mac-file ["a"] -> "answer on atlas:mac-file"
 mac.glances(0 arguments): invoke atlas:mac-glances [] -> "answer on atlas:mac-glances"
@@ -210,8 +209,6 @@ reach.report(0 arguments): send atlas:reach-report [null] -> undefined
 reach.report(3 arguments): send atlas:reach-report ["a"] -> undefined
 selfHosting.cancelPlanSignIn(0 arguments): invoke atlas:self-hosting-cancel-plan-sign-in [null] -> "answer on atlas:self-hosting-cancel-plan-sign-in"
 selfHosting.cancelPlanSignIn(3 arguments): invoke atlas:self-hosting-cancel-plan-sign-in ["a"] -> "answer on atlas:self-hosting-cancel-plan-sign-in"
-selfHosting.chooseCloud(0 arguments): invoke atlas:self-hosting-choose-cloud [] -> "answer on atlas:self-hosting-choose-cloud"
-selfHosting.chooseCloud(3 arguments): invoke atlas:self-hosting-choose-cloud [] -> "answer on atlas:self-hosting-choose-cloud"
 selfHosting.engineUpdateNow(0 arguments): invoke atlas:self-hosting-engine-update-now [] -> "answer on atlas:self-hosting-engine-update-now"
 selfHosting.engineUpdateNow(3 arguments): invoke atlas:self-hosting-engine-update-now [] -> "answer on atlas:self-hosting-engine-update-now"
 selfHosting.getAppleTools(0 arguments): invoke atlas:self-hosting-apple-tools [] -> "answer on atlas:self-hosting-apple-tools"
@@ -230,8 +227,6 @@ selfHosting.setUpNow(0 arguments): invoke atlas:self-hosting-set-up-now [] -> "a
 selfHosting.setUpNow(3 arguments): invoke atlas:self-hosting-set-up-now [] -> "answer on atlas:self-hosting-set-up-now"
 selfHosting.signInPlan(0 arguments): invoke atlas:self-hosting-sign-in-plan [null] -> "answer on atlas:self-hosting-sign-in-plan"
 selfHosting.signInPlan(3 arguments): invoke atlas:self-hosting-sign-in-plan ["a"] -> "answer on atlas:self-hosting-sign-in-plan"
-selfHosting.signedInWithEsoteria(0 arguments): invoke atlas:self-hosting-signed-in [] -> "answer on atlas:self-hosting-signed-in"
-selfHosting.signedInWithEsoteria(3 arguments): invoke atlas:self-hosting-signed-in [] -> "answer on atlas:self-hosting-signed-in"
 selfHosting.skipEngineUpdate(0 arguments): invoke atlas:self-hosting-skip-engine-update [] -> "answer on atlas:self-hosting-skip-engine-update"
 selfHosting.skipEngineUpdate(3 arguments): invoke atlas:self-hosting-skip-engine-update [] -> "answer on atlas:self-hosting-skip-engine-update"
 selfHosting.updateEngineAgain(0 arguments): invoke atlas:self-hosting-update-engine-again [] -> "answer on atlas:self-hosting-update-engine-again"
@@ -266,8 +261,8 @@ verify.capsuleShow(0 arguments): invoke atlas:verify-capsule-show [null] -> "ans
 verify.capsuleShow(3 arguments): invoke atlas:verify-capsule-show ["a"] -> "answer on atlas:verify-capsule-show"
 verify.capsuleState(0 arguments): invoke atlas:verify-capsule-state [] -> "answer on atlas:verify-capsule-state"
 verify.capsuleState(3 arguments): invoke atlas:verify-capsule-state [] -> "answer on atlas:verify-capsule-state"
-verify.menuItem(0 arguments): invoke atlas:verify-menu-item [null] -> "answer on atlas:verify-menu-item"
-verify.menuItem(3 arguments): invoke atlas:verify-menu-item ["a"] -> "answer on atlas:verify-menu-item"
+verify.menuItem(0 arguments): invoke atlas:verify-menu-item [null,null] -> "answer on atlas:verify-menu-item"
+verify.menuItem(3 arguments): invoke atlas:verify-menu-item ["a","b"] -> "answer on atlas:verify-menu-item"
 verify.say(0 arguments): invoke atlas:verify-say [null,null] -> "answer on atlas:verify-say"
 verify.say(3 arguments): invoke atlas:verify-say ["a","b"] -> "answer on atlas:verify-say"
 views.onOut(listener): on views:out; main telling it: nothing, heard [["told on views:out"]]; unsubscribing: off views:out
@@ -386,7 +381,6 @@ links.open(0 arguments): send atlas:open-link [null] -> undefined
 links.open(3 arguments): send atlas:open-link ["a"] -> undefined
 links.openDriveFile(0 arguments): send atlas:open-drive-file [null] -> undefined
 links.openDriveFile(3 arguments): send atlas:open-drive-file ["a"] -> undefined
-logs.onSent(listener): on logs:sent; main telling it: nothing, heard [["told on logs:sent"]]; unsubscribing: off logs:sent
 mac.file(0 arguments): invoke atlas:mac-file [null] -> "answer on atlas:mac-file"
 mac.file(3 arguments): invoke atlas:mac-file ["a"] -> "answer on atlas:mac-file"
 mac.glances(0 arguments): invoke atlas:mac-glances [] -> "answer on atlas:mac-glances"
@@ -483,8 +477,6 @@ reach.report(0 arguments): send atlas:reach-report [null] -> undefined
 reach.report(3 arguments): send atlas:reach-report ["a"] -> undefined
 selfHosting.cancelPlanSignIn(0 arguments): invoke atlas:self-hosting-cancel-plan-sign-in [null] -> "answer on atlas:self-hosting-cancel-plan-sign-in"
 selfHosting.cancelPlanSignIn(3 arguments): invoke atlas:self-hosting-cancel-plan-sign-in ["a"] -> "answer on atlas:self-hosting-cancel-plan-sign-in"
-selfHosting.chooseCloud(0 arguments): invoke atlas:self-hosting-choose-cloud [] -> "answer on atlas:self-hosting-choose-cloud"
-selfHosting.chooseCloud(3 arguments): invoke atlas:self-hosting-choose-cloud [] -> "answer on atlas:self-hosting-choose-cloud"
 selfHosting.engineUpdateNow(0 arguments): invoke atlas:self-hosting-engine-update-now [] -> "answer on atlas:self-hosting-engine-update-now"
 selfHosting.engineUpdateNow(3 arguments): invoke atlas:self-hosting-engine-update-now [] -> "answer on atlas:self-hosting-engine-update-now"
 selfHosting.getAppleTools(0 arguments): invoke atlas:self-hosting-apple-tools [] -> "answer on atlas:self-hosting-apple-tools"
@@ -503,8 +495,6 @@ selfHosting.setUpNow(0 arguments): invoke atlas:self-hosting-set-up-now [] -> "a
 selfHosting.setUpNow(3 arguments): invoke atlas:self-hosting-set-up-now [] -> "answer on atlas:self-hosting-set-up-now"
 selfHosting.signInPlan(0 arguments): invoke atlas:self-hosting-sign-in-plan [null] -> "answer on atlas:self-hosting-sign-in-plan"
 selfHosting.signInPlan(3 arguments): invoke atlas:self-hosting-sign-in-plan ["a"] -> "answer on atlas:self-hosting-sign-in-plan"
-selfHosting.signedInWithEsoteria(0 arguments): invoke atlas:self-hosting-signed-in [] -> "answer on atlas:self-hosting-signed-in"
-selfHosting.signedInWithEsoteria(3 arguments): invoke atlas:self-hosting-signed-in [] -> "answer on atlas:self-hosting-signed-in"
 selfHosting.skipEngineUpdate(0 arguments): invoke atlas:self-hosting-skip-engine-update [] -> "answer on atlas:self-hosting-skip-engine-update"
 selfHosting.skipEngineUpdate(3 arguments): invoke atlas:self-hosting-skip-engine-update [] -> "answer on atlas:self-hosting-skip-engine-update"
 selfHosting.updateEngineAgain(0 arguments): invoke atlas:self-hosting-update-engine-again [] -> "answer on atlas:self-hosting-update-engine-again"

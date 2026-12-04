@@ -1,7 +1,7 @@
 """Keeps CI fast: a job or a named check over its budget fails (.github/ci-budgets.json).
 
     python3 scripts/ci_budgets.py jobs
-        ci.yml's check job: every finished job of this run's attempt (GITHUB_RUN_ID,
+        ci.yml's check job: each finished job on our machine in this attempt (GITHUB_RUN_ID,
         GITHUB_RUN_ATTEMPT, through `gh api`) against its budget for setup, running and total;
         fails naming each job over, its time and its budget.
     python3 scripts/ci_budgets.py time "<check>" -- <command>...
@@ -24,12 +24,13 @@ import resource
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from ci_times import CHECKING_STEP, job_kind
+from own_runners import LABEL
 
 BUDGETS = Path(__file__).resolve().parents[1] / ".github" / "ci-budgets.json"
 PARTS = ("setup", "running", "total")
@@ -72,6 +73,8 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
     lines: list[str] = []
     problems: list[str] = []
     for job in sorted(jobs, key=lambda j: j["name"]):
+        if LABEL not in job["labels"]:
+            continue
         name = budget_name(job["name"])
         if name in budgets.get("unbudgeted", {}):
             continue
@@ -92,6 +95,36 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
             if took[part] > budget[part]
         ]
     return lines, problems
+
+
+def missing_merge_checks(jobs: Sequence[Job], sha: str, suites: Collection[str]) -> list[str]:
+    """Conformance checks without a successful test step on the current merge candidate, of the
+    `suites` its change reaches (scripts/ci_changes.py, SUITES)."""
+    expected: dict[str, str] = {}
+    if "cloud-computer" in suites:
+        expected |= {
+            f"cloud-computer / service ({part})": f"Run scripts/check cloud-computer --shard={part}"
+            for part in ("1/3", "2/3", "3/3")
+        }
+        expected["cloud-computer / conformance"] = (
+            "Run infra/cloud-computer/conformance/in-docker.sh"
+        )
+    if "mac-commands" in suites:
+        expected["mac-commands / box"] = (
+            "Run bun run test tests/main/mac-commands-box.test.ts"
+            " tests/main/coding-jobs-box.test.ts"
+        )
+    passed = {
+        job["name"]
+        for job in jobs
+        if job.get("head_sha") == sha
+        and job.get("conclusion") == "success"
+        and any(
+            step.get("name") == expected.get(job["name"]) and step.get("conclusion") == "success"
+            for step in job.get("steps", [])
+        )
+    }
+    return sorted(expected.keys() - passed)
 
 
 def _run_jobs() -> list[Job]:
@@ -134,11 +167,31 @@ def timed(name: str, command: Sequence[str], budgets: dict[str, Any]) -> int:
 def main(argv: Sequence[str]) -> int:
     budgets = load()
     if argv[:1] == ["jobs"]:
-        lines, problems = over(_run_jobs(), budgets)
+        jobs = _run_jobs()
+        lines, problems = over(jobs, budgets)
         print("\n".join(lines))
         for problem in problems:
             print(f"ci budgets: {problem}")
-        return 1 if problems else 0
+        missing = []
+        if os.environ.get("GITHUB_EVENT_NAME") == "merge_group":
+            sha = os.environ["GITHUB_SHA"]
+            # ci.yml's `changes` says which suites the candidate's change reaches; unsaid, both.
+            suites = {
+                suite
+                for suite, name in (
+                    ("cloud-computer", "CLOUD_COMPUTER"),
+                    ("mac-commands", "MAC_COMMANDS"),
+                )
+                if os.environ.get(name) != "false"
+            }
+            missing = missing_merge_checks(jobs, sha, suites)
+            for name in missing:
+                print(f"ci: {name} has no passing test result for {sha}")
+            if not missing:
+                print(
+                    f"ci: verified {', '.join(sorted(suites)) or 'no suite, none reached'} at {sha}"
+                )
+        return int(bool(problems or missing))
     if argv[:1] == ["time"] and len(argv) > 3 and argv[2] == "--":
         return timed(argv[1], argv[3:], budgets)
     print(__doc__)

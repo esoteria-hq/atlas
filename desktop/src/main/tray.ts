@@ -1,5 +1,5 @@
-// The native menu bar and system tray: Atlas's status, voice, meetings, pages, updates, Send logs to
-// Esoteria off a Mac, and Quit.
+// The native menu bar and system tray: Atlas's status, voice, meetings, pages, updates, Save a debug
+// report… off a Mac, and Quit.
 import { systemAccelerator, keyNameFor, defaultKeys } from "../shared/keys";
 import { app, Menu, type MenuItemConstructorOptions, nativeImage, Tray } from "electron";
 import { join } from "node:path";
@@ -39,9 +39,9 @@ export interface TrayPorts {
   notice(text: string): void;
   /** What needs the user, a line each under the status (main/needs.ts); none when nothing does. */
   needs?(): MenuItemConstructorOptions[];
-  /** Send logs to Esoteria (main/desktop-logs.ts), offered here off a Mac, which has no Help
-   * menu to offer it (app-menu.ts). */
-  sendLogs?(): void;
+  /** Save a debug report… (main/debug-report.ts), offered here off a Mac, which has no Help menu
+   * to offer it (app-menu.ts). */
+  debugReport?(): void;
 }
 
 /** Read live state on every opening. Voice actions run after the native menu gives focus back. */
@@ -82,8 +82,8 @@ function trayMenu(ports: TrayPorts): Menu {
     { type: "separator" },
     { label: "Connectors", click: () => ports.open("connectors") },
     { label: "Settings", click: () => ports.open("settings") },
-    ...(process.platform !== "darwin" && ports.sendLogs
-      ? [{ label: "Send logs to Esoteria", click: () => ports.sendLogs?.() }]
+    ...(process.platform !== "darwin" && ports.debugReport
+      ? [{ label: "Save a debug report…", click: () => ports.debugReport?.() }]
       : []),
     { type: "separator" },
     ...(readyToInstall(state.update)

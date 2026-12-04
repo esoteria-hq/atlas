@@ -20,8 +20,8 @@ from atlas.api.auth import RequireProfileToken
 from atlas.api.background_loops import BackgroundLoops
 from atlas.api.compatibility import RequireDesktopVersion, compatibility
 from atlas.api.contracts.health import Health
+from atlas.api.debug_reports import add_debug_report_routes
 from atlas.api.desktop_crashes import add_desktop_crash_routes
-from atlas.api.desktop_logs import add_desktop_log_routes
 from atlas.api.device_ws import Heard, add_device_routes
 from atlas.api.mac_route_ws import MacRouteRelay, MacRouteTiming, add_mac_route
 from atlas.api.recordings import RecordingProcessor, add_recording_routes
@@ -56,23 +56,23 @@ def source_routes(app: FastAPI, using: Using, instant: InstantSources | None) ->
 
 def http_routes(
     app: FastAPI,
+    using: Using,
     speech_to_text: SpeechToText | None,
     recordings: RecordingProcessor,
     devices: Devices,
     heard: Heard,
     sign_ins: SignIns,
-    cloud_computer: CloudComputer | None,
     loops: BackgroundLoops,
 ) -> None:
     app.get("/client/compatibility")(compatibility)
     add_desktop_crash_routes(app)
-    add_desktop_log_routes(app)
+    add_debug_report_routes(app, using.database, using.clock)
     app.get("/health")(_health(loops))
     add_voice_routes(app, speech_to_text or deepgram_stt.from_config())
     add_recording_routes(app, recordings)
     add_device_routes(app, devices, heard=heard, coding_ended=mac_coding_jobs.ended_with(devices))
     add_sign_in_routes(app, sign_ins)
-    add_screen_routes(app, cloud_computer)
+    add_screen_routes(app, using.cloud_computer)
     app.add_middleware(RequireDesktopVersion)
     app.add_middleware(RequireProfileToken)
 

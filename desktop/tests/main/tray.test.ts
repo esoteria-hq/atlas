@@ -372,26 +372,39 @@ it("shows Windows shortcuts and opens Atlas on click, the menu on right click", 
   expect(native.rows[0]?.label).toBe("Atlas · Connected");
 });
 
-// A Mac has Help, Send logs to Esoteria in its menu bar (app-menu.ts); Windows has no menu bar, so
-// the tray's menu carries it.
-it("offers Send logs to Esoteria off a Mac, where there is no Help menu", () => {
+// Linux has no helper, so fn is never heard there: Dictate is its backup chord.
+it("names Dictate's key as each computer hears it: fn, Right Ctrl, Alt+Shift+Space on Linux", () => {
+  const said = (platform: string) => {
+    vi.stubGlobal("process", { ...process, platform });
+    menu();
+    native.events.get("right-click")?.();
+    return native.rows.find((row) => String(row.label).startsWith("Start dictation"))?.label;
+  };
+  expect(said("darwin")).toBe("Start dictation (fn)");
+  expect(said("win32")).toBe("Start dictation (Right Ctrl)");
+  expect(said("linux")).toBe("Start dictation (Alt+Shift+Space)");
+});
+
+// A Mac has Help, Save a debug report… in its menu bar (app-menu.ts); Windows and Linux have no
+// menu bar, so the tray's menu carries it.
+it("offers Save a debug report… off a Mac, where there is no Help menu", () => {
   vi.stubGlobal("process", { ...process, platform: "win32" });
-  const sendLogs = vi.fn();
+  const debugReport = vi.fn();
   const { ports } = menu();
-  createTray({ ...ports, sendLogs });
+  createTray({ ...ports, debugReport });
   native.events.get("right-click")?.();
 
   const labels = native.rows.filter((row) => row.type !== "separator").map((row) => row.label);
-  expect(labels.slice(-3)).toEqual(["Settings", "Send logs to Esoteria", "Quit Atlas"]);
+  expect(labels.slice(-3)).toEqual(["Settings", "Save a debug report…", "Quit Atlas"]);
   native.rows
-    .find((row) => row.label === "Send logs to Esoteria")
+    .find((row) => row.label === "Save a debug report…")
     ?.click?.({} as never, {} as never, {} as never);
-  expect(sendLogs).toHaveBeenCalledTimes(1);
+  expect(debugReport).toHaveBeenCalledTimes(1);
 
   vi.stubGlobal("process", { ...process, platform: "darwin" });
-  createTray({ ...ports, sendLogs });
+  createTray({ ...ports, debugReport });
   native.events.get("right-click")?.();
-  expect(native.rows.find((row) => row.label === "Send logs to Esoteria")).toBeUndefined();
+  expect(native.rows.find((row) => row.label === "Save a debug report…")).toBeUndefined();
 });
 
 it("recording and Stop remain visible while offline or permissions have been revoked", () => {

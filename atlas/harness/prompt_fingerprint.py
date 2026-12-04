@@ -41,6 +41,7 @@ SOURCES: tuple[str, ...] = (
     "atlas.harness.discovery_prompt",
     "atlas.harness.financial_prompt",
     "atlas.harness.rolodex_prompt",
+    "atlas.harness.rolodex_kept",
     "atlas.harness.rolodex_index",
     "atlas.harness.rep_time",
     "atlas.harness.session_context",
@@ -53,6 +54,8 @@ SOURCES: tuple[str, ...] = (
     "atlas.tools.subagent_types",
     # The names Code changes calls the user's own coding agents by.
     "atlas.coding_agent_kinds",
+    # What the computer whose files Files reads is called: a Mac, a computer or a PC.
+    "atlas.files_computer",
     # The kinds of run, by which the builders pick a prompt and a rebuild re-pins its tools.
     "atlas.store.run_kind",
 )

@@ -56,4 +56,15 @@ every 5 s: while it can't hear fn, Dictate is on a backup chord (⌥⇧Space, th
 pressed as a tap) and goes back to fn by itself once it arms; each reason is logged
 (`[keys] …`), told to every window (`window.atlas.keys.health`) and named once a launch on the
 capsule. Settings → Voice and keys shows why with the button that fixes it; the words live once in
-`src/shared/key-health.ts` (old Atlas FnDoorNotice.tsx).
+`src/shared/key-health.ts` (old Atlas FnDoorNotice.tsx). Linux has no helper, so nothing there
+is said of the tap's trouble, and its keys and the paste hint are named as Windows names them
+(Ctrl, Alt, Win; `pcKeyNames`, `src/shared/keys.ts`); the rail's Search key reads Ctrl K. Its
+Dictate hints (the ask box's `Tap Alt Shift Space to dictate`, the capsule's `… and speak`) name
+the backup chord main holds there, tapped, never fn's Right Ctrl (`dictateKeysNow`,
+`src/shared/key-health.ts`). Everywhere else on Linux fn is named Alt+Shift+Space, the first
+backup chord it stands for (`FN_STAND_IN`, `keyNameFor`): Settings › Voice and keys' Dictate row,
+the tray's `Start dictation (Alt+Shift+Space)`, and the refusal when Talk to Atlas is pressed on
+it. No key is held there (`keysHold`): only the system's shortcuts hear a key, each press a tap
+(`main/key-shortcut.ts`), so both rows say `Tap anywhere to start, and tap again to stop.` with
+no Hold or Tap choice, the Keys group reads `Tap one anywhere on this computer`, and every hint
+says Tap.

@@ -60,19 +60,19 @@ def cancel_bleed(source: Path, target: Path) -> float | None:
     recorded when it heard none. Every sample keeps its time. Returns how many seconds late the
     bleed came, or None when there was none. Raises ValueError for a recording that isn't stereo,
     and av's own error for audio it can't read; `target` is then incomplete."""
-    late = _bleed_delay(_stereo(source))
+    late = _bleed_delay(stereo_samples(source))
     with av.open(str(target), "w", format="flac") as written:
         # av's stubs leave its encoders' packets untyped.
         out: Any = written
         stream: Any = out.add_stream("flac", rate=RATE, layout="stereo")
-        heard = _stereo(source)
+        heard = stereo_samples(source)
         if late is not None:
             # A first pass only learns the room, so the second subtracts from its first second on.
             canceller = _Canceller()
             starts = max(0, late - _AHEAD)
             for _ in _subtracted(heard, starts, canceller):
                 pass
-            heard = _subtracted(_stereo(source), starts, canceller)
+            heard = _subtracted(stereo_samples(source), starts, canceller)
         for stereo in heard:
             frame = av.AudioFrame.from_ndarray(stereo.reshape(1, -1), format="s16", layout="stereo")
             frame.sample_rate = RATE
@@ -87,7 +87,7 @@ def cancel_bleed(source: Path, target: Path) -> float | None:
     return late / RATE
 
 
-def _stereo(source: Path) -> Iterator[Stereo]:
+def stereo_samples(source: Path) -> Iterator[Stereo]:
     """`source` as 16 kHz 16-bit stereo, a piece at a time: (samples, 2) arrays."""
     with av.open(str(source)) as recording:
         heard = recording.streams.audio[0]

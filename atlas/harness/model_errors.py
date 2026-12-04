@@ -2,6 +2,7 @@
 act on it (`failure`), and the plain words the user is told for an HTTP status."""
 
 from atlas.harness.events import RunFailure
+from atlas.model_providers import BusyTries
 from atlas.store import model_holds
 
 ON_OUR_SIDE = "That's on our side, not something you did."
@@ -19,9 +20,12 @@ class ModelError(Exception):
         status: int | None = None,
         retryable: bool | None = None,
         retry_after: float | None = None,
+        busy_tries: BusyTries | None = None,
     ) -> None:
         super().__init__(message)
         self.status = status
+        # The fewer tries the call's route gives a model too busy to answer; None: the usual.
+        self.busy_tries = busy_tries
         # The seconds the API asked to be left before the next try (Retry-After); None: unsaid.
         self.retry_after = retry_after
         self.retryable = (
@@ -29,6 +33,14 @@ class ModelError(Exception):
             if retryable is not None
             else status in (408, 409, 429) or (status is not None and status >= 500)
         )
+
+    def most_tries(self, usual: int, *, side: bool) -> int:
+        """The tries, the first included, a call that failed this way gets: `usual`, or fewer
+        where its route says so of a busy model (`model_providers.BusyTries`), for a run's call
+        or a `side` call beside it."""
+        if self.busy_tries is None:
+            return usual
+        return min(usual, self.busy_tries.side if side else self.busy_tries.run)
 
     @property
     def failure(self) -> RunFailure:
@@ -103,6 +115,18 @@ class YourKeyNeeded(ModelNotSetUp):
 ALLOWANCE_USED_UP = (
     "Your free week's AI allowance is used up. Start a plan and Atlas carries on where it left off."
 )
+
+
+class UsedUpUntil(ModelError):
+    """The user's own provider takes no more calls until `resets_at` (Unix seconds): its free
+    tier's requests for the day are used up. Trying sooner can't work, so a run's turn is never
+    tried again early: work nobody waits on waits for it to renew, as for a plan at its usage limit
+    (`plan_limit.waits`), and the user's own turn ends saying so. A call beside a run is worth
+    trying later (a chat's title), so it is retryable."""
+
+    def __init__(self, message: str, *, resets_at: float, now: float) -> None:
+        super().__init__(message, status=429, retryable=True, retry_after=resets_at - now)
+        self.resets_at = resets_at
 
 
 class InputTooLarge(ModelError):

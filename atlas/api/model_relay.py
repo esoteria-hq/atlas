@@ -13,8 +13,8 @@ key it is refused, saying a coding job still needs one. It goes at a run's reaso
 nothing stored at the API, with each API's own needs (DeepSeek's thought leading each assistant
 turn, its anonymous user id). The call is reserved against the job's task before it goes, so a
 stopped task, a spending cap or, on Atlas's key, a used-up Model allowance refuses it, and is
-traced, naming its
-coding job, and its usage recorded (`coding_job`) as a run's calls are; the worker copies a coding
+traced, naming its coding job, and its usage recorded (`coding_job`) as a run's calls are; the
+engine copies a coding
 job's calls to Langfuse as one trace (`proactive.trace_copy`). Only streamed calls are relayed;
 the stream goes back as the API sent it.
 

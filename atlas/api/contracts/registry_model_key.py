@@ -23,8 +23,10 @@ MODEL_KEY_SAVE = MethodContract(
     ModelKeySaveParams,
     ModelKeyView,
     "Check the user's key with its provider in one free read, then keep it, sealed, for every"
-    " later model call. Refused (invalid params) when the provider refuses it; unavailable when"
-    " the provider can't be asked or the Vault can't be opened. Nothing is kept unless it works.",
+    " later model call; a null key keeps the one saved for the same provider (and a model"
+    " server's at the same address), checked again with the new model. Refused (invalid params)"
+    " when the provider refuses it or there is no key to keep; unavailable when the provider"
+    " can't be asked or the Vault can't be opened. Nothing is kept unless it works.",
 )
 MODEL_KEY_REMOVE = MethodContract(
     "model_key.remove",

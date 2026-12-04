@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
+from atlas import files_computer
 from atlas.memory.layout import SECTIONS
 from atlas.tool_names import current_tool_call
 
@@ -344,10 +345,10 @@ def on_the_mac(verb: Verb, rest: str) -> WordsFor:
 
 
 def read_file(arguments: JsonObject) -> Words | None:
-    """Reading a file on the user's Mac, or what Atlas noted in the Notepad."""
-    return on_the_mac("read", "a file on your Mac")(arguments) or on_the_notepad(
-        "read", "what it noted"
-    )(arguments)
+    """Reading a file on the user's computer (`files_computer`), or what Atlas noted in the
+    Notepad."""
+    on_theirs = on_the_mac("read", f"a file on your {files_computer.word()}")
+    return on_theirs(arguments) or on_the_notepad("read", "what it noted")(arguments)
 
 
 def screenshot(arguments: JsonObject) -> Words | None:

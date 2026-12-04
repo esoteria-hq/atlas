@@ -36,7 +36,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from atlas import config
+from atlas import config, files_computer
 from atlas.api import rolodex_batches as batches
 from atlas.api import rolodex_folders
 from atlas.api import rolodex_notes_handed as notes_handed
@@ -99,29 +99,44 @@ _PEOPLE_WORDS = (
 )
 # How far back the first fill reads mail, calendar, CRM and messages, and documents.
 _MAIL_YEARS, _DOCUMENT_YEARS = 3, 5
-# The device line's connectors for the Mac's files and iMessage, and those sources' names in log.md.
+# The device line's connectors for the Mac's files and iMessage, and iMessage's name in log.md.
 _MAC_FILES, _IMESSAGE = "mac_files", "imessage"
-_MAC_SOURCES = {_IMESSAGE: "imessage", _MAC_FILES: "mac documents"}
+_MAC_SOURCES = {_IMESSAGE: "imessage"}
 
-_DOCUMENTS_WORDS = (
-    "A reading of the user's documents: the Mac was away when the last reading ran and is back."
-    " Read the documents changed since log.md last says documents were read (if never, back"
-    f" {_DOCUMENT_YEARS} years) with ListChangedMacDocuments and Read (its machineId), bring the"
-    " pages up to date, and log `documents | read to <the newest change read>`."
-)
-_CHANGED_WORDS = (
-    "A reading of the user's documents: a document on the Mac changed since they were last read."
-    " Read the documents changed since log.md last says documents were read with"
-    " ListChangedMacDocuments and Read (its machineId), bring every page that cites them up to"
-    " date with what they say now, and log `documents | read to <the newest change read>`."
-)
+
+def _documents() -> str:
+    """The user's documents as a source, by its name in log.md: "mac documents" on a Mac, else
+    by what its computer is called (`files_computer`), "computer documents"."""
+    return f"{files_computer.word().lower()} documents"
+
+
+def _documents_words() -> str:
+    return (
+        f"A reading of the user's documents: the {files_computer.word()} was away when the last"
+        " reading ran and is back. Read the documents changed since log.md last says documents"
+        f" were read (if never, back {_DOCUMENT_YEARS} years) with ListChangedMacDocuments and"
+        " Read (its machineId), bring the pages up to date, and log `documents | read to <the"
+        " newest change read>`."
+    )
+
+
+def _changed_words() -> str:
+    return (
+        f"A reading of the user's documents: a document on the {files_computer.word()} changed"
+        " since they were last read. Read the documents changed since log.md last says documents"
+        " were read with ListChangedMacDocuments and Read (its machineId), bring every page that"
+        " cites them up to date with what they say now, and log `documents | read to <the newest"
+        " change read>`."
+    )
+
+
 # How long the Mac is given to say whether a document changed.
 _ASK_MAC_WITHIN_S = 60
 
 _HEADINGS: dict[ReadingKind, str] = {
     "first_fill": "Rolodex first fill",
     "nightly": "Rolodex reading",
-    "documents": "Rolodex reading of the Mac's documents",
+    "documents": "Rolodex reading of the {computer}'s documents",
     "upload": "Rolodex reading of files the user handed in",
     "glances": "Rolodex reading of Glances",
 }
@@ -167,7 +182,7 @@ def _sources(database: sqlite3.Connection, devices: Devices | None) -> list[tupl
         if devices.switched_on(_IMESSAGE):
             sources.append((_MAC_SOURCES[_IMESSAGE], 0.0))
         if devices.files_open():
-            sources.append((_MAC_SOURCES[_MAC_FILES], 0.0))
+            sources.append((_documents(), 0.0))
     return sources
 
 
@@ -341,9 +356,11 @@ class RolodexReadings:
         owed = owed_fills(database, self._devices)
         # The first fill spends its own limit, the rest the day's, each while it pays for a call.
         least = least_reserved(config.language_model().model, RUN_ANSWER_TOKENS)
-        left = settings.first_fill_usd - rolodex_readings.spent(database, "first_fill")
+        spent = rolodex_readings.spent(database, "first_fill")
+        left = rolodex_readings.left_of(settings.first_fill_usd, spent)
         filling = bool(owed) and rolodex_readings.pays(database, left, least, "first_fill")
-        day_left = settings.daily_usd - rolodex_readings.spent(database, *DAILY, day=day)
+        day_spent = rolodex_readings.spent(database, *DAILY, day=day)
+        day_left = rolodex_readings.left_of(settings.daily_usd, day_spent)
         # The first fill's next reading, when it may start now, is handed what is new itself.
         # Not while the user is still allowing the Mac's folders one after another.
         settling = self._devices is not None and self._devices.files_changing(_FOLDERS_SETTLE)
@@ -377,7 +394,7 @@ class RolodexReadings:
                 local.date(), read_by_it, batches.batch_words(database, batch)
             )
             begun = _owed_as_begun(owed, to_read.waiting(database))
-            documents = any(each.source == _MAC_SOURCES[_MAC_FILES] for each in owed)
+            documents = any(each.source == _documents() for each in owed)
             folders = rolodex_folders.open_now(self._devices) if documents else None
             reading = self._start("first_fill", left, words, day, now, owed=begun, folders=folders)
             if reading is not None:
@@ -464,12 +481,12 @@ class RolodexReadings:
             return "upload", _upload_words(handed_in), uploads, [], None
         # Until the documents' own first fill is done, it reads them; this reads what a reading
         # without the Mac missed after that.
-        documents_filling = any(each.source == _MAC_SOURCES[_MAC_FILES] for each in owed)
+        documents_filling = any(each.source == _documents() for each in owed)
         if self._mac_on_line() and not documents_filling:
             if rolodex_readings.documents_owed(self._database):
-                return "documents", _DOCUMENTS_WORDS, (), [], None
+                return "documents", _documents_words(), (), [], None
             if self._documents_changed:
-                return "documents", _CHANGED_WORDS, (), [], None
+                return "documents", _changed_words(), (), [], None
             unread = self._folders_unread(local.timestamp(), owed)
             if unread:
                 back_to = _years_back(local.date(), _DOCUMENT_YEARS)
@@ -489,7 +506,7 @@ class RolodexReadings:
             or self._documents_changed
             or (self._asking is not None and not self._asking.done())
             or not self._mac_on_line()
-            or any(each.source == _MAC_SOURCES[_MAC_FILES] for each in owed)
+            or any(each.source == _documents() for each in owed)
         ):
             return
         self._documents_asked = hour
@@ -526,7 +543,7 @@ class RolodexReadings:
         opened = rolodex_folders.open_now(self._devices)
         if (
             not opened
-            or any(each.source == _MAC_SOURCES[_MAC_FILES] for each in owed)
+            or any(each.source == _documents() for each in owed)
             or (self._devices is not None and self._devices.files_changing(_FOLDERS_SETTLE))
         ):
             return []
@@ -560,7 +577,7 @@ class RolodexReadings:
                 return None
             task = self._agent.admit(
                 uuid.uuid4().hex,
-                _HEADINGS[kind],
+                _HEADINGS[kind].format(computer=files_computer.word()),
                 trigger="job",
                 toolset="rolodex_reading",
                 model_text=words,
@@ -596,8 +613,9 @@ def _first_fill_words(today: date, owed: list[Owed], batch: str) -> str:
     if owed:
         mail_from = _years_back(today, _MAIL_YEARS)
         documents = (
-            f", the Mac's documents back to {_years_back(today, _DOCUMENT_YEARS)}"
-            if any(each.source == _MAC_SOURCES[_MAC_FILES] for each in owed)
+            f", the {files_computer.word()}'s documents back to"
+            f" {_years_back(today, _DOCUMENT_YEARS)}"
+            if any(each.source == _documents() for each in owed)
             else ""
         )
         words += (

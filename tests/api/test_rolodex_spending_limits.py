@@ -23,6 +23,7 @@ from tests.api.rolodex_readings import (
     DANA,
     connect_crm,
     ended,
+    hosted,
     mail_from_priya,
     quiet,
     readings,
@@ -58,7 +59,7 @@ def _stopped_at_the_limit_with(left: float) -> None:
         database.execute(
             "UPDATE tasks SET spent_usd = ?, status = 'failed', result = ?"
             " WHERE id IN (SELECT task_id FROM rolodex_readings)",
-            (config.rolodex_settings().first_fill_usd - left, SPEND_CAP_REACHED),
+            (100.0 - left, SPEND_CAP_REACHED),
         )
         database.execute("UPDATE rolodex_to_read SET tries = 0, tries_upto = 0")
         database.commit()
@@ -99,6 +100,7 @@ def test_no_first_fill_reading_starts_on_the_cent_its_last_one_left(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
+    hosted()
     config.save_rep_timezone("UTC")
     mail_from_priya(fake_google)
     fake_openai.reply("Read nobody before the limit.")
@@ -120,6 +122,7 @@ def test_no_first_fill_reading_starts_on_the_cent_its_last_one_left(
 def test_the_hourly_reading_carries_the_fill_on_once_its_own_limit_is_spent(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
+    hosted()
     config.save_rep_timezone("UTC")
     fake_openai.reply("Read back a year before the limit.")
     connect_crm("dana@example.com")
@@ -163,3 +166,48 @@ def test_a_reading_stops_at_its_spending_limit(
     assert rpc.call("session.list")["sessions"] == []
     assert rpc.call("approval.list")["cards"] == []
     assert rpc.call("task.list")["tasks"] == []
+
+
+def _caps() -> list[float | None]:
+    with closing(connect()) as database:
+        rows = database.execute(
+            "SELECT t.spend_cap_usd FROM rolodex_readings r JOIN tasks t ON t.id = r.task_id"
+            " ORDER BY r.started_at"
+        ).fetchall()
+    return [cap for (cap,) in rows]
+
+
+def test_a_self_hosted_atlas_reads_on_whatever_its_readings_have_spent(
+    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+) -> None:
+    """The user's own model pays for a self-hosted Atlas's readings, so none has a limit."""
+    config.save_rep_timezone("UTC")
+    fake_openai.reply("Read back a year.")
+    connect_crm("dana@example.com")
+    wait_until(lambda: ended("first_fill") == ["completed"])
+    with closing(connect()) as database:
+        database.execute(
+            "UPDATE tasks SET spent_usd = 1000 WHERE id IN (SELECT task_id FROM rolodex_readings)"
+        )
+        database.commit()
+    fake_openai.reply("Read the day.")
+
+    clock.now = START.replace(hour=21, minute=1)
+
+    wait_until(lambda: ended("nightly") == ["completed"])
+    assert _caps() == [None, None]
+    with closing(connect()) as database:
+        capped = database.execute("SELECT count(*) FROM tasks WHERE spend_cap_usd IS NOT NULL")
+        assert capped.fetchone() == (0,)
+
+
+def test_a_hosted_atlas_caps_its_first_fill_at_its_share_of_the_limit(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    hosted()
+    fake_openai.reply("Read back a year.")
+
+    connect_crm("dana@example.com")
+
+    wait_until(lambda: ended("first_fill") == ["completed"])
+    assert _caps() == [pytest.approx(100.0 * READING_SHARE)]

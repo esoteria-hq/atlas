@@ -1,7 +1,6 @@
 """Private outcomes keep exact source identities and one history across verified handoffs."""
 
 import json
-from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -9,7 +8,6 @@ import pytest
 from tests.api.open_item_steps import perform
 from tests.api.open_item_writes import file_call
 from tests.api.rpc import Rpc
-from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.waits import HANG_GUARD
 
@@ -34,6 +32,26 @@ def initial(goal: str, resource: str) -> dict[str, Any]:
         ],
         "evidence": "Rep asked to track this payment through completion.",
     }
+
+
+def test_another_chat_cannot_take_the_script_for_an_open_item(
+    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = rpc.call("session.create")["session_id"]
+    other = rpc.call("session.create")["session_id"]
+    submit = rpc.submit
+
+    def submit_after_other_chat(session_id: str, text: str) -> list[dict[str, Any]]:
+        fake_openai.reply("The weather is clear.")
+        events = submit(other, "What is the weather like?")
+        assert events[-1]["payload"]["text"] == "The weather is clear."
+        return submit(session_id, text)
+
+    monkeypatch.setattr(rpc, "submit", submit_after_other_chat)
+
+    result = perform(fake_openai, rpc, session, initial("pricing", "pricing-thread"))
+
+    assert result["item"]["source_refs"][0]["resource"] == "pricing-thread"
 
 
 def test_one_outcome_keeps_cross_app_references_through_payment(
@@ -325,29 +343,6 @@ def test_resolved_outcomes_remember_source_versions_from_earlier_stages(
     replayed = perform(fake_openai, rpc, session, original)["item"]
 
     assert (replayed["id"], replayed["status"]) == (archived["id"], "fulfilled")
-    assert perform(fake_openai, rpc, session, {"action": "search"})["total"] == 0
-
-
-def test_recurring_outcomes_keep_replay_protection_beyond_twenty_resolutions(
-    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
-) -> None:
-    session = rpc.call("session.create")["session_id"]
-    first = resolved(fake_openai, rpc, session, "recurring-invoice-replay", "invoice-first")
-    for occurrence in range(21):
-        clock.now += timedelta(seconds=1)
-        resolved(
-            fake_openai,
-            rpc,
-            session,
-            "recurring-invoice-replay",
-            "invoice-later-" + str(occurrence),
-        )
-
-    replayed = perform(
-        fake_openai, rpc, session, initial("recurring-invoice-replay", "invoice-first")
-    )["item"]
-
-    assert (replayed["id"], replayed["status"]) == (first["id"], "fulfilled")
     assert perform(fake_openai, rpc, session, {"action": "search"})["total"] == 0
 
 

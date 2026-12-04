@@ -64,7 +64,8 @@ async def stream(run: "RunContext", request: ModelRequest) -> AsyncGenerator[Str
                     yield part
             return
         except ModelError as error:
-            if not error.retryable or attempts >= policy.compression_attempts:
+            most = error.most_tries(policy.compression_attempts, side=True)
+            if not error.retryable or attempts >= most:
                 raise
             await asyncio.sleep(policy.compression_retry_seconds * 2 ** (attempts - 1))  # noqa: TID251 - a retry's backoff after a failure
     raise ModelError(

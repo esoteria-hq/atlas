@@ -16,6 +16,14 @@ ATLAS_CHROME = (
 )
 
 
+# Said after the chat's "Who you are" only on a self-hosted Atlas, so a hosted chat's prompt keeps
+# its bytes; the about-atlas skill's "A self-hosted Atlas" section opens on it.
+SELF_HOSTED = (
+    "This Atlas is self-hosted: the user runs it on their own computer rather than on Esoteria's "
+    "server, and Esoteria can't see anything it keeps."
+)
+
+
 def your_computer(cloud_computer: bool) -> tuple[str, ...]:
     """Your cloud computer and its desktop for a profile with a `cloud_computer`; else Atlas's
     Chrome when that is where Atlas browses; else the words that it has none."""

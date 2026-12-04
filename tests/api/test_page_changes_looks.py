@@ -5,6 +5,7 @@ profile."""
 
 import threading
 import time
+from collections.abc import Callable
 from contextlib import closing
 from datetime import timedelta
 from typing import Any
@@ -59,14 +60,40 @@ def test_a_long_look_never_holds_the_engine(
     assert all(any(began < turn < ended for turn in turns) for began, ended in watched)
 
 
-def _settled(reads: list[float]) -> int | None:
-    """How many reads there were, once two seconds pass with no more."""
+@pytest.fixture
+def card_looks(monkeypatch: pytest.MonkeyPatch) -> Callable[[int], None]:
+    """Wait for completed looks at the cards page, including looks that reuse its last read."""
+    read = page_changes.PageChanges._read  # pyright: ignore[reportPrivateUsage] - observe reused reads too
+    completed = 0
+
+    def counted(changes: page_changes.PageChanges, pages: Any) -> Any:
+        nonlocal completed
+        moved = read(changes, pages)
+        if any(page == "cards" for page, _ in pages):
+            completed += 1
+        return moved
+
+    def wait(more: int) -> None:
+        target = completed + more
+        until(lambda: completed >= target)
+
+    monkeypatch.setattr(page_changes.PageChanges, "_read", counted)
+    monkeypatch.setattr(page_changes, "LOOK_EVERY", 0.05)
+    return wait
+
+
+def _settled(looks: Callable[[int], None], reads: list[float]) -> int | None:
+    """How many reads there were, once two looks have reused the previous read."""
     read = len(reads)
-    return read if quiet_for(2, lambda: len(reads) > read) else None
+    looks(2)
+    return read if len(reads) == read else None
 
 
 def test_a_page_is_read_again_only_once_the_database_changed_or_a_minute_passed(
-    rpc: Rpc, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    card_looks: Callable[[int], None],
 ) -> None:
     # Reading a busy profile's cards took about 430 ms. Read every second while a desktop was
     # connected, they held the engine at 50-100% CPU, and its calls to Google missed their
@@ -79,18 +106,20 @@ def test_a_page_is_read_again_only_once_the_database_changed_or_a_minute_passed(
         return reading(*asked)
 
     monkeypatch.setattr(executions, "cards_listed", counted)
+    rpc: Rpc = request.getfixturevalue("rpc")
     rpc.event()
     assert until(lambda: reads)
     read = len(reads)
 
     # Several passes come and go with nothing changed: the cards aren't read again.
-    assert quiet_for(3, lambda: len(reads) > read)
+    card_looks(3)
+    assert len(reads) == read
 
     with closing(connect()) as database:
         seed.waiting_cards(database, now=clock().timestamp(), count=1)
     assert until(lambda: len(reads) > read)
     # The engine settles what the new card brought; then the cards rest again.
-    read = until(lambda: _settled(reads))
+    read = until(lambda: _settled(card_looks, reads))
 
     # What the time of day changes (a card fading at its day's end) is told within a minute.
     clock.now = clock.now + timedelta(seconds=page_changes.STILL_EVERY)
@@ -98,7 +127,10 @@ def test_a_page_is_read_again_only_once_the_database_changed_or_a_minute_passed(
 
 
 def test_a_page_slow_to_read_rests_before_its_next_read_however_often_the_database_changes(
-    rpc: Rpc, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    card_looks: Callable[[int], None],
 ) -> None:
     reading = executions.cards_listed
     reads: list[float] = []
@@ -110,13 +142,15 @@ def test_a_page_slow_to_read_rests_before_its_next_read_however_often_the_databa
         return reading(*asked)
 
     monkeypatch.setattr(executions, "cards_listed", slow)
+    rpc: Rpc = request.getfixturevalue("rpc")
     rpc.event()
     assert until(lambda: reads)
     read = len(reads)
 
     with closing(connect()) as database:
         seed.waiting_cards(database, now=clock().timestamp(), count=1)
-    assert quiet_for(2, lambda: len(reads) > read)
+    card_looks(2)
+    assert len(reads) == read
 
     clock.now = clock.now + timedelta(seconds=page_changes.RESTING)
     assert until(lambda: len(reads) > read)

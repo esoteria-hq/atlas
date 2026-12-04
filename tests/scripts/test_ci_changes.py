@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from ci_changes import JOBS, jobs_for, main
+from ci_changes import JOBS, SUITES, jobs_for, main, suites_for
 
 EVERY_JOB = dict.fromkeys(JOBS, True)
 # Every job but the formal models' check, which a known path runs only when a model changes.
@@ -141,10 +141,13 @@ def test_an_example_file_the_desktops_tests_read_runs_them(example: str) -> None
         pytest.param(
             "cloud_computer/tests/fake_opencode.py", id="the OpenCode the coding job tests run"
         ),
+        pytest.param(
+            "atlas/devices/off_limits.json", id="the places off-limits the Mac's Files shares"
+        ),
     ],
 )
 def test_a_coding_agent_file_the_desktop_reads_runs_its_tests(path: str) -> None:
-    assert jobs_for([path]) == EVERY_JOB
+    assert jobs_for([path]) == EVERY_TEST_JOB
 
 
 @pytest.mark.parametrize(
@@ -162,7 +165,16 @@ def test_the_users_own_coding_agents_lockfiles_are_the_engines_side_alone(lockfi
 
 
 def test_the_verify_atlas_skill_is_code_its_tests_cover() -> None:
-    assert jobs_for([".claude/skills/verify-atlas/card_tour.py"]) == EVERY_JOB
+    assert jobs_for([".claude/skills/verify-atlas/card_tour.py"]) == {
+        "python-tests": True,
+        "desktop": False,
+        "real-app": True,
+        "formal": False,
+    }
+
+
+def test_the_installer_runs_app_and_engine_checks_without_model_checking() -> None:
+    assert jobs_for(["scripts/install.sh"]) == EVERY_TEST_JOB
 
 
 def test_a_bundled_skills_instructions_are_what_atlas_ships() -> None:
@@ -243,6 +255,8 @@ def test_a_pull_request_writes_each_jobs_answer_for_its_jobs_to_read(
         "desktop": "false",
         "real-app": "false",
         "formal": "false",
+        "cloud-computer": "false",
+        "mac-commands": "false",
         "python-tests-shards": "[]",
     }
 
@@ -314,3 +328,65 @@ def test_a_diff_it_cant_read_runs_every_job(
     jobs = outputs(tmp_path / "out")
     assert {jobs[job] for job in JOBS} == {"true"}
     assert shards(tmp_path / "out") == EVERY_SHARD
+
+
+def test_a_merge_candidate_runs_the_cloud_computer_suite_only_for_a_change_to_it() -> None:
+    assert suites_for(["cloud_computer/cloud_computer/browser.py"]) == {
+        "cloud-computer": True,
+        "mac-commands": False,
+    }
+    assert suites_for(["infra/cloud-computer/provision.sh"])["cloud-computer"]
+    assert suites_for(["scripts/check"])["cloud-computer"]
+    assert not suites_for(["scripts/check_docs.py"])["cloud-computer"]
+
+
+def test_a_merge_candidate_runs_the_mac_commands_check_only_for_a_change_to_them() -> None:
+    assert suites_for(["desktop/src/main/mac-commands/run.ts"]) == {
+        "cloud-computer": False,
+        "mac-commands": True,
+    }
+    assert suites_for(["desktop/tests/main/processes.ts"])["mac-commands"]
+
+
+def test_a_change_to_neither_runs_neither_suite() -> None:
+    changed = ["atlas/harness/agent.py", "desktop/src/renderer/app/Home.tsx", "docs/notes.md"]
+    assert suites_for(changed) == dict.fromkeys(SUITES, False)
+
+
+def test_a_change_it_cant_read_runs_both_suites() -> None:
+    assert suites_for(None) == dict.fromkeys(SUITES, True)
+
+
+def test_a_merge_candidate_runs_every_job_and_the_suites_its_change_touches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    merge_of(tmp_path, {"cloud_computer/cloud_computer/browser.py": "x = 1\n"})
+    base = subprocess.run(
+        ["git", "rev-parse", "HEAD^1"], cwd=tmp_path, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "merge_group")
+    monkeypatch.setenv("MERGE_BASE", base)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
+
+    main()
+
+    found = outputs(tmp_path / "out")
+    assert all(found[job] == "true" for job in JOBS)
+    assert shards(tmp_path / "out") == EVERY_SHARD
+    assert (found["cloud-computer"], found["mac-commands"]) == ("true", "false")
+
+
+def test_a_merge_candidate_whose_base_cant_be_read_runs_both_suites(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    merge_of(tmp_path, {"docs/notes.md": "notes\n"})
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "merge_group")
+    monkeypatch.setenv("MERGE_BASE", "0" * 40)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
+
+    main()
+
+    found = outputs(tmp_path / "out")
+    assert (found["cloud-computer"], found["mac-commands"]) == ("true", "true")

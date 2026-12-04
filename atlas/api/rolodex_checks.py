@@ -182,13 +182,16 @@ def _land(task: str, heading: str | None, at: str) -> tuple[str, Applied | None]
 
 
 def _left(database: sqlite3.Connection, row: Held) -> float | None:
-    """What is left of the limit the reading spent (None: Glances', which has none)."""
+    """What is left of the limit the reading spent (None: no limit, as for Glances' or on a
+    self-hosted Atlas)."""
     settings = config.rolodex_settings()
     if row.kind == "glances":
         return None
     if row.kind == "first_fill":
-        return settings.first_fill_usd - rolodex_readings.spent(database, "first_fill")
-    return settings.daily_usd - rolodex_readings.spent(database, *DAILY, day=row.day)
+        spent = rolodex_readings.spent(database, "first_fill")
+        return rolodex_readings.left_of(settings.first_fill_usd, spent)
+    spent = rolodex_readings.spent(database, *DAILY, day=row.day)
+    return rolodex_readings.left_of(settings.daily_usd, spent)
 
 
 def _name(row: Held, local: datetime) -> str:

@@ -12,6 +12,7 @@ from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from atlas import files_computer
 from atlas.config import has_cloud_computer
 from atlas.store import devices
 from atlas.store.connections import PROVIDER_NAMES
@@ -205,7 +206,7 @@ _GROUPS: tuple[_Group, ...] = (
         cloud="whole",
     ),
     _Group("shell commands", _tools("Shell"), cloud="whole"),
-    _Group("Mac files", _tools("SearchMacFiles")),
+    _Group("{computer} files", _tools("SearchMacFiles")),
     # Named by what it reaches, not as "Commands" (its switch's name): a request about any app
     # with no connector of its own should bring it to mind.
     _Group("any app's data on the Mac", _tools("Shell"), needs=OnTheMac("mac_commands")),
@@ -403,7 +404,7 @@ def _entries(
 def _missing(group: _Group, context: ToolContext | None) -> str:
     """A group nothing serves, under "Not connected", with which of its providers can be
     connected here when it names them ("CRM (HubSpot can be connected)")."""
-    words = group.missing or group.label
+    words = group.missing or _named(group)
     answers = {name: connectable(context, name) for name in group.providers}
     if not answers or None in answers.values():
         return words
@@ -424,4 +425,9 @@ def _label(group: _Group, connections: Sequence[ServingConnection]) -> str:
         case _:
             named = []
     unique = list(dict.fromkeys(named))
-    return f"{group.label} ({', '.join(unique)})" if unique else group.label
+    return f"{_named(group)} ({', '.join(unique)})" if unique else _named(group)
+
+
+def _named(group: _Group) -> str:
+    """The group's label, the user's computer named as `files_computer` calls it."""
+    return group.label.replace("{computer}", files_computer.word())

@@ -747,7 +747,7 @@ def app_factory() -> FastAPI:
         observe_sources=True,
         learn_your_voice=False,
         run_briefs=False,
-        own_work={"page_changes", "tidy_up", "memory_upkeep", "lessons_review"},
+        own_work={"page_changes", "tidy_up", "memory_upkeep", "lessons_review", "trace_copy"},
         look_every=0.1,
     )
 

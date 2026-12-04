@@ -19,3 +19,19 @@ export function standInRefusal(folder, home) {
     );
   return null;
 }
+
+/** `config` (a profile's config.yaml) with its `files:` setting for a run: Files off where the
+ * engine reads them itself (`atlas/devices/local_folders.py`, a Linux engine), unless `standIn` is
+ * the run's stand-in home, whose Desktop, Documents and Downloads it reads instead of the
+ * computer's own. Every other setting stays as written. */
+export function filesSetting(config, standIn) {
+  const kept = [];
+  let inFiles = false;
+  for (const line of config.split("\n")) {
+    if (/^files:/.test(line)) inFiles = true;
+    else if (inFiles && !/^\s/.test(line)) inFiles = false;
+    if (!inFiles && line !== "") kept.push(line);
+  }
+  const setting = standIn ? `files:\n  home: ${JSON.stringify(standIn)}` : "files: false";
+  return [...kept, setting].join("\n") + "\n";
+}

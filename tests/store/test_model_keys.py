@@ -10,6 +10,7 @@ from contextlib import closing
 import pytest
 from pydantic import SecretStr
 
+from atlas.model_providers import ServerModel
 from atlas.store import model_keys
 from atlas.store.db import connect
 from atlas.store.model_keys import KeyRefused, OwnKey
@@ -48,12 +49,62 @@ def test_a_saved_key_is_sealed_and_opens_only_for_the_models_client(
 def test_a_key_for_a_provider_atlas_doesnt_take_or_that_isnt_a_key_is_refused(
     database: sqlite3.Connection,
 ) -> None:
-    with pytest.raises(KeyRefused, match="doesn't take a key for deepseek"):
-        model_keys.save(database, "deepseek", "deepseek-flash", CLAUDE, now=NOW)
+    with pytest.raises(KeyRefused, match="doesn't take a key for mistral"):
+        model_keys.save(database, "mistral", "mistral-large", CLAUDE, now=NOW)
     with pytest.raises(KeyRefused, match="doesn't look like a key from OpenAI"):
         model_keys.save(database, "openai", "gpt-6-luna", SecretStr("short"), now=NOW)
 
     assert model_keys.saved(database) is None
+
+
+def test_a_model_server_is_kept_with_its_address_and_what_its_check_found_with_no_key(
+    database: sqlite3.Connection,
+) -> None:
+    found = ServerModel("http://127.0.0.1:11434/v1", window=131_072, acts=True, sees=False)
+
+    model_keys.save(database, "model-server", " qwen3:4b ", SecretStr(""), now=NOW, server=found)
+
+    assert model_keys.saved(database) == OwnKey("model-server", "qwen3:4b", NOW, server=found)
+    opened = model_keys.opened(database)
+    assert opened is not None and opened.key.get_secret_value() == ""
+    assert opened.own.server == found
+
+
+def test_a_model_server_with_a_key_keeps_it_sealed(database: sqlite3.Connection) -> None:
+    found = ServerModel("https://gpu.example.com/v1", window=None, acts=True, sees=True)
+    token = SecretStr("vllm-token-for-the-gpu-box")
+
+    model_keys.save(database, "model-server", "qwen3-32b", token, now=NOW, server=found)
+
+    opened = model_keys.opened(database)
+    assert opened is not None and opened.key.get_secret_value() == token.get_secret_value()
+    stored = database.execute("SELECT sealed FROM own_model_key").fetchone()[0]
+    assert token.get_secret_value().encode() not in bytes(stored)
+
+
+def test_a_model_server_needs_its_address_and_a_provider_never_takes_one(
+    database: sqlite3.Connection,
+) -> None:
+    found = ServerModel("http://127.0.0.1:11434/v1", window=131_072, acts=True, sees=True)
+    with pytest.raises(KeyRefused, match="Type the address of your model server"):
+        model_keys.save(database, "model-server", "qwen3:4b", SecretStr(""), now=NOW)
+    with pytest.raises(KeyRefused, match="doesn't look like a key from Anthropic"):
+        model_keys.save(database, "anthropic", "claude-sonnet-5-5", SecretStr(""), now=NOW)
+    with pytest.raises(KeyRefused, match="takes no address"):
+        model_keys.save(database, "anthropic", "claude-sonnet-5-5", CLAUDE, now=NOW, server=found)
+
+    assert model_keys.saved(database) is None
+
+
+def test_saving_a_providers_key_after_a_model_server_forgets_the_servers_address(
+    database: sqlite3.Connection,
+) -> None:
+    found = ServerModel("http://127.0.0.1:11434/v1", window=131_072, acts=True, sees=True)
+    model_keys.save(database, "model-server", "qwen3:4b", SecretStr(""), now=NOW, server=found)
+
+    model_keys.save(database, "anthropic", "claude-sonnet-5-5", CLAUDE, now=NOW + 1)
+
+    assert model_keys.saved(database) == OwnKey("anthropic", "claude-sonnet-5-5", NOW + 1)
 
 
 def test_a_refused_key_stays_refused_until_a_new_one_is_saved(

@@ -2,6 +2,18 @@
 
 Run records, Traces of every model and tool call and how long they are kept, desktop beats, run marks, Rerun and test sets. Moved from `atlas/harness/AGENTS.md`.
 
+- **Copies go to the user's own Langfuse, off until they set one up** (`langfuse_config.py`;
+  `docs/adr/2026-12-03-a-self-hosted-atlas-copies-traces-only-to-the-users-own-langfuse.md`).
+  `atlas langfuse set <address>` takes the project's public and secret keys on stdin (asked for
+  at a terminal, the secret unechoed), refuses an address that isn't http(s) or keys that
+  aren't `pk-lf-`/`sk-lf-` before writing anything, then saves the address in config.yaml's
+  `langfuse:` and the keys in the profile's key file (`paths.key_file`, 0600, its other lines
+  kept byte for byte); `atlas langfuse off` takes both out. The engine copies every
+  `trace_copy.EVERY` seconds and reads both files at each copy (the key file's keys before the
+  environment's), so either takes effect within seconds, with no restart. `atlas langfuse check`
+  sends a canary run to that Langfuse and removes it (`langfuse_check.py`), leaving only an empty
+  `conformance` test set. Traces recorded while it was off wait in `trace_outbox` and go once it
+  is on; copies already in Langfuse stay there after `off`.
 - **Every run is recorded** (`run_record.py`, `store/runs.py`;
   `docs/adr/2026-10-17-traces-stay-in-the-profile-and-copy-to-a-private-langfuse.md`). As a
   task's execution starts, `Agent._task_events` begins its run (session, task, trigger, toolset,
@@ -96,11 +108,11 @@ Run records, Traces of every model and tool call and how long they are kept, des
   `atlas trace show` lists them after the calls ("carried out on its card's press"), and
   `atlas trace timeline` says when each card was decided and when its press ended, with its
   problem. A failed one marks an ended run `tool_failure` (`run_marks.flag_tool_failure`). A
-  press never travels in its run's copy (`trace_spans.run_spans` leaves it out): the worker alone
+  press never travels in its run's copy (`trace_spans.run_spans` leaves it out): the copy alone
   sends it, alone, into the run's trace (`trace_outbox.queue_card_presses`,
   `trace_spans.tool_spans`, under the run's root with the run's shared attributes), once its
   record is final (one Atlas can't tell went yet is never sent), never copied
-  (`trace_tool_calls.copied_at`, -1 when an Admin discarded it), and its run has ended with no
+  (`trace_tool_calls.copied_at`, -1 when someone discarded it), and its run has ended with no
   copy of its own still waiting, so the root span arrives first; a run whose copy Langfuse
   refused holds none back. Its record decides what goes, not the API process, so no race can
   lose a press or send it twice, and a release that drops outbox items it doesn't know loses none.
@@ -113,7 +125,7 @@ Run records, Traces of every model and tool call and how long they are kept, des
   Trace and copy (`forget_all`). Langfuse keeps a copy 90 days (`trace_outbox.KEPT_THERE`, our
   own expiry: its retention setting is paid), its test items kept; job runs' calls and side
   calls, which have no session, last 90 days in the profile too (`traces.drop_job_calls_before`).
-  A side call made outside any run or job reaches Langfuse too: the worker's copy queues each one
+  A side call made outside any run or job reaches Langfuse too: the copy queues each one
   settled and never copied, oldest first (`trace_outbox.queue_side_calls`; one still `going`
   waits, one the engine was killed during goes once `settle_interrupted` cuts it, one answered
   waits up to a minute for its caller to record its kind; one waiting already or refused is
@@ -124,8 +136,8 @@ Run records, Traces of every model and tool call and how long they are kept, des
   launching chat its session, the coding job, its task and the run whose tool call launched it in
   its metadata. Langfuse files a span sent again as a second copy, so a coding job's root span
   goes with its first export only (its end is that export's last call) and each later export
-  carries only calls never taken (`trace_calls.copied_at`, set once Langfuse took them; -1 when an
-  Admin discarded the calls a refused export carried, never the job's calls made since). Every
+  carries only calls never taken (`trace_calls.copied_at`, set once Langfuse took them; -1 when
+  someone discarded the calls a refused export carried, never the job's calls made since). Every
   other side call is a trace of its own named for its kind (`trace_spans.side_spans`). Their
   copies expire after 90 days, and deleting the launching chat or Forget everything deletes
   them, an export in flight fenced by the exact calls it carried
@@ -183,7 +195,7 @@ Run records, Traces of every model and tool call and how long they are kept, des
   session. Exports, score writes and dataset saves recheck the source after successful or uncertain sends and
   requeue deletion when it vanished while the send was in flight; job exports fence their exact
   call identities across Forget everything. Outbox identities never get reused by late
-  acknowledgments. A copy that fails in Atlas itself (a Trace it can't read back) waits for its own retry and holds up none behind it; a job run whose worker was killed during it is queued by the next worker's first copy (`trace_outbox.queue_jobs_left`). Whole-run Reruns restore recorded settings, accounts, full task authority and
+  acknowledgments. A copy that fails in Atlas itself (a Trace it can't read back) waits for its own retry and holds up none behind it; a job run whose process was killed during it is queued by the engine's first copy after (`trace_outbox.queue_jobs_left`). Whole-run Reruns restore recorded settings, accounts, full task authority and
   active history (`rerun_state.py`, captured by the run's record) before rebuilding today's prompt, reinserting recorded text rows after pruning.
   Older Traces without that full versioned snapshot refuse whole Reruns, as does a run of
   Atlas's own whose start went after 7 days (saying so); its single calls still Rerun. Later real-family Stop

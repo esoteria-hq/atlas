@@ -7,6 +7,10 @@ user's chats keep this rule. Amended 2026-11-16: the machine has a public addres
 go out (the account has no NAT gateway, and it needs Docker's images and Session Manager); its
 security group lets in only the server, so "no public address" below reads "nothing reaches it
 from the internet".
+Amended 2026-12-03 by
+`docs/adr/2026-12-03-a-self-hosted-atlas-copies-traces-only-to-the-users-own-langfuse.md`: a
+self-hosted Atlas copies Traces only to the user's own Langfuse, off until they set it up; the
+Langfuse of Esoteria's below is no longer where a copy goes.
 
 Atlas could not show what a run actually sent and received: the Task note is rebuilt on every
 call and never stored, and prompt rebuilds, narrowing, compression, pruning and migrations

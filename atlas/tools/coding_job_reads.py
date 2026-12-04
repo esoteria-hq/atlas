@@ -38,9 +38,9 @@ _REPOSITORIES_PAGE = 100
 # How long the Mac has to answer `projects`: its walk of the home folder stops itself at five
 # seconds (desktop/src/main/project-folders/find.ts).
 _PROJECTS_S = 30
-_PROJECTS_ON_WINDOWS = (
-    "Project folders are read only on a Mac, and the user's computer with Commands on is a"
-    " Windows PC."
+_PROJECTS_NOT_ON_A_MAC = (
+    "Project folders are read only on a Mac, and the user's computer with Commands on is"
+    " {computer}."
 )
 # The folders of the home folder macOS keeps Atlas out of until the user lets it in.
 _GUARDED = {"desktop": "Desktop", "documents": "Documents", "downloads": "Downloads"}
@@ -152,10 +152,10 @@ def places(_args: JsonObject, context: ToolContext) -> str:
         else set[str]()
     )
     for device in stored_devices.with_connector(context.database, COMMANDS):
-        mac = device.platform != "windows"
+        mac = device.platform == "macos"
         listed.append(
             {
-                "where": "mac" if mac else "windows",
+                "where": "mac" if mac else device.platform,
                 "name": device.name,
                 "device_id": device.id,
                 "ready": mac and device.id in on_line,
@@ -178,7 +178,7 @@ def places(_args: JsonObject, context: ToolContext) -> str:
 async def projects(args: JsonObject, context: ToolContext) -> str:
     """The user's Project folders on their Mac with Commands on: each git project's name, path,
     branch and the GitHub repository its origin names, read there without running git."""
-    mac = the_mac(args, context, on_windows=_PROJECTS_ON_WINDOWS)
+    mac = the_mac(args, context, not_a_mac=_PROJECTS_NOT_ON_A_MAC)
     if isinstance(mac, str):
         return tool_error(mac)
     answered = await asked_projects(context, mac)

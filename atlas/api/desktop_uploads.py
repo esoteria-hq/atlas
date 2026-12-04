@@ -1,6 +1,6 @@
-"""What a desktop sends the user's own Atlas server for the developer to read (its crash reports,
-its log): each kept privately in a folder of the profile's home, named by when it came and the
-desktop that sent it, only the newest few kept
+"""What a desktop sends the user's own Atlas server for the developer to read (its crash reports):
+each kept privately in a folder of the profile's home, named by when it came and the desktop that
+sent it, only the newest few kept
 (docs/adr/2026-11-02-desktop-crash-reports-go-to-the-users-own-server.md)."""
 
 import asyncio
@@ -30,15 +30,12 @@ class Kept:
     # What a refused upload is told: one too big, one empty.
     too_big: str
     empty: str
-    # What every upload starts with (gzip's magic bytes), and what one that doesn't is told.
-    starts: bytes = b""
-    not_it: str = ""
 
 
 async def keep_upload(request: Request, kept: Kept) -> tuple[str, int]:
     """The request's body kept 0600 in `kept.folder` (made 0700, or made so again) as
     `<id><suffix>`, its oldest beyond `kept.newest` deleted; returns the id and its size. Refuses
-    one past `max_bytes` (413), empty or not starting as it must (400), keeping nothing."""
+    one past `max_bytes` (413) or empty (400), keeping nothing."""
     version = request.headers.get(CLIENT_VERSION_HEADER, "")
     # Named by when it came, so the names sort oldest first, and by the desktop that sent it.
     name = "-".join(
@@ -60,8 +57,6 @@ async def keep_upload(request: Request, kept: Kept) -> tuple[str, int]:
                 raise HTTPException(413, kept.too_big)
         if not body:
             raise HTTPException(400, kept.empty)
-        if not body.startswith(kept.starts):
-            raise HTTPException(400, kept.not_it)
         await asyncio.to_thread(_write, staged, body)
         os.replace(staged, kept.folder / f"{name}{kept.suffix}")
     finally:

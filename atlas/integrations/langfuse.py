@@ -1,4 +1,4 @@
-"""Esoteria's own Langfuse (v4), reached over its OpenTelemetry intake and public API: Traces sent
+"""The user's own Langfuse (v4), reached over its OpenTelemetry intake and public API: Traces sent
 as OTLP JSON spans, traces deleted, scores written, dataset items saved.
 
 Langfuse queues what it is sent, so a success says it took it, not that it is stored yet. A

@@ -50,7 +50,7 @@ from atlas.tools.line_pages import (
     numbered,
     offset_of,
 )
-from atlas.tools.mac_files import ON_THE_MAC, read_on_mac
+from atlas.tools.mac_files import ON_THE_MAC, read_on_mac, worded
 from atlas.tools.registry import (
     AsItRuns,
     Effects,
@@ -737,6 +737,7 @@ register(
     "Read",
     _READ_SCHEMA,
     read,
+    in_toolset=lambda _toolset: worded(_READ_SCHEMA),
     namespace="atlas",
     step=Step(("read", "a file on the cloud computer"), about=step_words.read_file),
     status="reading",
@@ -746,6 +747,7 @@ register(
     "SearchFiles",
     _SEARCH_SCHEMA,
     search_files,
+    in_toolset=lambda _toolset: worded(_SEARCH_SCHEMA),
     namespace="atlas",
     step=Step(
         ("search", "files on the cloud computer"),

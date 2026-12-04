@@ -64,8 +64,10 @@ _PROJECTS_S = 30
 # How long the Mac has to remove a job's folder: its repository's dependencies and builds with it.
 _REMOVE_S = 120
 _OFFER = " Offer to run it on the cloud computer instead (launch again with where: cloud_computer)."
-_WINDOWS = (
-    "Coding jobs run only on a Mac, and the user's computer with Commands on is a Windows PC, so"
+# What a computer that isn't a Mac is, as a refused job names it.
+_NOT_A_MAC = {"windows": "a Windows PC", "linux": "a Linux computer"}
+_ONLY_A_MAC = (
+    "Coding jobs run only on a Mac, and the user's computer with Commands on is {computer}, so"
     " nothing started."
 )
 # The coding skills a coding job is given wherever it runs (cloud_computer/coding_agent/skills/,
@@ -506,10 +508,10 @@ async def remove(job: Job, context: ToolContext) -> str | None:
     return json.dumps(said, ensure_ascii=False)
 
 
-def the_mac(args: JsonObject, context: ToolContext, *, on_windows: str) -> OnTheLine | str:
+def the_mac(args: JsonObject, context: ToolContext, *, not_a_mac: str) -> OnTheLine | str:
     """The Mac with Commands on that coding work goes to: the one its card was decided for or the
     call names, else the one the user used last; else why there is none, in plain words, and
-    `on_windows` for a Windows computer."""
+    `not_a_mac` (naming the {computer}) for a computer that isn't a Mac."""
     devices = context.devices
     if not isinstance(devices, Devices):
         return "This Atlas can't reach the user's computers."
@@ -518,14 +520,14 @@ def the_mac(args: JsonObject, context: ToolContext, *, on_windows: str) -> OnThe
     chosen = next((d for d in on if d.device_id == named), None) if named else next(iter(on), None)
     if chosen is None:
         return devices.unreachable(COMMANDS, named)
-    if chosen.platform == "windows":
-        return on_windows
+    if chosen.platform != "macos":
+        return not_a_mac.format(computer=_NOT_A_MAC.get(chosen.platform, "not a Mac"))
     return chosen
 
 
 def _computer(args: JsonObject, context: ToolContext) -> OnTheLine | str:
     """The Mac the job goes to (`the_mac`), or why there is none, offering the cloud computer."""
-    chosen = the_mac(args, context, on_windows=_WINDOWS)
+    chosen = the_mac(args, context, not_a_mac=_ONLY_A_MAC)
     return tool_error(chosen + _OFFER) if isinstance(chosen, str) else chosen
 
 

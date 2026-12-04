@@ -77,3 +77,47 @@ def test_main_keeps_the_times_durations_from_ci_wrote_and_whose_they_are(repo: P
 
     assert (folder / "engine.json").read_text() == '{"tests/test_a.py": 9.0}'
     assert (folder / "source.txt").read_text() == "merge-queue run 44966236388 of abc123\n"
+
+
+def test_each_shard_can_use_the_selector_output_without_the_cache_directory(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache = kept(repo / "test-times")
+    output = repo / "github-output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+
+    shard_times.main(["chosen", str(cache), "test-times-12"])
+
+    name, payload = output.read_text().strip().split("=", 1)
+    assert name == "times"
+    for path in shard_times.FILES.values():
+        path.write_text("{}")
+    monkeypatch.setenv("SHARD_TIMES", payload)
+
+    shard_times.main(["use"])
+
+    assert json.loads(shard_times.FILES["engine.json"].read_text()) == {"tests/test_a.py": 1.0}
+    assert json.loads(shard_times.FILES["desktop.json"].read_text()) == {
+        "files": {"tests/a.test.ts": 5}
+    }
+
+
+def test_a_shard_stops_when_its_selector_output_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SHARD_TIMES", raising=False)
+
+    with pytest.raises(SystemExit, match="missing shard times"):
+        shard_times.main(["use"])
+
+
+def test_each_shard_keeps_committed_times_when_the_selector_found_no_cache(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    output = repo / "github-output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+
+    shard_times.main(["chosen", str(repo / "missing-cache")])
+    monkeypatch.setenv("SHARD_TIMES", output.read_text().strip().split("=", 1)[1])
+    shard_times.main(["use"])
+
+    assert json.loads(shard_times.FILES["engine.json"].read_text()) == {"tests/test_a.py": 9.0}
+    assert json.loads(shard_times.FILES["desktop.json"].read_text()) == {"files": {}}

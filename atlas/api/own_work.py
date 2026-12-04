@@ -4,9 +4,9 @@ services the work and the requests share (the database, the clients, the session
 one-off background tasks, `_services`), then the work, which needs them: the chores as it starts,
 its loops, each step of the pass loop in order (task recovery's upkeep, Atlas's rounds, the
 Coordinator, ready work taken up last) with the memory upkeep's, the skill review's and the Lessons
-review's jobs looked for beside them, the restart yield, and the loops that stop with task recovery
-before it, which need it. `OwnWork` names the concerns only `atlas serve` runs, which tests ask
-for one by one."""
+review's jobs looked for beside them and the copy of Traces to the user's Langfuse, the restart
+yield, and the loops that stop with task recovery before it, which need it. `OwnWork` names
+the concerns only `atlas serve` runs, which tests ask for one by one."""
 
 import asyncio
 import logging
@@ -47,6 +47,7 @@ from atlas.api.card_endings import CardEndings
 from atlas.api.coordinator import Coordinator
 from atlas.api.custom_mcp import HostedMcp
 from atlas.api.day_starters import RoundEnds
+from atlas.api.engine_device import EngineDevice
 from atlas.api.engine_jobs import LOOK_STALLS_AFTER, EngineJobs
 from atlas.api.engine_work import PASSES, Concern, Every, EveryPass, Loop
 from atlas.api.glance_prune import GlancePrune
@@ -78,7 +79,7 @@ from atlas.integrations.outbound_watchdog import Systemd, outbound_check, watchd
 from atlas.integrations.tavily import Tavily
 from atlas.integrations.typesafe import Decider, typesafe_from_config
 from atlas.memory.store import convert_old_files
-from atlas.proactive import guest_asks, next_check_wakes, scheduler
+from atlas.proactive import guest_asks, next_check_wakes, scheduler, trace_copy
 from atlas.side_model import SideModel
 from atlas.skills import catalog as skill_catalog
 from atlas.store import (
@@ -114,6 +115,8 @@ type OwnWork = Literal[
     "page_changes",
     "rolodex_overviews",
     "day_starters",
+    "trace_copy",
+    "engine_files",
 ]
 ALL_OWN_WORK: frozenset[OwnWork] = frozenset(get_args(OwnWork.__value__))
 
@@ -497,15 +500,18 @@ def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
 
 def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     """Atlas's own ticks, each deciding itself whether it is due: a revealed approval shown, the
+    engine's own Device kept on the device line (Files on its computer, `engine_device`), the
     round, the day's starters prepared again once a round has ended, the Coordinator, the changes
     waiting on their thread, new cards settled before their notices ring, cards past their end
     time withdrawn, the hourly tidy-up of Home, the Rolodex's reading and the day's Glance prune;
     the clients told of changed pages, and the Rolodex pages' overviews written ahead, each in a
     loop of its own; then the hourly memory upkeep and the weekly skill review, jobs looked for in
-    loops of their own. A due round starts before reports waiting, so they never hold the hour's
-    round back."""
+    loops of their own, and the copy of Traces to the user's Langfuse. A due round starts
+    before reports waiting, so they never hold the hour's round back."""
     agent, database, devices = engine.agent, engine.using.database, engine.devices
     optional: list[Concern] = []
+    if "engine_files" in work:
+        optional.append(Concern("engine_files", cadence=EveryPass(EngineDevice(devices).tick)))
     if "rounds" in work:
         optional.append(Concern("rounds", cadence=EveryPass(Rounds(agent, database, devices).tick)))
     if "day_starters" in work:
@@ -554,7 +560,7 @@ def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
         ticks.append(
             Concern("rolodex_overviews", cadence=Loop(lambda: rolodex_overviews.follow(writer)))
         )
-    return [*ticks, *_upkeep_jobs(engine, work)]
+    return [*ticks, *_upkeep_jobs(engine, work), *_trace_copy(engine, work)]
 
 
 def _upkeep_jobs(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
@@ -580,6 +586,24 @@ def _upkeep_jobs(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
             upkeep_jobs.concern("lessons_review", upkeep_jobs.lessons_review(using, lessons))
         )
     return jobs
+
+
+def _trace_copy(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
+    """The copy of this profile's Traces to the user's own Langfuse, in a loop of its own so a slow
+    Langfuse holds back no pass; with none set up, each copy sends nothing."""
+    if "trace_copy" not in work:
+        return []
+    copy, using = trace_copy.copier(), engine.using
+    return [
+        Concern(
+            "trace_copy",
+            cadence=Every(
+                lambda: trace_copy.EVERY,
+                lambda: copy(using),
+                failed="copying Traces to Langfuse failed; the next copy tries again",
+            ),
+        )
+    ]
 
 
 def _waiting_cards(engine: Engine) -> list[Concern]:

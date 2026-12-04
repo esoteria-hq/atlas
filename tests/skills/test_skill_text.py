@@ -44,6 +44,19 @@ def test_about_atlas_names_the_pages_as_the_app_does_and_where_results_and_files
     assert "stays in Atlas" in said and "Only when the user asks for it in their Drive" in said
 
 
+def test_about_atlas_says_what_is_true_of_a_self_hosted_atlas_where_it_differs() -> None:
+    said = _said("about-atlas")
+    self_hosted = said.split("\n## A self-hosted Atlas\n", 1)[1].split("\n## ", 1)[0]
+
+    assert "Your instructions say when this Atlas is self-hosted" in self_hosted
+    assert "Esoteria can't see anything it keeps" in self_hosted
+    assert "no Atlas plan, Billing, Invite or website" in self_hosted
+    assert "isn't in Esoteria's cloud" in self_hosted
+    assert "only while that computer is on and awake" in self_hosted
+    assert "No app tells this Atlas the moment something changes" in self_hosted
+    assert said.index("## A self-hosted Atlas") < said.index("## Where the user works with Atlas")
+
+
 def test_a_routines_results_never_come_back_to_the_chat_that_set_it_up() -> None:
     said = _said("writing-routines")
 

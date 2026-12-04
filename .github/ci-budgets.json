@@ -18,6 +18,16 @@
       },
       "why": "on our own machine's 12 cores (PR #676, 30 Nov) pyright takes 38 s, 25 s on Blacksmith's 16, and the part 54 s; its setup took 12-16 s in the merge queue once each job checked out into an empty folder (runs 46399394251 and 46400506143)"
     },
+    "cloud-computer / service (shard)": {
+      "setup": 12,
+      "running": 170,
+      "total": 180,
+      "target": {
+        "running": 30,
+        "total": 35
+      },
+      "why": "23 successful service shards on esoteria-ci on 3 Dec measured 8 s setup, 143 s running and 158 s total at p95"
+    },
     "python-tests (shard)": {
       "setup": 70,
       "running": 230,

@@ -48,16 +48,23 @@ export const ONLY_ON_A_VERIFY_RUN: readonly Channel[] = [
 
 /** On a verify run, chooses an item of the app menu `menu` builds, by its id, as a click on it
  * would: the menu bar is the Mac's alone and out of the driver's reach, so this is how a run
- * reaches Help's items. */
-export function serveVerifyMenu(menu: () => Menu, argv: readonly string[] = process.argv): void {
+ * reaches Help's items. Answers sent with the choice go to `answering`, which hands them to the
+ * next debug report's dialogs and resolves with what came of it; null when it can't read them. */
+export function serveVerifyMenu(
+  menu: () => Menu,
+  answering: (answers: unknown) => Promise<string> | null,
+  argv: readonly string[] = process.argv,
+): void {
   if (!isVerifyRun(argv)) return;
   answer(verifyEdge, {
-    menuItem: async (_event, id: unknown) => {
+    menuItem: async (_event, id: unknown, answers: unknown) => {
       const item = typeof id === "string" ? menu().getMenuItemById(id) : null;
       if (!item) return false;
+      const came = answers === undefined ? null : answering(answers);
+      if (answers !== undefined && !came) throw new Error("The dialogs' answers aren't readable");
       // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- Electron types MenuItem.click as Function; a click takes no arguments
       item.click();
-      return true;
+      return came ? await came : true;
     },
   });
 }

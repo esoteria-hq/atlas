@@ -16,6 +16,8 @@ sent one there (runs 2026-11-17-12-29-49-88020, 2026-11-17-13-11-00-69088)."""
 
 from dataclasses import dataclass
 
+from atlas import files_computer
+from atlas.devices import local_folders
 from atlas.devices.devices import Devices
 from atlas.tools.on_the_mac import ask_mac
 from atlas.tools.registry import ToolContext, tool_error
@@ -71,18 +73,29 @@ def open_folders(context: ToolContext, device_id: str | None) -> OpenFolders | N
     devices = context.devices
     if not isinstance(devices, Devices):
         return None
+    named = devices.called(device_id, _CONNECTOR) if device_id is not None else None
+    device_id = named.device_id if named is not None else device_id
     mac = next((d for d in devices.files_open() if device_id in (None, d.device_id)), None)
     if mac is None or mac.files_open is None:
         return None
     return OpenFolders(
-        mac.device_id, [path for folder, path in _FOLDERS.items() if folder in mac.files_open]
+        mac.device_id,
+        [
+            _FOLDERS.get(folder) or local_folders.shown(folder)
+            for folder in dict.fromkeys((*_FOLDERS, *local_folders.NAMES))
+            if folder in mac.files_open
+        ],
     )
 
 
 def _refused(context: ToolContext, path: str, device_id: str | None) -> str:
     reach = open_folders(context, device_id)
     folders = _AS_SWITCHED_ON if reach is None else _and(reach.folders)
-    return tool_error(_OWN_REACH.format(path=path, folders=folders))
+    refused = _OWN_REACH.format(path=path, folders=folders)
+    if not files_computer.on_a_mac():
+        # Off a Mac chat too reaches only the folders Files reads.
+        refused = refused.replace("; the rest of the Mac only when the user asks.", ".")
+    return tool_error(refused)
 
 
 async def out_of_own_reach(
@@ -93,7 +106,7 @@ async def out_of_own_reach(
         return None
     if not folder and _a_folder(context, path, device_id):
         return tool_error(_A_FOLDER.format(path=path))
-    if not path.startswith("~/"):
+    if not path.startswith("~/") and not _in_a_folder_named_as_it_is(context, path, device_id):
         return _refused(context, path, device_id)
     answered = await ask_mac(
         context,
@@ -148,6 +161,21 @@ def _a_folder(context: ToolContext, path: str, device_id: str | None) -> bool:
     file would only be refused as out of reach (live, run 2026-11-17-13-33-31-16239)."""
     reach = open_folders(context, device_id)
     return path.rstrip("/") in ("~", *(reach.folders if reach else ()))
+
+
+def _in_a_folder_named_as_it_is(context: ToolContext, path: str, device_id: str | None) -> bool:
+    """Whether `path` is in an open folder of Files that its Device names as it is, not from `~`:
+    the documents the engine's own Device reads where Docker mounts them (`/documents`). A Mac
+    names every folder from `~`."""
+    reach = open_folders(context, device_id)
+    return reach is not None and any(
+        not folder.startswith("~") and _within(path, folder) for folder in reach.folders
+    )
+
+
+def _within(path: str, folder: str) -> bool:
+    root = folder.rstrip("/")
+    return path.rstrip("/") == root or path.startswith(root + "/")
 
 
 def _and(folders: list[str]) -> str:

@@ -44,6 +44,14 @@ artifact.
 
 ## Atlas's own, kept beside v2
 
+- Who you are ends, on a self-hosted Atlas alone (`config.self_hosted`: no gateway serves the
+  profile), with `SELF_HOSTED`: the user runs this Atlas on their own computer rather than on
+  Esoteria's server, and Esoteria can't see anything it keeps. A hosted chat's prompt keeps its
+  bytes. It is what tells the model which of about-atlas's facts hold: that skill's "A
+  self-hosted Atlas" section (no Billing, Invite or website; its browser on the user's computer;
+  no app's instant notices; a debug report to report a problem) opens on "Your instructions say
+  when this Atlas is self-hosted", so a question about privacy, payment or where Atlas runs is
+  answered as true of the Atlas the user runs, not of Esoteria's server.
 - Untrusted content ends with what a service's automated notice settles (`CHECKED_NOTICES`, the
   chat's and Compose's): every email read to the model carries a `sender_check`, the receiving
   mail server's word on who sent it (`mail_evidence.sender_check`), and a notice that passed for
@@ -178,7 +186,9 @@ artifact.
   only first step is that skill; evals/skill_picking); what a page already holds, so mail isn't
   searched for it; and how the hourly Rolodex reading keeps the pages, so a missing page isn't taken
   for a stranger. The round's People and companies and the main instructions' Rolodex sentences say
-  them too.
+  them too. Where the engine's own Device reads the user's files (a Self-hosted Atlas off a Mac),
+  the reading's last source is "the documents on their computer" (or PC) instead of "Mac"
+  (`how_it_is_kept`, `files_computer`).
 - Memory opens with "What you keep, and where" (`chat_sections.what_you_keep`): one line a
   file it keeps, with where each
   is and the tool that reaches it: USER.md and MEMORY.md in `<memory_context>`, the daily files

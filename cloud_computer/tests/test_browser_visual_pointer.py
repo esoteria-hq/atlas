@@ -179,12 +179,25 @@ def test_timeout_releases_a_pressed_pointer_before_reporting_uncertainty(
     service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch, target_kind: str
 ) -> None:
     import asyncio
+    from collections.abc import AsyncGenerator
+    from contextlib import asynccontextmanager
     from typing import Any
 
     from cdp_use import CDPClient
 
+    from cloud_computer import browser_operations
+
     path, body = pointer_request(service, pages, target_kind)
     original = CDPClient.send_raw
+    within = browser_operations.within
+    fault_deadline: asyncio.Timeout | None = None
+
+    @asynccontextmanager
+    async def expire_at_press(seconds: float) -> AsyncGenerator[None]:
+        nonlocal fault_deadline
+        async with within(seconds), asyncio.timeout(None) as fault_deadline:
+            yield
+
     pressed = released = 0
 
     async def lose_press_reply(
@@ -195,11 +208,14 @@ def test_timeout_releases_a_pressed_pointer_before_reporting_uncertainty(
         if method == "Input.dispatchMouseEvent":
             if params.get("type") == "mousePressed":
                 pressed += 1
+                assert fault_deadline is not None
+                fault_deadline.reschedule(asyncio.get_running_loop().time())
                 await asyncio.Event().wait()
             elif params.get("type") == "mouseReleased":
                 released += 1
         return result
 
+    monkeypatch.setattr(browser_operations, "within", expire_at_press)
     monkeypatch.setattr(CDPClient, "send_raw", lose_press_reply)
     result = service.post(path, json=body)
     assert result.status_code == 504, result.text

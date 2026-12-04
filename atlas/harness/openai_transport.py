@@ -56,7 +56,7 @@ from atlas.harness.model_errors import ModelNotSetUp as ModelNotSetUp
 from atlas.harness.model_errors import ModelTooSlow as ModelTooSlow
 from atlas.harness.model_errors import OutputLimitReached as OutputLimitReached
 from atlas.harness.model_markup import json_cleaned, text_without_dsml
-from atlas.harness.own_model import OwnKeyRoute, OwnModel
+from atlas.harness.own_model import CANT_SEE, CantSee, OwnKeyRoute, OwnModel
 from atlas.harness.pricing import Price, price_of
 from atlas.harness.request_size import input_tokens, usable_tokens
 from atlas.harness.responses_errors import (
@@ -264,6 +264,8 @@ class OpenAITransport:
         self._client = client
         self._price: Price = own.price if own else price_of(model)
         self._budget = own.budget if own else None
+        # The user's own model server, as its check found it: what the model can do.
+        self._server = own.server if own else None
         self._own = (
             None
             if own or database is None
@@ -348,6 +350,8 @@ class OpenAITransport:
             async for part in self._own.stream(own, request, heard):
                 yield part
             return
+        if request.picture is not None and not self._sees:
+            raise CantSee()
         if config.model_allowance_used_up():
             raise AllowanceUsedUp()
         try:
@@ -372,7 +376,7 @@ class OpenAITransport:
             )
         body = self.responses_body(request)
         policy = config.execution_policy()
-        limits = Limits.of(policy, quiet_thinking=self._api.encrypted_reasoning)
+        limits = self._limits(policy)
         # Each read may wait out the longest silence the watch allows, which ends the call first.
         read = openai.Timeout(
             limits.longest + policy.model_connect_seconds, connect=policy.model_connect_seconds
@@ -473,6 +477,14 @@ class OpenAITransport:
             )
         raise cut_off(failure)
 
+    def _limits(self, policy: config.ExecutionPolicy) -> Limits:
+        """The call's time limits: the user's own model server's longer ones on that route."""
+        return Limits.of(
+            policy,
+            quiet_thinking=self._api.encrypted_reasoning,
+            own_server=self._server is not None,
+        )
+
     def usable_tokens(self, answer_tokens: int, reasoning_tokens: int) -> int:
         """The input a call answering in `answer_tokens` may carry on the model calls go out on
         now: the user's own model's while the profile runs on it."""
@@ -506,7 +518,7 @@ class OpenAITransport:
                         item
                         for message in request.history
                         for item in [
-                            *_input_items(message, self.model, self._api),
+                            *_input_items(message, self.model, self._api, sees=self._sees),
                             *_written(message.notes),
                         ]
                     ],
@@ -534,8 +546,17 @@ class OpenAITransport:
         return body
 
     def _tools(self, request: ModelRequest) -> Sequence[JsonObject]:
-        """The tools the call is sent: none when it may call none and the API can't be told so."""
+        """The tools the call is sent: none when it may call none and the API can't be told so,
+        or to a model on the user's own server that calls none (its server refuses them)."""
+        if self._server is not None and not self._server.acts:
+            return ()
         return request.tools if request.calls_allowed or self._api.no_calls_choice else ()
+
+    @property
+    def _sees(self) -> bool:
+        """Whether the model takes pictures: every model but one on the user's own server that
+        its check found takes none."""
+        return self._server is None or self._server.sees
 
     def _reasoning(self, request: ModelRequest) -> dict[str, str]:
         """The call's reasoning settings: its effort as the API names it, and the summaries asked
@@ -589,12 +610,21 @@ class OpenAITransport:
 _EARLIER_STEPS = "These steps were taken earlier in the conversation, before I took it over."
 
 
-def _input_items(message: Message, model: str, api: ModelApi) -> list[ResponseInputItemParam]:
+def _input_items(
+    message: Message, model: str, api: ModelApi, *, sees: bool = True
+) -> list[ResponseInputItemParam]:
+    """`message` as the Responses API takes it; to a model that takes no pictures (`sees`), its
+    pictures go as a note saying so, which the model passes on to the user."""
     sent = redact(message.content if message.api_content is None else message.api_content)
     if message.summary:
         sent = summary_evidence(sent, message.source_refs)
     match message.role:
         case "user":
+            if message.pictures and not sees:
+                unseen = (
+                    f"{sent}\n\n[{len(message.pictures)} picture(s) came with this. {CANT_SEE}]"
+                )
+                return [{"type": "message", "role": "user", "content": unseen}]
             if not message.pictures:
                 return [{"type": "message", "role": "user", "content": sent}]
             pictures = [_input_image(picture) for picture in message.pictures]

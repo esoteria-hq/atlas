@@ -185,16 +185,6 @@ export function sendToMainWindow<F>(channel: Event<F>, ...value: Told<F>): void 
   else send();
 }
 
-/** Brings the main window forward and tells its page `value` on `channel`, as `sendToMainWindow`
- * does; false, telling nothing, when there is no main window or the could-not-start window stands
- * in for it, so the caller tells the user some other way. */
-export function showAndTellMainWindow<F>(channel: Event<F>, ...value: Told<F>): boolean {
-  if (standIn?.showing() || !mainWindow || mainWindow.isDestroyed()) return false;
-  showMainWindow();
-  sendToMainWindow(channel, ...value);
-  return true;
-}
-
 /** Keep the last page request until the main renderer is ready to consume it. */
 export function showMainPage(page: MainWindowPage): void {
   pendingPage = page;

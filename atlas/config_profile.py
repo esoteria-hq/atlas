@@ -32,6 +32,12 @@ def link_name() -> str:
     return routed_name() or "atlas"
 
 
+def self_hosted() -> bool:
+    """Whether this Atlas is self-hosted: no gateway serves it (`routed_name`), so it runs on a
+    computer of the user's own rather than on Esoteria's server."""
+    return routed_name() is None
+
+
 def routed_name() -> str | None:
     """The name the gateway routes this profile's links and sign-ins by: the engine's `--profile`
     (`serve_as`); otherwise `profile:` in config.yaml; otherwise, on the server, the name its

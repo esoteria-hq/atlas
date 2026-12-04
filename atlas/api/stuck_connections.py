@@ -23,6 +23,7 @@ from atlas.store.stuck_cards import Fix
 logger = logging.getLogger(__name__)
 
 GRACE = 900.0
+PASS_EVERY = 2.0
 _KEY = "connection:"
 
 
@@ -37,7 +38,7 @@ async def watch(agent: Agent, using: Using) -> None:
         except Exception:
             logger.exception("Checking for stuck connections failed; the next pass retries")
         background_loops.passed()
-        await asyncio.sleep(2)  # noqa: TID251 - a fixed-interval poll; tests count its passes
+        await asyncio.sleep(PASS_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 
 
 def sync(agent: Agent, database: sqlite3.Connection, now: float) -> None:

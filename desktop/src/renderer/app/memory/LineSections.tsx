@@ -21,6 +21,7 @@ import { useSources } from "../../api/sources";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
+import { deviceWord } from "../../lib/platform";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
 import { ForgetLine } from "./ForgetLine";
@@ -334,7 +335,7 @@ function HeardRow({ line, now, changes }: { line: HeardLine; now: Date; changes:
       {line.said && (
         <span className="col-start-1 line-clamp-2 text-meta text-ink-2">“{line.said}”</span>
       )}
-      <Cite>{heardCite(line, now)}</Cite>
+      <Cite>{heardCite(line, now, deviceWord())}</Cite>
       <span className="col-start-2 row-span-3 row-start-1 flex items-start gap-1.5">
         <Button
           variant="quiet"

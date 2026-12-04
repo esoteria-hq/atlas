@@ -28,6 +28,7 @@ from tests.api.rolodex_hourly_cases import WRITE_PRIYA, mail_read
 from tests.api.rolodex_readings import (
     READ_PRIYA,
     ended,
+    hosted,
     looked,
     looked_at_least,
     mail_from_priya,
@@ -270,6 +271,7 @@ def test_what_glances_cost_leaves_the_days_limit_to_mail(
     clock: MovableClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    hosted()
     passes = envelope_passes(monkeypatch)
     mail_read(rpc, browser, fake_google)
     send(client, rpc, clock, at(10, 15), PRICING)
@@ -279,7 +281,7 @@ def test_what_glances_cost_leaves_the_days_limit_to_mail(
     with closing(connect()) as database:
         database.execute(
             "UPDATE tasks SET spent_usd = ? WHERE id IN (SELECT task_id FROM rolodex_readings)",
-            (config.rolodex_settings().daily_usd * 10,),
+            (5.0 * 10,),
         )
         database.commit()
     # Priya's 11:15 email lands only after the 11:00 look at mail. A look still to come would

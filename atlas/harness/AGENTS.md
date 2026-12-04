@@ -200,8 +200,9 @@ module's name or a GLOSSARY word, finds its topic.
   publishing `MEDIA:` files at a run's end, `Agent.run(...)` with `model_text`, pictures,
   `from_atlas` and `surface=`, queued runs, `Run.events` and its events, naming waiting chats at
   start, `request_guard`, and edit and regenerate.
-- `docs/guides/harness/transport.md`: one history format and two transports (the Responses
-  API's, and the Messages API's for a user's own Anthropic or OpenRouter key), the model APIs
+- `docs/guides/harness/transport.md`: one history format and three transports (the Responses
+  API's, the Messages API's for a user's own Anthropic or OpenRouter key, and generateContent's
+  for their Gemini key), the model APIs
   (OpenAI, Kimi, DeepSeek), reasoning and its summaries, cache scopes, notes, structured output,
   model errors and their deadlines, stalls, output limits and words taken back, a model nobody can
   call, why a failed run failed (a Compose press never waits), and usage and pricing.
