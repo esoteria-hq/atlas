@@ -45,7 +45,7 @@ export interface SendOptions {
   attachment?: SentFileView | null;
   /** A voice memo the user plays. */
   voiceMemo?: boolean;
-  /** The coding jobs whose cards show under it, by id (SendToUser `coding_jobs`). */
+  /** The coding jobs it lists, by id (SendToUser `coding_jobs`). */
   codingJobs?: string[];
 }
 

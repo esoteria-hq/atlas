@@ -2,9 +2,9 @@
 // `.remove`; a finished job's side copy goes once its Work branch is done, `clear-away.ts`):
 // one long-running job each, in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`, never in
 // the user's own checkout. The repository is cloned into the folder's `repo` with the user's own
-// GitHub sign-in (git and their credential helper) onto the job's Work branch, or, for one of the
-// user's Project folders, `repo` is a side copy of it on that branch (`side-copy.ts`); the coding
-// agent (the user's Claude Code or Codex under their own sign-in, or Atlas's coding agent through
+// GitHub sign-in onto the job's Work branch, from the ref its start names (`clone.ts`), or, for
+// one of the user's Project folders, `repo` is a side copy of it on that branch (`side-copy.ts`);
+// the coding agent (the user's Claude Code or Codex under their own sign-in, or Atlas's coding agent through
 // the model relay, OpenCode's server of the job's own, `opencode.ts`; each takes its turns in
 // `own-agent-turns.ts` or `atlas-agent-turns.ts`) works there, as one process group in the job's
 // box (`box.ts`), which writes only its repository and state folder and sees none of the user's
@@ -71,6 +71,7 @@ import { jsonLines, PROGRAMS, quoted } from "./programs";
 import { commitsIn, type GitRead, progressIn } from "./progress";
 import { collected, pushWorkBranch, workRange } from "./push";
 import { clearDoneSideCopies, removeJob } from "./clear-away";
+import { makeRepository } from "./clone";
 import { chooseSideCopy, makeSideCopy, projectGit, publishSideCopy } from "./side-copy";
 import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
@@ -344,7 +345,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
       ? await makeSideCopy(run, kept.project, kept.work_branch, repository)
       : existsSync(join(repository, ".git"))
         ? null
-        : await made(kept, repository);
+        : await makeRepository(run, folderOf(kept.job_id), kept, cloneUrl);
     if (problem) return problem;
     if (kept.identity === undefined) {
       const [name, email] = await Promise.all(
@@ -356,27 +357,6 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     }
     keep(kept);
     return null;
-  };
-
-  /** Clone the repository (or make a new one) and take the Work branch. */
-  const made = async (kept: Kept, repository: string): Promise<string | null> => {
-    const branch = quoted(kept.work_branch);
-    const made = kept.repo
-      ? await run(
-          `git clone --quiet ${quoted(cloneUrl(kept.repo))} ${REPOSITORY}`,
-          folderOf(kept.job_id),
-        )
-      : await run(`git init --quiet -b main ${REPOSITORY}`, folderOf(kept.job_id));
-    if (made.code !== 0) {
-      const where = kept.repo ? `clone ${kept.repo} with the user's GitHub sign-in` : "make it";
-      return `Atlas couldn't ${where} on this Mac: ${made.output.trim().slice(-500)}`;
-    }
-    const start = await run("git rev-parse --verify --quiet HEAD", repository);
-    kept.start = start.code === 0 ? start.output.trim() : null;
-    const branched = await run(`git checkout --quiet -b ${branch}`, repository);
-    return branched.code === 0
-      ? null
-      : `Atlas couldn't take the Work branch: ${branched.output.trim()}`;
   };
 
   const binaryOf = async (agent: MacCodingAgent): Promise<string | null> => {
@@ -438,7 +418,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
       prUrl: kept.pr_url,
     };
     const repository = join(folderOf(kept.job_id), REPOSITORY);
-    const to = { url: cloneUrl(repo ?? ""), pr: repo ? { repo, into: null } : null };
+    const to = { url: cloneUrl(repo ?? ""), pr: repo ? { repo, into: kept.into ?? null } : null };
     const { pushed, ...said } = project
       ? await publishSideCopy(run, pushes, project, work, summary)
       : await pushWorkBranch(run, pushes, { ...work, repository, to }, summary);
@@ -643,6 +623,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           session: null,
           model: params.model ?? null,
           start: side?.base ?? null,
+          starting_ref: params.starting_ref ?? null,
           ...(side && { project: side }),
           turns: 1,
           pr_url: null,

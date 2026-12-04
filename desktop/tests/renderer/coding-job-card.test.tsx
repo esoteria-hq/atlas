@@ -1,5 +1,5 @@
 // The coding job card (GLOSSARY: Coding job): under
-// the words of a message that lists the job, which it never replaces; the coding agent and its kind
+// the words of the latest message that lists the job, which it never replaces, so it shows once; the coding agent and its kind
 // on the top line, its state in the pill, where it runs, its Repository or "New project", a branch
 // that reads as words, its change counts, its pull request's state and View PR, the files it saved,
 // Stop while it works (sent once per press) and Open, which shows its work beside the chat. Several
@@ -29,8 +29,27 @@ const job = (sessionId: string, more: Partial<CodingJobCard> = {}): CodingJobCar
   ...more,
 });
 
+const ENDED = "The login fix is done and its pull request is open.";
+
 const theCard = (name = TITLE) => screen.findByRole("region", { name });
 const pill = (card: HTMLElement) => within(card).getAllByRole("status")[0];
+/** The names of the cards under the message of Atlas's whose words are `words`. */
+const cardsUnder = (words: string) => {
+  const message = screen.getByText(words).closest<HTMLElement>("[data-msgrow]");
+  return message ? within(message).queryAllByRole("region").map(nameOf) : [];
+};
+const nameOf = (card: HTMLElement) => card.getAttribute("aria-label") ?? "";
+/** A message Atlas sent, as the engine stores it, listing `jobs`. */
+const listing = (content: string, jobs: string[]): HistoryPart => ({
+  kind: "message",
+  tool_call_id: content,
+  type: "text",
+  content,
+  images: [],
+  attachment: null,
+  voice_memo: false,
+  coding_jobs: jobs,
+});
 
 /** A chat whose run started `jobs` (the first by default) and told the user so in a message
  * listing them (`listed`, every job by default), then ended its turn. */
@@ -71,6 +90,73 @@ describe("the coding job card", () => {
     // It asks nothing: no Grow, Save or Answer tag, no View PR yet.
     expect(card).not.toHaveTextContent(/Grow|Save|Answer/);
     expect(within(card).queryByRole("link")).toBeNull();
+  });
+
+  it("moves the job's card to the latest message that lists it, so it shows once", async () => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "Fix the login loop in our site's repo{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => {
+      engine.codingJobs.launch(job(run.sessionId, { state: "working" }));
+      run.send(MESSAGE, { codingJobs: ["job-1"] });
+    });
+    await theCard();
+    expect(cardsUnder(MESSAGE)).toEqual([TITLE]);
+
+    await engineDoes(() => {
+      engine.codingJobs.move("job-1", "done");
+      run.send(ENDED, { codingJobs: ["job-1"] });
+      run.complete();
+    });
+
+    await waitFor(() => expect(cardsUnder(ENDED)).toEqual([TITLE]));
+    expect(cardsUnder(MESSAGE)).toEqual([]);
+    expect(screen.getAllByRole("region", { name: TITLE })).toHaveLength(1);
+  });
+
+  it("keeps under an earlier reply's message only the jobs no later message lists", async () => {
+    const { engine, user } = await launched({
+      jobs: [
+        { id: "job-a", title: "Fix: redirect", state: "working" },
+        { id: "job-b", title: "Fix: cookie", state: "working" },
+      ],
+    });
+    expect(await theCard("2 coding jobs")).toBeInTheDocument();
+
+    await user.type(messageBox(), "Is the cookie fix done?{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => {
+      engine.codingJobs.move("job-b", "done");
+      run.send(ENDED, { codingJobs: ["job-b"] });
+      run.complete();
+    });
+
+    await waitFor(() => expect(cardsUnder(ENDED)).toEqual(["Fix: cookie"]));
+    expect(cardsUnder(MESSAGE)).toEqual(["Fix: redirect"]);
+    expect(screen.queryByRole("region", { name: "2 coding jobs" })).toBeNull();
+  });
+
+  it("is read back with the chat once, under the latest message that lists it", async () => {
+    const engine = new FakeEngine();
+    engine.seed(
+      "s-login",
+      [
+        ["rep", "Fix the login loop in our site's repo"],
+        ["atlas", MESSAGE, [listing(MESSAGE, ["job-1"])]],
+        ["rep", "Is it done?"],
+        ["atlas", ENDED, [listing(ENDED, ["job-1"])]],
+      ],
+      "Login loop",
+    );
+    engine.codingJobs.cards.push(job("s-login", { state: "done" }));
+    await openSessionPage(engine);
+
+    await openFromRail("Login loop");
+
+    await waitFor(() => expect(cardsUnder(ENDED)).toEqual([TITLE]));
+    expect(cardsUnder(MESSAGE)).toEqual([]);
+    expect(screen.getAllByRole("region", { name: TITLE })).toHaveLength(1);
   });
 
   it("shows no card when the message doesn't list the job", async () => {
