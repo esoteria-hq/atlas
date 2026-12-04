@@ -103,25 +103,35 @@ describe("reopening Atlas from its own AppImage", () => {
   // A container started with `sleep infinity` reaps nothing, so an Atlas that ended stays a zombie.
   it("starts the AppImage once this Atlas has ended, though nothing reaps it", async () => {
     const { image, started } = standIn();
-    const reaper = spawn("sh", ["-c", 'sh -c "exit 0" & echo $!; exec sleep 30'], {
-      stdio: ["ignore", "pipe", "ignore"],
+    const holdZombie = `
+import os
+import sys
+pid = os.fork()
+if pid == 0:
+    os._exit(0)
+os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
+print(pid, flush=True)
+sys.stdin.read()
+os.waitpid(pid, 0)
+`;
+    const reaper = spawn("python3", ["-c", holdZombie], {
+      stdio: ["pipe", "pipe", "inherit"],
     });
+    const reaped = new Promise((resolve) => reaper.once("exit", resolve));
     try {
       const pid = Number(
         await new Promise<string>((resolve) =>
           reaper.stdout.once("data", (line) => resolve(`${line}`)),
         ),
       );
-      await vi.waitFor(
-        () => expect(readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.[0]).toBe("Z"),
-        { timeout: 3000 },
-      );
+      expect(readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]?.[0]).toBe("Z");
 
       reopenAppImage({ APPIMAGE: image, APPDIR: "/" }, process.execPath, ["--x"], pid);
 
       expect(await startedWith(started)).toBe("--x\n");
     } finally {
-      reaper.kill();
+      reaper.stdin.end();
+      await reaped;
     }
   });
 });
