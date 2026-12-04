@@ -300,7 +300,9 @@ function Capture({
         Distinguish left and right modifiers
       </label>
       <span className="text-faint text-ink-3">
-        A middle or side mouse button also works. Esc keeps the current key.
+        {/* A mouse button is heard by the keyboard helper, which Linux has none of (`keysHold`). */}
+        {keysHold(window.atlas.platform) && "A middle or side mouse button also works. "}
+        Esc keeps the current key.
       </span>
     </div>
   );

@@ -12,6 +12,17 @@ import {
 } from "../shared/keys";
 
 const KEY_NAMES: readonly KeyName[] = ["compose", "dictate"];
+/** Why a shortcut no system shortcut can hold (modifiers alone, a mouse button) is refused while
+ * the keyboard helper isn't listening, by platform. Linux has no helper: a press there reaches
+ * Atlas as a system shortcut only, and one another app grabbed arrives as its modifiers alone. */
+const NEEDS_ITS_PERMISSIONS =
+  "This shortcut needs Atlas's keyboard helper. Allow its keyboard permissions, then try again.";
+const NEEDS_THE_HELPER: Record<string, string> = {
+  win32: "This shortcut needs Atlas's keyboard helper. Restart Atlas, then try again.",
+  linux:
+    "Linux hears a shortcut only with a letter, number, F-key or Space in it. If you pressed" +
+    " one, another app holds that shortcut: pick another.",
+};
 import type { KeyShortcut } from "./key-shortcut";
 import { keysEdge } from "../preload/edges/keys";
 import { answer } from "./answer";
@@ -103,9 +114,7 @@ export class KeyChoicesRunner {
       (systemAccelerator({ chord: next.compose }) === null ||
         (next.dictate !== "fn" && systemAccelerator({ chord: next.dictate }) === null))
     )
-      return this.ports.platform === "win32"
-        ? "This shortcut needs Atlas's keyboard helper. Restart Atlas, then try again."
-        : "This shortcut needs Atlas's keyboard helper. Allow its keyboard permissions, then try again.";
+      return NEEDS_THE_HELPER[this.ports.platform] ?? NEEDS_ITS_PERMISSIONS;
     // A chord pressed in Settings: the current keys are held again first, so the new one is
     // really tried; the picker listens on when another app has it.
     const wasCapturing = this.capturingNow;
