@@ -96,7 +96,7 @@ async def shell(args: JsonObject, context: ToolContext) -> str:
         block_ms = _block_ms(args, MOST_BLOCK_MS)
         return await run_on_mac(_in_folder(command, args), block_ms, args, context)
     if context.cloud_computer is None or not cloud_computer_configured():
-        return tool_error(no_computer_for_commands())
+        return tool_error(no_computer_for_commands(context.database))
     return await _on_the_cloud_computer(_in_folder(command, args), args, context)
 
 

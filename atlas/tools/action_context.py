@@ -42,7 +42,7 @@ async def with_live_evidence(
     }:
         return context
     if context.cloud_computer is None:
-        return no_computer_for_commands() if name == "Shell" else NO_CLOUD_COMPUTER
+        return no_computer_for_commands(context.database) if name == "Shell" else NO_CLOUD_COMPUTER
     if context.inspect_action is None:
         # A command's files help its check; without an inspector it is judged as written.
         return context if name == "Shell" else "No live target inspector is connected."
