@@ -1,0 +1,97 @@
+// The installer the app runs is given the IDs of Esoteria's desktop apps the build carries
+// (esoteria-apps.json, main/self-hosting/esoteria-apps.ts), each only when the build has it, so it
+// keeps them in the profile's key file. A stand-in installer writes down what it was given.
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { readEsoteriaApps } from "../../src/main/self-hosting/esoteria-apps";
+import { installer } from "../../src/main/self-hosting/installer";
+
+const NAMES = ["GOOGLE_DESKTOP_CLIENT_ID", "GOOGLE_DESKTOP_CLIENT_SECRET", "MS_DESKTOP_CLIENT_ID"];
+const NOT_GIVEN = "(not given)";
+
+/** Runs the app's installer with a build whose resource holds `resource` (no file when null): what
+ * the stand-in installer was given for each name, and what the desktop's log got. */
+async function installerGiven(resource: string | null) {
+  const folder = mkdtempSync(join(tmpdir(), "atlas-esoteria-apps-"));
+  const file = join(folder, "esoteria-apps.json");
+  if (resource !== null) writeFileSync(file, resource);
+  const said = join(folder, "said");
+  const script = join(folder, "install.sh");
+  writeFileSync(
+    script,
+    NAMES.map(
+      (name) => `printf '%s\\n' "\${${name}-${NOT_GIVEN}}" >> '${said}'; echo "note\t${name}"`,
+    ).join("\n"),
+  );
+  const logged: string[] = [];
+  const setUp = installer({
+    script,
+    environment: async () => ({
+      PATH: "/usr/bin:/bin",
+      HOME: folder,
+      ATLAS_HOME: folder,
+    }),
+    apps: readEsoteriaApps(file),
+    log: (line) => logged.push(line),
+  });
+  expect(await setUp.run()).toEqual({ phase: "done" });
+  const lines = readFileSync(said, "utf8").trimEnd().split("\n");
+  return {
+    given: Object.fromEntries(NAMES.map((name, at) => [name, lines[at]])),
+    logged,
+  };
+}
+
+describe("Esoteria's desktop apps a build carries", () => {
+  it("are given to the installer, each under its own name, and never logged", async () => {
+    const { given, logged } = await installerGiven(
+      JSON.stringify({
+        GOOGLE_DESKTOP_CLIENT_ID: "made-up-google-id.apps.example",
+        GOOGLE_DESKTOP_CLIENT_SECRET: "made-up-google-secret",
+        MS_DESKTOP_CLIENT_ID: "made-up-microsoft-id",
+      }),
+    );
+
+    expect(given).toEqual({
+      GOOGLE_DESKTOP_CLIENT_ID: "made-up-google-id.apps.example",
+      GOOGLE_DESKTOP_CLIENT_SECRET: "made-up-google-secret",
+      MS_DESKTOP_CLIENT_ID: "made-up-microsoft-id",
+    });
+    expect(logged.join("\n")).not.toContain("made-up");
+  });
+
+  it("give the installer only the names the build has", async () => {
+    const { given } = await installerGiven(
+      JSON.stringify({
+        MS_DESKTOP_CLIENT_ID: "made-up-microsoft-id",
+        GOOGLE_DESKTOP_CLIENT_ID: "",
+      }),
+    );
+
+    expect(given).toEqual({
+      GOOGLE_DESKTOP_CLIENT_ID: NOT_GIVEN,
+      GOOGLE_DESKTOP_CLIENT_SECRET: NOT_GIVEN,
+      MS_DESKTOP_CLIENT_ID: "made-up-microsoft-id",
+    });
+  });
+
+  it.each([
+    ["a build with none", "{}"],
+    ["a build with no such file", null],
+    ["a file that isn't JSON", "GOOGLE_DESKTOP_CLIENT_ID=made-up"],
+    [
+      "IDs that aren't words",
+      JSON.stringify({
+        GOOGLE_DESKTOP_CLIENT_ID: 42,
+        MS_DESKTOP_CLIENT_ID: null,
+      }),
+    ],
+    ["names it doesn't know", JSON.stringify({ PATH: "/made/up", ATLAS_HOME: "/made/up" })],
+  ])("give the installer nothing from %s", async (_case, resource) => {
+    const { given } = await installerGiven(resource);
+
+    expect(given).toEqual(Object.fromEntries(NAMES.map((name) => [name, NOT_GIVEN])));
+  });
+});
