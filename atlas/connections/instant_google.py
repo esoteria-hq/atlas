@@ -1,5 +1,5 @@
 """Gmail, Google Calendar and Drive telling Atlas of a change: a mailbox watched into the server's
-shared Pub/Sub door, the rep's own calendars and the files Atlas made in their Drive (all Drive
+shared Pub/Sub door, the user's own calendars and the files Atlas made in their Drive (all Drive
 shows it) on push channels to routes of the profile's own. What the bindings say, the observers
 keep up (renewals, channels)."""
 
