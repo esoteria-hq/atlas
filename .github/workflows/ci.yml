@@ -553,6 +553,7 @@ jobs:
               "cloud-computer / service (2/3)": $cloud["service-2"],
               "cloud-computer / service (3/3)": $cloud["service-3"],
               "cloud-computer / conformance": $cloud.conformance,
+              "cloud-computer / coding-conformance": $cloud["coding-conformance"],
               "mac-commands / box": $mac.box,
               "native-helpers / mac": $native.mac,
               "native-helpers / windows": $native.windows

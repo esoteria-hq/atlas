@@ -17,6 +17,7 @@ PROOFS = {
         "service-2": "cloud-computer / service (2/3)",
         "service-3": "cloud-computer / service (3/3)",
         "conformance": "cloud-computer / conformance",
+        "coding-conformance": "cloud-computer / coding-conformance",
     },
     "mac-commands": {"box": "mac-commands / box"},
     "native-helpers": {"mac": "native-helpers / mac", "windows": "native-helpers / windows"},
@@ -95,7 +96,12 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
     helpers = workflow("helpers")
     cases = (
         (cloud, "service", "scripts/check cloud-computer --shard=${{ matrix.shard }}/3"),
-        (cloud, "conformance", "infra/cloud-computer/conformance/in-docker.sh"),
+        (cloud, "conformance", "infra/cloud-computer/conformance/in-docker.sh --system"),
+        (
+            cloud,
+            "coding-conformance",
+            "infra/cloud-computer/conformance/in-docker.sh --only coding_job.py --agent all",
+        ),
         (
             mac,
             "box",

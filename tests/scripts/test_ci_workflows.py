@@ -358,7 +358,7 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
     assert call["needs"] == "changes"
     assert set(triggers(workflow)) == {"pull_request", "workflow_call"}
     assert jobs_of(workflow)["service"]["strategy"]["matrix"] == {"shard": [1, 2, 3]}
-    assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("/in-docker.sh")
+    assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("in-docker.sh --system")
 
 
 @pytest.mark.parametrize(
@@ -639,6 +639,7 @@ def test_the_desktop_names_the_one_bun_the_repo_pins() -> None:
 # Linux checks kept on GitHub's machines, each for the reason its workflow gives.
 ON_GITHUB = {
     ("cloud-computer.yml", "conformance"): "ubuntu-22.04",
+    ("cloud-computer.yml", "coding-conformance"): "ubuntu-22.04",
     # Each chip on its own GitHub machine (tests/scripts/test_docker_image_workflows.py).
     ("docker-image.yml", "build"): "${{ matrix.runner }}",
 }
