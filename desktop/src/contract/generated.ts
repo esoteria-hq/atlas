@@ -1951,7 +1951,7 @@ export interface SecretRequestResult {
   request: SecretRequest;
 }
 
-// atlas.api.contracts.coding_jobs: The coding job card on the wire (GLOSSARY: Coding job): under any message of
+// atlas.api.contracts.coding_jobs: The coding job card on the wire (GLOSSARY: Coding job): under the latest message
 
 export type CodingJobState =
   "waiting" | "starting" | "working" | "done" | "failed" | "stopped" | "unknown";

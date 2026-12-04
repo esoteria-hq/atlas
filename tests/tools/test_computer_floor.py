@@ -1,8 +1,8 @@
 """The floor for commands on the user's own computer (`RunMacCommand`): deleting for good, erasing,
 throwing away work and changing access are refused whatever the setting or a card says, and so is
 code the floor can't read (inline code, a command named by what another prints, an encoded
-command), each refusal saying which it was; ordinary work, and moving files to the Trash, pass to
-the user's card or Auto Review."""
+command), each refusal saying which it was; ordinary work, text written through a heredoc, and
+moving files to the Trash, pass to the user's card or Auto Review."""
 
 import pytest
 
@@ -132,6 +132,18 @@ ALLOWED = [
     "perl -pie 's/x/y/' notes.txt",
     "perl scripts/tidy.pl --dry-run",
     "perl -pi -e 'tr/a-z/A-Z/' notes.txt",
+    # A heredoc's body is text the command reads, not commands.
+    "cat > README.md <<'EOF'\n# Setup\nsudo is not needed.\nEOF",
+    "git commit -F - <<EOF\nrm stale fixtures\nEOF",
+    "git commit -m \"$(cat <<'EOF'\nrm the old cache\nEOF\n)\"",
+    "cat <<-EOF > notes.md\n\trm is a word here\n\tEOF\nls",
+    "cat - <<A > notes.md <<B\nrm a\nA\nsudo b\nB",
+    "cat <<EOF > notes.md\nrm stays text, with no closing line",
+    # A quoted delimiter, whole or in part, keeps `$(…)` and backticks in the body as text.
+    "cat <<'EOF'\n$(rm -rf ~)\nEOF",
+    'cat <<"EOF"\n$(rm -rf ~)\nEOF',
+    "cat <<\\EOF\n`rm -rf ~`\nEOF",
+    'cat <<E"OF"\n$(rm -rf ~)\nEOF',
 ]
 
 
@@ -159,6 +171,21 @@ DESTRUCTIVE = [
     "gh repo delete me/site --yes",
     "find . -name '*.tmp' -delete",
     "python3 -c 'print(1)'; rm x",
+    # A shell, or osascript, reads its heredoc as commands, whatever its delimiter.
+    "bash <<EOF\nrm -rf x\nEOF",
+    "sh <<'EOF'\nrm -rf x\nEOF",
+    "osascript <<'EOF'\ndo shell script \"rm -rf ~/old\"\nEOF",
+    # An unquoted delimiter still runs the body's `$(…)` and backticks.
+    "cat <<EOF\n$(rm -rf ~)\nEOF",
+    "cat <<EOF\n`rm -rf ~`\nEOF",
+    "cat - <<A <<B\ntext\nA\n$(rm x)\nB",
+    # The lines after the body are commands again.
+    "cat <<EOF > notes.md\ntext\nEOF\nrm -rf x",
+    "cat <<-EOF > notes.md\n\ttext\n\tEOF\nrm -rf x",
+    # Where `<<` opens no heredoc: a comment, a shift in arithmetic, a here-string.
+    "ls # see <<EOF\nrm -rf x",
+    "echo $((1 << 2))\nrm -rf x",
+    "cat <<< EOF\nrm -rf x",
 ]
 
 
