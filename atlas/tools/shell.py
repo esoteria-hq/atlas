@@ -28,7 +28,6 @@ from atlas.integrations.cloud_computer import (
 from atlas.integrations.cloud_computer_answers import Unreachable
 from atlas.integrations.cloud_computer_turns import ASK_AGAIN_AFTER
 from atlas.store import background_commands
-from atlas.tools import step_words
 from atlas.tools.action_cards import ActionCard, Call, Line
 from atlas.tools.arguments import flag, text
 from atlas.tools.cloud_computer_asks import (
@@ -49,6 +48,7 @@ from atlas.tools.registry import (
     JsonObject,
     Step,
     ToolContext,
+    Words,
     register,
     tool_error,
 )
@@ -386,45 +386,48 @@ _MACHINE_ID: JsonObject = {
     "description": "Registered machine identifier, from ListMachines. Omit for the cloud computer.",
 }
 
+# What Shell does anywhere, before what a command on a Mac does (`ON_THE_MAC`).
+_RUNS = (
+    "Executes a given command in a shell session with optional foreground timeout.\n\n"
+    "Use it for commands, scripts, installs, and creating or converting files. Read files"
+    " with Read rather than `cat`, `head`, or `tail`, search file contents with `rg` rather"
+    " than `grep` or `find`, and wait for a background command with AwaitShell rather than"
+    " `sleep`. Before a destructive git step (force-pushing, skipping hooks with"
+    " `--no-verify`, amending or rebasing commits that are already pushed, `reset --hard`),"
+    " tell the user what it would overwrite and get their confirmation first, even when they"
+    " asked for it.\n\n"
+    "- Do not truncate output with `head`, `tail`, or `sed -n` solely to limit its size;"
+    " large output comes back as its start and end and is saved whole in saved/ for Read.\n"
+    "- Run independent commands as parallel Shell calls. Chain dependent commands with"
+    " `&&`.\n\n"
+    "Omit machineId to run on your cloud computer. To run on one of the user's computers"
+    " instead, call ListMachines and pass its machineId. Machine-targeted commands use that"
+    " computer's filesystem and require the user's local-tool approval.\n\n"
+    "On the cloud computer a command starts in this task's folder in the home folder"
+    " (/data/home, shown as ~), with public internet access (private and infrastructure"
+    " addresses are blocked), python3, Node, ffmpeg and ripgrep; files the browser"
+    " downloaded are in ~/downloads. A command still running when block_until_ms runs out"
+    " carries on in the background, and you are told when it ends, with its output, and"
+    " when it prints a line matching its watch, even after your reply: carry on with other"
+    " work or finish your reply instead of checking it. Stop a server you no longer need with"
+    " AwaitShell. gh, glab and npm stay signed in here for every later task: when one would"
+    " help and isn't, start its login yourself in the background (gh auth login --hostname"
+    " github.com --git-protocol https --web, watching 'one-time code'). The user gives the"
+    " code, password, 2FA or approval on the Screen, at the approval page in the browser: in"
+    " the user's chat, hand it over with RequestTakeOver, naming the code; a Subagent opens"
+    " the page and reports the step blocked, naming the code, for its parent to hand over. A"
+    " login that asks in the terminal itself is typed by the user in the Screen's Terminal."
+    " Never type them yourself. A CLI login is for reads and work the user asked for"
+    " directly, never to get around an action your own tools"
+    " refused; your GitHub tools stay first for GitHub writes. Saved secrets are available"
+    " as environment variables. If a needed $NAME is missing, find RequestSecret in the user's"
+    " chat; elsewhere (a routine, a Subagent) carry on without it and name the missing $NAME."
+    " Never print, copy or send its value. Returns the exit code and"
+    " output, or the shell_id of a command that went to the background."
+)
+
 _SHELL: JsonObject = {
-    "description": (
-        "Executes a given command in a shell session with optional foreground timeout.\n\n"
-        "Use it for commands, scripts, installs, and creating or converting files. Read files"
-        " with Read rather than `cat`, `head`, or `tail`, search file contents with `rg` rather"
-        " than `grep` or `find`, and wait for a background command with AwaitShell rather than"
-        " `sleep`. Before a destructive git step (force-pushing, skipping hooks with"
-        " `--no-verify`, amending or rebasing commits that are already pushed, `reset --hard`),"
-        " tell the user what it would overwrite and get their confirmation first, even when they"
-        " asked for it.\n\n"
-        "- Do not truncate output with `head`, `tail`, or `sed -n` solely to limit its size;"
-        " large output comes back as its start and end and is saved whole in saved/ for Read.\n"
-        "- Run independent commands as parallel Shell calls. Chain dependent commands with"
-        " `&&`.\n\n"
-        "Omit machineId to run on your cloud computer. To run on one of the user's computers"
-        " instead, call ListMachines and pass its machineId. Machine-targeted commands use that"
-        " computer's filesystem and require the user's local-tool approval.\n\n"
-        "On the cloud computer a command starts in this task's folder in the home folder"
-        " (/data/home, shown as ~), with public internet access (private and infrastructure"
-        " addresses are blocked), python3, Node, ffmpeg and ripgrep; files the browser"
-        " downloaded are in ~/downloads. A command still running when block_until_ms runs out"
-        " carries on in the background, and you are told when it ends, with its output, and"
-        " when it prints a line matching its watch, even after your reply: carry on with other"
-        " work or finish your reply instead of checking it. Stop a server you no longer need with"
-        " AwaitShell. gh, glab and npm stay signed in here for every later task: when one would"
-        " help and isn't, start its login yourself in the background (gh auth login --hostname"
-        " github.com --git-protocol https --web, watching 'one-time code'). The user gives the"
-        " code, password, 2FA or approval on the Screen, at the approval page in the browser: in"
-        " the user's chat, hand it over with RequestTakeOver, naming the code; a Subagent opens"
-        " the page and reports the step blocked, naming the code, for its parent to hand over. A"
-        " login that asks in the terminal itself is typed by the user in the Screen's Terminal."
-        " Never type them yourself. A CLI login is for reads and work the user asked for"
-        " directly, never to get around an action your own tools"
-        " refused; your GitHub tools stay first for GitHub writes. Saved secrets are available"
-        " as environment variables. If a needed $NAME is missing, find RequestSecret in the user's"
-        " chat; elsewhere (a routine, a Subagent) carry on without it and name the missing $NAME."
-        " Never print, copy or send its value. Returns the exit code and"
-        " output, or the shell_id of a command that went to the background.\n\n" + ON_THE_MAC
-    ),
+    "description": f"{_RUNS}\n\n{ON_THE_MAC}",
     "parameters": {
         "type": "object",
         "properties": {
@@ -557,11 +560,18 @@ def _card(call: Call) -> ActionCard:
 
 
 def _offered(_toolset: str) -> JsonObject:
-    """Shell's schema, with what a command on a Mac does only where a Mac answers for the user's
-    computer (`files_computer`)."""
-    if files_computer.on_a_mac():
-        return _SHELL
-    return {**_SHELL, "description": str(_SHELL["description"]).removesuffix("\n\n" + ON_THE_MAC)}
+    """Shell's schema, with what a command on a Mac does only while a Mac app runs Shell's
+    commands (`files_computer.commands_on_a_mac`)."""
+    return _SHELL if files_computer.commands_on_a_mac() else {**_SHELL, "description": _RUNS}
+
+
+def _ran_on(arguments: JsonObject) -> Words | None:
+    """A command on one of the user's computers, which only a Mac app runs: the Mac, named as
+    the computer Files reads while no Mac app runs commands."""
+    if text(arguments, "machineId") is None:
+        return None
+    computer = "Mac" if files_computer.commands_on_a_mac() else files_computer.word()
+    return ("run", f"a command on your {computer}")
 
 
 register(
@@ -574,7 +584,7 @@ register(
     namespace="cloud-computer",
     step=Step(
         ("run", "a command on the cloud computer"),
-        about=step_words.on_their_computer("run", "a command on your"),
+        about=_ran_on,
     ),
     status="commands",
     effects=Effects(

@@ -18,20 +18,32 @@ WORDS: Mapping[str, str] = {"macos": "Mac", "windows": "PC", "linux": "computer"
 class FilesComputers:
     """The computers whose files Files reads: the one the engine's own Device reads, by its
     platform (None: it reads none), and whether a Mac app answers for a Mac's (remembered with
-    Files on, awake or asleep)."""
+    Files on, awake or asleep); and whether a Mac app runs Shell's commands (remembered with
+    Commands on)."""
 
     engine: str | None = None
     mac: bool = True
+    commands: bool = True
 
 
 _computers = FilesComputers()
 
 
-def engine_reads_on(platform: str | None, *, beside_a_mac: bool = False) -> None:
+def engine_reads_on(
+    platform: str | None, *, beside_a_mac: bool = False, mac_commands: bool = False
+) -> None:
     """The engine's own Device answers for the files of a computer on `platform` (as the device
-    line names it), `beside_a_mac` app that answers for a Mac's; None where only a Mac app does."""
+    line names it), `beside_a_mac` app that answers for a Mac's; None where only a Mac app does.
+    `mac_commands`: a Mac app runs Shell's commands there."""
     global _computers
-    _computers = FilesComputers(platform, platform is None or beside_a_mac)
+    _computers = FilesComputers(
+        platform, platform is None or beside_a_mac, platform is None or mac_commands
+    )
+
+
+def commands_on_a_mac() -> bool:
+    """Whether a Mac app runs Shell's commands (Commands on), which Shell then tells of."""
+    return _computers.commands
 
 
 def on_a_mac() -> bool:
