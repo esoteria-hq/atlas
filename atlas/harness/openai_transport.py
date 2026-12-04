@@ -11,7 +11,7 @@ from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from typing import Any, assert_never, cast
+from typing import TYPE_CHECKING, Any, assert_never, cast
 
 import openai
 from openai import AsyncOpenAI, Omit, omit
@@ -36,13 +36,19 @@ from openai.types.responses import (
 )
 
 from atlas import config
+from atlas.coding_agent_kinds import NoModel
 from atlas.config import Effort, ReasoningSummary
 from atlas.credential_values import remember
-from atlas.harness import claude_subscription, codex_subscription, session_context
+from atlas.harness import (
+    claude_subscription,
+    codex_subscription,
+    session_context,
+    subscription_choice,
+)
 from atlas.harness.function_tools import sendable
 from atlas.harness.model_apis import ModelApi, api_of
 from atlas.harness.model_call_limits import FIRST_TOKEN, Heard, Limits, Stalled, watched
-from atlas.harness.model_errors import AllowanceUsedUp
+from atlas.harness.model_errors import AllowanceUsedUp, YourKeyNeeded
 from atlas.harness.model_errors import ContextOverflow as ContextOverflow
 from atlas.harness.model_errors import InputTooLarge as InputTooLarge
 from atlas.harness.model_errors import ModelError as ModelError
@@ -52,16 +58,19 @@ from atlas.harness.model_errors import OutputLimitReached as OutputLimitReached
 from atlas.harness.model_markup import json_cleaned, text_without_dsml
 from atlas.harness.own_model import CANT_SEE, CantSee, OwnKeyRoute, OwnModel
 from atlas.harness.pricing import Price, price_of
+from atlas.harness.relay_model import NO_MESSAGES_KEY, RelayModel
 from atlas.harness.request_size import input_tokens, usable_tokens
 from atlas.harness.responses_errors import (
     SummariesRefused,
     cut_off,
     model_error,
     no_key,
+    not_set_up,
     readable,
 )
 from atlas.harness.responses_errors import missing_key as missing_key
 from atlas.harness.wall_clock import utc_now
+from atlas.model_providers import ModelWire
 from atlas.pictures import Picture
 from atlas.source_evidence import ContextNote, summary_evidence, tool_result
 from atlas.store import allowances, traces
@@ -69,6 +78,9 @@ from atlas.store.sessions import JsonObject, Message, StoredNote, ToolCall
 from atlas.store.usage import Usage
 from atlas.text_security import redact
 from atlas.tool_names import current_call
+
+if TYPE_CHECKING:
+    from atlas.harness.messages_transport import MessagesRelay
 
 logger = logging.getLogger(__name__)
 
@@ -247,6 +259,44 @@ class OpenAITransport:
     def atlas_key(self) -> bool:
         """Whether the key file holds Atlas's key for this model (`model_keys.atlas_stands_in`)."""
         return self._client is not None
+
+    def relayed(self) -> RelayModel | str:
+        """The model a coding job's calls through the model relay go to: the user's own key while
+        a run's call would go out on it and its provider speaks the Responses API, else Atlas's
+        key from the key file. Else why none can, in the user's words: on a subscription, that
+        a coding job still needs a key."""
+        try:
+            own = self._own.transport() if self._own is not None else None
+        except YourKeyNeeded as needed:
+            return str(needed)
+        if isinstance(own, OpenAITransport) and own._client is not None:
+            return RelayModel(own._client, own.model, own._api, own._price, atlas_key=False)
+        if self._client is None:
+            database = self._database
+            return subscription_choice.coding_needs_a_key(database) or not_set_up(database)
+        return RelayModel(self._client, self.model, self._api, self._price, atlas_key=True)
+
+    def relayed_messages(self) -> "MessagesRelay | str":
+        """The user's own key a coding job's calls through the model relay's Messages API door go
+        out on: while a run's call would go out on it and its provider speaks that API (Anthropic,
+        OpenRouter). Else why not, in the user's words."""
+        from atlas.harness.messages_transport import MessagesTransport
+
+        try:
+            own = self._own.transport() if self._own is not None else None
+        except YourKeyNeeded as needed:
+            return str(needed)
+        return own.relayed() if isinstance(own, MessagesTransport) else NO_MESSAGES_KEY
+
+    def coding_wire(self, *, messages: bool) -> ModelWire | NoModel:
+        """The API a new coding job's calls through the model relay go through: the Messages API
+        while the user's own Anthropic or OpenRouter key is the one their runs take and the job's
+        coding agent speaks it too (`messages`: on the Mac), else the Responses API; or why no
+        model can serve them (`relayed`)."""
+        if messages and not isinstance(self.relayed_messages(), str):
+            return "messages"
+        relayed = self.relayed()
+        return NoModel(relayed) if isinstance(relayed, str) else "responses"
 
     async def stream(
         self, request: ModelRequest, *, heard: Heard = None

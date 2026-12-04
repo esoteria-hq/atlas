@@ -117,11 +117,21 @@ COMMAND_REFUSED = (
 # any change: Atlas's own workspace): removing files for good, erasing a disk, throwing away
 # uncommitted work, and changing permissions, owners or administrator rights (`RunMacCommand`), read
 # from the commands the line runs (`command_words`). Moving a file to the Trash is not a delete.
-COMPUTER_COMMAND_REFUSED = (
-    "Atlas doesn't run a command that deletes files for good, erases a disk, throws away work or"
-    " changes permissions or administrator rights on the user's computer. Nothing ran. Tell the"
-    " user what it would do so they can run it themselves; moving files to the Trash is fine."
-)
+# Code the floor can't read is refused too, and says so: it may or may not have deleted anything.
+COMPUTER_COMMAND_REFUSED: dict[command_words.Refusal, str] = {
+    "destructive": (
+        "Atlas doesn't run a command that deletes files for good, erases a disk, throws away work"
+        " or changes permissions or administrator rights on the user's computer. Nothing ran. Tell"
+        " the user what it would do so they can run it themselves; moving files to the Trash is"
+        " fine."
+    ),
+    "unreadable_code": (
+        "Atlas can't check what this command's inline code does (python -c, node -e, perl -e"
+        " beyond an in-place substitution, a command named by what another prints, an encoded"
+        " PowerShell command), so it didn't run it. Nothing ran. Do the same with commands Atlas"
+        " can read, or tell the user what it would do so they can run it themselves."
+    ),
+}
 
 # The calendar changes that destroy nothing.
 _CALENDAR_KEEPS = frozenset({"create", "update", "respond"})
@@ -305,8 +315,9 @@ def command_clear(command: str) -> bool:
     return _COMMAND_FLOOR.search(command) is None
 
 
-def computer_command_clear(command: str) -> bool:
-    """Whether a command on the user's own computer may run past the floor: it passes the cloud
-    computer's (`command_clear`) and deletes, erases or changes access to nothing there
-    (`command_words`)."""
-    return command_clear(command) and command_words.runs_nothing_refused(command)
+def computer_command_refusal(command: str) -> command_words.Refusal | None:
+    """Why the floor refuses a command on the user's own computer, said to the model as
+    `COMPUTER_COMMAND_REFUSED` says it; None when it may run: it passes the cloud computer's floor
+    (`command_clear`), deletes, erases or changes access to nothing there, and runs no code the
+    floor can't read (`command_words`)."""
+    return "destructive" if not command_clear(command) else command_words.refusal(command)

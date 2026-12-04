@@ -207,6 +207,27 @@ Code and Documents. Figma consent/capability copy keeps native editing unavailab
 Atlas MCP approval. Event-only routine proposals display the issue-change trigger when next_at
 is null. Contracts remain generated; the renderer uses the existing bridge.
 
+On an Atlas with no app of Esoteria's for a provider (a Self-hosted Atlas), a tile whose
+connector carries `own_app` shows even while not offered, and its drawer asks for the user's own
+app before any Connect (`app/connectors/OwnAppSetup.tsx`): the provider's steps, Open its page,
+the return address and scopes each with Copy, and the client ID and a masked secret with Save
+(`saveOwnApp`, a refusal said in the drawer with what was typed still there). Once saved, the
+drawer says which app the sign-in goes through, with Change (`removeOwnApp`) while nothing is
+connected, then the usual Connect; Google's hint then speaks of the user's own app, never of
+Atlas being unverified (`OWN_APP_SIGN_INS` in `api/engine-connectors.ts`). Where the own app is
+the `token` kind (Slack, whose sign-in can't come back to an Atlas on the user's computer), the
+drawer gives the steps, Open its page, the manifest with Copy and Download (to Downloads,
+`window.atlas.files`), and a masked field for the token with Connect (`connectOwnApp`,
+`app/connectors/OwnAppTokenSetup.tsx`); it asks for a token every time, as each is a connection.
+Where the Mac download's built-in app signs in (`ownApp.builtIn` with no client ID saved,
+`signsInBuiltIn`), the drawer shows Connect at once with the usual words about Atlas's app, and the
+own app's setup sits folded under "Use your own Google app instead" (`OwnAppInstead`, Microsoft
+likewise); once one is saved there, the drawer shows it as above, and Change hands back to the
+built-in app. Slack's token setup folds the same way (`OwnAppTokenInstead`), opening with the one
+line that an app of the user's own reads channel history faster, as Slack lets Atlas's app read
+15 messages a minute; its submit is named "Connect with your token" there, beside the drawer's
+Connect.
+
 ## Public research
 
 Each source is a tile on the Research shelf (`api/local-connectors.ts`): Turn on and Turn off in

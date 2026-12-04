@@ -1,11 +1,16 @@
 // How the app pushes a coding job's Work branch on this Mac and opens its pull request, with the
-// user's own GitHub sign-in, which the job's coding agent never holds (`box.ts`): from a bare copy
-// of the app's own, out of the job's box, into which only the branch is fetched (git's fetch takes
-// nothing but objects from the repository it reads), so no hook or setting the job put in its
-// repository runs with the sign-in. It keeps the rules the server keeps for a cloud job
-// (atlas/connections/coding_job_github.py): the job's own Work branch only (`atlas/<job id>`),
-// never forced (GitHub refuses a push that isn't a fast-forward), nothing when the job rewrote the
-// commit it started from or changed anything under .github/ (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+// user's own sign-in, which the job's coding agent never holds (`box.ts`): from a bare copy of the
+// app's own, out of the job's box, into which only the branch is fetched (git's fetch takes
+// nothing but objects from the repository it reads: the job's, or a Project folder's own git
+// folder, `side-copy.ts`), so no hook or setting the job put in its repository runs with the
+// sign-in; its pull request opens on GitHub alone. Only the job's own Work branch
+// (`atlas/<job id>`) goes, whatever it changes (.github/ too) and however the job rewrote it:
+// with `--force-with-lease` on the commit Atlas last pushed there, so a rewritten branch goes but
+// a push someone else made to it since is never overwritten. The cloud computer's jobs keep the
+// server's narrower rules (atlas/connections/coding_job_github.py)
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
+// docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
+import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CodingJobOnTheMac } from "../../contract/generated";
@@ -17,24 +22,56 @@ export type Run = (
   cwd: string,
 ) => Promise<{ code: number | null; output: string }>;
 
+/** Where the Work branch is pushed: git's address, and, on GitHub, the repository (owner/name)
+ * its pull request opens in and the branch it goes into (its default branch when none). */
+export interface PushTo {
+  url: string;
+  pr: { repo: string; into: string | null } | null;
+}
+
 /** The job's Work branch as it is pushed. */
 export interface WorkBranch {
   jobId: string;
-  /** The job's repository on this Mac, where the coding agent worked. */
+  /** Where the branch is fetched from: the job's repository on this Mac, or the git folder of the
+   * Project folder it worked a side copy of. */
   repository: string;
-  /** Its repository on GitHub (owner/name), and where git reaches it. */
-  repo: string;
-  url: string;
+  to: PushTo;
   branch: string;
   /** The commit it started from; none in a repository with no commit yet. */
   start: string | null;
+  /** The commit Atlas last pushed it at, which the origin must still have for the push to go;
+   * none when Atlas never pushed it, so the origin must not have it. */
+  lastPushed: string | null;
   title: string;
   draft: boolean;
   /** Its pull request, once one was opened. */
   prUrl: string | null;
 }
 
-export type Pushed = Pick<CodingJobOnTheMac, "pr_url" | "not_pushed">;
+/** What the job's end says of its push, and the commit its Work branch reached the origin at,
+ * none when it didn't (which the job's record keeps, never its end). */
+export type Pushed = Pick<CodingJobOnTheMac, "pr_url" | "not_pushed"> & { pushed: string | null };
+
+/** Runs a program, outside any box unless `command` is boxed, its output and errors together. */
+export function collected(
+  command: { program: string; args: string[] },
+  cwd: string,
+  env: Record<string, string | undefined>,
+): Promise<{ code: number | null; output: string }> {
+  return new Promise((resolve) => {
+    const child = spawn(command.program, command.args, {
+      cwd,
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    let output = "";
+    child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    child.on("error", (error) => resolve({ code: null, output: error.message }));
+    child.on("close", (code) => resolve({ code, output }));
+  });
+}
 
 // What a pull request's description says of where its code runs, as the server's says
 // (atlas/connections/coding_job_github.py, RUNS_IN_CI).
@@ -47,7 +84,8 @@ export function workRange(start: string | null, branch: string): string {
   return start ? `${start}..refs/heads/${branch}` : `refs/heads/${branch}`;
 }
 
-/** Pushes the Work branch from a copy in `copies` and opens (or keeps) its pull request. */
+/** Pushes the Work branch from a copy in `copies` and opens (or keeps) its pull request; with
+ * no pull request to open (`to.pr`), ends once pushed, saying nothing. */
 export async function pushWorkBranch(
   run: Run,
   copies: string,
@@ -59,6 +97,7 @@ export async function pushWorkBranch(
     return {
       pr_url: null,
       not_pushed: `Nothing was pushed: ${work.branch} isn't the job's own Work branch, ${own}.`,
+      pushed: null,
     };
   }
   const copy = join(copies, work.jobId);
@@ -78,7 +117,11 @@ async function pushFrom(
   summary: string,
 ): Promise<Pushed> {
   const ref = `refs/heads/${work.branch}`;
-  const notPushed = (why: string) => ({ pr_url: null, not_pushed: `Nothing was pushed: ${why}` });
+  const notPushed = (why: string) => ({
+    pr_url: null,
+    not_pushed: `Nothing was pushed: ${why}`,
+    pushed: null,
+  });
   const made = await run("git init --quiet --bare .", copy);
   const fetched =
     made.code === 0
@@ -87,40 +130,34 @@ async function pushFrom(
           copy,
         )
       : made;
-  if (fetched.code !== 0) {
+  const tip = fetched.code === 0 ? await run(`git rev-parse --verify ${quoted(ref)}`, copy) : null;
+  if (tip === null || tip.code !== 0) {
     return notPushed(
-      `Atlas couldn't take the Work branch from the job's folder: ${fetched.output.trim().slice(-500)}`,
+      `Atlas couldn't take the Work branch from the job's folder: ${(tip ?? fetched).output.trim().slice(-500)}`,
     );
   }
-  if (work.start) {
-    const descends = await run(
-      `git merge-base --is-ancestor ${quoted(work.start)} ${quoted(ref)}`,
-      copy,
-    );
-    if (descends.code !== 0) {
-      return notPushed(
-        "the job rewrote the history it started from, and Atlas never force-pushes.",
-      );
-    }
-  }
-  const settings = await run(
-    `git log --format=%H ${quoted(workRange(work.start, work.branch))} -- .github`,
+  const lease = `--force-with-lease=${ref}:${work.lastPushed ?? ""}`;
+  const pushed = await run(
+    `git push --quiet ${quoted(lease)} ${quoted(work.to.url)} ${quoted(`${ref}:${ref}`)}`,
     copy,
   );
-  const changing = settings.output.split("\n").filter(Boolean).length;
-  if (settings.code !== 0 || changing > 0) {
+  if (pushed.code !== 0) {
+    const said = withoutSignIns(pushed.output.trim().slice(-500));
     return notPushed(
-      `${changing || "some"} of the job's commits change .github/, which sets what the repository's CI runs with its secrets and who reviews, and a coding job never changes it.`,
+      /\(stale info\)/.test(said)
+        ? `${work.branch} on the origin isn't where Atlas last pushed it: someone else pushed to it since, and Atlas doesn't overwrite that. git said ${said}`
+        : `git said ${said}`,
     );
   }
-  const pushed = await run(`git push --quiet ${quoted(work.url)} ${quoted(`${ref}:${ref}`)}`, copy);
-  if (pushed.code !== 0) return notPushed(`git said ${pushed.output.trim().slice(-500)}`);
-  if (work.prUrl) return { pr_url: work.prUrl, not_pushed: null };
+  const at = tip.output.trim();
+  const pr = work.to.pr;
+  if (work.prUrl || pr === null) return { pr_url: work.prUrl, not_pushed: null, pushed: at };
   const signedIn = await run("gh auth status --hostname github.com", copy);
   if (signedIn.code !== 0) {
     return {
       pr_url: null,
-      not_pushed: `Pushed ${work.branch} to ${work.repo} with the user's GitHub sign-in on their Mac, but opened no pull request: GitHub's command-line tool (gh) isn't installed or signed in there. The user can open it from the branch on GitHub.`,
+      not_pushed: `Atlas pushed ${work.branch} to ${pr.repo} with the user's GitHub sign-in on their Mac, but opened no pull request: GitHub's command-line tool (gh) isn't installed or signed in there. The user can open it from the branch on GitHub.`,
+      pushed: at,
     };
   }
   const body = join(copy, "pull-request.md");
@@ -128,16 +165,23 @@ async function pushFrom(
     body,
     `${summary}${RUNS_IN_CI}\n\n---\nMade by a coding job Atlas ran on the user's Mac.\n`,
   );
+  const into = pr.into ? ` --base ${quoted(pr.into)}` : "";
   const opened = await run(
-    `gh pr create --repo ${quoted(work.repo)} --head ${quoted(work.branch)} --title ${quoted(work.title)} --body-file ${quoted(body)}${work.draft ? " --draft" : ""}`,
+    `gh pr create --repo ${quoted(pr.repo)} --head ${quoted(work.branch)}${into} --title ${quoted(work.title)} --body-file ${quoted(body)}${work.draft ? " --draft" : ""}`,
     copy,
   );
   const url = opened.output.match(/https:\/\/github\.com\/\S+\/pull\/\d+/)?.[0] ?? null;
   if (opened.code !== 0 || !url) {
     return {
       pr_url: null,
-      not_pushed: `Pushed ${work.branch}, but gh opened no pull request: ${opened.output.trim().slice(-500)}`,
+      not_pushed: `Atlas pushed ${work.branch}, but gh opened no pull request: ${opened.output.trim().slice(-500)}`,
+      pushed: at,
     };
   }
-  return { pr_url: url, not_pushed: null };
+  return { pr_url: url, not_pushed: null, pushed: at };
+}
+
+/** What git said, without a sign-in an address in it carries (`https://name:token@host`). */
+export function withoutSignIns(said: string): string {
+  return said.replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/@\s]+@/gi, "$1");
 }

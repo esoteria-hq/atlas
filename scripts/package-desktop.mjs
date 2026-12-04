@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { desktopIdentity } from "./desktop-identity.mjs";
+import { esoteriaApps } from "./esoteria-apps.mjs";
 import { installerInclude, releaseFuses, windowsSigning } from "./windows-release.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -47,7 +48,7 @@ const version = JSON.parse(readFileSync(join(desktop, "package.json"), "utf8")).
 if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw new Error("Use a stable three-part desktop version.");
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 const commit = git("rev-parse", "HEAD");
-if (!smoke && git("status", "--porcelain", "--", "desktop", "scripts/package-desktop.mjs", "scripts/desktop-identity.mjs")) throw new Error("Commit desktop changes before building a release.");
+if (!smoke && git("status", "--porcelain", "--", "desktop", "scripts/package-desktop.mjs", "scripts/desktop-identity.mjs", "scripts/esoteria-apps.mjs")) throw new Error("Commit desktop changes before building a release.");
 const base = process.env.ATLAS_DESKTOP_UPDATE_URL;
 if (!smoke && (!base || new URL(base).protocol !== "https:" || new URL(base).username || new URL(base).password || new URL(base).search || new URL(base).hash)) throw new Error("ATLAS_DESKTOP_UPDATE_URL must be an HTTPS feed base without credentials or query.");
 const signing = smoke ? { signed: false } : made.sign(process.env);
@@ -71,6 +72,7 @@ const notes = existsSync(notesFile) ? JSON.parse(readFileSync(notesFile, "utf8")
 // and Windows is once its signing settings are given.
 const stamp = { version, commit, platform, arch, release: !smoke, signed: signing.signed, builtAt: new Date().toISOString(), notes };
 writeFileSync(join(resources, "atlas-release.json"), JSON.stringify(stamp));
+writeFileSync(join(resources, "esoteria-apps.json"), JSON.stringify(esoteriaApps(process.env)));
 const nsisInclude = join(resources, "installer.nsh");
 writeFileSync(nsisInclude, installerInclude({ version, commit }));
 const identity = desktopIdentity(!smoke);
@@ -85,12 +87,14 @@ const config = {
   // install.sh, or install.ps1 on Windows: the installer a first launch runs to set Atlas up on
   // this computer (src/main/self-hosting/index.ts), this same commit's, so the app never fetches a
   // script; Windows's uninstaller runs it to remove the engine (windows-release.mjs).
+  // esoteria-apps.json: the IDs of Esoteria's desktop apps the installer keeps for the engine
+  // (scripts/esoteria-apps.mjs), none in a build without them.
   extraResources: [
     ...["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"].map(name => ({ from: join(root, name), to: name })),
     { from: join(desktop, "src/renderer/assets/fonts/PlusJakartaSans-OFL.txt"), to: "PlusJakartaSans-OFL.txt" },
     // The helper from its folder, filtered to it: electron-builder signs a Windows extra resource only
     // when it copies a folder, never one named file (fileMatcher.copyFiles).
-    ...(made.helper ? [{ from: dirname(made.helper.path), to: ".", filter: [made.helper.to] }] : []), { from: join(resources, "atlas-release.json"), to: "atlas-release.json" }, { from: join(root, "cloud_computer/coding_agent/skills"), to: "coding-skills" }, { from: join(root, "scripts", made.installer), to: made.installer }],
+    ...(made.helper ? [{ from: dirname(made.helper.path), to: ".", filter: [made.helper.to] }] : []), { from: join(resources, "atlas-release.json"), to: "atlas-release.json" }, { from: join(root, "cloud_computer/coding_agent/skills"), to: "coding-skills" }, { from: join(root, "scripts", made.installer), to: made.installer }, { from: join(resources, "esoteria-apps.json"), to: "esoteria-apps.json" }],
   forceCodeSigning: signing.signed, electronFuses: releaseFuses(platform, !smoke), releaseInfo: { releaseName: commit, ...(notes && { releaseNotes: JSON.stringify(notes) }) },
   artifactName: `Atlas-${version}-${commit.slice(0, 12)}-${platform}-${arch}.\${ext}`,
   publish: smoke ? null : { provider: "generic", url: `${base.replace(/\/$/, "")}/stable/${platform}/${arch}/` },

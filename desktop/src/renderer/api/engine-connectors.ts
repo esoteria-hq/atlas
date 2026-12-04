@@ -6,6 +6,9 @@
 // address) and watched until it lands or comes back unconnected; a
 // key the engine tests and keeps (connection.add_key) and the answers a connection asks for
 // (connection.update); a link for the rep's admin to sign in with instead (connection.invite);
+// the user's own app with a provider, for an Atlas with no app of Esoteria's there, saved or
+// removed (connector.own_app.save, connector.own_app.remove), or the token it showed pasted where
+// the provider's sign-in can't come back to this Atlas (connector.own_app.connect);
 // removing a connection (connection.remove); switching the rep's one mailbox to another account
 // (a sign-in beside it, then the old one removed); and the health line: Atlas's AI model when it
 // can't be called (model.health), else the first connection that stopped working, else Atlas's
@@ -22,6 +25,8 @@ import type {
   SignInProblem as EngineSignInProblem,
   ConnectorShelf as EngineShelf,
   ConnectorView,
+  OwnAppTokenView,
+  OwnAppView,
 } from "../../contract/generated";
 import type { OwnSignIn } from "../../preload/bridge";
 import { EngineError } from "../../shared/engine-client";
@@ -34,8 +39,10 @@ import {
   type HowItConnects,
   type KeyAnswer,
   type KeyField,
+  type OwnApp,
   type PastedKeys,
   SignInNotConnected,
+  signsInBuiltIn,
 } from "./connectors";
 import type { AtlasSources, HealthAlert } from "./sources";
 import { every } from "../lib/timers";
@@ -46,6 +53,9 @@ export type EngineServed =
   | "signInTo"
   | "connectWithKey"
   | "inviteAdmin"
+  | "saveOwnApp"
+  | "removeOwnApp"
+  | "connectOwnApp"
   | "saveAnswers"
   | "switchAccount"
   | "disconnect"
@@ -373,6 +383,25 @@ export function engineConnectors(
         .then(answerOf);
       return { url, expiresAt: expires_at * 1000 };
     },
+    async saveOwnApp(id, clientId, clientSecret) {
+      const provider = signInProvider(owning(await list(), id));
+      await engine.once("connector.own_app.save", {
+        provider,
+        client_id: clientId,
+        client_secret: clientSecret,
+      });
+    },
+    async removeOwnApp(id) {
+      const provider = signInProvider(owning(await list(), id));
+      await engine.once("connector.own_app.remove", { provider });
+    },
+    async connectOwnApp(id, token) {
+      const provider = signInProvider(owning(await list(), id));
+      const { connection } = await engine
+        .once("connector.own_app.connect", { provider, token })
+        .then(answerOf);
+      return account(connection);
+    },
     saveAnswers: async (id, answers) => {
       await engine.once("connection.update", { connection_id: id, settings: answers });
     },
@@ -501,9 +530,9 @@ export function healthOf(connectors: ConnectorView[]): HealthAlert | null {
 }
 
 /** The engine's list as the page's tiles: a connector with no connections is one tile to add, shown
- * only when this server offers it, so the rep is never offered what can't connect; each connection
- * is a tile of its own. Every tile of the connector whose last sign-in didn't connect carries
- * that `problem`. */
+ * only when this server offers it or the user's own app with it, so the user is never offered what
+ * can't connect; each connection is a tile of its own. Every tile of the connector whose last
+ * sign-in didn't connect carries that `problem`. */
 export function connectorsRead(
   { connectors }: ConnectorListResult,
   problem: EngineSignInProblem | null = null,
@@ -531,7 +560,8 @@ export function connectorsRead(
         mayDraft: c.may_draft,
         connect: howItConnects(c),
       };
-      if (!c.connections.length) return c.offered ? [{ ...tile, id: c.id, status: "off" }] : [];
+      const offered = c.offered || (c.connects_by === "sign_in" && !!c.own_app);
+      if (!c.connections.length) return offered ? [{ ...tile, id: c.id, status: "off" }] : [];
       return c.connections.map((connection) => ({
         ...tile,
         id: connection.id,
@@ -558,13 +588,46 @@ export function connectorsRead(
  * that address) and the key it takes instead when it takes either; or its key alone. */
 function howItConnects(c: ConnectorView): HowItConnects {
   if (c.connects_by === "key") return { kind: "key", ...pastedKeys(c) };
-  const { hint, beforehand } = SIGN_INS[c.id];
+  const ownApp = c.connects_by === "sign_in" && c.own_app ? ownAppOf(c.own_app) : null;
+  const throughOwnApp = ownApp && !signsInBuiltIn(ownApp);
+  const { hint, beforehand } = { ...SIGN_INS[c.id], ...(throughOwnApp && OWN_APP_SIGN_INS[c.id]) };
   const fields = c.settings
     .filter((setting) => setting.asked === "before_sign_in")
     .map(settingField);
   const orKey = c.connects_by === "sign_in_or_key" ? pastedKeys(c) : null;
   const adminInvite = c.admin_invite;
-  return { kind: "signIn", provider: c.name, hint, beforehand, fields, orKey, adminInvite };
+  return { kind: "signIn", provider: c.name, hint, beforehand, fields, orKey, adminInvite, ownApp };
+}
+
+/** What a sign-in through the user's own app says in place of the words for Esoteria's app: the
+ * app Google hasn't verified is the user's own. */
+const OWN_APP_SIGN_INS: Partial<Record<Provider, { hint: string }>> = {
+  google: {
+    hint: "Google may warn that it hasn't verified your app: choose Advanced, then go to your app.",
+  },
+};
+
+function ownAppOf(view: OwnAppView | OwnAppTokenView): OwnApp {
+  if (view.kind === "token")
+    return {
+      kind: "token",
+      console: view.console,
+      steps: view.steps,
+      manifest: view.manifest,
+      tokenName: view.token_name,
+      tokenPrefix: view.token_prefix,
+      builtIn: view.built_in,
+    };
+  return {
+    kind: "client",
+    console: view.console,
+    steps: view.steps,
+    returnAddress: view.return_address,
+    scopes: view.scopes,
+    optionalScopes: view.optional_scopes,
+    clientId: view.client_id,
+    builtIn: view.built_in,
+  };
 }
 
 /** A key connector's fields: the key, what it asks beside the key (each with its help), where to

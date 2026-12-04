@@ -9,7 +9,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MacCodingAgent } from "../../contract/generated";
-import { REPOSITORY } from "./box";
+import { EXCLUDES, REPOSITORY } from "./box";
 import { leaveOut, ownFolder } from "./uploads";
 
 /** The job's folder the skills are put in, as a Claude Code plugin. */
@@ -59,7 +59,7 @@ export function giveSkills(
     const placed = names.filter((name) => !existsSync(join(skills, name)));
     for (const name of placed) cpSync(join(from, name), join(skills, name), { recursive: true });
     leaveOut(
-      repository,
+      join(folder, EXCLUDES),
       placed.map((name) => `/.agents/skills/${name}/`),
     );
   }

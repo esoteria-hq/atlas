@@ -36,6 +36,22 @@ NEEDS_A_KEY: dict[SubscriptionName, str] = {
 }
 
 
+# What a coding job is told on a subscription with no key: Atlas's coding agent calls the model
+# itself, through the model relay, outside any turn the subscription runs.
+CODING_NEEDS_A_KEY: dict[SubscriptionName, str] = {
+    "claude": (
+        "On your Claude subscription Atlas does most of its work, but a coding job still needs an"
+        " AI key: Atlas's coding agent calls the model itself, which your subscription can't"
+        " serve. Add one in Settings › Model."
+    ),
+    "chatgpt": (
+        "On your ChatGPT subscription Atlas does most of its work, but a coding job still needs an"
+        " AI key: Atlas's coding agent calls the model itself, which your subscription can't"
+        " serve. Add one in Settings › Model."
+    ),
+}
+
+
 def in_config() -> SubscriptionName | None:
     """The subscription config.yaml's `model:` line names, which Settings can't undo."""
     return IN_CONFIG.get(str(config.setting("model")))
@@ -54,6 +70,12 @@ def needs_a_key(database: sqlite3.Connection | None) -> str | None:
     """What a model call with no key says while the chats run on a subscription; None on a key."""
     on = chosen(database)
     return NEEDS_A_KEY[on] if on else None
+
+
+def coding_needs_a_key(database: sqlite3.Connection | None) -> str | None:
+    """What a coding job with no key says while the chats run on a subscription; None on a key."""
+    on = chosen(database)
+    return CODING_NEEDS_A_KEY[on] if on else None
 
 
 def plan_answers(request: "ModelRequest") -> bool:

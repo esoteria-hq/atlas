@@ -1,7 +1,8 @@
 // The fake engine's side of the rep's connections (fake-engine.ts builds on it, through
 // fake-stackless-engine.ts): the connectors it offers, the connections it lists, the sign-ins it
-// starts and the keys it takes, the public research sources and feeds beside them on the
-// Connectors page, and the methods that answer for them.
+// starts and the keys it takes, the user's own apps it offers where it has no client of its own,
+// the public research sources and feeds beside them on the Connectors page, and the methods that
+// answer for them.
 import {
   RPC_ERROR_CODES,
   type ConnectionInviteResult,
@@ -10,6 +11,8 @@ import {
   type CrmAccount,
   type KeyProvider,
   type MessagingSetupView,
+  type OwnAppTokenView,
+  type OwnAppView,
   type Provider,
   type ResearchSourceView,
   type SettingGuess,
@@ -19,6 +22,17 @@ import {
 import { type ConnectionFields, SIGN_IN_PAGES, connectionView } from "./fake-connections";
 import { CONNECTORS, type ConnectorEntry } from "./fake-catalogue";
 import type { FakeEngine } from "./fake-engine";
+
+/** The manifest the engine gives for the user's own Slack app, as it writes it. */
+export const SLACK_MANIFEST = JSON.stringify(
+  {
+    display_information: { name: "Atlas" },
+    oauth_config: { scopes: { user: ["channels:history", "chat:write"] } },
+    settings: { token_rotation_enabled: false },
+  },
+  null,
+  2,
+);
 
 export class FakeConnectionsEngine {
   /** The rep's connections as the engine lists them, in the order they were made. */
@@ -30,6 +44,17 @@ export class FakeConnectionsEngine {
   connectorEntries: ConnectorEntry[] = [...CONNECTORS];
   /** Returned once after a messaging key connects; never part of the connection list. */
   messagingSetup: MessagingSetupView | null = null;
+  /** The connectors whose sign-in goes through the user's own app, as connector.list gives them,
+   * each with the client ID saved (`offerOwnApp`), or whose own app's token is pasted
+   * (`offerOwnSlackApp`). */
+  ownApps: Partial<Record<Provider, OwnAppView | OwnAppTokenView>> = {};
+  /** Every own app saved, with its secret as sent, removed, and token pasted, in order. */
+  readonly ownAppCalls: string[] = [];
+  /** The Slack tokens of the user's own app the engine's check accepts: whose they are. */
+  private readonly slackTokens = new Map<
+    string,
+    { address: string; name: string; workspace: Omit<Workspace, "id"> & Partial<Workspace> }
+  >();
   /** The last sign-in that didn't connect, as the engine lists it. */
   signInProblem: SignInProblem | null = null;
   /** Set to refuse `connection.start` with these words, as the engine refuses an address an app
@@ -67,6 +92,67 @@ export class FakeConnectionsEngine {
   /** The public research sources, as `research.sources` answers them. */
   researchSources: ResearchSourceView[] = [];
 
+  /** An engine with no client of its own for `provider` (a Self-hosted Atlas): it offers the
+   * user's own app there, with the client ID already saved when given. */
+  offerOwnApp(provider: Provider, clientId: string | null = null, builtIn = false): void {
+    this.providers = this.providers.filter((each) => each !== provider);
+    if (clientId || builtIn) this.providers.push(provider);
+    this.ownApps[provider] = {
+      console: "https://console.cloud.google.com/auth/clients",
+      steps: [
+        "In Google Cloud, create a project for Atlas, or pick one of yours.",
+        "Under Clients, press Create client, choose Web application, and add the return address below under Authorized redirect URIs.",
+      ],
+      return_address: "http://localhost:8700/oauth/callback",
+      scopes: ["openid", "https://www.googleapis.com/auth/gmail.modify"],
+      optional_scopes: [],
+      client_id: clientId,
+      built_in: builtIn,
+      kind: "client",
+    };
+  }
+
+  /** An engine whose key file holds Esoteria's desktop app for `provider` (the Mac download):
+   * Connect works at once, and the user's own app, when saved, signs in instead. */
+  offerBuiltInApp(provider: Provider): void {
+    this.offerOwnApp(provider, null, true);
+  }
+
+  /** An engine with no Slack client of its own (a Self-hosted Atlas): the user's own Slack app is
+   * made from Atlas's manifest, and the token it shows connects the workspace. */
+  offerOwnSlackApp(builtIn = false): void {
+    this.providers = this.providers.filter((each) => each !== "slack");
+    if (builtIn) this.providers.push("slack");
+    this.ownApps.slack = {
+      console: "https://api.slack.com/apps",
+      steps: [
+        "On Slack's apps page, press Create New App, choose From a manifest, and pick your workspace.",
+        "Under OAuth & Permissions, copy the User OAuth Token into the field below.",
+      ],
+      manifest: SLACK_MANIFEST,
+      token_name: "User OAuth Token",
+      token_prefix: "xoxp-",
+      built_in: builtIn,
+      kind: "token",
+    };
+  }
+
+  /** An engine whose key file holds Esoteria's desktop Slack app (the Mac download): Connect
+   * works at once, and the user's own app's token connects too. */
+  offerBuiltInSlackApp(): void {
+    this.offerOwnSlackApp(true);
+  }
+
+  /** Slack's check accepts `token` as `address`, who goes by `name` in `workspace`. */
+  acceptSlackToken(
+    token: string,
+    address: string,
+    name: string,
+    workspace: Omit<Workspace, "id"> & Partial<Workspace>,
+  ): void {
+    this.slackTokens.set(token, { address, name, workspace });
+  }
+
   /** Serves public research: Hacker News, off, and the feeds the rep adds. */
   servePublicResearch(): void {
     this.publicResearch = true;
@@ -80,6 +166,15 @@ export class FakeConnectionsEngine {
         problem: null,
       },
     ];
+  }
+
+  /** Why the engine won't change the user's own app with `provider`, as it says it; "" when it
+   * will. */
+  private ownAppRefusal(provider: Provider): string {
+    if (!this.ownApps[provider]) return "Google takes no app of your own here.";
+    if (this.connections.some((connection) => connection.provider === provider))
+      return "Disconnect your Google account first: it signs in through this app.";
+    return "";
   }
 
   /** What an engine that doesn't serve public research answers. */
@@ -201,6 +296,9 @@ export class FakeConnectionsEngine {
     | "connection.add_key"
     | "connection.update"
     | "connection.remove"
+    | "connector.own_app.save"
+    | "connector.own_app.remove"
+    | "connector.own_app.connect"
     | "research.feed_list"
     | "research.feed_add"
     | "research.feed_remove"
@@ -234,7 +332,9 @@ export class FakeConnectionsEngine {
       answer({
         connectors: this.connectorEntries.map((entry): ConnectorView => {
           const signsIn = (this.providers as string[]).includes(entry.id);
+          const own = entry.connects_by === "sign_in" ? this.ownApps[entry.id] : undefined;
           const tile = {
+            ...(own ? { own_app: structuredClone(own) } : {}),
             offered: entry.connects_by !== "sign_in" || signsIn,
             // As the engine's: only where the server can sign in to it.
             admin_invite: !!entry.admin_invite && signsIn,
@@ -296,6 +396,47 @@ export class FakeConnectionsEngine {
         });
       this.connections.splice(index, 1);
       answer({});
+    },
+    "connector.own_app.save": ({ provider, client_id, client_secret }, { answer, refuse }) => {
+      const own = this.ownApps[provider];
+      const refusal = this.ownAppRefusal(provider);
+      if (own?.kind !== "client" || refusal)
+        return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: refusal });
+      this.ownAppCalls.push(`save ${provider} ${client_id} ${client_secret}`);
+      own.client_id = client_id;
+      if (!this.providers.includes(provider)) this.providers.push(provider);
+      answer({});
+    },
+    "connector.own_app.remove": ({ provider }, { answer, refuse }) => {
+      const own = this.ownApps[provider];
+      const refusal = this.ownAppRefusal(provider);
+      if (own?.kind !== "client" || refusal)
+        return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: refusal });
+      this.ownAppCalls.push(`remove ${provider}`);
+      own.client_id = null;
+      // With Esoteria's desktop app, it signs in through that again.
+      if (!own.built_in) this.providers = this.providers.filter((each) => each !== provider);
+      answer({});
+    },
+    "connector.own_app.connect": ({ provider, token }, { answer, refuse }) => {
+      const own = this.ownApps[provider];
+      if (own?.kind !== "token")
+        return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: "No pasted token here." });
+      this.ownAppCalls.push(`connect ${provider} ${token}`);
+      const accepted = this.slackTokens.get(token);
+      if (!accepted)
+        return refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message:
+            "Slack doesn't accept that token. Copy the User OAuth Token again from your app's OAuth & Permissions page.",
+        });
+      const { address, name, workspace } = accepted;
+      const existing = this.connections.find(
+        (each) => each.provider === provider && each.address === address,
+      );
+      answer({
+        connection: structuredClone(existing ?? this.connectSlack(address, name, workspace)),
+      });
     },
     "research.feed_list": (_, exchange) => {
       if (!this.publicResearch) return exchange.refuse(this.noPublicResearch("research.feed_list"));

@@ -1,15 +1,18 @@
 """A coding job on the user's Mac over the device line: the engine starts, follows up, stops,
-dumps and reads it (`coding.*`, through Commands), and the Mac tells the engine when it ends
-(`coding_job_ended`, answered by `coding_job_heard`). The desktop app runs the coding agent as one
-long-running job in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`, never in the user's
-own copy of the repository; it clones there and pushes and opens the pull request with the user's
-own GitHub sign-in on the Mac
+dumps, reads and removes it (`coding.*`, through Commands), and the Mac tells the engine when it
+ends (`coding_job_ended`, answered by `coding_job_heard`). The desktop app runs the coding agent as
+one long-running job in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`, never in the
+user's own checkout: a picked Repository is cloned there, and a Project folder's job works there in
+a side copy (a git worktree) of the project; the app pushes and opens the pull request with the
+user's own sign-in on the Mac
 (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md); the engine reads how a
 working job stands with `coding.status`, and its messages and steps with `coding.transcript`."""
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from atlas.api.contracts.project_folders import LONGEST_BRANCH, LONGEST_PATH
 
 # Who does the coding: Atlas's coding agent (OpenCode, which the desktop installs on first use) or
 # the user's own Claude Code or Codex, under their own sign-in on the Mac.
@@ -33,13 +36,29 @@ type CodingModel = Annotated[str, Field(max_length=80, pattern=r"^[A-Za-z0-9][A-
 type NamedSecrets = Annotated[dict[str, str], Field(max_length=32)]
 
 
+# A Project folder on the Mac, by its path from the home folder as `coding.projects` gives it.
+type ProjectFolderPath = Annotated[str, Field(pattern=r"^~/", max_length=LONGEST_PATH)]
+# The branch (or tag or commit) a job in a Project folder starts from: never an option to git.
+type StartingRef = Annotated[
+    str, Field(pattern=r"^[A-Za-z0-9_][A-Za-z0-9._/-]*$", max_length=LONGEST_BRANCH)
+]
+
+
+# The API a job's model calls speak to the relay: the Responses API, or, on the user's own
+# Anthropic or OpenRouter key, the Messages API (`/v1/messages`).
+type CodingWire = Literal["responses", "messages"]
+
+
 class CodingRelay(BaseModel):
     """The model relay Atlas's coding agent's model calls go to, and the job's token for it."""
 
     model_config = ConfigDict(extra="forbid")
 
+    # Its address, or, from an engine with no public address (a Self-hosted Atlas), its path
+    # alone, which the Mac reads against the engine's address it reaches.
     base_url: str
     token: str = Field(repr=False)
+    wire: CodingWire = "responses"
 
 
 class CodingAttachment(BaseModel):
@@ -59,19 +78,23 @@ class CodingAttachment(BaseModel):
 
 class CodingStartParams(BaseModel):
     """Start a coding job on the Mac in its own Atlas folder: `repo` (owner/name) cloned there
-    with the user's GitHub sign-in, or a new empty repository when None, on the Work branch
-    `work_branch`; the coding agent told `prompt` with its `attachments`, `brief` as its
-    instructions, and Atlas's coding agent's coding skills (carried in the app) given it in the
-    job's folder; the user's own coding agent on `model` when the user named one, Atlas's coding
-    agent with the user's named `secrets` in its environment. Starting the same job again answers
-    it as it stands. Refused as `not_found` when the user's own coding agent isn't installed on the
-    Mac, saying so."""
+    with the user's GitHub sign-in; or a side copy (a git worktree) of the user's Project folder
+    `folder`, from `starting_ref` or the project's current commit, its Work branch then in the
+    project; or a new empty repository when neither; on the Work branch `work_branch`; the coding
+    agent told `prompt` with its `attachments`, `brief` as its instructions, and Atlas's coding
+    agent's coding skills (carried in the app) given it in the job's folder; the user's own coding
+    agent on `model` when the user named one, Atlas's coding agent with the user's named `secrets`
+    in its environment. Starting the same job again answers it as it stands. Refused as
+    `not_found` when the user's own coding agent isn't installed on the Mac, saying so, and as
+    `failed` when `folder` isn't a project the job may work in, saying why."""
 
     model_config = ConfigDict(extra="forbid")
 
     job_id: JobId
     agent: MacCodingAgent
     repo: Annotated[str, Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")] | None
+    folder: ProjectFolderPath | None = None
+    starting_ref: StartingRef | None = None
     work_branch: Annotated[str, Field(pattern=r"^atlas/job-[0-9a-f]{8,64}$")]
     title: Annotated[str, Field(min_length=1)]
     prompt: Annotated[str, Field(min_length=1)]
@@ -85,6 +108,14 @@ class CodingStartParams(BaseModel):
     model: CodingModel | None = None
     # Atlas's coding agent's only: the user's own runs under their own sign-in.
     secrets: NamedSecrets = Field(default_factory=dict[str, str], repr=False)
+
+    @model_validator(mode="after")
+    def _one_place(self) -> "CodingStartParams":
+        if self.folder is not None and self.repo is not None:
+            raise ValueError("a job works in a Repository or a Project folder, not both")
+        if self.starting_ref is not None and self.folder is None:
+            raise ValueError("starting_ref names where a Project folder's side copy starts")
+        return self
 
 
 class CodingReplyParams(BaseModel):
@@ -129,6 +160,24 @@ class CodingDumpParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     job_id: JobId
+
+
+class CodingRemoveParams(BaseModel):
+    """Remove the job's folder on the Mac, its record and its repository or side copy with it, a
+    job still working stopped first; a Project folder's git is told the side copy is gone, and its
+    Work branch stays in the project. A job the Mac doesn't have is already removed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+
+
+class CodingRemoveResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    # Whether the Mac had the job's folder to remove.
+    removed: bool
 
 
 class CodingTranscriptParams(BaseModel):
@@ -209,8 +258,9 @@ class CodingJobOnTheMac(BaseModel):
     screenshots and recordings it saved (every one while it works, those its summary names once
     its turn ended), and once its turn ended, its branch, the commits it made since it started
     (oldest first), its coding agent's summary, why it failed (and the `trouble` behind that),
-    its pull request's page or why nothing was pushed or opened (`not_pushed`), and where its
-    transcript is on the Mac."""
+    its pull request's page or why nothing was pushed or opened (`not_pushed`), how many of the
+    user's own commits its push carried to the remote for the first time
+    (`pushed_users_commits`), and where its transcript is on the Mac."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -224,6 +274,9 @@ class CodingJobOnTheMac(BaseModel):
     trouble: MacCodingTrouble | None = None
     pr_url: str | None = None
     not_pushed: str | None = None
+    # The commits under where its side copy started that the project's git didn't know on its
+    # origin, which its Work branch's first push took there too. Information only.
+    pushed_users_commits: int = Field(default=0, ge=0)
     transcript: str | None = None
     changes: CodingChangesOnTheMac | None = None
     artifacts: list[CodingArtifactOnTheMac] = Field(default_factory=list[CodingArtifactOnTheMac])

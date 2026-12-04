@@ -221,8 +221,9 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
     command = parsed.get("command")
     if name == "Shell" and isinstance(command, str) and not floor.command_clear(command):
         return Refused.because(floor.COMMAND_REFUSED)
-    if name == MAC_SHELL and isinstance(command, str) and not floor.computer_command_clear(command):
-        return Refused.because(floor.COMPUTER_COMMAND_REFUSED)
+    refusal = floor.computer_command_refusal(command) if isinstance(command, str) else None
+    if name == MAC_SHELL and refusal is not None:
+        return Refused.because(floor.COMPUTER_COMMAND_REFUSED[refusal])
     if name == MAC_SHELL and not through_auto_review(parsed, context):
         return None
     if name == MAC_SHELL:

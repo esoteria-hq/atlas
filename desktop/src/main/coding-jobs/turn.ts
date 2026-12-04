@@ -3,16 +3,19 @@
 // the job keeps, what a turn is asked and told, the job while it works, and what a turn needs of
 // the job's folder and box.
 import type { ChildProcess } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { constants, openSync, readFileSync } from "node:fs";
 import type {
   CodingAttachment,
   CodingJobOnTheMac,
   CodingRelay,
+  CodingWire,
   MacCodingAgent,
   MacReplyMode,
 } from "../../contract/generated";
+import type { Identity } from "./box";
 import type { OpenCodeServer, PromptFile } from "./opencode";
 import type { Line, Outcome, Shown } from "./programs";
+import type { SideCopy } from "./side-copy";
 
 /** What a job keeps in its folder (`job.json`). */
 export interface Kept {
@@ -25,6 +28,9 @@ export interface Kept {
   brief: string;
   /** Atlas's coding agent's model relay; its token is never kept (`Live`'s tokens). */
   relay_url: string | null;
+  /** The API its relay takes its calls on; a job kept before this was recorded took the
+   * Responses API. */
+  relay_wire?: CodingWire;
   session: string | null;
   /** Whether its session was taken, so a later process takes it up again; a job kept before this
    * was recorded has taken it once it took a second turn. */
@@ -33,9 +39,20 @@ export interface Kept {
   model?: string | null;
   /** The commit it started from; none in a new repository. */
   start: string | null;
+  /** The user's Project folder it works a side copy of; none for a clone or a new repository. */
+  project?: SideCopy;
+  /** Who its commits are by, read once its repository was made; a job kept before this was
+   * recorded keeps them in its repository's own settings. */
+  identity?: Identity | null;
   /** Turns taken, each with its prompt in `turn-<n>.txt`. */
   turns: number;
   pr_url: string | null;
+  /** Whether its Work branch reached its origin; a job kept before this was recorded pushed it
+   * when it opened a pull request. */
+  pushed?: boolean;
+  /** The commit Atlas last pushed its Work branch at, which its next push leases on; a job kept
+   * before this was recorded leases on the branch not being on the origin. */
+  pushed_commit?: string | null;
   end: CodingJobOnTheMac | null;
   told: boolean;
 }
@@ -139,6 +156,13 @@ export function explained(outcome: Outcome, log: string, logFrom: number): Outco
   const unexplained = outcome.trouble === null || outcome.trouble === "not_installed";
   if (outcome.state !== "failed" || !unexplained || !wrote) return outcome;
   return { ...outcome, error: `${outcome.error ?? "It failed."} It wrote: ${wrote}` };
+}
+
+/** A file in the job's folder opened for a boxed process to add to: made if missing, never through
+ * a link. */
+export function appendingTo(path: string): number {
+  const flags = constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW;
+  return openSync(path, flags, 0o600);
 }
 
 export function readText(path: string): string {

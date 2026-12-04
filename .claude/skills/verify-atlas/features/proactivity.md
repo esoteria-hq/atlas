@@ -565,6 +565,14 @@ Preconditions:
   `monitoring`, Needs you empty and nothing in the log. Driven 2026-11-25, runs
   `2026-11-25-08-21-18-35` (after) and `2026-11-25-08-24-44-35` (before), Linux container,
   scripted; Details' wording last driven 2026-11-25, run `2026-11-25-11-57-06-35`.
+- **Mail nothing tells Atlas about is read every three minutes** (ESO-625). The run has no route
+  broker, as a Self-hosted Atlas hasn't. `fixture connect`, `fixture settle`. `verify exec
+  sqlite3` on the profile: `source_positions` mail's `next_at - last_observed_at` is 180, not
+  253402300799. `fixture unannounced-email` (Dana's "Where should the pilot invoice go?", with no
+  notice): `proactive_observations` has no `mail.changed` row yet. `fixture clock '{"minutes":
+  4}'`, `fixture settle`: the row `unannounced-thread-1` is admitted, the mail rests 180 again,
+  and Needs you holds "Reply to Dana Reyes" (Gmail · Where should the pilot invoice go?) waiting
+  for Send. Driven 2026-11-30, run `2026-11-30-09-57-04-35`, Linux container, scripted.
 - **Cleanup.** `down --run <id>` stops only this run's owned process groups and deletes its profile,
   retaining screenshot/accessibility/engine evidence and logs.
 

@@ -1,8 +1,8 @@
 """The coding agents a coding job goes to and the places it runs, by the values a job, the user's
 word on their own coding agents and the wire keep, and what each coding agent is (`KINDS`): what
 the user reads it as, whether its model calls go through Atlas's model relay, the command secrets
-the user's own is given, and whether it signs in on the cloud computer. A leaf: it imports
-nothing of Atlas."""
+the user's own is given, and whether it signs in on the cloud computer; and why no model can
+serve a job (`NoModel`). A leaf: it imports nothing of Atlas."""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -17,6 +17,14 @@ USERS: tuple[UsersAgent, ...] = ("claude_code", "codex")
 CLOUD_COMPUTER: Place = "cloud_computer"
 MAC: Place = "mac"
 PLACES: tuple[Place, ...] = (CLOUD_COMPUTER, MAC)
+
+
+@dataclass(frozen=True)
+class NoModel:
+    """Why the model relay can serve none of a coding job's calls now (on the user's subscription
+    with no AI key), in the user's words."""
+
+    said: str
 
 
 @dataclass(frozen=True)

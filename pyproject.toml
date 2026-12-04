@@ -242,8 +242,9 @@ layers = [
     apps_whatsapp : apps_zoho : campaign_types : client_description : config_coding_agents : \
     config_supplies : config_voice : \
     connector_action_words : credential_logging : credential_privacy : github_sheet : \
-    instruction_security : memory : native_connectors : release : sales_arguments : sales_policy : \
-    secure_form_fields : source_evidence : text_security : vault_entries""",
+    instruction_security : memory : native_connectors : own_app_steps : release : \
+    sales_arguments : sales_policy : secure_form_fields : source_evidence : text_security : \
+    vault_entries""",
     # The base: small modules that import nothing of Atlas outside this layer.
     """apollo_scopes : app_sites : apps_entry : authority : bearer : browser_state : card_kinds : \
     coding_agent_kinds : coding_job_results : computer_lifecycle : config_file : \
@@ -405,7 +406,7 @@ forbidden_modules = [
 [[tool.importlinter.contracts]]
 name = "Native connector entries are a leaf the store, config, integrations, connections and API all read"
 type = "forbidden"
-source_modules = ["atlas.native_connectors"]
+source_modules = ["atlas.native_connectors", "atlas.own_app_steps"]
 forbidden_modules = [
     "atlas.api", "atlas.harness", "atlas.tools", "atlas.integrations", "atlas.voice",
     "atlas.compose", "atlas.proactive", "atlas.approvals", "atlas.store", "atlas.gateway",

@@ -81,6 +81,7 @@ def test_quickbooks_sits_on_the_finance_shelf_with_send_to_your_admin(rpc: Rpc) 
         "reads": "your company's customers, invoices, payments, items and reports",
         "may_draft": "Customers and invoices made, and invoices emailed; each only on your yes",
         "connections": [],
+        "own_app": None,
         "why": None,
     }
     assert "quickbooks" in rpc.call("connection.list")["providers"]

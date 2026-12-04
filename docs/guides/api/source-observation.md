@@ -187,7 +187,11 @@ calendars are one) logs one ERROR as that begins, is counted once for the `sourc
 until a read succeeds. A reader no longer read (a calendar dropped, a binding removed), an account
 Atlas isn't meant to read (needs reconnecting, switched off, reading not allowed) and every account
 while proactivity is off have none unread; the card's Try again reads every unread reader now
-(`docs/adr/2026-11-25-a-quiet-google-account-is-read-anyway.md`).
+(`docs/adr/2026-11-25-a-quiet-google-account-is-read-anyway.md`). Mail with no push set up (Gmail
+with no binding, Outlook with no mail subscription: every mailbox of a Self-hosted Atlas) rests
+`quiet_sources.READ_UNTOLD_MAIL_EVERY` (three minutes) after a read instead of until woken
+(`quiet_sources.mail_rests_until`,
+`docs/adr/2026-11-30-mail-nothing-tells-atlas-about-is-read-every-few-minutes.md`).
 Source health includes failed startup reads. Live Slack reads retain exact message fingerprints
 through `slack_conversations.read(on_message=)`; messages omitted from a partial page stay unseen
 for catch-up, regardless of when that page was read. Retention and access loss still limit

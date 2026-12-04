@@ -5,7 +5,12 @@ Calendar reader Google is set up to tell Atlas about, that has had no notice and
 `UNREAD_AFTER` is unread (`store.unread_sources`): one ERROR for the episode, the alarm's count,
 and the product's health Interrupted until a read succeeds again. Microsoft is left out: Graph
 sends a `missed` lifecycle notice when it drops notices, which wakes the reader already
-(`docs/adr/2026-11-25-a-quiet-google-account-is-read-anyway.md`)."""
+(`docs/adr/2026-11-25-a-quiet-google-account-is-read-anyway.md`).
+
+Mail nothing tells Atlas about (Gmail with no push, Outlook with no subscription: only the
+server's route broker sets either up, so a Self-hosted Atlas has neither) would wait for a wake
+that never comes, so it is read again every `READ_UNTOLD_MAIL_EVERY`
+(`docs/adr/2026-11-30-mail-nothing-tells-atlas-about-is-read-every-few-minutes.md`)."""
 
 import logging
 import sqlite3
@@ -13,6 +18,7 @@ from typing import NamedTuple
 
 from atlas.api.google_observers import PRODUCT_NAMES, position_key
 from atlas.integrations import google_event_bindings as bindings
+from atlas.integrations import graph_event_bindings
 from atlas.store import connections, source_positions, source_wakes, unread_sources
 
 logger = logging.getLogger(__name__)
@@ -21,6 +27,8 @@ logger = logging.getLogger(__name__)
 READ_ANYWAY_AFTER = 900.0
 # Seconds with no good read before a reader is unread.
 UNREAD_AFTER = 3600.0
+# Seconds a mailbox nothing tells Atlas about rests after reading to its end.
+READ_UNTOLD_MAIL_EVERY = 180.0
 
 
 class Reader(NamedTuple):
@@ -47,6 +55,25 @@ def readers(account: connections.Connection) -> list[Reader]:
                 for resource in bound.resources
             ]
     return found
+
+
+def told_of_mail(account: connections.Connection) -> bool:
+    """Whether the account's app tells Atlas of new mail: Gmail's push or Outlook's mail
+    subscription."""
+    if account.provider == "microsoft":
+        return any(
+            bound.product == "mail"
+            for _route, bound in graph_event_bindings.for_connection(account.id)
+        )
+    return any(reader.key == "mail" for reader in readers(account))
+
+
+def mail_rests_until(account: connections.Connection, now: float) -> float:
+    """When the account's mail, read to its end at `now`, is read again: when a notice wakes it,
+    else after `READ_UNTOLD_MAIL_EVERY`, as no wake will come."""
+    if told_of_mail(account):
+        return source_positions.UNTIL_WOKEN
+    return now + READ_UNTOLD_MAIL_EVERY
 
 
 def wake_quiet(database: sqlite3.Connection, account: connections.Connection, now: float) -> None:

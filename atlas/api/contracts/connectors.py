@@ -11,6 +11,7 @@ from atlas.api.contracts.connections import (
     Provider,
     SignInOrKeyProvider,
 )
+from atlas.api.contracts.request_keys import Keyed
 
 # The shelf a connector sits on, in the order the Connectors page shows them.
 type ConnectorShelf = Literal[
@@ -111,11 +112,66 @@ class _ConnectorTile(BaseModel):
     why: str | None = None
 
 
+class OwnAppView(BaseModel):
+    """How the user registers their own app with a vendor, on an Atlas with no client of
+    Esoteria's there (a Self-hosted Atlas), and the one they saved; its secret never comes. Where
+    the Mac download carries Esoteria's desktop app (`built_in`), Connect works without one, and
+    an own app saved signs in instead until it is removed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # The vendor's page where the app is made.
+    console: str
+    # What to do there, in order, in plain words.
+    steps: list[str]
+    # The address to register as the app's return (redirect) address, exactly as written.
+    return_address: str
+    # The scopes Atlas asks for, to add by name where the vendor asks for them; empty where it
+    # doesn't. `optional_scopes` are those to add as optional (HubSpot's).
+    scopes: list[str]
+    optional_scopes: list[str]
+    # The saved app's client ID; null until the user saves one.
+    client_id: str | None
+    # Whether this Atlas signs in through Esoteria's desktop app when no own app is saved, so the
+    # drawer offers Connect at once and the own app as an alternative.
+    built_in: bool
+    kind: Literal["client"]
+
+
+class OwnAppTokenView(BaseModel):
+    """The user's own app, made from a manifest, whose token the user pastes to connect.
+
+    For a vendor whose sign-in can't return to this Atlas (Slack's returns only to https): made
+    from Atlas's manifest and installed in the user's account, the app shows a token the user
+    pastes (connector.own_app.connect), each paste a connection. Where the Mac download carries
+    Esoteria's desktop app (`built_in`), Connect works without one.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    console: str
+    steps: list[str]
+    # The app's manifest, to paste into the vendor's page as it is (JSON).
+    manifest: str
+    # The token, as the vendor's page names it ("User OAuth Token"), and what it starts with.
+    token_name: str
+    token_prefix: str
+    # Whether this Atlas signs in through Esoteria's desktop app, so the drawer offers Connect at
+    # once and the own app, whose token reads faster, as an alternative.
+    built_in: bool
+    kind: Literal["token"]
+
+
 class SignInConnectorView(_ConnectorTile):
     """A connector the user signs in to, a tile on the Connectors page."""
 
     id: Provider
     connects_by: Literal["sign_in"]
+    # The user's own app, where this Atlas offers one; null where it signs in through Esoteria's
+    # hosted app or offers none. `offered` turns true once a client is saved, or at once through
+    # Esoteria's desktop app (`built_in`); an app whose token is pasted leaves it false, as each
+    # token is a connection of its own.
+    own_app: Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")] | None = None
 
 
 class KeyConnectorView(_ConnectorTile):
@@ -151,3 +207,40 @@ class ConnectorListResult(BaseModel):
 
     # Every connector this Atlas knows, offered here or not, in the order the page lists them.
     connectors: list[ConnectorView]
+
+
+class OwnAppSaveParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    provider: Provider
+    # As the vendor showed them, pasted; Atlas trims the space around them.
+    client_id: str = Field(max_length=500)
+    client_secret: str = Field(max_length=500, repr=False)
+
+
+class OwnAppSaveResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class OwnAppRemoveParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    provider: Provider
+
+
+class OwnAppRemoveResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class OwnAppConnectParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    provider: Provider
+    # The token the user's own app showed, pasted; Atlas trims the space around it.
+    token: str = Field(max_length=500, repr=False)
+
+
+class OwnAppConnectResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    connection: ConnectionView

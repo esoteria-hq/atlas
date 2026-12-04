@@ -115,6 +115,10 @@ jobs:
           ATLAS_WINDOWS_SIGNING_ENDPOINT: ${{ matrix.platform == 'win32' && vars.ATLAS_WINDOWS_SIGNING_ENDPOINT || '' }}
           ATLAS_WINDOWS_SIGNING_ACCOUNT: ${{ matrix.platform == 'win32' && vars.ATLAS_WINDOWS_SIGNING_ACCOUNT || '' }}
           ATLAS_WINDOWS_SIGNING_PROFILE: ${{ matrix.platform == 'win32' && vars.ATLAS_WINDOWS_SIGNING_PROFILE || '' }}
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.GOOGLE_DESKTOP_CLIENT_ID || '' }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ matrix.platform == 'darwin' && secrets.GOOGLE_DESKTOP_CLIENT_SECRET || '' }}
+          MS_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.MS_DESKTOP_CLIENT_ID || '' }}
+          SLACK_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.SLACK_DESKTOP_CLIENT_ID || '' }}
         run: bun run --cwd desktop package
       - name: Build unsigned packages (dry run)
         if: ${{ inputs.dry_run }}

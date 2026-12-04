@@ -21,14 +21,25 @@ environment, which the job's repository code inherits, holds the token, so a cop
 only minutes once nothing renews it. A call
 may offer the model plain function tools only (the coding agent runs them on its own side); one
 naming any of the API's own tools (web search, code interpreter, MCP, a computer) or forcing one
-gets a 400, since those would act on Atlas's key. The call goes to the model and client every
-run uses, the default model as the engine started with it, with the run's effort, `store: false`
+gets a 400, since those would act on Atlas's key. The call goes where a run's call would
+(`OpenAITransport.relayed`): the user's own model key from Settings › Model while it works, else
+the default model as the engine started with it on the key file's key; on the user's Claude or
+ChatGPT subscription with no key it gets a 503 saying a coding job still needs an AI key
+(`subscription_choice.CODING_NEEDS_A_KEY`); a launch or follow-up of Atlas's coding agent asks
+the same first (`ToolContext.relay_refusal`, `coding_job_asks.without_a_model`), so there nothing
+starts: no relay token, no ask to the Mac or the cloud computer. A job on the user's own
+Anthropic or OpenRouter key calls the relay's Messages door instead (`/v1/messages`, a Mac job
+only: the cloud computer's coding agent speaks the Responses API, and goes on the key file's key
+beside such a key; a Mac job's start and follow-ups name the API in `CodingRelay.wire`, from
+`OpenAITransport.coding_wire`): each call is passed through on that key and model
+(`OpenAITransport.relayed_messages`), with only the coding agent's own tools, reserved, traced and
+recorded the same way. A Responses call goes with the run's effort, `store: false`
 and the API's own needs (DeepSeek's
 placeholder thought leading each assistant turn OpenCode resends without its reasoning, a turn
 that only said something included, its anonymous user id);
 it is reserved against the job's task (`allowances`, so a stopped task gets a 403 and a spending
-cap holds), traced, and its usage recorded as `coding_job`. While an invited guest's Model
-allowance is used up it gets a 402 and nothing sent, so the job ends failed, its end saying that
+cap holds), traced, and its usage recorded as `coding_job`, priced at nothing on the user's own
+key. While an invited guest's Model allowance is used up a call on Atlas's key gets a 402 and nothing sent, so the job ends failed, its end saying that
 it stopped for the allowance and how to carry on (`store/coding_job_allowance.py`). Only streamed calls are relayed. The
 engine's client for the cloud computer's coding routes is `integrations/cloud_computer_coding.py`
 (`CloudComputer.coding_jobs`; `status_if_awake` reads a receipt without claiming the task, so a
@@ -125,6 +136,37 @@ same pass reads the pull request each end names (`coding_jobs.mac_pull_requests_
 pull request's head is the job's Work branch in it; GitHub not answering is tried again next pass.
 GitHub's news of it then reaches the job's run, which follows it up on the Mac. The card's Stop
 asks the Mac at once.
+
+`CodingAgent`'s `projects` (`tools/coding_job_reads.py`) asks the Mac with Commands on that a job
+would go to (`coding_on_the_mac.the_mac`; a Windows computer is asked nothing) for the user's
+Project folders (`coding.projects`, a read), and gives the model each one's name, path, branch and
+the GitHub repository its origin names, labelled as others' words, saying when the walk was cut or
+macOS kept Atlas out of a folder.
+
+A Mac job may work in a Side copy of a Project folder
+(`docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md`):
+`CodingAgent` launch with `folder` (exclusive with `repo` and `new_repo`; a cloud launch with one is
+refused), or with a `repo` the user never picked, which `coding_on_the_mac._where_it_works` turns
+into the one Project folder whose origin names it (`coding.projects`, asked before the card; none
+or several are said, and nothing starts). A picked Repository is cloned as before. `coding.start`
+carries `folder` and `starting_ref`; the job keeps the folder in `coding_jobs.folder` and the
+project's name in `repo`, so `Job.project` names the project and its folder for the model, and its
+card the project's name alone. The approval card has a Folder line. The desktop checks the folder
+and makes the side copy (`desktop/src/main/coding-jobs/side-copy.ts`), its box writes all of the
+project's git folder but its settings, hooks, `info/`, submodules' git folders, alternates, each
+worktree's pointer files and lock, the folders above those, the user's checkout's `HEAD` and
+`index` and other worktrees' (`box.ts`, `projectGitRules`), so any git command works there; the
+end's `not_pushed` says where the branch is when nothing opened a pull request, and
+`pushed_users_commits` how many of the user's own commits the branch's first push took to the
+origin, which the end's notice tells the model (`harness/coding_job_news.py`) and `get` shows
+(`tools/coding_job_views.py`). `CodingAgent` delete of a Mac job (`coding_job_asks.delete`)
+stops it if it works, then sends `coding.remove` (`coding_on_the_mac.remove`): the desktop removes
+the job's folder, a clone's or a new project's too, and a Project folder's git prunes the side
+copy (`desktop/src/main/coding-jobs/clear-away.ts`); a Mac that doesn't answer or refuses leaves
+the job undeleted, saying so. The Work branch stays in the project. The desktop also clears away,
+at its start and hourly, the side copy of each finished job whose Work branch is done (gone, merged,
+its pull request merged or closed, or gone from the origin it was pushed to), keeping the job's
+record and transcript; the engine isn't asked.
 
 GitHub tells Atlas of its changes (`capabilities.TELLS_OF_CHANGES`). The GitHub App's one webhook
 reaches each profile through the gateway's shared GitHub door, by the App's installation: the route
@@ -298,10 +340,15 @@ a new project a private Repository on the user's account and pushes the job's wo
 (`made`, `published_as_new`). The code asks for `repo_name`, `visibility: private` and
 `confirm: true`; that the user named the Repository first is the model's instruction
 (`tools/coding_agent.py`), not a check. The token never leaves the server. On the Mac the app
-clones and pushes with the user's own git and `gh` sign-in, outside the job's box, keeping the
-same rules (`desktop/src/main/coding-jobs/push.ts`), only on a picked Repository
-(`tools/coding_on_the_mac.py`, `_picked_repository`), and publishes no new project. These
-rules bind Atlas's own pushes, not the job. A job itself can clone any public repository over the
+clones a picked Repository (`tools/coding_on_the_mac.py`, `_picked_repository`) and pushes with
+the user's own git and `gh` sign-in, outside the job's box, to that Repository or a Project
+folder's origin, and publishes no new project. It pushes only the Work branch, but none of the
+server's other rules hold there: the branch goes whatever it changes (`.github/` too) and however
+the job rewrote it, leased on the commit Atlas last pushed it at (`--force-with-lease`, kept in
+the job's record), so nobody else's push to it is overwritten
+(`desktop/src/main/coding-jobs/push.ts`,
+`docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md`). The
+cloud computer's jobs keep the server's rules. These rules bind Atlas's own pushes, not the job. A job itself can clone any public repository over the
 internet, and reach any repository a token it is given or finds opens: one saved under a name
 `_GITHUB_TOKEN` doesn't catch and named in `secret_names`, one a tool keeps outside the emptied
 or off-limits folders, or, in a Mac job of the user's own Claude Code, gh's token in the keychain

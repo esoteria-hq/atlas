@@ -6,7 +6,10 @@
 // what to know before and on the provider's page, and for an app at the rep's own address that
 // address first, refused in Atlas's words when it won't do; given up after three minutes, or when
 // it comes back unconnected, said with the IT admin's link to copy; where only an admin may sign
-// in, a link to send them instead) or a key Atlas checks before it keeps it, with a link to where
+// in, a link to send them instead; on an Atlas that signs in through the user's own app with the
+// provider, that app saved first, or its token pasted where the provider's sign-in can't come back
+// to this Atlas; where Esoteria's desktop app signs in, Connect at once with the own app folded
+// away as an alternative) or a key Atlas checks before it keeps it, with a link to where
 // the key is, then what the connector asks once the key is good. Manage reuses the flow for a new
 // key or another account. Nothing claims an outcome it didn't have: it is connected when Atlas
 // says so.
@@ -17,10 +20,10 @@ import {
   type Connector,
   CONNECTORS_KEY,
   type HowItConnects,
-  type KeyField,
   type PastedKeys,
   needsYou,
   SignInNotConnected,
+  signsInBuiltIn,
 } from "../../api/connectors";
 import { reason } from "../../api";
 import { HEALTH_KEY } from "../../api/health";
@@ -40,6 +43,9 @@ import { ConnectorAsks } from "./ConnectorAsks";
 import { ConnectorMark, type Fact, Kv, SignInProblemNote } from "./connector-parts";
 import { ALWAYS_ASKS, NOT_SWITCHED_ON } from "./connector-words";
 import { MessagingSetup } from "./MessagingSetup";
+import { OwnAppInstead, OwnAppSaved, OwnAppSetup } from "./OwnAppSetup";
+import { OwnAppTokenInstead, OwnAppTokenSetup } from "./OwnAppTokenSetup";
+import { TypedField } from "./TypedField";
 import { type LandedKey, usePastedKeys } from "./usePastedKeys";
 import { after } from "../../lib/timers";
 
@@ -229,6 +235,12 @@ function SignIn({
   );
   const [refusal, setRefusal] = useState<string | null>(null);
   const ready = fields.every((f) => (values[f.id] ?? "").trim());
+  const ownApp = how.ownApp ?? null;
+  const builtIn = !!ownApp && signsInBuiltIn(ownApp);
+  if (ownApp?.kind === "token" && !builtIn)
+    return <OwnAppTokenSetup c={c} app={ownApp} onDone={onDone} />;
+  if (ownApp?.kind === "client" && ownApp.clientId === null && !builtIn)
+    return <OwnAppSetup c={c} app={ownApp} />;
   const signIn = () => {
     setRefusal(null);
     const answers = fields.length
@@ -255,6 +267,7 @@ function SignIn({
       <SignInWords reads={how.reads} never={how.never} />
       {!waiting && c.signInProblem && <SignInProblemNote problem={c.signInProblem} />}
       {how.beforehand && <p className="m-0 text-meta text-ink-2">{how.beforehand}</p>}
+      {ownApp?.kind === "client" && !builtIn && !waiting && <OwnAppSaved c={c} app={ownApp} />}
       {!waiting &&
         fields.map((f) => (
           <TypedField
@@ -289,6 +302,14 @@ function SignIn({
         </div>
       )}
       {how.adminInvite && !waiting && <SendToAdmin c={c} />}
+      {ownApp &&
+        builtIn &&
+        !waiting &&
+        (ownApp.kind === "token" ? (
+          <OwnAppTokenInstead c={c} app={ownApp} onDone={onDone} />
+        ) : (
+          <OwnAppInstead c={c} app={ownApp} />
+        ))}
     </div>
   );
 }
@@ -347,54 +368,6 @@ function SendToAdmin({ c }: { c: Connector }) {
           {copied ? "Copied" : "Copy link"}
         </Button>
       </div>
-    </div>
-  );
-}
-
-/** One thing the rep types or pastes, its help under it: a key, what a connector asks beside it,
- * or before its sign-in. */
-function TypedField({
-  field: f,
-  value,
-  onChange,
-}: {
-  field: KeyField;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="flex items-center gap-2 rounded-inset bg-paper-2 px-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)] field-raise">
-        <Icon name={f.secret ? "shield" : "info"} size="s" className="text-ink-3" />
-        {f.kind === "choice" ? (
-          <select
-            aria-label={f.label}
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            className="min-w-0 flex-1 bg-transparent py-2 text-body text-ink outline-none"
-          >
-            <option value="" disabled>
-              Choose {f.label.toLowerCase()}
-            </option>
-            {f.choices.map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <input
-            type={f.secret ? "password" : "text"}
-            spellCheck={false}
-            aria-label={f.label}
-            placeholder={f.placeholder ? `${f.label} (${f.placeholder})` : f.label}
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            className="min-w-0 flex-1 bg-transparent py-2 text-body text-ink outline-none placeholder:text-ink-3"
-          />
-        )}
-      </span>
-      {f.help && <p className="m-0 text-faint text-ink-3">{f.help}</p>}
     </div>
   );
 }

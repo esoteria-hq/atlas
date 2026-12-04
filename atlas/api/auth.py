@@ -16,7 +16,7 @@ from atlas import paths
 from atlas.api.sign_ins import CALLBACK_PATH
 from atlas.bearer import BEARER_SUBPROTOCOL, presented_token, refuse, token_digest
 from atlas.model_relay_route import profile_of as model_relay_profile
-from atlas.sign_in_return import ADMIN_LINK_PREFIX, is_share
+from atlas.sign_in_return import ADMIN_LINK_PREFIX, LOOPBACK_PATH, is_share
 from atlas.source_event_route import route_of
 
 
@@ -43,7 +43,8 @@ def is_profile_token(presented: str | None) -> bool:
 
 class RequireProfileToken:
     """ASGI middleware: refuses with 401 any HTTP request or WebSocket without the token, except
-    a sign-in's return (`GET /oauth/callback`) and an admin link (`GET /connect/<link>`): the
+    a sign-in's return (`GET /oauth/callback`, or `GET /` through Esoteria's desktop app) and an
+    admin link (`GET /connect/<link>`): the
     browser carries no token, and the state it brings back, or the link, is checked instead
     (`atlas.api.sign_ins`, `atlas.api.admin_links`). Linear event POSTs are separately verified
     by `atlas.api.linear_events` before any receipt or execution."""
@@ -76,7 +77,12 @@ def reached_without_the_desktop(scope: Scope) -> bool:
 
 
 def _is_sign_in_return(scope: Scope) -> bool:
-    return scope["type"] == "http" and scope["method"] == "GET" and scope["path"] == CALLBACK_PATH
+    """`GET /oauth/callback`, or `GET /`, where a sign-in through Esoteria's desktop app returns."""
+    return (
+        scope["type"] == "http"
+        and scope["method"] == "GET"
+        and scope["path"] in (CALLBACK_PATH, LOOPBACK_PATH)
+    )
 
 
 def _is_admin_link(scope: Scope) -> bool:

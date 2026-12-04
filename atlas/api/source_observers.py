@@ -1,7 +1,8 @@
 """Connection review, the reads an app's change notice wakes, and Atlas's own records feed durable
 direct Atlas observations. A reader runs when its app told Atlas of a change (`source_wakes`),
 when a read has more pages, once as the engine starts, and, for a Google reader whose notices
-went quiet for a quarter hour, anyway (`quiet_sources`); no other app is checked on a timer."""
+went quiet for a quarter hour, and mail nothing tells Atlas about, every few minutes, anyway
+(`quiet_sources`); no other app is checked on a timer."""
 
 import asyncio
 import logging
@@ -189,7 +190,7 @@ async def _observe_account(
         if (
             source_authority.permits(reach)
             and readable
-            and not _native_graph_mail(account.id, account.provider)
+            and not (account.provider == "microsoft" and quiet_sources.told_of_mail(account))
         ):
             await _isolated(using, account, "mail", lambda: _mail(using, reach))
     if source_authority.permits(reach):
@@ -391,7 +392,7 @@ async def _bootstrap(using: Using, reach: Reach, discover_mail: bool = False) ->
                 now,
                 again_at=now
                 if since is not None or source_wakes.due(database, account.id, "mail")
-                else source_positions.UNTIL_WOKEN,
+                else quiet_sources.mail_rests_until(account, now),
                 catchup=None
                 if since is None
                 else (max(since, now - settings.catchup_days * 86400), now, marker),
@@ -496,7 +497,7 @@ async def _mail(using: Using, reach: Reach) -> None:
             next_marker if next_cursor is None else marker,
             next_cursor,
             now,
-            again_at=now if next_cursor else source_positions.UNTIL_WOKEN,
+            again_at=now if next_cursor else quiet_sources.mail_rests_until(reach.connection, now),
             catchup=catchup if next_cursor else None,
         )
         source_wakes.finish(database, reach.connection.id, "mail", generation, now)
@@ -571,11 +572,3 @@ def _passed_over_mail(
         author=header.sender.address if header.sender else "",
         title=header.subject,
     )
-
-
-def _native_graph_mail(connection_id: str, provider: str) -> bool:
-    if provider != "microsoft":
-        return False
-    from atlas.integrations.graph_event_bindings import for_connection
-
-    return any(binding.product == "mail" for _route, binding in for_connection(connection_id))

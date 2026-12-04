@@ -16,9 +16,9 @@ from atlas.api.connectors import connector_view, connectors
 
 CATALOGUE = Path(__file__).resolve().parent.parent / "tests" / "api" / "connector_catalogue.json"
 
-# What the fake works out per test, from the providers and connections it is given, and the why
-# counted from one user's Glances, which no catalogue for every user carries.
-NOT_IN_THE_FAKE = ("offered", "connections", "why")
+# What the fake works out per test, from the providers (an own app among them) and connections it
+# is given, and the why counted from one user's Glances, which no catalogue for every user carries.
+NOT_IN_THE_FAKE = ("offered", "connections", "why", "own_app")
 
 
 def render() -> str:

@@ -115,8 +115,7 @@ async def exchange_code(
         "code": code,
         "code_verifier": verifier,
         "redirect_uri": redirect_uri,
-        "client_id": app.client_id,
-        "client_secret": app.client_secret,
+        **_client(app),
     }
     answer = _json(await http.post(app.token_url, data=form))
     refresh = answer.get("refresh_token")
@@ -138,8 +137,7 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
     form = {
         "grant_type": "refresh_token",
         "refresh_token": tokens.refresh_token,
-        "client_id": app.client_id,
-        "client_secret": app.client_secret,
+        **_client(app),
     }
     try:
         answer = _json(await http.post(app.token_url, data=form))
@@ -155,6 +153,14 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
         expires_at=lasting(answer.get("expires_in"), now=now),
         scopes=tuple(scopes) if scopes else tokens.scopes,
     )
+
+
+def _client(app: OAuthApp) -> dict[str, str]:
+    """How a token request names the client: its ID, and its secret where it has one. A public
+    client (Microsoft's desktop app) has none, and Microsoft refuses one sent from it."""
+    if not app.client_secret:
+        return {"client_id": app.client_id}
+    return {"client_id": app.client_id, "client_secret": app.client_secret}
 
 
 def _json(response: httpx.Response) -> dict[str, Any]:

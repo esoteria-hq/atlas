@@ -149,8 +149,14 @@ Repository/environment variables:
 | `DESKTOP_RELEASE_PREFIX` | Bucket key prefix corresponding to the feed base, such as `atlas` |
 
 Secrets: `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`,
-`APPLE_TEAM_ID`, and for Windows either `WINDOWS_CSC_LINK` and `WINDOWS_CSC_KEY_PASSWORD` or
-`AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET`. Use the same Mac Developer ID team
+`APPLE_TEAM_ID`, for Windows either `WINDOWS_CSC_LINK` and `WINDOWS_CSC_KEY_PASSWORD` or
+`AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET`, and the IDs of Esoteria's
+desktop apps the Mac build carries for a Self-hosted Atlas's one-click Google, Microsoft and Slack
+sign-in: `GOOGLE_DESKTOP_CLIENT_ID`, `GOOGLE_DESKTOP_CLIENT_SECRET`, `MS_DESKTOP_CLIENT_ID`,
+`SLACK_DESKTOP_CLIENT_ID`
+(`docs/adr/2026-12-04-the-signed-mac-app-carries-esoterias-desktop-app-ids.md`; a release
+without them builds, and connects through the user's own app, as its Windows and Linux builds
+always do). Use the same Mac Developer ID team
 and Windows publisher across releases. Certificates must permit unattended signing; a hardware
 signing service would require adapting the signing configuration. Keep secrets in GitHub, never
 in the repo. The workflow creates no bucket, distribution, role or certificate:
