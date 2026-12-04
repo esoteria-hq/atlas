@@ -84,11 +84,6 @@ const OWN_STATE = [
 const BROWSER_FOLDERS = "Library/Application Support";
 /** Files Claude Code rewrites in the home folder itself (`.claude.json`, its backups and lock). */
 const OWN_FILES = /^\.claude\.json/;
-/** The user's git and GitHub sign-ins in the home folder beyond the secret places' SSH keys,
- * `.netrc` and `.git-credentials`: gh's sign-in and git's stored credentials by XDG's place.
- * git's own settings, which name the credential helper, aren't read in the box at all
- * (`signedOut`). */
-const SIGN_INS = [".config/gh", ".config/git/credentials"];
 /** Where macOS keeps the keychain's files, a secret place: `security` reads them itself, so the
  * user's Claude Code, which reads its own sign-in with it, still may at its homes (a copy
  * elsewhere stays unreadable). */
@@ -165,7 +160,7 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     `(allow file-read* ${CERTIFICATES.map((regex) => `(regex #"${regex}")`).join(" ")})`,
     ...secretPlaceRules(),
     ...(agent === "claude_code" ? readableRules(homes.map((each) => join(each, KEYCHAINS))) : []),
-    ...offLimitsRules(unreadable(places)),
+    ...offLimitsRules(offLimitsRoots(home, places.accountHome, places.atlasFolders)),
     // The last rule that matches wins: the job's own folder and temporary folder read, a .env in
     // its repository or a certificate bundle pip copied to its TMPDIR (`tmp…cacert.pem`) too. A
     // link there to a file of the user's is read where it leads, and a hard link to one the box
@@ -186,17 +181,6 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     "(deny appleevent-send)",
     '(deny process-exec (literal "/usr/bin/sudo") (literal "/usr/bin/su") (literal "/usr/bin/login"))',
   ].join("\n");
-}
-
-/** Where the box reads nothing besides the secret places: the places off-limits at a home folder
- * from both homes with Atlas's own folders, and the git and GitHub sign-ins. */
-function unreadable({ home, accountHome, atlasFolders }: JobBoxPlaces): string[] {
-  return [
-    ...offLimitsRoots(home, accountHome, atlasFolders),
-    ...[...new Set([home, accountHome])].flatMap((each) =>
-      SIGN_INS.map((place) => join(each, place)),
-    ),
-  ];
 }
 
 /** The user's environment a job's commands get, by name: where their programs are, their language and time zone, and how they reach the network (a proxy, their
