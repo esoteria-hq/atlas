@@ -202,7 +202,8 @@ through the sharing card.
 
 A follow-up change to a Google Drive file, in the same chat or a later one, edits that same Sheet,
 Doc or Slides file through `RunGoogleMethod` (`drive_follow_ups`;
-`tests/api/test_drive_files_follow_ups.py`): the publish step's and `UploadFile`'s
+`tests/api/test_drive_files_follow_ups.py` and
+`tests/api/test_drive_files_follow_ups_docs_and_slides.py`): the publish step's and `UploadFile`'s
 results name its `file_id`, and a later chat finds it with `SearchConnectedFiles`, by its id
 wherever the user moved it. A requested edit runs without a card, as any requested file edit does;
 Docs and Slides edits carry `writeControl.requiredRevisionId`, so after the user's own edit Google
