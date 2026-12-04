@@ -23,6 +23,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if [[ "${CI_JOB_TIMING:-}" == true ]]; then
+  python3 scripts/ci_budgets.py stamp >> "$GITHUB_OUTPUT"
+  unset CI_JOB_TIMING
+fi
+
 parts=()
 shard=""
 base=""

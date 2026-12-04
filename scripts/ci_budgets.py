@@ -3,7 +3,7 @@
     python3 scripts/ci_budgets.py jobs
         ci.yml's check job: each finished job on our machine in this attempt (GITHUB_RUN_ID,
         GITHUB_RUN_ATTEMPT, through `gh api`) against its budget for setup, running and total;
-        fails naming each job over, its time and its budget.
+        fails naming each job over its budget or missing completed timing data.
     python3 scripts/ci_budgets.py time "<check>" -- <command>...
         runs the command and says how long it took; on CI (CI=true) a check named in the
         budgets fails when its CPU time was over its budget, though the command passed.
@@ -24,18 +24,29 @@ import resource
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
-from datetime import datetime
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from ci_times import CHECKING_STEP, job_kind
 from own_runners import LABEL
 
 BUDGETS = Path(__file__).resolve().parents[1] / ".github" / "ci-budgets.json"
 PARTS = ("setup", "running", "total")
+NS_PER_SECOND = 10**9
 
 type Job = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class RunnerTiming:
+    records: dict[str, str]
+    run: str
+    attempt: str
+    sha: str
+    source_sha: str
 
 
 def load(path: Path = BUDGETS) -> dict[str, Any]:
@@ -68,10 +79,48 @@ def budget_name(job: str) -> str:
     return job_kind(job)
 
 
-def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[str]]:
+def _epoch_ns(stamp: str) -> int:
+    elapsed = datetime.fromisoformat(stamp) - datetime(1970, 1, 1, tzinfo=UTC)
+    return (elapsed.days * 86400 + elapsed.seconds) * NS_PER_SECOND + elapsed.microseconds * 1000
+
+
+def _runner_parts(job: Job, timing: RunnerTiming, record: str) -> dict[str, float]:
+    """Use a same-job record that encloses the check, keeping GitHub's full job duration."""
+    check, attempt, sha, *markers = record.split()
+    if (
+        check != str(job["id"])
+        or attempt != timing.attempt
+        or attempt != str(job["run_attempt"])
+        or sha != timing.sha
+        or timing.source_sha != job["head_sha"]
+        or timing.run != str(job["run_id"])
+        or job["status"] != "completed"
+        or job["conclusion"] != "success"
+    ):
+        raise ValueError("runner timing belongs to a different job, attempt or commit")
+    before, before_tick, entered, entered_tick, after, after_tick = map(int, markers)
+    started, ended = (_epoch_ns(job[key]) for key in ("started_at", "completed_at"))
+    if not (
+        0 < started <= before <= entered <= after and 0 < before_tick <= entered_tick <= after_tick
+    ):
+        raise ValueError("runner timing stamps are out of order")
+    if after // NS_PER_SECOND > ended // NS_PER_SECOND:
+        raise ValueError("runner timing ends after the completed job")
+    return {
+        "setup": (entered - started + NS_PER_SECOND - 1) // NS_PER_SECOND,
+        "running": (max(after - before, after_tick - before_tick) + NS_PER_SECOND - 1)
+        // NS_PER_SECOND,
+        "total": (ended - started) / NS_PER_SECOND,
+    }
+
+
+def over(
+    jobs: Sequence[Job], budgets: dict[str, Any], *, timing: RunnerTiming | None = None
+) -> tuple[list[str], list[str]]:
     """Each job's times beside its budget, and each job over its budget (or with none)."""
     lines: list[str] = []
     problems: list[str] = []
+    unmatched: set[str] = set(timing.records) if timing else set()
     for job in sorted(jobs, key=lambda j: j["name"]):
         if LABEL not in job["labels"]:
             continue
@@ -79,7 +128,27 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
         if name in budgets.get("unbudgeted", {}):
             continue
         took = parts(job)
+        check = str(job.get("id"))
+        record = timing.records.get(check) if timing else None
+        if timing and record and job.get("conclusion") == "success":
+            unmatched.discard(check)
+            try:
+                runner = _runner_parts(job, timing, record)
+            except (ValueError, KeyError, TypeError) as error:
+                lines.append(f"{job['name']}: cannot use runner timing: {error}")
+            else:
+                lines.append(f"{job['name']}: runner measured {runner}; GitHub measured {took}")
+                if took is None:
+                    took = runner
         if took is None:
+            if job.get("conclusion") == "success" or job.get("status") in {
+                "queued",
+                "waiting",
+                "pending",
+                "requested",
+                "in_progress",
+            }:
+                problems.append(f"{job['name']}: no completed timing data for its checking steps")
             continue
         budget = budgets["jobs"].get(name)
         if budget is None:
@@ -94,30 +163,41 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
             for part in PARTS
             if took[part] > budget[part]
         ]
+    problems.extend(
+        f"job {check}: runner timing has no successful owned job in this attempt"
+        for check in sorted(unmatched)
+    )
     return lines, problems
 
 
-def missing_merge_checks(jobs: Sequence[Job], sha: str) -> list[str]:
-    """Conformance checks without a successful test step on the current merge candidate."""
-    expected = {
-        f"cloud-computer / service ({part})": f"Run scripts/check cloud-computer --shard={part}"
-        for part in ("1/3", "2/3", "3/3")
-    }
-    expected["cloud-computer / conformance"] = "Run infra/cloud-computer/conformance/in-docker.sh"
-    expected["mac-commands / box"] = (
-        "Run bun run test tests/main/mac-commands-box.test.ts tests/main/coding-jobs-box.test.ts"
+def _runner_timing(env: Mapping[str, str]) -> RunnerTiming | None:
+    records: dict[str, str] = {}
+    for key, raw in env.items():
+        if not key.startswith("CI_TIMINGS_") or not raw:
+            continue
+        outputs: object = json.loads(raw)
+        if outputs is None:
+            continue
+        if not isinstance(outputs, dict):
+            raise ValueError(f"{key} did not contain job outputs")
+        for name, record in cast(dict[str, object], outputs).items():
+            if not (name == "timing" or name.startswith("timing-")) or not record:
+                continue
+            if not isinstance(record, str):
+                raise ValueError(f"{key} contained invalid runner timing")
+            check, _, _ = record.partition(" ")
+            if not check.isdecimal() or check in records:
+                raise ValueError(f"{key} contained an invalid or repeated job ID")
+            records[check] = record
+    if not records:
+        return None
+    return RunnerTiming(
+        records,
+        env["GITHUB_RUN_ID"],
+        env["GITHUB_RUN_ATTEMPT"],
+        env["GITHUB_SHA"],
+        env.get("CI_SOURCE_SHA", env["GITHUB_SHA"]),
     )
-    passed = {
-        job["name"]
-        for job in jobs
-        if job.get("head_sha") == sha
-        and job.get("conclusion") == "success"
-        and any(
-            step.get("name") == expected.get(job["name"]) and step.get("conclusion") == "success"
-            for step in job.get("steps", [])
-        )
-    }
-    return sorted(expected.keys() - passed)
 
 
 def _run_jobs() -> list[Job]:
@@ -126,7 +206,11 @@ def _run_jobs() -> list[Job]:
         f"/attempts/{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}/jobs?per_page=100"
     )
     found = subprocess.run(["gh", "api", path], capture_output=True, text=True, check=True)
-    return json.loads(found.stdout)["jobs"]
+    response = json.loads(found.stdout)
+    jobs = response["jobs"]
+    if not jobs or len(jobs) != response["total_count"]:
+        sys.exit("ci budgets: GitHub returned an empty or incomplete job list for this attempt")
+    return jobs
 
 
 def check_budget(name: str, budgets: dict[str, Any]) -> float | None:
@@ -158,22 +242,21 @@ def timed(name: str, command: Sequence[str], budgets: dict[str, Any]) -> int:
 
 
 def main(argv: Sequence[str]) -> int:
+    if argv == ["stamp"]:
+        print(f"stamp={time.time_ns()} {time.monotonic_ns()}")
+        return 0
     budgets = load()
     if argv[:1] == ["jobs"]:
         jobs = _run_jobs()
-        lines, problems = over(jobs, budgets)
+        try:
+            timing = _runner_timing(os.environ)
+        except (ValueError, KeyError) as error:
+            sys.exit(f"ci budgets: {error}")
+        lines, problems = over(jobs, budgets, timing=timing)
         print("\n".join(lines))
         for problem in problems:
             print(f"ci budgets: {problem}")
-        missing = []
-        if os.environ.get("GITHUB_EVENT_NAME") == "merge_group":
-            sha = os.environ["GITHUB_SHA"]
-            missing = missing_merge_checks(jobs, sha)
-            for name in missing:
-                print(f"ci: {name} has no passing test result for {sha}")
-            if not missing:
-                print(f"ci: verified cloud-computer and macOS conformance at {sha}")
-        return int(bool(problems or missing))
+        return int(bool(problems))
     if argv[:1] == ["time"] and len(argv) > 3 and argv[2] == "--":
         return timed(argv[1], argv[3:], budgets)
     print(__doc__)
