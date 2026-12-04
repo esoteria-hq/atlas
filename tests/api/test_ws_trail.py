@@ -6,10 +6,13 @@ not a record."""
 import time
 from collections.abc import Iterator
 from contextlib import closing
+from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from atlas.api import trail_handlers
 from atlas.memory import log
 from atlas.store import rolodex_envelopes
 from atlas.store.connections import save_connection
@@ -53,6 +56,13 @@ EMAIL = {
 def database() -> Iterator[Any]:
     with closing(connect()) as database:
         yield database
+
+
+@pytest.fixture
+def trail_now(monkeypatch: pytest.MonkeyPatch) -> float:
+    now = datetime(2026, 12, 1, 0, 0, 6, tzinfo=UTC).timestamp()
+    monkeypatch.setattr(trail_handlers, "time", SimpleNamespace(time=lambda: now))
+    return now
 
 
 def trail(rpc: Rpc, **params: Any) -> Json:
@@ -580,11 +590,17 @@ def test_the_rolodexs_readings_show_as_a_run_a_day_and_outcome(rpc: Rpc, databas
     assert runs[1]["origin"] == "inbox-sweep"
 
 
-def test_pages_go_back_newest_first_without_repeating_a_record(rpc: Rpc, database: Any) -> None:
-    session = seed.chat(database, None, now=NOW)
+def test_pages_go_back_newest_first_without_repeating_a_record(
+    rpc: Rpc, database: Any, trail_now: float
+) -> None:
+    session = seed.chat(database, None, now=trail_now)
     cards = [
         seed.decided(
-            database, session, "email.send", {**EMAIL, "subject": f"Note {n}"}, now=NOW - n * HOUR
+            database,
+            session,
+            "email.send",
+            {**EMAIL, "subject": f"Note {n}"},
+            now=trail_now - n * HOUR,
         )
         for n in range(5)
     ]
@@ -597,16 +613,16 @@ def test_pages_go_back_newest_first_without_repeating_a_record(rpc: Rpc, databas
     assert ids == [f"card:{card}" for card in cards]
     assert third["next"] is None
     assert first["counts"] == {"made": 0, "did": 5, "learned": 0}
-    assert first["today"]["did"] >= 1
+    assert first["today"]["did"] == 1
 
 
 def test_the_month_line_counts_the_whole_month_whatever_page_or_words_were_read(
-    rpc: Rpc, database: Any
+    rpc: Rpc, database: Any, trail_now: float
 ) -> None:
-    session = seed.chat(database, None, now=NOW)
+    session = seed.chat(database, None, now=trail_now)
     for n in range(3):
-        seed.decided(database, session, "email.send", EMAIL, now=NOW - n)
-    seed.decided(database, session, "email.send", EMAIL, now=NOW - 40 * 24 * HOUR)
+        seed.decided(database, session, "email.send", EMAIL, now=trail_now - n)
+    seed.decided(database, session, "email.send", EMAIL, now=trail_now - 40 * 24 * HOUR)
 
     first = trail(rpc, limit=1)
     found = trail(rpc, words="nothing matches this")
