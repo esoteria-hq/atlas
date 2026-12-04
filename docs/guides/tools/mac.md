@@ -150,14 +150,18 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   `Shell`'s); Always allow lets it through to Auto Review as it runs
   (`AsItRuns`, surface `users_computer`; the gate names the computer in the call, so
   Allow once runs it there, and Never allow refuses even a decided card).
-  `floor.computer_command_clear` refuses first, in every mode, reading each command the line runs
+  `floor.computer_command_refusal` refuses first, in every mode, reading each command the line runs
   as a shell would (`command_words`: `/bin/rm`, quotes, `sh -c`, `eval`, `xargs`, `find -exec`,
   `$(…)`; a word only mentioned, as in a commit message, isn't run): deleting for good (`rm`,
   `find -delete`, `rsync --delete`, `Remove-Item`…), erasing a disk, throwing away work
   (`clean -f`, `reset --hard`, `checkout -- .`, `restore`, `stash drop`, a forced push), changing
   permissions, owners or administrator rights (`sudo`, `chmod`, `icacls`…); moving to the Trash
   passes
-  (`docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md`).
+  (`docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md`). Code it can't
+  read (`python -c`, `node -e`, perl's code beyond an in-place substitution, a command named by
+  what another prints, an encoded PowerShell command) is refused too, and its refusal says so
+  rather than calling it a delete: the refusal's kind (`command_words.Refusal`) picks its words
+  in `floor.COMPUTER_COMMAND_REFUSED`.
   `mac_commands.py` handles `Shell` with a Mac's `machineId`, a read-only command in the
   Mac's sealed box with its own approval card. The time limit is 120 seconds, plus 15 seconds
   to set up the box and receive the answer. Output beyond 12,000 characters is kept for the

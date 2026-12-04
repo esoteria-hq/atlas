@@ -21,7 +21,7 @@ for plain reads, in its box, with its card.
 Always allow skips only the card that asks whether Atlas may use the computer. Auto Review checks
 each command running under Always allow and can require its own card. In every mode the command
 floor refuses destructive and access-changing forms it can identify in the command line
-(`floor.computer_command_clear`).
+(`floor.computer_command_refusal`).
 
 ## Considered options
 

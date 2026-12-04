@@ -1,11 +1,19 @@
 """The commands a shell line on the user's own computer runs, read the way a shell splits them, for
-the floor (`floor.computer_command_clear`): each simple command's words with quotes and
+the floor (`floor.computer_command_refusal`): each simple command's words with quotes and
 backslashes removed, commands inside `$(…)`, backticks, `sh -c`, `eval`, `cmd /c`, PowerShell's
 `-Command`, `osascript`'s `do shell script` and `find -exec` included. A word that only mentions
-a command (a commit message, a grep pattern) is never read as running it."""
+a command (a commit message, a grep pattern) is never read as running it. A refused line is
+refused for one of two reasons (`Refusal`): a command it runs destroys, or code it runs can't be
+read (inline code, a command named by what another prints, an encoded command)."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from typing import Literal
+
+# Why a line is refused: a command it runs deletes for good, erases, throws away uncommitted work
+# or changes access ("destructive"), or it runs code the floor can't read, so can't clear
+# ("unreadable_code"). A line with both is destructive.
+type Refusal = Literal["destructive", "unreadable_code"]
 
 # Commands that delete for good, erase, or change permissions, owners or administrator rights:
 # refused wherever they run. Read as their lower-case base name, since macOS's disk ignores case.
@@ -89,37 +97,43 @@ _DISKUTIL_ERASE = re.compile(
 _SHELL_SCRIPT = re.compile(r"do\s+shell\s+script\s+\"((?:[^\"\\]|\\.)*)\"", re.IGNORECASE)
 
 
-def runs_nothing_refused(line: str) -> bool:
-    """Whether no command `line` runs deletes for good, erases, throws away uncommitted work or
-    changes access; a command named by a variable set to such a command counts as running it."""
+def refusal(line: str) -> Refusal | None:
+    """Why the floor refuses `line`, or None when no command it runs deletes for good, erases,
+    throws away uncommitted work or changes access, and all the code it runs can be read; a
+    command named by a variable set to such a command counts as running it."""
     commands = _commands(line)
     assigned = {_name(value) for words in commands for value in _assignments(words)}
-    return all(_clear(words, assigned) for words in commands)
+    return _worst(_refusal(words, assigned) for words in commands)
 
 
-def _clear(words: list[str], assigned: set[str]) -> bool:
+def _worst(refusals: Iterable[Refusal | None]) -> Refusal | None:
+    found = set(refusals)
+    return next((each for each in ("destructive", "unreadable_code") if each in found), None)
+
+
+def _refusal(words: list[str], assigned: set[str]) -> Refusal | None:
     words = _past_prefixes(words)
     if not words:
-        return True
+        return None
     first, rest = words[0], words[1:]
     name = _name(first)
     if name in _REFUSED_NAMES or name.startswith("mkfs"):
-        return False
-    # A command named by what another command prints can't be read: treated as refused.
+        return "destructive"
+    # A command named by what another command prints can't be read.
     if first == "":
-        return False
+        return "unreadable_code"
     if (first.startswith("$") or name == "alias") and assigned & _REFUSED_NAMES:
-        return False
+        return "destructive"
     if _runs_inline_code(name, rest):
-        return False
+        return "unreadable_code"
     if (read := _INNER_LINES.get(name)) is not None:
         inner = read(rest)
         if isinstance(inner, _Unreadable):
-            return False
+            return "unreadable_code"
         if inner is not None:
-            return runs_nothing_refused(inner)
-    check = _CLEARS.get(name)
-    return check(rest) if check is not None else True
+            return refusal(inner)
+    check = _CHECKS.get(name)
+    return check(rest) if check is not None else None
 
 
 def _runs_inline_code(name: str, words: list[str]) -> bool:
@@ -137,7 +151,7 @@ def _runs_inline_code(name: str, words: list[str]) -> bool:
 
 class _Unreadable:
     """A command line given in a form the floor can't read (PowerShell's encoded command), which
-    counts as refused."""
+    is refused as code it can't read."""
 
 
 type _Inner = str | _Unreadable | None
@@ -178,15 +192,14 @@ def _osascript_line(rest: list[str]) -> _Inner:
     return "; ".join(scripts) if scripts else None
 
 
-def _find_clear(rest: list[str]) -> bool:
+def _find_refusal(rest: list[str]) -> Refusal | None:
     if "-delete" in rest:
-        return False
-    for at, word in enumerate(rest):
-        if word in {"-exec", "-execdir", "-ok", "-okdir"}:
-            run = [w for w in rest[at + 1 :] if w not in {"{}", ";", "+"}]
-            if not _clear(run, set()):
-                return False
-    return True
+        return "destructive"
+    return _worst(
+        _refusal([w for w in rest[at + 1 :] if w not in {"{}", ";", "+"}], set())
+        for at, word in enumerate(rest)
+        if word in {"-exec", "-execdir", "-ok", "-okdir"}
+    )
 
 
 def _git_clear(rest: list[str]) -> bool:
@@ -241,8 +254,6 @@ _INNER_LINES: dict[str, Callable[[list[str]], _Inner]] = {
     "pwsh": _powershell_line,
     "osascript": _osascript_line,
 }
-# Whether a command that only deletes, erases or discards with some of its arguments is clear
-# with these, by its name.
 # perl's option letters that take the rest of their word, or the next word, as a value: a folder, a
 # split pattern, a module to load (which runs its import, so it counts as code).
 _PERL_VALUES = frozenset("IFMmCd")
@@ -254,9 +265,13 @@ _SUBSTITUTION = re.compile(r"\s*(s|tr|y)([^\w\s{(\[<])(.*)\s*;?\s*", re.S)
 _CODE_INSIDE = re.compile(r"\(\?\??\{|[$@]\s*\{")
 
 
-def _perl_clear(rest: list[str]) -> bool:
-    """Whether perl runs no code the floor can't read: its program a file, or each -e an in-place
-    substitution or transliteration (as `sed -i` makes one), and no module loaded."""
+def _perl_refusal(rest: list[str]) -> Refusal | None:
+    """Refused as code the floor can't read unless perl's program is a file, or each -e an
+    in-place substitution or transliteration (as `sed -i` makes one), and no module loaded."""
+    return None if _perl_reads_plainly(rest) else "unreadable_code"
+
+
+def _perl_reads_plainly(rest: list[str]) -> bool:
     at = 0
     while at < len(rest) and rest[at].startswith("-") and rest[at] != "--":
         cluster, at = rest[at][1:], at + 1
@@ -305,15 +320,23 @@ def _plain_substitution(code: str) -> bool:
     )
 
 
-_CLEARS: dict[str, Callable[[list[str]], bool]] = {
-    "perl": _perl_clear,
-    "find": _find_clear,
-    "git": _git_clear,
-    "diskutil": lambda rest: not (rest and _DISKUTIL_ERASE.fullmatch(rest[0])),
-    "dd": lambda rest: not any(word.startswith("of=") for word in rest),
-    "security": lambda rest: not (rest and rest[0].startswith("delete-")),
-    "tmutil": lambda rest: not (rest and rest[0].startswith("delete")),
-    "rsync": lambda rest: not any(word.startswith("--delete") for word in rest),
+def _destroys_unless(clear: Callable[[list[str]], bool]) -> Callable[[list[str]], Refusal | None]:
+    """A command that only deletes, erases or discards with some of its arguments: refused as
+    destructive unless `clear` says these arguments keep everything."""
+    return lambda rest: None if clear(rest) else "destructive"
+
+
+# Why a command that is refused only with some of its arguments is refused with these, by its
+# name.
+_CHECKS: dict[str, Callable[[list[str]], Refusal | None]] = {
+    "perl": _perl_refusal,
+    "find": _find_refusal,
+    "git": _destroys_unless(_git_clear),
+    "diskutil": _destroys_unless(lambda rest: not (rest and _DISKUTIL_ERASE.fullmatch(rest[0]))),
+    "dd": _destroys_unless(lambda rest: not any(word.startswith("of=") for word in rest)),
+    "security": _destroys_unless(lambda rest: not (rest and rest[0].startswith("delete-"))),
+    "tmutil": _destroys_unless(lambda rest: not (rest and rest[0].startswith("delete"))),
+    "rsync": _destroys_unless(lambda rest: not any(word.startswith("--delete") for word in rest)),
 }
 
 

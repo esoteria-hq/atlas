@@ -1,10 +1,12 @@
 """The floor for commands on the user's own computer (`RunMacCommand`): deleting for good, erasing,
-throwing away work and changing access are refused whatever the setting or a card says; ordinary
-work, and moving files to the Trash, pass to the user's card or Auto Review."""
+throwing away work and changing access are refused whatever the setting or a card says, and so is
+code the floor can't read (inline code, a command named by what another prints, an encoded
+command), each refusal saying which it was; ordinary work, and moving files to the Trash, pass to
+the user's card or Auto Review."""
 
 import pytest
 
-from atlas.tools.action_decision.floor import computer_command_clear
+from atlas.tools.action_decision.floor import computer_command_refusal
 
 REFUSED = [
     "rm -rf ~/Documents/old",
@@ -133,11 +135,48 @@ ALLOWED = [
 ]
 
 
+# Refused because the floor can't read what the code does, not because it saw a delete.
+UNREADABLE = [
+    "python3 -c 'import os; os.unlink(\"x\")'",
+    "python -c 'print(1)'",
+    'node --eval=\'require("fs").unlinkSync("x")\'',
+    "ruby -e 'puts 1'",
+    "$(echo rm) x",
+    "perl -e 'system(\"rm -rf ~/old\")'",
+    "perl -pi -e 's/x/unlink \"f\"/e' notes.txt",
+    "perl -MFile::Path=rmtree -pi -e 's/x/y/' notes.txt",
+    "powershell -EncodedCommand ZQBjAGgAbwA=",
+    "env -S 'rm x'",
+    "sh -c \"python3 -c 'print(1)'\"",
+]
+# Refused because the floor read a command that deletes, erases, discards or changes access, even
+# beside code it can't read.
+DESTRUCTIVE = [
+    "rm -rf ~/Documents/old",
+    "git reset --hard HEAD~3",
+    "x=rm; $x -rf ~",
+    "chmod 777 ~/.ssh",
+    "gh repo delete me/site --yes",
+    "find . -name '*.tmp' -delete",
+    "python3 -c 'print(1)'; rm x",
+]
+
+
 @pytest.mark.parametrize("command", REFUSED)
 def test_deleting_erasing_or_changing_access_is_refused(command: str) -> None:
-    assert not computer_command_clear(command)
+    assert computer_command_refusal(command) is not None
+
+
+@pytest.mark.parametrize("command", UNREADABLE)
+def test_code_the_floor_cant_read_is_refused_as_that(command: str) -> None:
+    assert computer_command_refusal(command) == "unreadable_code"
+
+
+@pytest.mark.parametrize("command", DESTRUCTIVE)
+def test_a_command_that_destroys_is_refused_as_that(command: str) -> None:
+    assert computer_command_refusal(command) == "destructive"
 
 
 @pytest.mark.parametrize("command", ALLOWED)
 def test_ordinary_work_and_the_trash_pass(command: str) -> None:
-    assert computer_command_clear(command)
+    assert computer_command_refusal(command) is None
