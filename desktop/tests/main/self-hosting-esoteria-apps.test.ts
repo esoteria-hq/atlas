@@ -13,6 +13,8 @@ const NAMES = [
   "GOOGLE_DESKTOP_CLIENT_SECRET",
   "MS_DESKTOP_CLIENT_ID",
   "SLACK_DESKTOP_CLIENT_ID",
+  "LINEAR_DESKTOP_CLIENT_ID",
+  "ATLAS_GITHUB_DESKTOP_CLIENT_ID",
 ];
 const NOT_GIVEN = "(not given)";
 
@@ -57,6 +59,8 @@ describe("Esoteria's desktop apps a build carries", () => {
         GOOGLE_DESKTOP_CLIENT_SECRET: "made-up-google-secret",
         MS_DESKTOP_CLIENT_ID: "made-up-microsoft-id",
         SLACK_DESKTOP_CLIENT_ID: "made-up-slack-id",
+        LINEAR_DESKTOP_CLIENT_ID: "made-up-linear-id",
+        ATLAS_GITHUB_DESKTOP_CLIENT_ID: "made-up-github-id",
       }),
     );
 
@@ -65,6 +69,8 @@ describe("Esoteria's desktop apps a build carries", () => {
       GOOGLE_DESKTOP_CLIENT_SECRET: "made-up-google-secret",
       MS_DESKTOP_CLIENT_ID: "made-up-microsoft-id",
       SLACK_DESKTOP_CLIENT_ID: "made-up-slack-id",
+      LINEAR_DESKTOP_CLIENT_ID: "made-up-linear-id",
+      ATLAS_GITHUB_DESKTOP_CLIENT_ID: "made-up-github-id",
     });
     expect(logged.join("\n")).not.toContain("made-up");
   });
@@ -82,6 +88,8 @@ describe("Esoteria's desktop apps a build carries", () => {
       GOOGLE_DESKTOP_CLIENT_SECRET: NOT_GIVEN,
       MS_DESKTOP_CLIENT_ID: "made-up-microsoft-id",
       SLACK_DESKTOP_CLIENT_ID: NOT_GIVEN,
+      LINEAR_DESKTOP_CLIENT_ID: NOT_GIVEN,
+      ATLAS_GITHUB_DESKTOP_CLIENT_ID: NOT_GIVEN,
     });
   });
 
