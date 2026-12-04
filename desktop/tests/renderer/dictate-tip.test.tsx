@@ -44,6 +44,24 @@ describe("the composer's Dictate tip", () => {
     expect(main.textContent).not.toMatch(/Right Ctrl|fn to dictate|Hold/);
   });
 
+  it("on Linux, where no key is held, a chord the user chose is tapped too", async () => {
+    const keys = new FakeKeys();
+    keys.choices = { ...keys.choices, dictate: { ...ALT_SHIFT_SPACE, code: "KeyD", keycode: 2 } };
+    keys.health = NO_HELPER;
+    const engine = new FakeEngine();
+    engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
+    const { user } = await openMainWindow({ keys, platform: "linux", engine });
+    await user.click(await screen.findByRole("button", { name: "Acme" }));
+    await user.click(await screen.findByRole("textbox", { name: "Message Atlas" }));
+    expect(await screen.findByTitle("Tap Alt+Shift+D to dictate")).toBeVisible();
+  });
+
+  it("on Linux, Talk to Atlas is tapped even before main says how the keys are", async () => {
+    const main = await composerOn("linux", HEALTHY);
+    await screen.findByTitle("Tap Alt+Space and say it");
+    expect(main.textContent).not.toMatch(/Hold/);
+  });
+
   it("on Linux, before main holds the backup, names no key to dictate", async () => {
     const main = await composerOn("linux", { ...NO_HELPER, backup: null });
     await screen.findByTitle("Tap Alt+Space and say it");
