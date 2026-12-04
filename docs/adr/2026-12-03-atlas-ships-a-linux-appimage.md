@@ -34,8 +34,8 @@ Windows apps.
 - **Only the AppImage updates itself** (`main/appimage.ts`). APPIMAGE alone can be left over from
   another AppImage that started Atlas, so Atlas updates only when it runs inside the APPDIR the
   runtime mounted (Hermes Agent's `ownAppImage`, the same rule). electron-updater checks the
-  download's SHA-512 against the feed it reads over HTTPS; then Atlas reads the stamp inside the
-  downloaded AppImage and installs it only when it names the checked release. To read the stamp
+  download's SHA-512 against the feed, whose signature Atlas checked first; then Atlas reads the
+  stamp inside the downloaded AppImage and installs it only when it names the checked release. To read the stamp
   it runs the download's own AppImage runtime, not the app, with `--appimage-extract
   resources/atlas-release.json`, which takes out that one file. Installing runs the download
   moments later anyway. Reading the stamp from the AppImage's squashfs without running anything
@@ -76,9 +76,9 @@ Windows apps.
   as electron-updater starts it, it held the old runtime's keepalive pipe and crash reporter's
   socket, so the old copy's mount, deleted file and crash reporter ran beside it (measured
   2026-12-03). A Quit with an update ready installs it and stays closed.
-- **Linux updates trust the release site over HTTPS**, as the one-line installer does: the feed,
-  its SHA-512 and the AppImage come from that site, and nothing is signed yet. Signing the feed or
-  the AppImage with a key the app carries is a follow-up.
+- **Linux feeds are signed by Esoteria's release key**, which the app and the one-line installer
+  check before they take an AppImage: the feed's SHA-512 alone came from the same site as the
+  AppImage (`docs/adr/2026-12-04-linux-updates-are-signed-by-esoterias-release-key.md`).
 - **The release builds three apps**, and the Linux ones add two runners to each release.
 - Not yet: a Linux native helper. Linux words where the app said "Mac" came after: the first
   launch and updating Atlas say "this computer", keys are named as on Windows, Let Atlas in and
