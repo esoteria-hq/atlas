@@ -205,7 +205,7 @@ def _run_jobs() -> list[Job]:
         f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
         f"/attempts/{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}/jobs?per_page=100"
     )
-    found = subprocess.run(["gh", "api", path], capture_output=True, text=True, check=True)
+    found = subprocess.run(["gh", "api", path], stdout=subprocess.PIPE, text=True, check=True)
     response = json.loads(found.stdout)
     jobs = response["jobs"]
     if not jobs or len(jobs) != response["total_count"]:

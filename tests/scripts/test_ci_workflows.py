@@ -442,7 +442,6 @@ def test_real_app_uploads_only_the_smoke_evidence_and_logs() -> None:
 
 
 def test_the_gate_checks_the_desktops_test_shards_ran_every_test_file() -> None:
-    # Each test shard keeps its JUnit under the name `check` downloads; static keeps none.
     desktop = ci_jobs()["desktop"]
     include = desktop["strategy"]["matrix"]["include"]
     assert [entry.get("shard") for entry in include] == [None, None, *range(1, len(include) - 1)]
@@ -459,10 +458,11 @@ def test_the_gate_checks_the_desktops_test_shards_ran_every_test_file() -> None:
     assert fnmatch.fnmatch(name, fetched["with"]["pattern"])
     assert fetched["with"]["path"] == "${{ runner.temp }}/desktop-junit"
     assert '"$RUNNER_TEMP/desktop-junit"' in checked["run"]
-    # Only once the desktop's jobs passed: skipped, there is nothing to read.
-    for step in steps:
-        if step.get("uses", "").startswith("actions/setup-node@") or step in (fetched, checked):
-            assert step["if"] == "${{ needs.desktop.result == 'success' }}"
+    node = next(step for step in steps if "setup-node" in step.get("uses", ""))
+    desktop_ready = "!cancelled() && steps.gate_files.outcome == 'success'"
+    assert node["if"] == "${{ " + desktop_ready + " && needs.desktop.result == 'success' }}"
+    assert fetched["if"] == "${{ !cancelled() && steps.desktop_node.outcome == 'success' }}"
+    assert checked["if"] == "${{ !cancelled() && steps.desktop_reports.outcome == 'success' }}"
 
 
 def test_main_keeps_the_times_of_every_merge_for_the_runs_after_it() -> None:
@@ -768,11 +768,7 @@ def test_picture_uploads_move_from_mains_workflow_and_only_the_mover_may_write()
     assert pr_evidence["permissions"] == {"contents": "read"}
 
 
-def test_the_gate_holds_every_job_to_its_budget_once_they_all_passed() -> None:
-    # Keep our machine fast: a job over its budget fails the run (scripts/ci_budgets.py), read
-    # from the one data file a budget change is a reviewed diff of. A run on GitHub's machines,
-    # when ours is down or for a fork, has no budget: they are smaller than the ones the budgets
-    # were set on.
+def test_the_gate_holds_finished_jobs_to_their_budgets_even_after_another_failure() -> None:
     job = ci_jobs()["check"]
     steps = job["steps"]
     budgets = next(step for step in steps if step.get("name") == "every job within its budget")
@@ -780,7 +776,8 @@ def test_the_gate_holds_every_job_to_its_budget_once_they_all_passed() -> None:
 
     assert job["permissions"] == {"actions": "read", "contents": "read"}
     assert budgets["run"] == "python3 scripts/ci_budgets.py jobs"
-    assert "if" not in budgets
+    assert fetched["if"] == "${{ !cancelled() }}"
+    assert budgets["if"] == "${{ !cancelled() && steps.gate_files.outcome == 'success' }}"
     assert steps.index(fetched) < steps.index(budgets)
     for path in (".github/ci-budgets.json", "scripts/ci_budgets.py", "scripts/ci_times.py"):
         assert path in fetched["with"]["sparse-checkout"]
