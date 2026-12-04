@@ -111,10 +111,9 @@ jobs:
     # A minute's work; a stuck check stops here rather than holding a slot for six hours.
     timeout-minutes: 10
     outputs:
-      timing: ${{ steps.static_test.outcome == 'success' && steps.static_after.outcome == 'success' && format('{0} {1} {2} {3} {4} {5}', steps.static_before.outputs.check, github.run_attempt, steps.static_source.outputs.commit, steps.static_before.outputs.stamp, steps.static_test.outputs.stamp, steps.static_after.outputs.stamp) || '' }}
+      timing: ${{ steps.timing_after.outputs.record }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
-        id: static_source
         with:
           # Two deep, so scripts/check_changes.py can measure the change from the merge's parent.
           fetch-depth: 2
@@ -127,27 +126,30 @@ jobs:
         with:
           node-version: 24
       - run: uv sync --locked
-      - name: Record before Python static checks
-        id: static_before
-        if: ${{ needs.changes.outputs.machine == 'atlas-ci' }}
+      - &timing-before
+        name: Record before the check
+        id: timing_before
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          python3 scripts/ci_budgets.py stamp >> "$GITHUB_OUTPUT"
+      - run: scripts/check python-static
+        id: timing_test
+        env:
+          CI_JOB_TIMING: ${{ runner.environment == 'self-hosted' }}
+      - &timing-after
+        name: Record after the check
+        id: timing_after
+        if: ${{ runner.environment == 'self-hosted' }}
         env:
           CHECK_RUN_ID: ${{ job.check_run_id }}
+          TIMING_SHA: ${{ steps.timing_before.outputs.sha }}
+          TIMING_BEFORE: ${{ steps.timing_before.outputs.stamp }}
+          TIMING_ENTERED: ${{ steps.timing_test.outputs.stamp }}
         run: |
-          printf 'check=%s\n' "$CHECK_RUN_ID" >> "$GITHUB_OUTPUT"
-          python3 scripts/ci_budgets.py stamp >> "$GITHUB_OUTPUT"
-      - name: Run scripts/check python-static
-        id: static_test
-        env:
-          OWN_TIMING: ${{ needs.changes.outputs.machine == 'atlas-ci' }}
-        run: |
-          if [[ "$OWN_TIMING" == true ]]; then
-            python3 scripts/ci_budgets.py stamp >> "$GITHUB_OUTPUT"
-          fi
-          exec scripts/check python-static
-      - name: Record after Python static checks
-        id: static_after
-        if: ${{ needs.changes.outputs.machine == 'atlas-ci' }}
-        run: python3 scripts/ci_budgets.py stamp >> "$GITHUB_OUTPUT"
+          after=$(python3 scripts/ci_budgets.py stamp)
+          printf 'record=%s %s %s %s %s %s\n' \
+            "$CHECK_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TIMING_SHA" "$TIMING_BEFORE" "$TIMING_ENTERED" "${after#stamp=}" >> "$GITHUB_OUTPUT"
 
   python-tests:
     needs: changes
@@ -165,6 +167,15 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.changes.outputs.python-tests-shards) }}
+    outputs:
+      timing-1: ${{ strategy.job-index == 0 && steps.timing_after.outputs.record || '' }}
+      timing-2: ${{ strategy.job-index == 1 && steps.timing_after.outputs.record || '' }}
+      timing-3: ${{ strategy.job-index == 2 && steps.timing_after.outputs.record || '' }}
+      timing-4: ${{ strategy.job-index == 3 && steps.timing_after.outputs.record || '' }}
+      timing-5: ${{ strategy.job-index == 4 && steps.timing_after.outputs.record || '' }}
+      timing-6: ${{ strategy.job-index == 5 && steps.timing_after.outputs.record || '' }}
+      timing-7: ${{ strategy.job-index == 6 && steps.timing_after.outputs.record || '' }}
+      timing-8: ${{ strategy.job-index == 7 && steps.timing_after.outputs.record || '' }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
@@ -223,9 +234,13 @@ jobs:
       # Each shard records its files' times and keeps them; on a merge-queue run, main keeps the
       # shards' times for the next runs to deal by (test-times.yml, scripts/durations_from_ci.py).
       # `--shard=i/8`, or a selected shard's test files.
+      - *timing-before
       - run: scripts/check python-tests --record-durations $TESTS
+        id: timing_test
         env:
           TESTS: ${{ matrix.tests }}
+          CI_JOB_TIMING: ${{ runner.environment == 'self-hosted' }}
+      - *timing-after
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: engine-test-times-${{ matrix.shard }}
@@ -251,6 +266,13 @@ jobs:
           - { name: 2/4, check: desktop-tests --shard=2/4, shard: 2 }
           - { name: 3/4, check: desktop-tests --shard=3/4, shard: 3 }
           - { name: 4/4, check: desktop-tests --shard=4/4, shard: 4 }
+    outputs:
+      timing-1: ${{ strategy.job-index == 0 && steps.timing_after.outputs.record || '' }}
+      timing-2: ${{ strategy.job-index == 1 && steps.timing_after.outputs.record || '' }}
+      timing-3: ${{ strategy.job-index == 2 && steps.timing_after.outputs.record || '' }}
+      timing-4: ${{ strategy.job-index == 3 && steps.timing_after.outputs.record || '' }}
+      timing-5: ${{ strategy.job-index == 4 && steps.timing_after.outputs.record || '' }}
+      timing-6: ${{ strategy.job-index == 5 && steps.timing_after.outputs.record || '' }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -266,9 +288,13 @@ jobs:
           SHARD_TIMES: ${{ needs.changes.outputs.shard-times }}
       # A test shard writes its files' results as JUnit and keeps them, so `check` can prove the
       # shards together ran every test file once, and main keeps their times for the next runs.
+      - *timing-before
       - run: scripts/check ${{ matrix.check }}
+        id: timing_test
         env:
+          CI_JOB_TIMING: ${{ runner.environment == 'self-hosted' }}
           TEST_JUNIT_DIR: ${{ matrix.shard && format('{0}/desktop-junit', runner.temp) || '' }}
+      - *timing-after
       - if: ${{ matrix.shard }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -285,6 +311,8 @@ jobs:
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.real-app == 'true' }}
     runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 15
+    outputs:
+      timing: ${{ steps.timing_after.outputs.record }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
@@ -330,8 +358,17 @@ jobs:
           kept: ${{ !needs.changes.outputs.machine }}
       - run: node desktop/node_modules/electron/install.js
       - run: uv sync --locked
-      - id: smoke
-        run: xvfb-run -a --server-args="-screen 0 1920x1200x24" infra/verify-linux/smoke.sh
+      - *timing-before
+      - name: Run infra/verify-linux/smoke.sh
+        id: timing_test
+        env:
+          CI_JOB_TIMING: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          if [[ "$CI_JOB_TIMING" == true ]]; then
+            python3 scripts/ci_budgets.py stamp >> "$GITHUB_OUTPUT"
+          fi
+          exec xvfb-run -a --server-args="-screen 0 1920x1200x24" infra/verify-linux/smoke.sh
+      - *timing-after
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -341,7 +378,7 @@ jobs:
             .verify/*/evidence/smoke/*.png
             .verify/*/evidence/smoke/*.aria.txt
             .verify/*/logs/*.log
-          if-no-files-found: ${{ steps.smoke.outcome == 'success' && 'error' || 'ignore' }}
+          if-no-files-found: ${{ steps.timing_test.outcome == 'success' && 'error' || 'ignore' }}
 
   # The formal models (formal/), checked when a model or its tool changes: TLC runs each TLA+
   # model and Lean checks each proof, each passes, and each break fails the property or theorem
@@ -352,6 +389,8 @@ jobs:
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.formal == 'true' }}
     runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 25
+    outputs:
+      timing: ${{ steps.timing_after.outputs.record }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
       # On our machine they stay in the slot's own ~/.cache/atlas-formal.
@@ -362,7 +401,12 @@ jobs:
             ~/.cache/atlas-formal
             !~/.cache/atlas-formal/7289597a44543246c9227b8cae501767e095ce17f6d448b95fc4a8dc97268f6d
           key: atlas-formal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/formal.py') }}
+      - *timing-before
       - run: scripts/check formal
+        id: timing_test
+        env:
+          CI_JOB_TIMING: ${{ runner.environment == 'self-hosted' }}
+      - *timing-after
 
   # A merge candidate runs these two suites only when its change reaches their files: they run on
   # GitHub's machines, the conformance alone for about 15 minutes.
@@ -425,7 +469,12 @@ jobs:
       - name: every job within its budget
         env:
           GH_TOKEN: ${{ github.token }}
-          CI_STATIC_TIMING: ${{ needs.python-static.outputs.timing }}
+          CI_TIMINGS_PYTHON_STATIC: ${{ toJSON(needs.python-static.outputs) }}
+          CI_TIMINGS_PYTHON_TESTS: ${{ toJSON(needs.python-tests.outputs) }}
+          CI_TIMINGS_DESKTOP: ${{ toJSON(needs.desktop.outputs) }}
+          CI_TIMINGS_REAL_APP: ${{ toJSON(needs.real-app.outputs) }}
+          CI_TIMINGS_FORMAL: ${{ toJSON(needs.formal.outputs) }}
+          CI_TIMINGS_CLOUD_COMPUTER: ${{ toJSON(needs.cloud-computer.outputs) }}
           CI_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python3 scripts/ci_budgets.py jobs
       # A test file in no shard would pass unseen: the desktop's shards together ran every test

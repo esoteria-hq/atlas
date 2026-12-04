@@ -430,14 +430,14 @@ def test_real_app_uploads_only_the_smoke_evidence_and_logs() -> None:
     upload = next(step for step in steps if step.get("with", {}).get("name") == "real-app-evidence")
     options = upload["with"]
 
-    assert any(step.get("id") == "smoke" and "smoke.sh" in step["run"] for step in steps)
+    assert any(step.get("id") == "timing_test" and "smoke.sh" in step["run"] for step in steps)
     assert options["include-hidden-files"] is True
     assert set(options["path"].splitlines()) == {
         ".verify/*/evidence/smoke/*.png",
         ".verify/*/evidence/smoke/*.aria.txt",
         ".verify/*/logs/*.log",
     }
-    expected_when_missing = "${{ steps.smoke.outcome == 'success' && 'error' || 'ignore' }}"
+    expected_when_missing = "${{ steps.timing_test.outcome == 'success' && 'error' || 'ignore' }}"
     assert options["if-no-files-found"] == expected_when_missing
 
 
@@ -461,7 +461,7 @@ def test_the_gate_checks_the_desktops_test_shards_ran_every_test_file() -> None:
     assert '"$RUNNER_TEMP/desktop-junit"' in checked["run"]
     # Only once the desktop's jobs passed: skipped, there is nothing to read.
     for step in steps:
-        if "desktop" in json.dumps(step) and "sparse-checkout" not in step.get("with", {}):
+        if step.get("uses", "").startswith("actions/setup-node@") or step in (fetched, checked):
             assert step["if"] == "${{ needs.desktop.result == 'success' }}"
 
 

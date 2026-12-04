@@ -13,6 +13,12 @@ on:
         value: ${{ jobs.service.outputs.service-3 }}
       conformance:
         value: ${{ jobs.conformance.outputs.conformance }}
+      timing-1:
+        value: ${{ jobs.service.outputs.timing-1 }}
+      timing-2:
+        value: ${{ jobs.service.outputs.timing-2 }}
+      timing-3:
+        value: ${{ jobs.service.outputs.timing-3 }}
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -69,6 +75,9 @@ jobs:
     # minutes.
     timeout-minutes: 20
     outputs:
+      timing-1: ${{ matrix.shard == 1 && steps.timing_after.outputs.record || '' }}
+      timing-2: ${{ matrix.shard == 2 && steps.timing_after.outputs.record || '' }}
+      timing-3: ${{ matrix.shard == 3 && steps.timing_after.outputs.record || '' }}
       service-1: ${{ matrix.shard == 1 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
       service-2: ${{ matrix.shard == 2 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
       service-3: ${{ matrix.shard == 3 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
@@ -101,8 +110,28 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q google-chrome-stable
           google-chrome --version
+      - name: Record before the check
+        id: timing_before
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          python3 scripts/ci_budgets.py stamp >> "$GITHUB_OUTPUT"
       - run: scripts/check cloud-computer --shard=${{ matrix.shard }}/3
         id: tested
+        env:
+          CI_JOB_TIMING: ${{ runner.environment == 'self-hosted' }}
+      - name: Record after the check
+        id: timing_after
+        if: ${{ runner.environment == 'self-hosted' }}
+        env:
+          CHECK_RUN_ID: ${{ job.check_run_id }}
+          TIMING_SHA: ${{ steps.timing_before.outputs.sha }}
+          TIMING_BEFORE: ${{ steps.timing_before.outputs.stamp }}
+          TIMING_ENTERED: ${{ steps.tested.outputs.stamp }}
+        run: |
+          after=$(python3 scripts/ci_budgets.py stamp)
+          printf 'record=%s %s %s %s %s %s\n' \
+            "$CHECK_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TIMING_SHA" "$TIMING_BEFORE" "$TIMING_ENTERED" "${after#stamp=}" >> "$GITHUB_OUTPUT"
 
   # A stand-in cloud computer (Debian 13, systemd, Google Chrome on x86-64) provisioned from this
   # checkout, then the conformance suite proves each user is kept to its lane
