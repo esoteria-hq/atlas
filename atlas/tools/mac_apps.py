@@ -292,7 +292,7 @@ _SPECS = (
         "and can't be driven. Returns the apps and the computer they run on.",
         {},
         said=_listed,
-        step=("check", "the apps open on your computer"),
+        step=("check", "the apps open on your Mac"),
     ),
     _Spec(
         "FindMacApp",
@@ -307,7 +307,7 @@ _SPECS = (
             "launch": _boolean("Open it when it isn't running."),
         },
         said=_resolved,
-        step=("find", "an app on your computer"),
+        step=("find", "an app on your Mac"),
     ),
     _Spec(
         "CheckMacAppPermissions",
@@ -317,7 +317,7 @@ _SPECS = (
         "says which. Returns each permission, on or off.",
         {},
         said=_permitted,
-        step=("check", "what your computer lets Atlas do"),
+        step=("check", "what your Mac lets Atlas do"),
     ),
     _Spec(
         "ReadMacAppState",
@@ -331,7 +331,7 @@ _SPECS = (
         {"pid": _PID, "window": _WINDOW, "menus": _boolean("The menu bar's items too.")},
         ("pid",),
         said=_state,
-        step=("read", "an app's window on your computer"),
+        step=("read", "an app's window on your Mac"),
     ),
     _Spec(
         "LookAtMacApp",
@@ -347,7 +347,7 @@ _SPECS = (
         },
         ("pid",),
         own=("question",),
-        step=("look", "at an app on your computer"),
+        step=("look", "at an app on your Mac"),
     ),
     _Spec(
         "ClickInMacApp",
@@ -362,7 +362,7 @@ _SPECS = (
         changes=True,
         aimed=True,
         said=_acted("Clicked"),
-        step=("click", "in an app on your computer"),
+        step=("click", "in an app on your Mac"),
     ),
     _Spec(
         "DragInMacApp",
@@ -382,7 +382,7 @@ _SPECS = (
         ("pid", "start_x", "start_y", "end_x", "end_y"),
         changes=True,
         said=_acted("Dragged"),
-        step=("drag", "in an app on your computer"),
+        step=("drag", "in an app on your Mac"),
     ),
     _Spec(
         "HoverInMacApp",
@@ -394,7 +394,7 @@ _SPECS = (
         ("pid",),
         aimed=True,
         said=_acted("Moved the pointer"),
-        step=("look", "under the pointer in an app on your computer"),
+        step=("look", "under the pointer in an app on your Mac"),
     ),
     _Spec(
         "ScrollInMacApp",
@@ -412,7 +412,7 @@ _SPECS = (
         ("pid", "direction"),
         aimed=True,
         said=_acted("Scrolled"),
-        step=("scroll", "in an app on your computer"),
+        step=("scroll", "in an app on your Mac"),
     ),
     _Spec(
         "PressKeyInMacApp",
@@ -425,7 +425,7 @@ _SPECS = (
         ("pid", "key"),
         changes=True,
         said=_acted("Pressed the key"),
-        step=("press", "a key in an app on your computer"),
+        step=("press", "a key in an app on your Mac"),
     ),
     _Spec(
         "TypeInMacApp",
@@ -439,7 +439,7 @@ _SPECS = (
         ("pid", "text"),
         changes=True,
         said=_acted("Typed"),
-        step=("type", "in an app on your computer"),
+        step=("type", "in an app on your Mac"),
     ),
     _Spec(
         "SetMacAppValue",
@@ -458,7 +458,7 @@ _SPECS = (
         ("pid", "element", "snapshot", "value"),
         changes=True,
         said=_acted("Set the value"),
-        step=("fill", "in a field in an app on your computer"),
+        step=("fill", "in a field in an app on your Mac"),
     ),
     _Spec(
         "PerformMacAppAction",
@@ -475,7 +475,7 @@ _SPECS = (
         ("pid", "element", "snapshot", "action"),
         changes=True,
         said=_acted("Did the action"),
-        step=("work", "in an app on your computer"),
+        step=("work", "in an app on your Mac"),
     ),
     _Spec(
         "WaitForMacApp",
@@ -486,7 +486,7 @@ _SPECS = (
         ("ms",),
         said=_waited,
         within_s=lambda params: _ANSWER_S + params["ms"] / 1000,
-        step=("wait", "for an app on your computer"),
+        step=("wait", "for an app on your Mac"),
     ),
 )
 

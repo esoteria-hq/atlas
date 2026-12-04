@@ -16,6 +16,7 @@ import type {
 import type { MacConnector, MacConnectorState } from "../../preload/bridge";
 import type { IconName } from "../components/icon";
 import { folderNames } from "../../shared/mac-folders";
+import { thisMacOrComputer } from "../lib/platform";
 import { type Connector, needsYou, useConnectors } from "./connectors";
 import { useEngine } from "./engine-context";
 import { kept } from "./page-copy";
@@ -26,6 +27,14 @@ export const VAULT_KEY = ["obsidian-vault"] as const;
 export const MAC_ROUTE_KEY = ["mac-route"] as const;
 export const PUBLIC_SOURCES_KEY = ["public-research"] as const;
 export const PUBLIC_FEEDS_KEY = ["public-feeds"] as const;
+
+/** Commands' tile line, what it reads and what it does, naming this computer as `computer`: the one
+ * app here that Windows has too (`macAppWords`). */
+const commandsWords = (computer: string) => ({
+  what: `Commands on ${computer}, and any app's data, WhatsApp included`,
+  reads: `what commands find on ${computer} when you ask`,
+  does: `When you ask, Atlas runs commands on ${computer}. To read what no other connector reaches, like your WhatsApp chats or another app's settings, it runs them sealed off by macOS: those can read, but can't change, delete or send anything, reach the internet or open where your passwords are kept. To install a tool, run a script or change files you asked about, it runs them as you, under Execution on ${computer} below. Atlas never runs one that deletes files for good or changes permissions.`,
+});
 
 /** Each app on this Mac by the name the rep knows it: its shelf, its tile's line, what Atlas
  * reads and does there, and what macOS must allow (as the drawer says it, and as the clause a
@@ -86,9 +95,7 @@ export const MAC_APP_WORDS: Record<
     glyph: "term",
     name: "Commands",
     shelf: "chat",
-    what: "Commands on this computer, and any app's data, WhatsApp included",
-    reads: "what commands find on this computer when you ask",
-    does: "When you ask, Atlas runs commands on this computer. To read what no other connector reaches, like your WhatsApp chats or another app's settings, it runs them sealed off by macOS: those can read, but can't change, delete or send anything, reach the internet or open where your passwords are kept. To install a tool, run a script or change files you asked about, it runs them as you, under Execution on this computer below. Atlas never runs one that deletes files for good or changes permissions.",
+    ...commandsWords("this Mac"),
     needs:
       "To read other apps' data, like WhatsApp's, turn on Atlas under Full Disk Access in System Settings, then reopen Atlas.",
     refused: "needs Full Disk Access in System Settings",
@@ -216,8 +223,14 @@ const TILE_STATUS = { off: "off", on: "on", kept: "need" } as const satisfies Re
   Connector["status"]
 >;
 
+/** An app's words as this computer shows them: Commands names it by `thisMacOrComputer`. */
+export function macAppWords(connector: MacConnector): (typeof MAC_APP_WORDS)[MacConnector] {
+  const words = MAC_APP_WORDS[connector];
+  return connector === "mac_commands" ? { ...words, ...commandsWords(thisMacOrComputer()) } : words;
+}
+
 function macTile(app: MacConnectorState): Connector {
-  const words = MAC_APP_WORDS[app.connector];
+  const words = macAppWords(app.connector);
   const state = macAppState(app);
   const refused = (app.folders ?? []).filter((f) => f.needsPermission).map((f) => f.folder);
   return {

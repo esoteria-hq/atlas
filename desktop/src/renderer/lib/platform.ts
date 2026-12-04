@@ -26,6 +26,10 @@ export const asksOnlyTheMic = (): boolean => onWindows() || onTheWeb();
 export type ComputerWord = "Mac" | "computer";
 export const computerWord = (): ComputerWord => (onLinux() ? "computer" : "Mac");
 
+/** What the copy calls this computer where a Mac's app is Windows' too (Commands): "this Mac" on a
+ * Mac, "this computer" elsewhere. */
+export const thisMacOrComputer = (): string => (onMac() ? "this Mac" : "this computer");
+
 /** What the copy calls this computer where the engine's words name it too (a file Atlas read on
  * it, `atlas/files_computer.py`): a PC on Windows, a computer on Linux, else a Mac. */
 export type DeviceWord = "Mac" | "PC" | "computer";

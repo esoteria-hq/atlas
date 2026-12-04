@@ -76,10 +76,7 @@ def test_on_a_mac_the_files_tools_say_what_they_said() -> None:
         "Find files anywhere on the user's Mac with its Spotlight"
     )
     assert "On the user's Mac, Read reads the words of a PDF" in tools["Read"]["description"]
-    assert (
-        "Not for files on the user's Mac (SearchComputerFiles)"
-        in tools["SearchFiles"]["description"]
-    )
+    assert "Not for the user's Mac (SearchComputerFiles)" in tools["SearchFiles"]["description"]
     assert "(switched on on their Mac)" in tools["ListChangedComputerDocuments"]["description"]
     assert set(CHANGES) <= offered("chat").keys() | {"CopyFromCloudComputer"}
     assert (

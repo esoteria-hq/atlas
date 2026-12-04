@@ -129,7 +129,7 @@ describe("Setting up Atlas on this Mac", () => {
 
     expect(await heading("Setting up Atlas on this Mac")).toBeVisible();
     expect(fake.runs).toBe(1);
-    expect(screen.getByText("About a minute, once. You can leave this open.")).toBeVisible();
+    expect(screen.getByText("A few minutes, once. You can leave this open.")).toBeVisible();
     expect(checklist()).toEqual([
       "> Getting what Atlas runs on",
       "Getting Atlas",
@@ -339,6 +339,22 @@ describe("a first launch on Linux", () => {
   });
 });
 
+describe("Which AI on Windows, with the engine on this PC (WSL or Docker)", () => {
+  it("names this PC, never a Mac", async () => {
+    await openedOnThisMac(new FakeSelfHosting(), "win32");
+
+    expect(
+      await within(rowOf("My Claude plan")).findByText("Claude Code is signed in on this PC."),
+    ).toBeVisible();
+    expect(
+      within(rowOf("My own model")).getByText(
+        "A model you run with Ollama, LM Studio, llama.cpp or vLLM, on this PC or another on your network. Free, but slow without a graphics card.",
+      ),
+    ).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/Mac/);
+  });
+});
+
 describe("Which AI should Atlas use?", () => {
   it("comes first in onboarding on a Self-hosted Atlas with no AI, each plan saying what's on this Mac", async () => {
     const fake = new FakeSelfHosting();
@@ -363,7 +379,7 @@ describe("Which AI should Atlas use?", () => {
     expect(rowOf("An AI key")).not.toHaveTextContent("Your model server");
     expect(
       within(rowOf("My own model")).getByText(
-        "A model you run with Ollama, LM Studio, llama.cpp or vLLM, on this computer or another on your network. Free, but slow without a graphics card.",
+        "A model you run with Ollama, LM Studio, llama.cpp or vLLM, on this Mac or another on your network. Free, but slow without a graphics card.",
       ),
     ).toBeVisible();
     expect(screen.getByText("You can switch any time in Settings › Model.")).toBeVisible();

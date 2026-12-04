@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 
 from atlas import config, files_computer
 from atlas.tools.arguments import BadMoment, moment, text
-from atlas.tools.mac_files import machine_id, on_your_computer
+from atlas.tools.mac_files import computer_status, machine_id, on_your_computer
 from atlas.tools.on_the_mac import ask_mac, on_mac
 from atlas.tools.registry import JsonObject, OnTheMac, ToolContext, register, tool_error
 
@@ -95,5 +95,6 @@ register(
     in_toolset=lambda _toolset: _schema(),
     needs=OnTheMac(_CONNECTOR),
     namespace="computer",
+    status=computer_status,
     step=on_your_computer("look", "for new documents on your"),
 )

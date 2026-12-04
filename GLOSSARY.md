@@ -446,7 +446,7 @@ Atlas's map of its own desktop app (`atlas/ui_map.json`): each place in the main
 _Avoid_: UI map, sitemap, help pages
 
 **Execution setting**:
-A computer's "Execution on this computer", the setting for commands that change it (`mac_shell`): Ask every time (the default: the command's card, whose Always allow and Never change the setting), Always allow (Auto Review checks each command) or Never allow. The code floor refuses a command that deletes for good or changes access in every mode.
+A computer's Execution ("Execution on this Mac", on Windows "Execution on this computer"), in the Commands drawer, the setting for commands that change it (`mac_shell`): Ask every time (the default: the command's card, whose Always allow and Never change the setting), Always allow (Auto Review checks each command) or Never allow. The code floor refuses a command that deletes for good or changes access in every mode.
 _Avoid_: shell permission, local tool policy
 
 **Apps**:

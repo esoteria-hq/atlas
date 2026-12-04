@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from atlas import files_computer
 from atlas.api.card_views import card_view
 from atlas.card_kinds import CardKind
 from atlas.store.approvals import Card
@@ -119,6 +120,17 @@ def test_a_held_action_is_titled_with_a_question_naming_the_app_and_the_change(
 
     assert view.heading == title
     assert view.summary == "Move the Acme pilot to Negotiation"
+
+
+@pytest.mark.parametrize(("platform", "computer"), [(None, "Mac"), ("windows", "PC")])
+def test_a_commands_card_names_the_computer_once(platform: str | None, computer: str) -> None:
+    # On Windows it asked "Allow Atlas to run a command on your PC in PC?".
+    files_computer.engine_reads_on(platform)
+    command = {**_COMMENT, "tool": "RunMacCommand", "arguments": {"command": "npm test"}}
+
+    view = card_view(_card("tool.action", command, summary="npm test"))
+
+    assert view.heading == f"Allow Atlas to run a command on your {computer}?"
 
 
 def test_a_card_that_holds_no_action_keeps_atlass_heading() -> None:
