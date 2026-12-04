@@ -145,7 +145,9 @@ describe.runIf(process.platform === "darwin")(
       git(project, "branch", "-f", "release", usersOwn);
 
       const ran = boxed(
-        "git rebase -q release && GIT_SEQUENCE_EDITOR=true git rebase -q -i HEAD~2 &&" +
+        "echo one > one.txt && git add one.txt && git commit -qm One &&" +
+          " echo two > two.txt && git add two.txt && git commit -qm Two &&" +
+          " git rebase -q release && GIT_SEQUENCE_EDITOR=true git rebase -q -i HEAD~2 &&" +
           " git commit -q --amend -m 'Rewritten' && git gc -q && git gc -q --prune=now &&" +
           " git commit-graph write --reachable",
       );
@@ -193,6 +195,8 @@ describe.runIf(process.platform === "darwin")(
           ` mv '${join(common, "objects", "info")}' '${join(common, "objects", "info-moved")}'`,
         `mv '${join(common, "objects")}' '${join(common, "objects-moved")}'`,
       ].map((command) => boxed(command));
+      // git reads the planted file as a broken ref, which fails another test's gc.
+      rmSync(planted, { recursive: true, force: true });
 
       expect(tries.map((ran) => ran.status)).not.toContain(0);
       expect(existsSync(join(common, "objects", "info", "alternates"))).toBe(false);
