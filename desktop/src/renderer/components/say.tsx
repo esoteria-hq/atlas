@@ -25,7 +25,7 @@ import { after } from "../lib/timers";
 export function ComposeKeycaps() {
   return (
     <>
-      {useComposeKey().caps.map((cap) => (
+      {useComposeKey()?.caps.map((cap) => (
         <Keycap key={cap}>{cap}</Keycap>
       ))}
     </>
@@ -179,7 +179,7 @@ export function SayHint({
   unseen?: boolean;
   card?: string;
 }) {
-  const { caps, how } = useComposeKey();
+  const key = useComposeKey();
   const waiting = useSaid(unseen ? [] : say, card);
   if (waiting.length > 0) return <SayingBars waiting={waiting} className={className} />;
   return (
@@ -192,11 +192,18 @@ export function SayHint({
         className,
       )}
     >
-      <span data-say-lead="">{lead ? `${lead} ${how.toLowerCase()}` : how}</span>
-      {caps.map((cap) => (
-        <Keycap key={cap}>{cap}</Keycap>
-      ))}
-      <span data-say-and="">and say</span>
+      {/* With no key that reaches Atlas, the words stand alone: each still a click. */}
+      {key ? (
+        <>
+          <span data-say-lead="">{lead ? `${lead} ${key.how.toLowerCase()}` : key.how}</span>
+          {key.caps.map((cap) => (
+            <Keycap key={cap}>{cap}</Keycap>
+          ))}
+          <span data-say-and="">and say</span>
+        </>
+      ) : (
+        lead && <span data-say-lead="">{lead}</span>
+      )}
       {say.map((s, i) => (
         <Fragment key={s.words}>
           {i > 0 && i === say.length - 1 && <span aria-hidden="true">or</span>}

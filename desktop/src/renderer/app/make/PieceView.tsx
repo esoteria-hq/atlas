@@ -276,14 +276,15 @@ function Foot({
 /** The page's one invitation while a piece is open: "Hold ⌥ Space and say it", heard as "Say
  * what to change". */
 function SayIt() {
-  const { how } = useComposeKey();
+  const key = useComposeKey();
+  if (!key) return null;
   return (
     <p
       data-card-say=""
       aria-label={MAKE_WORDS.placeholderChange}
       className="m-0 flex flex-none items-center gap-x-1.5 text-faint whitespace-nowrap text-ink-3"
     >
-      <span aria-hidden="true">{how}</span>
+      <span aria-hidden="true">{key.how}</span>
       <span aria-hidden="true" className="contents">
         <ComposeKeycaps />
       </span>
