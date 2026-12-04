@@ -24,11 +24,11 @@ import resource
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from ci_times import CHECKING_STEP, job_kind
 from own_runners import LABEL
@@ -41,8 +41,8 @@ type Job = dict[str, Any]
 
 
 @dataclass(frozen=True)
-class StaticTiming:
-    record: str
+class RunnerTiming:
+    records: dict[str, str]
     run: str
     attempt: str
     sha: str
@@ -84,9 +84,9 @@ def _epoch_ns(stamp: str) -> int:
     return (elapsed.days * 86400 + elapsed.seconds) * NS_PER_SECOND + elapsed.microseconds * 1000
 
 
-def _static_parts(job: Job, timing: StaticTiming) -> dict[str, float]:
+def _runner_parts(job: Job, timing: RunnerTiming, record: str) -> dict[str, float]:
     """Use a same-job record that encloses the check, keeping GitHub's full job duration."""
-    check, attempt, sha, *markers = timing.record.split()
+    check, attempt, sha, *markers = record.split()
     if (
         check != str(job["id"])
         or attempt != timing.attempt
@@ -115,11 +115,12 @@ def _static_parts(job: Job, timing: StaticTiming) -> dict[str, float]:
 
 
 def over(
-    jobs: Sequence[Job], budgets: dict[str, Any], *, static_timing: StaticTiming | None = None
+    jobs: Sequence[Job], budgets: dict[str, Any], *, timing: RunnerTiming | None = None
 ) -> tuple[list[str], list[str]]:
     """Each job's times beside its budget, and each job over its budget (or with none)."""
     lines: list[str] = []
     problems: list[str] = []
+    unmatched: set[str] = set(timing.records) if timing else set()
     for job in sorted(jobs, key=lambda j: j["name"]):
         if LABEL not in job["labels"]:
             continue
@@ -127,9 +128,12 @@ def over(
         if name in budgets.get("unbudgeted", {}):
             continue
         took = parts(job)
-        if name == "python-static" and job.get("conclusion") == "success" and static_timing:
+        check = str(job.get("id"))
+        record = timing.records.get(check) if timing else None
+        if timing and record and job.get("conclusion") == "success":
+            unmatched.discard(check)
             try:
-                runner = _static_parts(job, static_timing)
+                runner = _runner_parts(job, timing, record)
             except (ValueError, KeyError, TypeError) as error:
                 lines.append(f"{job['name']}: cannot use runner timing: {error}")
             else:
@@ -159,7 +163,41 @@ def over(
             for part in PARTS
             if took[part] > budget[part]
         ]
+    problems.extend(
+        f"job {check}: runner timing has no successful owned job in this attempt"
+        for check in sorted(unmatched)
+    )
     return lines, problems
+
+
+def _runner_timing(env: Mapping[str, str]) -> RunnerTiming | None:
+    records: dict[str, str] = {}
+    for key, raw in env.items():
+        if not key.startswith("CI_TIMINGS_") or not raw:
+            continue
+        outputs: object = json.loads(raw)
+        if outputs is None:
+            continue
+        if not isinstance(outputs, dict):
+            raise ValueError(f"{key} did not contain job outputs")
+        for name, record in cast(dict[str, object], outputs).items():
+            if not (name == "timing" or name.startswith("timing-")) or not record:
+                continue
+            if not isinstance(record, str):
+                raise ValueError(f"{key} contained invalid runner timing")
+            check, _, _ = record.partition(" ")
+            if not check.isdecimal() or check in records:
+                raise ValueError(f"{key} contained an invalid or repeated job ID")
+            records[check] = record
+    if not records:
+        return None
+    return RunnerTiming(
+        records,
+        env["GITHUB_RUN_ID"],
+        env["GITHUB_RUN_ATTEMPT"],
+        env["GITHUB_SHA"],
+        env.get("CI_SOURCE_SHA", env["GITHUB_SHA"]),
+    )
 
 
 def _run_jobs() -> list[Job]:
@@ -210,19 +248,11 @@ def main(argv: Sequence[str]) -> int:
     budgets = load()
     if argv[:1] == ["jobs"]:
         jobs = _run_jobs()
-        record = os.environ.get("CI_STATIC_TIMING", "")
-        timing = (
-            StaticTiming(
-                record,
-                os.environ["GITHUB_RUN_ID"],
-                os.environ["GITHUB_RUN_ATTEMPT"],
-                os.environ["GITHUB_SHA"],
-                os.environ.get("CI_SOURCE_SHA", os.environ["GITHUB_SHA"]),
-            )
-            if record
-            else None
-        )
-        lines, problems = over(jobs, budgets, static_timing=timing)
+        try:
+            timing = _runner_timing(os.environ)
+        except (ValueError, KeyError) as error:
+            sys.exit(f"ci budgets: {error}")
+        lines, problems = over(jobs, budgets, timing=timing)
         print("\n".join(lines))
         for problem in problems:
             print(f"ci budgets: {problem}")

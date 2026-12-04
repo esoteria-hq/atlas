@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from ci_budgets import main
 
 SECOND = 10**9
@@ -49,7 +50,9 @@ def report(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
 
 def evaluate(report: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> int:
     report["response"].write_text(json.dumps({"total_count": 1, "jobs": [report["job"]]}))
-    monkeypatch.setenv("CI_STATIC_TIMING", " ".join(report["proof"]))
+    monkeypatch.setenv(
+        "CI_TIMINGS_PYTHON_STATIC", json.dumps({"timing": " ".join(report["proof"])})
+    )
     return main(["jobs"])
 
 
@@ -111,3 +114,108 @@ def test_a_valid_report_keeps_the_existing_total_ceiling(
 
     assert evaluate(report, monkeypatch) == 1
     assert "total took 101 s, over its budget of 100 s" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("missing", [None, "metadata", "record"])
+def test_all_owned_merge_jobs_need_independent_records_when_steps_are_empty(
+    report: dict[str, Any],
+    missing: str | None,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    groups = {
+        "PYTHON_STATIC": ["python-static"],
+        "PYTHON_TESTS": [f"python-tests ({i}/8 own)" for i in range(1, 9)],
+        "DESKTOP": [
+            "desktop (static)",
+            "desktop (builds)",
+            *[f"desktop ({i}/4)" for i in range(1, 5)],
+        ],
+        "CLOUD_COMPUTER": [f"cloud-computer / service ({i}/3)" for i in range(1, 4)],
+        "REAL_APP": ["real-app"],
+        "FORMAL": ["formal"],
+    }
+    jobs: list[dict[str, Any]] = []
+    for group, names in groups.items():
+        outputs: dict[str, str] = {}
+        for i, name in enumerate(names, 1):
+            check = str(report["job"]["id"] + len(jobs))
+            jobs.append(
+                report["job"]
+                | {"name": name, "id": int(check), "completed_at": "2026-12-04T00:00:20Z"}
+            )
+            before, before_tick, entered, entered_tick, _, _ = map(int, report["proof"][3:])
+            record = [
+                check,
+                "1",
+                SHA,
+                before,
+                before_tick,
+                entered,
+                entered_tick,
+                before + 3 * SECOND,
+                before_tick + 3 * SECOND,
+            ]
+            outputs[f"timing-{i}"] = " ".join(map(str, record))
+        if missing == "record" and group == "FORMAL":
+            outputs.clear()
+        monkeypatch.setenv(f"CI_TIMINGS_{group}", json.dumps(outputs))
+
+    if missing == "metadata":
+        jobs.pop()
+    report["response"].write_text(json.dumps({"total_count": len(jobs), "jobs": jobs}))
+
+    expected: dict[str, str] = {
+        "metadata": "runner timing has no successful owned job in this attempt",
+        "record": "formal: no completed timing data for its checking steps",
+    }
+    assert main(["jobs"]) == (0 if missing is None else 1)
+    printed = capsys.readouterr().out
+    if missing is None:
+        assert printed.count("runner measured") == 20
+    else:
+        assert expected[missing] in printed
+
+
+def test_a_check_run_cannot_supply_two_runner_records(
+    report: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CI_TIMINGS_DESKTOP", json.dumps({"timing-1": " ".join(report["proof"])}))
+
+    with pytest.raises(SystemExit, match="repeated job ID"):
+        evaluate(report, monkeypatch)
+
+
+def test_the_workflows_record_each_owned_check_before_and_after_the_test_step() -> None:
+    workflows = Path(__file__).resolve().parents[2] / ".github" / "workflows"
+    ci = yaml.load((workflows / "ci.yml").read_text(), Loader=yaml.BaseLoader)["jobs"]
+    cloud = yaml.load((workflows / "cloud-computer.yml").read_text(), Loader=yaml.BaseLoader)
+    expected = {
+        "python-static": "scripts/check python-static",
+        "python-tests": "scripts/check python-tests --record-durations $TESTS",
+        "desktop": "scripts/check ${{ matrix.check }}",
+        "real-app": "infra/verify-linux/smoke.sh",
+        "formal": "scripts/check formal",
+    }
+    for owner, command in [(ci[name], command) for name, command in expected.items()] + [
+        (cloud["jobs"]["service"], "scripts/check cloud-computer --shard=${{ matrix.shard }}/3")
+    ]:
+        steps = owner["steps"]
+        index = next(i for i, step in enumerate(steps) if command in step.get("run", ""))
+        before, tested, after = steps[index - 1 : index + 2]
+        assert before["id"] == "timing_before"
+        assert tested["env"]["CI_JOB_TIMING"] == "${{ runner.environment == 'self-hosted' }}"
+        assert after["id"] == "timing_after"
+        assert f"steps.{tested['id']}.outputs.stamp" in after["env"]["TIMING_ENTERED"]
+        assert all(
+            "steps.timing_after.outputs.record" in value
+            for name, value in owner["outputs"].items()
+            if name.startswith("timing")
+        )
+    assert len(ci["python-tests"]["outputs"]) == 8
+    assert len(ci["desktop"]["outputs"]) == len(ci["desktop"]["strategy"]["matrix"]["include"]) == 6
+    for index in (1, 2, 3):
+        assert (
+            cloud["on"]["workflow_call"]["outputs"][f"timing-{index}"]["value"]
+            == "${{ jobs.service.outputs.timing-" + str(index) + " }}"
+        )
