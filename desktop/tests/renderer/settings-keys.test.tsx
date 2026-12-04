@@ -444,6 +444,17 @@ it("binds a modifier-only Compose shortcut on release", async () => {
   );
 });
 
+it("on Linux names the modifiers held while picking as its keyboard prints them", async () => {
+  const keys = new FakeKeys();
+  keys.choices = defaultKeys("linux");
+  const { user } = await openKeys(keys, "linux");
+  await user.click(within(card("Talk to Atlas")).getByRole("button", { name: "Change" }));
+  fireEvent.keyDown(window, { key: "Control", code: "ControlLeft", ctrlKey: true });
+  fireEvent.keyDown(window, { key: "Alt", code: "AltLeft", ctrlKey: true, altKey: true });
+  expect(await within(card("Talk to Atlas")).findByText("Ctrl+Alt")).toBeInTheDocument();
+  expect(card("Talk to Atlas")).not.toHaveTextContent(/[⌃⌥⇧⌘]/);
+});
+
 it("captures sided modifiers as one gesture and ignores the remaining releases", async () => {
   const { user, keys } = await openKeys();
   await user.click(within(card("Talk to Atlas")).getByRole("button", { name: "Change" }));

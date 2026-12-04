@@ -191,6 +191,17 @@ describe("the keys the rep chooses", () => {
     expect(takenSaid.at(-1)).toEqual([]);
   });
 
+  it("on Linux and Windows a chord another app holds is named as their keyboards print it", async () => {
+    for (const platform of ["linux", "win32"]) {
+      const { keys, shortcuts } = runner(defaultKeys(platform), platform);
+      keys.hold();
+      shortcuts.taken.add("Alt+Shift+D");
+      await expect(keys.choose({ ...defaultKeys(platform), dictate: optionShiftD })).resolves.toBe(
+        "Another app holds Alt+Shift+D. Kept the current keys.",
+      );
+    }
+  });
+
   it("Dictate can be changed while another app still holds Talk to Atlas's key", async () => {
     const { keys, shortcuts, takenSaid, saved } = runner(defaultKeys("linux"), "linux");
     shortcuts.taken.add("Alt+Space");
