@@ -10,7 +10,7 @@
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import type { CodingStartParams } from "../../contract/generated";
+import type { CodingJobOnTheMac, CodingStartParams } from "../../contract/generated";
 import { DeviceRefused } from "../device/asks";
 import { remoteOf } from "../project-folders/find";
 import type { ProjectGit } from "./box";
@@ -130,14 +130,15 @@ export function projectGit(copy: SideCopy | undefined): ProjectGit | null {
 /** Pushes the Work branch as every job's is pushed (`pushWorkBranch`), taken from the project's
  * own git folder, never through the side copy, to `origin` as the user's git names it: on GitHub
  * its pull request opens (into the starting ref's branch); elsewhere it is pushed with none; with
- * no origin nothing is pushed. Each end says the branch is in the project too. */
+ * no origin nothing is pushed. Each end says the branch is in the project too, and how many of the
+ * user's own commits the push took to the origin for the first time (`usersUnpushed`). */
 export async function publishSideCopy(
   run: Run,
   copies: string,
   copy: SideCopy,
   work: Omit<WorkBranch, "repository" | "to">,
   summary: string,
-): Promise<Pushed> {
+): Promise<Pushed & Required<Pick<CodingJobOnTheMac, "pushed_users_commits">>> {
   const inProject = `${work.branch} is in the project on this Mac.`;
   const origin = await run(`${GIT} config --get remote.origin.url`, copy.folder);
   if (origin.code !== 0 || !origin.output.trim()) {
@@ -145,26 +146,54 @@ export async function publishSideCopy(
       pr_url: null,
       not_pushed: `The project ${copy.name} has no remote, so nothing was pushed: ${inProject}`,
       pushed: null,
+      pushed_users_commits: 0,
     };
   }
   const address = await run(`${GIT} remote get-url --push origin`, copy.folder);
   const where = remoteOf(origin.output.trim());
   const pr = where.kind === "github" ? { repo: where.repo, into: copy.into } : null;
+  const users = await usersUnpushed(run, copy, work);
   const pushed = await pushWorkBranch(
     run,
     copies,
     { ...work, repository: copy.common, to: { url: address.output.trim(), pr } },
     summary,
   );
+  const counted = { ...pushed, pushed_users_commits: pushed.pushed === null ? 0 : users };
   if (pushed.not_pushed !== null)
-    return { ...pushed, not_pushed: `${pushed.not_pushed} ${inProject}` };
-  if (pr !== null) return pushed;
+    return { ...counted, not_pushed: `${pushed.not_pushed} ${inProject}` };
+  if (pr !== null) return counted;
   const host = hostOf(origin.output.trim());
   return {
-    pr_url: null,
+    ...counted,
     not_pushed: `Pushed ${work.branch} to the project's origin${host ? ` (${host})` : ""}, but opened no pull request: Atlas opens pull requests only on GitHub. The branch is in the project ${copy.name} on this Mac too.`,
-    pushed: pushed.pushed,
   };
+}
+
+/** How many commits the Work branch's first push takes to the origin that the user made and never
+ * pushed: those under where the side copy started (where it meets the branch, should the job
+ * have rebased off it) that no `refs/remotes/origin/*` holds. Those refs are the user's git's
+ * own word for what the origin has, as `git status` counts "ahead"; asking the origin itself
+ * would need its whole history fetched. Read outside the box from the project's git folder before
+ * the push. None on a later push: the first took them. Information only. */
+async function usersUnpushed(
+  run: Run,
+  copy: SideCopy,
+  work: Pick<WorkBranch, "start" | "branch" | "lastPushed">,
+): Promise<number> {
+  if (work.lastPushed !== null || work.start === null) return 0;
+  const git = `${GIT} --git-dir=${quoted(copy.common)}`;
+  const met = await run(
+    `${git} merge-base ${quoted(work.start)} ${quoted(`refs/heads/${work.branch}`)}`,
+    copy.folder,
+  );
+  if (met.code !== 0) return 0;
+  const counted = await run(
+    `${git} rev-list --count ${quoted(met.output.trim())} --not --remotes=origin`,
+    copy.folder,
+  );
+  const count = Number.parseInt(counted.output.trim(), 10);
+  return counted.code === 0 && Number.isFinite(count) ? count : 0;
 }
 
 /** Whether a real path is one no Project folder's job may work in: off-limits, outside the home

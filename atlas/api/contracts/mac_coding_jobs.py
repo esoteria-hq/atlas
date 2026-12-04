@@ -258,8 +258,9 @@ class CodingJobOnTheMac(BaseModel):
     screenshots and recordings it saved (every one while it works, those its summary names once
     its turn ended), and once its turn ended, its branch, the commits it made since it started
     (oldest first), its coding agent's summary, why it failed (and the `trouble` behind that),
-    its pull request's page or why nothing was pushed or opened (`not_pushed`), and where its
-    transcript is on the Mac."""
+    its pull request's page or why nothing was pushed or opened (`not_pushed`), how many of the
+    user's own commits its push carried to the remote for the first time
+    (`pushed_users_commits`), and where its transcript is on the Mac."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -273,6 +274,9 @@ class CodingJobOnTheMac(BaseModel):
     trouble: MacCodingTrouble | None = None
     pr_url: str | None = None
     not_pushed: str | None = None
+    # The commits under where its side copy started that the project's git didn't know on its
+    # origin, which its Work branch's first push took there too. Information only.
+    pushed_users_commits: int = Field(default=0, ge=0)
     transcript: str | None = None
     changes: CodingChangesOnTheMac | None = None
     artifacts: list[CodingArtifactOnTheMac] = Field(default_factory=list[CodingArtifactOnTheMac])

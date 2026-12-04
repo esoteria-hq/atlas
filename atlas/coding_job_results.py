@@ -95,7 +95,9 @@ class Result:
     made there (sha and subject, oldest first), its own summary of its last turn, and why it
     failed; and, for a job in a picked Repository that is done, its pull request's address once
     the server opened it
-    (`pr_url`), or why nothing was pushed (`not_pushed`); and, once it ended, where its full
+    (`pr_url`), or why nothing was pushed (`not_pushed`), and for a Mac job in a Project folder
+    how many of the user's own commits its push took to the remote for the first time
+    (`pushed_users_commits`); and, once it ended, where its full
     transcript was written on the machine it ran on (`transcript`) and where the screenshots and
     recordings its summary names are there (`artifacts`); and
     what it changed as git counts it (`changes`), when that was read."""
@@ -107,6 +109,7 @@ class Result:
     error: str | None = None
     pr_url: str | None = None
     not_pushed: str | None = None
+    pushed_users_commits: int = 0
     transcript: str | None = None
     artifacts: tuple[Artifact, ...] = ()
     changes: Changes | None = None
@@ -151,6 +154,7 @@ def from_the_mac(agent: str, said: Mapping[str, Any]) -> Result:
         error=error,
         pr_url=said.get("pr_url"),
         not_pushed=said.get("not_pushed"),
+        pushed_users_commits=int(said.get("pushed_users_commits") or 0),
         transcript=said.get("transcript"),
         artifacts=tuple(
             each
@@ -175,6 +179,7 @@ def from_kept(outcome: str | None) -> Result | None:
         error=kept.get("error"),
         pr_url=kept.get("pr_url"),
         not_pushed=kept.get("not_pushed"),
+        pushed_users_commits=int(kept.get("pushed_users_commits") or 0),
         transcript=kept.get("transcript"),
         artifacts=tuple(
             each

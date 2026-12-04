@@ -164,6 +164,28 @@ describe("a Project folder job's push on this Mac", { timeout: 30_000 }, () => {
     expect(git(join(home, PROJECT), "rev-parse", BRANCH)).toBe(ended[0]?.commits?.[0]?.sha);
   });
 
+  it("says how many of the user's own unpushed commits its first push took to the origin", async () => {
+    const { runner, ended } = mac("amend-later", { project: "github" });
+
+    await runner.handlers["coding.start"]({ ...IN_PROJECT, starting_ref: "release" });
+    await until(() => ended.length === 1);
+    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile" });
+    await until(() => ended.length === 2);
+
+    expect(ended[0]).toMatchObject({ not_pushed: null, pushed_users_commits: 1 });
+    // The second push takes nothing of the user's the first didn't.
+    expect(ended[1]).toMatchObject({ not_pushed: null, pushed_users_commits: 0 });
+  });
+
+  it("counts none of the user's commits when the side copy started on what the origin has", async () => {
+    const { runner, ended } = mac("commit", { project: "github" });
+
+    await runner.handlers["coding.start"](IN_PROJECT);
+    await until(() => ended.length === 1);
+
+    expect(ended[0]).toMatchObject({ not_pushed: null, pushed_users_commits: 0 });
+  });
+
   it.each(["workflow", "rewrite"])(
     "pushes the Work branch whatever the job did with it (%s)",
     async (mode) => {

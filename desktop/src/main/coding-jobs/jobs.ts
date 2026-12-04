@@ -412,13 +412,13 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     return commitsIn(read, workRange(kept.start, kept.work_branch));
   };
 
-  /** Push the Work branch and open (or keep) its pull request with the user's sign-ins, as the
-   * server would (`push.ts`). */
+  /** Push the Work branch and open (or keep) its pull request with the user's sign-ins (`push.ts`),
+   * saying for a side copy how many of the user's own commits went too. */
   const publish = async (
     kept: Kept,
     commits: CodingCommit[],
     summary: string,
-  ): Promise<Pick<CodingJobOnTheMac, "pr_url" | "not_pushed">> => {
+  ): Promise<Pick<CodingJobOnTheMac, "pr_url" | "not_pushed" | "pushed_users_commits">> => {
     const { project, repo } = kept;
     if (!repo && !project) return { pr_url: null, not_pushed: null };
     if (commits.length === 0) {

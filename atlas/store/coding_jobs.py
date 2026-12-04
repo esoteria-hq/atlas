@@ -722,6 +722,7 @@ def _observe(database: sqlite3.Connection, job_id: str, result: Result, *, now: 
         "error": redact(error) if error else None,
         "pr_url": result.pr_url,
         "not_pushed": result.not_pushed,
+        "pushed_users_commits": result.pushed_users_commits,
         "transcript": result.transcript,
         "artifacts": [
             {"path": each.path, "kind": each.kind, "bytes": each.bytes} for each in result.artifacts

@@ -4580,6 +4580,7 @@ export interface CodingJobOnTheMac {
   trouble?: MacCodingTrouble | null;
   pr_url?: string | null;
   not_pushed?: string | null;
+  pushed_users_commits?: number;
   transcript?: string | null;
   changes?: CodingChangesOnTheMac | null;
   artifacts?: CodingArtifactOnTheMac[];

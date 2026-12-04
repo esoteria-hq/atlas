@@ -77,6 +77,38 @@ def test_a_launch_with_a_folder_starts_the_job_in_a_side_copy_of_that_project(
     assert card["project"] == "billing"
 
 
+def test_the_end_says_how_many_of_the_users_own_unpushed_commits_went_with_the_push(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session, job_id, _ = launched_always(
+            client, rpc, fake_openai, mac, {**IN_BILLING, "starting_ref": "release"}
+        )
+        fake_openai.reply("The login fix is up for review.")
+        ended(mac, done(job_id, pushed_users_commits=2))
+        rpc.events_until_complete(session_id=session)
+        note = task_note(fake_openai.requests[-1])
+        fake_openai.reply(coding_agent({"action": "get", "job_id": job_id}, "get"))
+        fake_openai.reply("It also took two of your commits.")
+        rpc.call("prompt.submit", {"session_id": session, "text": "What did it push?"})
+        rpc.events_until_complete(session_id=session)
+
+    assert "This also pushed 2 of the user's own commits that weren't on the remote yet" in note
+    assert output(fake_openai, "get")["pushed_users_commits"] == 2
+
+
+def test_an_end_that_pushed_none_of_the_users_commits_says_nothing_of_them(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session, job_id, _ = launched_always(client, rpc, fake_openai, mac, IN_BILLING)
+        fake_openai.reply("The login fix is up for review.")
+        ended(mac, done(job_id, pushed_users_commits=0))
+        rpc.events_until_complete(session_id=session)
+
+    assert "of the user's own commits" not in task_note(fake_openai.requests[-1])
+
+
 def test_the_branch_it_names_is_the_side_copys_start(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

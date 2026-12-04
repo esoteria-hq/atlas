@@ -47,6 +47,12 @@ _ASKS = (
     "\nIt ended its turn asking the user: {question}\nAsk the user with a question card"
     " (SendToUser widget) in their words, then send their answer to this job with reply."
 )
+# A Mac job's push that took commits of the user's own the remote didn't have yet: its Work branch
+# started on top of them. Information for the user, never a refusal.
+_USERS_COMMITS = (
+    "\nThis also pushed {count} of the user's own commits that weren't on the remote yet: the"
+    " Work branch started on top of them."
+)
 
 
 # Every end told: the message that tells the user lists the job, so its card shows whenever the
@@ -129,6 +135,8 @@ def _ended(job: Job, result: Result, *, watched: bool = False) -> str:
         said += f"\nPull request: {result.pr_url} (Atlas opened it with the job's summary)."
     if result.not_pushed:
         said += f"\n{result.not_pushed}"
+    if result.pushed_users_commits:
+        said += _USERS_COMMITS.format(count=result.pushed_users_commits)
     if result.transcript and job.place == MAC:
         said += (
             f"\nTranscript: {result.transcript} on the user's Mac (JSONL, the coding agent's own"

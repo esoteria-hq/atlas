@@ -164,8 +164,17 @@ user's checkout stays as it was.
 - **The user's own git follows links in the git folder.** A job may make, say, `objects/ab` a link
   to a folder of the user's; the user's `git prune` would then delete files there named as loose
   objects or git's temporary files (`tmp_*`). Only those names, so unlikely to matter.
-- **The base's unpushed commits go with the push.** A side copy started from a branch the user
-  never pushed carries those commits to the origin with the Work branch.
+- **The base's unpushed commits go with the push, and the end says how many.** A side copy started
+  from a branch the user never pushed carries those commits to the origin with the Work branch.
+  Since 4 Dec 2026 the app counts them before the Work branch's first push, outside the box with
+  hooks off, in the project's git folder: `git rev-list --count <where the start meets the branch>
+  --not --remotes=origin`. The ref set is the push target's remote-tracking branches, the user's
+  git's own word for what the origin has (what `git status` counts "ahead" against); asking the
+  origin itself would need its history fetched, and a commit on another remote isn't on this one.
+  It can be off: a remote never fetched counts all of history, and the job may have changed those
+  refs. Later pushes count none, the first having taken them. The end carries the count
+  (`pushed_users_commits`) and the model is told "This also pushed N of the user's own commits that
+  weren't on the remote yet". Information only: nothing is held back.
 - **A side copy holds its branch until it is cleared away:** git refuses to delete a branch
   checked out in a worktree. A branch the job never pushed and that is squashed or rebased into
   the project, or one whose pull request is still open, keeps its side copy until the user deletes
