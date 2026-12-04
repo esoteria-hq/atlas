@@ -716,8 +716,8 @@ def test_repository_work_goes_to_a_coding_job_and_a_narrow_lookup_reads_github()
     assert "ask them with a question card, then reply to the job with their answer" in changes
     assert "only then publish_repository, once" in changes
     assert "never a question in words" in changes
-    # Asked to publish without GitHub, Atlas once signed the GitHub CLI in to push the project.
-    assert "even to get round GitHub not being connected" in changes
+    # A Self-hosted Atlas can't connect GitHub, so sending it to the connect card stranded the job.
+    assert "the connect card is the way" not in changes
     assert "a file, a diff, an issue, a pull request, blame, or commit history" in changes
     assert "SearchAppActions app=github" in changes
     assert "only when the user explicitly asks or the work truly depends on that machine" in changes
@@ -742,7 +742,7 @@ def test_repository_work_goes_to_a_coding_job_and_a_narrow_lookup_reads_github()
     assert "with reply on the same job without asking" in changes
     assert "discard substantial work, change the agreed direction" in changes
     assert "Launch another job only for new work." in changes
-    assert "never open its pull request, push its work, make its repository" in changes
+    assert "never open its pull request, push its work, or make its repository" in changes
     for absent in ("cloud agent", "Origin", "CloudAgent", *words("coding_changes")):
         assert absent not in changes
 
