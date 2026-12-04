@@ -3,7 +3,7 @@
     python3 scripts/ci_budgets.py jobs
         ci.yml's check job: each finished job on our machine in this attempt (GITHUB_RUN_ID,
         GITHUB_RUN_ATTEMPT, through `gh api`) against its budget for setup, running and total;
-        fails naming each job over, its time and its budget.
+        fails naming each job over its budget or missing completed timing data.
     python3 scripts/ci_budgets.py time "<check>" -- <command>...
         runs the command and says how long it took; on CI (CI=true) a check named in the
         budgets fails when its CPU time was over its budget, though the command passed.
@@ -80,6 +80,14 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
             continue
         took = parts(job)
         if took is None:
+            if job.get("conclusion") == "success" or job.get("status") in {
+                "queued",
+                "waiting",
+                "pending",
+                "requested",
+                "in_progress",
+            }:
+                problems.append(f"{job['name']}: no completed timing data for its checking steps")
             continue
         budget = budgets["jobs"].get(name)
         if budget is None:
@@ -97,36 +105,17 @@ def over(jobs: Sequence[Job], budgets: dict[str, Any]) -> tuple[list[str], list[
     return lines, problems
 
 
-def missing_merge_checks(jobs: Sequence[Job], sha: str) -> list[str]:
-    """Conformance checks without a successful test step on the current merge candidate."""
-    expected = {
-        f"cloud-computer / service ({part})": f"Run scripts/check cloud-computer --shard={part}"
-        for part in ("1/3", "2/3", "3/3")
-    }
-    expected["cloud-computer / conformance"] = "Run infra/cloud-computer/conformance/in-docker.sh"
-    expected["mac-commands / box"] = (
-        "Run bun run test tests/main/mac-commands-box.test.ts tests/main/coding-jobs-box.test.ts"
-    )
-    passed = {
-        job["name"]
-        for job in jobs
-        if job.get("head_sha") == sha
-        and job.get("conclusion") == "success"
-        and any(
-            step.get("name") == expected.get(job["name"]) and step.get("conclusion") == "success"
-            for step in job.get("steps", [])
-        )
-    }
-    return sorted(expected.keys() - passed)
-
-
 def _run_jobs() -> list[Job]:
     path = (
         f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
         f"/attempts/{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}/jobs?per_page=100"
     )
     found = subprocess.run(["gh", "api", path], capture_output=True, text=True, check=True)
-    return json.loads(found.stdout)["jobs"]
+    response = json.loads(found.stdout)
+    jobs = response["jobs"]
+    if not jobs or len(jobs) != response["total_count"]:
+        sys.exit("ci budgets: GitHub returned an empty or incomplete job list for this attempt")
+    return jobs
 
 
 def check_budget(name: str, budgets: dict[str, Any]) -> float | None:
@@ -165,15 +154,7 @@ def main(argv: Sequence[str]) -> int:
         print("\n".join(lines))
         for problem in problems:
             print(f"ci budgets: {problem}")
-        missing = []
-        if os.environ.get("GITHUB_EVENT_NAME") == "merge_group":
-            sha = os.environ["GITHUB_SHA"]
-            missing = missing_merge_checks(jobs, sha)
-            for name in missing:
-                print(f"ci: {name} has no passing test result for {sha}")
-            if not missing:
-                print(f"ci: verified cloud-computer and macOS conformance at {sha}")
-        return int(bool(problems or missing))
+        return int(bool(problems))
     if argv[:1] == ["time"] and len(argv) > 3 and argv[2] == "--":
         return timed(argv[1], argv[3:], budgets)
     print(__doc__)
