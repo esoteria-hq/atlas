@@ -89,9 +89,11 @@ async def add_key(
                 provider=params.connector,
                 address=account.address,
                 name=account.name,
-                scopes=(),
+                scopes=account.scopes,
                 now=now,
                 key=account.key,
+                workspace=account.workspace,
+                crm=account.crm,
                 notice=account.notice,
             )
     except ValueError as refused:

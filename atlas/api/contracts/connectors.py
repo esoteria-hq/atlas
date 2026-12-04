@@ -185,10 +185,16 @@ class KeyConnectorView(_ConnectorTile):
 
 
 class SignInOrKeyConnectorView(_ConnectorTile):
-    """A connector the user signs in to or pastes a key for (Stripe), a tile on the page."""
+    """A connector the user signs in to or pastes a key for (Stripe, Linear), a tile on the page.
+
+    Its key is where `key_help` says. Where Atlas offers the user's own app with the vendor, as
+    for one they sign in to, `own_app` says how; with no client set up yet, the key alone connects
+    it until one is saved.
+    """
 
     id: SignInOrKeyProvider
     connects_by: Literal["sign_in_or_key"]
+    own_app: Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")] | None = None
 
 
 # One connector, a tile on the Connectors page: its id is a provider of the kind it connects by.

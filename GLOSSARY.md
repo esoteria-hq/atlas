@@ -863,8 +863,16 @@ The OAuth app a user of a Self-hosted Atlas registers with a provider in their o
 _Avoid_: custom OAuth app, BYO client, developer app
 
 **Built-in app**:
-Esoteria's desktop app with Google, Microsoft or Slack, whose client the official Mac download carries, so a Self-hosted Atlas connects them with Connect alone: the sign-in comes back to the engine on the user's own computer, and the token exchange goes from there, never through Esoteria's server. Slack takes only an https return address, so its sign-in passes through Esoteria's return page, which sends the browser on to the engine's port. Used where Esoteria's hosted client isn't set up and the user saved no Own app. Google holds it to 100 users until it verifies the app; Slack lets it read 15 messages a minute of channel history until it lists the app.
+Esoteria's desktop app with Google, Microsoft, Slack, Linear or GitHub, whose client the official Mac download carries, so a Self-hosted Atlas connects them with Connect alone: the sign-in comes back to the engine on the user's own computer, and the token exchange goes from there, never through Esoteria's server. Slack takes only an https return address, so its sign-in passes through Esoteria's return page, which sends the browser on to the engine's port. Used where Esoteria's hosted client isn't set up and the user saved no Own app. Google holds it to 100 users until it verifies the app; Slack lets it read 15 messages a minute of channel history until it lists the app. GitHub's comes back nowhere: it signs in by code (a Sign-in by code).
 _Avoid_: desktop client, embedded client, bundled app
+
+**Sign-in by code**:
+A sign-in that comes back nowhere: the vendor gives a code, the Connectors drawer shows it with a button that opens the vendor's page, the user types it there, and the engine asks the vendor, as often as it says, until they have. Ends connected, with the code run out, or refused, said in plain words. GitHub's Built-in app signs in so.
+_Avoid_: device flow (in what the user reads), pairing code
+
+**Pasted key**:
+A key the user makes at a vendor and pastes in a connector's drawer in place of a sign-in or an Own app (Linear's personal API key, a GitHub personal access token, Figma's, Pipedrive's API token, a Notion internal integration's secret). Atlas refuses one that doesn't start as the vendor's keys do, checks the rest with one read before keeping it, and reaches the account as a sign-in would. It never refreshes; a key the vendor stops taking needs reconnecting. A Notion key reads only the pages shared with its integration.
+_Avoid_: token (alone), API secret, personal token
 
 **Apps table**:
 The one list of the CRMs, prospecting, scheduling, document and project apps Atlas reaches beyond its own connectors (Attio, Hunter, n8n, Calendly, Asana and the rest), an entry each: its shelf, how Atlas reaches it (its MCP server or its API), how the user connects it (a sign-in, or a key Atlas tests with a free read before keeping it), what its tile says, whether it is switched off, the read that says who the user is there, and its sheet: what it never offers, what it reads or changes at no cost, what spends credits and what launches a campaign. Adding an app is adding its entry and naming its provider wherever the wire and the desktop list providers and their sign-ins.

@@ -3,7 +3,8 @@
 // (connection.list's sign_in_problem); a sign-in started by the engine (connection.start, given
 // what its drawer asks first: an app at the rep's own address, that address), opened in the rep's
 // browser through the bridge (at the one host the engine named, for an app at the rep's own
-// address) and watched until it lands or comes back unconnected; a
+// address), or for a sign-in by a code to type on the provider's page (GitHub's) that code handed
+// to the drawer, and watched until it lands or comes back unconnected; a
 // key the engine tests and keeps (connection.add_key) and the answers a connection asks for
 // (connection.update); a link for the rep's admin to sign in with instead (connection.invite);
 // the user's own app with a provider, for an Atlas with no app of Esoteria's there, saved or
@@ -39,10 +40,13 @@ import {
   type HowItConnects,
   type KeyAnswer,
   type KeyField,
+  type KeyInstead,
   type OwnApp,
   type PastedKeys,
+  type SignInCode,
   SignInNotConnected,
   signsInBuiltIn,
+  signsInNow,
 } from "./connectors";
 import type { AtlasSources, HealthAlert } from "./sources";
 import { every } from "../lib/timers";
@@ -307,13 +311,15 @@ export function engineConnectors(
   openSignIn: (url: string, own?: OwnSignIn) => Promise<void>,
 ): Pick<AtlasSources, EngineServed> {
   const list = async () => (await engine.request("connector.list", {})).connectors;
-  /** A sign-in in the rep's browser, watched until a connection to `provider` lands (new, or one
-   * that changed) or the sign-in comes back unconnected. */
+  /** A sign-in in the user's browser, or by a code handed to `shown` for the user to type on the
+   * provider's page, watched until a connection to `provider` lands (new, or one that changed) or
+   * the sign-in comes back unconnected. */
   const signIn = async (
     provider: Provider,
     signal: AbortSignal,
     answers?: Record<string, string>,
     as?: string,
+    shown?: (code: SignInCode) => void,
   ): Promise<ConnectionView> => {
     // connection.list, unlike connector.list, says when a sign-in came back without connecting.
     const signIns = async () => {
@@ -324,14 +330,22 @@ export function engineConnectors(
       };
     };
     const before = (await signIns()).connections;
-    const { url, sign_in_host: host } = await engine
+    const {
+      url,
+      sign_in_host: host,
+      device,
+    } = await engine
       .once("connection.start", {
         provider,
         ...(answers ? { settings: answers } : {}),
         ...(as ? { login_hint: as } : {}),
       })
       .then(answerOf);
-    await (host ? openSignIn(url, { provider, host }) : openSignIn(url));
+    if (device) {
+      if (!shown)
+        throw new Error("Connect it on the Connectors page, which shows the code to type.");
+      shown({ userCode: device.user_code, url, expiresAt: device.expires_at * 1000 });
+    } else await (host ? openSignIn(url, { provider, host }) : openSignIn(url));
     return whenChanged(async () => {
       const now = await signIns();
       const found = now.connections.find((each) => !before.some((was) => same(was, each)));
@@ -348,9 +362,9 @@ export function engineConnectors(
       ]);
       return connectorsRead(listed, sign_in_problem);
     },
-    async signInTo(id, signal, answers, as) {
+    async signInTo(id, signal, answers, as, shown) {
       const connector = owning(await list(), id);
-      return account(await signIn(signInProvider(connector), signal, answers, as));
+      return account(await signIn(signInProvider(connector), signal, answers, as, shown));
     },
     async connectWithKey(id, values) {
       const connector = owning(await list(), id);
@@ -560,7 +574,7 @@ export function connectorsRead(
         mayDraft: c.may_draft,
         connect: howItConnects(c),
       };
-      const offered = c.offered || (c.connects_by === "sign_in" && !!c.own_app);
+      const offered = c.offered || (c.connects_by !== "key" && !!c.own_app);
       if (!c.connections.length) return offered ? [{ ...tile, id: c.id, status: "off" }] : [];
       return c.connections.map((connection) => ({
         ...tile,
@@ -585,17 +599,24 @@ export function connectorsRead(
 }
 
 /** A connector's drawer: its sign-in, with what it asks before it (an app at the rep's own address:
- * that address) and the key it takes instead when it takes either; or its key alone. */
+ * that address) and the key it takes instead when it takes either, in view where only an admin may
+ * sign in; or its key alone, with the user's own app to set up instead where only that could sign
+ * in and none is saved yet. */
 function howItConnects(c: ConnectorView): HowItConnects {
   if (c.connects_by === "key") return { kind: "key", ...pastedKeys(c) };
-  const ownApp = c.connects_by === "sign_in" && c.own_app ? ownAppOf(c.own_app) : null;
+  const ownApp = c.own_app ? ownAppOf(c.own_app) : null;
+  if (c.connects_by === "sign_in_or_key" && !signsInNow(ownApp))
+    return { kind: "key", ...pastedKeys(c), ownApp };
   const throughOwnApp = ownApp && !signsInBuiltIn(ownApp);
   const { hint, beforehand } = { ...SIGN_INS[c.id], ...(throughOwnApp && OWN_APP_SIGN_INS[c.id]) };
   const fields = c.settings
     .filter((setting) => setting.asked === "before_sign_in")
     .map(settingField);
-  const orKey = c.connects_by === "sign_in_or_key" ? pastedKeys(c) : null;
   const adminInvite = c.admin_invite;
+  const orKey: KeyInstead | null =
+    c.connects_by === "sign_in_or_key"
+      ? { keys: pastedKeys(c), shown: adminInvite ? "beside" : "folded" }
+      : null;
   return { kind: "signIn", provider: c.name, hint, beforehand, fields, orKey, adminInvite, ownApp };
 }
 
@@ -658,7 +679,8 @@ function pastedKeys(c: ConnectorView): PastedKeys {
  * CRM with its account, and for one with no address (an Instantly workspace) its name. */
 function account(connection: ConnectionView | null): string | null {
   if (!connection) return null;
-  if (connection.workspace) return `${connection.address} in ${connection.workspace.name}`;
+  if (connection.workspace)
+    return `${connection.address || connection.name} in ${connection.workspace.name}`;
   if (connection.crm_account) return `${connection.address} in ${connection.crm_account.name}`;
   return connection.address || connection.name;
 }

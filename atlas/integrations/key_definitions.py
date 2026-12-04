@@ -1,7 +1,9 @@
 """Every provider the user connects with a key they paste, one definition each: testing the key
 with one cheap read and saying whose account it is. A native connector's is here, checked against
 its entry by `integrations.providers.check_against`; an app of the apps table connected with a key
-has one made from its entry (`key_definition`)."""
+has one made from its entry (`key_definition`). A key pasted in place of a sign-in (Linear's,
+GitHub's, Figma's, Pipedrive's, Notion's) is refused unsent unless it starts as its vendor's keys
+do, and is tested presented as its entry says (`NativeConnector.pasted_key`)."""
 
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
@@ -12,7 +14,12 @@ from atlas.apps import app_named, connects_with_key
 from atlas.integrations import (
     api_keys,
     clay,
+    figma,
+    github,
     instantly,
+    linear,
+    notion,
+    pipedrive,
     public_x,
     scrapecreators,
     stripe,
@@ -21,8 +28,9 @@ from atlas.integrations import (
 )
 from atlas.integrations.clay import clay_app
 from atlas.integrations.instantly import instantly_app
-from atlas.integrations.keys import KeyAccount
+from atlas.integrations.keys import KeyAccount, KeyRefused
 from atlas.integrations.oauth import OAuthApp
+from atlas.native_connectors import native_connector
 
 
 @dataclass(frozen=True)
@@ -33,6 +41,29 @@ class KeyDefinition:
     # Tests the key with one cheap read and says whose account it is, given the settings asked
     # beside the key (Clay's research function, checked too). Raises KeyRefused.
     check: Callable[[httpx.AsyncClient, str, Mapping[str, str]], Awaitable[KeyAccount]]
+
+
+def _pasted(
+    provider: str,
+    app: Callable[[str, str], OAuthApp],
+    check: Callable[[httpx.AsyncClient, Mapping[str, str]], Awaitable[KeyAccount]],
+) -> KeyDefinition:
+    """A key pasted in place of `provider`'s sign-in: refused, nothing sent, unless it starts as
+    the vendor's keys do, then tested by `check` as a request carries it."""
+    connector = native_connector(provider)
+    pasted = connector.pasted_key if connector else None
+    if connector is None or pasted is None:
+        raise KeyError(f"{provider} takes no key in place of its sign-in")
+
+    async def checked(http: httpx.AsyncClient, key: str, _: Mapping[str, str]) -> KeyAccount:
+        if pasted.prefixes and not key.startswith(pasted.prefixes):
+            starts = " or ".join(pasted.prefixes)
+            raise KeyRefused(
+                f"That isn't a {connector.name} key: a {connector.name} key starts with {starts}."
+            )
+        return await check(http, pasted.headers(key))
+
+    return KeyDefinition(app=lambda: app("", ""), check=checked)
 
 
 # Every native connector the user connects with a key, in the order the Connectors page lists
@@ -55,6 +86,11 @@ KEY_DEFINITIONS: dict[str, KeyDefinition] = {
         app=lambda: stripe.stripe_app("", ""),
         check=lambda http, key, _settings: stripe.check_key(http, key),
     ),
+    "pipedrive": _pasted("pipedrive", pipedrive.pipedrive_app, pipedrive.check_key),
+    "figma": _pasted("figma", figma.figma_app, figma.check_key),
+    "notion": _pasted("notion", notion.notion_app, notion.check_key),
+    "linear": _pasted("linear", linear.linear_app, linear.check_key),
+    "github": _pasted("github", github.github_app, github.check_key),
 }
 
 

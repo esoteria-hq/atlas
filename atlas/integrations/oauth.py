@@ -71,6 +71,11 @@ class Pkce:
     challenge: str
 
 
+def bearer(access_token: str) -> dict[str, str]:
+    """The headers carrying a sign-in's access token on a request."""
+    return {"Authorization": f"Bearer {access_token}"}
+
+
 def lasting(expires_in: object, *, now: float) -> float | None:
     """When an access token a token answer gave expires, `now` being Unix seconds: None, good
     until refused, when the answer doesn't say (a refused call refreshes it then)."""

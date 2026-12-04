@@ -84,6 +84,8 @@ jobs:
           GOOGLE_DESKTOP_CLIENT_SECRET: ${{ matrix.platform == 'darwin' && secrets.GOOGLE_DESKTOP_CLIENT_SECRET || '' }}
           MS_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.MS_DESKTOP_CLIENT_ID || '' }}
           SLACK_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.SLACK_DESKTOP_CLIENT_ID || '' }}
+          LINEAR_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.LINEAR_DESKTOP_CLIENT_ID || '' }}
+          ATLAS_GITHUB_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.ATLAS_GITHUB_DESKTOP_CLIENT_ID || '' }}
         run: bun run --cwd desktop package
       - name: Verify Mac signature and packaged process
         if: matrix.platform == 'darwin'

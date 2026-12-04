@@ -68,7 +68,7 @@ class Figma:
         if node:
             params["ids"] = node
         result = await line.call(
-            lambda token: figma.request(line.http, token, "GET", path, params=params)
+            lambda token: figma.request(line.http, line.presents(token), "GET", path, params=params)
         )
         if node and not result.get("nodes", {}).get(node):
             raise ProviderError(
@@ -97,7 +97,7 @@ class Figma:
             params = _version_page(key, cursor)
         result = await line.call(
             lambda token: figma.request(
-                line.http, token, "GET", f"files/{key}/{kind}", params=params
+                line.http, line.presents(token), "GET", f"files/{key}/{kind}", params=params
             )
         )
         if kind == "versions":
@@ -130,7 +130,7 @@ class Figma:
             )
         result = await line.call(
             lambda token: figma.request(
-                line.http, token, "POST", f"files/{key}/comments", body=body
+                line.http, line.presents(token), "POST", f"files/{key}/comments", body=body
             )
         )
         if not result.get("id"):
@@ -152,7 +152,9 @@ class Figma:
                     "not_allowed", "That image fill wasn't returned for the selected node."
                 )
             answer = await line.call(
-                lambda token: figma.request(line.http, token, "GET", f"files/{key}/images")
+                lambda token: figma.request(
+                    line.http, line.presents(token), "GET", f"files/{key}/images"
+                )
             )
             url = answer.get("meta", {}).get("images", {}).get(image_ref)
         else:
@@ -161,7 +163,7 @@ class Figma:
             answer = await line.call(
                 lambda token: figma.request(
                     line.http,
-                    token,
+                    line.presents(token),
                     "GET",
                     f"images/{key}",
                     params={"ids": selected, "format": format, "scale": 1},

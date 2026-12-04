@@ -2489,9 +2489,14 @@ export type KeyProvider =
   | "zerobounce"
   | "coresignal"
   | "smartlead"
-  | "stripe";
+  | "stripe"
+  | "linear"
+  | "github"
+  | "figma"
+  | "pipedrive"
+  | "notion";
 
-export type SignInOrKeyProvider = "stripe";
+export type SignInOrKeyProvider = "stripe" | "linear" | "github" | "figma" | "pipedrive" | "notion";
 
 export type ConnectionState = "connected" | "needs_reconnect";
 
@@ -2502,10 +2507,17 @@ export interface ConnectionStartParams {
   login_hint?: string | null;
 }
 
-/** The provider's consent page, which the desktop opens in the rep's browser. */
+/** The code the user types on the vendor's page to sign in (GitHub's through Esoteria's */
+export interface DeviceCodeView {
+  user_code: string;
+  expires_at: number;
+}
+
+/** The provider's consent page, which the desktop opens in the user's browser; for a sign-in */
 export interface ConnectionStartResult {
   url: string;
   sign_in_host: string | null;
+  device: DeviceCodeView | null;
 }
 
 export interface ConnectionInviteParams {
@@ -2715,7 +2727,7 @@ export interface KeyConnectorView {
   connects_by: "key";
 }
 
-/** A connector the user signs in to or pastes a key for (Stripe), a tile on the page. */
+/** A connector the user signs in to or pastes a key for (Stripe, Linear), a tile on the page. */
 export interface SignInOrKeyConnectorView {
   name: string;
   what: string;
@@ -2730,6 +2742,7 @@ export interface SignInOrKeyConnectorView {
   why?: string | null;
   id: SignInOrKeyProvider;
   connects_by: "sign_in_or_key";
+  own_app?: OwnAppView | OwnAppTokenView | null;
 }
 
 export type ConnectorView = SignInConnectorView | KeyConnectorView | SignInOrKeyConnectorView;

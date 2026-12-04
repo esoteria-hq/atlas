@@ -37,7 +37,7 @@ CHROME_VERSION=158.0.8127.88
 # The Codex the app installs for the ChatGPT plan, into ~/.local/bin as Codex's own installer does
 # (codex_program.KNOWN_GOOD, desktop/src/main/self-hosting/plan-installs.ts).
 CODEX_VERSION=0.172.0
-ESOTERIA_APPS="GOOGLE_DESKTOP_CLIENT_ID GOOGLE_DESKTOP_CLIENT_SECRET MS_DESKTOP_CLIENT_ID SLACK_DESKTOP_CLIENT_ID"
+ESOTERIA_APPS="GOOGLE_DESKTOP_CLIENT_ID GOOGLE_DESKTOP_CLIENT_SECRET MS_DESKTOP_CLIENT_ID SLACK_DESKTOP_CLIENT_ID LINEAR_DESKTOP_CLIENT_ID ATLAS_GITHUB_DESKTOP_CLIENT_ID"
 
 set -u
 set -o pipefail
@@ -62,9 +62,10 @@ Installs Atlas's engine on this computer and keeps it running.
 
 ATLAS_HOME names the data's folder (default: ~/.atlas), ATLAS_INSTALL_DIR the code's
 (default: ~/.local/share/atlas), ATLAS_INSTALL_UV a uv to use instead of downloading one.
-GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET, MS_DESKTOP_CLIENT_ID and
-SLACK_DESKTOP_CLIENT_ID, when set, go into the data's keys.env for the engine, each replacing its
-earlier line; the signed Mac app passes Esoteria's own.
+GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET, MS_DESKTOP_CLIENT_ID,
+SLACK_DESKTOP_CLIENT_ID, LINEAR_DESKTOP_CLIENT_ID and ATLAS_GITHUB_DESKTOP_CLIENT_ID, when set, go
+into the data's keys.env for the engine, each replacing its earlier line; the signed Mac app
+passes Esoteria's own.
 EOF
 }
 
