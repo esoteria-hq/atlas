@@ -7,6 +7,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
@@ -232,15 +233,20 @@ def test_a_tool_that_keeps_atlas_own_rows_needs_nothing_connected(
     assert "connections" not in availability
 
 
+@pytest.mark.parametrize(
+    ("platform", "computer"), [(None, "Mac"), ("windows", "PC"), ("linux", "computer")]
+)
 def test_the_catalog_says_which_files_each_search_reaches_before_its_cut(
-    nothing_connected: ToolContext,
+    nothing_connected: ToolContext, platform: str | None, computer: str
 ) -> None:
     # "Search my files" weighed SearchFiles off the catalog's cut descriptions, which never said it
     # searches Atlas's own files, not the user's Mac (verify-atlas run 2026-12-04-14-13-06-55623).
-    listed = json.loads(get_dynamic_tools({}, nothing_connected))
+    # Off a Mac the warning names the user's computer, and survives the cut too.
+    files_computer.engine_reads_on(platform)
+    listed = json.loads(get_dynamic_tools({}, replace(nothing_connected, tool_catalog=_catalog())))
     short = {
         tool["name"]: tool["description"]
         for namespace in listed["namespaces"]
         for tool in namespace["tools"]
     }
-    assert "Not for the user's Mac (SearchComputerFiles)" in short["SearchFiles"]
+    assert f"Not for the user's {computer} (SearchComputerFiles)" in short["SearchFiles"]
