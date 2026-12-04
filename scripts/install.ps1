@@ -35,7 +35,7 @@ $DefaultSource = "https://github.com/esoteria-hq/atlas"
 $DefaultPort = 8700
 $DefaultChromePort = 8791
 $ChromeVersion = "158.0.8127.88"
-# Chrome for Testing's win64 zip (measured 2026-12-03, .scratch/windows/evidence/03).
+# Chrome for Testing's win64 zip (measured 2026-12-03).
 $ChromeSha256 = "fda73ca9ffc7f02c5c85165cb472152540a76a7cecd8ec11314ea781e4454109"
 # Git for Windows's MinGit, the git made for programs to carry: the Rolodex keeps its pages in git,
 # and a PC has none.
