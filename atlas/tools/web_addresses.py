@@ -1,0 +1,87 @@
+"""Which web lookups could carry what a run read out to a site, and so meet Auto Review before they
+run (`AsItRuns.could_carry_out`,
+docs/adr/2026-12-04-web-lookups-that-could-carry-data-out-are-reviewed.md). An address carries
+nothing the run read when it was written, exactly, in a web search's results or in the user's own
+words in this session: a site an injected email names can't learn from such a fetch what the run
+read. Any other address (a query string, a fragment, a page or host the run
+put together) could, so the reviewer reads it beside the user's words first. A search's words go
+to Atlas's search provider, never to a site the run picks; only a search whose words hold a web
+address the run put together is checked, in case the provider opens it. Read from the session's
+stored history on every call (`session_reads`), so a restart or a retry decides the same."""
+
+import re
+from collections.abc import Iterable
+from urllib.parse import urlsplit
+
+from atlas.store import session_reads
+from atlas.tools.arguments import addresses, text
+from atlas.tools.registry import JsonObject, ToolContext
+
+# A web address as people and pages write it: with its scheme, or a host with or without a page.
+_ADDRESS = re.compile(
+    r"(?:https?://)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:[/?#][^\s\"'<>]*)?",
+    re.IGNORECASE,
+)
+# An address a search's words could make the provider open: with its scheme, or a host with a
+# page, query or fragment. A host alone is a word people search for.
+_OPENABLE = re.compile(
+    r"https?://\S+|(?:[a-z0-9-]+\.)+[a-z]{2,}[/?#]\S*",
+    re.IGNORECASE,
+)
+# What ends a sentence or closes a bracket after an address, never part of it.
+_TRAILING = ".,;:!?)]}'\""
+
+
+def fetch_could_carry_out(args: JsonObject, context: ToolContext) -> bool:
+    """Whether a WebFetch call reads a page at an address no search found and the user didn't
+    write: every address it names (`url`, or the older `urls`) must be one of those, or it meets
+    the reviewer."""
+    url = text(args, "url")
+    asked = [url] if url else addresses(args, "urls")
+    seen = _known(context)
+    return any(_key(each) not in seen for each in asked)
+
+
+def search_could_carry_out(args: JsonObject, context: ToolContext) -> bool:
+    """Whether a WebSearch call's words hold a web address no search found and the user didn't
+    write."""
+    words = text(args, "search_term") or ""
+    named = [found.group(0).rstrip(_TRAILING) for found in _OPENABLE.finditer(words)]
+    if not named:
+        return False
+    seen = _known(context)
+    return any(_key(each) not in seen for each in named)
+
+
+def _known(context: ToolContext) -> frozenset[str]:
+    """Every address the session's web searches found (their pages and pictures) and the user
+    wrote, as `_key` writes them."""
+    database, session = context.database, context.session_id
+    found = session_reads.results_of(database, session, "WebSearch")
+    said = session_reads.users_words(database, session)
+    return frozenset(_keys([*found, *said]))
+
+
+def _keys(texts: Iterable[str]) -> Iterable[str]:
+    for each in texts:
+        for found in _ADDRESS.finditer(each):
+            if (key := _key(found.group(0).rstrip(_TRAILING))) is not None:
+                yield key
+
+
+def _key(address: str) -> str | None:
+    """An address as two writings of one page share it: its host in lower case without `www.`,
+    its port, its path without a closing slash, its query and fragment exactly; the scheme left
+    out, since http and https carry the same. None for no web address."""
+    parts = urlsplit(address if "://" in address else f"https://{address}")
+    host = (parts.hostname or "").rstrip(".")
+    try:
+        port = f":{parts.port}" if parts.port else ""
+    except ValueError:
+        return None
+    if not host:
+        return None
+    host = host.removeprefix("www.")
+    query = f"?{parts.query}" if parts.query else ""
+    fragment = f"#{parts.fragment}" if parts.fragment else ""
+    return f"{host}{port}{parts.path.rstrip('/')}{query}{fragment}"
