@@ -9,9 +9,11 @@
 // in, a link to send them instead; on an Atlas that signs in through the user's own app with the
 // provider, that app saved first, or its token pasted where the provider's sign-in can't come back
 // to this Atlas; where Esoteria's desktop app signs in, Connect at once with the own app folded
-// away as an alternative) or a key Atlas checks before it keeps it, with a link to where
-// the key is, then what the connector asks once the key is good. Manage reuses the flow for a new
-// key or another account. Nothing claims an outcome it didn't have: it is connected when Atlas
+// away as an alternative; for one that also takes a key, the key folded under "Paste a key
+// instead", or in view where only an admin may sign in) or a key Atlas checks before it keeps it,
+// with a link to where the key is, then what the connector asks once the key is good (and, where
+// only the user's own app could sign in and none is saved, that app folded under the key). Manage
+// reuses the flow for a new key or another account. Nothing claims an outcome it didn't have: it is connected when Atlas
 // says so.
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -177,15 +179,31 @@ export function ConnectFlow({
       {how.kind === "signIn" ? (
         <div className="flex flex-col gap-4">
           <SignIn c={c} how={how} onDone={onDone} as={as} />
-          {how.orKey && (
+          {how.orKey?.shown === "beside" && (
             <div className="flex flex-col gap-2.5">
               <p className="m-0 label text-ink-3">Or paste a {c.name} key</p>
-              <PastedKey c={c} how={how.orKey} onDone={onDone} onStepLeft={onStepLeft} />
+              <PastedKey c={c} how={how.orKey.keys} onDone={onDone} onStepLeft={onStepLeft} />
             </div>
+          )}
+          {how.orKey?.shown === "folded" && (
+            <details className="text-meta text-ink-2">
+              <summary className="cursor-pointer">Paste a key instead</summary>
+              <div className="pt-3">
+                <PastedKey c={c} how={how.orKey.keys} onDone={onDone} onStepLeft={onStepLeft} />
+              </div>
+            </details>
           )}
         </div>
       ) : (
-        <PastedKey c={c} how={how} onDone={onDone} onStepLeft={onStepLeft} />
+        <div className="flex flex-col gap-4">
+          <PastedKey c={c} how={how} onDone={onDone} onStepLeft={onStepLeft} />
+          {how.ownApp &&
+            (how.ownApp.kind === "token" ? (
+              <OwnAppTokenInstead c={c} app={how.ownApp} onDone={onDone} />
+            ) : (
+              <OwnAppInstead c={c} app={how.ownApp} />
+            ))}
+        </div>
       )}
     </fieldset>
   );

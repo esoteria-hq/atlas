@@ -51,14 +51,15 @@ describe("Connectors from the engine", () => {
     engine.providers = ["google", "slack"];
     const { user } = await openConnectors(engine);
 
-    // The section keys list All and the kinds with something to add.
+    // The section keys list All and the kinds with something to add: Pipedrive, Notion and GitHub
+    // take a pasted key where this Atlas can't sign in to them.
     expect(await shownKind()).toBe("All");
     expect(
       within(screen.getByRole("tablist", { name: "Sections" }))
         .getAllByRole("tab")
         .map((key) => key.textContent),
-    ).toEqual(["All", "Communication 2"]);
-    expect(tilesIn(addMore())).toEqual(["Google", "Slack"]);
+    ).toEqual(["All", "Communication 2", "Sales 1", "Productivity 1", "Engineering 1"]);
+    expect(tilesIn(addMore())).toEqual(["Google", "Slack", "Pipedrive", "Notion", "GitHub"]);
     expect(screen.queryByRole("article", { name: "Microsoft 365" })).toBeNull();
     expect(
       within(within(addMore()).getByRole("article", { name: "Google" })).getByText(
@@ -105,7 +106,7 @@ describe("Connectors from the engine", () => {
     const { user, openSignIn } = await openConnectors(engine);
 
     await pickKind(user, /^Sales/);
-    expect(tilesIn(addMore())).toEqual(["Apollo"]);
+    expect(tilesIn(addMore())).toEqual(["Apollo", "Pipedrive"]);
     await user.click(within(addMore()).getByRole("button", { name: "Connect Apollo" }));
     const drawer = screen.getByRole("dialog", { name: "Connect Apollo" });
     await user.click(within(drawer).getByRole("button", { name: "Connect Apollo" }));
@@ -134,7 +135,7 @@ describe("Connectors from the engine", () => {
     const { user, openSignIn } = await openConnectors(engine);
 
     await pickKind(user, /^Sales/);
-    expect(tilesIn(addMore())).toEqual(["Apollo", "Hunter"]);
+    expect(tilesIn(addMore())).toEqual(["Apollo", "Hunter", "Pipedrive"]);
     await user.click(within(addMore()).getByRole("button", { name: "Connect Hunter" }));
     const drawer = screen.getByRole("dialog", { name: "Connect Hunter" });
     expect(
@@ -210,7 +211,7 @@ describe("Connectors from the engine", () => {
     const { user, openSignIn } = await openConnectors(engine);
 
     await pickKind(user, /^Productivity/);
-    expect(tilesIn(addMore())).toEqual(["Asana"]);
+    expect(tilesIn(addMore())).toEqual(["Asana", "Notion"]);
     await user.click(within(addMore()).getByRole("button", { name: "Connect Asana" }));
     const drawer = screen.getByRole("dialog", { name: "Connect Asana" });
     await user.click(within(drawer).getByRole("button", { name: "Connect Asana" }));

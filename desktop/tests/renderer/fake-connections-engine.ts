@@ -34,6 +34,9 @@ export const SLACK_MANIFEST = JSON.stringify(
   2,
 );
 
+/** The code GitHub's device sign-in gives, as the engine passes it on. */
+export const DEVICE_CODE = "WDJB-MJHT";
+
 export class FakeConnectionsEngine {
   /** The rep's connections as the engine lists them, in the order they were made. */
   readonly connections: ConnectionView[] = [];
@@ -80,6 +83,9 @@ export class FakeConnectionsEngine {
       notice: string | null;
     }
   >();
+  /** The providers whose sign-in, through Esoteria's desktop app, is a code the user types on
+   * the provider's page (`offerGitHubByCode`). */
+  private signsInByCode: Provider[] = [];
   /** How many sign-ins the desktop started. */
   private signIns = 0;
   /** Whether it serves public research (its sources and feeds): off unless a test switches it on,
@@ -116,6 +122,14 @@ export class FakeConnectionsEngine {
    * Connect works at once, and the user's own app, when saved, signs in instead. */
   offerBuiltInApp(provider: Provider): void {
     this.offerOwnApp(provider, null, true);
+  }
+
+  /** An engine whose key file holds Esoteria's desktop GitHub app (the Mac download): Connect
+   * answers a code the user types on GitHub's page, and the engine asks GitHub in the background
+   * until the connection lands or the sign-in's problem says why not. */
+  offerGitHubByCode(): void {
+    if (!this.providers.includes("github")) this.providers.push("github");
+    this.signsInByCode.push("github");
   }
 
   /** An engine with no Slack client of its own (a Self-hosted Atlas): the user's own Slack app is
@@ -319,7 +333,18 @@ export class FakeConnectionsEngine {
       // An app at the rep's own address signs in there, and the engine names that page's host.
       const own = settings?.address ? new URL(settings.address) : null;
       const page = `${own ? own.origin : ""}${SIGN_IN_PAGES[provider]}`;
-      answer({ url: `${page}?state=${++this.signIns}`, sign_in_host: own?.hostname ?? null });
+      ++this.signIns;
+      if (this.signsInByCode.includes(provider))
+        return answer({
+          url: "https://github.com/login/device",
+          sign_in_host: null,
+          device: { user_code: DEVICE_CODE, expires_at: Date.now() / 1000 + 900 },
+        });
+      answer({
+        url: `${page}?state=${this.signIns}`,
+        sign_in_host: own?.hostname ?? null,
+        device: null,
+      });
     },
     "connection.invite": (_params, { answer }) => answer(structuredClone(this.adminLink)),
     "connection.list": (_params, { answer }) =>
@@ -332,7 +357,7 @@ export class FakeConnectionsEngine {
       answer({
         connectors: this.connectorEntries.map((entry): ConnectorView => {
           const signsIn = (this.providers as string[]).includes(entry.id);
-          const own = entry.connects_by === "sign_in" ? this.ownApps[entry.id] : undefined;
+          const own = entry.connects_by === "key" ? undefined : this.ownApps[entry.id];
           const tile = {
             ...(own ? { own_app: structuredClone(own) } : {}),
             offered: entry.connects_by !== "sign_in" || signsIn,
@@ -342,8 +367,9 @@ export class FakeConnectionsEngine {
               this.connections.filter((connection) => connection.provider === entry.id),
             ),
           };
-          // One taking either takes only its key where the engine can't sign in to it.
-          if (entry.connects_by === "sign_in_or_key" && !signsIn)
+          // One taking either takes only its key where the engine can't sign in to it and offers
+          // no own app there.
+          if (entry.connects_by === "sign_in_or_key" && !signsIn && !own)
             return { ...entry, ...tile, connects_by: "key" };
           return { ...entry, ...tile };
         }),

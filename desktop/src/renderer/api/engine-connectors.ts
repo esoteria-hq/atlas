@@ -39,10 +39,12 @@ import {
   type HowItConnects,
   type KeyAnswer,
   type KeyField,
+  type KeyInstead,
   type OwnApp,
   type PastedKeys,
   SignInNotConnected,
   signsInBuiltIn,
+  signsInNow,
 } from "./connectors";
 import type { AtlasSources, HealthAlert } from "./sources";
 import { every } from "../lib/timers";
@@ -560,7 +562,7 @@ export function connectorsRead(
         mayDraft: c.may_draft,
         connect: howItConnects(c),
       };
-      const offered = c.offered || (c.connects_by === "sign_in" && !!c.own_app);
+      const offered = c.offered || (c.connects_by !== "key" && !!c.own_app);
       if (!c.connections.length) return offered ? [{ ...tile, id: c.id, status: "off" }] : [];
       return c.connections.map((connection) => ({
         ...tile,
@@ -585,17 +587,24 @@ export function connectorsRead(
 }
 
 /** A connector's drawer: its sign-in, with what it asks before it (an app at the rep's own address:
- * that address) and the key it takes instead when it takes either; or its key alone. */
+ * that address) and the key it takes instead when it takes either, in view where only an admin may
+ * sign in; or its key alone, with the user's own app to set up instead where only that could sign
+ * in and none is saved yet. */
 function howItConnects(c: ConnectorView): HowItConnects {
   if (c.connects_by === "key") return { kind: "key", ...pastedKeys(c) };
-  const ownApp = c.connects_by === "sign_in" && c.own_app ? ownAppOf(c.own_app) : null;
+  const ownApp = c.own_app ? ownAppOf(c.own_app) : null;
+  if (c.connects_by === "sign_in_or_key" && !signsInNow(ownApp))
+    return { kind: "key", ...pastedKeys(c), ownApp };
   const throughOwnApp = ownApp && !signsInBuiltIn(ownApp);
   const { hint, beforehand } = { ...SIGN_INS[c.id], ...(throughOwnApp && OWN_APP_SIGN_INS[c.id]) };
   const fields = c.settings
     .filter((setting) => setting.asked === "before_sign_in")
     .map(settingField);
-  const orKey = c.connects_by === "sign_in_or_key" ? pastedKeys(c) : null;
   const adminInvite = c.admin_invite;
+  const orKey: KeyInstead | null =
+    c.connects_by === "sign_in_or_key"
+      ? { keys: pastedKeys(c), shown: adminInvite ? "beside" : "folded" }
+      : null;
   return { kind: "signIn", provider: c.name, hint, beforehand, fields, orKey, adminInvite, ownApp };
 }
 
