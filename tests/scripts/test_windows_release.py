@@ -155,7 +155,7 @@ def test_an_engine_that_wouldnt_go_is_named_to_the_user_and_the_app_still_goes()
     lines = _macro(_include(), "customUnInstall")[1:-1]
 
     uninstall = next(i for i, line in enumerate(lines) if "install.ps1" in line)
-    assert lines[uninstall].endswith('-Uninstall -Machine\'')
+    assert lines[uninstall].endswith("-Uninstall -Machine'")
     # nsExec leaves the exit code, or "error" when PowerShell didn't start: compared as text.
     assert lines[uninstall + 1 : uninstall + 3] == ["Pop $0", '${if} $0 != "0"']
     told = lines[uninstall + 3]

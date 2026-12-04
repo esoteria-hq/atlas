@@ -9,7 +9,7 @@ that broke partway runs again under its key and is never said to have changed no
 import sqlite3
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import closing, contextmanager
 from typing import Any
 
@@ -202,7 +202,7 @@ def _prompt_of(session_id: str) -> str:
 
 
 @contextmanager
-def _reading(*, for_seconds: float | None = None) -> Iterator[None]:
+def _reading(*, for_seconds: float | None = None) -> Generator[None]:
     """Another connection in the middle of a read, as the voice socket's own may be, so the
     database's log can't be emptied: for `for_seconds`, else until the block ends."""
     reader = sqlite3.connect(paths.database(), isolation_level=None, check_same_thread=False)
