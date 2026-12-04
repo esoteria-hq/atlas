@@ -8,6 +8,7 @@ import json
 import time
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from tests.api.fake_mac import FakeMac, mac_on_the_line, start_run, tool_output
@@ -81,6 +82,19 @@ def test_asking_every_time_shows_the_commands_card_and_allow_once_runs_it(
     assert (result["exit_code"], result["output"]) == (0, "added 1 package\n")
     assert result["mac"] == "Rowan's MacBook Pro"
     assert mode(rpc) == "ask"
+
+
+@pytest.mark.parametrize(("platform", "computer"), [("windows", "PC"), ("linux", "computer")])
+def test_a_commands_card_names_the_computer_it_goes_to(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, platform: str, computer: str
+) -> None:
+    # Every card said "your Mac" while a Mac app was the user's, wherever the command went.
+    with mac_on_the_line(client, "mac_commands", device_id="pc-1", platform=platform):
+        start_run(fake_openai, rpc, "RunMacCommand", {"command": INSTALL})
+        rpc.events_until_complete()
+        card = waiting_card(rpc)
+
+    assert card["heading"] == f"Allow Atlas to run a command on your {computer}?"
 
 
 def test_always_allow_on_the_card_runs_it_and_lets_later_commands_go_through_auto_review(
