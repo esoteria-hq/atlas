@@ -7,11 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SetUp } from "../../src/shared/self-hosting";
-import {
-  copyOutInstaller,
-  installer,
-  installerCommand,
-} from "../../src/main/self-hosting/installer";
+import { installer, installerCommand, installerPath } from "../../src/main/self-hosting/installer";
 
 /** A stand-in for scripts/install.sh: it notes its arguments and environment, prints `lines` (each
  * after a beat, as the real one's steps take time), then exits with `code`. */
@@ -264,22 +260,30 @@ describe("the installer's command line on each computer", () => {
   });
 });
 
-describe("the installer the app carries for Windows", () => {
-  it("is written out to the app's folder before a run, over the copy an earlier run left", () => {
-    const folder = mkdtempSync(join(tmpdir(), "atlas-installer-copy-"));
-    writeFileSync(join(folder, "install.ps1"), "# an older app's installer\n");
+describe("the installer the app carries", () => {
+  // The release carries it in its resources, where Windows's uninstaller runs it too
+  // (scripts/windows-release.mjs); a development run uses the repository's.
+  const app = { resources: "/Atlas/resources", appPath: "/code/atlas/desktop" };
 
-    const path = copyOutInstaller("# install.ps1 as this app carries it\n", folder);
-
-    expect(path).toBe(join(folder, "install.ps1"));
-    expect(readFileSync(path, "utf8")).toBe("# install.ps1 as this app carries it\n");
+  it("is install.ps1 in a packaged Windows app's resources", () => {
+    expect(installerPath({ ...app, platform: "win32", packaged: true })).toBe(
+      join("/Atlas/resources", "install.ps1"),
+    );
   });
 
-  it("is written out into a folder the app hasn't made yet", () => {
-    const folder = join(mkdtempSync(join(tmpdir(), "atlas-installer-copy-")), "Atlas");
+  it("is install.sh in a packaged Mac or Linux app's resources", () => {
+    for (const platform of ["darwin", "linux"] as const)
+      expect(installerPath({ ...app, platform, packaged: true })).toBe(
+        join("/Atlas/resources", "install.sh"),
+      );
+  });
 
-    expect(readFileSync(copyOutInstaller("# install.ps1\n", folder), "utf8")).toBe(
-      "# install.ps1\n",
+  it("is the repository's in development", () => {
+    expect(installerPath({ ...app, platform: "win32", packaged: false })).toBe(
+      join("/code/atlas/scripts", "install.ps1"),
+    );
+    expect(installerPath({ ...app, platform: "darwin", packaged: false })).toBe(
+      join("/code/atlas/scripts", "install.sh"),
     );
   });
 });

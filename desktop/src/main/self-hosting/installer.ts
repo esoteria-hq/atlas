@@ -7,7 +7,6 @@
 // installs over it, and quitting stops it; the installer takes its lock back from a run that was
 // stopped.
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { NoBrowser, SetUp } from "../../shared/self-hosting";
@@ -48,18 +47,27 @@ export function installerCommand(
   return { program: "/bin/bash", args };
 }
 
-/** Writes the installer the app carries as text into `folder`, over the copy an earlier run left,
- * and returns its path. */
-export function copyOutInstaller(text: string, folder: string): string {
-  mkdirSync(folder, { recursive: true });
-  const path = join(folder, "install.ps1");
-  writeFileSync(path, text);
-  return path;
+/** Where the app finds this computer's installer: in its resources once packaged
+ * (scripts/package-desktop.mjs puts it there, where Windows's uninstaller runs it too), the
+ * repository's in development. */
+export function installerPath({
+  platform,
+  packaged,
+  resources,
+  appPath,
+}: {
+  platform: NodeJS.Platform;
+  packaged: boolean;
+  resources: string;
+  appPath: string;
+}): string {
+  const name = platform === "win32" ? "install.ps1" : "install.sh";
+  return packaged ? join(resources, name) : join(appPath, "..", "scripts", name);
 }
 
 export interface InstallerPorts {
-  /** The installer, ready for a run: the app's own copy of scripts/install.sh, or on Windows
-   * install.ps1 written out of the app's bundle. */
+  /** The installer, ready for a run: the app's own copy of scripts/install.sh, or install.ps1 on
+   * Windows. */
   script(): string;
   /** What it runs with: the user's environment with a full PATH, and the app's ATLAS_HOME. */
   environment(): Promise<Environment>;

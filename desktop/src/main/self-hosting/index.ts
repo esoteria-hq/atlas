@@ -4,10 +4,8 @@
 // (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md), and updating it
 // with the same installer once the app has updated itself
 // (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md).
-/// <reference types="vite/client" />
 import { execFile, spawn } from "node:child_process";
 import { homedir } from "node:os";
-import { join } from "node:path";
 import { app, shell } from "electron";
 import { type PlanName, runsHere } from "../../shared/self-hosting";
 import { selfHostingEdge } from "../../preload/edges/self-hosting";
@@ -18,9 +16,8 @@ import { type Environment, loginEnvironment, withFullPath } from "../login-envir
 import { shellOf } from "../mac-commands/shell";
 import { readCompatibility } from "../update-runtime";
 import { sendToMainWindow } from "../windows";
-import installPs1 from "../../../../scripts/install.ps1?raw";
 import { engineUpdater, installDirOf, installedHere, updatedForFile } from "./engine-update";
-import { copyOutInstaller, installer } from "./installer";
+import { installer, installerPath } from "./installer";
 import { download, installPlanProgram } from "./plan-installs";
 import { planPrograms } from "./plan-programs";
 
@@ -41,14 +38,13 @@ const PAUSE_MS = 5_000;
  * every package to download, takes a few minutes. */
 const MOST_UPDATE_MS = 15 * 60_000;
 
-/** Where the app carries the installer: install.sh in its resources once packaged, the
- * repository's in development. On Windows main's bundle carries install.ps1's text, written out
- * to the app's own folder before each run, so release packaging needn't carry it. */
 function installerScript(): string {
-  if (process.platform === "win32") return copyOutInstaller(installPs1, app.getPath("userData"));
-  return app.isPackaged
-    ? join(process.resourcesPath, "install.sh")
-    : join(app.getAppPath(), "..", "scripts", "install.sh");
+  return installerPath({
+    platform: process.platform,
+    packaged: app.isPackaged,
+    resources: process.resourcesPath,
+    appPath: app.getAppPath(),
+  });
 }
 
 export interface SelfHosting {
