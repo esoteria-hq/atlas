@@ -6,6 +6,7 @@ chat_prompt_sources.md; `chat_instructions` assembles them with the per-turn blo
 
 from collections.abc import Collection, Sequence
 
+from atlas import files_computer
 from atlas.harness.prompt_sentences import (
     A_BRIEFS_LASTING_CHANGE,
     A_CHANGE_IS_A_NEW_CARD,
@@ -744,14 +745,28 @@ PEOPLE_BY_NOTE = (
 )
 
 
+def how_it_is_kept() -> str:
+    """`HOW_IT_IS_KEPT`, its last source the documents on the user's computer, named as
+    `files_computer` calls it, where that is no Mac."""
+    if files_computer.on_a_mac():
+        return HOW_IT_IS_KEPT
+    theirs = f"Slack and the documents on their {files_computer.word()}."
+    return HOW_IT_IS_KEPT.replace("Slack and Mac.", theirs)
+
+
+def kept_as_it_is(section: str) -> str:
+    """`section`, saying how the Rolodex is kept as `how_it_is_kept` does."""
+    return section.replace(HOW_IT_IS_KEPT, how_it_is_kept())
+
+
 def people_and_companies(tools: Collection[str]) -> str:
     """People and companies for a run with `tools`: changing pages itself with UpdateRolodex, or
     leaving notes with LeaveRolodexNote; "" for a run that can't read the Rolodex."""
     if "SearchRolodex" not in tools and "UpdateRolodex" not in tools:
         return ""
     if "UpdateRolodex" in tools:
-        return PEOPLE_AND_COMPANIES
-    return PEOPLE_BY_NOTE if "LeaveRolodexNote" in tools else THE_ROLODEX
+        return kept_as_it_is(PEOPLE_AND_COMPANIES)
+    return kept_as_it_is(PEOPLE_BY_NOTE if "LeaveRolodexNote" in tools else THE_ROLODEX)
 
 
 # The Rolodex, Open item and skill bullets are every run's with their tools.

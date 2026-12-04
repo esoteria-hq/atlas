@@ -408,7 +408,13 @@ def _people(tools: frozenset[str]) -> str:
 def _round_people(tools: frozenset[str]) -> str:
     if "SearchRolodex" not in tools:
         return ""
-    return "\n".join([v2.THE_ROLODEX, v2.NEVER_TO_LEFT_OUT, v2.ONLY_THE_USERS_RUNS_CHANGE_PAGES])
+    return "\n".join(
+        [
+            v2.kept_as_it_is(v2.THE_ROLODEX),
+            v2.NEVER_TO_LEFT_OUT,
+            v2.ONLY_THE_USERS_RUNS_CHANGE_PAGES,
+        ]
+    )
 
 
 def _round_where_things_go(tools: frozenset[str]) -> str:

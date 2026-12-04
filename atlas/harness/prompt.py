@@ -22,10 +22,10 @@ from atlas.harness import (
     background_run_text as runs,
 )
 from atlas.harness.chat_sections import (
-    HOW_IT_IS_KEPT,
     OPEN_THEIR_PAGE,
     WHAT_A_PAGE_HOLDS,
     WHO_YOU_ARE,
+    how_it_is_kept,
     memory_context,
     shell_starts,
     what_you_keep,
@@ -599,7 +599,7 @@ def _people(names: frozenset[str]) -> str:
         ROLODEX_PAGES,
         OPEN_THEIR_PAGE,
         WHAT_A_PAGE_HOLDS,
-        HOW_IT_IS_KEPT,
+        how_it_is_kept(),
         *[sentence for tool, sentence in catch_up.items() if tool in names][:1],
         LEFT_OUT,
         LOOK_UP_WHEN_NEEDED,

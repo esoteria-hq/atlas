@@ -9,8 +9,13 @@ import re
 import pytest
 
 from atlas import files_computer
+from atlas.harness.chat_sections import people_and_companies
+from atlas.harness.rolodex_prompt import how_a_reading_goes
+from atlas.memory.evidence import said_words
+from atlas.tools.capabilities import capability_line
 from atlas.tools.registry import JsonObject, definitions
 from atlas.tools.step_words import step_words
+from atlas.tools.toolsets import tools_in
 
 # The tools that find, list and read the user's files, and those that name them.
 FILES_TOOLS = ("SearchMacFiles", "ListMacFolder", "ListChangedMacDocuments", "Read", "SearchFiles")
@@ -70,3 +75,25 @@ def test_on_a_mac_the_files_tools_say_what_they_said() -> None:
     assert step_words("Read", {"path": "~/a.md", "machineId": "mac-1"}).doing == (
         "Reading a file on your Mac"
     )
+
+
+@pytest.mark.parametrize(("platform", "word"), [("linux", "computer"), ("windows", "PC")])
+def test_off_a_mac_what_atlas_can_do_and_where_it_heard_name_the_users_computer(
+    platform: str, word: str
+) -> None:
+    files_computer.engine_reads_on(platform)
+
+    assert f"{word} files" in capability_line(tools_in("chat"))
+    assert "Mac files" not in capability_line(tools_in("chat"))
+    assert said_words("heard", "mac_files") == f"heard in your files on this {word}"
+    kept = people_and_companies(tools_in("chat"))
+    assert f"Slack and the documents on their {word}." in kept
+    assert "Slack and Mac" not in kept
+    assert f"the documents on their {word}" in how_a_reading_goes(["ListChangedMacDocuments"])
+
+
+def test_on_a_mac_what_atlas_can_do_and_where_it_heard_say_mac() -> None:
+    assert "Mac files" in capability_line(tools_in("chat"))
+    assert said_words("heard", "mac_files") == "heard in your files on this Mac"
+    assert "calendar, CRM, Slack and Mac." in people_and_companies(tools_in("chat"))
+    assert "the documents on their Mac" in how_a_reading_goes(["ListChangedMacDocuments"])
