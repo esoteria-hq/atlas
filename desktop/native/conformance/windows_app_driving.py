@@ -155,7 +155,17 @@ def launch_notepad(session: Session, report: Report) -> None:
         by_name == {"ok": False, "error": "app_not_running"},
         by_name,
     )
+    began = time.monotonic()
     opened = session.ask({"cmd": "app-resolve", "name": NOTEPAD_NAME, "launch": True})
+    took: dict[str, Any] = {"answer": opened, "seconds": round(time.monotonic() - began, 1)}
+    if opened.get("ok") is not True:
+        # A launch past the helper's 10 s answers automation_failed and may still open: how long
+        # Notepad took tells a slow cold start from a launch that failed.
+        late = notepad_pid(session, began + 60)
+        took["notepad_showed_after"] = late and round(time.monotonic() - began, 1)
+        if late:
+            os.kill(late, signal.SIGTERM)
+            eventually(lambda: running_pids(session), lambda pids: late not in pids)
     if opened.get("ok") is True:
         pid = opened["app"]["pid"]
         listed = session.ask({"cmd": "app-list"}).get("apps", [])
@@ -171,7 +181,7 @@ def launch_notepad(session: Session, report: Report) -> None:
     report.check(
         "app-resolve launches an app it found by name",
         opened.get("ok") is True and opened.get("launched") is True,
-        opened,
+        took,
     )
     launched = session.ask({"cmd": "app-resolve", "bundle_id": NOTEPAD, "launch": True})
     report.check(
@@ -184,6 +194,16 @@ def launch_notepad(session: Session, report: Report) -> None:
     )
     if launched.get("ok") is True:
         os.kill(launched["app"]["pid"], signal.SIGTERM)
+
+
+def notepad_pid(session: Session, deadline: float) -> int | None:
+    """Notepad's pid once app-list shows it, or None by the deadline."""
+    while time.monotonic() < deadline:
+        for app in session.ask({"cmd": "app-list"}).get("apps", []):
+            if str(app.get("bundle_id", "")).lower() == NOTEPAD:
+                return cast(int, app["pid"])
+        time.sleep(0.5)
+    return None
 
 
 def running_pids(session: Session) -> set[int]:
