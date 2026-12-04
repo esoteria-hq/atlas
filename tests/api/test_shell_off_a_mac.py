@@ -8,6 +8,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas import files_computer
 from atlas.devices.devices import ENGINE_DEVICE_ID
 from tests.api.fake_mac import mac_on_the_line
 from tests.api.rpc import Rpc
@@ -52,3 +53,26 @@ def test_shell_on_a_mac_with_commands_off_says_where_to_switch_it_on(
         "Commands isn't switched on for Rowan's MacBook Pro. They can switch it on in Atlas on that"
         " computer: Connectors, Add an app, the Commands tile."
     )
+
+
+@pytest.mark.parametrize("platform", ["linux", "windows"])
+def test_shell_with_no_cloud_computer_off_a_mac_says_no_command_runs(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, platform: str
+) -> None:
+    files_computer.engine_reads_on(platform)
+
+    called = run_tool(fake_openai, rpc, "Shell", {"command": "df -h"}).result
+
+    assert "no cloud computer" in called["error"]
+    assert "Mac" not in called["error"]
+    assert "machineId" not in called["error"]
+
+
+def test_shell_with_no_cloud_computer_beside_a_mac_running_commands_points_to_it(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    files_computer.engine_reads_on("linux", beside_a_mac=True, mac_commands=True)
+
+    called = run_tool(fake_openai, rpc, "Shell", {"command": "df -h"}).result
+
+    assert "To run a command on the user's Mac instead" in called["error"]
