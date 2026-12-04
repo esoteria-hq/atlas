@@ -228,3 +228,40 @@ def test_beside_a_mac_listing_changed_documents_asks_the_computer_named(
     listed = json.loads(result_item(fake_openai, "call-1")["output"])
     assert listed["machineId"] == ENGINE_DEVICE_ID
     assert [each["path"] for each in listed["files"]] == ["~/Documents/Linux notes.txt"]
+
+
+def test_beside_a_mac_a_document_changed_on_the_computer_not_used_last_is_read_again(
+    rpc: Rpc,
+    client: TestClient,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    clock: MovableClock,
+) -> None:
+    files_computer.engine_reads_on("linux", beside_a_mac=True)
+    config.save_rep_timezone("UTC")
+    on_the_mac, on_this_computer = MacFolders(), MacFolders(home="/home/maya")
+    day_before = clock.now.timestamp() - 86_400
+    on_this_computer.add("~/Documents/Call notes.txt", b"$87,500", changed=day_before)
+    _fill_done(fake_openai, DONE_WHAT, DOCUMENTS_DONE)
+    with (
+        mac_on_the_line(
+            client, "mac_files", device_id=ENGINE_DEVICE_ID, name="framework", platform="linux"
+        ) as engine,
+        mac_on_the_line(client, "mac_files") as mac,
+        engine.serving(on_this_computer),
+        mac.serving(on_the_mac),
+    ):
+        connect_crm("dana@example.com")
+        wait_until(lambda: ended("first_fill") == ["completed"])
+        clock.now = datetime(2026, 10, 9, 4, 0, tzinfo=UTC)
+        quiet()
+
+        edited = datetime(2026, 10, 9, 4, 20, tzinfo=UTC).timestamp()
+        on_this_computer.change("~/Documents/Call notes.txt", b"$92,000", changed=edited)
+        mac.active()
+        fake_openai.reply("Read the edited call notes.")
+        clock.now = datetime(2026, 10, 9, 5, 0, tzinfo=UTC)
+        wait_until(lambda: ended("documents") == ["completed"])
+
+    assert "a document on one of the user's computers changed" in readings(fake_openai)[-1]
