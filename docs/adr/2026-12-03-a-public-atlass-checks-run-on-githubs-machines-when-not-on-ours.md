@@ -30,3 +30,9 @@ read, and it has no Linear issue to name.
   our own machine fast, so `check` holds a run to them only when it ran there.
 - A queued change from a fork does run on our machine: the merge queue builds it only after one
   of us chose to merge it.
+- While the repository is private, GitHub bills its machines by the minute, and on 2026-12-04 the
+  organisation's included minutes ran out and GitHub refused every job sent there, the merge
+  queue's first one included. So the small jobs (ci.yml's `changes`, the `evidence` check, the
+  cloud computer's `where`, the upload mover and the kept test times) run on our own machine too
+  while `OWN_RUNNERS` is on, never for a fork's pull request; main's caches, which only GitHub's
+  machines read, aren't refreshed meanwhile. `OWN_RUNNERS` off sends them all back to GitHub's.
