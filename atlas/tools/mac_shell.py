@@ -13,7 +13,7 @@ from atlas import files_computer
 from atlas.connector_tiles import mac_app_tile
 from atlas.devices.devices import Devices
 from atlas.store import mac_execution
-from atlas.tools.action_cards import ActionCard, Call
+from atlas.tools.action_cards import ActionCard, Call, Line
 from atlas.tools.action_decision.floor import COMPUTER_COMMAND_REFUSED, computer_command_refusal
 from atlas.tools.arguments import count, text
 from atlas.tools.computer_commands import COMMANDS, MAC_SHELL, chosen_computer
@@ -199,7 +199,14 @@ def _card(call: Call) -> ActionCard:
         if files_computer.commands_on_a_mac()
         else files_computer.word()
     )
-    return ActionCard(computer, f"Run a command on your {computer}", "Run", no="Deny")
+    return ActionCard(
+        computer,
+        f"Run a command on your {computer}",
+        "Run",
+        (Line("Command", "command"), Line("Folder", "cwd")),
+        quiet=("device_id", "timeout"),
+        no="Deny",
+    )
 
 
 def _name(context: ToolContext, device: str) -> str:

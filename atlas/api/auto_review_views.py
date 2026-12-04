@@ -72,14 +72,24 @@ def auto_review_block(card: Card) -> AutoReviewBlock | None:
         rule=rule if isinstance(rule, str) and rule.strip() else None,
         review_failed=payload.get("review_failed") is True,
         app=_app(card),
-        lines=[
-            ActionLine(
-                label=card_headings.action_words(name).capitalize() or name,
-                value=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False),
-            )
-            for name, value in dict(payload["arguments"]).items()
-        ],
+        lines=_lines(card),
     )
+
+
+def _lines(card: Card) -> list[ActionLine]:
+    """The blocked call's lines: as its tool's own card shows them for work on the user's
+    computer (`_AS_ITS_CARD_SAYS`), which leaves out how the call is made (the device's id), else
+    each argument by its name."""
+    tool = current_name(str(card.payload["tool"]))
+    if tool in _AS_ITS_CARD_SAYS and (drawn := _drawn(card, tool)) is not None:
+        return [ActionLine(label=label, value=value) for label, value, _was in drawn.lines]
+    return [
+        ActionLine(
+            label=card_headings.action_words(name).capitalize() or name,
+            value=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False),
+        )
+        for name, value in dict(card.payload["arguments"]).items()
+    ]
 
 
 # What setting a saved routine going again does, including stored cards with the older action name.
