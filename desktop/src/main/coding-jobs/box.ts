@@ -57,8 +57,8 @@ export interface JobBoxPlaces {
    * own temporary and cache folders, is written too. */
   temp: string;
   /** The job's own temporary folder, its TMPDIR (`jobTemp`): the app makes it private to the job
-   * and removes it when the job's run ends, so all in it is what the job wrote, read back by any
-   * name as its folder is. */
+   * and removes it with the job, so all in it is what the job wrote, read back by any name as its
+   * folder is. */
   ownTemp: string;
   /** Whose coding agent works in the box: the user's Claude Code reads its own sign-in with
    * macOS's `security` command, which the others never run. */

@@ -116,9 +116,12 @@ Review as a follow-up on the cloud computer is, and Never allow still refuses it
   the job id>`, so what a job leaves there (OpenCode tells its model to prefer `$TMPDIR/opencode`)
   is never another job's. The app makes it, open to the user alone, before each start of the
   job's coding agent, and refuses the start, saying why, when a link or a folder someone else
-  made or others can open is already at that place, since `/private/tmp` is shared. It removes the
-  folder once the job's run has ended and nothing of it runs, and when Atlas quits; macOS clears
-  `/private/tmp` on restart too. Changed 2026-11-13: it was `state/tmp` in the job's folder, about
+  made or others can open is already at that place, since `/private/tmp` is shared. It keeps the
+  folder across the job's turns, a Stop and Atlas quitting, and removes it with the job (its
+  delete), or with a Project folder job's side copy once its Work branch is done; macOS clears
+  `/private/tmp` on restart too. Changed 2026-12-04: it was removed at the end of every turn, so a
+  follow-up found the venv its earlier turn made there gone and built it again (run
+  `2026-12-04-15-48-17-61229`). Changed 2026-11-13: it was `state/tmp` in the job's folder, about
   77 characters for a short user name. macOS caps a Unix socket's path at 104 bytes, so
   Python's `multiprocessing.Manager()` failed there (`AF_UNIX path too long` in 3.12 and 3.9; 3.14
   quietly fell back to the shared `/tmp`), and every Mac job would keep for good whatever
