@@ -7,22 +7,29 @@ out; pressing it again ends the same (.scratch/atlas-memory/spec.md, Remove and 
 that broke partway runs again under its key and is never said to have changed nothing."""
 
 import sqlite3
-from contextlib import closing
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from typing import Any
 
 import pytest
+from starlette.testclient import TestClient
 
-from atlas import paths
+from atlas import config, paths
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.request_keys import UNKNOWN
 from atlas.memory import heard, learnings
-from atlas.store import forget_hold, routines
+from atlas.store import db, forget_everything, forget_hold, routines
 from atlas.store.db import connect
+from atlas.store.frozen_prompts import frozen_system_prompt
 from atlas.store.sessions import find_session
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
+from tests.fakes.fake_openai import FakeOpenAI
 from tests.store.a_users_work import fill
 from tests.store.work_origins import asked
+from tests.waits import HANG_GUARD
 
 
 def _held(rpc: Rpc, database: sqlite3.Connection, ids: dict[str, str]) -> dict[str, Any]:
@@ -160,3 +167,147 @@ def test_forget_everything_leaves_no_forgotten_word_in_the_databases_files(rpc: 
 
     held = [f.name for f in database_files if f.exists() and word in f.read_bytes().lower()]
     assert held == []
+
+
+def _files_holding(word: bytes) -> list[str]:
+    files = [paths.database(), paths.database().with_name(paths.database().name + "-wal")]
+    return [f.name for f in files if f.exists() and word in f.read_bytes().lower()]
+
+
+def _a_brief_frozen_with_the_memory(rpc: Rpc, fake_openai: FakeOpenAI) -> str:
+    """A brief's session, which Forget everything keeps, its prompt frozen with a memory that
+    names Zarvoxite. Gives back the session."""
+    paths.memory_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.memory_file().write_text("## Facts\n- Dana runs the Zarvoxite account.\n")
+    config.save_rep_timezone("Asia/Kolkata")
+    fake_openai.reply("# Morning brief\nCall Priya first.")
+    rpc.call("brief.generate", {"kind": "morning"})
+    end = time.monotonic() + HANG_GUARD
+    with closing(connect()) as database:
+        while time.monotonic() < end:
+            frozen = database.execute(
+                "SELECT id FROM sessions WHERE system_prompt_hash IS NOT NULL"
+            ).fetchall()
+            if frozen:
+                [(session_id,)] = frozen
+                assert "Zarvoxite" in _prompt_of(session_id)
+                return session_id
+            time.sleep(0.05)
+    raise AssertionError("The brief's session never froze its prompt.")
+
+
+def _prompt_of(session_id: str) -> str:
+    with closing(connect()) as database:
+        return frozen_system_prompt(database, session_id) or ""
+
+
+@contextmanager
+def _reading(*, for_seconds: float | None = None) -> Iterator[None]:
+    """Another connection in the middle of a read, as the voice socket's own may be, so the
+    database's log can't be emptied: for `for_seconds`, else until the block ends."""
+    reader = sqlite3.connect(paths.database(), isolation_level=None, check_same_thread=False)
+    reader.execute("BEGIN")
+    reader.execute("SELECT count(*) FROM sessions").fetchone()
+    finishing = threading.Timer(for_seconds or 0, lambda: reader.execute("COMMIT"))
+    if for_seconds is not None:
+        finishing.start()
+    try:
+        yield
+    finally:
+        if for_seconds is None:
+            reader.execute("COMMIT")
+        else:
+            finishing.join()
+        reader.close()
+
+
+class _OnAFullDisk:
+    """The database's connection on a disk without room for VACUUM's copy, failing as SQLite
+    says it."""
+
+    def __init__(self) -> None:
+        self._connection = db.open_database()
+
+    def execute(self, sql: str, *parameters: Any) -> sqlite3.Cursor:
+        if sql == "VACUUM":
+            raise sqlite3.OperationalError("database or disk is full")
+        return self._connection.execute(sql, *parameters)
+
+    def close(self) -> None:
+        self._connection.close()
+
+
+def _left_on_disk_then_finished(rpc: Rpc, session_id: str, *, broke: RpcError) -> None:
+    """A Forget everything that forgot every row but left their old bytes on the disk: the
+    window says it stopped partway and to press again, every session's prompt is built again
+    from what is left, and pressing again under its key finishes it."""
+    assert broke.code == RpcErrorCode.INTERNAL_ERROR
+    assert rpc.call("request.status", {"request_key": "forget-left-on-disk"}) == {
+        "outcome": "unknown"
+    }
+    assert "Zarvoxite" not in _prompt_of(session_id)
+
+    rpc.call("rep.forget", {"request_key": "forget-left-on-disk"})
+    assert rpc.call("request.status", {"request_key": "forget-left-on-disk"}) == {"outcome": "done"}
+    assert _files_holding(b"zarvoxite") == []
+
+
+def test_forget_everything_takes_a_kept_sessions_old_prompt_off_the_disk(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    session_id = _a_brief_frozen_with_the_memory(rpc, fake_openai)
+
+    rpc.call("rep.forget")
+
+    assert "Zarvoxite" not in _prompt_of(session_id)
+    assert _files_holding(b"zarvoxite") == []
+
+
+def test_forget_everything_whose_log_a_reader_held_rebuilds_the_prompts_and_again_finishes(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    session_id = _a_brief_frozen_with_the_memory(rpc, fake_openai)
+
+    with _reading(), pytest.raises(RpcError) as broke:
+        rpc.call("rep.forget", {"request_key": "forget-left-on-disk"})
+
+    _left_on_disk_then_finished(rpc, session_id, broke=broke.value)
+
+
+def test_forget_everything_whose_vacuum_failed_rebuilds_the_prompts_and_again_finishes(
+    rpc: Rpc, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session_id = _a_brief_frozen_with_the_memory(rpc, fake_openai)
+
+    with monkeypatch.context() as full, pytest.raises(RpcError) as broke:
+        full.setattr(forget_everything, "open_database", _OnAFullDisk)
+        rpc.call("rep.forget", {"request_key": "forget-left-on-disk"})
+
+    _left_on_disk_then_finished(rpc, session_id, broke=broke.value)
+
+
+def test_forget_everything_waits_a_moment_for_a_read_to_finish(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    _a_brief_frozen_with_the_memory(rpc, fake_openai)
+
+    with _reading(for_seconds=0.5):
+        rpc.call("rep.forget")
+
+    assert _files_holding(b"zarvoxite") == []
+
+
+def test_forget_everything_answers_other_requests_while_it_waits_on_the_disk(
+    rpc: Rpc, client: TestClient
+) -> None:
+    with _reading(), client.websocket_connect("/ws") as other_socket:
+        forgetting = rpc.send("rep.forget")
+        # Long enough to reach the disk step, which waits out its patience for the reader.
+        time.sleep(1)
+        start = time.monotonic()
+        Rpc(other_socket).call("memory.markers")
+        answered_in = time.monotonic() - start
+        with pytest.raises(RpcError):
+            rpc.answer(forgetting)
+
+    assert answered_in < 1
