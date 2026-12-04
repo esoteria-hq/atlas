@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from atlas import config, config_profile, paths
+from atlas import config, config_profile, files_computer, paths
 from atlas.api.engine_device import EngineDevice
 from atlas.devices import local_folders
 from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, NotAnswered
@@ -93,6 +93,26 @@ async def test_a_folder_switched_off_or_on_is_told_at_the_next_tick(
     with pytest.raises(NotAnswered) as refused:
         await devices.ask("mac_files", "files.changed", {}, within_s=5, changes=False)
     assert "the computer Atlas runs on" in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("platform", "kernel", "word"),
+    [
+        ("darwin", "25.1.0", "Mac"),
+        ("linux", "6.8.0-151-generic", "computer"),
+        ("linux", "5.15.167.4-microsoft-standard-WSL2", "PC"),
+    ],
+    ids=["a Mac", "Linux or Docker", "WSL or Docker Desktop on Windows"],
+)
+def test_the_computer_whose_files_atlas_reads_is_called_as_the_desktop_calls_it(
+    devices: Devices, home: Path, platform: str, kernel: str, word: str
+) -> None:
+    EngineDevice(devices, platform=platform, home=home, name="Framework", kernel=kernel).tick(0)
+
+    assert files_computer.word() == word
+    assert [d.platform for d in devices.switched_on("mac_files")] == (
+        [] if platform == "darwin" else ["linux"]
+    )
 
 
 @pytest.fixture

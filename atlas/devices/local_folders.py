@@ -124,6 +124,15 @@ def owns_files_here(platform: str) -> bool:
     return platform in PLATFORMS and config_profile.self_hosted()
 
 
+def computer_platform(platform: str, kernel: str) -> str:
+    """The platform of the computer whose files the engine reads on `platform`, as the device line
+    names it, by its kernel's release (`platform.release()`): Linux, or Windows where that kernel
+    is Microsoft's (WSL, and Docker Desktop on Windows), whose folders are a PC's."""
+    if "microsoft" in kernel.lower():
+        return "windows"
+    return PLATFORMS[platform].said
+
+
 def account_home() -> Path:
     """The account's own home folder, never read from HOME: a stand-in HOME (a verify run's) still
     guards the real one."""

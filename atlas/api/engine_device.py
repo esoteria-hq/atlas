@@ -2,13 +2,16 @@
 where it owns its computer's files (`local_folders.owns_files_here`: a Self-hosted Atlas off a
 Mac), with Files on while a folder of it is open, and told again at each pass when config.yaml
 switches a folder or a folder comes or goes, as a Mac's switches are, so the Rolodex's readings
-read a folder newly open
+read a folder newly open; and what the model and the user call that computer
+(`files_computer`: a computer, or a PC under Windows)
 (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md)."""
 
+import platform as platforms
 import socket
 import sys
 from pathlib import Path
 
+from atlas import files_computer
 from atlas.api.engine_files import EngineFiles
 from atlas.devices import local_folders
 from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, OnTheLine
@@ -16,8 +19,9 @@ from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, OnTheLine
 
 class EngineDevice:
     """Keeps the engine's own Device on `devices`' line, on `platform` (`sys.platform`) with
-    `home` the user's home folder (else `local_folders.home`, read at each pass) and `name` the
-    computer's (its host name)."""
+    `home` the user's home folder (else `local_folders.home`, read at each pass), `name` the
+    computer's (its host name) and `kernel` its kernel's release (`platform.release()`), which
+    tells a Windows PC's Linux apart (`local_folders.computer_platform`)."""
 
     def __init__(
         self,
@@ -26,11 +30,13 @@ class EngineDevice:
         platform: str = sys.platform,
         home: Path | None = None,
         name: str | None = None,
+        kernel: str | None = None,
     ) -> None:
         self._devices = devices
         self._platform = platform
         self._home = home
         self._name = name
+        self._kernel = kernel
         self._files: EngineFiles | None = None
         self._device: OnTheLine | None = None
 
@@ -38,6 +44,8 @@ class EngineDevice:
         """Attach the Device, or tell what changed of its folders since the last pass."""
         if not local_folders.owns_files_here(self._platform):
             return
+        kernel = platforms.release() if self._kernel is None else self._kernel
+        files_computer.engine_reads_on(local_folders.computer_platform(self._platform, kernel))
         home = self._home or local_folders.home()
         if self._files is None or self._files.home != home:
             self._files = EngineFiles(
