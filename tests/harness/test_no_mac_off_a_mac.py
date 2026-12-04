@@ -18,8 +18,10 @@ from atlas.memory.store import MemoryStore
 from atlas.store import devices
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_tool_catalog, frozen_tools
+from atlas.tools.capabilities import capability_line
 from atlas.tools.discovery_tools import get_dynamic_tools
 from atlas.tools.registry import ToolContext
+from atlas.tools.toolsets import TOOLSETS, tools_in
 from tests.harness.run_kinds import prompt_of
 
 # What tells the model the user's computer is a Mac: a Mac said other than as "a Mac", a Mac
@@ -93,3 +95,26 @@ def test_off_a_mac_each_namespace_the_chat_lists_says_no_mac() -> None:
 
     assert "atlas" in listed
     assert {namespace: _said(text) for namespace, text in listed.items() if _said(text)} == {}
+
+
+class _OwnFiles:
+    async def ask(self, method: str, params: dict[str, object]) -> dict[str, object]:
+        return {}
+
+
+@pytest.mark.parametrize("toolset", sorted(TOOLSETS))
+def test_off_a_mac_the_capability_line_each_turn_says_no_mac(toolset: str) -> None:
+    files_computer.engine_reads_on("linux")
+    with closing(connect()) as database:
+        devices_on_the_line = Devices(database)
+        devices_on_the_line.attach(
+            ENGINE_DEVICE_ID,
+            name="framework",
+            platform="linux",
+            connectors=["mac_files"],
+            line=_OwnFiles(),
+        )
+        context = ToolContext("no-mac", MemoryStore(), database, devices=devices_on_the_line)
+        lines = [capability_line(tools_in(toolset)), capability_line(tools_in(toolset), context)]
+
+    assert [hit for line in lines for hit in _said(line)] == []
