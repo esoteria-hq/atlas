@@ -3,14 +3,25 @@ import { autoUpdater as nativeUpdater } from "electron";
 import electronUpdater from "electron-updater";
 import { readReleaseNotes } from "../shared/release-notes";
 import { installAppImage } from "./appimage";
+import { RELEASE_KEYS, SignedFeed } from "./signed-feed";
+import { packagedFeed } from "./startups";
 import { verifyPackageIdentity } from "./update-identity";
 import type { DesktopTarget, UpdateDriver } from "./updater";
 
-/** electron-updater's AppImage updater, installing as `installAppImage` does: its own install
- * started the new copy from this Atlas, which handed it every descriptor Atlas held open. Made
- * only on Linux, as electron-updater's class is read when this runs. */
+/** electron-updater's AppImage updater, reading its feed only through `SignedFeed` and installing
+ * as `installAppImage` does: its own install started the new copy from this Atlas, which handed it
+ * every descriptor Atlas held open. Made only on Linux, as electron-updater's class is read when
+ * this runs. */
 function appImageInstaller(): electronUpdater.AppImageUpdater {
   class AppImageInstaller extends electronUpdater.AppImageUpdater {
+    // A feed read any other way (a package naming no https feed) is no update, never an unsigned one.
+    protected override async getUpdateInfoAndProvider() {
+      const found = await super.getUpdateInfoAndProvider();
+      if (!(found.provider instanceof SignedFeed))
+        throw new Error("This AppImage has no signed update feed to read.");
+      return found;
+    }
+
     protected override doInstall(options: { readonly isForceRunAfter: boolean }): boolean {
       const update = this.installerPath;
       if (update === null) throw new Error("The update payload is missing.");
@@ -27,7 +38,16 @@ function appImageInstaller(): electronUpdater.AppImageUpdater {
       return true;
     }
   }
-  return new AppImageInstaller();
+  const installer = new AppImageInstaller();
+  const url = packagedFeed();
+  if (url)
+    installer.setFeedURL({
+      provider: "custom",
+      updateProvider: SignedFeed,
+      url,
+      keys: RELEASE_KEYS,
+    });
+  return installer;
 }
 
 /** Call check, download, prepare, then install. Mac preparation stages and verifies natively;

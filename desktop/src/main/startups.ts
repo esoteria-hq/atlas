@@ -63,6 +63,16 @@ export function feedBase(yml: string): string | null {
   return url ? `${url}/` : null;
 }
 
+/** The feed the package in `resources` updates from, which its installers are published beside;
+ * null when it names none (an unpackaged or smoke build). */
+export function packagedFeed(resources: string = process.resourcesPath): string | null {
+  try {
+    return feedBase(readFileSync(join(resources, "app-update.yml"), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
 /** The installer of `build` on the feed, as scripts/package-desktop.mjs names each release's
  * (`artifactName`) and scripts/publish_desktop.py keeps it, never replaced; null without a feed. */
 export function installerLink({
