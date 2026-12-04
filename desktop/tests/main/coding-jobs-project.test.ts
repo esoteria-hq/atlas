@@ -178,6 +178,19 @@ describe("a Project folder job's push on this Mac", { timeout: 30_000 }, () => {
     expect(ended[1]).toMatchObject({ not_pushed: null, pushed_users_commits: 0 });
   });
 
+  it("leaves the project knowing its origin holds the pushed Work branch, as git push would", async () => {
+    const { home, runner, ended } = mac("commit", { project: "other" });
+
+    await runner.handlers["coding.start"](IN_PROJECT);
+    await until(() => ended.length === 1);
+
+    const project = join(home, PROJECT);
+    const pushed = ended[0]?.commits?.[0]?.sha;
+    expect(git(project, "rev-parse", `refs/remotes/origin/${BRANCH}`)).toBe(pushed);
+    // A later job's count of the user's unpushed commits leaves out what this push took.
+    expect(git(project, "rev-list", "--count", BRANCH, "--not", "--remotes=origin")).toBe("0");
+  });
+
   it("counts none of the user's commits when the side copy started on what the origin has", async () => {
     const { runner, ended } = mac("commit", { project: "github" });
 
