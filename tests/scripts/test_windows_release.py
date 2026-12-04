@@ -150,6 +150,22 @@ def test_the_uninstaller_removes_the_engine_and_the_apps_own_data_only_when_not_
     assert f'DeleteRegValue HKCU "{run}" "electron.app.${{PRODUCT_NAME}}"' in inside
 
 
+def test_an_engine_that_wouldnt_go_is_named_to_the_user_and_the_app_still_goes() -> None:
+    lines = _macro(_include(), "customUnInstall")[1:-1]
+
+    uninstall = next(i for i, line in enumerate(lines) if "install.ps1" in line)
+    assert lines[uninstall].endswith('-Uninstall -Machine\'')
+    # nsExec leaves the exit code, or "error" when PowerShell didn't start: compared as text.
+    assert lines[uninstall + 1 : uninstall + 3] == ["Pop $0", '${If} $0 != "0"']
+    told = lines[uninstall + 3]
+    assert told.startswith("MessageBox MB_OK|MB_ICONEXCLAMATION ")
+    assert told.endswith(" /SD IDOK")  # a silent uninstall goes on without asking
+    assert "install.ps1" in told and "-Uninstall" in told
+    assert lines[uninstall + 4] == "${EndIf}"
+    # The app's own parts go either way.
+    assert any(line.startswith("RMDir /r") for line in lines[uninstall + 5 :])
+
+
 def _fuses(platform: str, release: bool) -> dict[str, bool] | None:
     done = _run(f"release.releaseFuses({json.dumps(platform)}, {json.dumps(release)})")
     assert done.returncode == 0, done.stderr
