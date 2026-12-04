@@ -3,7 +3,14 @@
 <label>Notes <input id="notes" value="Hello"></label>
 <label>Company <input id="company" role="combobox" aria-autocomplete="list" aria-controls="choices"></label>
 <ul id="choices"><li role="option">Old result</li></ul>
-<script>company.oninput=()=>setTimeout(()=>choices.innerHTML='<li role="option">Acme Incorporated</li>',350);</script>
+<script>
+  company.oninput = () => {
+    // The suggestion must arrive after typing finishes for the test to check the wait.
+    if (company.value === "Acme") {
+      setTimeout(() => choices.innerHTML = '<li role="option">Acme Incorporated</li>', 200);
+    }
+  };
+</script>
 <label>Message <textarea id="message" onkeydown="if(event.key==='Enter'){sent.textContent='Unexpected submit'}">Hello</textarea></label>
 <p id="sent">Not submitted</p>
 
