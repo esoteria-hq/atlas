@@ -38,7 +38,8 @@ type NamedSecrets = Annotated[dict[str, str], Field(max_length=32)]
 
 # A Project folder on the Mac, by its path from the home folder as `coding.projects` gives it.
 type ProjectFolderPath = Annotated[str, Field(pattern=r"^~/", max_length=LONGEST_PATH)]
-# The branch (or tag or commit) a job in a Project folder starts from: never an option to git.
+# The branch (or tag or commit) a job in a Repository or a Project folder starts from: never an
+# option to git.
 type StartingRef = Annotated[
     str, Field(pattern=r"^[A-Za-z0-9_][A-Za-z0-9._/-]*$", max_length=LONGEST_BRANCH)
 ]
@@ -78,9 +79,12 @@ class CodingAttachment(BaseModel):
 
 class CodingStartParams(BaseModel):
     """Start a coding job on the Mac in its own Atlas folder: `repo` (owner/name) cloned there
-    with the user's GitHub sign-in; or a side copy (a git worktree) of the user's Project folder
-    `folder`, from `starting_ref` or the project's current commit, its Work branch then in the
-    project; or a new empty repository when neither; on the Work branch `work_branch`; the coding
+    with the user's GitHub sign-in, from `starting_ref` (the origin's branch of that name, else a
+    tag or commit the clone has; a ref it hasn't fails the job before its coding agent runs) or
+    its default branch, its pull request into that branch (the default branch for a tag or a
+    commit); or a side copy (a git worktree) of the user's Project folder `folder`, from
+    `starting_ref` or the project's current commit, its Work branch then in the project; or a new
+    empty repository when neither; on the Work branch `work_branch`; the coding
     agent told `prompt` with its `attachments`, `brief` as its instructions, and Atlas's coding
     agent's coding skills (carried in the app) given it in the job's folder; the user's own coding
     agent on `model` when the user named one, Atlas's coding agent with the user's named `secrets`
@@ -113,8 +117,11 @@ class CodingStartParams(BaseModel):
     def _one_place(self) -> "CodingStartParams":
         if self.folder is not None and self.repo is not None:
             raise ValueError("a job works in a Repository or a Project folder, not both")
-        if self.starting_ref is not None and self.folder is None:
-            raise ValueError("starting_ref names where a Project folder's side copy starts")
+        if self.starting_ref is not None and self.folder is None and self.repo is None:
+            raise ValueError(
+                "starting_ref names where a Repository's clone or a Project folder's side copy"
+                " starts, and a new project has neither"
+            )
         return self
 
 
