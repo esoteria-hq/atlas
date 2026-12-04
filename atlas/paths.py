@@ -7,13 +7,14 @@ Nothing else in the engine spells out ~/.atlas or a file location.
 import errno
 import hashlib
 import os
-import re
 import shutil
 import sys
 from contextvars import ContextVar
 from datetime import date
 from functools import cache
 from pathlib import Path
+
+from atlas import install_git
 
 # Windows's own folders, without which a program on a PC can't load the system's libraries or
 # find the user's home, temporary folder and settings.
@@ -34,16 +35,10 @@ def windows_own() -> tuple[str, ...]:
 if sys.platform == "win32":
     _WINDOWS = os.environ.get("SYSTEMROOT", r"C:\Windows")
     _INSTALLED = os.environ.get("PROGRAMFILES", r"C:\Program Files")
-    # The install's own git, newest first: scripts/install.ps1 keeps MinGit in
-    # <install>\git\<version>, beside the code, as a PC has no git of its own.
-    _INSTALLS_GIT = sorted(
-        (Path(__file__).resolve().parents[2] / "git").glob("*/cmd"),
-        key=lambda cmd: [int(n) for n in re.findall(r"\d+", cmd.parent.name)],
-        reverse=True,
-    )
+    # The install's own git first: scripts/install.ps1 keeps MinGit beside the code.
     PROGRAMS = os.pathsep.join(
         (
-            *map(str, _INSTALLS_GIT),
+            *map(str, install_git.folders(Path(__file__).resolve().parents[2] / "git")),
             rf"{_WINDOWS}\System32",
             _WINDOWS,
             rf"{_INSTALLED}\Git\cmd",
