@@ -142,3 +142,18 @@ def test_off_a_mac_no_tool_a_run_can_reach_says_the_users_computer_is_a_mac(tool
     said = {tool["name"]: _said(json.dumps(tool)) for tool in offered}
 
     assert {name: hits for name, hits in said.items() if hits} == {}
+
+
+@pytest.mark.parametrize(("platform", "computer"), [(None, "Mac"), ("linux", "computer")])
+def test_the_coding_job_and_contacts_cues_name_the_users_computer(
+    platform: str | None, computer: str
+) -> None:
+    # On a Mac the user's "do it on my Mac" and "my Mac's contacts" still steer Atlas (a Mac user
+    # loses nothing); off a Mac the same cue names the computer.
+    files_computer.engine_reads_on(platform)
+    coding = next(tool for tool in definitions("chat") if tool["name"] == "CodingAgent")
+    with closing(connect()) as database:
+        prompt, _ = prompt_of(database, "cues", trigger="chat", toolset="chat")
+
+    assert f'("do it on my {computer}":' in coding["description"]
+    assert f"unless the user names the {computer}, its Contacts app or" in prompt
