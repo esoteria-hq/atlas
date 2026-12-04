@@ -104,6 +104,7 @@ def phrases_of_search(machine_id: str | None = None) -> tuple[str, ...]:
 def test_a_step_in_an_app_on_the_users_mac_says_mac() -> None:
     # Apps runs only on a Mac; Commands also on a Windows PC, so its step names no Mac.
     assert step_words("ListMacApps", {}).doing == "Checking the apps open on your Mac"
+    assert step_words("CheckMacAppPermissions", {}).doing == "Checking what your Mac lets Atlas do"
     assert (
         step_words("RunMacCommand", {"command": "ls"}).doing == "Running a command on your computer"
     )
