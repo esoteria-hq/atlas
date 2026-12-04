@@ -317,7 +317,7 @@ _SPECS = (
         "says which. Returns each permission, on or off.",
         {},
         said=_permitted,
-        step=("check", "what your computer lets Atlas do"),
+        step=("check", "what your Mac lets Atlas do"),
     ),
     _Spec(
         "ReadMacAppState",
