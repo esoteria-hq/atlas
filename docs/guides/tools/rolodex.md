@@ -148,7 +148,7 @@ The Rolodex's page tools, Rolodex notes, the log and a Rolodex reading's toolset
 
 - A Rolodex reading's toolset is `toolsets.ROLODEX_READING`: the read tools of mail, calendar,
   contacts, the apps' pair, Slack (`SearchSlack`, `ReadSlackConversation`), iMessage and the Mac's files
-  (`ListChangedMacDocuments`, `Read` with a `machineId`, `SearchMacFiles`, `ListMacFolder`), with
+  (`ListChangedComputerDocuments`, `Read` with a `machineId`, `SearchComputerFiles`, `ListComputerFolder`), with
   `ReadRolodexUpload`, `SearchGlances` and `ReadGlance`, the page tools, `SettleRolodexNote` and
   `SubmitUserFact`, every one
   defined
@@ -160,7 +160,7 @@ The Rolodex's page tools, Rolodex notes, the log and a Rolodex reading's toolset
   the user's CRM among their apps; chat reads the others when the user asks.", and a search offers
   none of theirs), and `RunAppAction` runs only a CRM's free reads ("A Rolodex reading only reads
   the user's apps; it changes nothing."). `mac_documents.py`:
-  `ListChangedMacDocuments {since, before, cursor}` asks the Mac's `files.changed` for the documents
+  `ListChangedComputerDocuments {since, before, cursor}` asks the Mac's `files.changed` for the documents
   changed in a span in the folders the user lets Atlas read on its own (each at most 20 MB and 250
   pages), newest first, a page at a time, each with its path, size, when it changed in the user's
   zone and its pages, with `unreadable_folders` when macOS keeps Atlas out of one; each is read with

@@ -114,7 +114,7 @@ def _documents_words() -> str:
     return (
         f"A reading of the user's documents: the {files_computer.word()} was away when the last"
         " reading ran and is back. Read the documents changed since log.md last says documents"
-        f" were read (if never, back {_DOCUMENT_YEARS} years) with ListChangedMacDocuments and"
+        f" were read (if never, back {_DOCUMENT_YEARS} years) with ListChangedComputerDocuments and"
         " Read (its machineId), bring the pages up to date, and log `documents | read to <the"
         " newest change read>`."
     )
@@ -124,7 +124,8 @@ def _changed_words() -> str:
     return (
         f"A reading of the user's documents: a document on the {files_computer.word()} changed"
         " since they were last read. Read the documents changed since log.md last says documents"
-        " were read with ListChangedMacDocuments and Read (its machineId), bring every page that"
+        " were read with ListChangedComputerDocuments and Read (its machineId), bring every page"
+        " that"
         " cites them up to date with what they say now, and log `documents | read to <the newest"
         " change read>`."
     )

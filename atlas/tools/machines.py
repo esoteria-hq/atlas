@@ -76,5 +76,9 @@ _LIST_MACHINES: JsonObject = {
 }
 
 register(
-    "ListMachines", _LIST_MACHINES, list_machines, namespace="mac", step=("check", "your computers")
+    "ListMachines",
+    _LIST_MACHINES,
+    list_machines,
+    namespace="computer",
+    step=("check", "your computers"),
 )

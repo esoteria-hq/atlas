@@ -614,7 +614,7 @@ _SEARCH_SCHEMA: JsonObject = {
         " target files finds files whose name matches pattern as a glob ('*.csv'). path is a"
         " folder or file: saved/ (default, this session's saved results), notepad/ (this chat's"
         " Notepad), or ~/ or a folder in it on the cloud computer; file_glob keeps to file names"
-        " like '*.csv'. Not for files on the user's Mac (SearchMacFiles) or in their Drive or"
+        " like '*.csv'. Not for files on the user's Mac (SearchComputerFiles) or in their Drive or"
         " OneDrive (SearchConnectedFiles). Returns the matches with the lines around them, the"
         " files that match or the count per file, and next_offset when there are more."
     ),

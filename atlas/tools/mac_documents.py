@@ -1,4 +1,4 @@
-"""`ListChangedMacDocuments`: the documents in the folders the user lets Atlas read on its own
+"""`ListChangedComputerDocuments`: the documents in the folders the user lets Atlas read on its own
 (Desktop, Documents, Downloads, iCloud Drive, each switched on or off on the Mac), changed in a
 span, newest first, a page at a time; read each with Read and its machineId. The Rolodex's
 readings use it to find what is new (.scratch/rolodex-wiki/spec.md, Reading)."""
@@ -68,7 +68,8 @@ def _schema() -> JsonObject:
             "List the documents changed in a span in the folders the user lets Atlas read on its"
             f" own ({switched}), newest first, a page at a time. Returns each one's path, size,"
             " when it changed and its pages, and a cursor when more follow. Not a search:"
-            " SearchMacFiles finds files by words or name. Read one with Read and its machineId."
+            " SearchComputerFiles finds files by words or name. Read one with Read and its"
+            " machineId."
         ),
         "parameters": {
             "type": "object",
@@ -82,11 +83,11 @@ def _schema() -> JsonObject:
 
 
 register(
-    "ListChangedMacDocuments",
+    "ListChangedComputerDocuments",
     _schema(),
     list_changed_mac_documents,
     in_toolset=lambda _toolset: _schema(),
     needs=OnTheMac(_CONNECTOR),
-    namespace="mac",
+    namespace="computer",
     step=on_your_computer("look", "for new documents on your"),
 )

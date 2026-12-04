@@ -6,7 +6,7 @@ description: "Search and inspect the user's photo library, including connected d
 # Media Library
 
 ## Purpose
-Atlas has no photo library of its own. Find the user's photos on their Mac with SearchMacFiles (kind image, after/before), read Apple Photos' dates, places and albums with Shell (with the Mac's machineId) on a copy of its Photos.sqlite when the Mac allows it, and show a photo by putting its Mac path on a MEDIA line.
+Atlas has no photo library of its own. Find the user's photos on their Mac with SearchComputerFiles (kind image, after/before), read Apple Photos' dates, places and albums with Shell (with the Mac's machineId) on a copy of its Photos.sqlite when the Mac allows it, and show a photo by putting its Mac path on a MEDIA line.
 
 ## Device Photos
 

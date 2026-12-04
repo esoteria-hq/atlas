@@ -185,7 +185,7 @@ def test_the_macs_documents_are_read_back_when_the_mac_first_comes(
     assert DANA not in documents
     assert ended("documents") == []
     request = [b for b in fake_openai.requests if ROLE in prompt_sent(b)][-1]
-    assert "ListChangedMacDocuments" in {tool["name"] for tool in request["tools"]}
+    assert "ListChangedComputerDocuments" in {tool["name"] for tool in request["tools"]}
 
 
 def test_documents_read_when_the_mac_comes_back_after_a_night_without_it(
@@ -208,9 +208,9 @@ def test_documents_read_when_the_mac_comes_back_after_a_night_without_it(
     assert ended("documents") == []
     night = [b for b in fake_openai.requests if ROLE in prompt_sent(b)][-1]
     assert not {tool["name"] for tool in night["tools"]} & {
-        "ListChangedMacDocuments",
-        "SearchMacFiles",
-        "ListMacFolder",
+        "ListChangedComputerDocuments",
+        "SearchComputerFiles",
+        "ListComputerFolder",
     }
     assert "documents on their Mac" not in prompt_sent(night)
     assert MAC_OFFLINE in _task_notes(night)
@@ -222,7 +222,7 @@ def test_documents_read_when_the_mac_comes_back_after_a_night_without_it(
     assert "the Mac was away" in readings(fake_openai)[-1]
     assert ended("first_fill") == ["completed"]
     back = [b for b in fake_openai.requests if ROLE in prompt_sent(b)][-1]
-    assert "ListChangedMacDocuments" in {tool["name"] for tool in back["tools"]}
+    assert "ListChangedComputerDocuments" in {tool["name"] for tool in back["tools"]}
     assert "is offline" not in _task_notes(back)
 
 
@@ -421,7 +421,11 @@ def test_imessage_is_read_while_the_mac_is_there(
     assert "`imessage`" in first and "`mac documents`" in first
     request = next(b for b in fake_openai.requests if ROLE in prompt_sent(b))
     offered = {tool["name"] for tool in request["tools"]}
-    assert {"SearchIMessages", "ReadIMessageConversation", "ListChangedMacDocuments"} <= offered
+    assert {
+        "SearchIMessages",
+        "ReadIMessageConversation",
+        "ListChangedComputerDocuments",
+    } <= offered
     assert "imessage_send" not in offered
     # Search needs words or a person: said in its description, since the API refuses a choice
     # of required arguments at the top of a tool's parameters.
@@ -444,9 +448,9 @@ def test_a_reading_has_only_the_tools_and_words_of_the_sources_there(
     assert not offered & {
         "SearchIMessages",
         "ReadIMessageConversation",
-        "ListChangedMacDocuments",
-        "SearchMacFiles",
-        "ListMacFolder",
+        "ListChangedComputerDocuments",
+        "SearchComputerFiles",
+        "ListComputerFolder",
         "SearchEmailThreads",
         "SearchSlack",
     }

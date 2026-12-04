@@ -21,6 +21,7 @@ from atlas.harness.prompt_sentences import (
     WHERE_ROUTINE_RESULTS_GO,
 )
 from atlas.harness.rep_time import CURRENT_TIME, conversation_started
+from atlas.harness.rolodex_kept import kept_as_it_is
 from atlas.harness.subagent_prompt import utc_offset
 from atlas.harness.subagent_prompt_text import time_section, user_line
 from atlas.tools.registry import ASK_USER_QUESTION, agent_skills_block
@@ -175,7 +176,7 @@ def build(
         ),
         # Atlas's own: a press is the user's own run, so it saves to memory and changes pages.
         text.memory(names),
-        text.PEOPLE_AND_COMPANIES,
+        kept_as_it_is(text.PEOPLE_AND_COMPANIES),
         text.where_things_go(names),
         # "Remind me every Monday" said over any app is a routine, as in the chat.
         _for_compose(text.ROUTINES_AND_BRIEFS) if "UpdateRoutine" in names else "",

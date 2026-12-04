@@ -7,7 +7,7 @@ description: "When the user mentions their notes, a notebook, a Notion page, App
 
 ## Find the user's notes first
 
-- When the user mentions a notebook, note or document, look where they keep notes before answering or creating anything. That may be Notion, Evernote, a Google Doc, a file in Google Drive, Dropbox or Box, or a local note. On the user's Mac, look in Apple Notes (`MacReadNotes` (action search)), an Obsidian vault (`SearchObsidian`) and their files (`SearchMacFiles`). Ask one short question when several places are plausible.
+- When the user mentions a notebook, note or document, look where they keep notes before answering or creating anything. That may be Notion, Evernote, a Google Doc, a file in Google Drive, Dropbox or Box, or a local note. On the user's Mac, look in Apple Notes (`MacReadNotes` (action search)), an Obsidian vault (`SearchObsidian`) and their files (`SearchComputerFiles`). Ask one short question when several places are plausible.
 
 - Search by title and likely words, then try variants and other locations if the first search misses. Local files say nothing about what a connected account holds.
 

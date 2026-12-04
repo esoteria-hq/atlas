@@ -66,8 +66,19 @@ The model and the user read of the computer whose files Files reads: a Mac where
 for them, else that computer as the desktop calls it: a computer on Linux and in Docker, a PC
 where the kernel is Microsoft's (WSL, Docker Desktop on Windows). `atlas serve` records which as
 it attaches the engine's own Device (`atlas/files_computer.py`), and the Files tools, the Rolodex's
-readings, memory's cites and the capability line read it. The tools keep their Mac names, which
-the user never reads; a rename would reach every Mac's saved sessions, Auto Review rules and evals.
+readings, memory's cites and the capability line read it. Beside a Mac app with Files on, both
+answer: the Files tools describe the Mac and, by `machineId` engine, the computer Atlas runs on,
+and each step names the computer its `machineId` goes to.
+
+Amended 2026-12-04: the Files tools first kept their Mac names, thought unread by the user. The
+model reads them and says them back: on Linux with no Mac, live DeepSeek told the user "your
+Mac" in 7 of 8 file searches, and a replay of that chat's first step took the computer for a
+Mac 16 of 16 times with the names changed alone, 14 of 16 with the prose changed alone, 1 of 16
+with both. So they are SearchComputerFiles, ListComputerFolder and ListChangedComputerDocuments,
+in a `computer` namespace with ListMachines and FetchConnectedActivity (`mac` keeps what only a
+Mac serves), and their old names resolve through `atlas/tool_names.py`, which carries saved
+sessions and Auto Review rules over. Every prompt and tool sentence off a Mac says computer, or
+names a Mac-only feature as "a Mac of the user's" (`tests/harness/test_no_mac_off_a_mac.py`).
 The Rolodex names the source `computer documents` in log.md off a Mac, so a Linux profile set up
 before this reads its documents back once more.
 

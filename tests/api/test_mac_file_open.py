@@ -60,7 +60,7 @@ def test_a_file_the_mac_took_the_open_of_without_answering_may_or_may_not_have_o
 def test_compose_reads_the_macs_files_but_never_opens_or_changes_them() -> None:
     compose = tools_in("compose")
 
-    assert {"SearchMacFiles", "ListMacFolder", "Read"} <= set(compose)
+    assert {"SearchComputerFiles", "ListComputerFolder", "Read"} <= set(compose)
     assert "OpenMacFile" not in compose
     assert "OpenMacFile" in tools_in("chat")
 
@@ -68,12 +68,12 @@ def test_compose_reads_the_macs_files_but_never_opens_or_changes_them() -> None:
 def test_the_chat_is_told_to_attach_a_mac_file_by_its_path_for_its_card(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    start_run(fake_openai, rpc, "SearchMacFiles", {"words": "Acme"})
+    start_run(fake_openai, rpc, "SearchComputerFiles", {"words": "Acme"})
     rpc.events_until_complete()
 
     # v2 says it in SendToUser's description, where the attaching is done.
     [send] = [tool for tool in fake_openai.requests[0]["tools"] if tool["name"] == "SendToUser"]
-    assert "a file on the user's Mac by the path a Mac tool returned" in send["description"]
+    assert "a file on the user's computer by the path a tool there returned" in send["description"]
     # The live run's model wrote a job's `~/…` out as `/Users/rowan/…` or a file:// URL.
     assert "goes exactly as given, ~/… included" in send["description"]
     assert "MEDIA" not in prompt_sent(fake_openai.requests[0])

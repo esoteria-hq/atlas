@@ -16,6 +16,7 @@ import re
 import shlex
 import time
 
+from atlas import files_computer
 from atlas.config import cloud_capabilities
 from atlas.integrations.cloud_computer import (
     CloudComputer,
@@ -555,16 +556,25 @@ def _card(call: Call) -> ActionCard:
     )
 
 
+def _offered(_toolset: str) -> JsonObject:
+    """Shell's schema, with what a command on a Mac does only where a Mac answers for the user's
+    computer (`files_computer`)."""
+    if files_computer.on_a_mac():
+        return _SHELL
+    return {**_SHELL, "description": str(_SHELL["description"]).removesuffix("\n\n" + ON_THE_MAC)}
+
+
 register(
     "Shell",
     _SHELL,
     shell,
+    in_toolset=_offered,
     device="cloud computer",
     card=_card,
     namespace="cloud-computer",
     step=Step(
         ("run", "a command on the cloud computer"),
-        about=step_words.on_the_mac("run", "a command on your Mac"),
+        about=step_words.on_their_computer("run", "a command on your"),
     ),
     status="commands",
     effects=Effects(

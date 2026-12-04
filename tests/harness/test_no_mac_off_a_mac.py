@@ -1,0 +1,120 @@
+"""On a Self-hosted Atlas off a Mac with no Mac app, nothing the model reads says the user's
+computer is a Mac: every surface's frozen prompt (the chat's tool catalog with it), the tools it
+pins, and the namespace GetDynamicTools lists the Files tools in. A Mac-only feature may be named
+as such ("on a Mac"), never as the user's own. Live, DeepSeek told a Linux user "your Mac" in 7 of
+8 chats when the tool names and the prompt said Mac (run 2026-12-04-09-20-24-1514939)."""
+
+import json
+import re
+import sqlite3
+from contextlib import closing
+
+import pytest
+
+from atlas import files_computer
+from atlas.devices.devices import ENGINE_DEVICE_ID, Devices
+from atlas.harness.prompt import Surface, Trigger
+from atlas.memory.store import MemoryStore
+from atlas.store import devices
+from atlas.store.db import connect
+from atlas.store.frozen_prompts import frozen_tool_catalog, frozen_tools
+from atlas.tools.capabilities import capability_line
+from atlas.tools.discovery_tools import get_dynamic_tools
+from atlas.tools.registry import ToolContext
+from atlas.tools.toolsets import TOOLSETS, tools_in
+from tests.harness.run_kinds import prompt_of
+
+# What tells the model the user's computer is a Mac: a Mac said other than as "a Mac", a Mac
+# tool's name, the Mac's namespace, Spotlight, iCloud or macOS.
+A_MAC_OF_THEIRS = re.compile(
+    r".{0,60}(?:(?<!\b[Aa] )\bMac(?:s|'s)?\b|\w*[a-z]Mac[A-Z]\w*|\bMac[A-Z]\w*|id=\"mac\""
+    r"|\"namespace\": \"mac\"|Spotlight|iCloud|macOS).{0,40}"
+)
+# Each surface that talks to the user or reads their files: its trigger, toolset and surface.
+SURFACES: dict[str, tuple[Trigger, str, Surface | None]] = {
+    "chat": ("chat", "chat", None),
+    "compose": ("compose", "compose", None),
+    "routine": ("job", "routine", None),
+    "wake-up": ("event", "proactive", None),
+    "brief": ("event", "brief", None),
+    "rolodex reading": ("job", "rolodex_reading", "rolodex"),
+    "coordinator": ("job", "coordinator", "coordinator"),
+}
+
+
+def _engine_device(database: sqlite3.Connection) -> None:
+    """The engine's own Device as a Linux engine remembers it, with Files on."""
+    devices.seen(
+        database,
+        ENGINE_DEVICE_ID,
+        name="framework",
+        platform="linux",
+        connectors=["mac_files"],
+        now=0,
+    )
+
+
+def _said(text: str) -> list[str]:
+    return [hit.group(0) for hit in A_MAC_OF_THEIRS.finditer(text)]
+
+
+@pytest.mark.parametrize("surface", list(SURFACES))
+def test_off_a_mac_no_prompt_or_tool_says_the_users_computer_is_a_mac(surface: str) -> None:
+    files_computer.engine_reads_on("linux")
+    trigger, toolset, shown = SURFACES[surface]
+    with closing(connect()) as database:
+        _engine_device(database)
+        prompt, _ = prompt_of(database, "no-mac", trigger=trigger, toolset=toolset, surface=shown)
+        session = database.execute("SELECT id FROM sessions").fetchone()[0]
+        tools = frozen_tools(database, session)
+
+    said = {"prompt": _said(prompt)} | {tool["name"]: _said(json.dumps(tool)) for tool in tools}
+
+    assert {where: hits for where, hits in said.items() if hits} == {}
+
+
+def test_off_a_mac_each_namespace_the_chat_lists_says_no_mac() -> None:
+    files_computer.engine_reads_on("linux")
+    with closing(connect()) as database:
+        _engine_device(database)
+        prompt, _ = prompt_of(database, "no-mac", trigger="chat", toolset="chat")
+        session = database.execute("SELECT id FROM sessions").fetchone()[0]
+        catalog = frozen_tool_catalog(database, session)
+        context = ToolContext(
+            "no-mac",
+            MemoryStore(),
+            database,
+            devices=Devices(database),
+            tool_catalog=catalog,
+            offered=frozenset(tool["name"] for tool in catalog),
+        )
+        listed = {
+            namespace: get_dynamic_tools({"namespace": namespace}, context)
+            for namespace in re.findall(r'<namespace id="([\w-]+)"', prompt)
+        }
+
+    assert "atlas" in listed
+    assert {namespace: _said(text) for namespace, text in listed.items() if _said(text)} == {}
+
+
+class _OwnFiles:
+    async def ask(self, method: str, params: dict[str, object]) -> dict[str, object]:
+        return {}
+
+
+@pytest.mark.parametrize("toolset", sorted(TOOLSETS))
+def test_off_a_mac_the_capability_line_each_turn_says_no_mac(toolset: str) -> None:
+    files_computer.engine_reads_on("linux")
+    with closing(connect()) as database:
+        devices_on_the_line = Devices(database)
+        devices_on_the_line.attach(
+            ENGINE_DEVICE_ID,
+            name="framework",
+            platform="linux",
+            connectors=["mac_files"],
+            line=_OwnFiles(),
+        )
+        context = ToolContext("no-mac", MemoryStore(), database, devices=devices_on_the_line)
+        lines = [capability_line(tools_in(toolset)), capability_line(tools_in(toolset), context)]
+
+    assert [hit for line in lines for hit in _said(line)] == []

@@ -295,7 +295,7 @@ _PRIVATE_MESSAGES = frozenset(
         "CreateObsidianNote",
         "AppendObsidianNote",
         "EditObsidianNote",
-        "ListChangedMacDocuments",
+        "ListChangedComputerDocuments",
     }
 )
 # Not CopyToCloudComputer, which changes nothing there and copies a chat's or Atlas's file too.
@@ -352,7 +352,7 @@ _WORK = frozenset(
         *("ListCalendarEvents", "ListFigmaFileItems", "ListFinanceActions"),
         *("ListGitHubRepositories", "ListHackerNewsStories", "ListInstantlyCampaigns"),
         *("ListInstantlyReplies", "ListLinearComments", "ListLinkedInCompanyPosts"),
-        *("ListMacFolder", "ListMachines", "ListMessagingEvents", "ListNotionBlocks"),
+        *("ListComputerFolder", "ListMachines", "ListMessagingEvents", "ListNotionBlocks"),
         *("ListPartnerCompanyJobs", "ListPolymarketEvents", "ListRolodexHistory"),
         *("ListRolodexLinks", "ListSubredditPosts", "ListTikTokComments", "ListTikTokVideos"),
         *("ListXUserPosts", "ListXquikUserPosts", "ListYouTubeComments"),
@@ -371,7 +371,7 @@ _WORK = frozenset(
         *("RunGoogleMethod", "RunMicrosoftMethod", "SaveEmailDraft", "SearchAppActions"),
         *("SearchCampaignOutcomes", "SearchConnectedFiles", "SearchEmailThreads", "SearchFiles"),
         *("SearchGlances", "SearchGoogleMethods", "SearchHackerNews", "SearchLinear"),
-        *("SearchMacFiles", "SearchMicrosoftMethods", "SearchNotion", "SearchPastChats"),
+        *("SearchComputerFiles", "SearchMicrosoftMethods", "SearchNotion", "SearchPastChats"),
         *("SearchPublishedFiles", "SearchReddit", "SearchRolodex", "SearchSlack", "SearchTikTok"),
         *("SearchX", "SearchXquik", "SearchYouTube", "SetSlackStatus", "SetWritingFirst"),
         *("SettleRolodexNote", "Shell", "ShowInfoCards", "SubmitUserFact", "UpdateCampaignPerson"),

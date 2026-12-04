@@ -112,11 +112,13 @@ _LAUNCH = (
     " limits, and how to tell it's done. Optional title (used verbatim as the job's title instead"
     " of the start of the prompt).{model} secret_names: names of the user's saved secrets to set"
     " as environment variables for all its runs (names only, never values; a GitHub token never"
-    ' goes).{their_own} where: mac runs any coding agent on the user\'s Mac ("do it on my Mac":'
+    " goes).{their_own} where: mac runs any coding agent on a Mac of the user's (when they ask"
+    " for it there:"
     " Xcode, their local setup), in an Atlas folder of its own, cloned, pushed and its pull request"
-    " opened with the user's GitHub sign-in there; it is approved once at launch by that Mac's"
-    " Execution setting (one card for the whole job under Ask every time). With no cloud computer,"
-    " jobs run on the Mac. A Mac asleep, Atlas closed on it, or a Windows PC can't take it: say so"
+    " opened with the user's GitHub sign-in there; it is approved once at launch by the Execution"
+    " setting there (one card for the whole job under Ask every time). With no cloud computer,"
+    " jobs run on a Mac of the user's. A Mac asleep, Atlas closed on it, or a Windows PC can't"
+    " take it: say so"
     " and offer the cloud computer. Returns the job's id at once. You're woken automatically when"
     " the job ends, with its state, branch, change counts, commits, summary and pull request (or"
     " why nothing was pushed), the screenshots and recordings it saved (attach those that show the"
@@ -162,8 +164,9 @@ _ACTIONS: dict[str, Action] = {
     ),
     "places": Action(
         coding_job_reads.places,
-        "where a job can run now: the cloud computer and each of the user's Macs with Commands"
-        " on, awake or not. Call it before a launch on a Mac when you don't know which.",
+        "where a job can run now: the cloud computer and each of the user's computers that is a"
+        " Mac with Commands on, awake or not. Call it before a launch on a Mac when you don't"
+        " know which.",
     ),
     "get": Action(
         coding_job_asks.get,
@@ -250,7 +253,7 @@ _ACTIONS: dict[str, Action] = {
 
 _ABOUT = (
     "Manage coding jobs. A coding job hands work in a repository to a coding agent that runs"
-    " on its own on the cloud computer (or the user's Mac): it works in the repository on its"
+    " on its own on the cloud computer (or a Mac of the user's): it works in the repository on its"
     " own Work branch, writes and tests the code, commits it, and reports back. Use this for"
     " ANY non-trivial work in a repository (a bug fix, a feature, a prototype, a refactor, or"
     " finding out how the code behaves), and to list, inspect, follow up or stop coding"
@@ -274,8 +277,8 @@ _AND_MORE = (
     " refused (pass credentials with secret_names). Say what each attachment is for in the"
     " prompt. If a set is over the total, split it between the launch and a follow-up"
     " reply.\n\n"
-    "Coding jobs run on the cloud computer, or on the user's Mac in an Atlas folder of their"
-    " own, and never edit the user's own copy of a repository. On the Mac images and files go"
+    "Coding jobs run on the cloud computer, or on a Mac of the user's in an Atlas folder of"
+    " their own, and never edit the user's own copy of a repository. On a Mac images and files go"
     " into the job's repository too, the same ways named, at most 12 MB together on one call."
     " Atlas's coding agent's model calls are Atlas's own; never ask the user for a key for it."
 )
@@ -458,7 +461,7 @@ def _schema(own: Own) -> JsonObject:
                     "type": "string",
                     "enum": list(PLACES),
                     "description": "Where the job runs: the cloud computer (the default when"
-                    " there is one), or the user's Mac only when the user asks for it, for any"
+                    " there is one), or a Mac of the user's only when the user asks for it, for any"
                     f" coding agent.{where if own else ''}",
                 },
             },
