@@ -52,15 +52,36 @@ export interface Kept {
   identity?: Identity | null;
   /** Turns taken, each with its prompt in `turn-<n>.txt`. */
   turns: number;
+  /** The branch its copy was on as its last turn ended (`ended-on.ts`), which Atlas pushes and a
+   * cleared-away side copy is made on again; the Work branch until a turn ended. */
+  branch?: string;
+  /** The branch Atlas last pushed (`pushed`, `pushed_commit` and `pr_url` are its); a job kept
+   * before this was recorded pushed only its Work branch. */
+  pushed_branch?: string;
   pr_url: string | null;
-  /** Whether its Work branch reached its origin; a job kept before this was recorded pushed it
-   * when it opened a pull request. */
+  /** Whether that branch reached its origin; a job kept before this was recorded pushed it when it
+   * opened a pull request. */
   pushed?: boolean;
-  /** The commit Atlas last pushed its Work branch at, which its next push leases on; a job kept
-   * before this was recorded leases on the branch not being on the origin. */
+  /** The commit Atlas last pushed that branch at, which its next push leases on; a job kept before
+   * this was recorded pushes it as a branch new to Atlas. */
   pushed_commit?: string | null;
   end: CodingJobOnTheMac | null;
   told: boolean;
+}
+
+/** What Atlas last pushed of `branch` for the job: whether it did, the commit its next push
+ * leases on and its pull request; none when Atlas last pushed another branch, or none yet and
+ * `branch` isn't the Work branch. */
+export function pushedOf(
+  kept: Kept,
+  branch: string,
+): { pushed: boolean; commit: string | null; prUrl: string | null } | null {
+  if ((kept.pushed_branch ?? kept.work_branch) !== branch) return null;
+  return {
+    pushed: kept.pushed === true,
+    commit: kept.pushed_commit ?? null,
+    prUrl: kept.pr_url,
+  };
 }
 
 /** A turn's work as the engine sent it: what the coding agent is told, the files it's handed, and

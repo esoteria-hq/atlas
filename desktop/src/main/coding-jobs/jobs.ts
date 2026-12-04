@@ -10,8 +10,9 @@
 // box (`box.ts`), which writes only its repository and state folder and sees none of the user's
 // git or GitHub sign-ins; a follow-up reaches Atlas's coding agent at its next step (steer), after
 // its reply (queue) or by stopping its turn (interrupt), and the user's own after their turn. Once
-// done, the app pushes its Work branch with the user's sign-in from a copy of its own (leased on
-// the commit it last pushed, so a rewritten branch goes and someone else's push is kept) and
+// done, the app pushes the branch it ended on (`ended-on.ts`) with the user's sign-in from a copy
+// of its own (leased on the commit it last pushed there, so a rewritten branch goes, and any other
+// branch only made or moved forward, so someone else's push is kept) and
 // opens its pull request with the user's `gh` when that is signed in. Everything the app keeps of the job (its record, prompts,
 // the coding agent's events and log, its transcript) is in the folder beside the repository, where
 // the box writes nothing. Each turn's files go into the repository's `uploads/` and are named in
@@ -71,6 +72,7 @@ import { jsonLines, PROGRAMS, quoted } from "./programs";
 import { commitsIn, type GitRead, progressIn } from "./progress";
 import { collected, pushWorkBranch, workRange } from "./push";
 import { clearDoneSideCopies, removeJob } from "./clear-away";
+import { endedOn } from "./ended-on";
 import { makeRepository } from "./clone";
 import { chooseSideCopy, makeSideCopy, projectGit, publishSideCopy } from "./side-copy";
 import { fromRepository, newest, openCodeEntries } from "./transcript";
@@ -84,6 +86,7 @@ import {
   type Halt,
   type TurnPorts,
   appendingTo,
+  pushedOf,
 } from "./turn";
 import { deliver, IMAGE_TYPES, NotHanded, told } from "./uploads";
 
@@ -313,7 +316,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     kept.end = {
       job_id: kept.job_id,
       folder: shown(folder),
-      branch: kept.work_branch,
+      branch: kept.branch ?? kept.work_branch,
       transcript: existsSync(transcript) ? shown(transcript) : null,
       ...end,
     };
@@ -340,7 +343,12 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     const repository = join(folderOf(kept.job_id), REPOSITORY);
     mkdirSync(join(folderOf(kept.job_id), STATE), { recursive: true, mode: 0o700 });
     const problem = kept.project
-      ? await makeSideCopy(run, kept.project, kept.work_branch, repository)
+      ? await makeSideCopy(
+          run,
+          kept.project,
+          { ended: kept.branch, work: kept.work_branch },
+          repository,
+        )
       : existsSync(join(repository, ".git"))
         ? null
         : await makeRepository(run, folderOf(kept.job_id), kept, cloneUrl);
@@ -385,16 +393,18 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
 
   // A side copy's commits are read from its project's own git folder, as its push takes them,
   // whatever the job made of the side copy's `.git` file.
-  const commitsOf = (kept: Kept) => {
+  const commitsOf = (kept: Kept, branch: string) => {
     const from = kept.project ? `--git-dir=${quoted(kept.project.common)} ` : "";
     const read: GitRead = (gitArgs) => readerOf(kept)(from + gitArgs);
-    return commitsIn(read, workRange(kept.start, kept.work_branch));
+    return commitsIn(read, workRange(kept.start, branch));
   };
 
-  /** Push the Work branch and open (or keep) its pull request with the user's sign-ins (`push.ts`),
-   * saying for a side copy how many of the user's own commits went too. */
+  /** Push the branch the job ended on and open (or keep) its pull request with the user's
+   * sign-ins (`push.ts`), saying for a side copy how many of the user's own commits went too. A
+   * branch other than the one Atlas pushed last gets a pull request of its own. */
   const publish = async (
     kept: Kept,
+    branch: string,
     commits: CodingCommit[],
     summary: string,
   ): Promise<Pick<CodingJobOnTheMac, "pr_url" | "not_pushed" | "pushed_users_commits">> => {
@@ -403,18 +413,18 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     if (commits.length === 0) {
       return {
         pr_url: null,
-        not_pushed:
-          "It made no commits on its Work branch, so nothing was pushed and no pull request opened.",
+        not_pushed: `It made no commits on ${branch}, so nothing was pushed and no pull request opened.`,
       };
     }
+    const before = pushedOf(kept, branch);
     const work = {
       jobId: kept.job_id,
-      branch: kept.work_branch,
+      branch,
       start: kept.start,
-      lastPushed: kept.pushed_commit ?? null,
+      lastPushed: before?.commit ?? null,
       title: kept.title,
       draft: kept.draft,
-      prUrl: kept.pr_url,
+      prUrl: before?.prUrl ?? null,
     };
     const repository = join(folderOf(kept.job_id), REPOSITORY);
     const to = { url: cloneUrl(repo ?? ""), pr: repo ? { repo, into: kept.into ?? null } : null };
@@ -422,10 +432,11 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
       ? await publishSideCopy(run, pushes, project, work, summary)
       : await pushWorkBranch(run, pushes, { ...work, repository, to }, summary);
     if (pushed !== null) {
+      kept.pushed_branch = branch;
       kept.pushed = true;
       kept.pushed_commit = pushed;
+      kept.pr_url = said.pr_url ?? work.prUrl;
     }
-    kept.pr_url = said.pr_url ?? kept.pr_url;
     return said;
   };
 
@@ -498,12 +509,13 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           : await ownSession(turns, kept, kept.agent, state, binary, ask);
       // What its turn left working outside its process group ends with the turn.
       await stopStrays(placesOf(kept.job_id));
-      const commits = await commitsOf(kept);
+      kept.branch = await endedOn(run, kept, folderOf(kept.job_id));
+      const commits = await commitsOf(kept, kept.branch);
       const ended = state.halted === null ? outcome : { ...outcome, ...HALTS[state.halted] };
       const progress = await progressOf(kept, outcome.summary);
       const published =
         ended.state === "done" && state.pending.length === 0
-          ? await publish(kept, commits, outcome.summary)
+          ? await publish(kept, kept.branch, commits, outcome.summary)
           : {};
       const next = state.halted === null ? state.pending.shift() : undefined;
       if (next === undefined) {

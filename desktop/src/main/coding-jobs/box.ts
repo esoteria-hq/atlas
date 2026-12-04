@@ -13,7 +13,9 @@
 // daemon's, Docker's or an SSH agent's, would work for it outside the box), hand work to something
 // outside the box (Launch Services, Apple events, Shortcuts, a preference write), or run sudo or
 // su; Atlas's coding agent also reads none of the user's personal skills.
-// Its commands start with a short environment (`boxEnvironment`), none of the user's exported keys
+// Its commands start with a short environment (`boxEnvironment`), none of the user's exported keys,
+// and git there keeps the settings the job sets in a file of the job's own, which git outside the
+// box never reads (`GIT_SETTINGS`)
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
 // docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 // What macOS does with it is proven on a Mac by tests/main/coding-jobs-box.test.ts and
@@ -271,9 +273,16 @@ export interface Identity {
   email: string;
 }
 
+/** The file in the job's `state` folder git keeps the job's own settings in, as its global
+ * settings and `git config`'s own file: git in the box reads it, git outside never does, so a
+ * setting there that runs a program (a hooks path, a file system monitor, an alias with `!`) runs
+ * only in the box. A Project folder's own settings stay unwritable (`projectGitRules`). */
+const GIT_SETTINGS = "gitconfig";
+
 /** The environment every command of the job starts with: the short list of the user's (`SHARED`,
  * and their own coding agent's sign-in), git told to read none of their own or the system's
- * settings (where the credential helper is named), to make commits by the user's name and email
+ * settings (where the credential helper is named) but the job's own (`GIT_SETTINGS`), which the
+ * settings below override, to make commits by the user's name and email
  * (`identity`; an older job's repository keeps them in its own settings), to leave out of commits
  * what the app's `excludes` file names, never to tidy itself up on its own (which in a Project
  * folder would repack the user's whole git folder unasked; the job may still run gc itself), and
@@ -311,7 +320,8 @@ export function boxEnvironment(
         [`GIT_CONFIG_VALUE_${at}`, value],
       ]),
     ),
-    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_GLOBAL: join(places.state, GIT_SETTINGS),
+    GIT_CONFIG: join(places.state, GIT_SETTINGS),
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_TERMINAL_PROMPT: "0",
     GCM_INTERACTIVE: "never",

@@ -1,8 +1,6 @@
 // What a coding job on this Mac can't reach through the app around its box: the user's exported
-// keys, Atlas's own files for the job, a push of another branch, a follow-up lost as its turn ends,
-// and a Stop that leaves something running (.scratch/coding-agents/issues/28-the-mac-box-holds.md).
+// keys, Atlas's own files for the job, a follow-up lost as its turn ends, and a Stop that leaves something running (.scratch/coding-agents/issues/28-the-mac-box-holds.md).
 // The box itself is coding-jobs-box.test.ts'; the pretend programs are coding-jobs-mac.ts'.
-import { execFile } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -17,21 +15,10 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { jobTemp } from "../../src/main/coding-jobs/box";
-import { pushWorkBranch } from "../../src/main/coding-jobs/push";
 import { readText } from "../../src/main/coding-jobs/turn";
 import { answerer } from "../../src/main/device/asks";
 import { isRecord } from "../../src/shared/narrow";
-import {
-  BRANCH,
-  boxed,
-  git,
-  JOB,
-  mac,
-  outside,
-  START,
-  stopRunners,
-  until,
-} from "./coding-jobs-mac";
+import { BRANCH, boxed, JOB, mac, outside, START, stopRunners, until } from "./coding-jobs-mac";
 import { stillRunning } from "./processes";
 
 afterEach(stopRunners);
@@ -408,45 +395,6 @@ describe.runIf(process.platform === "darwin")(
     });
   },
 );
-
-describe("the desktop's push of a coding job's work", { timeout: 30_000 }, () => {
-  it("pushes nothing but the job's own Work branch", async () => {
-    const { home, github, runner, ended } = mac();
-    await runner.handlers["coding.start"](START);
-    await until(() => ended.length === 1);
-    const main = git(github, "rev-parse", "refs/heads/main");
-    const run = (command: string, cwd: string) =>
-      new Promise<{ code: number | null; output: string }>((resolve) => {
-        execFile("/bin/sh", ["-c", command], { cwd }, (error, stdout, stderr) =>
-          resolve({ code: error ? 1 : 0, output: stdout + stderr }),
-        );
-      });
-
-    const pushed = await pushWorkBranch(
-      run,
-      join(home, "pushes"),
-      {
-        jobId: JOB,
-        repository: join(home, "Atlas", "coding-jobs", JOB, "repo"),
-        to: { url: github, pr: { repo: "acme/site", into: null } },
-        branch: "main",
-        start: null,
-        lastPushed: null,
-        title: "Fix the login loop",
-        draft: false,
-        prUrl: null,
-      },
-      "Fixed it.",
-    );
-
-    expect(pushed).toEqual({
-      pr_url: null,
-      not_pushed: `Nothing was pushed: main isn't the job's own Work branch, ${BRANCH}.`,
-      pushed: null,
-    });
-    expect(git(github, "rev-parse", "refs/heads/main")).toBe(main);
-  });
-});
 
 /** A model relay of the test's own: what each call asked and carried, answered with one event. */
 async function fakeRelay(): Promise<{
