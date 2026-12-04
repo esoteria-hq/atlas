@@ -65,11 +65,8 @@ async def list_changed_mac_documents(args: JsonObject, context: ToolContext) -> 
 
 
 def _schema() -> JsonObject:
-    switched = (
-        "switched on on their Mac"
-        if files_computer.on_a_mac() and not files_computer.both()
-        else f"switched on for their {files_computer.named(None)}"
-    )
+    alone = "on their Mac" if files_computer.on_a_mac() else "for their {computer}"
+    switched = files_computer.said(f"switched on {alone}", "switched on for their computers")
     return {
         "description": (
             "List the documents changed in a span in the folders the user lets Atlas read on its"

@@ -113,17 +113,15 @@ def _documents() -> str:
 def _the_documents() -> str:
     """The documents Files reads, as a reading's heading and the first fill name them: "the Mac's
     documents", or the documents on both computers while a Mac and the engine read them."""
-    if files_computer.both():
-        return "the documents on the user's computers"
-    return f"the {files_computer.word()}'s documents"
+    return files_computer.said(
+        "the {computer}'s documents", "the documents on the user's computers"
+    )
 
 
 def _a_computer() -> str:
     """The computer whose documents went away or changed: "the Mac", or while a Mac and the
     engine both read them, one of them (the engine's own is never away)."""
-    if files_computer.both():
-        return "one of the user's computers"
-    return f"the {files_computer.word()}"
+    return files_computer.said("the {computer}", "one of the user's computers")
 
 
 def _documents_words() -> str:

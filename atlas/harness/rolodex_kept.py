@@ -18,10 +18,9 @@ HOW_IT_IS_KEPT = (
 def how_it_is_kept() -> str:
     """`HOW_IT_IS_KEPT`, its last source the documents on the user's computer where that is no
     Mac, or on their computers while a Mac and the computer Atlas runs on both answer."""
-    if files_computer.on_a_mac() and not files_computer.both():
-        return HOW_IT_IS_KEPT
-    theirs = f"Slack and the documents on the user's {files_computer.named(None)}."
-    return HOW_IT_IS_KEPT.replace("Slack and Mac.", theirs)
+    alone = "Mac." if files_computer.on_a_mac() else "the documents on the user's {computer}."
+    theirs = files_computer.said(alone, "the documents on the user's computers.")
+    return HOW_IT_IS_KEPT.replace("Slack and Mac.", f"Slack and {theirs}")
 
 
 def the_users_contacts() -> str:
