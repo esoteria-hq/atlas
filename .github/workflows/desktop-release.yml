@@ -117,11 +117,13 @@ jobs:
           python desktop/native/conformance/run.py $helper
       # The AppImage people download, run as they run it: its own start-up, which turns Chromium's
       # sandbox off where Ubuntu's AppArmor refuses it, and unpacked first where there's no FUSE.
+      # electron-builder unpacks the x64 build to linux-unpacked and another chip's to
+      # linux-<arch>-unpacked.
       - name: Verify the Linux AppImage
         if: matrix.platform == 'linux'
         run: |
           image="$(ls desktop/dist/linux-${{ matrix.arch }}/Atlas-*.AppImage)"
-          desktop/node_modules/.bin/asar list "desktop/dist/linux-${{ matrix.arch }}/linux-unpacked/resources/app.asar" | grep -qx /resources/trayIconWin@2x.png
+          desktop/node_modules/.bin/asar list "desktop/dist/linux-${{ matrix.arch }}/linux-${{ matrix.arch == 'x64' && 'unpacked' || format('{0}-unpacked', matrix.arch) }}/resources/app.asar" | grep -qx /resources/trayIconWin@2x.png
           APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a python3 scripts/verify-desktop-package.py "$image" --version "${RELEASE_TAG#desktop-v}" --commit "$(git rev-parse HEAD)"
       - uses: actions/upload-artifact@v4
         with:
