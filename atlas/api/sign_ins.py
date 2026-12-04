@@ -228,10 +228,9 @@ class SignIns:
         """The consent page for a new sign-in with `provider_name` coming `back` (Apollo's
         registers the profile with Apollo first, at its first sign-in from this return address;
         one coming back through Esoteria's https page has its state carry the engine's port),
-        given the
-        `settings` its connector asks before it (an app at the rep's own address: that address),
-        started by the rep or by the admin link whose SHA-256 is `admin_link`; Google and
-        Microsoft are told `login_hint`, the account to sign in as. Raises NotSetUp
+        given the `settings` its connector asks before it (an app at the rep's own address: that
+        address), started by the rep or by the admin link whose SHA-256 is `admin_link`; Google
+        and Microsoft are told `login_hint`, the account to sign in as. Raises NotSetUp
         (also for a finance provider the profile switched off), Refused (nothing sent), or
         CantStart when the provider refused or didn't answer."""
         not_offered = switched_off(provider_name)
