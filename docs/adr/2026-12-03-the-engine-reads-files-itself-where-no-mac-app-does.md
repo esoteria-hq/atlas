@@ -58,10 +58,22 @@ We chose the engine over a Linux or Windows app because the engine is there on e
 computer, Docker and headless servers included, where no app runs. On a Mac the app keeps the
 folders, because macOS grants folder access to the app.
 
+## What the computer is called
+
+The model and the user read of the computer whose files Files reads: a Mac where its app answers
+for them, else that computer as the desktop calls it: a computer on Linux and in Docker, a PC
+where the kernel is Microsoft's (WSL, Docker Desktop on Windows). `atlas serve` records which as
+it attaches the engine's own Device (`atlas/files_computer.py`), and the Files tools, the Rolodex's
+readings, memory's cites and the capability line read it. The tools keep their Mac names, which
+the user never reads; a rename would reach every Mac's saved sessions, Auto Review rules and evals.
+The Rolodex names the source `computer documents` in log.md off a Mac, so a Linux profile set up
+before this reads its documents back once more.
+
 ## Consequences
 
-- The engine's own Device is remembered like any other Device, and shows in the Account's list
-  and in ListMachines under the computer's host name.
+- The engine's own Device is remembered like any other Device, and shows in ListMachines under
+  the computer's host name. The Account's list leaves it out (`rep.get`): it signs in nowhere, so
+  each computer is listed once, by the app on it, and a headless engine's computer not at all.
 - A verify run writes `files: false` to its profile, or `files: home: <stand-in>` with
   `--files`, so a Linux run never reads the developer's own home.
 - Not yet: a Settings switch for these folders (config.yaml only), XDG's localized folder names,
