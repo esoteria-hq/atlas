@@ -191,6 +191,17 @@ describe("the keys the rep chooses", () => {
     expect(takenSaid.at(-1)).toEqual([]);
   });
 
+  it("Dictate can be changed while another app still holds Talk to Atlas's key", async () => {
+    const { keys, shortcuts, takenSaid, saved } = runner(defaultKeys("linux"), "linux");
+    shortcuts.taken.add("Alt+Space");
+    keys.hold();
+    const next = { ...defaultKeys("linux"), dictate: optionShiftD };
+    await expect(keys.choose(next)).resolves.toBeNull();
+    expect(saved()).toEqual(next);
+    expect([...shortcuts.registered]).toEqual(["Alt+Shift+D"]);
+    expect(takenSaid.at(-1)).toEqual(["compose"]);
+  });
+
   it("can be changed on Windows", async () => {
     const { keys } = runner(DEFAULT_KEYS, "win32");
     await expect(keys.choose({ ...DEFAULT_KEYS, dictate: optionShiftD })).resolves.toBeNull();

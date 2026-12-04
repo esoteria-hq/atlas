@@ -214,7 +214,7 @@ describe("the keys watched", () => {
     expect(held).toEqual([]);
     expect(keyWatch.now).toMatchObject({ backup: null, taken: ["dictate"] });
     expect(logged).toContain(
-      "Dictate has no key: another app holds Alt+Shift+Space, Ctrl+Shift+Space and Alt+Shift+D.",
+      "Dictate has no key: another app holds each of Alt+Shift+Space, Ctrl+Shift+Space, Alt+Shift+D.",
     );
     keyWatch.setTaken(["compose"]);
     expect(keyWatch.now.taken).toEqual(["compose", "dictate"]);
@@ -236,6 +236,18 @@ describe("the keys watched", () => {
     await keyWatch.start();
     keyWatch.capturing(true);
     expect(keyWatch.now.taken).toEqual([]);
+    keyWatch.stop();
+  });
+
+  it("on Linux, a key of its own chosen for Dictate in Settings is never said to be taken", async () => {
+    const { keyWatch, choose, told } = watch({ taken: everyBackup, platform: "linux" });
+    await keyWatch.start();
+    keyWatch.capturing(true);
+    keyWatch.capturing(false);
+    choose({ ...DEFAULT_KEYS, dictate: { ...optionShiftD, modifiers: ["option", "shift"] } });
+    await keyWatch.check();
+    expect(keyWatch.now.taken).toEqual([]);
+    expect(told.at(-1)?.taken).toEqual([]);
     keyWatch.stop();
   });
 
