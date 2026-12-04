@@ -10,11 +10,12 @@ import pytest
 from atlas.store.db import connect, transaction
 from tests.api.document_records import routine, run_of
 from tests.api.money_findings import assessment, money_findings
-from tests.api.page_change_cases import app_options as app_options
-from tests.api.page_change_cases import pages_told, settled
+from tests.api.page_change_cases import PageLooks, pages_told
+from tests.api.page_change_cases import observed_app_options as observed_app_options
+from tests.api.page_change_cases import page_looks as page_looks
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
-from tests.waits import quiet_for, until
+from tests.waits import until
 
 FINDINGS = 30
 
@@ -39,16 +40,25 @@ def both_named(rpc: Rpc) -> bool:
     return bool(until(both))
 
 
-def test_nothing_changed_names_neither_page(rpc: Rpc, findings: list[str]) -> None:
+def _after_seed(rpc: Rpc, page_looks: PageLooks) -> None:
     rpc.event()
-    settled(rpc)
+    page_looks.wait("money")
+    rpc.received()
 
-    assert quiet_for(2.5, pages_told(rpc))
+
+def test_nothing_changed_names_neither_page(
+    rpc: Rpc, findings: list[str], page_looks: PageLooks
+) -> None:
+    _after_seed(rpc, page_looks)
+
+    page_looks.wait("money")
+    assert not pages_told(rpc)()
 
 
-def test_a_findings_money_changing_names_money_and_routines(rpc: Rpc, findings: list[str]) -> None:
-    rpc.event()
-    settled(rpc)
+def test_a_findings_money_changing_names_money_and_routines(
+    rpc: Rpc, findings: list[str], page_looks: PageLooks
+) -> None:
+    _after_seed(rpc, page_looks)
 
     with closing(connect()) as database, transaction(database):
         database.execute(
@@ -59,9 +69,10 @@ def test_a_findings_money_changing_names_money_and_routines(rpc: Rpc, findings: 
     assert both_named(rpc)
 
 
-def test_a_findings_goal_reworded_names_money_and_routines(rpc: Rpc, findings: list[str]) -> None:
-    rpc.event()
-    settled(rpc)
+def test_a_findings_goal_reworded_names_money_and_routines(
+    rpc: Rpc, findings: list[str], page_looks: PageLooks
+) -> None:
+    _after_seed(rpc, page_looks)
 
     reworded = assessment(1, goal="Renew the user's Globex deal for two years at 6,000 USD")
     with closing(connect()) as database, transaction(database):
