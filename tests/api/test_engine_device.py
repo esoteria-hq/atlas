@@ -188,6 +188,48 @@ def test_shell_tells_of_a_command_on_a_mac_while_a_mac_app_runs_commands(
     assert ran.did == "Ran a command on your Mac"
 
 
+GLANCES = {"SearchGlances", "ReadGlance"}
+
+
+@pytest.mark.parametrize(
+    ("platform", "app", "offered"),
+    [
+        ("linux", ("macos", ["mac_files"]), True),
+        ("win32", ("windows", []), True),
+        ("linux", None, False),
+        ("win32", None, False),
+        ("linux", ("linux", []), False),
+    ],
+    ids=[
+        "a Mac app",
+        "a Windows app, Glances still off",
+        "Linux with no app",
+        "a PC with only the engine's own Device",
+        "a Linux app",
+    ],
+)
+def test_glances_are_offered_where_an_app_that_records_them_is_the_users(
+    devices: Devices,
+    home: Path,
+    platform: str,
+    app: tuple[str, list[str]] | None,
+    offered: bool,
+) -> None:
+    engine = EngineDevice(devices, platform=platform, home=home, name="Framework", kernel="6.8.0")
+    if app is not None:
+        said, connectors = app
+        devices.detach(
+            devices.attach(
+                "app-1", name="Desk", platform=said, connectors=connectors, line=_MacApp()
+            )
+        )
+
+    engine.tick(0)
+
+    names = {tool["name"] for tool in definitions("chat")}
+    assert (names >= GLANCES, bool(GLANCES & names)) == (offered, offered)
+
+
 @pytest.fixture
 def app_options(home: Path) -> dict[str, Any]:
     return {"own_work": {"engine_files"}}

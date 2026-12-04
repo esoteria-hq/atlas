@@ -168,11 +168,14 @@ def test_beside_a_mac_listing_a_folder_reads_as_sentences() -> None:
     assert "anywhere on the user's Mac (~ is the user's home folder). With machineId engine" in said
 
 
-def test_glances_are_offered_only_where_a_mac_app_can_record_them() -> None:
+def test_glances_are_offered_only_where_an_app_can_record_them() -> None:
     assert {"SearchGlances", "ReadGlance"} <= offered("chat").keys()
 
     files_computer.engine_reads_on("linux")
     assert not {"SearchGlances", "ReadGlance"} & offered("chat").keys()
 
     files_computer.engine_reads_on("linux", beside_a_mac=True)
+    assert {"SearchGlances", "ReadGlance"} <= offered("chat").keys()
+
+    files_computer.engine_reads_on("windows", beside_a_windows_app=True)
     assert {"SearchGlances", "ReadGlance"} <= offered("chat").keys()
