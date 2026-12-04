@@ -12,7 +12,12 @@ from tests.waits import HANG_GUARD
 
 ROOT = Path(__file__).resolve().parents[2]
 WRITER = (ROOT / "scripts" / "esoteria-apps.mjs").as_uri()
-NAMES = ("GOOGLE_DESKTOP_CLIENT_ID", "GOOGLE_DESKTOP_CLIENT_SECRET", "MS_DESKTOP_CLIENT_ID")
+NAMES = (
+    "GOOGLE_DESKTOP_CLIENT_ID",
+    "GOOGLE_DESKTOP_CLIENT_SECRET",
+    "MS_DESKTOP_CLIENT_ID",
+    "SLACK_DESKTOP_CLIENT_ID",
+)
 
 
 def carried(env: dict[str, str]) -> subprocess.CompletedProcess[str]:

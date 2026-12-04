@@ -1,4 +1,4 @@
-// The IDs of Esoteria's desktop apps for Google and Microsoft this build carries
+// The IDs of Esoteria's desktop apps for Google, Microsoft and Slack this build carries
 // (esoteria-apps.json, which scripts/package-desktop.mjs writes from the release's secrets), for
 // the installer to keep in the profile's key file so the engine on this computer signs in through
 // them (docs/adr/2026-12-04-the-signed-mac-app-carries-esoterias-desktop-app-ids.md).
@@ -9,6 +9,7 @@ const NAMES = [
   "GOOGLE_DESKTOP_CLIENT_ID",
   "GOOGLE_DESKTOP_CLIENT_SECRET",
   "MS_DESKTOP_CLIENT_ID",
+  "SLACK_DESKTOP_CLIENT_ID",
 ] as const;
 
 /** Each ID the build carries, by the name the installer and the engine read it under. */

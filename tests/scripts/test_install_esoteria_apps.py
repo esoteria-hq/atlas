@@ -16,6 +16,7 @@ APPS = {
     "GOOGLE_DESKTOP_CLIENT_ID": "made-up-google-desktop-id.apps.example",
     "GOOGLE_DESKTOP_CLIENT_SECRET": "made-up-google-desktop-secret_0123",
     "MS_DESKTOP_CLIENT_ID": "00000000-made-up0-0000-microsoft000",
+    "SLACK_DESKTOP_CLIENT_ID": "1111111111.made-up-slack",
 }
 
 
@@ -79,6 +80,7 @@ def test_new_ids_replace_the_old_lines_and_every_other_line_stays_byte_for_byte(
         before[-1],
         f"GOOGLE_DESKTOP_CLIENT_ID={APPS['GOOGLE_DESKTOP_CLIENT_ID']}",
         f"GOOGLE_DESKTOP_CLIENT_SECRET={APPS['GOOGLE_DESKTOP_CLIENT_SECRET']}",
+        f"SLACK_DESKTOP_CLIENT_ID={APPS['SLACK_DESKTOP_CLIENT_ID']}",
     ]
     assert before[-1].startswith("ATLAS_VAULT_KEY=")
     assert stat.S_IMODE(linux.keys.stat().st_mode) == 0o600
@@ -96,6 +98,7 @@ def test_a_name_it_isnt_given_keeps_its_line(tmp_path: Path) -> None:
     lines = key_lines(linux)
     assert f"GOOGLE_DESKTOP_CLIENT_ID={APPS['GOOGLE_DESKTOP_CLIENT_ID']}" in lines
     assert f"GOOGLE_DESKTOP_CLIENT_SECRET={APPS['GOOGLE_DESKTOP_CLIENT_SECRET']}" in lines
+    assert f"SLACK_DESKTOP_CLIENT_ID={APPS['SLACK_DESKTOP_CLIENT_ID']}" in lines
     assert [line for line in lines if line.startswith("MS_DESKTOP_CLIENT_ID=")] == [
         "MS_DESKTOP_CLIENT_ID=a-newer-made-up-id"
     ]

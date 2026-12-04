@@ -8,7 +8,12 @@ import { describe, expect, it } from "vitest";
 import { readEsoteriaApps } from "../../src/main/self-hosting/esoteria-apps";
 import { installer } from "../../src/main/self-hosting/installer";
 
-const NAMES = ["GOOGLE_DESKTOP_CLIENT_ID", "GOOGLE_DESKTOP_CLIENT_SECRET", "MS_DESKTOP_CLIENT_ID"];
+const NAMES = [
+  "GOOGLE_DESKTOP_CLIENT_ID",
+  "GOOGLE_DESKTOP_CLIENT_SECRET",
+  "MS_DESKTOP_CLIENT_ID",
+  "SLACK_DESKTOP_CLIENT_ID",
+];
 const NOT_GIVEN = "(not given)";
 
 /** Runs the app's installer with a build whose resource holds `resource` (no file when null): what
@@ -51,6 +56,7 @@ describe("Esoteria's desktop apps a build carries", () => {
         GOOGLE_DESKTOP_CLIENT_ID: "made-up-google-id.apps.example",
         GOOGLE_DESKTOP_CLIENT_SECRET: "made-up-google-secret",
         MS_DESKTOP_CLIENT_ID: "made-up-microsoft-id",
+        SLACK_DESKTOP_CLIENT_ID: "made-up-slack-id",
       }),
     );
 
@@ -58,6 +64,7 @@ describe("Esoteria's desktop apps a build carries", () => {
       GOOGLE_DESKTOP_CLIENT_ID: "made-up-google-id.apps.example",
       GOOGLE_DESKTOP_CLIENT_SECRET: "made-up-google-secret",
       MS_DESKTOP_CLIENT_ID: "made-up-microsoft-id",
+      SLACK_DESKTOP_CLIENT_ID: "made-up-slack-id",
     });
     expect(logged.join("\n")).not.toContain("made-up");
   });
@@ -74,6 +81,7 @@ describe("Esoteria's desktop apps a build carries", () => {
       GOOGLE_DESKTOP_CLIENT_ID: NOT_GIVEN,
       GOOGLE_DESKTOP_CLIENT_SECRET: NOT_GIVEN,
       MS_DESKTOP_CLIENT_ID: "made-up-microsoft-id",
+      SLACK_DESKTOP_CLIENT_ID: NOT_GIVEN,
     });
   });
 
