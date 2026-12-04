@@ -5,7 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 import { KeyShortcut } from "../../src/main/key-shortcut";
 import { KeyGesture } from "../../src/main/hotkeys";
 import { KeyChoicesRunner } from "../../src/main/key-choices";
-import { type Chord, DEFAULT_KEYS, type KeyChoices } from "../../src/shared/keys";
+import {
+  type Chord,
+  DEFAULT_KEYS,
+  type KeyChoices,
+  type KeyName,
+  defaultKeys,
+} from "../../src/shared/keys";
 
 class FakeShortcuts {
   readonly registered = new Set<string>();
@@ -42,6 +48,7 @@ function runner(saved: KeyChoices = DEFAULT_KEYS, platform = "darwin") {
   const armed: KeyChoices[] = [];
   const told: KeyChoices[] = [];
   const capturing: boolean[] = [];
+  const takenSaid: KeyName[][] = [];
   const actions: { key: string; kind: string }[] = [];
   const gestures = {
     compose: new KeyGesture("compose", (action) =>
@@ -70,6 +77,7 @@ function runner(saved: KeyChoices = DEFAULT_KEYS, platform = "darwin") {
     tapArmed: () => ready,
     changed: (choices) => told.push(choices),
     capturing: (on) => capturing.push(on),
+    taken: (keys) => takenSaid.push(keys),
   });
   return {
     keys,
@@ -79,6 +87,7 @@ function runner(saved: KeyChoices = DEFAULT_KEYS, platform = "darwin") {
     gestures,
     actions,
     capturing,
+    takenSaid,
     saved: () => kept,
     failArm: () => {
       armOk = false;
@@ -168,6 +177,40 @@ describe("the keys the rep chooses", () => {
     await expect(keys.choose({ ...DEFAULT_KEYS, dictate: optionShiftD })).resolves.toBeNull();
     expect(keys.capturing).toBe(false);
     expect([...shortcuts.registered].sort()).toEqual(["Alt+Shift+D", "Alt+Space"]);
+  });
+
+  it("a key another app held stops being said once the user chooses one that is free", async () => {
+    const { keys, shortcuts, takenSaid } = runner(defaultKeys("linux"), "linux");
+    shortcuts.taken.add("Alt+Space");
+    expect(keys.hold()).toEqual(["compose"]);
+    expect(takenSaid.at(-1)).toEqual(["compose"]);
+    keys.capture(true);
+    await expect(
+      keys.choose({ ...defaultKeys("linux"), compose: optionShiftD }),
+    ).resolves.toBeNull();
+    expect(takenSaid.at(-1)).toEqual([]);
+  });
+
+  it("on Linux and Windows a chord another app holds is named as their keyboards print it", async () => {
+    for (const platform of ["linux", "win32"]) {
+      const { keys, shortcuts } = runner(defaultKeys(platform), platform);
+      keys.hold();
+      shortcuts.taken.add("Alt+Shift+D");
+      await expect(keys.choose({ ...defaultKeys(platform), dictate: optionShiftD })).resolves.toBe(
+        "Another app holds Alt+Shift+D. Kept the current keys.",
+      );
+    }
+  });
+
+  it("Dictate can be changed while another app still holds Talk to Atlas's key", async () => {
+    const { keys, shortcuts, takenSaid, saved } = runner(defaultKeys("linux"), "linux");
+    shortcuts.taken.add("Alt+Space");
+    keys.hold();
+    const next = { ...defaultKeys("linux"), dictate: optionShiftD };
+    await expect(keys.choose(next)).resolves.toBeNull();
+    expect(saved()).toEqual(next);
+    expect([...shortcuts.registered]).toEqual(["Alt+Shift+D"]);
+    expect(takenSaid.at(-1)).toEqual(["compose"]);
   });
 
   it("can be changed on Windows", async () => {

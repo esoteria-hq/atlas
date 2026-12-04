@@ -123,6 +123,24 @@ describe("a chord refused", () => {
     );
   });
 
+  it("on Linux and Windows names the key as their keyboards print it", () => {
+    for (const platform of ["linux", "win32"]) {
+      expect(
+        refusal({ chord: chord("KeyE", { ctrl: true }), which: "dictate", other, platform }),
+      ).toBe("Ctrl+E moves or edits text when you type.");
+    }
+    expect(
+      refusal({
+        chord: chord("KeyC", { meta: true }),
+        which: "compose",
+        other: DEFAULT_KEYS.dictate,
+        platform: "linux",
+      }),
+    ).toBe(
+      "Win with a letter is a shortcut the system already uses. Add Alt, or pick another combo.",
+    );
+  });
+
   it("when it is the other key", () => {
     expect(refusal({ chord: other, which: "dictate", other: other })).toBe(
       "That is the Talk to Atlas key (⌥Space).",

@@ -164,6 +164,50 @@ describe("the keys on Linux", () => {
     expect(statuses()).toContain("Dictate is now Alt+Shift+Space.");
   });
 
+  it("another app holding Alt+Shift+Space: Dictate names Ctrl+Shift+Space, the key it is on, and says why", async () => {
+    const keys = new FakeKeys();
+    keys.choices = defaultKeys("linux");
+    keys.health = {
+      ...HEALTHY,
+      trouble: "helper_missing",
+      backup: { code: "Space", keycode: 49, modifiers: ["control", "shift"] },
+    };
+    await openKeys(keys, "linux");
+    const dictate = card("Dictate");
+    expect(within(dictate).getByText("Ctrl+Shift+Space")).toBeInTheDocument();
+    expect(within(dictate).queryByText("Alt+Shift+Space")).toBeNull();
+    expect(dictate).toHaveTextContent(
+      "Another app uses Alt+Shift+Space, so Dictate is on Ctrl+Shift+Space.",
+    );
+  });
+
+  it("another app holding every key Dictate can take: says so, and Choose another key opens its picker", async () => {
+    const keys = new FakeKeys();
+    keys.choices = defaultKeys("linux");
+    keys.health = { ...HEALTHY, trouble: "helper_missing", backup: null, taken: ["dictate"] };
+    const { user } = await openKeys(keys, "linux");
+    const here = await screen.findByRole("region", { name: "Another app uses Alt+Shift+Space." });
+    await user.click(within(here).getByRole("button", { name: "Choose another key" }));
+    expect(within(card("Dictate")).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+  });
+
+  it("another app holding Alt+Space: says so, and Choose another key opens Talk to Atlas's picker", async () => {
+    const keys = new FakeKeys();
+    keys.choices = defaultKeys("linux");
+    keys.health = {
+      ...HEALTHY,
+      trouble: "helper_missing",
+      backup: { code: "Space", keycode: 49, modifiers: ["option", "shift"] },
+      taken: ["compose"],
+    };
+    const { user } = await openKeys(keys, "linux");
+    const here = await screen.findByRole("region", { name: "Another app uses Alt+Space." });
+    await user.click(within(here).getByRole("button", { name: "Choose another key" }));
+    expect(
+      within(card("Talk to Atlas")).getByRole("button", { name: "Cancel" }),
+    ).toBeInTheDocument();
+  });
+
   it("Talk to Atlas can't take Dictate's Alt+Shift+Space", async () => {
     const { user, keys } = await onLinux();
     await user.click(within(card("Talk to Atlas")).getByRole("button", { name: "Change" }));
@@ -398,6 +442,17 @@ it("binds a modifier-only Compose shortcut on release", async () => {
       modifiers: ["option", "shift"],
     }),
   );
+});
+
+it("on Linux names the modifiers held while picking as its keyboard prints them", async () => {
+  const keys = new FakeKeys();
+  keys.choices = defaultKeys("linux");
+  const { user } = await openKeys(keys, "linux");
+  await user.click(within(card("Talk to Atlas")).getByRole("button", { name: "Change" }));
+  fireEvent.keyDown(window, { key: "Control", code: "ControlLeft", ctrlKey: true });
+  fireEvent.keyDown(window, { key: "Alt", code: "AltLeft", ctrlKey: true, altKey: true });
+  expect(await within(card("Talk to Atlas")).findByText("Ctrl+Alt")).toBeInTheDocument();
+  expect(card("Talk to Atlas")).not.toHaveTextContent(/[⌃⌥⇧⌘]/);
 });
 
 it("captures sided modifiers as one gesture and ignores the remaining releases", async () => {

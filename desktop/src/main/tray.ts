@@ -1,6 +1,7 @@
 // The native menu bar and system tray: Atlas's status, voice, meetings, pages, updates, Save a debug
 // report… off a Mac, and Quit.
-import { systemAccelerator, keyNameFor, defaultKeys } from "../shared/keys";
+import { systemAccelerator, defaultKeys } from "../shared/keys";
+import { HEALTHY, type KeysHealth, dictateKeyWord } from "../shared/key-health";
 import { app, Menu, type MenuItemConstructorOptions, nativeImage, Tray } from "electron";
 import { join } from "node:path";
 import type { MeetingCaptureState } from "../contract/generated";
@@ -25,6 +26,8 @@ export interface TrayState {
   compose: "idle" | "listening" | "finishing" | "working" | "review" | "answer" | "questions";
   /** The keys chosen on this computer; the defaults when absent. */
   keys?: KeyChoices;
+  /** Whether the keys work, and the backup Dictate is on; healthy when absent. */
+  keysHealth?: KeysHealth;
   meeting: MeetingCaptureState;
   update: UpdateState;
 }
@@ -120,7 +123,7 @@ export function voiceItems(ports: TrayPorts, state: TrayState): MenuItemConstruc
     {
       // A chord sits in the menu's key column like Compose's; fn and Right Ctrl aren't chords a
       // menu can show there, so they ride the words in brackets.
-      label: `${state.dictate === "listening" ? "Stop dictation" : state.dictate === "working" ? "Finishing dictation…" : "Start dictation"}${dictateChord ? "" : ` (${keyNameFor({ key: keys.dictate, platform: process.platform })})`}`,
+      label: `${state.dictate === "listening" ? "Stop dictation" : state.dictate === "working" ? "Finishing dictation…" : "Start dictation"}${dictateChord ? "" : ` (${dictateKeyWord(keys, state.keysHealth ?? HEALTHY, process.platform)})`}`,
       ...(dictateChord && { accelerator: dictateChord, registerAccelerator: false }),
       enabled:
         state.dictate === "listening" ||

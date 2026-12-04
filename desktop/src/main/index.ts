@@ -506,7 +506,10 @@ function startKeys({
     signIn,
   });
   const { controller } = compose;
-  const keyChoices = startKeyChoices(helper, dictate, compose, (on) => keyWatch.capturing(on));
+  const keyChoices = startKeyChoices(helper, dictate, compose, {
+    capturing: (on) => keyWatch.capturing(on),
+    taken: (keys) => keyWatch.setTaken(keys),
+  });
   const keyWatch = startKeyWatch(helper, dictate, keyChoices);
   interruptKeys = () => {
     dictate.gesture.interrupt();
@@ -545,6 +548,7 @@ function startKeys({
       dictate: dictate.controller.state,
       compose: controller.state,
       keys: keyChoices.choices,
+      keysHealth: keyWatch.now,
     }),
     dictate: () => {
       onUse();
@@ -610,7 +614,7 @@ function startKeyChoices(
   helper: Helper,
   dictate: Dictate,
   compose: Compose,
-  capturing: (on: boolean) => void,
+  keyWatch: { capturing(on: boolean): void; taken(keys: KeyName[]): void },
 ): KeyChoicesRunner {
   const dictateShortcut = new KeyShortcut({
     key: "dictate",
@@ -633,9 +637,10 @@ function startKeyChoices(
         tell(window.webContents, keysEdge.channels.changed, keptKeyChoices(choices));
     },
     capturing: (on) => {
-      capturing(on);
+      keyWatch.capturing(on);
       void helper.suspendKeys(on);
     },
+    taken: keyWatch.taken,
   });
   answerKeyChoices(runner);
   return runner;
@@ -729,7 +734,6 @@ function finishKeySetup(
   void onboarded
     .then(() => {
       const held = keyChoices.hold();
-      keyWatch.setTaken(held);
       // A key another app holds is said in Settings › Keys and the menu bar, never by opening the
       // capsule unasked (P13).
       for (const taken of held)

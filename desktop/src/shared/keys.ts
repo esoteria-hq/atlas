@@ -522,7 +522,7 @@ export function refusal({
     return "Windows exposes the middle and two side mouse buttons. Pick one of those.";
   if (chord.kind === "modifiers" || chord.kind === "mouse") return null;
   if (chord.code === "Tab") return "Tab moves between windows and fields.";
-  const name = chordName(chord);
+  const name = keyNameFor({ key: chord, platform });
   const held = new Set(
     GROUPS.filter((group) =>
       chord.modifiers.some((modifier) => modifier === group || modifier.startsWith(`${group}_`)),
@@ -547,6 +547,8 @@ export function refusal({
   if (letter && chord.modifiers.join() === "control" && EDITING_LETTERS.has(letter))
     return `${name} moves or edits text when you type.`;
   if (!fKey && held.has("command") && !held.has("option") && !held.has("control"))
-    return "⌘ with a letter is a shortcut every app already uses (copy, paste, save…). Add ⌥, or pick another combo.";
+    return pcKeyNames(platform)
+      ? "Win with a letter is a shortcut the system already uses. Add Alt, or pick another combo."
+      : "⌘ with a letter is a shortcut every app already uses (copy, paste, save…). Add ⌥, or pick another combo.";
   return null;
 }

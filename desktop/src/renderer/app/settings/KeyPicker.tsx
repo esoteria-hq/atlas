@@ -14,7 +14,6 @@ import {
   type Modifier,
   keyOf,
   modeOf,
-  modifierNames,
   refusal,
   sameChord,
   withKey,
@@ -46,11 +45,14 @@ export const modeWords = (which: KeyName, mode: KeyMode): string =>
 export function KeyPicker({
   which,
   choices,
+  keyName = keyNameFor({ key: keyOf(choices, which), platform: window.atlas.platform }),
   onChoose,
   listening = false,
   children,
 }: {
   which: KeyName;
+  /** The key as it is pressed now, where that isn't the one chosen (Dictate's backup on Linux). */
+  keyName?: string;
   /** Opens listening for a new chord: a Settings notice asked for another key. */
   listening?: boolean;
   choices: KeyChoices;
@@ -105,9 +107,7 @@ export function KeyPicker({
             {!holds && ` ${modeWords(which, "tap")}`}
           </span>
         </span>
-        {!capturing && (
-          <kbd className="kc">{keyNameFor({ key: current, platform: window.atlas.platform })}</kbd>
-        )}
+        {!capturing && <kbd className="kc">{keyName}</kbd>}
         {holds && (
           <ModeChoice
             which={which}
@@ -278,7 +278,14 @@ function Capture({
   }, [distinguish]);
   return (
     <div ref={area} role="status" className="flex min-h-[52px] flex-wrap items-center gap-2">
-      {held.length > 0 && <BigKey>{modifierNames(held)}</BigKey>}
+      {held.length > 0 && (
+        <BigKey>
+          {keyNameFor({
+            key: { kind: "modifiers", modifiers: held },
+            platform: window.atlas.platform,
+          })}
+        </BigKey>
+      )}
       <span className="text-meta text-ink-2">
         {held.length
           ? "Release to use these modifiers, or press another key"
