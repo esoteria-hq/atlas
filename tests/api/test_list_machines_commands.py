@@ -45,6 +45,15 @@ def test_on_linux_alone_the_message_says_nothing_of_commands(
     assert "Read reaches the files of esoteria-dev through machineId engine" in listed["message"]
 
 
+def _shell_without_a_mac(words: str) -> list[str]:
+    """Each clause of `words` that tells of Shell and names no Mac."""
+    return [
+        clause
+        for clause in re.split(r"[.:;]\s", words)
+        if "Shell" in clause and not re.search(r"\bMac\b", clause)
+    ]
+
+
 def test_a_mac_beside_the_engines_own_device_still_needs_commands_for_shell(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
@@ -56,7 +65,22 @@ def test_a_mac_beside_the_engines_own_device_still_needs_commands_for_shell(
     ):
         listed = run_tool(fake_openai, rpc, "ListMachines", {}).result
 
-    assert listed["message"].startswith("2 registered. Shell needs Commands switched on there.")
+    assert "Commands switched on there" in listed["message"]
+    assert _shell_without_a_mac(listed["message"]) == []
+
+
+def test_a_windows_pc_with_commands_beside_a_mac_is_never_offered_shell(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    # Live 2026-12-04 (run 2026-12-04-13-02-42-3361040) DeepSeek passed the PC's machineId to
+    # Shell when this said "Shell needs Commands switched on there" beside a PC with Commands on.
+    with (
+        mac_on_the_line(client, "mac_files"),
+        mac_on_the_line(client, "mac_commands", device_id="pc-1", name="PC", platform="windows"),
+    ):
+        listed = run_tool(fake_openai, rpc, "ListMachines", {}).result
+
+    assert _shell_without_a_mac(listed["message"]) == []
 
 
 def test_a_mac_alone_is_told_shell_needs_commands_as_before(
@@ -82,3 +106,4 @@ def test_the_description_says_shell_needs_commands_only_of_a_mac() -> None:
 
     assert description is not None and "Shell needs Commands" in description
     assert _claims_without_a_mac(description) == []
+    assert _shell_without_a_mac(description) == []
