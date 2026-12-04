@@ -164,7 +164,10 @@ The Rolodex's page tools, Rolodex notes, the log and a Rolodex reading's toolset
   changed in a span in the folders the user lets Atlas read on its own (each at most 20 MB and 250
   pages), newest first, a page at a time, each with its path, size, when it changed in the user's
   zone and its pages, with `unreadable_folders` when macOS keeps Atlas out of one; each is read with
-  `Read` with a `machineId`. `rolodex_uploads.py`: `ReadRolodexUpload {upload, from_line, lines}` reads a
+  `Read` with a `machineId`. While a Mac app and the engine's own Device both read Files it also
+  takes a `machineId` and asks that computer, as no ask reaches more than one: a reading that lists
+  changed documents is told each computer's `machineId` and to log how far it read only once each
+  answered, and the hourly check asks each (`api/rolodex_computers.py`). `rolodex_uploads.py`: `ReadRolodexUpload {upload, from_line, lines}` reads a
   file the user handed in (`u_…`) a part at a time (200 lines by default, 500 at most; the header
   is line 1; `from_line` also as `"201"` or `201.0`), saying whether more follow, or where the
   file ends when asked past it.
