@@ -4,7 +4,8 @@ Mac), with Files on while a folder of it is open, and told again at each pass wh
 switches a folder or a folder comes or goes, as a Mac's switches are, so the Rolodex's readings
 read a folder newly open; and what the model and the user call that computer
 (`files_computer`: a computer, or a PC under Windows, and the Mac too while a Mac app has Files
-on, even asleep; and whether a Mac app has Commands on, which Shell tells of)
+on, even asleep; whether a Mac app has Commands on, which Shell tells of; and whether a Windows
+app is remembered, which records Glances as a Mac app does)
 (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md)."""
 
 import platform as platforms
@@ -83,9 +84,19 @@ class EngineDevice:
             local_folders.computer_platform(self._platform, kernel),
             beside_a_mac=_a_mac_with(database, "mac_files"),
             mac_commands=_a_mac_with(database, "mac_commands"),
+            beside_a_windows_app=_a_windows_app(database),
         )
 
 
 def _a_mac_with(database: sqlite3.Connection, connector: str) -> bool:
     """Whether a Mac app is remembered with `connector` on, awake or asleep."""
     return any(mac.platform == "macos" for mac in stored.with_connector(database, connector))
+
+
+def _a_windows_app(database: sqlite3.Connection) -> bool:
+    """Whether a Windows app is remembered, awake or asleep. The engine's own Device on a PC says
+    Windows too, but it is no app."""
+    return any(
+        device.platform == "windows" and device.id != ENGINE_DEVICE_ID
+        for device in stored.listed(database)
+    )

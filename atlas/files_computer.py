@@ -18,26 +18,35 @@ WORDS: Mapping[str, str] = {"macos": "Mac", "windows": "PC", "linux": "computer"
 class FilesComputers:
     """The computers whose files Files reads: the one the engine's own Device reads, by its
     platform (None: it reads none), and whether a Mac app answers for a Mac's (remembered with
-    Files on, awake or asleep); and whether a Mac app runs Shell's commands (remembered with
-    Commands on)."""
+    Files on, awake or asleep); whether a Mac app runs Shell's commands (remembered with Commands
+    on); and whether a Windows app is remembered, whatever is switched on there."""
 
     engine: str | None = None
     mac: bool = True
     commands: bool = True
+    windows_app: bool = False
 
 
 _computers = FilesComputers()
 
 
 def engine_reads_on(
-    platform: str | None, *, beside_a_mac: bool = False, mac_commands: bool = False
+    platform: str | None,
+    *,
+    beside_a_mac: bool = False,
+    mac_commands: bool = False,
+    beside_a_windows_app: bool = False,
 ) -> None:
     """The engine's own Device answers for the files of a computer on `platform` (as the device
     line names it), `beside_a_mac` app that answers for a Mac's; None where only a Mac app does.
-    `mac_commands`: a Mac app runs Shell's commands there."""
+    `mac_commands`: a Mac app runs Shell's commands there. `beside_a_windows_app`: a Windows app
+    is remembered on the device line."""
     global _computers
     _computers = FilesComputers(
-        platform, platform is None or beside_a_mac, platform is None or mac_commands
+        platform,
+        platform is None or beside_a_mac,
+        platform is None or mac_commands,
+        beside_a_windows_app,
     )
 
 
@@ -51,10 +60,11 @@ def on_a_mac() -> bool:
     return _computers.mac
 
 
-def a_mac_app() -> bool:
-    """Whether a Mac app is the user's (remembered with Files or Commands on): only it records
-    Glances and the other things a Mac alone has."""
-    return _computers.mac or _computers.commands
+def an_app_records_glances() -> bool:
+    """Whether an app that records Glances is the user's: a Mac app (remembered with Files or
+    Commands on), or a Windows app, even before Glances is switched on there, since a PC starts
+    with it off. Off both, as on Linux, nothing ever records one."""
+    return _computers.mac or _computers.commands or _computers.windows_app
 
 
 def both() -> bool:

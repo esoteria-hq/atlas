@@ -157,8 +157,8 @@ register(
     "SearchGlances",
     _SEARCH,
     search_glances,
-    # The Mac app records Glances; off a Mac with none, there are none to search.
-    check_fn=files_computer.a_mac_app,
+    # A Mac or Windows app records Glances; with neither, there are none to search.
+    check_fn=files_computer.an_app_records_glances,
     namespace="atlas",
     step=_on_the_computer("search", "what you looked at on your"),
     status="remembering",
@@ -167,7 +167,7 @@ register(
     "ReadGlance",
     _READ,
     read_glance,
-    check_fn=files_computer.a_mac_app,
+    check_fn=files_computer.an_app_records_glances,
     namespace="atlas",
     step=_on_the_computer("read", "something you looked at on your"),
     status="remembering",
