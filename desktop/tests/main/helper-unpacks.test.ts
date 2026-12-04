@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const spawned = vi.hoisted(() => [] as { env?: NodeJS.ProcessEnv }[]);
 
-vi.mock("electron", () => ({ app: { isPackaged: true, getAppPath: () => "/dev/desktop" } }));
+vi.mock("electron", () => ({ app: { isPackaged: false, getAppPath: () => "/dev/desktop" } }));
 vi.mock("node:child_process", () => ({
   spawn: (_file: string, _args: string[], options: { env?: NodeJS.ProcessEnv }) => {
     spawned.push(options);

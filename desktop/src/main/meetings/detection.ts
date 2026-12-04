@@ -1,5 +1,6 @@
 // Microphone ownership plus browser tabs, window titles and calendar evidence detect live calls.
 import { execFile } from "node:child_process";
+import { helperEnvironment } from "../helper/unpacking";
 import type { Meeting } from "../../contract/generated";
 import { browserName, CALL_APPS, roomUrls, titleRoom } from "./detection-apps";
 export type ProbeCommand = (binary: string, args: string[]) => Promise<string | null>;
@@ -13,7 +14,7 @@ const run: ProbeCommand = (binary, args) =>
     execFile(
       binary,
       args,
-      { timeout: 4000, maxBuffer: 64 * 1024, windowsHide: true },
+      { timeout: 4000, maxBuffer: 64 * 1024, windowsHide: true, env: helperEnvironment() },
       (error, stdout) => resolve(error ? null : stdout.trim()),
     ),
   );
