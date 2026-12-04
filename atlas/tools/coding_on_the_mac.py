@@ -81,35 +81,42 @@ _BROWSER = (
     " does this itself); its own sandbox can't start inside the Mac's."
 )
 # What a job on the Mac is told beside the user's task: the same work as on the cloud computer,
-# kept in its own folder, with the push rules the server can't enforce there.
+# kept in its own folder, and what Atlas does with its Work branch, which no rule of git binds
+# (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 _BRIEF = (
     "Atlas, the user's assistant, handed you this coding job on the user's Mac. The repository is"
     " the folder you work in, {what}, on its Work branch {branch}. Work only in"
     " it: the Mac refuses a write anywhere else but its temporary folders and build caches, the"
     " user's own copies of their repositories included. Find the cause before you"
     " change anything, make the change the task asks for, run the tests, and commit your work on"
-    " this branch with clear messages as you go; don't switch branches or rewrite commits already"
-    " made." + _SKILLS + SHOW_IT_AND_SUM_UP + _BROWSER + ASK_THE_USER
+    " this branch with clear messages as you go: it is the branch Atlas pushes."
+    + _SKILLS
+    + SHOW_IT_AND_SUM_UP
+    + _BROWSER
+    + ASK_THE_USER
 )
 _PUSHED = (
     " When you're done, Atlas pushes this branch with the user's own GitHub sign-in on this Mac"
     " and opens its pull request from your summary. You have no GitHub sign-in here, so don't"
-    " push or open one yourself. Only this Work branch is pushed, never with force, so don't amend"
-    " or rebase what you committed, and nothing is pushed when a commit changes anything under"
-    " .github/."
+    " push or open one yourself. Only this Work branch is pushed, as it stands then, amended or"
+    " rebased commits included, over Atlas's own earlier push of it but never over one someone"
+    " else made."
 )
 _STAYS = (
     " This repository is new and stays in its folder on the user's Mac; there is nothing to push."
 )
-# A Project folder's job: its branch ends in the user's project, which shares its git data with
-# the side copy; the Mac lets it change only its own branch there.
+# A Project folder's job: its branch ends in the user's project, whose git data the side copy
+# shares with the user's own checkout.
 _IN_THE_PROJECT = (
     " When you're done, the branch is in the user's project, and Atlas pushes it with the user's"
     " own sign-in when the project has a remote, opening its pull request from your summary when"
     " that is on GitHub. You have no sign-in here, so don't push or open one yourself. Only this"
-    " Work branch is pushed, never with force, so don't amend or rebase what you committed, and"
-    " nothing is pushed when a commit changes anything under .github/. Make no other branch, tag"
-    " or stash: the project's are the user's, and the Mac refuses them."
+    " Work branch is pushed, as it stands then, amended or rebased commits included, over Atlas's"
+    " own earlier push of it but never over one someone else made. The project's git data is"
+    " shared with the user's own checkout: any git command works here (stash, tag, other"
+    " branches, rebase, gc), and the branches, tags and stashes you see are the user's too. Its"
+    " settings, hooks and info/ can't be written from here, so git config, git remote add and git"
+    " branch -m fail."
 )
 
 

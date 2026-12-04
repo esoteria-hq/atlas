@@ -128,9 +128,11 @@ def test_always_allow_reviews_the_launch_once_and_the_jobs_end_over_the_line_wak
         assert "Rowan's MacBook Pro" in launched["message"]
         assert (start["agent"], start["repo"], start["prompt"]) == ("atlas", "acme/private", FIX)
         assert start["work_branch"] == f"atlas/{job_id}"
-        # The push rules the desktop keeps there, and that the job has no GitHub sign-in to push.
+        # How the desktop pushes its branch there, with no git rules for the job, and that the job
+        # has no GitHub sign-in to push.
         brief = start["brief"]
-        assert f"atlas/{job_id}" in brief and ".github/." in brief and "force" in brief
+        assert f"atlas/{job_id}" in brief and "amended or rebased commits included" in brief
+        assert "never with force" not in brief and ".github/" not in brief
         assert "no GitHub sign-in here" in brief and "refuses a write anywhere else" in brief
         # The coding skills the desktop gives the job in its folder, named as on the cloud computer.
         for skill in SKILLS:

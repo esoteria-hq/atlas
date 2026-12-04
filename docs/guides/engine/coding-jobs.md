@@ -152,9 +152,14 @@ or several are said, and nothing starts). A picked Repository is cloned as befor
 carries `folder` and `starting_ref`; the job keeps the folder in `coding_jobs.folder` and the
 project's name in `repo`, so `Job.project` names the project and its folder for the model, and its
 card the project's name alone. The approval card has a Folder line. The desktop checks the folder
-and makes the side copy (`desktop/src/main/coding-jobs/side-copy.ts`), its box writes only the
-part of the project's git folder a commit needs, and the end's `not_pushed` says where the branch
-is when nothing opened a pull request. `CodingAgent` delete of a Mac job (`coding_job_asks.delete`)
+and makes the side copy (`desktop/src/main/coding-jobs/side-copy.ts`), its box writes all of the
+project's git folder but its settings, hooks, `info/`, submodules' git folders, alternates, each
+worktree's pointer files and lock, the folders above those, the user's checkout's `HEAD` and
+`index` and other worktrees' (`box.ts`, `projectGitRules`), so any git command works there; the
+end's `not_pushed` says where the branch is when nothing opened a pull request, and
+`pushed_users_commits` how many of the user's own commits the branch's first push took to the
+origin, which the end's notice tells the model (`harness/coding_job_news.py`) and `get` shows
+(`tools/coding_job_views.py`). `CodingAgent` delete of a Mac job (`coding_job_asks.delete`)
 stops it if it works, then sends `coding.remove` (`coding_on_the_mac.remove`): the desktop removes
 the job's folder, a clone's or a new project's too, and a Project folder's git prunes the side
 copy (`desktop/src/main/coding-jobs/clear-away.ts`); a Mac that doesn't answer or refuses leaves
@@ -330,10 +335,15 @@ a new project a private Repository on the user's account and pushes the job's wo
 (`made`, `published_as_new`). The code asks for `repo_name`, `visibility: private` and
 `confirm: true`; that the user named the Repository first is the model's instruction
 (`tools/coding_agent.py`), not a check. The token never leaves the server. On the Mac the app
-clones and pushes with the user's own git and `gh` sign-in, outside the job's box, keeping the
-same rules (`desktop/src/main/coding-jobs/push.ts`), only on a picked Repository
-(`tools/coding_on_the_mac.py`, `_picked_repository`), and publishes no new project. These
-rules bind Atlas's own pushes, not the job. A job itself can clone any public repository over the
+clones a picked Repository (`tools/coding_on_the_mac.py`, `_picked_repository`) and pushes with
+the user's own git and `gh` sign-in, outside the job's box, to that Repository or a Project
+folder's origin, and publishes no new project. It pushes only the Work branch, but none of the
+server's other rules hold there: the branch goes whatever it changes (`.github/` too) and however
+the job rewrote it, leased on the commit Atlas last pushed it at (`--force-with-lease`, kept in
+the job's record), so nobody else's push to it is overwritten
+(`desktop/src/main/coding-jobs/push.ts`,
+`docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md`). The
+cloud computer's jobs keep the server's rules. These rules bind Atlas's own pushes, not the job. A job itself can clone any public repository over the
 internet, and reach any repository a token it is given or finds opens: one saved under a name
 `_GITHUB_TOKEN` doesn't catch and named in `secret_names`, one a tool keeps outside the emptied
 or off-limits folders, or, in a Mac job of the user's own Claude Code, gh's token in the keychain

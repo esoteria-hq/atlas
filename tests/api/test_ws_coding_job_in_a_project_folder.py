@@ -77,6 +77,19 @@ def test_a_launch_with_a_folder_starts_the_job_in_a_side_copy_of_that_project(
     assert card["project"] == "billing"
 
 
+def test_its_brief_says_any_git_command_works_and_how_its_branch_is_pushed_with_no_git_rules(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        _, _, start = launched_always(client, rpc, fake_openai, mac, IN_BILLING)
+
+    brief = start["brief"]
+    assert "any git command works here (stash, tag, other branches, rebase, gc)" in brief
+    assert "amended or rebased commits included" in brief
+    for gone in ("never with force", ".github/", "Make no other branch", "don't switch branches"):
+        assert gone not in brief
+
+
 def test_the_end_says_how_many_of_the_users_own_unpushed_commits_went_with_the_push(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

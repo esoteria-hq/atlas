@@ -884,7 +884,7 @@ A second working copy of one of the user's Project folders, made for a Coding jo
 _Avoid_: worktree (in what the user reads), clone, sandbox copy
 
 **Work branch**:
-A branch Atlas made in a Repository or a Project folder for its own changes, the only place it writes code; the user's other branches change only through a pull request a person merges, or, in a Project folder, by the user's own hand.
+A branch Atlas made in a Repository or a Project folder for a Coding job's changes, the one branch Atlas pushes and opens a pull request from. Outside a Project folder the user's other branches change only through a pull request a person merges; in a Project folder they are shared with the job's Side copy, so a job there may also make, move or delete them, though only its Work branch leaves the Mac.
 _Avoid_: task branch, Atlas branch
 
 **CRM**:

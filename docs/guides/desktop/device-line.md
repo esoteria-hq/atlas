@@ -193,8 +193,8 @@ of the job's own, `/private/tmp/atlas-<12 hex of its id>` (`jobTemp`: short enou
 socket in it, which a folder in the job's would not be), made private before each start of its
 coding agent, the start refused when a link or another's or an open folder is already there, and
 removed once the job's run ends or Atlas quits, then, once done, the
-job's own Work branch pushed (never forced, nothing when a commit touches `.github/`) and its pull
-request opened with `gh pr create` when `gh` is signed in (else the branch is pushed and the end
+job's own Work branch pushed (leased on Atlas's last push of it, so a rewritten branch goes and
+someone else's push is kept; `.github/` changes too) and its pull request opened with `gh pr create` when `gh` is signed in (else the branch is pushed and the end
 says no pull request was opened). Stop (taken with Commands off), a day's time limit and quitting
 end its process group and any process it left working in its folder or its temporary folder
 (`strays.ts`); a follow-up
