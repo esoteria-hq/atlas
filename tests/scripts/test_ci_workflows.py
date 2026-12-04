@@ -604,11 +604,13 @@ def test_the_desktop_names_the_one_bun_the_repo_pins() -> None:
     assert desktop["packageManager"] == f"bun@{pinned}"
 
 
-# Linux checks kept on GitHub's machines, each for the reason its workflow gives.
+# Checks kept on GitHub's machines that name them otherwise, each for the reason its workflow gives.
 ON_GITHUB = {
     ("cloud-computer.yml", "conformance"): "ubuntu-22.04",
     # Each chip on its own GitHub machine (tests/scripts/test_docker_image_workflows.py).
     ("docker-image.yml", "build"): "${{ matrix.runner }}",
+    # Each PC chip on its own GitHub machine, x64 and ARM (windows-engine.yml).
+    ("windows-engine.yml", "engine"): "${{ matrix.runner }}",
 }
 
 

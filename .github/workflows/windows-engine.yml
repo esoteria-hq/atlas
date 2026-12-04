@@ -3,7 +3,11 @@ name: windows-engine
 # new profile and answers /health, then the engine tests that hold on Windows pass, the Windows
 # installer's among them. The list grows as each part of Atlas comes to Windows. pytest runs
 # directly, since scripts/check is bash. The installer is also read by PowerShell's parser on Linux.
+# Each runs on an x64 PC and on an ARM PC, where the engine is the same x64 program under Windows
+# 11's emulation, as install.ps1 installs it (docs/adr/2026-12-04-an-arm-pc-runs-atlas-native-and-its-engine-as-x64.md).
+# Run by hand (workflow_dispatch), each also installs Atlas for real with install.ps1.
 on:
+  workflow_dispatch:
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -24,12 +28,18 @@ concurrency:
 jobs:
   engine:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
       # The engine reads and writes its text files in the default encoding, which is UTF-8 only
       # in Python's UTF-8 mode on Windows.
       PYTHONUTF8: "1"
+      # The x64 Python on every PC, as install.ps1 names it ($Python).
+      UV_PYTHON: cpython-3.12-windows-x86_64-none
     defaults:
       run:
         shell: pwsh
@@ -37,6 +47,11 @@ jobs:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
       - run: uv sync --locked
+      - name: the engine's Python is x64
+        run: |
+          $built = .venv\Scripts\python.exe -c "import sysconfig; print(sysconfig.get_platform())"
+          "the engine's Python is built for $built, on a $env:PROCESSOR_ARCHITECTURE runner"
+          if ($built -ne "win-amd64") { throw "the engine's Python is built for $built, not x64" }
       - name: atlas serve answers /health
         run: |
           $env:ATLAS_HOME = Join-Path $env:RUNNER_TEMP "atlas-home"
@@ -100,6 +115,23 @@ jobs:
           tests/tools/test_rolodex_forget_keeps_out.py
           --deselect tests/integrations/test_file_text.py::test_a_page_renders_as_a_jpeg_whose_long_side_is_what_the_model_takes
           --deselect tests/integrations/test_file_text.py::test_a_page_the_pdf_doesnt_have_is_refused_with_a_reason
+      # Everything it downloads, Chrome for Testing among it: minutes and hundreds of megabytes, so
+      # only when run by hand.
+      - name: install.ps1 installs Atlas for real, then removes it
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          $env:ATLAS_HOME = Join-Path $env:RUNNER_TEMP "installed-home"
+          $dir = "$env:LOCALAPPDATA\atlas"
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install.ps1 -From $PWD -NoApp -Machine
+          $code = $LASTEXITCODE
+          if (Test-Path "$dir\install.log") { Get-Content "$dir\install.log" -Tail 40 }
+          if ($code -ne 0) { throw "install.ps1 exited $code" }
+          $built = & "$dir\code\.venv\Scripts\python.exe" -c "import sysconfig; print(sysconfig.get_platform())"
+          $chrome = ([xml](Get-Content -Raw "$dir\tasks\chrome.xml")).Task.Actions.Exec.Arguments -replace '.*--chrome ', ''
+          "installed engine's Python: $built; Atlas's Chrome: $chrome"
+          if ($built -ne "win-amd64") { throw "the installed engine's Python is built for $built, not x64" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install.ps1 -Uninstall -Machine
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 -Uninstall exited $LASTEXITCODE" }
 
   # scripts/install.ps1 runs in Windows PowerShell 5.1, which reads a file without a BOM in the
   # PC's own code page and knows none of PowerShell 7's newer syntax; pwsh 7 parses it here.
