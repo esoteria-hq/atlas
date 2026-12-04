@@ -3,11 +3,18 @@ name: windows-engine
 # new profile and answers /health, then the engine tests that hold on Windows pass, the Windows
 # installer's among them. The list grows as each part of Atlas comes to Windows. pytest runs
 # directly, since scripts/check is bash. The installer is also read by PowerShell's parser on Linux.
-# Each runs on an x64 PC and on an ARM PC, where the engine is the same x64 program under Windows
-# 11's emulation, as install.ps1 installs it (docs/adr/2026-12-04-an-arm-pc-runs-atlas-native-and-its-engine-as-x64.md).
-# Run by hand (workflow_dispatch), each also installs Atlas for real with install.ps1.
+# A PR runs them on an x64 PC. Run by hand or by the desktop release, they run on an ARM PC too
+# (about 27 minutes to the x64 PC's 9), where the engine is the same x64 program under Windows 11's
+# emulation, as install.ps1 installs it (docs/adr/2026-12-04-an-arm-pc-runs-atlas-native-and-its-engine-as-x64.md),
+# and each PC also installs Atlas for real.
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to check, by default the run's own
+        required: false
+        type: string
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -31,9 +38,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [windows-latest, windows-11-arm]
+        runner: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "windows-11-arm"]') }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: ${{ matrix.runner == 'windows-11-arm' && 50 || 30 }}
     env:
       # The engine reads and writes its text files in the default encoding, which is UTF-8 only
       # in Python's UTF-8 mode on Windows.
@@ -45,6 +52,8 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
       - run: uv sync --locked
       - name: the engine's Python is x64
@@ -76,10 +85,17 @@ jobs:
             Stop-Process -Id $engine.Id -Force
             Get-Content "$logs.out", "$logs.err"
           }
+      # install.ps1 picks an installed Google Chrome first, and PowerShell is told the real Program
+      # Files whatever the installer's tests say, so the runner's own is moved aside for them.
+      - name: the runner's Google Chrome moved aside
+        run: |
+          foreach ($folder in "$env:ProgramFiles\Google\Chrome", "${env:ProgramFiles(x86)}\Google\Chrome") {
+            if (Test-Path $folder) { Rename-Item $folder "$folder-aside"; "moved $folder aside" }
+          }
       # Known to fail on Windows: the page renderer's tests need Poppler, which the runner lacks.
       - name: engine tests that hold on Windows
         run: >
-          uv run pytest -p no:cacheprovider
+          uv run pytest -p no:cacheprovider -rs
           tests/test_file_locks.py
           tests/test_no_follow.py
           tests/test_config.py
@@ -116,9 +132,9 @@ jobs:
           --deselect tests/integrations/test_file_text.py::test_a_page_renders_as_a_jpeg_whose_long_side_is_what_the_model_takes
           --deselect tests/integrations/test_file_text.py::test_a_page_the_pdf_doesnt_have_is_refused_with_a_reason
       # Everything it downloads, Chrome for Testing among it: minutes and hundreds of megabytes, so
-      # only when run by hand.
+      # only when run by hand or by the release, whether or not the tests passed.
       - name: install.ps1 installs Atlas for real, then removes it
-        if: github.event_name == 'workflow_dispatch'
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
         run: |
           $env:ATLAS_HOME = Join-Path $env:RUNNER_TEMP "installed-home"
           $dir = "$env:LOCALAPPDATA\atlas"
@@ -144,6 +160,8 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
       - name: the Windows installer parses, in ASCII, with Windows PowerShell 5.1's syntax
         run: |
           $file = "scripts/install.ps1"

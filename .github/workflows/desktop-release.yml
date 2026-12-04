@@ -188,8 +188,13 @@ jobs:
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.yml
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/release.json
           if-no-files-found: error
+  # The engine's Windows checks, on x64 and on ARM, which a PR runs on x64 alone.
+  windows-engine:
+    uses: ./.github/workflows/windows-engine.yml
+    with:
+      ref: ${{ inputs.dry_run && github.sha || inputs.tag }}
   promote:
-    needs: build
+    needs: [build, windows-engine]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     environment: desktop-release
