@@ -54,7 +54,8 @@ describe("key names", () => {
     expect(says("darwin")).toBe(
       "Pick an F-key alone, or hold ⌘, ⌃ or ⌥ with that key, so typing never sets it off.",
     );
-    expect(says("linux")).toBe(says("win32"));
-    expect(says("linux")).toContain("hold Ctrl, Alt or Windows");
+    // The key with the logo as each calls it: Super on Linux, Windows on Windows.
+    expect(says("linux")).toContain("hold Ctrl, Alt or Super");
+    expect(says("win32")).toContain("hold Ctrl, Alt or Windows");
   });
 });
