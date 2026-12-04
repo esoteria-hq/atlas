@@ -9,14 +9,16 @@ waiting. In a chat a draft the rules cover still waits: the model sends it direc
 means to. A text goes without a card only when the user
 allowed its recipient or turned on Text anyone without asking. An invitation, a comment or a
 website send goes now whenever Auto Review lets it. Needs approval, the floor, and a Subagent's
-or a round's work keep the card; Always allow skips the review. With no reviewer in the run the
-review fails, so the card waits for the user (`tool_context.AutoReviewer`)."""
+or a round's work keep the card; Always allow skips the review, but in a run that has read
+outside content (`skips_review`). With no reviewer in the run the review fails, so the card waits
+for the user (`tool_context.AutoReviewer`)."""
 
 from atlas.store import action_reviews, permission_levels, task_directions, tasks, text_allowances
 from atlas.store import approvals as cards
 from atlas.store.approvals import Card
 from atlas.store.requested_actions import Allowed
 from atlas.tool_names import current_name
+from atlas.tools import outside_content
 from atlas.tools.action_decision import levels, send_rules
 from atlas.tools.action_decision.floor import clear_of_floor, send_clear, site_send_clear
 from atlas.tools.action_decision.run_rules import brings_no_card, drafts_only
@@ -97,6 +99,17 @@ def goes_now(card: Card, context: ToolContext, *, confirmed_draft: bool = False)
     elif not clear_of_floor(kind, payload):
         return False
     return True
+
+
+def skips_review(card: Card, context: ToolContext) -> bool:
+    """Whether `card`, passed on to Auto Review (`goes_now`, `edits.waits`), goes with no review
+    on the user's level: Always allow (Needs approval never passes a card on), but for a card
+    reaching people in a run that has read outside content (`outside_content.read`), which the
+    reviewer checks first: what others wrote may have asked for it
+    (docs/adr/2026-12-04-always-allow-sends-after-outside-content-are-reviewed.md)."""
+    if context.permission_level in (None, "auto_review"):
+        return False
+    return not (reaches_people(card) and outside_content.read(context))
 
 
 def sent_directly(kind: str, context: ToolContext) -> bool:

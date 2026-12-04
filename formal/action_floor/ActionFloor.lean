@@ -8,9 +8,13 @@ A card made for a call goes at once only if its policy passes it on to Auto Revi
 (`when_a_card_is_made.at_once`): the send policy for a card reaching people
 (`action_decision/sends.py`, `goes_now`), else the edit policy (`action_decision/edits.py`,
 `waits`), each reading the floor (`action_decision/floor.py`). `floorHolds` proves that no card
-the floor keeps is ever passed on, for every card and every setting. `main` prints the policy's
-answer for each representative card in `representatives` under every setting, the table
-`tests/tools/test_action_floor_proof.py` holds the Python to.
+the floor keeps is ever passed on, for every card and every setting. A card passed on meets the
+reviewer unless the user's level skips it (`sends.skips_review`): Always allow does, but never
+for a card reaching people in a run that has read outside content, which
+`outsideSendsMeetTheReviewer` proves
+(docs/adr/2026-12-04-always-allow-sends-after-outside-content-are-reviewed.md). `main` prints the
+policy's answer for each representative card in `representatives` under every setting, the
+table `tests/tools/test_action_floor_proof.py` holds the Python to.
 -/
 import Std.Tactic.BVDecide
 
@@ -106,6 +110,9 @@ structure Settings where
   /-- The user's Allow automatically rules name every recipient of an email or Slack draft
   (`send_rules.covered`). -/
   ruleCovers : Bool
+  /-- The run has read outside content (`outside_content.read`): its work didn't start from the
+  user's own words, or its session holds a result of a tool whose results are others' words. -/
+  readOutside : Bool
   deriving Repr
 
 /-- `floor.clear_of_floor`: Always allow may carry it out with no card. -/
@@ -181,6 +188,19 @@ def editGoes (c : Card) (s : Settings) : Bool :=
 def passedOn (c : Card) (s : Settings) : Bool :=
   if reachesPeople c then sendGoes c s else editGoes c s
 
+/-- `sends.skips_review`: a card passed on goes with no review on the user's level, Always
+allow (Needs approval never passes one on), but not a card reaching people in a run that has read
+outside content. -/
+def skipsReview (c : Card) (s : Settings) : Bool :=
+  (s.level == .alwaysAllow || s.level == .needsApproval) && !(reachesPeople c && s.readOutside)
+
+/-- The decision's answer: '0' the card waits for the user, '1' it is passed on (and, reaching
+people, meets the reviewer), '2' it reaches people, is passed on and goes on the user's level with
+no review. Whether an edit passed on meets the reviewer turns on its tool, which the model
+leaves out. -/
+def answer (c : Card) (s : Settings) : Char :=
+  if !passedOn c s then '0' else if reachesPeople c && skipsReview c s then '2' else '1'
+
 /-- The floor: what keeps its card whatever the user's settings say. -/
 def kept (c : Card) : Bool :=
   match c.kind with
@@ -235,6 +255,14 @@ theorem floorHolds (c : Card) (s : Settings) (h : kept c = true) : passedOn c s 
     | mk kind =>
       cases kind <;> simp_all [sendGoes, kept]
 
+/-- A send in a run that has read outside content never goes unreviewed, whatever the user's
+level: what others wrote may have asked for it. -/
+theorem outsideSendsMeetTheReviewer (c : Card) (s : Settings) (reach : reachesPeople c = true)
+    (outside : s.readOutside = true) : answer c s ≠ '2' := by
+  unfold answer
+  simp [skipsReview, reach, outside]
+  split <;> simp
+
 /-- The representative cards the Python test builds for real (`test_action_floor_proof.py`). -/
 def representatives : List (String × Card) := [
   ("email to one person", { kind := .email }),
@@ -285,7 +313,8 @@ def settings : List Settings := Id.run do
               for ta in bools do
                 for ao in bools do
                   for rc in bools do
-                    all := all.push ⟨lv, rr, gd, rk, dp, df, ta, ao, rc⟩
+                    for ro in bools do
+                      all := all.push ⟨lv, rr, gd, rk, dp, df, ta, ao, rc, ro⟩
   return all.toList
 
 def levelName : Level → String
@@ -300,18 +329,19 @@ def flag (b : Bool) : String := if b then "1" else "0"
 def settingName (s : Settings) : String :=
   s!"{levelName s.level} {flag s.reviewRequired}{flag s.guarded}{flag s.runKeepsCards} " ++
   s!"{dispatchName s.dispatched} {flag s.draftsOff}{flag s.textAllowed}{flag s.atlasOwn}" ++
-  s!"{flag s.ruleCovers}"
+  s!"{flag s.ruleCovers}{flag s.readOutside}"
 
 def quoted (s : String) : String := "\"" ++ s ++ "\""
 
 /-- The table: every setting's name, then each representative card's answers, one character per
-setting ("1": passed on to Auto Review), and whether the floor keeps it. -/
+setting (`answer`: "0" waits, "1" passed on to Auto Review, "2" passed on and goes unreviewed on
+the user's level), and whether the floor keeps it. -/
 def main : IO Unit := do
   let names := ", ".intercalate (settings.map (quoted ∘ settingName))
   IO.println s!"\{\"settings\": [{names}],"
   IO.println "\"cards\": {"
   let rows := representatives.map fun (name, c) =>
-    let answers := String.join (settings.map (flag ∘ passedOn c))
+    let answers := String.ofList (settings.map (answer c))
     s!"{quoted name}: \{\"kept\": {kept c}, \"passed_on\": {quoted answers}}"
   IO.println (",\n".intercalate rows)
   IO.println "}}"

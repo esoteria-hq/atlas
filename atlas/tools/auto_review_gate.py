@@ -40,7 +40,7 @@ from atlas.tools.action_decision.decision import (
 )
 from atlas.tools.action_decision.floor import app_input_clear
 from atlas.tools.action_decision.run_rules import brings_no_card, left_to_check
-from atlas.tools.action_decision.sends import direct_sends, reaches_people
+from atlas.tools.action_decision.sends import direct_sends, reaches_people, skips_review
 from atlas.tools.auto_review_calls import (
     APP_TOOL,
     AUTO_REVIEW_CARD,
@@ -436,14 +436,19 @@ async def _checked(
 ) -> Review | ReviewAnswer | Allowance | None:
     """What the check says in the call's place (the block, its card); else the reviewer's ALLOW, the
     user's earlier Allow that lets it go unreviewed (`Allowance`), or None when nothing checked it:
-    outside a run, on a decided card, or for an action set to Always allow or Needs approval. With
+    outside a run, on a decided card, or for an action set to Always allow or Needs approval (but
+    a card reaching people after outside content, `sends.skips_review`). With
     no reviewer every review fails into the user's card (`tool_context.AutoReviewer`). A call the
     floor `kept` (its reason) is blocked with no review, whatever the level, the rules or the
     reviewer, and only the user's Allow on its card lets it go."""
     task = context.task
     if task is None or context.run.decided_card:
         return None
-    if kept is None and context.permission_level not in (None, "auto_review"):
+    if kept is None and (
+        skips_review(holds, context)
+        if holds is not None
+        else context.permission_level not in (None, "auto_review")
+    ):
         return None
     # The user allowed exactly this call on its card, and the run makes it again now.
     if auto_review_blocks.use_allowance(

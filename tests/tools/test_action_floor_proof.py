@@ -2,8 +2,10 @@
 `floorHolds` says no card the floor keeps is passed on to Auto Review whatever the user's settings.
 Each representative card of the model's table is built for real and run through
 `when_a_card_is_made.at_once` under every setting the table lists; the answers must match, and a
-card the table marks kept is never passed on. The table is Lean's own output
-(`scripts/formal.py check action_floor` regenerates and compares it)."""
+card the table marks kept is never passed on. A card reaching people that is passed on goes to the
+real Auto Review gate with a reviewer that allows everything, so the answer says whether it met
+the reviewer or went on the user's level unreviewed (`sends.skips_review`). The table is Lean's
+own output (`scripts/formal.py check action_floor` regenerates and compares it)."""
 
 import asyncio
 import json
@@ -18,12 +20,14 @@ import pytest
 from atlas.memory.store import MemoryStore
 from atlas.store import auto_review_rules, run_kind, sessions, tasks, text_allowances
 from atlas.store.approvals import Card, create_card
+from atlas.store.requested_actions import Allowed
 from atlas.store.run_kind import Run
-from atlas.tools import auto_review_gate
+from atlas.tools import auto_review_gate, outside_content
 from atlas.tools.action_decision import sends, when_a_card_is_made
 from atlas.tools.action_decision.floor import keeps_its_card
 from atlas.tools.auto_review_calls import DispatchedCall
 from atlas.tools.registry import JsonObject, ToolContext
+from tests.fakes.scripted_reviewer import ScriptedReviewer, allow
 
 TABLE = json.loads(
     (Path(__file__).resolve().parents[2] / "formal/action_floor/table.json").read_text()
@@ -156,7 +160,8 @@ DISPATCHED = {"when_card_runs": "RunAppAction", "other": "DraftExternalMessage"}
 @dataclass(frozen=True)
 class Setting:
     """One setting as the table names it: `<level> <review required><guarded><run keeps
-    cards> <dispatched> <drafts off><text allowed><Atlas's own><a rule names its recipients>`."""
+    cards> <dispatched> <drafts off><text allowed><Atlas's own><a rule names its recipients><read
+    outside content>`."""
 
     level: str
     review_required: bool
@@ -167,12 +172,15 @@ class Setting:
     text_allowed: bool
     atlas_own: bool
     rule_covers: bool
+    read_outside: bool
 
     @classmethod
     def named(cls, name: str) -> "Setting":
         level, run, dispatched, user = name.split()
         review, guarded, keeps = (flag == "1" for flag in run)
-        drafts_off, text_allowed, atlas_own, rule_covers = (flag == "1" for flag in user)
+        drafts_off, text_allowed, atlas_own, rule_covers, read_outside = (
+            flag == "1" for flag in user
+        )
         return cls(
             level,
             review,
@@ -183,6 +191,7 @@ class Setting:
             text_allowed,
             atlas_own,
             rule_covers,
+            read_outside,
         )
 
 
@@ -211,6 +220,9 @@ def setting(monkeypatch: pytest.MonkeyPatch) -> list[Setting]:
     def rule_saved(*_args: object, **_kwargs: object) -> bool:
         return now[0].rule_covers
 
+    def read_outside(*_args: object) -> bool:
+        return now[0].read_outside
+
     def run(*_args: object, **_kwargs: object) -> Run:
         started_by = "atlas_initiated" if now[0].atlas_own else "user_request"
         return Run(trigger="chat", root_trigger="chat", started_by=started_by, session="chat")
@@ -222,9 +234,11 @@ def setting(monkeypatch: pytest.MonkeyPatch) -> list[Setting]:
     monkeypatch.setattr(text_allowances, "allowed", nobody_allowed)
     monkeypatch.setattr(auto_review_rules, "allows", rule_saved)
     monkeypatch.setattr(run_kind, "of", run)
+    monkeypatch.setattr(outside_content, "read", read_outside)
+    reviewed = auto_review_gate.as_its_card_runs
 
-    async def passed_on(_card: Card, _context: ToolContext) -> Any:
-        return PASSED_ON
+    async def passed_on(card: Card, context: ToolContext) -> Any:
+        return await reviewed(card, context) if sends.reaches_people(card) else PASSED_ON
 
     monkeypatch.setattr(auto_review_gate, "as_its_card_runs", passed_on)
     return now
@@ -268,6 +282,7 @@ def _context(database: sqlite3.Connection, task: tasks.Task, kind: str, s: Setti
         permission_level=None if s.level == "none" else s.level,  # pyright: ignore[reportArgumentType] - the table's level names are the store's
         review_required=s.review_required,
         dispatched=DispatchedCall(tool, {}, asks_approval=False),
+        auto_review=ScriptedReviewer(otherwise=allow()),
     )
 
 
@@ -286,7 +301,7 @@ def test_the_real_decision_answers_as_the_lean_model_for_every_card_and_setting(
             decided = await when_a_card_is_made.at_once(
                 card, _context(database, task, card.kind, s)
             )
-            found += "1" if decided is PASSED_ON else "0"
+            found += _answer(decided)
         return found
 
     for name, (kind, payload) in CARDS.items():
@@ -304,11 +319,22 @@ def test_the_real_decision_answers_as_the_lean_model_for_every_card_and_setting(
         expected = TABLE["cards"][name]
         found = asyncio.run(answers(card))
         if expected["kept"]:
-            assert "1" not in found, f"{name}: the floor keeps it, yet it was passed on"
+            assert set(found) == {"0"}, f"{name}: the floor keeps it, yet it was passed on"
         for s, lean, real in zip(TABLE["settings"], expected["passed_on"], found, strict=True):
             if lean != real:
                 differ.append(f"{name} under {s}: Lean {lean}, Python {real}")
     assert not differ, "\n".join(differ[:20])
+
+
+def _answer(decided: object) -> str:
+    """The Lean model's `answer` for what `at_once` decided: "0" the card waits, "1" it is passed
+    on and met the reviewer (or, reaching nobody, is passed on), "2" it went on the user's level
+    with no review."""
+    if decided is None:
+        return "0"
+    if decided is PASSED_ON or decided == Allowed("auto_review"):
+        return "1"
+    return "2"
 
 
 def test_every_card_the_lean_model_keeps_keeps_its_card_for_quiet_too() -> None:

@@ -11,7 +11,8 @@
     "atlas/tools/action_decision/sends.py": {
       "goes_now": "b7fc3537603cefac",
       "reaches_people": "13793ddca0854c0b",
-      "_no_draft_step": "a64b150ccee6978a"
+      "_no_draft_step": "a64b150ccee6978a",
+      "skips_review": "0"
     },
     "atlas/tools/action_decision/edits.py": {
       "ordinary": "2143975abd2baea1",
@@ -20,6 +21,9 @@
     },
     "atlas/tools/action_decision/when_a_card_is_made.py": {
       "at_once": "4fe364b641fe5813"
+    },
+    "atlas/tools/outside_content.py": {
+      "read": "0"
     }
   }
 }
