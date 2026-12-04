@@ -46,11 +46,14 @@ export const modeWords = (which: KeyName, mode: KeyMode): string =>
 export function KeyPicker({
   which,
   choices,
+  keyName = keyNameFor({ key: keyOf(choices, which), platform: window.atlas.platform }),
   onChoose,
   listening = false,
   children,
 }: {
   which: KeyName;
+  /** The key as it is pressed now, where that isn't the one chosen (Dictate's backup on Linux). */
+  keyName?: string;
   /** Opens listening for a new chord: a Settings notice asked for another key. */
   listening?: boolean;
   choices: KeyChoices;
@@ -105,9 +108,7 @@ export function KeyPicker({
             {!holds && ` ${modeWords(which, "tap")}`}
           </span>
         </span>
-        {!capturing && (
-          <kbd className="kc">{keyNameFor({ key: current, platform: window.atlas.platform })}</kbd>
-        )}
+        {!capturing && <kbd className="kc">{keyName}</kbd>}
         {holds && (
           <ModeChoice
             which={which}

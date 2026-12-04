@@ -1,13 +1,17 @@
 // Applies and persists voice keys, with rollback on registration, helper or storage failure.
 import {
+  type DictateKey,
   type KeyChoices,
   type KeyName,
   chordName,
   keptKeyChoices,
   keyChoicesOf,
   refusal,
+  sameChord,
   systemAccelerator,
 } from "../shared/keys";
+
+const KEY_NAMES: readonly KeyName[] = ["compose", "dictate"];
 import type { KeyShortcut } from "./key-shortcut";
 import { keysEdge } from "../preload/edges/keys";
 import { answer } from "./answer";
@@ -29,6 +33,8 @@ export interface KeyChoicePorts {
   /** Settings started (true) or stopped listening for a new chord: Dictate's backup lets go of
    * its chord meanwhile (keys.ts `KeyWatch`). */
   capturing?(on: boolean): void;
+  /** The keys another app holds, each time the chords are held anew. */
+  taken?(keys: KeyName[]): void;
 }
 
 export class KeyChoicesRunner {
@@ -36,6 +42,8 @@ export class KeyChoicesRunner {
   private holding = false;
   private capturingNow = false;
   private choosing = false;
+  /** The keys whose chord another app held when last tried. */
+  private readonly takenKeys = new Set<KeyName>();
 
   constructor(private readonly ports: KeyChoicePorts) {
     this.current = ports.read();
@@ -55,13 +63,10 @@ export class KeyChoicesRunner {
    * holds. */
   hold(): KeyName[] {
     this.holding = true;
-    const taken: KeyName[] = [];
-    if (!this.bind({ which: "compose", chord: this.current.compose })) taken.push("compose");
-    if (
-      this.current.dictate !== "fn" &&
-      !this.bind({ which: "dictate", chord: this.current.dictate })
-    )
-      taken.push("dictate");
+    this.bind({ which: "compose", chord: this.current.compose });
+    this.bind({ which: "dictate", chord: this.current.dictate });
+    const taken = this.takenNow();
+    this.ports.taken?.(taken);
     return taken;
   }
 
@@ -133,6 +138,7 @@ export class KeyChoicesRunner {
     this.current = next;
     this.setModes(next);
     this.ports.changed(next);
+    if (this.holding) this.ports.taken?.(this.takenNow());
     return null;
   }
 
@@ -152,28 +158,43 @@ export class KeyChoicesRunner {
     }
   }
 
-  /** Moves the held chords to `next`'s; the name of one another app holds, with every chord put
-   * back, or null. */
+  /** Moves the held chords to `next`'s; the name of a newly chosen one another app holds, with
+   * every chord put back, or null. A key left as it was stays as it was, though another app holds
+   * it. */
   private rebind(next: KeyChoices): string | null {
-    const { dictate } = this.ports;
     const was = this.current;
-    if (!this.bind({ which: "compose", chord: next.compose })) return chordName(next.compose);
-    if (next.dictate === "fn") {
-      dictate.shortcut.unregister();
-      return null;
+    if (
+      !this.bind({ which: "compose", chord: next.compose }) &&
+      !sameChord(next.compose, was.compose)
+    ) {
+      this.bind({ which: "compose", chord: was.compose });
+      return chordName(next.compose);
     }
-    if (this.bind({ which: "dictate", chord: next.dictate })) return null;
+    if (
+      this.bind({ which: "dictate", chord: next.dictate }) ||
+      sameChord(next.dictate, was.dictate) ||
+      next.dictate === "fn"
+    )
+      return null;
     this.bind({ which: "compose", chord: was.compose });
+    this.bind({ which: "dictate", chord: was.dictate });
     return chordName(next.dictate);
   }
 
-  private bind({ which, chord }: { which: KeyName; chord: KeyChoices["compose"] }): boolean {
-    const accelerator = systemAccelerator({ chord: chord, platform: this.ports.platform });
-    if (accelerator === null) {
-      this.ports[which].shortcut.unregister();
-      return true;
-    }
-    return this.ports[which].shortcut.rebind(accelerator);
+  /** Holds `chord` for `which` (fn, and a chord only the helper hears, need nothing held); false
+   * when another app has it. */
+  private bind({ which, chord }: { which: KeyName; chord: DictateKey }): boolean {
+    const accelerator =
+      chord === "fn" ? null : systemAccelerator({ chord: chord, platform: this.ports.platform });
+    const held = accelerator === null || this.ports[which].shortcut.rebind(accelerator);
+    if (accelerator === null) this.ports[which].shortcut.unregister();
+    if (held) this.takenKeys.delete(which);
+    else this.takenKeys.add(which);
+    return held;
+  }
+
+  private takenNow(): KeyName[] {
+    return KEY_NAMES.filter((each) => this.takenKeys.has(each));
   }
 
   private setModes(choices: KeyChoices): void {

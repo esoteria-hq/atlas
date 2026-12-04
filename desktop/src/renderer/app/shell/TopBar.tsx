@@ -18,9 +18,9 @@ import { blockedConnections, useNeeds } from "../../api/needs";
 import { useHealthLineDismissed } from "../../store/dismissed-lines";
 import { useShownReach } from "../../store/reach";
 import { REACH_WORDS } from "../../../shared/reach";
-import { type KeyNotice, keyNotices } from "../../../shared/key-health";
+import { type KeyNotice, dictateKeyWord, keyNotices } from "../../../shared/key-health";
 import { useKeysHealth } from "../../lib/use-keys-health";
-import { composeKeyName, dictateKeyName } from "../../lib/platform";
+import { composeKeyName } from "../../lib/platform";
 
 export function TopBar({
   folded,
@@ -323,7 +323,7 @@ function useKeyTrouble(): KeyNotice | null {
   if (section === "settings") return null;
   if (!health.trouble && health.taken.length === 0) return null;
   const words = {
-    dictate: dictateKeyName(),
+    dictate: dictateKeyWord(window.atlas.keys.now(), health, window.atlas.platform),
     compose: composeKeyName(),
     platform: window.atlas.platform,
   };
