@@ -191,7 +191,8 @@ def test_beside_a_mac_the_rolodex_and_memory_name_both_computers_not_the_mac_alo
 
     kept = people_and_companies(tools_in("chat"))
     reading = how_a_reading_goes(["ListChangedComputerDocuments"])
-    changed = offered("rolodex_reading")["ListChangedComputerDocuments"]["description"]
+    listing = offered("rolodex_reading")["ListChangedComputerDocuments"]
+    changed = listing["description"]
 
     assert said_words("heard", "mac_files") == "heard in your files on your computers"
     assert "calendar, CRM, Slack and the documents on the user's computers." in kept
@@ -200,3 +201,10 @@ def test_beside_a_mac_the_rolodex_and_memory_name_both_computers_not_the_mac_alo
     assert "the user's Mac" not in reading
     assert "(switched on for their computers)" in changed
     assert "their Mac" not in changed
+    assert "engine" in listing["parameters"]["properties"]["machineId"]["description"]
+
+
+def test_on_a_mac_alone_listing_changed_documents_takes_no_machine_id() -> None:
+    listing = offered("rolodex_reading")["ListChangedComputerDocuments"]
+
+    assert "machineId" not in listing["parameters"]["properties"]
