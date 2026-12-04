@@ -59,10 +59,10 @@ from atlas.harness.model_errors import ALLOWANCE_USED_UP
 from atlas.harness.openai_transport import (
     REASONING_HEADROOM_TOKENS,
     OpenAITransport,
-    RelayModel,
     anonymous_id,
     placeholder_thought,
 )
+from atlas.harness.relay_model import RelayModel
 from atlas.model_relay_route import MESSAGES_SUFFIX, PREFIX, SUFFIX
 from atlas.store import allowances, coding_job_tokens, traced_call, traces
 from atlas.store.coding_job_tokens import Holder

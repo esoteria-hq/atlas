@@ -58,6 +58,7 @@ from atlas.harness.model_errors import OutputLimitReached as OutputLimitReached
 from atlas.harness.model_markup import json_cleaned, text_without_dsml
 from atlas.harness.own_model import CANT_SEE, CantSee, OwnKeyRoute, OwnModel
 from atlas.harness.pricing import Price, price_of
+from atlas.harness.relay_model import NO_MESSAGES_KEY, RelayModel
 from atlas.harness.request_size import input_tokens, usable_tokens
 from atlas.harness.responses_errors import (
     SummariesRefused,
@@ -187,27 +188,6 @@ class ModelReply:
         )
 
 
-# What a coding job on the Messages API is told when the user's Anthropic or OpenRouter key it
-# started on is no longer the one their runs take.
-_NO_MESSAGES_KEY = (
-    "This coding job started on your own Anthropic or OpenRouter key, which Atlas no longer uses."
-    " Start the job again to work with the AI chosen in Settings › Model now."
-)
-
-
-@dataclass(frozen=True)
-class RelayModel:
-    """Where a coding job's call through the model relay goes, as a run's call would: the client
-    and model, the API's needs, the price, and whether it goes out on Atlas's key, which a used-up
-    Model allowance holds."""
-
-    client: AsyncOpenAI
-    model: str
-    api: ModelApi
-    price: Price
-    atlas_key: bool
-
-
 def client_from_config(model: str | None = None) -> AsyncOpenAI | None:
     """The production client for `model`'s API (the configured model's by default), keyed from
     the key file; None when its key is not set.
@@ -306,7 +286,7 @@ class OpenAITransport:
             own = self._own.transport() if self._own is not None else None
         except YourKeyNeeded as needed:
             return str(needed)
-        return own.relayed() if isinstance(own, MessagesTransport) else _NO_MESSAGES_KEY
+        return own.relayed() if isinstance(own, MessagesTransport) else NO_MESSAGES_KEY
 
     def coding_wire(self, *, messages: bool) -> ModelWire | NoModel:
         """The API a new coding job's calls through the model relay go through: the Messages API
