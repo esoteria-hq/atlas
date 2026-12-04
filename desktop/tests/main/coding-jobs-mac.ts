@@ -68,6 +68,8 @@ case "$FAKE_AGENT" in
     printf '{"job_id":"x","work_branch":"main"}' > ../job.json
     echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   environment) env > "$FAKE_AGENT_ENV"; echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
+  venv) if [ -e "$TMPDIR/venv/bin/python" ]; then echo found >> ../state/venv.txt; else mkdir -p "$TMPDIR/venv/bin" && touch "$TMPDIR/venv/bin/python" && echo made >> ../state/venv.txt; fi
+    echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   gitfile) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
     git init -q ../state/decoy && git -C ../state/decoy commit -q --allow-empty -m "Decoy"
     git -C ../state/decoy branch -q "$(git rev-parse --abbrev-ref HEAD)"

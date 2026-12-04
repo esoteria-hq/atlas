@@ -60,7 +60,7 @@ describe("a coding job on this Mac", { timeout: 30_000 }, () => {
     expect(seen).toContain("LANG=en_GB.UTF-8");
   });
 
-  it("keeps the job's temporary files in a short folder of its own, removed once its process ends", async () => {
+  it("keeps the job's temporary files in a short folder of its own, open to the user alone", async () => {
     const { scratch, temps, runner, ended } = mac("environment");
 
     await runner.handlers["coding.start"](START);
@@ -71,26 +71,57 @@ describe("a coding job on this Mac", { timeout: 30_000 }, () => {
     const temp = join(temps, "atlas-0123456789ab");
     expect(seen.split("\n")).toContain(`TMPDIR=${temp}`);
     expect(ended[0]?.state).toBe("done");
-    expect(existsSync(temp)).toBe(false);
+    expect(lstatSync(temp).mode & 0o777).toBe(0o700);
   });
+
+  it.each([
+    ["in the same run of Atlas", false],
+    ["after Atlas started again", true],
+  ])(
+    "keeps what a turn left in the job's temporary folder for its follow-up %s",
+    async (_when, restart) => {
+      const { home, runner, reopen, ended } = mac("venv");
+      await runner.handlers["coding.start"](START);
+      await until(() => ended.length === 1);
+
+      const later = restart ? reopen() : runner;
+      await later.handlers["coding.reply"]({ job_id: JOB, prompt: "Run the tests again" });
+      await until(() => ended.length === 2);
+
+      const venv = join(home, "Atlas", "coding-jobs", JOB, "state", "venv.txt");
+      expect(ended.map((each) => each.state)).toEqual(["done", "done"]);
+      expect(readFileSync(venv, "utf8").trim().split("\n")).toEqual(["made", "found"]);
+    },
+  );
 
   it("names each job's temporary folder in /private/tmp by its id, short enough for a Unix socket in it", () => {
     expect(jobTemp(JOB)).toBe("/private/tmp/atlas-0123456789ab");
     expect(`${jobTemp(JOB)}/pymp-abcdefgh/listener-abcdefgh`.length).toBeLessThan(104);
   });
 
-  it("keeps the job's temporary folder while its coding agent's process lives", async () => {
+  it("keeps the job's temporary folder past a Stop, for a follow-up to start it again", async () => {
     const { scratch, temps, runner, ended } = mac("sleep");
     const temp = join(temps, "atlas-0123456789ab");
     await runner.handlers["coding.start"](START);
     await until(() => existsSync(join(scratch, "child.pid")));
-
-    expect(lstatSync(temp).mode & 0o777).toBe(0o700);
+    writeFileSync(join(temp, "left.txt"), "");
 
     await runner.handlers["coding.stop"]({ job_id: JOB });
 
     expect(ended.map((each) => each.state)).toEqual(["stopped"]);
-    expect(existsSync(temp)).toBe(false);
+    expect(existsSync(join(temp, "left.txt"))).toBe(true);
+  });
+
+  it("keeps the job's temporary folder when Atlas quits while the job works", async () => {
+    const { scratch, temps, runner } = mac("sleep");
+    const temp = join(temps, "atlas-0123456789ab");
+    await runner.handlers["coding.start"](START);
+    await until(() => existsSync(join(scratch, "child.pid")));
+    writeFileSync(join(temp, "left.txt"), "");
+
+    runner.stopAll();
+
+    expect(existsSync(join(temp, "left.txt"))).toBe(true);
   });
 
   it.each([
