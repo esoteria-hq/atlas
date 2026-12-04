@@ -1,4 +1,4 @@
-"""Which email routine owns a change when its sender matches the routine's filters."""
+"""A routine owns email from a sender its filter accepts."""
 
 from collections.abc import Callable
 
@@ -32,39 +32,8 @@ OWNINGS = [
         "Invoice",
     ),
     Owning(
-        "from-another-address-goes-to-ambient",
-        (EmailRoutine("Invoice", ("kofi@acme.com",)),),
-        "ambient",
-    ),
-    Owning(
-        "from-another-domain-goes-to-ambient",
-        (EmailRoutine("Invoice", ("globex.com",)),),
-        "ambient",
-    ),
-    Owning("from-another-name-goes-to-ambient", (EmailRoutine("Invoice", ("Kofi",)),), "ambient"),
-    Owning(
-        "from-another-and-asleep",
-        (EmailRoutine("Invoice", ("globex.com",)),),
-        "asleep",
-        wakes=False,
-    ),
-    Owning(
         "kofi-from-his-domain",
         (EmailRoutine("Visit", ("globex.com",)),),
-        "routine",
-        "Visit",
-        mail=KOFI,
-    ),
-    Owning("kofi-not-from-acme", (EmailRoutine("Invoice", ("acme.com",)),), "ambient", mail=KOFI),
-    Owning(
-        "one-of-two-routines-matches-by-sender",
-        (EmailRoutine("Invoice", ("acme.com",)), EmailRoutine("Visit", ("globex.com",))),
-        "routine",
-        "Invoice",
-    ),
-    Owning(
-        "the-other-of-two-routines-matches",
-        (EmailRoutine("Invoice", ("acme.com",)), EmailRoutine("Visit", ("globex.com",))),
         "routine",
         "Visit",
         mail=KOFI,

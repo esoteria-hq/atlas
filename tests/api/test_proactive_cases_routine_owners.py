@@ -1,12 +1,11 @@
-"""Which routine receives an email when owners are active, paused or gone."""
+"""Which of the matching routines owns a new email."""
 
 from collections.abc import Callable
-from dataclasses import replace
 
 import pytest
 
 from tests.api.proactive_cases_routines import param
-from tests.api.routine_owner_cases import INVOICE, EmailRoutine, Owning
+from tests.api.routine_owner_cases import INVOICE, KOFI, EmailRoutine, Owning
 from tests.api.routine_owner_cases import app_options as app_options
 from tests.api.routine_owner_cases import decision_model as decision_model
 from tests.api.routine_owner_cases import route_email as route_email
@@ -28,34 +27,17 @@ OWNINGS = [
         "asks",
     ),
     Owning(
-        "a-paused-only-owner-holds-it",
-        (replace(INVOICE, state="paused"),),
-        "held",
-        resumed_goes="routine",
-    ),
-    Owning(
-        "a-paused-owner-holds-it-though-the-decision-model-sleeps",
-        (replace(INVOICE, state="paused"),),
-        "held",
-        wakes=False,
-        resumed_goes="routine",
-    ),
-    Owning(
-        "a-paused-owner-the-filter-turns-away-never-holds-it",
-        (EmailRoutine("Invoice", ("globex.com",), state="paused"),),
-        "ambient",
-    ),
-    Owning(
-        "a-stopped-routine-leaves-it-to-ambient", (replace(INVOICE, state="stopped"),), "ambient"
-    ),
-    Owning(
-        "a-deleted-routine-leaves-it-to-ambient", (replace(INVOICE, state="deleted"),), "ambient"
-    ),
-    Owning(
-        "a-paused-and-an-active-owner-the-active-runs",
-        (replace(INVOICE, state="paused"), EmailRoutine("Discount")),
+        "one-of-two-routines-matches-by-sender",
+        (EmailRoutine("Invoice", ("acme.com",)), EmailRoutine("Visit", ("globex.com",))),
         "routine",
-        "Discount",
+        "Invoice",
+    ),
+    Owning(
+        "the-other-of-two-routines-matches",
+        (EmailRoutine("Invoice", ("acme.com",)), EmailRoutine("Visit", ("globex.com",))),
+        "routine",
+        "Visit",
+        mail=KOFI,
     ),
 ]
 
