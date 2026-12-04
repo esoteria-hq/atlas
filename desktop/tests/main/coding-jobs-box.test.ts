@@ -320,6 +320,15 @@ describe.runIf(process.platform === "darwin")(
       expect(read("claude_code")).toContain("OFF-LIMITS-SECRET");
     });
 
+    it("reads no file named as a secret among the keychain's files, not for the user's Claude Code either", () => {
+      const key = join(home, "Library", "Keychains", "server.pem");
+      writeFileSync(key, "OFF-LIMITS-SECRET");
+
+      for (const agent of ["atlas", "claude_code", "codex"] as const) {
+        expect(boxed(`cat ${q(key)}`, agent).stdout, agent).not.toContain("OFF-LIMITS-SECRET");
+      }
+    });
+
     it("reads its own repository's .env and Atlas's coding agent's program", () => {
       const ran = boxed(`cat ${q(join(folder, "repo", ".env"))} ${q(join(program, "opencode"))}`);
 
@@ -732,6 +741,18 @@ describe("a coding job's box profile", () => {
     expect(readable("claude_code")(`/System/Volumes/Data${keychain}`)).toBe(true);
     expect(readable("atlas")(keychain)).toBe(false);
     expect(readable("codex")(keychain)).toBe(false);
+  });
+
+  it("reads no file named as a secret among the keychain's files, not for the user's Claude Code either", () => {
+    for (const agent of agents) {
+      for (const path of [
+        `${home}/Library/Keychains/server.pem`,
+        `${home}/Library/Keychains/certifi/cacert.pem`,
+        `${home}/Library/Keychains/.env`,
+      ]) {
+        expect(readable(agent)(path), `${agent}: ${path}`).toBe(false);
+      }
+    }
   });
 });
 
