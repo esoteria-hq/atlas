@@ -208,8 +208,13 @@ _GROUPS: tuple[_Group, ...] = (
     _Group("shell commands", _tools("Shell"), cloud="whole"),
     _Group("{computer} files", _tools("SearchComputerFiles")),
     # Named by what it reaches, not as "Commands" (its switch's name): a request about any app
-    # with no connector of its own should bring it to mind.
-    _Group("any app's data on a Mac", _tools("Shell"), needs=OnTheMac("mac_commands")),
+    # with no connector of its own should bring it to mind. A Windows PC's Commands runs only
+    # RunMacCommand, so a Mac alone serves it.
+    _Group(
+        "any app's data on a Mac",
+        _tools("Shell"),
+        needs=OnTheMac("mac_commands", macs_only=True),
+    ),
     _Group(
         "commands that change the user's computer",
         _tools("RunMacCommand", "CheckMacCommand", "StopMacCommand"),

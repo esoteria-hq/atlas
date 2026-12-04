@@ -47,8 +47,9 @@ line names them.
 Every rule of the old `ROLE` is kept, in v2's layout: "Keeping the Rolodex" (who it is, no one to
 talk to), "How a reading goes" (RULES.md, log.md, one person at a time read in full, the rest
 newest first in pieces with a log.md heading each, naming only the sources the run has tools for,
-the documents on the user's computer by what `files_computer` calls it (a Mac, a computer or a PC),
-the lint, the closing line), "Writing pages"
+the documents on the user's computer by what `files_computer` calls it (a Mac, a computer or a PC,
+or "computers" while a Mac and the computer Atlas runs on both answer), "the user's" before the
+list only when its first source doesn't already say whose, the lint, the closing line), "Writing pages"
 (log headings with UpdateRolodex, SearchRolodex before a new page, ReadRolodexFile before a change
 from that version, a refusal fixed and written again, notes settled with SettleRolodexNote, what is
 unclear left as it is and said on the page), "The user's own words" (SubmitUserFact) and "Only the

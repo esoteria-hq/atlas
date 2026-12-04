@@ -38,7 +38,7 @@ from zoneinfo import ZoneInfo
 
 from atlas import config, files_computer
 from atlas.api import rolodex_batches as batches
-from atlas.api import rolodex_folders
+from atlas.api import rolodex_computers, rolodex_folders
 from atlas.api import rolodex_notes_handed as notes_handed
 from atlas.api import rolodex_reading_due as when_due
 from atlas.api.rolodex_checks import RolodexChecks
@@ -110,19 +110,33 @@ def _documents() -> str:
     return f"{files_computer.word().lower()} documents"
 
 
+def _the_documents() -> str:
+    """The documents Files reads, as a reading's heading and the first fill name them: "the Mac's
+    documents", or the documents on both computers while a Mac and the engine read them."""
+    return files_computer.said(
+        "the {computer}'s documents", "the documents on the user's computers"
+    )
+
+
+def _a_computer() -> str:
+    """The computer whose documents went away or changed: "the Mac", or while a Mac and the
+    engine both read them, one of them (the engine's own is never away)."""
+    return files_computer.said("the {computer}", "one of the user's computers")
+
+
 def _documents_words() -> str:
     return (
-        f"A reading of the user's documents: the {files_computer.word()} was away when the last"
-        " reading ran and is back. Read the documents changed since log.md last says documents"
-        f" were read (if never, back {_DOCUMENT_YEARS} years) with ListChangedComputerDocuments and"
-        " Read (its machineId), bring the pages up to date, and log `documents | read to <the"
-        " newest change read>`."
+        f"A reading of the user's documents: {_a_computer()} was away when the last reading ran"
+        " and is back. Read the documents changed since log.md last"
+        f" says documents were read (if never, back {_DOCUMENT_YEARS} years) with"
+        " ListChangedComputerDocuments and Read (its machineId), bring the pages up to date, and"
+        " log `documents | read to <the newest change read>`."
     )
 
 
 def _changed_words() -> str:
     return (
-        f"A reading of the user's documents: a document on the {files_computer.word()} changed"
+        f"A reading of the user's documents: a document on {_a_computer()} changed"
         " since they were last read. Read the documents changed since log.md last says documents"
         " were read with ListChangedComputerDocuments and Read (its machineId), bring every page"
         " that"
@@ -137,7 +151,7 @@ _ASK_MAC_WITHIN_S = 60
 _HEADINGS: dict[ReadingKind, str] = {
     "first_fill": "Rolodex first fill",
     "nightly": "Rolodex reading",
-    "documents": "Rolodex reading of the {computer}'s documents",
+    "documents": "Rolodex reading of {documents}",
     "upload": "Rolodex reading of files the user handed in",
     "glances": "Rolodex reading of Glances",
 }
@@ -392,7 +406,10 @@ class RolodexReadings:
             return
         if fill_next:
             words = _first_fill_words(
-                local.date(), read_by_it, batches.batch_words(database, batch)
+                local.date(),
+                read_by_it,
+                batches.batch_words(database, batch),
+                rolodex_computers.on_each(database),
             )
             begun = _owed_as_begun(owed, to_read.waiting(database))
             documents = any(each.source == _documents() for each in owed)
@@ -484,14 +501,16 @@ class RolodexReadings:
         # without the Mac missed after that.
         documents_filling = any(each.source == _documents() for each in owed)
         if self._mac_on_line() and not documents_filling:
+            each = rolodex_computers.on_each(self._database)
             if rolodex_readings.documents_owed(self._database):
-                return "documents", _documents_words(), (), [], None
+                return "documents", _documents_words() + each, (), [], None
             if self._documents_changed:
-                return "documents", _changed_words(), (), [], None
+                return "documents", _changed_words() + each, (), [], None
             unread = self._folders_unread(local.timestamp(), owed)
             if unread:
                 back_to = _years_back(local.date(), _DOCUMENT_YEARS)
-                return "documents", rolodex_folders.words(unread, back_to), (), [], unread
+                words = rolodex_folders.words(unread, back_to) + each
+                return "documents", words, (), [], unread
         return None
 
     def _ask_documents_changed(self, local: datetime, owed: list[Owed]) -> None:
@@ -523,16 +542,25 @@ class RolodexReadings:
             "most_bytes": MOST_BYTES,
             "most_pages": MOST_PAGES,
         }
-        try:
-            answered = await devices.ask(
-                _MAC_FILES, "files.changed", params, within_s=_ASK_MAC_WITHIN_S, changes=False
-            )
-        except (NotAnswered, MacRefused) as error:
-            # Asked again next hour; a Mac away owes its documents anyway.
-            logger.info("asking the Mac whether a document changed failed: %s", error)
-            return
-        if answered.result.get("files"):
-            self._documents_changed = True
+        # Beside a Mac, each computer with a folder open, as no ask reaches more than one.
+        each = [d.device_id for d in devices.files_open()] if files_computer.both() else [None]
+        for device_id in each:
+            try:
+                answered = await devices.ask(
+                    _MAC_FILES,
+                    "files.changed",
+                    params,
+                    within_s=_ASK_MAC_WITHIN_S,
+                    device_id=device_id,
+                    changes=False,
+                )
+            except (NotAnswered, MacRefused) as error:
+                # Asked again next hour; a Mac away owes its documents anyway.
+                logger.info("asking the Mac whether a document changed failed: %s", error)
+                continue
+            if answered.result.get("files"):
+                self._documents_changed = True
+                return
 
     def _mac_on_line(self) -> bool:
         """Whether the Mac's documents can be read now: a Mac on the line has a folder open."""
@@ -578,7 +606,7 @@ class RolodexReadings:
                 return None
             task = self._agent.admit(
                 uuid.uuid4().hex,
-                _HEADINGS[kind].format(computer=files_computer.word()),
+                _HEADINGS[kind].format(documents=_the_documents()),
                 trigger="job",
                 toolset="rolodex_reading",
                 model_text=words,
@@ -606,16 +634,16 @@ class RolodexReadings:
         return reading
 
 
-def _first_fill_words(today: date, owed: list[Owed], batch: str) -> str:
-    """The first fill's message: the people handed it, then the sources it reads back itself."""
+def _first_fill_words(today: date, owed: list[Owed], batch: str, on_each: str = "") -> str:
+    """The first fill's message: the people handed it, then the sources it reads back itself, the
+    documents `on_each` of the user's computers (`rolodex_computers`)."""
     words = f"The Rolodex's first fill, on {today.isoformat()}."
     if batch:
         words += f"\n\n{_PEOPLE_WORDS}\n\n{batch}"
     if owed:
         mail_from = _years_back(today, _MAIL_YEARS)
         documents = (
-            f", the {files_computer.word()}'s documents back to"
-            f" {_years_back(today, _DOCUMENT_YEARS)}"
+            f", {_the_documents()} back to {_years_back(today, _DOCUMENT_YEARS)}"
             if any(each.source == _documents() for each in owed)
             else ""
         )
@@ -628,6 +656,8 @@ def _first_fill_words(today: date, owed: list[Owed], batch: str) -> str:
             " back to <the oldest day read>`. A source with nothing about the people the user"
             " works with is done at once."
         )
+        if documents:
+            words += on_each
     return words
 
 

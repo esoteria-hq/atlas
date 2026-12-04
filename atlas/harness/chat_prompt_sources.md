@@ -187,7 +187,8 @@ artifact.
   searched for it; and how the hourly Rolodex reading keeps the pages, so a missing page isn't taken
   for a stranger. The round's People and companies and the main instructions' Rolodex sentences say
   them too. Where the engine's own Device reads the user's files (a Self-hosted Atlas off a Mac),
-  the reading's last source is "the documents on the user's computer" (or PC) instead of "Mac"
+  the reading's last source is "the documents on the user's computer" (or PC) instead of "Mac",
+  and "the documents on the user's computers" while a Mac and that computer both answer
   (`how_it_is_kept`, `files_computer`).
 - Memory opens with "What you keep, and where" (`chat_sections.what_you_keep`): one line a
   file it keeps, with where each

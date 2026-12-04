@@ -51,11 +51,15 @@ class OnTheMac:
     connector: str
     macs_only: bool = False
 
+    def serving[D](self, on_the_line: list[D]) -> list[D]:
+        """The Devices among `on_the_line` (with the connector on) that can answer the tool."""
+        return [
+            d for d in on_the_line if not self.macs_only or getattr(d, "platform", None) == "macos"
+        ]
+
     def reaches(self, on_the_line: list[object]) -> bool:
         """Whether a Device among `on_the_line` (with the connector on) can answer the tool."""
-        return any(
-            not self.macs_only or getattr(d, "platform", None) == "macos" for d in on_the_line
-        )
+        return bool(self.serving(on_the_line))
 
 
 # What a tool can't work without; discovery says not_connected while nothing the user has serves it.
