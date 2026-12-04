@@ -118,14 +118,18 @@ def _the_documents() -> str:
     return f"the {files_computer.word()}'s documents"
 
 
+def _a_computer() -> str:
+    """The computer whose documents went away or changed: "the Mac", or while a Mac and the
+    engine both read them, one of them (the engine's own is never away)."""
+    if files_computer.both():
+        return "one of the user's computers"
+    return f"the {files_computer.word()}"
+
+
 def _documents_words() -> str:
-    away = (
-        "the user's computers were away when the last reading ran and are back"
-        if files_computer.both()
-        else f"the {files_computer.word()} was away when the last reading ran and is back"
-    )
     return (
-        f"A reading of the user's documents: {away}. Read the documents changed since log.md last"
+        f"A reading of the user's documents: {_a_computer()} was away when the last reading ran"
+        " and is back. Read the documents changed since log.md last"
         f" says documents were read (if never, back {_DOCUMENT_YEARS} years) with"
         " ListChangedComputerDocuments and Read (its machineId), bring the pages up to date, and"
         " log `documents | read to <the newest change read>`."
@@ -133,9 +137,8 @@ def _documents_words() -> str:
 
 
 def _changed_words() -> str:
-    on = "one of the user's computers" if files_computer.both() else f"the {files_computer.word()}"
     return (
-        f"A reading of the user's documents: a document on {on} changed"
+        f"A reading of the user's documents: a document on {_a_computer()} changed"
         " since they were last read. Read the documents changed since log.md last says documents"
         " were read with ListChangedComputerDocuments and Read (its machineId), bring every page"
         " that"
