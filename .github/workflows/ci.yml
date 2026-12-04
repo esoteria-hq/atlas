@@ -336,12 +336,18 @@ jobs:
     secrets:
       OWN_RUNNERS_TOKEN: ${{ secrets.OWN_RUNNERS_TOKEN }}
 
+  mac-commands:
+    if: ${{ github.event_name == 'merge_group' }}
+    uses: ./.github/workflows/mac-commands.yml
+    permissions:
+      contents: read
+
   # One check that stands for this workflow: it passes only when every job above passed, or was
-  # skipped on PR feedback by the selector. The separate cloud-computer workflow also checks the
-  # PRs that reach it. A merge candidate needs that suite's result for its own commit.
+  # skipped on PR feedback by the selector. The standalone workflows check affected PRs. A
+  # merge candidate requires each suite's result for its own commit.
   check:
     if: ${{ always() && !github.event.pull_request.draft }}
-    needs: [changes, python-static, python-tests, desktop, real-app, formal, cloud-computer]
+    needs: [changes, python-static, python-tests, desktop, real-app, formal, cloud-computer, mac-commands]
     # With `changes` failed or skipped there is no machine named, and it runs on GitHub's machines.
     runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 5
@@ -359,7 +365,8 @@ jobs:
             .changes.outputs as $runs | all(to_entries[];
               .value.result == "success" or
               ($event == "pull_request" and .value.result == "skipped" and
-                (.key == "cloud-computer" or $runs[.key] == "false")))' > /dev/null
+                (.key == "cloud-computer" or .key == "mac-commands" or
+                  $runs[.key] == "false")))' > /dev/null
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
           sparse-checkout: |
@@ -374,7 +381,7 @@ jobs:
       # Keep our machine fast: a job over its budget for setup, running or in all fails the run,
       # naming the job, its time and its budget (.github/ci-budgets.json, scripts/ci_budgets.py).
       # The gate checks each job's runner label. The selector always runs on GitHub.
-      # For a merge candidate, also verify the three cloud service shards and conformance ran.
+      # For a merge candidate, also verify the cloud and macOS conformance tests ran.
       - name: every job within its budget
         env:
           GH_TOKEN: ${{ github.token }}
