@@ -1,5 +1,5 @@
 {
-  "sync": "8b298d7baa1f35e46580cce5d020aaf81ecdb13d",
+  "sync": "217f6400baa4b01917706e9bbb0d96f2bc37d977",
   "skill": "formal-action-floor",
   "covers": {
     "atlas/tools/action_decision/floor.py": {
@@ -12,7 +12,7 @@
       "goes_now": "b7fc3537603cefac",
       "reaches_people": "13793ddca0854c0b",
       "_no_draft_step": "a64b150ccee6978a",
-      "skips_review": "0"
+      "skips_review": "6ac9780a8a6eb4c0"
     },
     "atlas/tools/action_decision/edits.py": {
       "ordinary": "2143975abd2baea1",
@@ -23,7 +23,7 @@
       "at_once": "4fe364b641fe5813"
     },
     "atlas/tools/outside_content.py": {
-      "read": "0"
+      "read": "db9f1400bfd27b26"
     }
   }
 }
