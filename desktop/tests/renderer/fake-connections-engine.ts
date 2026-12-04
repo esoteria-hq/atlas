@@ -83,9 +83,9 @@ export class FakeConnectionsEngine {
       notice: string | null;
     }
   >();
-  /** The providers whose sign-in, through Esoteria's desktop app, is a code the user types on
-   * the provider's page (`offerGitHubByCode`). */
-  private signsInByCode: Provider[] = [];
+  /** How long, in seconds, the code GitHub's sign-in gives works for, where that sign-in is a
+   * code the user types on GitHub's page (`offerGitHubByCode`); null where it opens a page. */
+  private gitHubCodeLasts: number | null = null;
   /** How many sign-ins the desktop started. */
   private signIns = 0;
   /** Whether it serves public research (its sources and feeds): off unless a test switches it on,
@@ -126,10 +126,11 @@ export class FakeConnectionsEngine {
 
   /** An engine whose key file holds Esoteria's desktop GitHub app (the Mac download): Connect
    * answers a code the user types on GitHub's page, and the engine asks GitHub in the background
-   * until the connection lands or the sign-in's problem says why not. */
-  offerGitHubByCode(): void {
+   * until the connection lands or the sign-in's problem says why not. Its code works for
+   * `lasts` seconds, as GitHub's for fifteen minutes. */
+  offerGitHubByCode(lasts = 900): void {
     if (!this.providers.includes("github")) this.providers.push("github");
-    this.signsInByCode.push("github");
+    this.gitHubCodeLasts = lasts;
   }
 
   /** An engine with no Slack client of its own (a Self-hosted Atlas): the user's own Slack app is
@@ -334,11 +335,11 @@ export class FakeConnectionsEngine {
       const own = settings?.address ? new URL(settings.address) : null;
       const page = `${own ? own.origin : ""}${SIGN_IN_PAGES[provider]}`;
       ++this.signIns;
-      if (this.signsInByCode.includes(provider))
+      if (provider === "github" && this.gitHubCodeLasts !== null)
         return answer({
           url: "https://github.com/login/device",
           sign_in_host: null,
-          device: { user_code: DEVICE_CODE, expires_at: Date.now() / 1000 + 900 },
+          device: { user_code: DEVICE_CODE, expires_at: Date.now() / 1000 + this.gitHubCodeLasts },
         });
       answer({
         url: `${page}?state=${this.signIns}`,

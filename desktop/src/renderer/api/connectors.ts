@@ -267,6 +267,15 @@ export interface AdminLink {
   expiresAt: number;
 }
 
+/** The code a sign-in asks the user to type on the provider's page instead of a page that signs
+ * them in (GitHub's, through Esoteria's desktop app): that page, and until when the code works
+ * (milliseconds). */
+export interface SignInCode {
+  userCode: string;
+  url: string;
+  expiresAt: number;
+}
+
 /** A sign-in the provider sent back without connecting: the connector's tiles carry why. */
 export class SignInNotConnected extends Error {}
 

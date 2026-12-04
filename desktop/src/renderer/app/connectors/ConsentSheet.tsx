@@ -6,7 +6,9 @@
 // what to know before and on the provider's page, and for an app at the rep's own address that
 // address first, refused in Atlas's words when it won't do; given up after three minutes, or when
 // it comes back unconnected, said with the IT admin's link to copy; where only an admin may sign
-// in, a link to send them instead; on an Atlas that signs in through the user's own app with the
+// in, a link to send them instead; for a sign-in by a code to type on the provider's page
+// (GitHub's), that code to copy and the page opened on the user's word, waited on until the code
+// runs out; on an Atlas that signs in through the user's own app with the
 // provider, that app saved first, or its token pasted where the provider's sign-in can't come back
 // to this Atlas; where Esoteria's desktop app signs in, Connect at once with the own app folded
 // away as an alternative; for one that also takes a key, the key folded under "Paste a key
@@ -24,6 +26,7 @@ import {
   type HowItConnects,
   type PastedKeys,
   needsYou,
+  type SignInCode,
   SignInNotConnected,
   signsInBuiltIn,
 } from "../../api/connectors";
@@ -47,6 +50,7 @@ import { ALWAYS_ASKS, NOT_SWITCHED_ON } from "./connector-words";
 import { MessagingSetup } from "./MessagingSetup";
 import { OwnAppInstead, OwnAppSaved, OwnAppSetup } from "./OwnAppSetup";
 import { OwnAppTokenInstead, OwnAppTokenSetup } from "./OwnAppTokenSetup";
+import { SignInCodeShown } from "./SignInCodeShown";
 import { TypedField } from "./TypedField";
 import { type LandedKey, usePastedKeys } from "./usePastedKeys";
 import { after } from "../../lib/timers";
@@ -66,10 +70,17 @@ export function useLanded(onDone: () => void) {
   };
 }
 
-/** A sign-in in the rep's browser, waited on for three minutes at most. Closing the drawer stops
- * the wait without a word: the rep left it. */
+/** Where a sign-in stands: not started (or over), waiting on the user in their browser, or waiting
+ * on them to type the code shown on the provider's page. */
+export type SignInStage =
+  { kind: "idle" } | { kind: "inBrowser" } | { kind: "code"; code: SignInCode };
+
+const IDLE: SignInStage = { kind: "idle" };
+
+/** A sign-in in the user's browser, waited on for three minutes at most; one by a code, until the
+ * code runs out. Closing the drawer stops the wait without a word: the user left it. */
 export function useSignInWait() {
-  const [waiting, setWaiting] = useState(false);
+  const [stage, setStage] = useState<SignInStage>(IDLE);
   const stop = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
@@ -80,7 +91,7 @@ export function useSignInWait() {
     [],
   );
   const wait = (
-    run: (signal: AbortSignal) => Promise<string | null>,
+    run: (signal: AbortSignal, shown: (code: SignInCode) => void) => Promise<string | null>,
     landed: (account: string | null) => void,
     failed: (gaveUp: boolean, error: unknown) => void,
   ) => {
@@ -89,18 +100,24 @@ export function useSignInWait() {
     const before = stop.current;
     stop.current = controller;
     before?.abort();
-    const giveUp = after(SIGN_IN_WAIT_MS, () => controller.abort());
-    setWaiting(true);
-    run(controller.signal)
+    let giveUp = after(SIGN_IN_WAIT_MS, () => controller.abort());
+    const shown = (code: SignInCode) => {
+      if (stop.current !== controller) return;
+      giveUp();
+      giveUp = after(code.expiresAt - Date.now(), () => controller.abort());
+      setStage({ kind: "code", code });
+    };
+    setStage({ kind: "inBrowser" });
+    run(controller.signal, shown)
       .then(landed, (error: unknown) => {
         if (stop.current === controller) failed(controller.signal.aborted, error);
       })
       .finally(() => {
         giveUp();
-        if (stop.current === controller) setWaiting(false);
+        if (stop.current === controller) setStage(IDLE);
       });
   };
-  return { waiting, wait };
+  return { stage, waiting: stage.kind !== "idle", wait };
 }
 
 export function ConsentSheet({
@@ -241,7 +258,7 @@ function SignIn({
 }) {
   const sources = useSources();
   const queries = useQueryClient();
-  const { waiting, wait } = useSignInWait();
+  const { stage, waiting, wait } = useSignInWait();
   const fields = how.fields ?? [];
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -265,7 +282,7 @@ function SignIn({
       ? Object.fromEntries(fields.map((f) => [f.id, (values[f.id] ?? "").trim()]))
       : undefined;
     wait(
-      (signal) => sources.signInTo(c.id, signal, answers, as),
+      (signal, shown) => sources.signInTo(c.id, signal, answers, as, shown),
       (account) => onDone(account ? `Connected as ${account}.` : "Connected."),
       (gaveUp, error) => {
         // Read again: a sign-in that came back unconnected is said from the tiles' read.
@@ -300,7 +317,9 @@ function SignIn({
           {refusal}
         </p>
       )}
-      {waiting ? (
+      {stage.kind === "code" ? (
+        <SignInCodeShown code={stage.code} provider={how.provider} />
+      ) : stage.kind === "inBrowser" ? (
         <p className="m-0 text-meta text-ink-2">
           Finish signing in in your browser. Atlas opened {how.provider} in a new tab: you sign in
           there, never here, and Atlas never sees your password. {how.hint && `${how.hint} `}This
