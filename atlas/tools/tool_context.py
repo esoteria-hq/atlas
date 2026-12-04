@@ -13,7 +13,9 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
+from atlas.coding_agent_kinds import NoModel
 from atlas.memory.store import MemoryStore
+from atlas.model_providers import ModelWire
 from atlas.pictures import Picture
 from atlas.source_refs import SourceRef
 from atlas.store import execution_cards, run_kind, tasks
@@ -170,6 +172,11 @@ class ToolContext:
     # The user's Devices on the device line (`atlas.devices.devices.Devices`), passed through like
     # `providers`, so a tool can ask the user's Mac to read Notes or Messages.
     devices: object | None = None
+    # The API a new coding job's calls go through the model relay on, for a coding agent that
+    # speaks the Messages API too (on the Mac) or not, or why no model can serve them
+    # (`OpenAITransport.coding_wire`); None where nothing asks before a launch (a Rerun), whose
+    # relay still refuses each call.
+    coding_wire: Callable[[bool], ModelWire | NoModel] | None = None
     task: Task | None = None
     instruction_revision: str | None = None
     delegate: Delegator | None = None

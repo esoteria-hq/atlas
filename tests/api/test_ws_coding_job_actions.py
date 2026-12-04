@@ -317,7 +317,7 @@ def test_models_repositories_places_and_artifacts_read_what_a_job_can_use(
     assert claude["models"] == ["opus", "sonnet", "haiku"]
     assert atlas["models"] == [] and "can't change" in atlas["message"]
     assert [each["repo"] for each in repositories["repositories"]] == ["acme/private"]
-    assert none["repositories"] == [] and "AskToConnect" in none["message"]
+    assert none["repositories"] == [] and none["message"] == "No picked Repository matches."
     assert places["places"][0] == {
         "where": "cloud_computer",
         "name": "the cloud computer",

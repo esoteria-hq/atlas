@@ -118,6 +118,12 @@ def sign_in_registration(provider: str, at: str | None = None) -> Path:
     return credentials_dir() / f"{provider}-{digest}-registration.json"
 
 
+def own_app(provider: str) -> Path:
+    """credentials/<provider>-own-app.json: the client ID and secret of the app the user registered
+    with a provider themselves, for an Atlas with no client of Esoteria's there."""
+    return credentials_dir() / f"{provider}-own-app.json"
+
+
 def cloud_computer_key() -> Path:
     """credentials/cloud-computer.key: the key the profile's cloud computer answers to."""
     return credentials_dir() / "cloud-computer.key"

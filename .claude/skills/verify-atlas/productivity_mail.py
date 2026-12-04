@@ -363,6 +363,35 @@ def _podcast_quiet(fixture: Mailboxes) -> dict[str, object]:
     return {"added": PODCAST, "thread": PODCAST_THREAD, "quiet": QUIET}
 
 
+UNANNOUNCED_THREAD = "unannounced-thread"
+UNANNOUNCED = "Where should the pilot invoice go?"
+
+
+def _unannounced_email(fixture: Mailboxes) -> dict[str, object]:
+    """Dana's email arrives and nothing tells Atlas, as on a Self-hosted Atlas, where Gmail has
+    no push: only the read every few minutes (`quiet_sources.READ_UNTOLD_MAIL_EVERY`) finds it.
+    Its Wake-up drafts the reply, which waits on its card."""
+    reply = {
+        "platform": "email",
+        "account": ADDRESS,
+        "thread_id": UNANNOUNCED_THREAD,
+        "body": "Hi Dana, please send it to ap@verification.example. Sam",
+    }
+    its_run = _wake_up_for(UNANNOUNCED)
+    fixture.model.reply(ToolCall("DraftExternalMessage", reply), when=its_run)
+    fixture.model.reply("The reply to Dana waits for your Send.", when=its_run)
+    fixture.google.mailbox(ADDRESS).add(
+        Mail(
+            UNANNOUNCED_THREAD,
+            sender="Dana Reyes <dana@northwind.io>",
+            subject=UNANNOUNCED,
+            text="Where should we send the pilot invoice?",
+            received=int(time.time() * 1000),
+        )
+    )
+    return {"added": UNANNOUNCED, "thread": UNANNOUNCED_THREAD, "rang": False}
+
+
 def _rings(_fixture: Mailboxes) -> None:
     with closing(connect()) as database:
         [google] = [c for c in connections.list_connections(database) if c.provider == "google"]
@@ -412,6 +441,8 @@ SCENARIOS = {
     "slow-mail-page": _slow_mail_page,
     # Gmail bound to a push door no notice comes through (ESO-420).
     "gmail-push": _gmail_push,
+    # An email nothing tells Atlas of, as on a Self-hosted Atlas (ESO-625).
+    "unannounced-email": _unannounced_email,
     # A reply on a thread whose newest message is the user's own note to nobody.
     "reply-after-own-note": _reply_after_own_note,
     # Several emails on one thread: the first one's Wake-up held at work, two more arriving

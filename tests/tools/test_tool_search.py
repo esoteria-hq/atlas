@@ -58,6 +58,7 @@ def _top(query: str, context: ToolContext, limit: int = 3) -> list[str]:
     "query,tool",
     [
         ("am I free Thursday afternoon", "FindFreeTime"),
+        ("what code projects do I have on my Mac", "CodingAgent"),
         ("what have you learned about what to bring me", "UpdateLessons"),
         ("what's on my calendar tomorrow", "ListCalendarEvents"),
         ("availability", "FindFreeTime"),

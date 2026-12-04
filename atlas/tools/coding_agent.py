@@ -102,14 +102,19 @@ def _launch_said(own: Own) -> str:
 
 
 _LAUNCH = (
-    "start a new coding job. Requires prompt and repo (a GitHub Repository the user picked for"
-    " Atlas, as owner/name; repositories lists them), unless new_repo is true. The job gets the"
+    "start a new coding job. Requires prompt and one of: repo (a GitHub Repository the user picked"
+    " for Atlas, as owner/name; repositories lists them), folder (a Project folder on a"
+    ' Mac, where: mac only) or new_repo true. When the user names a project by name ("my billing'
+    ' app"), projects finds it on a Mac: launch with its path as folder and where: mac.'
+    " A job in a folder works in a side copy of that project on its own Work branch, from the"
+    " project's current commit or the branch starting_ref names, never touching the user's own"
+    " checkout; at its end the branch is in the project, pushed with the user's own sign-in when"
+    " the project has a remote, its pull request opened when that is on GitHub. On a Mac, a repo"
+    " the user never picked is the Project folder its origin names. The job gets the"
     " Repository with its history, from its default branch or the branch starting_ref names; when"
     " it's done, Atlas pushes its Work branch and opens its pull request to that branch from the"
     " job's title and summary (a draft when draft is true), with no card: never open one yourself."
-    " If the launch is refused because GitHub isn't connected or the Repository isn't picked,"
-    " nothing is shown to the user; the result names the AskToConnect call that asks them, once"
-    ' per problem. Prefer new_repo: true for greenfield requests such as "build an app" or "start'
+    ' Prefer new_repo: true for greenfield requests such as "build an app" or "start'
     ' from scratch" when the user has not named an existing repo; do not ask for or invent a repo'
     " in that case. A new_repo job starts in a new project of its own, not on GitHub, until the"
     " user picks its name in a question card and you publish_repository; it is made private."
@@ -167,6 +172,13 @@ _ACTIONS: dict[str, Action] = {
         "the Repositories the user picked for Atlas, the only ones a job launches on, 100 per"
         " page; optional search filter and cursor.",
     ),
+    "projects": Action(
+        coding_job_reads.projects,
+        "the user's Project folders on a Mac with Commands on: the git projects in the"
+        " user's home folder, each with its name, path, current branch and the GitHub repository"
+        ' its origin names (repo). Use it when the user names a project by name ("my billing'
+        ' app") or asks what code projects the user has, and to find which Repository it is.',
+    ),
     "places": Action(
         coding_job_reads.places,
         "where a job can run now: the cloud computer and each of the user's computers that is a"
@@ -177,7 +189,7 @@ _ACTIONS: dict[str, Action] = {
         coding_job_asks.get,
         "status of one job (job_id): its state, branch, pull request (pr_url) and change counts"
         " (lines added and removed, files), once read. To read the code changes themselves, read"
-        " its pull request or branch on GitHub with the GitHub tools, never a local clone. A"
+        " its pull request or its branch. A"
         " one-off check, read-only; you're woken when it ends.",
     ),
     "dump": Action(
@@ -232,7 +244,8 @@ _ACTIONS: dict[str, Action] = {
     "delete": Action(
         coding_job_asks.delete,
         "delete a job (job_id): it can't be undone. Confirm with the user in a question card"
-        " first, then call with confirm: true. Its pull request stays.",
+        " first, then call with confirm: true. Its folder goes where it ran, a Mac"
+        " included; its pull request, and a Project folder's Work branch, stay.",
     ),
     "list_artifacts": Action(
         coding_job_reads.list_artifacts,
@@ -283,7 +296,8 @@ _AND_MORE = (
     " prompt. If a set is over the total, split it between the launch and a follow-up"
     " reply.\n\n"
     "Coding jobs run on the cloud computer, or on a Mac of the user's in an Atlas folder of"
-    " their own, and never edit the user's own copy of a repository. On a Mac images and files go"
+    " their own, and never edit the user's own copy of a repository: a job in a Project folder"
+    " works in a side copy of it. On a Mac images and files go"
     " into the job's repository too, the same ways named, at most 12 MB together on one call."
     " Atlas's coding agent's model calls are Atlas's own; never ask the user for a key for it."
 )
@@ -339,9 +353,15 @@ _PROPERTIES: JsonObject = {
     },
     "repo": {
         "type": "string",
-        "description": "Required for launch unless new_repo is true: a GitHub"
-        " Repository the user picked for Atlas, as owner/name (acme/site). Any other is"
-        " refused.",
+        "description": "For launch, unless folder or new_repo: a GitHub Repository the user"
+        " picked for Atlas, as owner/name (acme/site); on a Mac, also one a Project folder's"
+        " origin names. Any other is refused.",
+    },
+    "folder": {
+        "type": "string",
+        "description": "For launch on a Mac (where: mac), unless repo or new_repo: a Project"
+        " folder's path as projects gives it (~/code/billing). The job works in a side copy of"
+        " it.",
     },
     "new_repo": {
         "type": "boolean",
@@ -352,8 +372,9 @@ _PROPERTIES: JsonObject = {
     },
     "starting_ref": {
         "type": "string",
-        "description": "Optional for launch: the Repository's branch the job starts from"
-        " and its pull request goes back to; its default branch when omitted.",
+        "description": "Optional for launch: the Repository's or Project folder's branch the"
+        " job starts from and its pull request goes back to; when omitted, the Repository's"
+        " default branch, or the Project folder's current commit.",
     },
     "draft": {
         "type": "boolean",
@@ -506,6 +527,7 @@ def _card(call: Call) -> ActionCard:
         "Start",
         (
             Line("Title", "title"),
+            Line("Folder", "folder"),
             Line("Task", "prompt"),
             Line("Files", "files", shown=_files),
             Line("Images", "images", shown=_files),

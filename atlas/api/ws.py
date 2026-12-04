@@ -461,7 +461,11 @@ async def _session_delete(
 async def _connection_start(
     connection: RpcConnection, params: ConnectionStartParams
 ) -> ConnectionStartResult:
-    redirect_uri = connection.public_url + CALLBACK_PATH
+    redirect_uri = (
+        sign_in_return.own_app_return(connection.public_url)
+        if connection.accounts.providers.own_app(params.provider)
+        else connection.public_url + CALLBACK_PATH
+    )
     sign_ins = connection.accounts.sign_ins
     try:
         started = await sign_ins.start(
@@ -504,6 +508,7 @@ async def _connector_list(connection: RpcConnection, _: ConnectorListParams) -> 
         connection.database,
         connection.accounts.providers,
         now=connection.accounts.clock().timestamp(),
+        own_app_return=sign_in_return.own_app_return(connection.public_url),
     )
 
 

@@ -6,7 +6,9 @@ set up for every user as they connect; every other app, the Mac, Google Chat and
 nothing, and nothing is checked on a timer. Rows below that describe bounded checks, selected
 resources or scoped watches no longer apply. Since 2026-11-25 Gmail and Google Calendar are read
 anyway after 15 minutes with no notice
-(`docs/adr/2026-11-25-a-quiet-google-account-is-read-anyway.md`).
+(`docs/adr/2026-11-25-a-quiet-google-account-is-read-anyway.md`), and since 2026-11-30 mail
+with no push set up every three minutes
+(`docs/adr/2026-11-30-mail-nothing-tells-atlas-about-is-read-every-few-minutes.md`).
 
 This record separates implementation from deployment proof. A focused fixture pass means the actual public engine/socket/callback path works with scripted model and provider data. It does not establish live provider subscriptions, live model judgment, production server isolation or overnight lease recovery. No provider in this record is live-verified by this implementation session.
 

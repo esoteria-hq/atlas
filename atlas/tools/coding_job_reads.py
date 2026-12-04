@@ -3,8 +3,9 @@ actions: `list` (this chat's jobs, or every job, archived ones only when asked),
 job whose work went to a pull request, and who started it), `models` (what a coding agent may be
 told to use, only when the user asked for a model), `repositories` (the Repositories the user
 picked, searchable), `places` (where a job can run now: the cloud computer and each of the user's
-Macs with Commands on, awake or not) and
-`list_artifacts` (the screenshots and recordings a job saved, as last read)."""
+Macs with Commands on, awake or not), `projects` (the user's Project folders on their Mac, read
+there with `coding.projects`) and `list_artifacts` (the screenshots and recordings a job saved,
+as last read)."""
 
 import json
 
@@ -21,16 +22,30 @@ from atlas.store.coding_jobs import Job
 from atlas.tools.arguments import flag, text
 from atlas.tools.coding_agent_choice import agent_is, switched_off
 from atlas.tools.coding_job_views import artifact, named, shown
+from atlas.tools.coding_on_the_mac import asked_projects, the_mac
 from atlas.tools.computer_commands import COMMANDS
 from atlas.tools.connected import using
+from atlas.tools.on_the_mac import on_mac
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
+from atlas.tools.untrusted import FROM_OTHERS
 
 # A list's default and most.
 _LISTED = 20
 _MOST_LISTED = 100
 # The repositories page's size.
 _REPOSITORIES_PAGE = 100
+# How long the Mac has to answer `projects`: its walk of the home folder stops itself at five
+# seconds (desktop/src/main/project-folders/find.ts).
+_PROJECTS_S = 30
+_PROJECTS_NOT_ON_A_MAC = (
+    "Project folders are read only on a Mac, and the user's computer with Commands on is"
+    " {computer}."
+)
+# The folders of the home folder macOS keeps Atlas out of until the user lets it in.
+_GUARDED = {"desktop": "Desktop", "documents": "Documents", "downloads": "Downloads"}
+# A Project folder's origin when it names no GitHub repository.
+_NOT_GITHUB = {"other": "not on GitHub", "none": "none"}
 
 
 def listing(args: JsonObject, context: ToolContext) -> str:
@@ -120,11 +135,7 @@ async def repositories(args: JsonObject, context: ToolContext) -> str:
     if start + _REPOSITORIES_PAGE < len(found):
         said["cursor"] = str(page + 1)
     if not found:
-        said["message"] = (
-            "No picked Repository matches. A job launches only on a Repository the user picked"
-            " for Atlas; a GitHub not connected or a Repository not picked is asked for with"
-            " AskToConnect (connector github)."
-        )
+        said["message"] = "No picked Repository matches."
     return json.dumps(said, ensure_ascii=False)
 
 
@@ -162,6 +173,61 @@ def places(_args: JsonObject, context: ToolContext) -> str:
             " user's Macs has Commands on."
         )
     return json.dumps(said, ensure_ascii=False)
+
+
+async def projects(args: JsonObject, context: ToolContext) -> str:
+    """The user's Project folders on their Mac with Commands on: each git project's name, path,
+    branch and the GitHub repository its origin names, read there without running git."""
+    mac = the_mac(args, context, not_a_mac=_PROJECTS_NOT_ON_A_MAC)
+    if isinstance(mac, str):
+        return tool_error(mac)
+    answered = await asked_projects(context, mac)
+    if isinstance(answered, str):
+        return answered
+    found = answered.result
+    folders: list[JsonObject] = [
+        {
+            "name": each["name"],
+            "path": each["path"],
+            "branch": each["branch"],
+            **(
+                {"repo": each["origin"]["repo"]}
+                if each["origin"]["kind"] == "github"
+                else {"origin": _NOT_GITHUB[each["origin"]["kind"]]}
+            ),
+        }
+        for each in found["folders"]
+    ]
+    return json.dumps(
+        {
+            **on_mac(answered),
+            "project_folders": folders,
+            "message": _projects_said(folders, found, answered.device_name),
+            "untrusted": FROM_OTHERS,
+        },
+        ensure_ascii=False,
+    )
+
+
+def _projects_said(folders: list[JsonObject], found: JsonObject, mac: str) -> str:
+    said = (
+        f"The git projects in the user's home folder on {mac}. Call one by its name to the user,"
+        " never its whole path; repo is the GitHub repository its origin names."
+        if folders
+        else f"No project folder (a folder holding .git) is in the user's home folder on {mac}."
+    )
+    if any(each["branch"] is None for each in folders):
+        said += " A null branch is a project whose HEAD is on a commit, not a branch."
+    if found["cut"]:
+        said += " The search stopped at its limit, so there may be more."
+    if found["not_allowed"]:
+        names = [_GUARDED[each] for each in found["not_allowed"]]
+        listed = ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0]
+        said += (
+            f" macOS hasn't let Atlas into {listed} yet, so nothing there was looked at: the user"
+            " allows Atlas into them in System Settings, Privacy & Security, Files and Folders."
+        )
+    return said
 
 
 def list_artifacts(args: JsonObject, context: ToolContext) -> str:

@@ -39,7 +39,9 @@ require registered-app setup and reconnect. See
   Atlas's own, one `NativeConnector` each, data in a leaf every layer reads (import-linter;
   `docs/adr/2026-11-05-a-native-connector-is-one-entry-every-layer-reads.md`): its id, the name the
   user knows it by, its tile, how it connects, the key file's names for Esoteria's client, its
-  finance switch and admin link, and `SHELVES`, the Connectors page's shelves in order, which
+  finance switch and admin link, the steps for registering the user's own app with the vendor
+  where Esoteria's client isn't set up (`OwnAppSteps`, `docs/guides/api/connections.md`, The
+  user's own app), and `SHELVES`, the Connectors page's shelves in order, which
   orders every list of connectors (`in_page_order`): the page's tiles, and the sign-ins Settings
   and onboarding offer (`Providers.names()`). The store's `PROVIDER_NAMES` (the natives', then
   the apps'), the tiles and lines, `FINANCE_SWITCHES` and the providers set up from the key file come from them; each layer's own

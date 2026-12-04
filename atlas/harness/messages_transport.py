@@ -12,7 +12,7 @@ import logging
 import sqlite3
 import time
 from collections.abc import AsyncGenerator, AsyncIterator
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any, cast
 
 import anthropic
@@ -183,6 +183,16 @@ def _tool_use(call_id: str, name: str, arguments: str) -> JsonObject:
     }
 
 
+@dataclass(frozen=True)
+class MessagesRelay:
+    """Where a coding job's call through the model relay's Messages API door goes: the user's own
+    Anthropic or OpenRouter key's client and model, at their calls' price (nothing to Esoteria)."""
+
+    client: anthropic.AsyncAnthropic
+    model: str
+    price: Price
+
+
 class MessagesTransport:
     """Calls one model through the Messages API with the user's key, sending the whole history
     each time, as the Responses API's transport does."""
@@ -212,6 +222,10 @@ class MessagesTransport:
 
     def usable_tokens(self, answer_tokens: int, reasoning_tokens: int) -> int:
         return self._budget - answer_tokens - reasoning_tokens
+
+    def relayed(self) -> "MessagesRelay":
+        """Where a coding job's calls through the model relay's Messages API door go."""
+        return MessagesRelay(self._client, self.model, self._price)
 
     def estimated_cost(self, request: ModelRequest, tokens: int | None = None) -> float:
         return self._shape.estimated_cost(request, tokens)

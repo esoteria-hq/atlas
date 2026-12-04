@@ -203,9 +203,11 @@ def _routines(looking: _Looking) -> object:
 
 def _connections(looking: _Looking) -> object:
     database, accounts = looking.database, looking.accounts
+    # An own app's return address is the socket's, the same at every read, so a look leaves it out.
+    now, providers = accounts.clock().timestamp(), accounts.providers
     return (
-        connector_list(database, accounts.providers, now=accounts.clock().timestamp()),
-        connection_list(database, accounts.providers, accounts.sign_ins),
+        connector_list(database, providers, now=now, own_app_return=""),
+        connection_list(database, providers, accounts.sign_ins),
     )
 
 

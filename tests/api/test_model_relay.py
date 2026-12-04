@@ -47,14 +47,14 @@ def job_task(database: sqlite3.Connection) -> tasks.Task:
     )
 
 
-def _relay(browser: TestClient, token: str | None, body: dict[str, Any]) -> Any:
+def relay_call(browser: TestClient, token: str | None, body: dict[str, Any]) -> Any:
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     return browser.post(
         f"/model-relay/{config.profile_name()}/v1/responses", json=body, headers=headers
     )
 
 
-def _asked(**more: Any) -> dict[str, Any]:
+def opencode_asks(**more: Any) -> dict[str, Any]:
     """What OpenCode sends: its own model name, the conversation, streamed."""
     return {
         "model": "coding",
@@ -64,7 +64,7 @@ def _asked(**more: Any) -> dict[str, Any]:
     }
 
 
-def _events(answer: Any) -> list[dict[str, Any]]:
+def streamed_events(answer: Any) -> list[dict[str, Any]]:
     return [
         json.loads(line.removeprefix("data: "))
         for line in answer.text.splitlines()
@@ -81,11 +81,11 @@ def test_a_coding_jobs_token_reaches_atlass_default_model(
     token = coding_job_tokens.mint(database, job_id="job-1", task_id=job_task.id, now=NOW)
     fake_openai.reply("I fixed it.")
 
-    answer = _relay(browser, token, _asked())
+    answer = relay_call(browser, token, opencode_asks())
 
     assert answer.status_code == 200, answer.text
     assert answer.headers["content-type"].startswith("text/event-stream")
-    events = _events(answer)
+    events = streamed_events(answer)
     assert "".join(e["delta"] for e in events if e["type"] == "response.output_text.delta") == (
         "I fixed it."
     )
@@ -121,7 +121,7 @@ def test_the_relay_follows_the_default_model_when_it_changes(
         {"type": "function_call_output", "call_id": "call_1", "output": "ok"},
     ]
 
-    answer = _relay(browser, token, _asked(input=history))
+    answer = relay_call(browser, token, opencode_asks(input=history))
 
     assert answer.status_code == 200, answer.text
     sent = fake_openai.requests[-1]
@@ -159,7 +159,7 @@ def test_the_placeholder_thought_leads_a_turn_that_says_something_before_its_cal
         {"type": "function_call", "call_id": "call_3", "name": "bash", "arguments": "{}"},
     ]
 
-    answer = _relay(browser, token, _asked(input=history))
+    answer = relay_call(browser, token, opencode_asks(input=history))
 
     assert answer.status_code == 200, answer.text
     kinds = [item.get("type", "message") for item in fake_openai.requests[-1]["input"]]
@@ -205,7 +205,7 @@ def test_a_turn_that_only_says_something_is_sent_back_with_a_thought_too(
         said("They pass."),
     ]
 
-    answer = _relay(browser, token, _asked(input=history))
+    answer = relay_call(browser, token, opencode_asks(input=history))
 
     assert answer.status_code == 200, answer.text
     sent = fake_openai.requests[-1]["input"]
@@ -233,12 +233,12 @@ def test_a_wrong_or_revoked_token_gets_nothing(
     token = coding_job_tokens.mint(database, job_id="job-3", task_id=job_task.id, now=NOW)
     coding_job_tokens.revoke(database, job_id="job-3", now=NOW + 60)
 
-    assert _relay(browser, token, _asked()).status_code == 401
-    assert _relay(browser, "not-a-token", _asked()).status_code == 401
-    assert _relay(browser, None, _asked()).status_code == 401
+    assert relay_call(browser, token, opencode_asks()).status_code == 401
+    assert relay_call(browser, "not-a-token", opencode_asks()).status_code == 401
+    assert relay_call(browser, None, opencode_asks()).status_code == 401
     other = browser.post(
         "/model-relay/someone-else/v1/responses",
-        json=_asked(),
+        json=opencode_asks(),
         headers={"Authorization": f"Bearer {token}"},
     )
     assert other.status_code == 404
@@ -254,7 +254,7 @@ def test_a_call_counts_against_the_jobs_task_and_is_traced(
     token = coding_job_tokens.mint(database, job_id="job-4", task_id=job_task.id, now=NOW)
     fake_openai.reply("Looked.")
 
-    assert _relay(browser, token, _asked()).status_code == 200
+    assert relay_call(browser, token, opencode_asks()).status_code == 200
 
     (call,) = usage.calls_of(database, "coding_job")
     assert call.model == "gpt-6-luna"
@@ -274,7 +274,7 @@ def test_a_stopped_task_gets_no_more_calls(
     token = coding_job_tokens.mint(database, job_id="job-5", task_id=job_task.id, now=NOW)
     tasks.stop(database, job_task.id, now=NOW + 1)
 
-    answer = _relay(browser, token, _asked())
+    answer = relay_call(browser, token, opencode_asks())
 
     # The user's Stop ends the tokens of the task's coding jobs (`store.coding_jobs.drop`).
     assert answer.status_code == 401
@@ -299,7 +299,7 @@ def test_plain_function_tools_are_relayed(
     token = coding_job_tokens.mint(database, job_id="job-6", task_id=job_task.id, now=NOW)
     fake_openai.reply("Ran it.")
 
-    answer = _relay(browser, token, _asked(tools=[BASH], tool_choice="auto"))
+    answer = relay_call(browser, token, opencode_asks(tools=[BASH], tool_choice="auto"))
 
     assert answer.status_code == 200, answer.text
     assert fake_openai.requests[-1]["tools"] == [BASH]
@@ -328,7 +328,7 @@ def test_any_tool_but_a_plain_function_is_refused_with_nothing_sent(
 ) -> None:
     token = coding_job_tokens.mint(database, job_id="job-7", task_id=job_task.id, now=NOW)
 
-    answer = _relay(browser, token, _asked(**more))
+    answer = relay_call(browser, token, opencode_asks(**more))
 
     assert answer.status_code == 400
     assert answer.json()["error"]["message"] == "Only plain function tools are relayed."
@@ -349,18 +349,18 @@ def test_a_token_lapses_minutes_after_it_was_minted_unless_renewed(
     fake_openai.reply("Still here.")
 
     clock.now = minted + timedelta(minutes=14)
-    assert _relay(browser, token, _asked()).status_code == 200
+    assert relay_call(browser, token, opencode_asks()).status_code == 200
 
     clock.now = minted + timedelta(minutes=15, seconds=1)
-    assert _relay(browser, token, _asked()).status_code == 401
+    assert relay_call(browser, token, opencode_asks()).status_code == 401
     # The engine seeing its job working again brings a lapsed token back (a Mac back from sleep);
     # a revoked one stays ended.
     coding_job_tokens.renew(database, job_ids=["job-8"], now=clock.now.timestamp())
     fake_openai.reply("Back again.")
-    assert _relay(browser, token, _asked()).status_code == 200
+    assert relay_call(browser, token, opencode_asks()).status_code == 200
     coding_job_tokens.revoke(database, job_id="job-8", now=clock.now.timestamp())
     coding_job_tokens.renew(database, job_ids=["job-8"], now=clock.now.timestamp())
-    assert _relay(browser, token, _asked()).status_code == 401
+    assert relay_call(browser, token, opencode_asks()).status_code == 401
     assert len(fake_openai.requests) == 2
 
 
@@ -373,7 +373,7 @@ def test_a_used_up_model_allowance_refuses_the_call_with_nothing_sent(
     token = coding_job_tokens.mint(database, job_id="job-9", task_id=job_task.id, now=NOW)
     config.save_model_allowance(used_up=True)
 
-    answer = _relay(browser, token, _asked())
+    answer = relay_call(browser, token, opencode_asks())
 
     assert answer.status_code == 402
     assert "free week's AI allowance is used up" in answer.text

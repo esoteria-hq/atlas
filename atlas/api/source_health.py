@@ -48,7 +48,12 @@ def not_told(product: str) -> str:
 
 def not_set_up(product: str) -> str:
     """A product nothing was set up to tell Atlas of a change in (a run on the user's own
-    computer): neither the engine's start nor a round reads it, only Atlas's own work does."""
+    computer): neither the engine's start nor a round reads it, only Atlas's own work does, but
+    mail, which is read on a timer (`quiet_sources.READ_UNTOLD_MAIL_EVERY`)."""
+    if product in {"Gmail", "Outlook"}:
+        return (
+            f"{product} doesn't tell Atlas of new mail here, so Atlas checks it every few minutes."
+        )
     return (
         f"{product} doesn't tell Atlas of changes here, so Atlas looks at it only while it works."
     )

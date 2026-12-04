@@ -16,7 +16,16 @@ from atlas.api.contracts.connections import (
     ConnectionUpdateParams,
     ConnectionUpdateResult,
 )
-from atlas.api.contracts.connectors import ConnectorListParams, ConnectorListResult
+from atlas.api.contracts.connectors import (
+    ConnectorListParams,
+    ConnectorListResult,
+    OwnAppConnectParams,
+    OwnAppConnectResult,
+    OwnAppRemoveParams,
+    OwnAppRemoveResult,
+    OwnAppSaveParams,
+    OwnAppSaveResult,
+)
 from atlas.api.contracts.github import (
     GitHubConnectionParams,
     GitHubRepositoriesResult,
@@ -89,6 +98,33 @@ CONNECTOR_LIST = MethodContract(
     " how it connects, whether this server offers it (one whose client ID or secret isn't in"
     " the key file is listed, never connectable), and the user's connections to it.",
 )
+CONNECTOR_OWN_APP_SAVE = MethodContract(
+    "connector.own_app.save",
+    OwnAppSaveParams,
+    OwnAppSaveResult,
+    "Keep the client ID and secret of the app the user registered with a vendor themselves, on an"
+    " Atlas that offers their own app for it (`own_app`), replacing any they saved; the connector"
+    " is offered at once, its sign-in through that app. Refused (invalid params) where no own app"
+    " is offered, with an empty ID or secret, or while an account is connected through it.",
+)
+CONNECTOR_OWN_APP_REMOVE = MethodContract(
+    "connector.own_app.remove",
+    OwnAppRemoveParams,
+    OwnAppRemoveResult,
+    "Forget the user's own app with a vendor; the connector is offered no more until another is"
+    " saved. Refused (invalid params) while an account is connected through it.",
+)
+CONNECTOR_OWN_APP_CONNECT = MethodContract(
+    "connector.own_app.connect",
+    OwnAppConnectParams,
+    OwnAppConnectResult,
+    "Connect the account whose token the user's own app showed, for a vendor whose sign-in can't"
+    " return to this Atlas (Slack's User OAuth Token, `own_app.kind` token): checked with the"
+    " vendor and kept with no expiry, never refreshed; the same account again updates its"
+    " connection. Refused (invalid params) where no such app is offered, or with the vendor's"
+    " reason in the user's words when the token isn't one or the vendor refuses it; an internal"
+    " error when the vendor didn't answer.",
+)
 CONNECTION_REMOVE = MethodContract(
     "connection.remove",
     ConnectionRemoveParams,
@@ -131,6 +167,9 @@ CONNECTION_METHODS = (
     CONNECTION_UPDATE,
     CONNECTION_LIST,
     CONNECTOR_LIST,
+    CONNECTOR_OWN_APP_SAVE,
+    CONNECTOR_OWN_APP_REMOVE,
+    CONNECTOR_OWN_APP_CONNECT,
     CONNECTION_REMOVE,
     MODEL_HEALTH,
     BROWSER_HEALTH,

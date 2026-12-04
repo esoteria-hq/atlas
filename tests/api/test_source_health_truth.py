@@ -84,7 +84,7 @@ def test_outlook_mail_with_nothing_set_up_to_tell_atlas_is_not_monitoring() -> N
         source_positions.save(database, account.id, "mail", "m", None, 1_000, again_at=1_500)
 
         state, reason = _health(database, "Outlook", 2_000)
-    assert state == "none" and "doesn't tell Atlas of changes" in reason
+    assert state == "none" and "doesn't tell Atlas of new mail" in reason
     assert "moment it arrives" not in reason
 
 

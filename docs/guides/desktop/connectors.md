@@ -207,6 +207,19 @@ Code and Documents. Figma consent/capability copy keeps native editing unavailab
 Atlas MCP approval. Event-only routine proposals display the issue-change trigger when next_at
 is null. Contracts remain generated; the renderer uses the existing bridge.
 
+On an Atlas with no app of Esoteria's for a provider (a Self-hosted Atlas), a tile whose
+connector carries `own_app` shows even while not offered, and its drawer asks for the user's own
+app before any Connect (`app/connectors/OwnAppSetup.tsx`): the provider's steps, Open its page,
+the return address and scopes each with Copy, and the client ID and a masked secret with Save
+(`saveOwnApp`, a refusal said in the drawer with what was typed still there). Once saved, the
+drawer says which app the sign-in goes through, with Change (`removeOwnApp`) while nothing is
+connected, then the usual Connect; Google's hint then speaks of the user's own app, never of
+Atlas being unverified (`OWN_APP_SIGN_INS` in `api/engine-connectors.ts`). Where the own app is
+the `token` kind (Slack, whose sign-in can't come back to an Atlas on the user's computer), the
+drawer gives the steps, Open its page, the manifest with Copy and Download (to Downloads,
+`window.atlas.files`), and a masked field for the token with Connect (`connectOwnApp`,
+`app/connectors/OwnAppTokenSetup.tsx`); it asks for a token every time, as each is a connection.
+
 ## Public research
 
 Each source is a tile on the Research shelf (`api/local-connectors.ts`): Turn on and Turn off in

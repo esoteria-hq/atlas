@@ -3,7 +3,8 @@ carries, and the page the rep's browser shows; and the admin link, the other pat
 profile without a rep token.
 
 The return address is the server's public address (`public_url`: the host Caddy saw, the same for
-the engine naming it and the gateway describing it) followed by `PATH`.
+the engine naming it and the gateway describing it) followed by `PATH`; through the user's own app
+with a vendor, the engine's own address with `localhost` for its loopback host (`own_app_return`).
 
 The state is `v1.<profile>.<64 hex random>`: the gateway reads the profile from it to forward
 the return, which carries no rep token, and that profile accepts it only if it handed out this
@@ -21,6 +22,7 @@ import re
 import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from starlette.types import Scope
 
@@ -39,6 +41,17 @@ def public_url(headers: Mapping[str, str]) -> str | None:
     if not host:
         return None
     return f"{_last_hop(headers.get('x-forwarded-proto')) or 'https'}://{host}"
+
+
+def own_app_return(public_url: str) -> str:
+    """Where a sign-in through the user's own app comes back: the engine's address, its loopback
+    host written `localhost`, the only http host the vendors take in a return address (Notion,
+    HubSpot and Xero refuse `127.0.0.1`); an https address as it is."""
+    parts = urlsplit(public_url)
+    if parts.hostname not in {"127.0.0.1", "::1", "localhost"}:
+        return public_url + PATH
+    port = f":{parts.port}" if parts.port else ""
+    return f"http://localhost{port}{PATH}"
 
 
 def _last_hop(value: str | None) -> str:

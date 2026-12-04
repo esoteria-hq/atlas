@@ -1,9 +1,12 @@
-"""When Slack can't answer chat: nothing connected or no Slack app on the server, a workspace that
+"""When Slack can't answer chat: nothing connected, a workspace's token run out on a server with no
+Slack app (set up for the user's own app's token, so nothing refreshes it), a workspace that
 needs reconnecting, Slack's refusals in plain words, a busy Slack waited out, a Slack that never
 answers, and warnings kept out of what the model reads."""
 
 import json
+from datetime import timedelta
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -51,16 +54,19 @@ def test_with_no_slack_connected_the_tools_say_to_connect_slack(
 
 
 @pytest.mark.usefixtures("acme")
-def test_a_server_without_the_slack_app_says_to_connect_slack(
-    fake_openai: FakeOpenAI, fake_google: FakeGoogle, clock: MovableClock
+def test_a_server_without_the_slack_app_asks_for_a_new_token_once_the_old_one_runs_out(
+    fake_openai: FakeOpenAI, fake_google: FakeGoogle, fake_slack: FakeSlack, clock: MovableClock
 ) -> None:
-    without_slack = create_app(
-        openai=fake_openai.client(), clock=clock, providers=Providers(fake_google.provider())
+    providers = Providers(
+        fake_google.provider(), own_app_http=lambda: httpx.AsyncClient(transport=fake_slack)
     )
+    without_slack = create_app(openai=fake_openai.client(), clock=clock, providers=providers)
+    clock.now += timedelta(hours=13)
     with rep_client(without_slack) as client, client.websocket_connect("/ws") as socket:
         result = run_tool(fake_openai, Rpc(socket), "SearchSlack", {"words": "pricing"})
 
-    assert result == {"error": CONNECT_SLACK}
+    assert "priya@acme.com in Acme needs reconnecting" in result["error"]
+    assert fake_slack.refreshes == []
 
 
 @pytest.mark.usefixtures("acme")

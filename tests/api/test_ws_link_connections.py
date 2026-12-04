@@ -77,6 +77,7 @@ def test_link_sits_on_the_finance_shelf_and_says_it_pays_only_in_the_us_and_cana
             " Link pays only for customers in the US and Canada"
         ),
         "connections": [],
+        "own_app": None,
         "why": None,
     }
 

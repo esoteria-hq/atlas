@@ -1,7 +1,7 @@
 """Engine start wakes each installed source once. Google and Microsoft resume their cursors;
 Slack compares retained channel and thread pages, and Linear resumes an updated-at window.
 Durable continuations and failed reads finish that pass; successful reads repeat on no timer but
-a quiet Gmail's or Google Calendar's (`quiet_sources`).
+a quiet Gmail's or Google Calendar's, and mail nothing tells Atlas about (`quiet_sources`).
 """
 
 import sqlite3

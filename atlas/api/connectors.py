@@ -26,13 +26,15 @@ from atlas.api.contracts.connectors import (
     ConnectorView,
     ConnectsBy,
     KeyHelp,
+    OwnAppTokenView,
+    OwnAppView,
     SettingChoice,
 )
 from atlas.apps import App, AppSetting
 from atlas.apps import KeyHelp as AppKeyHelp
 from atlas.config import finance_switched_on, rep_timezone
 from atlas.connector_lines import tile_line
-from atlas.integrations.providers import Providers
+from atlas.integrations.providers import Providers, own_app_manifest, scopes_asked
 from atlas.native_connectors import (
     NATIVE_CONNECTORS,
     SHELVES,
@@ -151,9 +153,10 @@ _CONNECTOR_VIEW: TypeAdapter[ConnectorView] = TypeAdapter(ConnectorView)
 
 
 def connector_list(
-    database: sqlite3.Connection, providers: Providers, *, now: float
+    database: sqlite3.Connection, providers: Providers, *, now: float, own_app_return: str
 ) -> ConnectorListResult:
-    """Every connector, offered here or not, but a finance one the profile switched off."""
+    """Every connector, offered here or not, but a finance one the profile switched off; where the
+    user may register their own app, the steps, with `own_app_return` as its return address."""
     connections = [connection_view(connection) for connection in list_connections(database)]
     seen = app_days(database, now=now)
     listed: list[ConnectorView] = []
@@ -168,9 +171,38 @@ def connector_list(
                 signs_in=providers.signs_in(connector.id),
                 connections=own,
                 why=_why(days) if not own and days >= WHY_AT_LEAST_DAYS else None,
+                own_app=_own_app(providers, connector.id, own_app_return),
             )
         )
     return ConnectorListResult(connectors=listed)
+
+
+def _own_app(
+    providers: Providers, connector_id: str, return_address: str
+) -> OwnAppView | OwnAppTokenView | None:
+    steps = providers.own_app_steps(connector_id)
+    if steps is None:
+        return None
+    if steps.token is not None:
+        return OwnAppTokenView(
+            kind="token",
+            console=steps.console,
+            steps=list(steps.steps),
+            manifest=own_app_manifest(connector_id),
+            token_name=steps.token.name,
+            token_prefix=steps.token.prefix,
+        )
+    scopes, optional = scopes_asked(connector_id) if steps.lists_scopes else ((), ())
+    own = providers.own_app(connector_id)
+    return OwnAppView(
+        console=steps.console,
+        steps=list(steps.steps),
+        return_address=return_address,
+        scopes=list(scopes),
+        optional_scopes=list(optional),
+        client_id=own.client_id if own else None,
+        kind="client",
+    )
 
 
 @dataclass(frozen=True)
@@ -226,12 +258,14 @@ def connector_view(
     signs_in: bool,
     connections: list[ConnectionView],
     why: str | None = None,
+    own_app: OwnAppView | OwnAppTokenView | None = None,
 ) -> ConnectorView:
     """`connector`'s tile, with the user's `connections` to it, on a server that can sign in to it
-    or not (`signs_in`: its client ID and secret are in the key file). A sign-in connector is
-    offered only where the server can sign in to it; a key connector always is, and so is one
-    taking either (Stripe), as a key connector where the server can't sign in to it (Esoteria's
-    Stripe App isn't in the key file)."""
+    or not (`signs_in`: its client ID and secret are in the key file, or the user saved their
+    `own_app`). A sign-in connector is offered only where the server can sign in to it; a key
+    connector always is, and so is one taking either (Stripe), as a key connector where the server
+    can't sign in to it (Esoteria's Stripe App isn't in the key file). An admin link goes through
+    Esoteria's app alone: the user's own app returns to their own computer."""
     connects_by: ConnectsBy = (
         "key"
         if connector.connects_by == "sign_in_or_key" and not signs_in
@@ -249,9 +283,10 @@ def connector_view(
             "offered": connector.connects_by != "sign_in" or signs_in,
             "reads": connector.reads,
             "may_draft": connector.may_draft,
-            "admin_invite": connector.admin_invite and signs_in,
+            "admin_invite": connector.admin_invite and signs_in and own_app is None,
             "connections": connections,
             "why": why,
+            **({"own_app": own_app} if own_app is not None else {}),
         }
     )
 

@@ -1,7 +1,9 @@
 // The files a coding job on this Mac is handed with a turn (the engine's `attachments`),
 // put where the cloud computer puts them
 // (cloud_computer/cloud_computer/coding_files.py): in the job's repository under `uploads/`, never
-// over a file there, which its git is told to leave out, and listed in the turn's prompt. Nothing
+// over a file there, which its git is told to leave out through the app's own list of what its
+// commits leave out (`EXCLUDES`, never the repository's `info/exclude`, which a side copy of a
+// Project folder shares with the user's checkout), and listed in the turn's prompt. Nothing
 // lands outside the repository: a name is only ever a plain file name there, and no folder on the
 // way may be a link (a cloned repository or its coding agent may have put one there).
 import {
@@ -19,8 +21,18 @@ import { ARTIFACTS } from "./progress";
 
 export const UPLOADS = "uploads";
 
+/** The pictures a coding agent is shown as images, by their file's extension. */
+export const IMAGE_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+};
+
 /** A turn's files weren't handed over, its message saying why in the user's words: a folder on
- * the way, or the git ignore list, isn't the job's own, or `uploads/` holds too many alike. */
+ * the way, or the app's list of what commits leave out, isn't the job's own, or `uploads/` holds
+ * too many alike. */
 export class NotHanded extends Error {}
 
 /** An attachment in the repository: its path there, and whether it is a picture. */
@@ -31,9 +43,14 @@ export interface Handed {
 
 /** Writes each attachment into the repository's `uploads/`, under its plain name or, when that is
  * taken, `name-2` on, and has git leave that folder and `atlas-artifacts/` (where the coding agent
- * saves what it shows) out of commits; throws when a folder on the way is a link or not a folder. */
-export function deliver(repository: string, attached: CodingAttachment[]): Handed[] {
-  leaveOut(repository, [`/${UPLOADS}/`, `/${ARTIFACTS}/`]);
+ * saves what it shows) out of commits (`excludes`); throws when a folder on the way is a link or
+ * not a folder. */
+export function deliver(
+  repository: string,
+  excludes: string,
+  attached: CodingAttachment[],
+): Handed[] {
+  leaveOut(excludes, [`/${UPLOADS}/`, `/${ARTIFACTS}/`]);
   if (attached.length === 0) return [];
   const folder = ownFolder(repository, [UPLOADS]);
   return attached.map((each) => {
@@ -68,16 +85,15 @@ export function ownFolder(root: string, parts: string[]): string {
   return at;
 }
 
-/** Has the repository's git leave `lines` out of commits (`.git/info/exclude`), its file opened
- * never through a link. */
-export function leaveOut(repository: string, lines: string[]): void {
-  const file = join(ownFolder(repository, [".git", "info"]), "exclude");
+/** Has the job's git leave `lines` out of commits: added to `file`, the app's list of them in the
+ * job's folder (`EXCLUDES`), opened never through a link. */
+export function leaveOut(file: string, lines: string[]): void {
   const flags = constants.O_RDWR | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW;
   let fd: number;
   try {
     fd = openSync(file, flags, 0o600);
   } catch {
-    throw new NotHanded("The repository's git ignore list isn't its own.");
+    throw new NotHanded("The job's list of what its commits leave out isn't its own.");
   }
   try {
     const there = readFileSync(fd, "utf8").split("\n");
