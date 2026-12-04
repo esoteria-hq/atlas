@@ -114,7 +114,10 @@ internal static class Apps
     {
         // A process started by the front app may take the foreground, and so may whatever it starts:
         // the helper is Atlas's, so an app it opened came to the front whatever nShow said. The lock
-        // holds while it opens; it only takes when the helper could have handed the front on.
+        // holds while it opens; it only takes when the helper could have handed the front on. It
+        // holds until the app's window shows: let go as ShellExecuteEx returns, or once the new
+        // process is input-idle, System Information and Notepad still came to the front when
+        // their window showed (measured 2026-12-04, a key just pressed in the helper's parent).
         AppWin32.LockSetForegroundWindow(AppWin32.LSFW_LOCK);
         try { return Started(installed, name, bundleId, deadline); }
         finally { AppWin32.LockSetForegroundWindow(AppWin32.LSFW_UNLOCK); }
