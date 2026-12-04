@@ -279,7 +279,9 @@ THE_PROBLEM_NOT_A_FIX = (
 )
 NEW_REPO_OR_A_REPOSITORY = (
     "- For a greenfield request pass new_repo: true and no repo. Otherwise pass a Repository the "
-    "user picked, as CodingAgent's repo asks for it."
+    "user picked, as CodingAgent's repo asks for it, or a project's folder on the user's Mac "
+    "as folder. The user's code projects on their Mac, all of them or one they name, come from "
+    'CodingAgent action "projects", never from searching the Mac with Shell.'
 )
 WOKEN_WHEN_IT_ENDS = "- Launch and reply return immediately, and you're woken when the job ends."
 DONT_POLL = 'Don\'t poll "get".'
