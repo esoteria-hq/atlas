@@ -362,7 +362,9 @@ def _prepare_command(name: str, args: JsonObject, context: ToolContext) -> str:
     chosen = next((d for d in on_line if d.device_id == device), None)
     if chosen is None:
         return tool_error("No computer with Commands switched on is connected.")
-    context = replace(context, reviewed_device_id=chosen.device_id)
+    # Its card names that computer by its platform (`mac_shell._card`).
+    seen = {**(context.action_evidence or {}), "platform": chosen.platform}
+    context = replace(context, reviewed_device_id=chosen.device_id, action_evidence=seen)
     return propose(name, {**args, "device_id": chosen.device_id}, context, account=chosen.name)
 
 

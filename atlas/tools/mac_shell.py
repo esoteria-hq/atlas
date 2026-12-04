@@ -187,10 +187,18 @@ def _shown(context: ToolContext, label: str, ran: JsonObject) -> JsonObject:
     return shown
 
 
-def _card(_call: Call) -> ActionCard:
-    """A command's card names the computer it changes, as its step and Shell's do: a Mac while a
-    Mac app runs the commands."""
-    computer = "Mac" if files_computer.commands_on_a_mac() else files_computer.word()
+def _card(call: Call) -> ActionCard:
+    """A command's card names the computer it changes by the platform held with it: a Mac, a PC or
+    a computer. A card held with none (an Auto Review block's) says a Mac while a Mac app runs the
+    commands."""
+    platform = call.target.get("platform")
+    computer = (
+        files_computer.of(platform)
+        if isinstance(platform, str)
+        else "Mac"
+        if files_computer.commands_on_a_mac()
+        else files_computer.word()
+    )
     return ActionCard(computer, f"Run a command on your {computer}", "Run", no="Deny")
 
 
