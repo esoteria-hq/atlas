@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { desktopIdentity } from "./desktop-identity.mjs";
+import { installerInclude, releaseFuses, windowsSigning } from "./windows-release.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const desktop = join(root, "desktop");
@@ -14,21 +15,25 @@ const { build, Platform, Arch } = require("electron-builder");
 const platform = process.platform;
 const smoke = process.argv.includes("--smoke");
 // Each computer a release is built on: the chips it builds on, the one it builds for (one Mac app
-// for Apple chip and Intel alike; Windows is x64; each Linux chip gets its own AppImage), whether it
-// is code-signed and what signing needs, and its native helper. Linux has no code signature and no
-// helper yet (desktop/native/contract.md), so its app runs without Dictate's and Compose's keys.
+// for Apple chip and Intel alike; Windows is x64; each Linux chip gets its own AppImage), how its
+// release is code-signed from the settings given, its installer script and its native helper. A Mac
+// release is always signed; Windows is signed once its signing settings are given
+// (windows-release.mjs), unsigned until then. Linux has no code signature and no helper yet
+// (desktop/native/contract.md), so its app runs without Dictate's and Compose's keys.
 const BUILDS = {
   darwin: {
-    chips: ["arm64", "x64"], arch: () => "universal", builder: Platform.MAC, signed: true,
-    signing: ["CSC_LINK", "CSC_KEY_PASSWORD", "APPLE_ID", "APPLE_APP_SPECIFIC_PASSWORD", "APPLE_TEAM_ID"],
+    chips: ["arm64", "x64"], arch: () => "universal", builder: Platform.MAC, installer: "install.sh",
+    sign: (env) => {
+      for (const name of ["CSC_LINK", "CSC_KEY_PASSWORD", "APPLE_ID", "APPLE_APP_SPECIFIC_PASSWORD", "APPLE_TEAM_ID"]) if (!env[name]) throw new Error(`Missing release signing setting: ${name}`);
+      return { signed: true };
+    },
     helper: { make: () => execFileSync(join(desktop, "native/mac/build-universal.sh"), { stdio: ["ignore", "ignore", "inherit"] }), path: join(desktop, "native/mac/.build/universal/atlas-helper"), to: "atlas-helper" },
   },
   win32: {
-    chips: ["x64"], arch: (chip) => chip, builder: Platform.WINDOWS, signed: true,
-    signing: ["CSC_LINK", "CSC_KEY_PASSWORD", "ATLAS_WINDOWS_PUBLISHER"],
+    chips: ["x64"], arch: (chip) => chip, builder: Platform.WINDOWS, installer: "install.ps1", sign: windowsSigning,
     helper: { make: () => execFileSync("dotnet", ["publish", join(desktop, "native/windows"), "-c", "Release", "-r", "win-x64", "--self-contained", "true", "-p:PublishSingleFile=true", "-o", join(desktop, "native/windows/bin/publish")], { stdio: "inherit" }), path: join(desktop, "native/windows/bin/publish/atlas-helper.exe"), to: "atlas-helper.exe" },
   },
-  linux: { chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.LINUX, signed: false, signing: [], helper: null },
+  linux: { chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.LINUX, installer: "install.sh", sign: () => ({ signed: false }), helper: null },
 };
 const made = BUILDS[platform];
 if (!made?.chips.includes(process.arch)) throw new Error("Build on a Mac, on Windows x64, or on x64 or arm64 Linux.");
@@ -40,7 +45,7 @@ const commit = git("rev-parse", "HEAD");
 if (!smoke && git("status", "--porcelain", "--", "desktop", "scripts/package-desktop.mjs", "scripts/desktop-identity.mjs")) throw new Error("Commit desktop changes before building a release.");
 const base = process.env.ATLAS_DESKTOP_UPDATE_URL;
 if (!smoke && (!base || new URL(base).protocol !== "https:" || new URL(base).username || new URL(base).password || new URL(base).search || new URL(base).hash)) throw new Error("ATLAS_DESKTOP_UPDATE_URL must be an HTTPS feed base without credentials or query.");
-for (const name of smoke ? [] : made.signing) if (!process.env[name]) throw new Error(`Missing release signing setting: ${name}`);
+const signing = smoke ? { signed: false } : made.sign(process.env);
 made.helper?.make();
 if (made.helper && !existsSync(made.helper.path)) throw new Error("Build the release native helper first.");
 const output = join(desktop, "dist", `${platform}-${arch}`);
@@ -57,14 +62,12 @@ const notesFile = join(desktop, "release-notes", `${version}.json`);
 const notes = existsSync(notesFile) ? JSON.parse(readFileSync(notesFile, "utf8")) : null;
 // builtAt: when this build was made, so it knows when it is past the most a build may age
 // (MAX_BUILD_AGE_DAYS in src/shared/client-version.ts).
-// release: a build a release may carry, never a smoke build; signed: code-signed, which Linux isn't.
-const stamp = { version, commit, platform, arch, release: !smoke, signed: !smoke && made.signed, builtAt: new Date().toISOString(), notes };
+// release: a build a release may carry, never a smoke build; signed: code-signed, which Linux isn't
+// and Windows is once its signing settings are given.
+const stamp = { version, commit, platform, arch, release: !smoke, signed: signing.signed, builtAt: new Date().toISOString(), notes };
 writeFileSync(join(resources, "atlas-release.json"), JSON.stringify(stamp));
-const nsisIdentity = join(resources, "installer-identity.nsh");
-writeFileSync(nsisIdentity, `!macro customHeader
-VIAddVersionKey /LANG=1033 "Comments" "Atlas:${version}:${commit}"
-!macroend
-`);
+const nsisInclude = join(resources, "installer.nsh");
+writeFileSync(nsisInclude, installerInclude({ version, commit }));
 const identity = desktopIdentity(!smoke);
 const config = {
   ...identity,
@@ -74,13 +77,14 @@ const config = {
   directories: { output }, asar: true, files: ["out/**/*", "resources/**/*", "package.json", "!**/node_modules/@napi-rs/**"],
   // coding-skills: Atlas's coding agent's coding skills, which a coding job on a Mac is given
   // (src/main/coding-jobs/skills.ts), the cloud computer's own folder rather than a copy.
-  // install.sh: the installer a first launch runs to set Atlas up on this Mac
-  // (src/main/self-hosting/index.ts), this same commit's, so the app never fetches a script.
+  // install.sh, or install.ps1 on Windows: the installer a first launch runs to set Atlas up on
+  // this computer (src/main/self-hosting/index.ts), this same commit's, so the app never fetches a
+  // script; Windows's uninstaller runs it to remove the engine (windows-release.mjs).
   extraResources: [
     ...["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"].map(name => ({ from: join(root, name), to: name })),
     { from: join(desktop, "src/renderer/assets/fonts/PlusJakartaSans-OFL.txt"), to: "PlusJakartaSans-OFL.txt" },
-    ...(made.helper ? [{ from: made.helper.path, to: made.helper.to }] : []), { from: join(resources, "atlas-release.json"), to: "atlas-release.json" }, { from: join(root, "cloud_computer/coding_agent/skills"), to: "coding-skills" }, { from: join(root, "scripts/install.sh"), to: "install.sh" }],
-  forceCodeSigning: !smoke && made.signed, releaseInfo: { releaseName: commit, ...(notes && { releaseNotes: JSON.stringify(notes) }) },
+    ...(made.helper ? [{ from: made.helper.path, to: made.helper.to }] : []), { from: join(resources, "atlas-release.json"), to: "atlas-release.json" }, { from: join(root, "cloud_computer/coding_agent/skills"), to: "coding-skills" }, { from: join(root, "scripts", made.installer), to: made.installer }],
+  forceCodeSigning: signing.signed, electronFuses: releaseFuses(platform, !smoke), releaseInfo: { releaseName: commit, ...(notes && { releaseNotes: JSON.stringify(notes) }) },
   artifactName: `Atlas-${version}-${commit.slice(0, 12)}-${platform}-${arch}.\${ext}`,
   publish: smoke ? null : { provider: "generic", url: `${base.replace(/\/$/, "")}/stable/${platform}/${arch}/` },
   mac: {
@@ -98,10 +102,8 @@ const config = {
   // The DMG is signed here and notarized after the build (`notarizeDmg`); stapling changes its
   // bytes, so it stays out of latest-mac.yml, which Macs never update from.
   dmg: { sign: !smoke, writeUpdateInfo: false },
-  win: { target: smoke ? ["dir"] : ["nsis"], verifyUpdateCodeSignature: true, icon: "build/icon.png",
-    signtoolOptions: { publisherName: process.env.ATLAS_WINDOWS_PUBLISHER, signingHashAlgorithms: ["sha256"] },
-  },
-  nsis: { include: nsisIdentity, oneClick: true, perMachine: false, allowElevation: false, runAfterFinish: true, deleteAppDataOnUninstall: false },
+  win: { target: smoke ? ["dir"] : ["nsis"], icon: "build/icon.png", ...signing.win },
+  nsis: { include: nsisInclude, oneClick: true, perMachine: false, allowElevation: false, runAfterFinish: true, deleteAppDataOnUninstall: false },
   // The AppImage is both the download and what the app updates itself from (latest-linux.yml, or
   // latest-linux-arm64.yml), so a smoke build is one too, with no feed. syncDesktopName names the
   // menu entry for extraMetadata's desktopName, the window's WM_CLASS, so a desktop matches them.
