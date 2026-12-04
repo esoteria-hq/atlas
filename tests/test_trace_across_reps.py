@@ -3,6 +3,7 @@ and never changed, one rep's, failures alone, a timeline of an evening, and an e
 
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from atlas import paths
 from atlas.store import approvals, runs
 from atlas.store.db import connect
 from atlas.store.sessions import create_session
@@ -47,8 +49,17 @@ def _ran(database: sqlite3.Connection, session_id: str, at: float, ending: runs.
 
 
 @pytest.fixture
-def fleet(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, isolated_home: Path) -> Path:
+def fleet(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    isolated_home: Path,
+    migrated_database: Path,
+) -> Path:
     root = tmp_path / "profiles"
+    for name in ("dana", "sam"):
+        database = paths.database(root / name / ".atlas")
+        database.parent.mkdir(parents=True)
+        shutil.copyfile(migrated_database, database)
     with closing(_profile(root, "dana", monkeypatch)) as dana:
         _ran(dana, "dana-chat", AT, "answered")
         _ran(dana, "dana-later", LATER, "failed")
