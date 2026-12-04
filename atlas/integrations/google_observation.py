@@ -11,7 +11,6 @@ from atlas.integrations.url_parts import segment
 GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me"
 CALENDAR = "https://www.googleapis.com/calendar/v3"
 DRIVE = "https://www.googleapis.com/drive/v3"
-CHAT = "https://chat.googleapis.com/v1"
 # The change feed includes the user's shared drives, not only My Drive.
 ALL_DRIVES = {"supportsAllDrives": "true", "includeItemsFromAllDrives": "true"}
 MEET = "https://meet.googleapis.com/v2"

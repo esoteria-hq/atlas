@@ -39,10 +39,6 @@ async def snapshot(reach: Reach, product: str, resource: str, item: str) -> dict
                     + segment(item),
                 )
             )
-        elif product == "chat":
-            current = await reach.call(
-                lambda token: google.request(reach.http, token, "GET", google.CHAT + "/" + item)
-            )
         elif product == "meet":
             if "/transcripts/" in item:
                 conference = await reach.call(
