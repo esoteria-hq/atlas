@@ -76,3 +76,14 @@ def test_shell_with_no_cloud_computer_beside_a_mac_running_commands_points_to_it
     called = run_tool(fake_openai, rpc, "Shell", {"command": "df -h"}).result
 
     assert "To run a command on the user's Mac instead" in called["error"]
+
+
+def test_shell_with_no_cloud_computer_beside_a_pc_running_commands_points_to_run_mac_command(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    files_computer.engine_reads_on("windows")
+    with mac_on_the_line(client, "mac_commands", device_id="pc-1", name="PC", platform="windows"):
+        called = run_tool(fake_openai, rpc, "Shell", {"command": "dir"}).result
+
+    assert "RunMacCommand" in called["error"]
+    assert "runs none on the user's own computers" not in called["error"]
