@@ -903,11 +903,11 @@ A git project in the user's home folder on their Mac: its name (the folder's), i
 _Avoid_: project (alone), local repo, checkout, clone
 
 **Side copy**:
-A second working copy of one of the user's Project folders, made for a Coding job on their Mac and sharing the project's history, in which the job works on its Work branch while the user's own copy, its open files and uncommitted changes stay as they were. Atlas clears it away once the job is deleted, or once the job finished and its Work branch is done with (merged, its pull request closed, or deleted); the branch itself stays in the project.
+A second working copy of one of the user's Project folders, made for a Coding job on their Mac and sharing the project's history, in which the job works on its Work branch while the user's own copy, its open files and uncommitted changes stay as they were. Atlas clears it away once the job is deleted, or once the job finished and the branch it ended on is done with (merged, its pull request closed, or deleted); the branch itself stays in the project.
 _Avoid_: worktree (in what the user reads), clone, sandbox copy
 
 **Work branch**:
-A branch Atlas made in a Repository or a Project folder for a Coding job's changes, the one branch Atlas pushes and opens a pull request from. Outside a Project folder the user's other branches change only through a pull request a person merges; in a Project folder they are shared with the job's Side copy, so a job there may also make, move or delete them, though only its Work branch leaves the Mac.
+A branch Atlas made in a Repository or a Project folder for a Coding job's changes, the branch Atlas pushes and opens a pull request from. A job on a Mac may make, rename or switch to another branch, and Atlas pushes the one it ended on instead. Outside a Project folder the user's other branches change only through a pull request a person merges; in a Project folder they are shared with the job's Side copy, so a job there may also make, move or delete them, though only the branch it ended on leaves the Mac.
 _Avoid_: task branch, Atlas branch
 
 **CRM**:
