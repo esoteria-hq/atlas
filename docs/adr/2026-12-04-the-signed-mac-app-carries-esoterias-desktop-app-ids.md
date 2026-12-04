@@ -55,3 +55,7 @@ terms say developer credentials may not be embedded in open-source projects
   connects through their own app.
 - **Not yet proven on a signed build.** Packaging runs only on a Mac or Windows, so the tests
   cover the resource writer, the app's hand-off and the installer apart.
+- **The Mac build alone carries them.** The release's Linux AppImages run no signing step and no
+  secret reaches their build (`tests/scripts/test_desktop_release_workflow.py`), so the IDs are
+  passed only where `matrix.platform` is `darwin`; a Linux Atlas connects through the user's own
+  app until that is decided otherwise.

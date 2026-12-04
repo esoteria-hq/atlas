@@ -80,10 +80,10 @@ jobs:
           APPLE_ID: ${{ matrix.platform == 'darwin' && secrets.APPLE_ID || '' }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.platform == 'darwin' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ matrix.platform == 'darwin' && secrets.APPLE_TEAM_ID || '' }}
-          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
-          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
-          MS_DESKTOP_CLIENT_ID: ${{ secrets.MS_DESKTOP_CLIENT_ID }}
-          SLACK_DESKTOP_CLIENT_ID: ${{ secrets.SLACK_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.GOOGLE_DESKTOP_CLIENT_ID || '' }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ matrix.platform == 'darwin' && secrets.GOOGLE_DESKTOP_CLIENT_SECRET || '' }}
+          MS_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.MS_DESKTOP_CLIENT_ID || '' }}
+          SLACK_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.SLACK_DESKTOP_CLIENT_ID || '' }}
         run: bun run --cwd desktop package
       - name: Verify Mac signature and packaged process
         if: matrix.platform == 'darwin'

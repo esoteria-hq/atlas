@@ -61,7 +61,7 @@ def test_an_id_the_installer_would_leave_out_stops_the_build_without_showing_it(
     assert value.strip() not in done.stderr
 
 
-def test_the_release_workflow_passes_each_id_from_the_secret_of_its_name() -> None:
+def test_the_release_workflow_gives_each_id_to_the_mac_build_alone() -> None:
     workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "desktop-release.yml").read_text())
     [build] = [
         step
@@ -71,5 +71,5 @@ def test_the_release_workflow_passes_each_id_from_the_secret_of_its_name() -> No
     ]
 
     assert {name: build["env"].get(name) for name in NAMES} == {
-        name: f"${{{{ secrets.{name} }}}}" for name in NAMES
+        name: f"${{{{ matrix.platform == 'darwin' && secrets.{name} || '' }}}}" for name in NAMES
     }
