@@ -202,9 +202,17 @@ def test_on_the_server_beside_only_a_windows_pc_shell_takes_no_machine_id(
     assert not files_computer.a_mac_app()
 
 
+# Computers remembered on the server: each one's id, platform and what is switched on there.
+_WITH_A_MAC: list[list[tuple[str, str, list[str]]]] = [
+    [],
+    [("mac-1", "macos", [])],
+    [("pc-1", "windows", ["mac_commands"]), ("mac-1", "macos", [])],
+]
+
+
 @pytest.mark.parametrize(
     "remembered",
-    [[], [("mac-1", "macos", [])], [("pc-1", "windows", ["mac_commands"]), ("mac-1", "macos", [])]],
+    _WITH_A_MAC,
     ids=["no computer yet", "a Mac with Files and Commands off", "a PC and a Mac"],
 )
 def test_on_the_server_a_mac_app_keeps_shells_mac_path(
