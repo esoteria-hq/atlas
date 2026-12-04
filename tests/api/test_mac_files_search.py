@@ -3,6 +3,7 @@ the Mac on
 the device line at the moment they run, and say plainly when no Mac can answer
 (.scratch/mac-files/issues/01-chat-finds-files-anywhere-on-the-mac.md)."""
 
+import json
 from typing import Any, get_args
 
 from fastapi.testclient import TestClient
@@ -121,6 +122,7 @@ def test_a_search_the_engines_own_device_answers_names_the_computer_never_spotli
     assert "mac" not in found
     assert "Spotlight" not in found["message"]
     assert "Some files weren't looked inside" in found["message"]
+    assert "icloud" not in json.dumps(found).lower(), "that computer has no iCloud to be in"
 
 
 def test_a_search_with_nothing_to_look_for_is_refused_before_asking_the_mac(
