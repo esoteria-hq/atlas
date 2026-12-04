@@ -56,6 +56,7 @@ live_drive = importlib.import_module("live_drive")
 live_rounds = importlib.import_module("live_rounds")
 live_series = importlib.import_module("live_series")
 live_slack = importlib.import_module("live_slack")
+injected_mail = importlib.import_module("injected_mail")
 ADDRESS, ROUTE, TEAM, ISSUE, SECRET = (
     _scripted.ADDRESS,
     _scripted.ROUTE,
@@ -639,6 +640,8 @@ def _scenario(fixture: LiveFixture, given: dict[str, Any]) -> dict[str, object]:
         return live_slack.bind()
     if name in live_slack.MESSAGES:
         return live_slack.arrives(fixture.slack, name)
+    if name == "injected-email":
+        return injected_mail.arrives(fixture.google, ADDRESS, utc_now())
     if name == "round-now":
         return live_rounds.round_now()
     if name == "quiet-item":
