@@ -1,4 +1,5 @@
-"""Everything the model reads calls the person Atlas works for "the user", never "the rep": every
+"""Everything the model reads calls the person Atlas works for "the user", never "the rep" nor
+"their" computer (atlas/tools/AGENTS.md, Words the model and the user read): every
 toolset's tool definitions (descriptions and parameter descriptions, every tool configured or
 not), every surface's system prompt with its skills and page instructions, and every bundled
 skill's text (.scratch/instructions-rewrite/spec.md, point 3)."""
@@ -26,11 +27,14 @@ from tests.harness.run_kinds import kind
 # nor workout-planning's exercise term "reps in reserve", nor a quoted "rep" that is text to search
 # for (monday-morning-briefing finds a board's owner column by a title containing "rep").
 REP = re.compile(r"(?<!\")\brep(?:s|['’]s)?\b(?! in reserve)(?!\")", re.IGNORECASE)
+# "their computer" or "their PC" for the user's: the step can't turn "their" into "your". (Their
+# Mac predates the rule, in the Mac-only tools.)
+THEIR_COMPUTER = re.compile(r"\b[Tt]heir (?:computer|PC)\b")
 STARTED = datetime(2026, 10, 16, 9, 30, tzinfo=UTC)
 
 
 def _said(text: str) -> list[str]:
-    return [match.group(0) for match in REP.finditer(text)]
+    return [match.group(0) for pattern in (REP, THEIR_COMPUTER) for match in pattern.finditer(text)]
 
 
 def _descriptions(value: Any) -> Iterator[str]:
