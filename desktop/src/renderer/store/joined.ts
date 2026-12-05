@@ -1,8 +1,5 @@
-// Meetings the rep joined from Atlas (old Atlas apps/desktop/src/renderer/lib/meeting-live.ts
-// `noteJoined`, `joinedLive`; old Atlas ADR-1851), kept for as long as the main window is open so
-// the Calendar and a meeting's page agree the rep is in the call. Until the recorder can hear the
-// call, pressing Join is the only sign of it, so it holds until the meeting ends (two hours on, for
-// a meeting with no end Atlas can read).
+// Meetings the user joined from Atlas, held until the meeting ends (ported from old Atlas
+// apps/desktop/src/renderer/lib/meeting-live.ts `noteJoined`).
 import { map } from "nanostores";
 import { createContext, use } from "react";
 
@@ -11,7 +8,7 @@ const NO_END_HOLD_MS = 2 * 60 * 60_000;
 export interface Joined {
   /** Meeting id to when its hold ends (ms). */
   $until: ReturnType<typeof map<Record<string, number>>>;
-  /** The rep pressed Join on a meeting ending at `endMs`. */
+  /** The user pressed Join on a meeting ending at `endMs`. */
   note(meetingId: string, endMs: number, now: number): void;
 }
 

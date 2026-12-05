@@ -1,24 +1,4 @@
-// The Screen: whether the side pane shows it for the session followed, what the user's cloud
-// computer is doing for that session (`computer.update`, the route its browser reaches sites by
-// and the stage of its lifecycle included, and where Atlas browses: the cloud computer, or with a
-// self-hosted Atlas its own Chrome on the user's computer), and who holds its mouse and keyboard;
-// and the user typing in the chat, told to the engine, which may wake the computer ahead. It
-// is offered to the side pane when Atlas opens a browser page or native app, which takes it
-// only while empty and not closed by the rep in that session; the rep can show it again. The rep
-// takes over and hands back here; closing a requested takeover also hands back with its own
-// ending. The engine decides whether the selected task can resume.
-// A helper job's sign-in shows its own session's computer in the open session's
-// pane (`signIn`) until the rep hands it back.
-// How each step Atlas asked for there ended (`$endings`: done, skipped, closed) is the engine's,
-// told it with each hand back and read for each chat followed (`screen.endings`), so its card
-// settles to one line, after a reload too. That read also carries the update the engine last told
-// the chat, without its page or task, which stands while nothing newer came: the engine pushes only
-// changes, so a chat followed again knows its stage (Sleeping) and a waiting ask shows.
-// A window that follows a chat, or reconnects, reads the chat's Screen too (`screen.state`): it
-// shows again while the user holds the cloud computer or a website card waits on a page there, and
-// its Hand back names the newest card the user chose to send themselves, as it did before the
-// reload or an engine restart (`ask`), naming the one hand-over whose Hand back wakes Atlas to
-// check its pages.
+// The Screen: whether the side pane shows the session's cloud computer, what it is doing, and who holds it.
 import { answerOf } from "../api";
 import { atom } from "nanostores";
 import { createContext, use, useEffect } from "react";
@@ -36,18 +16,14 @@ import {
 import { type EngineClient, type EventOf, reason } from "../api";
 import { SCREEN_ITEM, type SidePane } from "./side-pane";
 
-/** How long the engine counts one presence report:
- * the same one again within it tells it nothing new. */
 const PRESENCE_LASTS_MS = 60_000;
 
-/** The tool that hands the Screen to the user; the engine names a step from before its rename by
- * its name now. */
 export const asksToTakeOver = (tool: string) =>
   tool === SCREEN_STEPS.takeOver || tool === "browser_ask_user";
 
 export interface ScreenState {
   /** The session whose cloud computer the Screen shows: the open one, or a helper job's while the
-   * rep signs in for it. */
+   * user signs in for it. */
   sessionId: string | null;
   taskId: string | null;
   /** The session whose side pane the Screen sits in: the open one. */
@@ -55,25 +31,22 @@ export interface ScreenState {
   showing: boolean;
   /** Whether the cloud computer has worked for this session, so the Screen has something. */
   available: boolean;
-  /** What it is doing (starting, waiting, using a page, can't wake), and that worded for the rep. */
+  /** What it is doing, and that worded for the user. */
   computer: ComputerState | null;
-  /** The stage of its lifecycle (sleeping, starting, ready, can't be used…), the engine's one
-   * declared set (`computer.update`'s `lifecycle`); null until it said anything. */
+  /** The stage of its lifecycle, the engine's one declared set; null until it said anything. */
   lifecycle: ComputerLifecycle | null;
   text: string | null;
   pageTitle: string | null;
   pageUrl: string | null;
   /** How its browser reaches sites now: through the user's Mac or straight from the cloud. */
   route: BrowsingRoute;
-  /** Where Atlas browses: its cloud computer, or Atlas's own Chrome on the user's computer (a
-   * self-hosted Atlas), which runs hidden and has no screen to draw. The profile's, not the chat's,
-   * so following another chat or computer keeps it until the engine says it again. */
+  /** Where Atlas browses: its cloud computer, or its own hidden Chrome on the user's computer. The
+   * profile's, not the chat's. */
   browser: BrowserPlace;
-  /** Who holds the cloud computer's mouse and keyboard, as the engine last said (`computer.update`
-   * `held_by`); this window's own Take over or Hand back moves it as its answer comes, since the
-   * engine's update reaches only a window following that session (not a helper job's sign-in). */
+  /** Who holds the cloud computer's mouse and keyboard, as the engine last said; this window's own
+   * Take over or Hand back moves it as its answer comes. */
   holder: HeldBy;
-  /** The rep took over because Atlas asked: handing back carries the task on. */
+  /** The user took over because Atlas asked: handing back carries the task on. */
   asked: boolean;
   /** The step Atlas asked for that the user is answering (`AskedStep.key`); handing back, by
    * any key, ends it. */
@@ -126,20 +99,18 @@ export interface Screen {
   /** How each asked step handed back ended, by its key: the followed chats', as the engine keeps
    * them, and each handed back in this window. */
   $endings: ReturnType<typeof atom<Readonly<Record<string, HandBackEnding>>>>;
-  /** The Screen's view drawing now, if any: whose computer it shows and the canvas it paints
-   * (null until drawn, or where nothing paints), so a card's preview mirrors it rather than
-   * opening a second stream. */
+  /** The Screen's view drawing now, if any, so a card's preview mirrors it rather than opening a
+   * second stream. */
   $drawing: ReturnType<typeof atom<ScreenDrawing | null>>;
   /** Follow the session now open (its updates; the Screen hides until it browses). */
   follow(sessionId: string | null): void;
   /** Open the Screen in the pane. It only watches: it never wakes the cloud computer. */
   show(): void;
-  /** The user is about to need the open chat's cloud computer (typing in the chat): the engine
-   * hears it once its computer worked for the chat, at most once a `PRESENCE_LASTS_MS`, and
-   * decides whether to wake it ahead (`computer.presence`). */
+  /** The user is about to need the open chat's cloud computer: the engine hears it at most once a
+   * `PRESENCE_LASTS_MS` and decides whether to wake it ahead. */
   present(intent: ComputerPresence): void;
   close(): void;
-  /** Show the cloud computer of `sessionId`, a helper job that asked the rep to sign in, in the open
+  /** Show the cloud computer of `sessionId`, a helper job that asked the user to sign in, in the open
    * session's pane: taking over is then because Atlas asked. */
   signIn(sessionId: string, taskId?: string): void;
   /** The user takes the cloud computer; `asked` when Atlas asked them to, for `step` when its card
@@ -160,9 +131,6 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
   const shown = (sessionId: string | null) =>
     pane.of(pane.$pane.get(), sessionId).showing?.kind === "screen";
   const core: ScreenCore = { engine, pane, $screen, $endings, shown, revision: 0, heard: 0 };
-  /** Add how `sessionId`'s asks ended, as the engine keeps them, and the update it last told the
-   * chat while the Screen still knows no stage for it (a push since is newer); unread, they wait
-   * for the next. */
   const readEndings = (sessionId: string | null) => {
     if (!sessionId) return;
     engine.request("screen.endings", { session_id: sessionId }).then(
@@ -219,7 +187,6 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
     }
   };
   let stops: (() => void)[] | null = listen();
-  // When the engine last heard each presence, by chat and intent.
   const presentAt = new Map<string, number>();
   const screen: Screen = {
     $screen,
@@ -282,9 +249,6 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
   return screen;
 }
 
-/** What the Screen's steps share: the engine and pane, its atoms, whether the pane shows the
- * Screen for a session, and the control revision, moved on by each take over, hand back or change
- * of computer so an answer that comes back after a newer one changes nothing. */
 interface ScreenCore {
   engine: EngineClient;
   pane: SidePane;
@@ -292,21 +256,15 @@ interface ScreenCore {
   $endings: ReturnType<typeof atom<Readonly<Record<string, HandBackEnding>>>>;
   shown: (sessionId: string | null) => boolean;
   revision: number;
-  /** How many `computer.update`s the engine pushed for the followed computer, so a read that went
-   * out before one changes nothing. */
   heard: number;
 }
 
 const ACTIVITIES: ReadonlySet<ComputerState> = new Set(COMPUTER_ACTIVITIES);
 
-/** Whether `state` says what the ready cloud computer is doing (`COMPUTER_ACTIVITIES`), not a
- * stage of its lifecycle. */
 function isActivity(state: ComputerState): state is Exclude<ComputerState, ComputerLifecycle> {
   return ACTIVITIES.has(state);
 }
 
-/** The followed cloud computer's news: what it is doing and for which task, offered to the pane
- * once it browses. */
 function computerUpdated(
   core: ScreenCore,
   sessionId: string,
@@ -323,18 +281,13 @@ function computerUpdated(
     ...now,
     available: true,
     computer: state,
-    // An engine from before the lifecycle named the stage as the state, else it was ready.
     lifecycle: lifecycle ?? (isActivity(state) ? "ready" : state),
     taskId: task_id ?? now.taskId,
     text,
     pageTitle: page_title ?? (task_id != null ? null : now.pageTitle),
     pageUrl: page_url ?? (task_id != null ? null : now.pageUrl),
-    // An engine from before routes browsed from the cloud alone.
     route: route ?? "cloud",
-    // An engine from before it never says, and browses on the cloud computer (EMPTY's).
     browser: browser ?? now.browser,
-    // The engine's word for the update's task, so a Hand back on any device gives it back here;
-    // an engine from before it said leaves it as it was.
     holder: held_by ?? now.holder,
     asked: changedTask ? false : now.asked,
     handedBack: changedTask ? false : now.handedBack,
@@ -343,12 +296,6 @@ function computerUpdated(
     pane.offer(now.paneSessionId, SCREEN_ITEM);
 }
 
-/** Read `sessionId`'s Screen as the engine knows it (`screen.state`) and take from it what this
- * window missed: what the computer last said, whether the user holds it, for which task, and the
- * card the user sends themselves there, which its Hand back names to wake Atlas. The
- * Screen is offered to the pane only while the user holds it or a website card waits on its page:
- * a chat whose computer nothing waits on opens with the pane shut. An answer that comes back after
- * an update, a take over or hand back, or another chat followed changes nothing. */
 function readState(core: ScreenCore, sessionId: string | null) {
   if (!sessionId) return;
   const { heard, revision } = core;
@@ -362,9 +309,6 @@ function readState(core: ScreenCore, sessionId: string | null) {
   );
 }
 
-/** Where Atlas browses, read for a computer the Screen turns to without following its chat (a
- * helper's or a meeting's sign-in), which would otherwise draw a stream Atlas's Chrome hasn't got.
- * It is the profile's, so it stands whatever changed since the read went out. */
 function readPlace(core: ScreenCore, sessionId: string | null) {
   if (!sessionId) return;
   core.engine.request("screen.state", { session_id: sessionId }).then(
@@ -380,7 +324,6 @@ function readBack(
   sessionId: string,
   { computer, holder, task_id, card_waiting, ask, browser }: ScreenStateResult,
 ) {
-  // What the engine last told the chat, without its page or task, as a push would say it.
   if (computer) computerUpdated(core, sessionId, computer);
   const now = core.$screen.get();
   const held = holder === "rep";
@@ -389,16 +332,13 @@ function readBack(
     available: now.available || held,
     browser: browser ?? now.browser,
     taskId: task_id ?? now.taskId,
-    // Only the hand-over's yes is taken: a read never takes the Screen from a window holding it.
     holder: held ? "user" : now.holder,
-    // A card the user sends themselves: its Hand back, or closing the Screen, names it again.
     ask: ask ?? now.ask,
     asked: now.asked || ask !== null,
   });
   if (held || card_waiting) core.pane.offer(now.paneSessionId, SCREEN_ITEM);
 }
 
-/** Aim the Screen at `step`'s computer, the way `signIn` does, without opening the pane. */
 function aim(core: ScreenCore, step?: AskedStep) {
   if (!step) return;
   const { $screen } = core;
@@ -466,7 +406,6 @@ async function handBack(core: ScreenCore, ending: HandBackEnding, step?: AskedSt
     const after = $screen.get();
     if (now.ask) $endings.set({ ...$endings.get(), [now.ask]: ending });
     if (revision !== core.revision) return;
-    // A helper job's sign-in is done: the Screen follows the open session again.
     $screen.set(
       after.sessionId === after.paneSessionId
         ? {
@@ -494,7 +433,6 @@ async function handBack(core: ScreenCore, ending: HandBackEnding, step?: AskedSt
   }
 }
 
-/** The main window's Screen, for the Session page that shows it. */
 export const ScreenContext = createContext<Screen | null>(null);
 
 export function useScreenStore(): Screen {

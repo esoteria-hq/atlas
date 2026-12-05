@@ -1,5 +1,4 @@
-// The rep's Approve (with their edits) or Dismiss on an approval card, wherever it shows (a chat's
-// transcript, the Approvals page); what becomes of it arrives as approval.update.
+// The user's Approve (with their edits) or Dismiss on an approval card, wherever it shows.
 import type {
   ApprovalCard,
   ApprovalDecideParams,
@@ -28,19 +27,16 @@ import {
 } from "../../shared/spoken-rule";
 import { $needsClick, ask } from "./voice";
 
-/** Where a card shows, as a decision changes it. */
 export interface CardsShown {
   updateCard(id: string, change: Partial<CardPart>): void;
 }
 
-/** The fields of a card the rep changed before approving (an email's, a meeting's, a Slack
- * message's words, a web page's fields). */
+/** The fields of a card the user changed before approving. */
 export type CardEdits = NonNullable<ApprovalDecideParams["edits"]>;
 
-/** Send the rep's decision on card `id`, pressed or spoken (the engine refuses a spoken yes on a
- * click-only card), a draft's Send carrying Allow these recipients when chosen (`allowRecipients`);
- * the card shows it is on its way, then what the engine answered, or why it couldn't be decided
- * so the user can try again. Resolves with the card as the engine answered, null when it refused. */
+/** Send the user's decision on card `id`, pressed or spoken; the card shows it is on its way, then
+ * what the engine answered or why it couldn't be decided. Resolves with the card as the engine
+ * answered, null when it refused. */
 export const cardDecisions =
   (engine: EngineClient, transcript: CardsShown, passkeys: () => PasskeyPorts = windowPasskeys) =>
   async (
@@ -52,8 +48,8 @@ export const cardDecisions =
     decisionId?: string,
     draft?: DraftSubmission,
     allowRecipients = false,
-    /** A spoken yes on a card whose engine holds the first-three count (V7): how it was lit, and
-     * the confirm it answers. Never on a pressed one. */
+    /** A spoken yes on a card whose engine holds the first-three count: how it was lit, and the
+     * confirm it answers. Never on a pressed one. */
     spoken?: SpokenDecide,
   ): Promise<ApprovalCard | null> => {
     const identity =
@@ -89,7 +85,6 @@ export const cardDecisions =
       transcript.updateCard(id, { card, deciding: false, problem: null });
       return card;
     } catch (error) {
-      // The engine asked about it first, or wants a click: the card says so; no problem line.
       if (error instanceof SpokenHeld) {
         forgetDecision({ cardId: id, decision, revision: expectedRevision });
         transcript.updateCard(id, { deciding: false, problem: null });
@@ -125,9 +120,6 @@ export const cardDecisions =
     }
   };
 
-/** The decision as the engine answered it; on a card that spends, asked again with this
- * computer's passkey's signature once the engine wants it. Null when this computer has no
- * passkey yet; a passkey that signed nothing throws why, a definite refusal. */
 async function decidedWithPasskey(
   engine: EngineClient,
   params: ApprovalDecideParams,
@@ -148,7 +140,6 @@ async function decidedWithPasskey(
   }
 }
 
-/** The card says "This one needs a click." and the decide ends there, with no problem line. */
 function needsClick(cardId: string): never {
   $needsClick.set(cardId);
   throw new SpokenHeld();
@@ -163,11 +154,9 @@ export class SpokenHeld extends Error {
   }
 }
 
-/** V7's transport, in fixture form (FIX-SPEC-QUEUE Q4, "The token"; the engine names the real one):
- * sends a spoken decide with its `lit` and `confirm_id`. A second yes the engine answers
- * `NEEDS_A_CONFIRM` (4015) is sent once more with the refusal's confirm id, and never a third
- * time; a 4015 to a first yes opens the question from the refusal's own data; a 4011 says the
- * card's "This one needs a click." Once the transport is named, this is the function to change. */
+/** Sends a spoken decide with its `lit` and `confirm_id`. A second yes the engine answers
+ * NEEDS_A_CONFIRM goes once more with the refusal's confirm id, never a third time; a first yes so
+ * answered opens the question from the refusal's data. */
 export async function spokenDecide(
   send: (extra: Record<string, string>) => Promise<ApprovalCard | null>,
   spoken: SpokenDecide | undefined,
@@ -180,9 +169,7 @@ export async function spokenDecide(
   } catch (error) {
     if (!spoken || !(error instanceof EngineError)) throw error;
     if (error.code === NEEDS_A_CONFIRM) {
-      // The refusal's data: its confirm id, question and expiry (V7).
       const asked = confirmAskedOf(error.data);
-      // The one re-send: a second yes the engine asks about, sent again with its confirm id.
       if (asked && spoken.confirming && !spoken.confirmId) {
         try {
           return await send({ ...fields, confirm_id: asked.confirmId });
@@ -191,7 +178,6 @@ export async function spokenDecide(
           throw again;
         }
       }
-      // A first yes the engine asks about, with words to ask: the question opens.
       if (asked && asked.question.trim() && !spoken.confirming) {
         const left = asked.expiresAt === null ? CONFIRM_MS : asked.expiresAt - Date.now();
         ask({
@@ -204,8 +190,6 @@ export async function spokenDecide(
         });
         throw new SpokenHeld();
       }
-      // Any other 4015 (no data the window can read, no words, a used or expired confirm id):
-      // the card needs a click, which is true and right there (REVIEW-1-2 fix C).
       needsClick(cardId);
     }
     if (error.code === NEEDS_A_CLICK_CODE) needsClick(cardId);

@@ -1,6 +1,4 @@
-// The chat store's open session: following its events, opening a stored one (`session.resume`,
-// then `session.history`; one the rep left lately shows as they left it until then, else as its
-// kept page last showed it), starting a fresh one, and reloading it when it goes stale.
+// The chat store's open session: following its events, opening a stored one, starting a fresh one.
 import {
   RPC_ERROR_CODES,
   type SessionEvent,
@@ -24,7 +22,6 @@ export const isGone = (error: unknown) =>
 
 export type OpenSession = ReturnType<typeof createOpenSession>;
 
-/** How many chats the window keeps as they were left, to show at once on going back. */
 const KEPT_CHATS = 20;
 
 /**
@@ -40,31 +37,20 @@ export function createOpenSession(
   copies: ChatCopies | null = null,
 ) {
   const { $chat, update } = transcript;
-  /** Bumped whenever the open session changes or reloads, so older work for it gives up. */
   let generation = 0;
   let stopSessionEvents: (() => void) | undefined;
-  /** Each chat as the user last left it, newest last: going back shows it while it reloads. */
   const kept = new Map<string, KeptChat>();
   const keep = () => keepChat(kept, $chat.get());
-  /** The earlier page being read, by the message it ends before: asked for again while it comes
-   * (a second press, a card waiting further up), it is read once. */
   let olderComing: number | null = null;
-  /** The open session was read since it opened: reading it again keeps all it shows, as the
-   * newest page moves on past messages the user saw (they kept talking, Atlas spoke). */
   let readThisVisit = false;
-  /** Waiting cards the open chat read earlier pages for this visit, by key, with how many. */
   let soughtThisVisit = new Map<string, number>();
-  /** Per chat, the waiting cards not found within `CARD_PAGES` earlier pages, for this window:
-   * never looked for again. */
   const missedCards = new Map<string, Set<string>>();
 
-  /** A check that the open session is as it is now: false once the rep leaves it or it reloads. */
   const watch = () => {
     const mine = generation;
     return () => mine === generation;
   };
 
-  /** The page before those shown, read once however often it is asked for while it comes. */
   const showOlderOnce = async (): Promise<void> => {
     const { older } = $chat.get();
     if (older === null || older === olderComing) return;
@@ -73,7 +59,6 @@ export function createOpenSession(
     olderComing = null;
   };
 
-  /** Make `sessionId` (or no session) the open one: follow its events, drop work for the last. */
   const switchTo = (sessionId: string | null, state: Partial<ChatState> = {}) => {
     generation += 1;
     readThisVisit = false;
@@ -83,7 +68,6 @@ export function createOpenSession(
     update(() => ({ sessionId, refreshWhenBack: false, ...state }));
   };
 
-  /** Attach to the open session and show what the engine stored of it, plus a reply still going. */
   const load = async (sessionId: string) => {
     generation += 1;
     const current = watch();
@@ -95,7 +79,6 @@ export function createOpenSession(
     } catch (error) {
       if (!current()) return;
       if (error instanceof EngineError && error.code === null) {
-        // For want of a connection: it loads again once one is back.
         update(() => ({ opening: false, refreshWhenBack: true }));
         return;
       }
@@ -131,7 +114,6 @@ export function createOpenSession(
     },
     open(sessionId: string) {
       if (sessionId === $chat.get().sessionId) {
-        // It can't be read again for want of a connection, as a load would find.
         if (engine.state !== "open") update(() => ({ refreshWhenBack: true }));
         return;
       }
@@ -184,15 +166,11 @@ export function createOpenSession(
 
 type KeptChat = Pick<ChatState, "messages" | "older">;
 
-/** A chat as its kept page shows it, or empty with none; whether a run is going waits for the
- * engine. */
 const keptPage = (page: SessionHistoryResult | undefined): KeptChat => ({
   messages: page?.messages.map(fromHistory) ?? [],
   older: page?.older ?? null,
 });
 
-/** Keep the open chat as it is now, unless it is still opening (then it shows only part); the
- * oldest goes past KEPT_CHATS. */
 function keepChat(kept: Map<string, KeptChat>, chat: ChatState) {
   const { sessionId, opening, messages, older } = chat;
   if (!sessionId || opening) return;
@@ -202,8 +180,6 @@ function keepChat(kept: Map<string, KeptChat>, chat: ChatState) {
   if (kept.size > KEPT_CHATS && !oldest.done) kept.delete(oldest.value);
 }
 
-/** Attach to `sessionId` and show what the engine stored of it, plus a reply still going, while
- * `current` holds. Throws what the engine refused. */
 async function showStored(
   engine: EngineClient,
   transcript: Transcript,
@@ -233,13 +209,6 @@ async function showStored(
   return true;
 }
 
-/** What the transcript shows from before the first message of the newest page just read: kept
- * when the chat is read again this visit, so nothing the user saw goes (the turns the page moved
- * past as they talked, the earlier pages they brought in). It ends at the first message the page
- * holds: one stored at or after the page's first, the user's message not stored yet, or the
- * reply streaming. A message drawn live between stored ones answers one before it, so it is
- * earlier too. A chat opened from what it last showed (the page copy, or as the user left it)
- * takes its first page whole instead, so nothing older than this window's own reads stays. */
 function shownBefore(messages: TranscriptMessage[], page: SessionHistoryResult) {
   const first = page.messages[0];
   if (!first) return [];
@@ -253,7 +222,6 @@ function shownBefore(messages: TranscriptMessage[], page: SessionHistoryResult) 
   return end === -1 ? messages : messages.slice(0, end);
 }
 
-/** The id the engine stored a message under; null for one drawn live and not read back. */
 const storedIdOf = (message: TranscriptMessage): number | null =>
   message.role === "rep"
     ? message.messageId
@@ -261,13 +229,8 @@ const storedIdOf = (message: TranscriptMessage): number | null =>
       ? Number(message.id.slice(1))
       : null;
 
-/** How many earlier pages a chat reads for a waiting card it doesn't show: one page of
- * OLDER_TURNS above the newest NEWEST_TURNS reaches further up than the 100 turns a chat first
- * read before it opened on its newest page, so no card the user could reach then is lost. */
 const CARD_PAGES = 1;
 
-/** A page of a stored session: its newest NEWEST_TURNS turns, or the OLDER_TURNS before
- * `before`. */
 const pageOf = (engine: EngineClient, sessionId: string, before: number | null) =>
   engine.request("session.history", {
     session_id: sessionId,
@@ -275,7 +238,6 @@ const pageOf = (engine: EngineClient, sessionId: string, before: number | null) 
     before,
   });
 
-/** Put the page before the open session's first loaded message ahead of it. */
 async function showOlder(engine: EngineClient, transcript: Transcript, watch: () => () => boolean) {
   const { sessionId, older } = transcript.$chat.get();
   if (!sessionId || older === null) return;

@@ -1,5 +1,4 @@
-// Pending question answers belong to the window, their exact task/question and connection;
-// route changes keep their countdown, never a component's stale chat-send callback.
+// Pending question answers belong to the window, so a route change keeps their countdown.
 import { answerOf, failureWords } from "../api";
 import { atom } from "nanostores";
 import type { EngineClient } from "../api";
@@ -101,8 +100,7 @@ export function holdQuestionAnswer(engine: EngineClient, heard: Heard, answer: Q
   hear(heard);
 }
 
-/** Claim once, then recheck the exact task/question before the engine's fenced answer method.
- * Refresh that task's questions and only its chat if still open; never use the mutable send target. */
+/** Claim once, then recheck the exact task and question before the engine's fenced answer method. */
 export async function sendQuestionAnswer(target: string) {
   const pending = $questionAnswers.get()[target];
   if (!pending || pending.phase !== "held") return;

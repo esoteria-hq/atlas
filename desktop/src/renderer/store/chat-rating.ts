@@ -1,11 +1,10 @@
-// The rep's thumbs up or down on one of Atlas's replies: shown at once, kept by the engine with the
-// reply, and taken back if the engine refuses it.
+// The user's thumbs up or down on one of Atlas's replies: shown at once, taken back if the engine refuses.
 import type { ReplyRating } from "../../contract/generated";
 import type { EngineClient } from "../api";
 import type { Transcript } from "./chat-transcript";
 
-/** The rep's thumbs on one reply: the reply as shown (`replyId`), the stored message of theirs it
- * answers (`askedId`), and up, down, or null to take them off. */
+/** The user's thumbs on one reply: the reply as shown, the stored message of theirs it answers, and
+ * up, down, or null to take them off. */
 export interface RateRequest {
   replyId: string;
   askedId: number;
@@ -24,7 +23,6 @@ export const replyRatings =
     try {
       await engine.once("reply.rate", { session_id: sessionId, message_id: askedId, rating });
     } catch {
-      // Only while the rep is still in that session and nothing rated it since.
       const now = transcript.$chat.get();
       const still = now.messages.find((message) => message.id === id);
       if (now.sessionId === sessionId && still?.role === "atlas" && still.rating === rating) {
