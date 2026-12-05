@@ -8,7 +8,8 @@ cross its limit or grow further past it, adds a line that says "rep", adds words
 name the server's insides (`user_facing_words`), adds a lint suppression that doesn't name its
 rule and say why (`suppressions`), adds a comment excusing a stopgap that names no record of why
 it stays (`workaround_comments`), edits or deletes a migration the base holds, or loosens an
-enforced boundary without an ADR (`boundary_moves`). It also fails a
+enforced boundary without an ADR (`boundary_moves`), says a phrase GLOSSARY.md avoids
+(`glossary_words`), or points into the gitignored `.scratch/` (`scratch_links`). It also fails a
 change that raises the total of desktop/page-effects.json or leaves a line there for a file that
 is gone, so page code's effects only go down. The base is where this branch left `origin/main`
 (CI's PR checkout, fetched two deep, uses the merge commit's first parent); uncommitted and
@@ -26,6 +27,8 @@ from pathlib import Path
 from typing import cast
 
 import boundary_moves
+import glossary_words
+import scratch_links
 import suppressions
 import user_facing_words
 import workaround_comments
@@ -315,6 +318,8 @@ def problems(root: Path, base: str | None = None) -> list[str] | None:
         _size_problems(repo, base, sorted(changed | set(added)))
         + _word_problems(added, adrs)
         + user_facing_words.problems(root, added)
+        + glossary_words.problems(root, added)
+        + scratch_links.problems(added)
         + suppressions.problems(root, code)
         + workaround_comments.problems(root, code)
         + _migration_problems(repo, base, changed)

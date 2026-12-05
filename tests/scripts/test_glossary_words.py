@@ -44,3 +44,7 @@ def test_a_phrase_common_before_the_rule_and_the_glossary_itself_pass(tmp_path: 
     assert problems(root, {"GLOSSARY.md": [(9, "_Avoid_: bridge file")]}) == []
     assert problems(root, {"skills/x/SKILL.md": [(1, "a bridge file")]}) == []
     assert problems(root, {"atlas/a.py": [(1, "a bridge file  # allow-word: glossary")]}) == []
+
+
+def test_a_repo_with_no_glossary_refuses_nothing(tmp_path: Path) -> None:
+    assert problems(tmp_path, {"atlas/a.py": [(1, "a bridge file")]}) == []

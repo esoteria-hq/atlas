@@ -401,8 +401,7 @@ def on_github(root: Path, url: str = "https://github.com/acme/atlas.git") -> Non
 
 FIX = (
     "fix the cause, or name the record that says why it stays in the same comment (an ADR in "
-    "docs/adr/, an issue file in .scratch/<feature>/issues/ or a link to an issue or pull request "
-    "of acme/atlas)"
+    "docs/adr/ or a link to an issue or pull request of acme/atlas)"
 )
 
 
@@ -484,7 +483,7 @@ def test_a_stopgap_comment_naming_its_record_and_innocent_words_pass(tmp_path: P
         {
             "pyproject.toml": '[tool.ruff]\nextend-exclude = [".claude", "skills/atlassian-*"]\n',
             "atlas/old.py": "# A hack, already on main.\n",
-            ".scratch/capsule/issues/05-front-window.md": "# The front window's display\n",
+            "docs/adr/2026-11-06-capsule-at-pointer.md": "# The front window's display\n",
             "docs/adr/2026-11-07-hacker-news-starts-on.md": "# Hacker News starts on\n",
         },
     )
@@ -494,7 +493,7 @@ def test_a_stopgap_comment_naming_its_record_and_innocent_words_pass(tmp_path: P
         tmp_path,
         "desktop/src/main/capsule.ts",
         "// TODO(engine ask 5): the display under the pointer until the helper can say which\n"
-        "// display the front window is on (.scratch/capsule/issues/05-front-window.md).\n"
+        "// display the front window is on (docs/adr/2026-11-06-capsule-at-pointer.md).\n"
         "const at = point();\n"
         "// A workaround for Electron's lost focus (https://github.com/acme/atlas/issues/41).\n"
         "const view = open();\n"
@@ -543,26 +542,26 @@ def test_a_record_a_stopgap_names_is_in_the_repo_or_is_this_repos_issue_or_pull_
 ) -> None:
     repo_on_main(
         tmp_path,
-        {"docs/adr/2026-11-01-real.md": "# Real\n", ".scratch/cards/issues/01-real.md": "# Real\n"},
+        {"docs/adr/2026-11-01-real.md": "# Real\n"},
     )
     on_github(tmp_path)
     write(
         tmp_path,
         "atlas/a.py",
         "a = 1  # A hack: docs/adr/made-up.md.\n"
-        "b = 2  # A hack: .scratch/x/issues/nothing.md\n"
+        "b = 2  # A hack: docs/adr/2026-01-01-nothing.md\n"
         "c = 3  # A hack: https://x.y/issues/1\n"
         "d = 4  # A hack: https://github.com/electron/electron/issues/41000\n"
         "e = 5  # A hack: docs/adr/2026-11-01-real.md.\n"
-        "f = 6  # A hack: .scratch/cards/issues/01-real.md\n"
+        "f = 6  # A hack (docs/adr/2026-11-01-real.md).\n"
         "g = 7  # A hack: https://github.com/acme/atlas/issues/12\n"
         "h = 8  # A hack (https://github.com/Acme/Atlas/pull/7).\n",
     )
     assert problems(tmp_path) == [
         f'atlas/a.py:1: a comment says "hack" and names docs/adr/made-up.md, which isn\'t in the '
         f"repo: {FIX}",
-        f'atlas/a.py:2: a comment says "hack" and names .scratch/x/issues/nothing.md, which isn\'t '
-        f"in the repo: {FIX}",
+        f'atlas/a.py:2: a comment says "hack" and names docs/adr/2026-01-01-nothing.md, which '
+        f"isn't in the repo: {FIX}",
         f'atlas/a.py:3: a comment says "hack" and names https://x.y/issues/1, which isn\'t an '
         f"issue or pull request of acme/atlas: {FIX}",
         f'atlas/a.py:4: a comment says "hack" and names '
@@ -579,8 +578,7 @@ def test_with_no_github_remote_only_a_record_file_says_why_a_stopgap_stays(
     assert problems(tmp_path) == [
         'atlas/a.py:1: a comment says "hack" and names https://github.com/acme/atlas/issues/12, '
         "which can't be checked (this checkout records no GitHub remote): fix the cause, or name "
-        "the record that says why it stays in the same comment (an ADR in docs/adr/ or an issue "
-        "file in .scratch/<feature>/issues/)"
+        "the record that says why it stays in the same comment (an ADR in docs/adr/)"
     ]
 
 

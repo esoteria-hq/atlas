@@ -1,7 +1,7 @@
 """A comment that excuses a stopgap (workaround, hack, for now, TODO and the like) names the record
-that says why it stays (CODING_STANDARDS.md, Code): an ADR (`docs/adr/…`) or an issue file
-(`.scratch/…/issues/…`) that is in the repo, or a link to this repo's own GitHub issue or pull
-request, the repo read from its `origin` remote; with no GitHub remote only the two files count.
+that says why it stays (CODING_STANDARDS.md, Code): an ADR (`docs/adr/…`) that is in the repo,
+or a link to this repo's own GitHub issue or pull request, the repo read from its `origin` remote;
+with no GitHub remote only an ADR counts. A local note in `.scratch/` never does: git ignores it.
 Without one the next agent copies the excuse, so `check_changes` fails an added comment line
 saying one when its comment names no such record, saying which named record isn't one. A comment
 is a run of comment lines that each start their line; one after code stands alone. Only comments
@@ -43,7 +43,6 @@ EXCUSE = re.compile(
 # "For now" opening the comment or a sentence, past the comment's own marks (#, //, /*, *).
 OPENING = re.compile(r"(?:\A|[.!?])[\s#/*]*\b(for now)\b", re.IGNORECASE)
 _ADR = re.compile(r"docs/adr/[\w.-]*\w")
-_ISSUE_FILE = re.compile(r"\.scratch/[\w.-]+/issues/[\w.-]*\w")
 _LINK = re.compile(r"https?://[^\s()<>\"'`]+?/(?:issues|pull)/\d+")
 _GITHUB = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
 _STRING = re.compile(r"""'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`""")
@@ -56,10 +55,9 @@ class Comment(NamedTuple):
 
 def fix(repo: str | None) -> str:
     records = (
-        f"an ADR in docs/adr/, an issue file in .scratch/<feature>/issues/ or a link to an issue "
-        f"or pull request of {repo}"
+        f"an ADR in docs/adr/ or a link to an issue or pull request of {repo}"
         if repo
-        else "an ADR in docs/adr/ or an issue file in .scratch/<feature>/issues/"
+        else "an ADR in docs/adr/"
     )
     return (
         f"fix the cause, or name the record that says why it stays in the same comment ({records})"
@@ -107,7 +105,7 @@ def github_repo(root: Path) -> str | None:
 def _unmet(root: Path, repo: str | None, text: str) -> str | None:
     """None when the comment names a real record, else what it names instead."""
     named: list[str] = []
-    for record in [*_ADR.findall(text), *_ISSUE_FILE.findall(text)]:
+    for record in _ADR.findall(text):
         if (root / record).is_file():
             return None
         named.append(f"names {record}, which isn't in the repo")

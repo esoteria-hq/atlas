@@ -6,7 +6,7 @@ change adds; pointers from before the rule stay until their lines change.
 
 import re
 
-POINTER = re.compile(r"(?<![\w/])\.scratch/")
+POINTER = re.compile(r"(?<![\w/])\.scratch/[\w.<-]")
 # Where local notes are written, not linked to: the skills that write them, the tracker's own note,
 # git's ignore list, and this rule with its test.
 MAY_NAME = (

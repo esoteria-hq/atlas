@@ -21,3 +21,7 @@ def test_skills_and_the_issue_tracker_may_name_where_local_notes_go() -> None:
 
 def test_a_line_that_names_no_scratch_note_passes() -> None:
     assert problems({"atlas/api/rounds.py": [(1, "# scratch space for the rounds")]}) == []
+
+
+def test_naming_the_folder_itself_is_no_pointer() -> None:
+    assert problems({"scripts/a.py": [(4, "A local note in `.scratch/` never counts.")]}) == []

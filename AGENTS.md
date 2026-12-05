@@ -10,7 +10,7 @@ for the person building Atlas. Follow the [glossary](GLOSSARY.md) for product te
 - For prompts, model calls, chat turns, and run traces, read the [harness guide](atlas/harness/AGENTS.md).
 - For tools, approvals, or sign-ins, read the [tools guide](atlas/tools/AGENTS.md).
 - For desktop API requests, responses, and events, read the [API guide](atlas/api/AGENTS.md).
-- For Electron, the renderer, or the website, read the [desktop guide](desktop/AGENTS.md).
+- For Electron or the renderer, read the [desktop guide](desktop/AGENTS.md).
 - For a native helper, read the [native contract](desktop/native/contract.md).
 - For the browser service and its wire format, read the [service guide](cloud_computer/AGENTS.md).
 

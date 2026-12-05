@@ -27,6 +27,8 @@ COPIED = (
     "scripts/affected_tests.py",
     "scripts/boundary_moves.py",
     "scripts/formal.py",
+    "scripts/glossary_words.py",
+    "scripts/scratch_links.py",
     "scripts/shard_parts.py",
     "scripts/suppressions.py",
     "scripts/user_facing_words.py",

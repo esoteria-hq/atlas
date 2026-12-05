@@ -12,7 +12,13 @@ from pathlib import Path
 
 ALLOW = "allow-word: glossary"
 # The glossary itself, and Atlas's bundled skills, which are mostly others' words.
-EXEMPT = ("GLOSSARY.md", "skills/", "THIRD_PARTY_NOTICES.md", "scripts/glossary_words_used.txt")
+EXEMPT = (
+    "GLOSSARY.md",
+    "skills/",
+    "THIRD_PARTY_NOTICES.md",
+    "scripts/glossary_words_used.txt",
+    "tests/scripts/test_glossary_words.py",
+)
 _ENTRY = re.compile(r"^\*\*(.+?)\*\*:\s*$", re.M)
 _AVOID = re.compile(r"^_Avoid_:\s*(.+)$", re.M)
 _PHRASE = re.compile(r"[A-Za-z][A-Za-z' -]*[A-Za-z]")
@@ -20,11 +26,14 @@ _PHRASE = re.compile(r"[A-Za-z][A-Za-z' -]*[A-Za-z]")
 
 def avoided(root: Path) -> dict[str, str]:
     """Each refused phrase, lowercased, with the term to say instead."""
-    parts = _ENTRY.split((root / "GLOSSARY.md").read_text())
+    glossary, listed_used = root / "GLOSSARY.md", root / "scripts" / "glossary_words_used.txt"
+    if not glossary.is_file():
+        return {}
+    parts = _ENTRY.split(glossary.read_text())
     terms = {parts[i].strip().lower() for i in range(1, len(parts), 2)}
     used = {
         line.strip().lower()
-        for line in (root / "scripts" / "glossary_words_used.txt").read_text().splitlines()
+        for line in (listed_used.read_text().splitlines() if listed_used.is_file() else [])
         if line.strip() and not line.startswith("#")
     }
     phrases: dict[str, str] = {}
