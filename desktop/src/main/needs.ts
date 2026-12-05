@@ -1,9 +1,5 @@
-// What needs the user, outside Atlas's window (ESO-101 D3, D4): the menu bar's menu says how many
-// hold Atlas's work up and lists the first few (the Dock's menu too, app-menu.ts), each with Open,
-// while the icon itself stays alone, no number beside it (the user, 2026-11-07), and an everyday
-// card's own yes and Not now. A yes or a Not now from here is the window's to carry out, at once,
-// as a click on the card goes (no Undo since 2026-10-30). Main never
-// decides a card itself and never works the list out: the window hands it over as it changes.
+// What needs the user, outside Atlas's window: the menu bar's menu and an everyday card's notice
+// keys. Main never decides a card itself: the window carries out each yes or Not now.
 import type { MenuItemConstructorOptions } from "electron";
 import type { NotificationTarget } from "../contract/generated";
 import {
@@ -20,7 +16,6 @@ export interface NeedsPorts {
   act(act: NeedsAct): void;
   openCard(card: string): void;
   openTarget(target: NotificationTarget): void;
-  /** Needs you itself. */
   openNeedsYou(): void;
 }
 
@@ -38,9 +33,7 @@ export type NeedsKeys = { press(index: number): void } & (
 export function createNeeds(ports: NeedsPorts) {
   let summary: NeedsSummary = NO_NEEDS;
   const listeners = new Set<() => void>();
-  /** Notices waiting for the window to place their card. */
   const placing = new Set<() => void>();
-  /** The cards whose notice rang. */
   const rang = new Set<string>();
 
   const changed = () => {
@@ -52,7 +45,6 @@ export function createNeeds(ports: NeedsPorts) {
   };
 
   return {
-    /** The window's list, as it changed. */
     set(next: NeedsSummary) {
       summary = next;
       latest = next;
@@ -64,12 +56,9 @@ export function createNeeds(ports: NeedsPorts) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    /** The menu bar's lines for what needs the user; none when nothing does. */
     menu: () => needsMenu({ summary, ports, decide }),
-    /** Whether a card's notice rings: only a card under Now does, and of a
-     * card group only the first to ring, the group being one thing to the user. A card the
-     * window hasn't placed yet waits for its next list, briefly; still unplaced, it stays
-     * quiet. */
+    /** Whether a card's notice rings: only a card under Now, and of a card group only the first; a
+     * card the window hasn't placed yet waits briefly for its next list. */
     async rings(cardId: string | null | undefined): Promise<boolean> {
       if (!cardId) return false;
       const yes = await placedNow(cardId);
@@ -100,7 +89,6 @@ export function createNeeds(ports: NeedsPorts) {
     },
   };
 
-  /** Whether the window placed `cardId` under Now, waiting briefly for a list that places it. */
   async function placedNow(cardId: string): Promise<boolean> {
     const placed = () =>
       summary.ringing.includes(cardId) ? true : summary.quiet.includes(cardId) ? false : null;
@@ -142,7 +130,6 @@ function needsMenu({
       label: menuTitle(item.title),
       submenu: [
         {
-          // Says where it goes: a card opens in Needs you, a chat's ask in its chat.
           label:
             "card" in item.open || item.open.target.execution_id
               ? "Open in Needs you"

@@ -1,5 +1,5 @@
 // Which links Open in {app} opens: a Drive file's web link on its provider's own host
-// (docs/adr/2026-10-21-office-files-live-in-the-reps-drive.md).
+// (docs/adr/2026-10-21-office-files-live-in-the-reps-drive.md; allow-word: rep).
 
 const DRIVE_FILE_HOSTS = new Set([
   "docs.google.com",

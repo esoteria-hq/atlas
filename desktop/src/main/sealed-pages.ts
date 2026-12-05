@@ -1,7 +1,5 @@
 // Web pages Atlas made, served sealed for the side pane's frame
-// (docs/adr/2026-10-12-web-page-previews-run-sealed.md): each on its own atlas-page: address, under
-// a policy that runs the page's own scripts and styles but loads nothing from anywhere, so it
-// reaches no network, and its frame's sandbox keeps it from Atlas's window and `window.atlas`.
+// (docs/adr/2026-10-12-web-page-previews-run-sealed.md).
 import { createHash, randomUUID } from "node:crypto";
 import { isRecord } from "../shared/narrow";
 import { pagesEdge } from "../preload/edges/pages";
@@ -12,7 +10,6 @@ export const SEALED_SCHEME = "atlas-page";
  * knows a view's frame by its address alone (`view-keys.ts`). */
 const APP_PAGE = "app-";
 
-/** Whether `url` is an MCP App's page, served by `serveApp`. */
 export const isAppPage = (url: string): boolean => url.startsWith(`${SEALED_SCHEME}://${APP_PAGE}`);
 
 const POLICY = [
@@ -31,9 +28,6 @@ const POLICY = [
 /** The most a page may be, and the most kept at once (the oldest goes first). */
 const MOST_BYTES = 5 * 1024 * 1024;
 const MOST_PAGES = 16;
-/** MCP App pages are kept apart: a chat opens every app card it holds at once, so a page waiting
- * for its frame is never dropped for another; once loaded, the newest are kept for a frame that
- * reloads, and one no frame loaded (its card went first) goes after a while. */
 const MOST_LOADED_APP_PAGES = 64;
 const APP_WAIT_MS = 5 * 60_000;
 
@@ -47,20 +41,17 @@ export interface AppOrigins {
 const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((each) => typeof each === "string");
 
-/** What the renderer handed over is a pair of string lists, as `AppOrigins`. */
 export const isAppOrigins = (value: unknown): value is AppOrigins =>
   isRecord(value) && isStrings(value["connect"]) && isStrings(value["resource"]);
 
-/** An https origin a policy may name: a host (a `*.` wildcard below it allowed) and a port. */
 const ORIGIN = /^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{1,5})?$/;
 const MOST_ORIGINS = 20;
 
 const kept = (origins: readonly string[]): string[] =>
   [...new Set(origins.filter((origin) => ORIGIN.test(origin)))].slice(0, MOST_ORIGINS);
 
-/** The sealed policy, opened to exactly the origins an MCP App declared (the engine checked them
- * already; main checks again, since the renderer hands them over). It still forms, frames and
- * WebRTCs nothing (docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md). */
+// Opened to exactly the origins an MCP App declared, checked again here
+// (docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md).
 function appPolicy({ connect, resource }: AppOrigins): string {
   const from = kept(resource);
   const reach = kept(connect);
@@ -81,7 +72,6 @@ function appPolicy({ connect, resource }: AppOrigins): string {
 }
 
 type Page = { html: string; policy: string };
-/** An app page and how many frames are still to load it, since when. */
 type AppPage = Page & { waiting: number; since: number };
 
 export class SealedPages {
@@ -125,7 +115,6 @@ export class SealedPages {
     return `${SEALED_SCHEME}://${id}/`;
   }
 
-  /** What the atlas-page: protocol answers for `url`. */
   respond(url: string): Response {
     const { id, root } = whereIn(url);
     const page = this.pages.get(id) ?? this.loaded(id, root);
@@ -139,7 +128,6 @@ export class SealedPages {
     });
   }
 
-  /** The app page at `id`; its frame's load of the page itself (`root`) counts it loaded once. */
   private loaded(id: string, root: boolean): Page | undefined {
     const page = this.apps.get(id);
     if (page === undefined) return undefined;
@@ -152,7 +140,6 @@ export class SealedPages {
     return page;
   }
 
-  /** Drops the oldest loaded app pages past the most kept; one still waiting stays. */
   private dropLoaded(): void {
     let loaded = [...this.apps.values()].filter((page) => page.waiting === 0).length;
     for (const [key, page] of this.apps) {
@@ -163,7 +150,6 @@ export class SealedPages {
     }
   }
 
-  /** Drops app pages no frame loaded in time: their cards went before they drew. */
   private expire(): void {
     const before = this.now() - APP_WAIT_MS;
     for (const [key, page] of this.apps) {
@@ -176,8 +162,6 @@ function tooLarge(html: string): void {
   if (Buffer.byteLength(html) > MOST_BYTES) throw new Error("This page is too large to preview.");
 }
 
-/** The page's id in `url`, and whether `url` asks for the page itself rather than something under
- * it (a relative address the page names answers with the page, but isn't its frame loading). */
 const whereIn = (url: string): { id: string; root: boolean } => {
   try {
     const parsed = new URL(url);
@@ -189,7 +173,6 @@ const whereIn = (url: string): { id: string; root: boolean } => {
   }
 };
 
-/** window.atlas.pages (preload/edges/pages.ts), kept in `pages`. */
 export function answerPages(pages: SealedPages): void {
   answer(pagesEdge, {
     serve: (_event, html: string) => pages.serve(html),

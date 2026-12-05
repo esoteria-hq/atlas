@@ -1,8 +1,5 @@
-// The could-not-start window on this computer (startup-recovery.ts decides when and what it says):
-// a small window over a data: page with no preload and no script, so it shows whatever broke in the
-// renderer's bundle. Its keys are links the window's navigation hands back; window-guards.ts has
-// already refused the navigation itself. While it stands in, the Dock, the tray and a second launch
-// bring it forward instead of the main window (windows.ts).
+// The could-not-start window: a small window over a data: page with no preload and no script, so it
+// shows whatever broke in the renderer's bundle.
 import { app, BrowserWindow, clipboard, nativeTheme, shell } from "electron";
 import { answer } from "./answer";
 import { mainWindowEdge } from "../preload/edges/main-window";
@@ -23,8 +20,6 @@ export function guardStartup(): StartupOnThisComputer {
   let recovery: BrowserWindow | null = null;
   let loaded = "";
   const feed = readFeed();
-  // A new page loads without taking the focus (the updater's progress redraws it); the same page
-  // again is the user asking for the window back.
   const show = (html: string) => {
     let win = recovery;
     const fresh = !win || win.isDestroyed();
@@ -54,12 +49,9 @@ export function guardStartup(): StartupOnThisComputer {
     log: (line) => console.warn(line),
   });
   standInForMainWindow({ showing: guard.failed, bringForward: guard.showAgain });
-  // A sign-out reopening Atlas, Quit, an update: what dies or fails as Atlas goes isn't a start.
   app.once("before-quit", guard.stop);
   return {
     ...guard,
-    // Main threw before its own Dock and second-launch handlers were set (index.ts sets them
-    // last): these bring the window back instead.
     threw: (error) => {
       guard.threw(error);
       app.on("activate", guard.showAgain);
@@ -110,7 +102,6 @@ function recoveryWindow(guard: StartupGuard): BrowserWindow {
   return win;
 }
 
-/** The feed this package updates from, which its installers are published beside; null unpackaged. */
 function readFeed(): string | null {
   return app.isPackaged ? packagedFeed() : null;
 }
