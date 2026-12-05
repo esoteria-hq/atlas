@@ -1,11 +1,13 @@
 """What a chat sends up front on each provider: on the user's own model server, the slim prompt
 and the chat's core tools, every other tool still found with GetDynamicTools, within a budget a
 computer without a graphics card reads in about two minutes; on every other provider, exactly the
-prompt and tools a chat sends with no key of the user's
+prompt and tools a chat sends with no key of the user's. Every other kind of run sends exactly
+its full prompt and tools on any key, a model server included
 (docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md)."""
 
 import base64
 import json
+import re
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
@@ -155,3 +157,27 @@ def test_every_other_provider_sends_exactly_the_full_prompt_and_tools(
 
     assert on_key.prompt.encode() == on_atlas.prompt.encode()
     assert json.dumps(on_key.tools).encode() == json.dumps(on_atlas.tools).encode()
+
+
+# Every kind of run but the user's chat: a routine's run, a Wake-up, a brief, a Subagent the chat
+# starts, Compose and the Round.
+OTHER_WORK = ("routine", "wake", "brief", "executor", "compose", "round")
+# Each dump saves its sample routine afresh, under a new id.
+_AN_ID = re.compile(r"\b[0-9a-f]{32}\b")
+
+
+@pytest.mark.parametrize("provider", ["openai", "model-server"])
+@pytest.mark.parametrize("kind", OTHER_WORK)
+def test_other_work_sends_exactly_the_full_prompt_and_tools_on_a_key_or_a_model_server(
+    kind: str, provider: ProviderName
+) -> None:
+    on_atlas = prompt_command.dump(kind, prompt_command.SampleUser("deepseek-flash"), now=NOW)
+
+    on_own = prompt_command.dump(
+        kind, prompt_command.SampleUser("deepseek-flash", own_model=provider), now=NOW
+    )
+
+    assert (
+        _AN_ID.sub("<id>", on_own.prompt).encode() == _AN_ID.sub("<id>", on_atlas.prompt).encode()
+    )
+    assert json.dumps(on_own.tools).encode() == json.dumps(on_atlas.tools).encode()
