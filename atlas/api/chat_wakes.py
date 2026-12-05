@@ -1,12 +1,6 @@
-"""A click on a chat card carries the chat on (a hidden wake): once a chat draft's send
-has gone or failed, the user decided a chat approval card (its action's result, or their Deny),
-or pressed an "Add rule?" card (Add rule or Not now), Atlas starts a turn of its own in that
-chat, its words for the model alone, and replies
-(`docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`). A card group's one press
-wakes it once, when every card the press decided has its final outcome (`group_presses`): it is
-told the last card that wakes, and hears the others as news. A card on Needs you wakes
-nothing. News for a chat turn that has ended (a coding job's end, GitHub's news of its pull request)
-goes to the chat's turn going on, else to such a turn of Atlas's own (`turn_to_tell`)."""
+"""A click on a chat card carries the chat on: Atlas starts a hidden turn of its own in that chat.
+
+See docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md."""
 
 import sqlite3
 from collections.abc import Sequence
@@ -52,8 +46,6 @@ def wake(agent: Agent, database: sqlite3.Connection, cards: Sequence[Card], *, n
         return
     current = tasks.current(database, card.session_id)
     if current is not None and current.status in TASKS.group("going"):
-        # The chat's turn is still going: it hears the decision itself, as news, or wakes the
-        # chat as it ends having missed it (`ApprovalDesk.turn_ended`).
         return
     provider = next(
         (
@@ -76,9 +68,6 @@ def wake(agent: Agent, database: sqlite3.Connection, cards: Sequence[Card], *, n
 
 
 def _wakes(card: Card) -> bool:
-    """Whether `card`'s outcome wakes its chat: a draft's that went or failed, a held action's
-    decided (unless its own run carries on), and every decided payment or "Add rule?" card (the
-    card is the whole ask, so Atlas said nothing of it until the user answered)."""
     family = facts(card.kind).family
     if family == "draft":
         return card.status in APPROVALS.group("sent_or_failed")
@@ -88,7 +77,6 @@ def _wakes(card: Card) -> bool:
 
 
 def _rule_key(card: Card) -> str:
-    """The key the user pressed on an "Add rule?" card: its yes word, or Not now."""
     if card.status == "dismissed":
         return rule_changes.NOT_NOW
     return rule_changes.YES[card.payload["action"]]
@@ -115,12 +103,9 @@ def after_sending_it_yourself(
     *,
     now: float,
 ) -> None:
-    """The user handed the screen back, ending the hand-over for website `cards` (one chat's,
-    oldest first, from `sent_yourself`) whose pages they chose to send themselves on the
-    screen: wake Atlas in their chat once to check every page, never to send one.
-    Called once, for the hand-over that Hand back ended, when it carries no waiting task on
-    (`screen_control.hand_back`): a run a Subagent's report woke may already have told the model
-    of the choice, but not how it went."""
+    """The user handed the screen back, ending the hand-over for website `cards` they chose to send
+    themselves: wake Atlas in their chat once to check every page, never to send one. Called once,
+    for the hand-over that Hand back ended."""
     _admit(
         agent, database, cards, card_wakes.after_sending_it_yourself(cards, ending=ending), now=now
     )
@@ -129,12 +114,10 @@ def after_sending_it_yourself(
 def _admit(
     agent: Agent, database: sqlite3.Connection, cards: Sequence[Card], told: str, *, now: float
 ) -> None:
-    """One hidden wake in the chat of `cards`, which tells the model of each."""
     with transaction(database):
         for card in cards:
             approvals.heard(database, card.id, now=now)
         task = own_turn(agent, database, cards[0].session_id, told, now=now)
-        # An edit removing the hidden wake must restore its outcome (`tell_again_from`).
         approvals.told_in(database, list(cards), task.message_id)
 
 

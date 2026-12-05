@@ -1,11 +1,6 @@
-"""Each kind's yes word: what its yes does, named by the engine on the card so the main window's
-key, Compose's key, the spoken hint and the countdown say the same word
-(.scratch/card-system/spec.md, decision 20); `kind_views` gives each kind its word and key
-(`kind_views.yes_word`, `yes_key`). A tool's write says the word its tool declares
-(`tools.action_cards`). A send's key, and only its key, also names who it reaches ("Send to
-Sam"), so it can't be mistaken for a question card's Answer, and a Ramp purchase's what it pays;
-what is said to approve it stays the yes word
-(docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md)."""
+"""Each kind's yes word: what its yes does, named by the engine on the card.
+
+See docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md."""
 
 from collections.abc import Callable, Collection
 from email.utils import parseaddr
@@ -37,7 +32,6 @@ def says(word: str) -> YesWord:
 
 
 def browser_yes(card: ApprovalCard) -> str:
-    # A website's button, by its words.
     return (card.browser.button or SEND) if card.browser is not None else APPLY
 
 
@@ -65,8 +59,6 @@ def offer_yes(card: ApprovalCard) -> str:
 
 
 def quote_yes(card: ApprovalCard) -> str:
-    # A Sales quote pays from the Atlas balance and starts the work, or renews the user's Atlas
-    # mailboxes.
     return "Pay and renew" if card.quote and card.quote.renewing else "Pay and start"
 
 
@@ -83,8 +75,6 @@ def purchase_key(card: ApprovalCard, _name_of: NameOf, _own: Collection[str]) ->
 
 
 def _send_to(reached: list[str]) -> str | None:
-    """A send's key naming who it reaches by first name ("Send to Sam", "Send to Sam and 2
-    others", "Send to #deals"); None when it names nobody yet."""
     return f"{SEND} to {people_words(reached)}" if reached else None
 
 
@@ -115,13 +105,11 @@ def text_key(card: ApprovalCard, _name_of: NameOf, _own: Collection[str]) -> str
     if not card.text_message:
         return None
     draft = card.text_message
-    # An unnamed group's name is its people.
     unnamed = draft.group and draft.to == ", ".join(draft.people)
     return _send_to(draft.people if unnamed else [draft.to])
 
 
 def _first_name(who: str) -> str:
-    """A person's first name; an address, a phone number or a channel as it is."""
     if "@" in who or who[:1] in "+#(" or who[:1].isdigit():
         return who
     return who.split(" ")[0]

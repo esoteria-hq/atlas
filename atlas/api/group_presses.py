@@ -1,11 +1,6 @@
-"""A card group's one press wakes its chat once (GLOSSARY: Card group;
-docs/adr/2026-11-09-one-card-for-many-approvals.md): each card the press decided keeps its
-settled outcome here until every one of them has its final outcome (sent, failed, dismissed, or
-unknown once Atlas has looked for it), and then the chat is woken once (`chat_wakes`), told the
-last card that wakes and hearing the others as news. A card tried again while its press waits
-is waited for again, so the chat hears its new outcome. A card decided alone wakes as it settles.
-Kept in the engine's memory: a press cut off by a restart is forgotten, its cards settling as any
-card does after one."""
+"""A card group's one press wakes its chat once (GLOSSARY: Card group).
+
+See docs/adr/2026-11-09-one-card-for-many-approvals.md."""
 
 from collections.abc import Callable, Collection, Generator
 from contextlib import contextmanager
@@ -55,7 +50,6 @@ class GroupPresses:
             if wakes:
                 self._wake([card])
             return
-        # Its first word stands: a step that broke after a card woke takes nothing back.
         press.settled.setdefault(card.id, (card, wakes))
         self._done(press)
 

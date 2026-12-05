@@ -1,10 +1,4 @@
-"""How each kind of card reads on the wire, one `KindView` per kind (`view_of`): the parts of
-`ApprovalCard` its stored payload fills (`card_bodies`), its heading from its own fields when Atlas
-gave none (`plain_headings`), its yes word and the words on its yes key (`yes_words`), how it reads
-as a held action and what its Always allow does (`held_policies`, which `held_actions` reads), and
-whether the run's tools carry it out. A kind with no entry fails type checking
-(.scratch/card-kinds/spec.md, Decisions 1); the facts every layer reads are `atlas.card_kinds`'s.
-`card_views` puts the parts on the card."""
+"""How each kind of card reads on the wire, one `KindView` per kind (`view_of`)."""
 
 import json
 from collections.abc import Callable, Collection, Mapping
@@ -128,7 +122,6 @@ class KindView:
 
 
 def _of_card(build: Callable[[Card], Parts]) -> Body:
-    """A body built from the card alone."""
     return lambda card, _context, _action: build(card)
 
 
@@ -141,14 +134,12 @@ def _email(card: Card) -> Parts:
 
 
 def _spend(card: Card) -> Parts:
-    # A cost card that runs an app action, rather than spending on a prospect list.
     if card.payload["work"] == app_spends.WORK:
         return Parts(app_action=card_bodies.app_action(card))
     return Parts(spend=card_bodies.credit_spend(card))
 
 
 def _action_said(card: Card) -> str | None:
-    """What a tool action's write said it did: its message, never its raw output."""
     if not card.outcome or "answer" not in card.outcome:
         return None
     answer = str(card.outcome["answer"])
@@ -300,7 +291,6 @@ _SKILL = KindView(
 
 
 def _record(kind: CardKind) -> KindView:
-    """Each kind's entry; a kind with no case fails type checking at `assert_never`."""
     match kind:
         case "email.send":
             return _EMAIL
