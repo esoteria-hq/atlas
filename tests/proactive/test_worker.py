@@ -1,7 +1,4 @@
-"""The worker runs the profile's due jobs, one at a time, each on its lease, and records every run:
-the built-in read, the schedule kept at most once, failures backing off, a run that goes on past
-its lease keeping its job, a job set due now, and a kind with a job of its own for each thing it
-follows. Time is a clock the test moves; nothing sleeps."""
+"""The worker runs due jobs one at a time, each on its lease, and records every run."""
 
 import asyncio
 import itertools
@@ -36,18 +33,14 @@ from tests.waits import HANG_GUARD
 pytestmark = pytest.mark.anyio
 
 START = datetime(2026, 10, 10, 9, 0, tzinfo=UTC)
-# The longest a run of the tests' kinds may take, unless a test says otherwise.
 LONGEST = timedelta(hours=2)
 
 
 def started(database: sqlite3.Connection) -> list[str]:
-    """When each run started, as the time of day."""
     return [f"{datetime.fromtimestamp(run.started_at, UTC):%H:%M}" for run in job_runs(database)]
 
 
 class Failing:
-    """The read, failing its first `times` runs with the error a provider gave."""
-
     def __init__(self, times: int) -> None:
         self.left = times
 
@@ -59,8 +52,6 @@ class Failing:
 
 
 class Recording:
-    """The read, noting the time of each run it makes."""
-
     def __init__(self, clock: MovableClock) -> None:
         self.clock = clock
         self.runs: list[str] = []
@@ -85,7 +76,6 @@ async def _nothing(using: Using) -> Counts:
     return {}
 
 
-# The job row the worker's tests follow: the old Rolodex reading's, which every profile still has.
 JOB = "rolodex.read"
 
 
@@ -96,7 +86,7 @@ async def test_a_job_missed_for_hours_runs_once_then_every_15_minutes_from_then(
         database, Providers(), clock, kinds={JOB: JobKind(_nothing, longest_run=LONGEST)}
     )
     await worker.look()
-    clock.now = START + timedelta(hours=3)  # the worker was stopped
+    clock.now = START + timedelta(hours=3)
 
     await worker.look()
     await worker.look()
@@ -119,17 +109,16 @@ async def test_a_job_runs_as_often_as_its_kind_says_from_the_next_look(
         kinds={JOB: JobKind(_nothing, longest_run=LONGEST, every=lambda: every[0])},
     )
 
-    for minutes in range(0, 18):  # 09:00 to 09:17, every minute
+    for minutes in range(0, 18):
         clock.now = START + timedelta(minutes=minutes)
         await worker.look()
     every_five = find_job(database, JOB).every_seconds
     every[0] = timedelta(minutes=30)
-    for minutes in range(18, 50):  # 09:18 to 09:49
+    for minutes in range(18, 50):
         clock.now = START + timedelta(minutes=minutes)
         await worker.look()
 
     assert every_five == 300
-    # The run of 09:15 is followed 30 minutes after it, once its kind says 30.
     assert started(database) == ["09:00", "09:05", "09:10", "09:15", "09:45"]
 
 
@@ -143,11 +132,10 @@ async def test_each_failure_in_a_row_waits_twice_as_long_and_a_success_ends_the_
         kinds={"rolodex.read": JobKind(Failing(2), longest_run=LONGEST)},
     )
 
-    for _ in range(8 * 6):  # every 10 minutes for 8 hours
+    for _ in range(8 * 6):
         await worker.look()
         clock.now += timedelta(minutes=10)
 
-    # Failed at 09:00, tried again after 30 minutes, failed, after an hour; then every 15.
     assert started(database)[:5] == ["09:00", "09:30", "10:30", "10:50", "11:10"]
     assert [run.status for run in job_runs(database)][:4] == ["failed", "failed", "ok", "ok"]
     assert job_runs(database)[0].error == "RuntimeError: Gmail isn't answering"
@@ -164,7 +152,7 @@ async def test_a_job_that_keeps_failing_is_still_tried_every_six_hours(
         kinds={"rolodex.read": JobKind(Failing(99), longest_run=LONGEST)},
     )
 
-    for _ in range(2 * 24 * 2):  # every half hour for two days
+    for _ in range(2 * 24 * 2):
         await worker.look()
         clock.now += timedelta(minutes=30)
 
@@ -187,11 +175,11 @@ async def test_a_job_failing_for_a_day_makes_one_stuck_card_that_leaves_once_it_
             " FROM stuck_cards s"
         ).fetchall()
 
-    for _ in range(24 * 2 - 1):  # every half hour for a day, less the last look
+    for _ in range(24 * 2 - 1):
         await worker.look()
         clock.now += timedelta(minutes=30)
     assert stuck() == []
-    for _ in range(2 * 12):  # every half hour for twelve more hours
+    for _ in range(2 * 12):
         await worker.look()
         clock.now += timedelta(minutes=30)
     assert stuck() == [
@@ -247,7 +235,7 @@ async def test_a_job_one_worker_holds_is_never_run_by_a_second_even_when_due(
 
         async def long_first_read(_: Using) -> Counts:
             if clock.now == START:
-                clock.now += timedelta(minutes=20)  # past its next run, inside its hour's lease
+                clock.now += timedelta(minutes=20)
                 await second.look()
             return {}
 
@@ -261,7 +249,7 @@ async def test_a_job_one_worker_holds_is_never_run_by_a_second_even_when_due(
                 )
             },
         )
-        await first.look()  # 09:00, and at 09:20 again, overdue
+        await first.look()
         while_held = list(second_read.runs)
         clock.now += timedelta(minutes=15)
         await second.look()
@@ -281,7 +269,7 @@ async def test_a_job_set_due_now_runs_on_the_next_look(
     clock.now += timedelta(minutes=1)
     await worker.look()
 
-    set_due_now(database, "rolodex.read", now=clock().timestamp())  # a new connection
+    set_due_now(database, "rolodex.read", now=clock().timestamp())
     await worker.look()
 
     assert read.runs == ["09:00", "09:01"]
@@ -314,8 +302,6 @@ async def test_a_job_set_due_during_its_run_runs_again_as_soon_as_it_ends(
 async def test_a_run_going_on_past_its_lease_keeps_its_job_and_is_recorded_once(
     database: sqlite3.Connection, clock: MovableClock
 ) -> None:
-    """A checkout can take longer than any lease picked for it: a run still
-    working keeps its job, so it is never cut off, nor run a second time by another worker."""
     second_read = Recording(clock)
     with closing(connect()) as elsewhere:
         second = Worker(
@@ -324,10 +310,10 @@ async def test_a_run_going_on_past_its_lease_keeps_its_job_and_is_recorded_once(
 
         async def long_first_read(_: Using) -> Counts:
             if clock.now != START:
-                return {}  # the run it was due for while the first went on
-            for _minute in range(40):  # 40 minutes, well past its 15-minute lease
+                return {}
+            for _minute in range(40):
                 clock.now += timedelta(minutes=1)
-                await asyncio.sleep(0)  # the worker renews the lease meanwhile
+                await asyncio.sleep(0)
                 await second.look()
             return {"people": 2}
 
@@ -346,8 +332,6 @@ async def test_a_run_going_on_past_its_lease_keeps_its_job_and_is_recorded_once(
 async def test_a_run_whose_worker_stops_is_cut_off_and_lets_go_of_its_job_at_once(
     database: sqlite3.Connection, clock: MovableClock
 ) -> None:
-    """A deploy stops the worker mid-run: the run is recorded cut off and the job is free at
-    once, so the next worker takes it when it is due, not a lease later."""
     reading = asyncio.Event()
 
     async def read_until_stopped(_: Using) -> Counts:
@@ -363,14 +347,14 @@ async def test_a_run_whose_worker_stops_is_cut_off_and_lets_go_of_its_job_at_onc
     )
     look = asyncio.create_task(stopping.look())
     await reading.wait()
-    look.cancel()  # a deploy restarts the worker mid-run
+    look.cancel()
     await asyncio.wait((look,))
     read = Recording(clock)
     restarted = Worker(
         database, Providers(), clock, kinds={JOB: JobKind(read, longest_run=LONGEST)}
     )
     clock.now = START + timedelta(minutes=1)
-    set_due_now(database, JOB, now=clock().timestamp())  # a purchase waiting, say
+    set_due_now(database, JOB, now=clock().timestamp())
     await restarted.look()
 
     assert read.runs == ["09:01"]
@@ -384,9 +368,6 @@ async def test_a_run_whose_worker_stops_is_cut_off_and_lets_go_of_its_job_at_onc
 async def test_a_run_cut_off_by_its_worker_stopping_runs_again_at_the_next_look(
     database: sqlite3.Connection, clock: MovableClock
 ) -> None:
-    """A run cut off mid-way (a deploy, or Forget everything stopping the engine's loops) never
-    finished, so its job is due again at once, not an every later (a week, for the skill
-    review)."""
     reading = asyncio.Event()
 
     async def read_until_stopped(_: Using) -> Counts:
@@ -412,7 +393,7 @@ async def test_a_run_cut_off_by_its_worker_stopping_runs_again_at_the_next_look(
 async def test_a_job_whose_worker_crashed_waits_out_its_lease(
     database: sqlite3.Connection, clock: MovableClock
 ) -> None:
-    claim_due_job(database, now=clock().timestamp(), leases={JOB: 15 * 60.0})  # then it crashed
+    claim_due_job(database, now=clock().timestamp(), leases={JOB: 15 * 60.0})
     read = Recording(clock)
     restarted = Worker(
         database, Providers(), clock, kinds={JOB: JobKind(read, longest_run=LONGEST)}
@@ -431,9 +412,6 @@ async def test_a_job_whose_worker_crashed_waits_out_its_lease(
 async def test_a_run_whose_job_another_worker_took_is_stopped(
     database: sqlite3.Connection, clock: MovableClock, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The worker's loop was blocked past the lease, and another worker took the job meanwhile:
-    the first run is stopped at its next renewal, so the job (a checkout) never runs twice at
-    once, and the job stays the new holder's."""
     reading, finished = asyncio.Event(), asyncio.Event()
 
     async def read_until_told(_: Using) -> Counts:
@@ -447,9 +425,9 @@ async def test_a_run_whose_job_another_worker_took_is_stopped(
     look = asyncio.create_task(first.look())
     await reading.wait()
     with closing(connect()) as elsewhere:
-        clock.now += timedelta(minutes=16)  # past the 15-minute lease, nothing renewed meanwhile
+        clock.now += timedelta(minutes=16)
         taken = claim_due_job(elsewhere, now=clock().timestamp(), leases={JOB: 15 * 60.0})
-    async with asyncio.timeout(HANG_GUARD):  # only reached if the first run goes on
+    async with asyncio.timeout(HANG_GUARD):
         await look
 
     assert taken is not None
@@ -462,8 +440,6 @@ async def test_a_run_whose_job_another_worker_took_is_stopped(
 async def test_a_run_that_ends_after_another_worker_took_its_job_records_nothing(
     database: sqlite3.Connection, clock: MovableClock
 ) -> None:
-    """Its run's record and the job's lease are the new holder's: the late run neither marks
-    the job ok nor lets go of the lease the other worker holds."""
     taken: list[Claim] = []
 
     async def read_past_the_lease(_: Using) -> Counts:
@@ -488,9 +464,6 @@ async def test_a_run_that_ends_after_another_worker_took_its_job_records_nothing
 async def test_a_run_going_on_past_the_longest_its_kind_may_take_is_cut_off_and_recorded(
     database: sqlite3.Connection, clock: MovableClock
 ) -> None:
-    """A run that hangs never holds its job forever: past the longest a run of its kind may
-    honestly take, it is stopped, recorded cut off, and the worker goes on to the next."""
-
     async def hang(_: Using) -> Counts:
         await asyncio.Event().wait()
         return {}
@@ -502,7 +475,7 @@ async def test_a_run_going_on_past_the_longest_its_kind_may_take_is_cut_off_and_
     for minute in range(1, 31):
         await asyncio.sleep(0)
         clock.now = START + timedelta(minutes=minute)
-    async with asyncio.timeout(HANG_GUARD):  # only reached if the run is never cut off
+    async with asyncio.timeout(HANG_GUARD):
         await look
 
     assert [(run.status, run.error) for run in job_runs(database)] == [
@@ -515,7 +488,7 @@ async def test_a_run_going_on_past_the_longest_its_kind_may_take_is_cut_off_and_
 async def test_a_job_of_a_kind_this_release_doesnt_know_is_left_for_one_that_does(
     database: sqlite3.Connection, clock: MovableClock
 ) -> None:
-    await Worker(database, Providers(), clock, kinds={}).look()  # a release rolled back to
+    await Worker(database, Providers(), clock, kinds={}).look()
     left = find_job(database, JOB)
     await Worker(
         database, Providers(), clock, kinds={JOB: JobKind(_nothing, longest_run=LONGEST)}
@@ -538,9 +511,9 @@ async def test_the_worker_looks_again_every_few_seconds_for_a_job_set_due(
         database, Providers(), clock, kinds={"rolodex.read": JobKind(read, longest_run=LONGEST)}
     )
     working = asyncio.create_task(worker.run())
-    async with asyncio.timeout(HANG_GUARD):  # only reached if the worker stops looking
+    async with asyncio.timeout(HANG_GUARD):
         first = await ran.get()
-        set_due_now(database, "rolodex.read", now=clock().timestamp())  # a new connection
+        set_due_now(database, "rolodex.read", now=clock().timestamp())
         clock.now += LOOK_EVERY
         second = await ran.get()
     working.cancel()
@@ -562,7 +535,6 @@ async def test_a_kind_with_a_job_for_each_thing_hands_each_run_its_job_and_runs_
 
     for thing in ("a", "b"):
         add_job(database, f"follow:{thing}", "follow", every_seconds=600, next_run_at=0)
-    # Added again, a job there already is left as it is.
     add_job(database, "follow:a", "follow", every_seconds=600, next_run_at=RESTING)
     worker = Worker(
         database, Providers(), clock, kinds={"follow": RowJobKind(follow, longest_run=LONGEST)}
@@ -580,8 +552,6 @@ async def test_a_kind_with_a_job_for_each_thing_hands_each_run_its_job_and_runs_
 async def test_a_look_that_finds_the_database_busy_tries_again_at_the_next_look(
     database: sqlite3.Connection, clock: MovableClock
 ) -> None:
-    """A deploy on 2026-10-22 rolled back: the engine, just started, held the profile's database
-    past the worker's wait, and the worker's first look crashed it three times running."""
     read = Recording(clock)
     worker = Worker(
         database, Providers(), clock, kinds={"rolodex.read": JobKind(read, longest_run=LONGEST)}
@@ -599,9 +569,7 @@ async def test_a_look_that_finds_the_database_busy_tries_again_at_the_next_look(
 async def test_a_job_claimed_just_as_forget_everything_starts_runs_once_it_has_finished(
     database: sqlite3.Connection, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The worker found no Forget everything running, which then starts before its claim: the
-    claim is let go, the job still due, and the next look once Forget everything has finished
-    runs it, never reading what it forgot
+    """The claim is let go and runs after Forget everything
     (docs/adr/2026-11-09-forget-everything-holds-new-work.md)."""
     ran_free: list[bool] = []
 
@@ -613,7 +581,7 @@ async def test_a_job_claimed_just_as_forget_everything_starts_runs_once_it_has_f
     claim = jobs.claim_due_job
 
     def claimed_as_forget_everything_starts(*args: Any, **kwargs: Any) -> Claim | None:
-        monkeypatch.setattr(jobs, "claim_due_job", claim)  # the first claim only
+        monkeypatch.setattr(jobs, "claim_due_job", claim)
         forgetting.enter_context(forget_hold.holding())
         return claim(*args, **kwargs)
 

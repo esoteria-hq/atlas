@@ -1,8 +1,5 @@
-"""The Rolodex's score (evals/rolodex-score/README.md): every made-up user's file holds what its
-questions name, the scorer counts a fact said any of its ways and evidence opened through a source
-note, a question runs through the engine and is scored, here on the fake model, so the eval is
-known to run before a billed run of it, and a changed Rolodex's score is set beside the one
-before it with what got worse first."""
+"""The Rolodex's score (evals/rolodex-score/README.md), run here on the fake model so the eval is
+known to run before a billed run."""
 
 import asyncio
 import importlib.util
@@ -80,7 +77,6 @@ def module(name: str) -> Any:
 
 
 def _page_written(home: Path) -> None:
-    """A profile at `home` whose Rolodex holds Dan's page, as a reading would leave it."""
     from contextlib import closing
 
     from atlas.store.db import connect, migrate

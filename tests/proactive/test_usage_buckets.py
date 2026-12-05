@@ -1,7 +1,4 @@
-"""A call's tokens reach Langfuse in buckets that are never negative: a call recorded with more
-reasoning tokens than output tokens (a provider that broke `Usage`'s rule that output holds the
-reasoning, or a Gemini call recorded before its thinking was counted as output) goes with its
-answer bucket at zero, and a WARNING says the call broke the rule."""
+"""A call's tokens reach Langfuse in buckets that are never negative."""
 
 import asyncio
 import json

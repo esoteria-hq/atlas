@@ -1,6 +1,4 @@
-"""The memory writer's own rules, through its public interface (`atlas.memory.store`): the
-layout of USER.md and MEMORY.md, their 4,000-character caps, the saves it refuses, and the
-daily files every save the user's words made writes to, with the evidence each line points to."""
+"""The memory writer's own rules, through its public interface (`atlas.memory.store`)."""
 
 import json
 import threading
@@ -122,7 +120,6 @@ def test_saves_that_break_the_layout_are_refused_with_what_to_do_instead() -> No
     assert "section 'Preferences'" in refused["the old label"]["error"]
     assert "'What we sell:'" in refused["an unlabelled answer"]["error"]
     assert "target 'memory'" in refused["another file's section"]["error"]
-    # It names UpdateMemory's own way to correct a line: forget it, then write the new one.
     assert refused["a second name"]["error"] == (
         "'Name: Dana' already answers that: forget that line (action forget, with its text), "
         "then write the new one, instead of adding a second one."
@@ -142,7 +139,6 @@ def test_each_file_holds_4000_characters_and_an_add_past_them_makes_room_for_it(
     lines = store.lines("memory") or []
     assert [line.text for line in lines] == [*facts[1:], april]
     assert char_count("memory", lines) <= 4_000
-    # One batch can still free room for what it adds.
     freed = store.apply_batch(
         "memory",
         [
@@ -173,7 +169,6 @@ def test_the_prompt_says_memory_is_background_and_shows_lines_without_their_evid
     ) in block
     assert "- Lives in Delhi since Nov 2026.\n" in block
     assert "learning=l_1" not in block
-    # The writer keeps a line's evidence through every write.
     assert "- Lives in Delhi since Nov 2026. <!-- learning=l_1 -->\n" in memory_md()
 
 
@@ -219,7 +214,6 @@ def test_hermes_files_move_into_the_sections_once_with_every_line_kept_and_logge
 
     assert (user_md(), memory_md()) == converted
     assert b"\r" not in paths.user_file().read_bytes() + paths.memory_file().read_bytes()
-    # The old files are kept beside the new ones, for a release that reads only that shape.
     assert [p.read_bytes() for p in paths.memories_dir().glob("USER.md.bak.*")] == [old_user]
     assert [p.read_bytes() for p in paths.memories_dir().glob("MEMORY.md.bak.*")] == [old_memory]
     assert user_md() == (
@@ -308,7 +302,6 @@ def test_a_save_writes_the_days_learning_with_the_users_words_and_the_line_point
     )
     assert (learned.said.message_id, learned.said.session_id) == ("41", "chat-1")
     assert learned.said.at == SAID_AT
-    # The line ends with its evidence: the day, where, who said it, the two ids and the time.
     assert (
         f"- Moving to Delhi next month. <!-- on=2026-10-30 in=chat by=you "
         f"learning={learned.id} message=41 at=23:30:00+05:30 -->\n"
@@ -438,8 +431,6 @@ def test_a_memory_log_past_one_megabyte_still_holds_every_change() -> None:
 
 def test_a_heard_learning_never_comes_back_from_a_search() -> None:
 
-    # What someone else's message said waits in Heard, not yet kept: nothing in it reaches the
-    # model (GLOSSARY.md, Heard, not yet kept) until the user keeps it.
     told = Said(
         "email",
         "Dana: Acme moved its renewal to April",
@@ -464,14 +455,11 @@ def test_a_corrected_fact_is_found_as_removed_not_as_memory() -> None:
 
     found = {r["fact"]: r for r in learnings.search("Lives", 20, forgotten=lambda _: False)}
 
-    # The old value is history, said to be removed, so it is never taken for what memory holds.
     assert found["Lives in Delhi."]["removed"] is True
     assert "removed" not in found["Lives in Bangalore."]
 
 
 def test_a_fact_updated_in_place_is_found_as_removed_too() -> None:
-    # The upkeep's update and the user's own edit replace a line in one write, and the new line
-    # names the old value's learning as `earlier`: that is its history, not what it says.
     MemoryStore(said=lambda: said_in_chat("I live in Delhi", "3")).add(
         "user", "Lives in Delhi.", "Notes"
     )
@@ -497,7 +485,6 @@ def test_a_fact_said_again_in_the_same_words_is_still_memory() -> None:
 
     found = learnings.search("Lives", 20, forgotten=lambda _: False)
 
-    # Both learnings say what the line says now: neither is history.
     assert [(r["fact"], r["words"], "removed" in r) for r in found] == [
         ("Lives in Delhi.", "still in Delhi", False),
         ("Lives in Delhi.", "I live in Delhi", False),
@@ -507,7 +494,6 @@ def test_a_fact_said_again_in_the_same_words_is_still_memory() -> None:
 def test_a_note_that_starts_with_a_bold_label_is_read_back_as_the_note_it_is() -> None:
     store = MemoryStore()
 
-    # A model writes "**Role:** …" readily; the card's own fields are the unindented lines.
     assert store.add("user", "**Role:** VP of Sales at Acme")["success"]
     assert store.add("user", "**Name:** is what the CRM calls the account owner")["success"]
     assert store.add("user", "Lives in Pune.")["success"]
@@ -521,7 +507,6 @@ def test_a_note_that_starts_with_a_bold_label_is_read_back_as_the_note_it_is() -
 
 
 def test_a_save_after_a_half_written_record_is_still_kept() -> None:
-    # A crash mid-append leaves a record with no line end: the next save starts its own line.
     MemoryStore(said=lambda: said_in_chat("I live in Delhi", "3")).add("user", "Lives in Delhi.")
     for path in (paths.daily_file(SAID_AT.date()), paths.memory_log_file()):
         with path.open("a", encoding="utf-8") as file:
@@ -550,8 +535,6 @@ def test_a_line_copied_from_the_prompt_with_when_it_was_learned_is_found() -> No
     assert "  - Lives in Delhi. (you said in chat, Oct 30, 2026)\n" in shown
     assert "- **Name:** Dana Kim (you said in chat, Oct 30, 2026)\n" in shown
 
-    # The prompt's own lines, as a model copies them: the bullet, the bold label and the words
-    # saying when and where each was learned.
     gone = store.remove("user", "Lives in Delhi. (you said in chat, Oct 30, 2026)")
     name = store.remove("user", "- **Name:** Dana Kim (you said in chat, Oct 30, 2026)")
 
@@ -571,7 +554,6 @@ def test_a_correction_by_forget_then_write_keeps_the_earlier_learning_too() -> N
 
     found = MemoryStore().evidence("user", "Delhi")
 
-    # UpdateMemory corrects with a forget, then a write: the same line, changed.
     assert [(e["on"], e["words"]) for e in found["evidence"]] == [
         ("Wednesday, November 11, 2026", "We moved to Delhi last week"),
         ("Friday, October 30, 2026", "I live in Bangalore"),
@@ -582,7 +564,6 @@ def test_a_question_finds_the_fact_it_asks_about_not_the_words_it_is_asked_in() 
     MemoryStore(said=lambda: said_in_chat("I live in Pune", "3")).add("user", "Lives in Pune.")
     later = SAID_AT + timedelta(days=1)
     for number in range(25):
-        # Newer learnings that share only the question's own words: "the user", "does".
         words = f"The user does outbound to segment {number} on weekdays."
         MemoryStore(said=lambda words=words: said_in_chat(words, "9", later)).add("memory", words)
 
@@ -606,13 +587,11 @@ def test_a_search_finds_a_word_in_another_of_its_forms() -> None:
         return [fact["fact"] for fact in learnings.search(query, 20, forgotten=lambda _: False)]
 
     assert facts("prices") == ["Pricing is $50 a seat."]
-    # "users" (a product's) is no form of "the user", whom memory's lines are about.
     MemoryStore(said=lambda: said_in_chat("the user", "6")).add(
         "memory", "The user reviews pipeline on Mondays."
     )
     assert facts("how many users") == []
     assert facts("moving house") == ["Moved to Lisbon in May."]
-    # A name is no form of a shorter word: "Charles" never finds "Charlie".
     assert facts("Charlie") == []
 
 

@@ -1,10 +1,4 @@
-"""The example week as Maya's Salesforce holds it (.scratch/rolodex/spec.md, Testing Decisions): her
-org Northwind, where Jordan is her teammate. Maya owns Acme (an account typed Prospect), Priya and
-the Acme pilot (an opportunity at Qualification, 20,000), whose contact roles name Priya (primary)
-and Dan, who is Jordan's contact. Jordan owns Globex, Nina and the Globex renewal. On the pilot: the
-Oct 3 kickoff (an Event, long over); Maya's call with Priya on Oct 7 (a completed Task); her
-Lightning note of Oct 6; and her Oct 1 proposal, logged from Gmail (an EmailMessage). Ken is a
-lead of Maya's. Plus how to connect Salesforce as Maya."""
+"""The example week as Maya's Salesforce holds it."""
 
 from contextlib import closing
 from datetime import date

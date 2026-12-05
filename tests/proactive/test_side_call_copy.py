@@ -1,7 +1,5 @@
-"""A side call the API makes outside any run or job (a page suggestion, a write-up's parts, an
-offer reply) reaches the user's Langfuse as a trace of its own, named for its kind, the profile as
-its user; one still going waits, one the engine was killed during goes once settled; Forget
-everything deletes its copy, and Langfuse's copy and the profile's call go after 90 days."""
+"""A side call the API makes outside any run or job reaches the user's Langfuse as a trace of its
+own."""
 
 import asyncio
 import json
@@ -37,8 +35,6 @@ def fake_langfuse(monkeypatch: pytest.MonkeyPatch) -> FakeLangfuse:
 
 
 def side_call(fake_openai: FakeOpenAI, said: str = "Suggest a page for Acme") -> float:
-    """One side call as the API makes it: through its transport, outside any run, its usage
-    recorded under its kind. Returns when it was made."""
     fake_openai.reply("Acme's renewal page.")
 
     async def ask() -> None:
@@ -91,7 +87,6 @@ def test_a_side_call_arrives_as_a_trace_of_its_own_named_for_its_kind(
             "span",
         ]
     assert any("Suggest a page for Globex" in str(spans) for spans in found.values())
-    # Sent once: the next look finds nothing new.
     _looks(fake_langfuse, _at(made))
     assert len(fake_langfuse.exports) == 2
     with closing(connect()) as database:
@@ -109,7 +104,6 @@ def test_a_side_call_still_going_waits_and_one_cut_by_a_restart_goes(
     _looks(fake_langfuse, clock)
     assert fake_langfuse.exports == []
 
-    # The engine was killed during it: its next start settles it cut.
     with closing(connect()) as database:
         traces.settle_interrupted(database)
     _looks(fake_langfuse, clock)
@@ -167,7 +161,6 @@ def test_a_side_call_an_admin_discards_is_never_sent_again(
 
 
 def _recorded(said: str, *, started: float, ended: float, coding_job_id: str | None = None) -> None:
-    """A side call made at `started` and answered at `ended`, its caller never naming its kind."""
     with closing(connect()) as database:
         begun = traces.begin(
             database,
@@ -233,7 +226,6 @@ def test_discarding_a_coding_jobs_refused_calls_gives_up_on_those_alone(
     _recorded("Find the bug", started=START, ended=START + 1, coding_job_id="job-1")
     fake_langfuse.refuse_next = 1
     _looks(fake_langfuse, _at(START + 100))
-    # Made after Langfuse refused the export that carried the first.
     _recorded("Fix it", started=START + 200, ended=START + 201, coding_job_id="job-1")
     with closing(connect()) as database:
         assert trace_outbox.discard(database) == 1
