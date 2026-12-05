@@ -29,7 +29,7 @@ import { answerClipboard } from "./clipboard-text";
 import { clearLogFile, logWindow, startLogFile } from "./log-file";
 import { keepMainAlive } from "./main-faults";
 import { reloadOnNetworkRestart } from "./network-restart";
-import { announcer } from "./announcer";
+import { announcer, spokenNotification } from "./announcer";
 import { CapsuleWindow } from "./capsule";
 import { answerCapsuleRecordings, capsuleRecordings } from "./capsule-recordings";
 import { type Compose, startCompose } from "./compose";
@@ -471,6 +471,9 @@ function startKeys({
     announce: announcer(process.platform, {
       helper: (words) => helper.announce(words),
       mainWindow: (words) => sendToMainWindow(mainWindowEdge.part.onAnnounce, words),
+      notification: spokenNotification,
+      mainWindowFocused,
+      screenReader: () => helper.screenReader(),
     }),
   });
   void readSounds().then((on) => capsule.setSounds(on));
