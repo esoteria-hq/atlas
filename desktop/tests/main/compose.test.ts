@@ -2,7 +2,9 @@
 import { KeyGesture } from "../../src/main/hotkeys";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
-import type { Capture } from "../../src/main/compose/controller";
+import { readingMs } from "../../src/main/compose/capsule-words";
+import { type Capture, HEARD_MS } from "../../src/main/compose/controller";
+import { HOLD_MS } from "../../src/shared/status-line";
 import { composeHarness } from "./compose-harness";
 
 const LOOKED_AT_CHROME = {
@@ -86,11 +88,11 @@ describe("a Compose press", () => {
 
     await press(compose, "reply saying Thursday works");
     const working = compose.capsule.view;
-    await vi.advanceTimersByTimeAsync(600);
+    await vi.advanceTimersByTimeAsync(HEARD_MS);
     compose.engine.send("status_line.set", { text: "is digging around" });
     const digging = compose.capsule.view;
     compose.engine.send("status_line.cleared", {});
-    await vi.advanceTimersByTimeAsync(800);
+    await vi.advanceTimersByTimeAsync(HOLD_MS);
     const plain = compose.capsule.view;
     compose.engine.answer("Hi Sam,\n\nThursday works for me.\n\nRowan");
 
@@ -342,7 +344,7 @@ describe("a Compose press", () => {
     const byTime = composeHarness();
     await press(byTime, "what is she asking?");
     byTime.engine.answer("Whether Thursday works.");
-    await vi.advanceTimersByTimeAsync(8_134);
+    await vi.advanceTimersByTimeAsync(readingMs("Whether Thursday works.") - 1);
     const beforeReadingTime = byTime.capsule.view;
     await vi.advanceTimersByTimeAsync(1);
 
