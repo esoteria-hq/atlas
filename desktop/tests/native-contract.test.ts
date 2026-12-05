@@ -7,7 +7,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const NATIVE = new URL("../native/", import.meta.url).pathname;
+const NATIVE = join(import.meta.dirname, "../native");
+// Python by the name each platform installs it under: Windows calls it python.
+const PYTHON = process.platform === "win32" ? "python" : "python3";
 const PLATFORMS = ["macos", "windows"] as const;
 type Platform = (typeof PLATFORMS)[number];
 
@@ -47,7 +49,7 @@ function readContract(contract: string): Read {
 /** The commands the suite asks on each platform, as CI runs it (CI set, so `paste` runs). */
 function askedCommands(): Record<Platform, Set<string>> {
   const said: unknown = JSON.parse(
-    execFileSync("python3", [join(NATIVE, "conformance", "asks.py")], {
+    execFileSync(PYTHON, [join(NATIVE, "conformance", "asks.py")], {
       encoding: "utf8",
       env: { ...process.env, CI: "1" },
     }),
