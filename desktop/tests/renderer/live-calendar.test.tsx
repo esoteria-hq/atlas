@@ -770,6 +770,25 @@ it("the Calendar's key says a recording is going on this Mac", async () => {
   expect(screen.getByRole("button", { name: "Stop recording" })).toBeInTheDocument();
 });
 
+it("on a PC, the Calendar's key says a recording is going on this PC", async () => {
+  const engine = engineWithMeeting();
+  await openMainWindow({
+    engine,
+    platform: "win32",
+    served: { meetings: "engine" },
+    bridge: {
+      meetings: {
+        state: async () => ({ state: "recording", meeting_id: null }),
+        start: async () => undefined,
+        stop: async () => undefined,
+        onState: () => () => undefined,
+      },
+    },
+  });
+  await railTo(userEvent.setup(), "Calendar");
+  expect(await screen.findByText("Recording on this PC.")).toBeInTheDocument();
+});
+
 it("a recording the microphone kept from starting offers the Microphone settings", async () => {
   const engine = engineWithMeeting();
   let state: MeetingCaptureState = { state: "idle" };
