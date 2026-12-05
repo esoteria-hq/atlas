@@ -1,23 +1,19 @@
 // What the engine says about a spoken yes on a card: the first yeses of each kind are asked first.
+import type { ApprovalCard } from "../contract/generated";
 
-/** "absent": no first-three rule on the card; "passed": this kind's count is 3 or more; an ask:
- * the first yes is asked about first. */
+/** "absent": no first-three rule, as on a card Atlas proposes; "passed": this kind's count is 3
+ * or more; an ask: the first yes is asked about first. */
 export type SpokenRule = "absent" | "passed" | { question: string; waitMs: number };
 
 /** How long a question waits for its second yes, when the engine names no wait. */
 export const CONFIRM_MS = 30_000;
 
-/** The card's rule, failing closed: a key present but malformed reads as "absent". */
-export function spokenRuleOf(card: object): SpokenRule {
-  if (!Reflect.has(card, "spoken_confirm")) return "absent";
-  const rule: unknown = Reflect.get(card, "spoken_confirm");
-  if (rule === null) return "passed";
-  if (typeof rule !== "object" || Array.isArray(rule)) return "absent";
-  const question: unknown = Reflect.get(rule, "question");
-  if (typeof question !== "string" || !question.trim()) return "absent";
-  const wait: unknown = Reflect.get(rule, "wait_ms");
-  const waitMs = typeof wait === "number" && Number.isFinite(wait) && wait > 0 ? wait : CONFIRM_MS;
-  return { question, waitMs };
+/** An approval card's rule, which the engine sends on every one. */
+export function spokenRuleOf(
+  card: Pick<ApprovalCard, "spoken_confirm">,
+): Exclude<SpokenRule, "absent"> {
+  const ask = card.spoken_confirm;
+  return ask ? { question: ask.question, waitMs: ask.wait_ms ?? CONFIRM_MS } : "passed";
 }
 
 /** How the lit card was lit, said with a spoken decide: by its arrival on the page, or by the user
@@ -49,8 +45,7 @@ export function confirmAskedOf(data: unknown): ConfirmAsked | null {
   };
 }
 
-/** The fields a spoken `approval.decide` adds (`lit`, `confirm_id`), sent only when the card's
- * rule is not "absent", so an engine without the rule never receives a field it doesn't know. */
+/** The fields a spoken `approval.decide` adds (`lit`, `confirm_id`). */
 export interface SpokenDecide {
   lit: LitBy;
   confirmId?: string;

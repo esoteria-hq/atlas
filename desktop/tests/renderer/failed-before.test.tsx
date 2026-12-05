@@ -163,10 +163,9 @@ describe("a returned card on Needs you", () => {
     expect(card.querySelector("[data-card-state]")).toBeNull();
   });
 
-  it("lit by arrival: no yes word on its say line, and its black Post now takes a click", async () => {
+  it("lit by arrival: its black Post now takes a click", async () => {
     const { engine, page, card } = await openReturned();
     expect($arrived.get()).toBe(POST.id);
-    expect(card.querySelector("[data-card-say]")?.textContent ?? "").not.toContain("Post");
     const key = within(card).getByRole("button", { name: "Post now" });
     expect(key).toHaveAttribute("data-main-key");
     await page.user.click(key);

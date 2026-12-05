@@ -25,13 +25,6 @@ describe("the capsule's spoken decide and V7", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("carries no lit to an engine without the rule", async () => {
-    const compose = await drafted([draftedCard()]);
-    await spokenYes(compose);
-    expect(compose.engine.decisions).toHaveLength(1);
-    expect(compose.engine.decidedSpoken).toEqual([undefined]);
-  });
-
   it("says lit drafted when the count is passed", async () => {
     const compose = await drafted([ruled(null)]);
     await spokenYes(compose);

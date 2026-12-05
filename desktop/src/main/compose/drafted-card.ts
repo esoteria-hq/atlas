@@ -211,7 +211,7 @@ export class DraftedCard {
   private spokenFields(by: DecisionBy, confirming: boolean): CapsuleSpoken | undefined {
     const confirmId = this.confirmId;
     this.confirmId = undefined;
-    if (by !== "spoken" || (spokenRuleOf(this.card) === "absent" && !confirmId)) return undefined;
+    if (by !== "spoken") return undefined;
     return { lit: "drafted", ...(confirmId && { confirmId }), ...(confirming && { confirming }) };
   }
 
