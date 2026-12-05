@@ -56,7 +56,11 @@ def home_reads(source: str) -> list[int]:
     tree = ast.parse(source)
     told = _docstrings(tree)
     return sorted(
-        {node.lineno for node in ast.walk(tree) if id(node) not in told and _reads_a_home(node)}
+        {
+            node.lineno
+            for node in ast.walk(tree)
+            if isinstance(node, ast.expr) and id(node) not in told and _reads_a_home(node)
+        }
     )
 
 
