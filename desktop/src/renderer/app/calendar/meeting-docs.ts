@@ -1,16 +1,11 @@
-// A meeting's brief, write-up and transcript, as the Calendar lists them (old Atlas
-// apps/desktop/src/renderer/views/atlas/CalendarData.ts `docsOf`; old Atlas ADR-1854): where each
-// stands, said in a word, and which leads: the brief before the call, the write-up after it.
+// A meeting's brief, write-up and transcript as the Calendar lists them, and which leads.
 import type { Meeting } from "../../api/meetings";
 import { endOf, isAllDay, isOver, startOf } from "./calendar-words";
 
-/** How long after a call a recording may still be landing. */
 export const LANDING_MS = 20 * 60_000;
 
 export type DocKey = "brief" | "writeUp" | "transcript";
 
-/** Why a document stands where it does: written, being written, when the brief will be (or that
- * it wasn't), and for the write-up and transcript, the call still to come or why there is none. */
 export type DocWhy =
   | "ready"
   | "drafting"
@@ -42,16 +37,12 @@ const LABEL: Record<DocWhy, string> = {
 
 export interface DocRow {
   key: DocKey;
-  /** "The brief", "The write-up", "The transcript". */
   name: string;
-  /** Ready opens it; drafting opens it and says Atlas is writing; later is a fact said. */
   state: "ready" | "drafting" | "later";
   why: DocWhy;
-  /** Why, in a word or three: "Before the call". */
   label: string;
 }
 
-/** Someone from outside the rep's team is on it. */
 export const outside = (m: Meeting) => !m.internal;
 
 const NAME: Record<DocKey, string> = {
@@ -74,8 +65,6 @@ function briefRow(m: Meeting, now: number): DocRow | null {
   if (!outside(m) || isOver(m, now) || m.brief.skip) return null;
   if (m.brief.state === "failed") return docRow("brief", "later", "briefFailed");
   if (now >= startOf(m)) return docRow("brief", "later", "notWritten");
-  // The engine briefs a first meeting with someone outside the day before and any other an hour
-  // before; which this is is the engine's to know, so the row says what holds for both.
   return docRow("brief", "later", "beforeCall");
 }
 
@@ -92,7 +81,6 @@ function afterRow(m: Meeting, now: number, key: "writeUp" | "transcript"): DocRo
   if (doc?.state === "failed") return docRow(key, "later", "failed");
   if (!isOver(m, now)) return docRow(key, "later", "afterCall");
   if (m.unwritten) {
-    // The write-up failed; the transcript isn't on the page either.
     const why =
       m.unwritten === "failed" && key === "transcript" ? "notAvailable" : UNWRITTEN[m.unwritten];
     return docRow(key, "later", why);
@@ -100,8 +88,6 @@ function afterRow(m: Meeting, now: number, key: "writeUp" | "transcript"): DocRo
   return docRow(key, "later", now - endOf(m) < LANDING_MS ? "landing" : "notRecorded");
 }
 
-/** The brief, the write-up and the transcript: before the call the brief leads; once it is over
- * (or written up) the write-up does. A whole-day marker has none. */
 export function docsOf(m: Meeting, now: number): DocRow[] {
   if (m.transcriptOnly) return isAllDay(m) ? [] : [afterRow(m, now, "transcript")];
   if (isAllDay(m)) return [];

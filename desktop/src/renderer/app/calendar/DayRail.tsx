@@ -1,7 +1,4 @@
-// The chosen day (old Atlas apps/desktop/src/renderer/views/atlas/CalendarScreen.tsx `cday` and
-// `DayRow`): its date and how far away it is, then its meetings, one open at a time, showing its
-// brief, write-up and transcript, Join while the call is near, and Open the meeting. A meeting's
-// faces are its first guests, never the user; open, a meeting with many gives them as one line.
+// The chosen day: its date and how far away it is, then its meetings, one open at a time.
 import type { Ref } from "react";
 import type { Meeting } from "../../api/meetings";
 import type { Person } from "../../api/people";
@@ -29,7 +26,6 @@ import { initials } from "../rolodex";
 export interface RailMoves {
   toggle: (m: Meeting) => void;
   join: (m: Meeting) => void;
-  /** Opens the meeting's page, on one of its documents when one is named. */
   open: (m: Meeting, doc?: DocKey) => void;
 }
 
@@ -49,17 +45,13 @@ export function DayRail({
   date: Date;
   now: number;
   meetings: readonly Meeting[];
-  /** The people the month's meetings name, read once by the page. */
   people: readonly Person[];
   open: Meeting | null;
   next: Meeting | null;
-  /** Meetings the rep joined from Atlas, still on. */
   joined: ReadonlySet<string>;
   state: "reading" | "failed" | "ready";
-  /** A calendar is connected: with none, an empty day is unknown, never "Nothing scheduled". */
   connected: boolean;
   moves: RailMoves;
-  /** The rail itself, for the page to bring into view. */
   rail?: Ref<HTMLElement>;
 }) {
   const away = daysFrom(date.getTime(), now);
@@ -74,12 +66,8 @@ export function DayRail({
             {monthName(date.getFullYear(), date.getMonth(), "short")} {date.getFullYear()}
           </span>
         </span>
-        {/* R97: today is said by the grid's outlined day and the big date; the word stays for
-            Tomorrow, Yesterday and the rest. */}
         {away !== 0 && <span className="chosen-away">{awayWord(away)}</span>}
       </div>
-      {/* R97: a day with nothing in it is one plain line on the day column's edge, never a box
-          saying nothing. */}
       {state === "ready" && meetings.length === 0 ? (
         <p data-day-empty="" className="m-0 text-row text-ink-3">
           {connected ? "Nothing scheduled" : "Atlas can't see your day yet"}
@@ -115,13 +103,11 @@ export function DayRail({
   );
 }
 
-/** The initials of a meeting's first three guests, those the Rolodex has first; never the user. */
 function facesOf(m: Meeting, people: readonly Person[], me: Me): string[] {
   const guests = guestsOf(whoOf(m.attendees, people, me));
   return [...guests.known, ...guests.others].slice(0, 3).map((w) => initials(shownAs(w).name));
 }
 
-/** One meeting: its time, who, its name and what it is worth; open, its documents and keys. */
 function MeetingRow({
   m,
   now,
@@ -138,12 +124,10 @@ function MeetingRow({
   canJoin: boolean;
   inCall: boolean;
   moves: RailMoves;
-  /** Its first guests' initials. */
   faces: readonly string[];
   people: readonly Person[];
 }) {
   return (
-    // Keyed by the meeting, so Escape up from its page finds it again (Rule C.6, D-b5).
     <div className={cn("meeting", open && "is-open", isOver(m, now) && "over")} {...listKey(m.id)}>
       <button
         type="button"
@@ -171,7 +155,6 @@ function MeetingRow({
           <div className="px-3 text-meta empty:hidden">
             <ManyGuests attendees={m.attendees} organizer={m.organizer} people={people} />
           </div>
-          {/* Only papers that exist or are on their way; before the call no "after the call" rows. */}
           {docsOf(m, now)
             .filter((doc) => doc.key === "brief" || isOver(m, now) || doc.state !== "later")
             .map((doc) => {

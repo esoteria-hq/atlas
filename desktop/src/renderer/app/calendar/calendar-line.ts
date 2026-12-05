@@ -1,6 +1,4 @@
-// The Calendar's Atlas line (old Atlas apps/desktop/src/renderer/views/atlas/CalendarScreen.tsx):
-// on another month, what that month holds, with Back to today; on this one, today's next call and
-// what is ready for it.
+// The Calendar's Atlas line: what another month holds, or today's next call and what's ready.
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Meeting, MeetingsRead } from "../../api/meetings";
 import type { LineAct } from "../../components/page";
@@ -16,15 +14,12 @@ export function calendarLine(page: {
   today: Date;
   now: number;
   isThisMonth: boolean;
-  /** The month on screen, and this month. */
   month: Read;
   thisMonth: Read;
   next: Meeting | null;
   joined: ReadonlySet<string>;
-  /** Opens the meeting's page on one of its documents. */
   open: (m: Meeting, doc: DocKey) => void;
   toToday: () => void;
-  /** Connectors, to connect a calendar. */
   toConnectors: () => void;
 }): { text: string; acts: LineAct[]; ask?: string } {
   const { month, thisMonth, next, now } = page;
@@ -44,16 +39,10 @@ export function calendarLine(page: {
       acts: [{ label: "Connect one", run: page.toConnectors }],
     };
   }
-  // R97: nothing left today, the next meeting in the month already read is said instead, with its
-  // one act; only when the read holds none, "Nothing else on today." (Engine ask 28 would carry it
-  // across a month's end.)
   const ahead = next ?? laterThan(read.meetings, now);
   if (!ahead) return { text: "Nothing else on today.", acts: [] };
   const line = meetingLine(ahead, now, page.joined.has(ahead.id));
   const act = line.act;
-  // R125 (D11): when the line names the next meeting and its brief is ready, the ask that follows
-  // from it is the page's one printed invitation ("What should I push for?"), not a second key of
-  // the same words.
   if (act?.doc === "brief") return { text: line.text, acts: [], ask: act.label };
   return {
     text: line.text,
@@ -61,7 +50,6 @@ export function calendarLine(page: {
   };
 }
 
-/** The first timed meeting still to start after `now`, of those read. */
 export function laterThan(meetings: readonly Meeting[], now: number): Meeting | null {
   return (
     meetings
@@ -70,7 +58,6 @@ export function laterThan(meetings: readonly Meeting[], now: number): Meeting | 
   );
 }
 
-/** Another month: what it holds, said whole when it is one meeting. */
 function otherMonth(page: Parameters<typeof calendarLine>[0]): { text: string; acts: LineAct[] } {
   const { month, y, mo, today, now } = page;
   const back: LineAct[] = [{ label: "Back to today", run: page.toToday }];
