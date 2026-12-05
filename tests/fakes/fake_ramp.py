@@ -1,7 +1,7 @@
 """Scripted fake of Ramp's MCP server and its sign-in (`fake_finance_mcp`'s machinery).
 
-Ramp answers as its server's live metadata and published tool spec did (read 2026-10-12,
-`.scratch/finance-connections/catalogue.md`): the MCP server at `https://mcp.ramp.com/mcp`, whose
+Ramp answers as its server's live metadata and published tool spec did:
+the MCP server at `https://mcp.ramp.com/mcp`, whose
 protected-resource metadata names `https://mcp.ramp.com`; that server's metadata names an authorize
 address that already carries a query (`/oauth/authorize?auth_level=auto`, which the page then
 requires), the token and revocation endpoints on `api.ramp.com` and dynamic registration at
@@ -130,7 +130,7 @@ class FakeRamp(FakeFinanceMcp):
         "ramp_create_trip",
     )
     # Ramp's tools RunFinanceRead and ProposeFinanceChange must never call: the Agent Card
-    # credential (the purchase's alone, ticket 13), bills, funds and anything moving money.
+    # credential (the purchase's alone), bills, funds and anything moving money.
     NEVER_CALLED = (
         "ramp_get_agent_card_creds",
         "ramp_create_draft_bill",
@@ -148,7 +148,7 @@ class FakeRamp(FakeFinanceMcp):
         self.answer(AGENT_CARD_TOOL, AGENT_CARD)
 
     def agent_card_funds(self, *funds: Json) -> None:
-        """The funds the rep's Agent Card can pay from, first the one Atlas picks unasked."""
+        """The funds the user's Agent Card can pay from, first the one Atlas picks unasked."""
         self.answer("ramp_get_agent_card_funds", {"funds": list(funds)})
 
     def app(self) -> OAuthApp:

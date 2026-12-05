@@ -23,7 +23,7 @@ permalink. History gives a channel's messages newest first without the replies i
 thread's first message carries `thread_ts` and `reply_count`); replies give a thread's first
 message and its replies in order (`thread_not_found` for a ts nobody wrote there); both keep to
 `oldest` and `latest` (neither included unless `inclusive`). `conversations.open` answers the
-rep's DM with a person, made when there is none yet, and with several people (`users=U1,U2`)
+user's DM with a person, made when there is none yet, and with several people (`users=U1,U2`)
 their group DM. Lists follow cursors, pages of
 `limit`, and history and replies say `has_more`; `conversations.list` lists the `types` asked
 for (`public_channel`, `private_channel`, `im` with the other person as `user`, `mpim`). A post
@@ -169,7 +169,6 @@ class SlackContent:
         return None
 
     def _dm(self, me: SlackMember, member_id: str) -> SlackChannel | None:
-        """The DM between `me` and `member_id`, if they have one."""
         both = {me.member_id, member_id}
         found = [c for c in self.channels if c.kind == "im" and set(c.members) == both]
         return found[0] if found else None
@@ -223,7 +222,6 @@ class SlackContent:
                 return None
 
     def _change(self, me: SlackMember, method: str, params: dict[str, str]) -> Json:
-        """chat.update or chat.delete of the member's own message."""
         channel, ts = params.get("channel", ""), params.get("ts", "")
         found = [p for p in self.posts if p.channel_id == channel and p.ts == ts]
         if not found:
@@ -242,7 +240,6 @@ class SlackContent:
         return _ok(channel=channel, ts=ts, text=text)
 
     def _react(self, me: SlackMember, method: str, params: dict[str, str]) -> Json:
-        """reactions.add or reactions.remove on a message the member can see."""
         channel, ts, name = (
             params.get("channel", ""),
             params.get("timestamp", ""),
@@ -303,7 +300,6 @@ class SlackContent:
         }
 
     def _conversation(self, me: SlackMember, method: str, params: dict[str, str]) -> Json:
-        """A channel's messages, newest first, or a thread's, in order: one page."""
         channel = self._channel(me, params.get("channel", ""))
         if channel is None:
             return _not_ok("channel_not_found")
@@ -386,7 +382,6 @@ class SlackContent:
         return _ok(channel=channel_id, permalink=link)
 
     def _open(self, me: SlackMember, users: str) -> Json:
-        """The DM with one member, or the group DM with several, made when there is none yet."""
         member_ids = [member for member in users.split(",") if member]
         if not member_ids or any(m not in self._people(me) for m in member_ids):
             return _not_ok("user_not_found")
@@ -514,9 +509,8 @@ class SlackContent:
                 ok = post.user == value[2:-1].split("|")[0]
             elif key == "from" and value.startswith("@"):
                 ok = author is not None and author.handle == value[1:]
-            # Slack documents only "in:channel_name, in:group_name, or in:<@UserID>"
-            # (docs.slack.dev/reference/methods/search.messages); `in:<#C…>` and `in:@handle`
-            # aren't among them, so they narrow nothing here and match as words.
+            # Slack documents only "in:channel_name, in:group_name, or in:<@UserID>"; other forms
+            # match as words.
             elif key == "in" and value.startswith("<@"):
                 ok = channel.kind == "im" and value[2:-1].split("|")[0] in channel.members
             elif key == "in" and not value.startswith(("<", "@")):
@@ -557,7 +551,6 @@ class SlackContent:
 
 
 def _type(channel: SlackChannel) -> str:
-    """The channel's type as conversations.list's `types` names it."""
     if channel.kind != "channel":
         return channel.kind
     return "private_channel" if channel.private else "public_channel"
@@ -580,7 +573,6 @@ def _escaped(text: str) -> str:
 
 
 def _within(post: SlackPost, params: dict[str, str]) -> bool:
-    """Whether `post` is inside history's or replies' `oldest` and `latest`."""
     ts, inclusive = float(post.ts), params.get("inclusive") == "true"
     oldest, latest = params.get("oldest"), params.get("latest")
     after = oldest is None or ts > float(oldest) or (inclusive and ts == float(oldest))
@@ -589,7 +581,6 @@ def _within(post: SlackPost, params: dict[str, str]) -> bool:
 
 
 def _page(items: list[Any], key: str, params: dict[str, str]) -> Json:
-    """One page of `items` from the cursor (an offset), `limit` long, and the next cursor."""
     start, size = int(params.get("cursor") or 0), int(params.get("limit") or 100)
     following = str(start + size) if start + size < len(items) else ""
     return _ok(**{key: items[start : start + size]}, response_metadata={"next_cursor": following})

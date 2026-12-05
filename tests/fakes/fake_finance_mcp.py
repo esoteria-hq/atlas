@@ -107,7 +107,7 @@ class _Access:
 class FakeFinanceMcp(httpx.AsyncBaseTransport):
     """A finance provider's sign-in server and MCP server; a subclass names its own."""
 
-    # The provider as the rep knows it: "Brex".
+    # The provider as the user knows it: "Brex".
     NAME: ClassVar[str]
     # Each token, code and client the fake gives starts with it: "brex".
     PREFIX: ClassVar[str]
@@ -163,7 +163,7 @@ class FakeFinanceMcp(httpx.AsyncBaseTransport):
 
     def sign_in(self, consent_url: str, user: FinanceUser) -> str:
         """`user` presses Allow on the page `consent_url` opens: the code the provider sends the
-        rep's browser back with. Fails the test when the page wouldn't take the link."""
+        user's browser back with. Fails the test when the page wouldn't take the link."""
         parts = urlsplit(consent_url)
         assert f"{parts.scheme}://{parts.netloc}{parts.path}" == self.AUTHORIZE_URL
         query = dict(parse_qsl(parts.query))
@@ -184,7 +184,7 @@ class FakeFinanceMcp(httpx.AsyncBaseTransport):
         return code
 
     def returned(self, consent_url: str, user: FinanceUser) -> dict[str, str]:
-        """What the rep's browser comes back to Atlas with once `user` is done on the page: a
+        """What the user's browser comes back to Atlas with once `user` is done on the page: a
         code, or the provider's refusal (`_refusal`), with the sign-in's state."""
         state = dict(parse_qsl(urlsplit(consent_url).query))["state"]
         refusal = self._refusal(user)
@@ -289,19 +289,15 @@ class FakeFinanceMcp(httpx.AsyncBaseTransport):
                 return self._other(request)
 
     def _who(self, tool: str, user: FinanceUser) -> Json | None:
-        """What the provider's who-signed-in tool answers `user`; None for any other tool."""
         return None
 
     def _refusal(self, user: FinanceUser) -> dict[str, str] | None:
-        """The error the page sends `user` back with instead of a code; None when it allows."""
         return None
 
     def _other(self, request: httpx.Request) -> httpx.Response:
-        """Any request the shared routes don't take."""
         return httpx.Response(404, text="Not found")
 
     def _signed_in(self, headers: httpx.Headers) -> FinanceUser | None:
-        """Whose live access token the request bears; None for none."""
         token = headers.get("authorization", "").removeprefix("Bearer ")
         with self._lock:
             access = self._tokens.get(token)
@@ -358,7 +354,6 @@ class FakeFinanceMcp(httpx.AsyncBaseTransport):
             return httpx.Response(200, json=self._issue(grant))
 
     def _issue(self, grant: _Grant) -> Json:
-        """New tokens for `grant`. Called under the lock."""
         serial = next(self._token_ids)
         access, refresh = f"{self.PREFIX}-access-{serial}", f"{self.PREFIX}-refresh-{serial}"
         self._tokens[access] = _Access(grant, self._clock() + TOKEN_LIFE)
@@ -441,7 +436,6 @@ class FakeFinanceMcp(httpx.AsyncBaseTransport):
 
 
 def _address(url: httpx.URL) -> str:
-    """`url` without its query."""
     return f"{url.scheme}://{url.host}{url.path}"
 
 

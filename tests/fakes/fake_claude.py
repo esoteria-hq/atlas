@@ -25,7 +25,7 @@ answered with `fake.answer(words, when=...)`, the first answer it matches, then 
 `fake.fallback(words, when=...)` it matches; the words are JSON when it asked for JSON. One nothing
 answers fails, as a call Claude couldn't finish does. `fake.calls` records them.
 
-Its sign-in plays the real program's (seen 2026-11-29): signed out, or given a token from
+Its sign-in plays the real program's: signed out, or given a token from
 `claude setup-token` it doesn't take (`accepts`), the init still reports `apiKeySource: none`, and
 a turn's or call's one message carries `authentication_failed` before a ResultMessage that is an
 error. At the plan's usage limit (`fake.at_its_limit(resets_at)`, until `fake.plan_resets()`) a
@@ -232,8 +232,6 @@ class FakeClaude:
 
 
 class _Call:
-    """A call beside a run: no tools, one answer."""
-
     def __init__(self, fake: FakeClaude, session: Session) -> None:
         self._fake = fake
         self._session = session

@@ -1,8 +1,8 @@
 """The finders and research apps of the apps table reached through their MCP servers, as
 `FakeMcpVendor` serves them: Prospeo, RocketReach, Anymail Finder, Findymail, Lusha, LeadMagic,
-Dropcontact, Bouncer, TheirStack, Store Leads and Explorium, which the rep signs in to, and
-SignalHire, which takes the rep's key; where each answers and how, from each server's live
-metadata (2026-10-12), and some of the tools each lists, described and answering as its
+Dropcontact, Bouncer, TheirStack, Store Leads and Explorium, which the user signs in to, and
+SignalHire, which takes the user's key; where each answers and how, from each server's live
+metadata, and some of the tools each lists, described and answering as its
 documentation says."""
 
 from collections.abc import Callable
@@ -12,7 +12,6 @@ from tests.fakes.fake_mcp_vendor import FakeMcpVendor, Json, McpVendor, VendorUs
 
 
 def _nobody(user: VendorUser, credits: float) -> Json:
-    """The answer of an app whose tool saying who is signed in Atlas doesn't read: never asked."""
     return {}
 
 
@@ -53,7 +52,7 @@ ROCKETREACH = McpVendor(
 )
 
 # Anymail Finder's sign-in server grants only codes, no refresh token: a connection lasts twelve
-# months (help.anymailfinder.com), then the rep connects it again.
+# months (help.anymailfinder.com), then the user connects it again.
 ANYMAILFINDER = McpVendor(
     app="anymailfinder",
     mcp_url="https://api.anymailfinder.com/mcp",
@@ -103,7 +102,7 @@ THEIRSTACK = McpVendor(
     scopes=("openid", "email", "profile"),
     account_tool=None,
     account=_nobody,
-    # Its sign-in server reads client descriptions too (2026-10-12); Atlas registers there.
+    # Its sign-in server reads client descriptions too; Atlas registers there.
     reads_descriptions=True,
 )
 
@@ -211,7 +210,7 @@ EXPLORIUM = McpVendor(
     account=_nobody,
 )
 
-# SignalHire's server takes the rep's API key as its bearer; its resource metadata names Auth0's
+# SignalHire's server takes the user's API key as its bearer; its resource metadata names Auth0's
 # server, which only Claude's and ChatGPT's listings sign in at (docs.signalhire.com/mcp-server).
 SIGNALHIRE = McpVendor(
     app="signalhire",
@@ -236,7 +235,6 @@ PROSPECTING_VENDORS = (
 
 
 def _schema(**properties: str) -> Json:
-    """An input schema of string properties, each with what it is."""
     return {
         "type": "object",
         "properties": {
@@ -246,7 +244,7 @@ def _schema(**properties: str) -> Json:
 
 
 def serve_prospeo_tools(fake: FakeMcpVendor) -> None:
-    """Some of Prospeo's eight tools (prospeo.io/api-docs/mcp, 2026-10-12): the account, which
+    """Some of Prospeo's eight tools (prospeo.io/api-docs/mcp): the account, which
     says the credits left, a free suggestion, and an enrichment and a search that spend them; each
     annotated read-only, as Prospeo's are."""
     read_only = {"readOnlyHint": True}
@@ -287,7 +285,7 @@ def serve_prospeo_tools(fake: FakeMcpVendor) -> None:
 
 
 def serve_theirstack_tools(fake: FakeMcpVendor) -> None:
-    """Some of TheirStack's 60 tools (theirstack.com/en/docs/mcp/tools, 2026-10-12): the credit
+    """Some of TheirStack's 60 tools (theirstack.com/en/docs/mcp/tools): the credit
     balance, a company search and a webhook that spend credits, a list read, and its subscription,
     invoice, team, list-delete and dataset tools, which Atlas never runs."""
     fake.add_tool(
@@ -330,7 +328,7 @@ def serve_theirstack_tools(fake: FakeMcpVendor) -> None:
 
 
 def serve_rocketreach_tools(fake: FakeMcpVendor) -> None:
-    """Some of RocketReach's tools (docs.rocketreach.co/reference/mcp-tools, 2026-10-12): its free
+    """Some of RocketReach's tools (docs.rocketreach.co/reference/mcp-tools): its free
     search and a lookup that spends credits, and its account, whose answer holds the account's raw
     API key."""
     fake.add_tool(
@@ -353,7 +351,7 @@ def serve_rocketreach_tools(fake: FakeMcpVendor) -> None:
 
 
 def serve_lusha_tools(fake: FakeMcpVendor) -> None:
-    """Some of Lusha's 50 tools (docs.lusha.com/mcp/tools, 2026-10-12): its account's usage, which
+    """Some of Lusha's 50 tools (docs.lusha.com/mcp/tools): its account's usage, which
     says the credits left, a free prospecting search and the enrichment of its results, which
     spends them, its arguments those of Lusha's API (docs.lusha.com/v2/prospecting)."""
     fake.add_tool(
@@ -384,8 +382,8 @@ def serve_lusha_tools(fake: FakeMcpVendor) -> None:
 
 
 def serve_explorium_tools(fake: FakeMcpVendor) -> None:
-    """Some of Explorium's 11 tools (developers.explorium.ai/mcp-docs/v2/agentsource-mcp,
-    2026-10-12): a free count of prospects and a fetch of them, which spends credits."""
+    """Some of Explorium's 11 tools (developers.explorium.ai/mcp-docs/v2/agentsource-mcp):
+    a free count of prospects and a fetch of them, which spends credits."""
     fake.add_tool(
         "fetch-prospects-statistics",
         {"total_results": 1250},
@@ -408,7 +406,7 @@ def serve_explorium_tools(fake: FakeMcpVendor) -> None:
 
 
 def serve_signalhire_tools(fake: FakeMcpVendor) -> None:
-    """Some of SignalHire's 11 tools (docs.signalhire.com/mcp-server, 2026-10-12): its balance of
+    """Some of SignalHire's 11 tools (docs.signalhire.com/mcp-server): its balance of
     contact credits (answering as its API's `GET /credits` does), its free search, and a contact
     reveal and a company read, which refuse to spend until called with `spend_credits_confirmed`
     true, then spend a credit."""

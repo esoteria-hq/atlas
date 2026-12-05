@@ -126,7 +126,7 @@ class Mailbox:
         self.history_kept_since = int(self.history_id)
 
     def delete(self, message_id: str) -> None:
-        """The rep deleted the message for good: reading it is refused (404)."""
+        """The user deleted the message for good: reading it is refused (404)."""
         self.deleted.add(message_id)
 
     def message(self, message_id: str) -> Mail | None:
@@ -187,7 +187,7 @@ class DriveFile:
     slides: int = 0
     # The type of the Office file it was converted from, when Drive converted one.
     converted_from: str = ""
-    # A Doc's or Slides file's revision, "rev-1" first; each edit, Atlas's or the rep's, makes the
+    # A Doc's or Slides file's revision, "rev-1" first; each edit, Atlas's or the user's, makes the
     # next (`tests.fakes.google_edits`).
     revision: int = 1
     # Its comments, which Drive lists apart from the file (`tests.fakes.google_comments`).
@@ -357,8 +357,7 @@ def _raw_message_json(mail: Mail, message_id: str, *, full: bool, only: list[str
 
 def _checked(mail: Mail) -> list[Json]:
     """Gmail's own sender checks, at the top as Gmail stamps every message it received: passing
-    for the From address's domain unless the mail carries its own Authentication-Results. Mail
-    the user sent (SENT) never passed through Gmail's receiving, so carries none."""
+    for the From address's domain unless the mail carries its own Authentication-Results."""
     if "SENT" in mail.labels or any(n.lower() == "authentication-results" for n in mail.headers):
         return []
     domain = mail.sender.rstrip(">").rpartition("@")[2]

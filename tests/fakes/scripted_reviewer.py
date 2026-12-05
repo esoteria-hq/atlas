@@ -93,7 +93,6 @@ class ScriptedReviewer:
     async def __call__(self, call: ReviewedCall, context: ToolContext) -> ReviewAnswer:
         self.asked.append(call)
         found = next((each for rule in self.rules if (each := rule(call)) is not None), None)
-        # Each review is its own record, as the model's are.
         return replace(found or self.otherwise, review_id=uuid.uuid4().hex)
 
 

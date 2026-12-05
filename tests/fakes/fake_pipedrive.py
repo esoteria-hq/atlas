@@ -30,7 +30,7 @@ seconds is 429 (`fake.throttled`).
 the queries the engine listed it with, `fake.searches` those it searched persons with, and
 `fake.organization_searches` those it searched organizations with.
 
-A change the rep approved: `PATCH /api/v2/<object>/<id>` updates a deal or person (a stage must be
+A change the user approved: `PATCH /api/v2/<object>/<id>` updates a deal or person (a stage must be
 one of the pipeline's) and `POST /api/v1/notes` makes a note as the token's user; `GET
 /api/v1/users/<id>` names a user. `fake.writes` are those changing requests, in order, and
 `fake.refuse_changes(message)` refuses every one with Pipedrive's error in those words (a 400, or
@@ -133,7 +133,7 @@ class FakePipedrive(httpx.AsyncBaseTransport):
             self._users[user.id] = user
 
     def accept_code(self, code: str, user: PipedriveUser) -> None:
-        """Pipedrive's page hands the rep's browser `code` for `user` allowing Atlas's app."""
+        """Pipedrive's page hands the user's browser `code` for `user` allowing Atlas's app."""
         self.user(user)
         with self._lock:
             self._codes[code] = user
@@ -167,7 +167,7 @@ class FakePipedrive(httpx.AsyncBaseTransport):
             self._dead |= set(self._tokens)
 
     def refuse_refreshes(self) -> None:
-        """Pipedrive refuses every refresh token: the rep uninstalled Atlas."""
+        """Pipedrive refuses every refresh token: the user uninstalled Atlas."""
         self._refusing_refreshes = True
 
     def fail(self, object: str, status: int) -> None:
@@ -311,8 +311,6 @@ class FakePipedrive(httpx.AsyncBaseTransport):
         return _error(404, f"No such endpoint: {method} {path}")
 
     def _over_the_burst(self, request: Recorded) -> bool:
-        """Whether `request` passes Pipedrive's burst limit, counting the API requests answered
-        before it."""
         answered = [
             r
             for r in self.requests[:-1]
@@ -347,7 +345,6 @@ class FakePipedrive(httpx.AsyncBaseTransport):
             return httpx.Response(200, json=self._issue(user))
 
     def _issue(self, user: PipedriveUser) -> Json:
-        """New tokens for `user`, a new refresh token among them. Called under the lock."""
         self._serial += 1
         access = f"pipedrive-access-{self._serial}"
         refresh = f"pipedrive-refresh-{self._serial}"

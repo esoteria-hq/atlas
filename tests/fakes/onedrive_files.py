@@ -10,7 +10,7 @@ refused (413), as Graph refuses one past what it takes at once. Each item's eTag
 whenever its content does; new content sent with an If-Match that is neither is refused (412),
 and new content keeps the old in the file's `versions`. An item's permissions are its owner's and
 one for each person in its `shared_with` or in a folder's it is in (inherited, as Graph lists
-them). Each item's webUrl is its `web_url`, on the rep's OneDrive host."""
+them). Each item's webUrl is its `web_url`, on the user's OneDrive host."""
 
 import hashlib
 import itertools
@@ -42,7 +42,7 @@ class OneDriveFile:
     # In the recycle bin.
     deleted: bool = False
     web_url: str = ""
-    # Whom the rep shared it with, besides themselves.
+    # Whom the user shared it with, besides themselves.
     shared_with: list[str] = field(default_factory=list[str])
     # Its earlier content, oldest first, as OneDrive keeps each version replaced.
     versions: list[bytes] = field(default_factory=list[bytes])
@@ -127,7 +127,6 @@ def files_answer(
 
 
 def _replaced(found: OneDriveFile, request: httpx.Request) -> httpx.Response:
-    """New content for `found`, unless an If-Match names an eTag or cTag it no longer has."""
     if_match = request.headers.get("if-match")
     if if_match is not None and if_match not in (found.etag, found.ctag):
         return _error(412, "resourceModified", "The resource has changed since it was read.")
@@ -177,7 +176,6 @@ def _upload_into(
 
 
 def _free_name(drive: OneDriveBox, parent: str, name: str) -> str:
-    """`name`, or the first of "name 1.ext", "name 2.ext" not already in the folder."""
     taken = {f.name for f in drive.files if f.parent == parent and not f.deleted}
     stem, dot, ending = name.rpartition(".") if "." in name else (name, "", "")
     return next(
@@ -190,8 +188,7 @@ def _free_name(drive: OneDriveBox, parent: str, name: str) -> str:
 def _drive_search(files: list[OneDriveFile], asked: Json) -> httpx.Response:
     """Microsoft Search's answer for driveItems: the files the KQL's `filetype:` and
     `IsContainer:true` keep (words aren't matched), best matches first (here: as added) unless
-    sortProperties orders them, `size` at most. A hit carries no file or folder facet
-    (learn.microsoft.com/en-us/graph/search-concept-files)."""
+    sortProperties orders them, `size` at most."""
     query = str(asked["query"]["queryString"])
     types = re.findall(r"filetype:(\w+)", query)
     found = [f for f in files if not types or f.name.rsplit(".", 1)[-1].lower() in types]
