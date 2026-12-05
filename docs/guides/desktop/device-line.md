@@ -205,12 +205,14 @@ branch it ended on pushed (its Work branch unless it made or renamed another, `e
 leased on Atlas's last push of it, so a rewritten branch goes, and any other branch only made or
 moved forward, so someone else's push is kept; `.github/` changes too) and its pull request opened with `gh pr create` when `gh` is signed in (else the branch is pushed and the end
 says no pull request was opened). `coding.pull_request` reads the pull request the job last opened
-with the user's `gh` outside the box (`pull-request.ts`: `gh pr view --json`, and `gh api` for its
-comments on lines), for news no webhook brings the engine: its state (open, draft, merged, closed)
+with the user's `gh` outside the box, in a fresh empty 0700 folder under the pushes place removed
+after, never the job's folder its coding agent wrote (`pull-request.ts`: `gh pr view --json`, and
+`gh api` for its comments on lines), for news no webhook brings the engine: its state (open, draft, merged, closed)
 and each comment, submitted review (a pending one is the reviewer's own and left out), comment on a
 line and failed check on its head commit (a check run's failure, time-out or failure to start, a
-commit status's failure or error), each with GitHub's own id (a check's: its name and that commit),
-oldest first, every word and link without sign-ins (`withoutSignIns`); a job it doesn't have, or one
+commit status's failure or error), each with GitHub's own id (a check's: its name and that commit)
+and time (`at`, ISO 8601: written, submitted, or a check's completed or else started; null when
+GitHub gave none), oldest first, every word and link without sign-ins (`withoutSignIns`); a job it doesn't have, or one
 with no pull request, is `not_found`, and gh failing is `failed`, so the engine asks later. Stop (taken with Commands off), a day's time limit and quitting
 end its process group and any process it left working in its folder or its temporary folder
 (`strays.ts`); a follow-up

@@ -35,10 +35,12 @@ or where the GitHub App isn't installed, so the App's webhook never tells Atlas 
 pull request (one the server checked and kept no Repository for) the engine asks the job's Mac,
 while it is on the line, at most every three minutes, to read it with that same `gh`
 (`coding.pull_request`), and keeps each comment, review, comment on a line and failed check once
-as a GitHub receipt like a webhook's, so the same wake tells the job's run. The first read is what
-was already there and tells nobody; a merged or closed pull request is read no more. The read is
-the user's own sign-in doing what they could do themselves, outside the job's box, and no token
-leaves the Mac. It costs two of the user's GitHub requests a read, about 40 an hour for each open
+as a GitHub receipt like a webhook's, so the same wake tells the job's run. The first read takes
+what is dated before the job's end (by GitHub's time, less two minutes for clocks that disagree),
+or has no time, as already there and tells nobody of it, so CI failing in the minutes after the
+end is still told; a merged or closed pull request is read no more. The read is the user's own
+sign-in doing what they could do themselves, outside the job's box and in a fresh folder of the
+app's own rather than the job's, and no token leaves the Mac. It costs two of the user's GitHub requests a read, about 40 an hour for each open
 pull request of a finished job, against the 5,000 an hour GitHub allows them. Considered: asking
 the user to pick the Repository or install the App there (the news would still miss a Self-hosted
 Atlas, which can't connect GitHub, and a Repository the user doesn't own); the desktop watching on

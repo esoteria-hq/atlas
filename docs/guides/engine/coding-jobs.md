@@ -145,7 +145,10 @@ the user's own `gh` outside the job's box. Each comment, submitted review, comme
 failed check is kept once as a GitHub receipt with no connection (delivery id
 `mac:<job id>:<kind>:<GitHub's id>`), its news in the webhook's own words
 (`github_events.news`), and `github_event_wakes` tells it as it tells a webhook's. The first read of
-a pull request is what was already there and tells nobody. A merged or closed pull request, or a
+a pull request keeps with no news what was already there when the job ended: an item GitHub dates
+before the job's end (`coding_jobs.ended_at`, kept when the end is), less `SKEW_S` (two minutes,
+for GitHub's clock and the engine's), or with no time, or any item of a job ended before the end
+time was kept. What came after, a check that failed in the minutes before the first read, is told. A merged or closed pull request, or a
 job the Mac no longer has (`not_found`), is read no more, and the job's card shows how it stands; a
 Mac that doesn't answer, or whose `gh` can't read it now, is asked on a later pass. A job working
 again after a follow-up isn't read until it ends. The card's Stop asks the Mac at once.
