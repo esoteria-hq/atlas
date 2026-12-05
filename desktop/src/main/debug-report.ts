@@ -1,9 +1,6 @@
-// Help, Save a debug report… (the tray's item off a Mac): the user chooses whether the chat open in
-// the main window goes in and where the file goes, the engine makes the report from the desktop's
-// log and its own (`POST /client/debug-report`, atlas/api/debug_reports.py), and the user saves it
-// to attach to a GitHub issue
-// (docs/adr/2026-12-03-a-debug-report-is-a-file-the-user-attaches-to-an-issue.md). Nothing is sent
-// anywhere else, and nothing is made unless the user asks.
+// Help, Save a debug report…: the engine makes one from the desktop's log and its own, and the user
+// saves it to attach to an issue
+// (docs/adr/2026-12-03-a-debug-report-is-a-file-the-user-attaches-to-an-issue.md).
 import { dialog } from "electron";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -18,7 +15,6 @@ export const ISSUE_URL = "https://github.com/esoteria-hq/atlas/issues/new?templa
 /** The most the engine takes of the desktop's log (`atlas.api.debug_reports.MAX_LOGS_BYTES`). */
 export const MAX_LOGS_BYTES = 10 * 1024 * 1024;
 
-/** Why there is no report, one sentence each. */
 export const REPORT_SAID = {
   signedOut: "Atlas is signed out, so the debug report wasn't made. Sign in and try again.",
   unreachable:
@@ -42,7 +38,6 @@ export interface ReportDialogs {
   saveTo(suggested: string): Promise<string | null>;
   /** Says the report at `path` is saved and what it holds (`said`); what the user does next. */
   saved(path: string, said: string): Promise<AfterSaving>;
-  /** Says in one sentence why there is no report. */
   failed(said: ReportFailure): Promise<void>;
 }
 
@@ -56,9 +51,7 @@ type Post = (url: string, init: RequestInit) => Promise<Response>;
 export interface ReportPorts {
   dialogs: ReportDialogs;
   server: Connection | null;
-  /** The folder holding the desktop's log files (`log-file.ts`). */
   logsDir: string;
-  /** The session of the chat open in the main window, or null. */
   chat: string | null;
   downloads: string;
   now: Date;
@@ -140,7 +133,6 @@ function holds(withChat: boolean): string {
   return `It holds ${what}. GitHub issues are public, so read it first and remove anything private.`;
 }
 
-/** `now`'s day on this computer, as 2026-12-03. */
 function day(now: Date): string {
   const two = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
@@ -149,7 +141,6 @@ function day(now: Date): string {
 /** `desktop.log` and its rotated files (`desktop.<n>.log`, older as n grows). */
 const LOG_FILE = /^desktop(?:\.(\d+))?\.log$/;
 
-/** The log files in `dir`, oldest first, in one gzip; empty when there are none. */
 async function gzippedLogs(dir: string): Promise<Uint8Array> {
   const names = await readdir(dir).catch(() => []);
   const files = names
@@ -164,7 +155,6 @@ async function gzippedLogs(dir: string): Promise<Uint8Array> {
   return new Uint8Array(await promisify(gzip)(Buffer.concat(parts)));
 }
 
-/** The questions as native dialogs. */
 export function nativeDialogs(platform: NodeJS.Platform = process.platform): ReportDialogs {
   return {
     includeChat: async () => {
@@ -207,7 +197,6 @@ export function nativeDialogs(platform: NodeJS.Platform = process.platform): Rep
   };
 }
 
-/** What came of a report, in words for a verify run's driver. */
 export function outcomeWords(outcome: ReportOutcome): string {
   switch (outcome.kind) {
     case "cancelled":
@@ -223,7 +212,6 @@ export function outcomeWords(outcome: ReportOutcome): string {
   }
 }
 
-/** A verify run's answers to the questions, as its driver sends them (`$V menu`). */
 export interface ScriptedAnswers {
   chat: ChatChoice | "cancel";
   /** An absolute path, or null for Cancel. */
@@ -231,7 +219,6 @@ export interface ScriptedAnswers {
   then: AfterSaving;
 }
 
-/** The driver's answers, or null for anything else. */
 export function scriptedAnswers(given: unknown): ScriptedAnswers | null {
   if (!isRecord(given)) return null;
   const chat = given["chat"] ?? "logs";

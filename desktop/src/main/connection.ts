@@ -1,7 +1,4 @@
-// Server URL + bearer token from ~/.atlas/client.json: { "server_url": "https://…", "token": "…" },
-// with "self_hosted": true when `atlas setup` made it for the user's own engine (a Self-hosted Atlas),
-// the token this computer's own desktop key (signing in through the browser saves it here), and
-// signing this computer out, which takes the token out of it.
+// The user's server URL and bearer token from ~/.atlas/client.json, and signing this computer out.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ServerConnection } from "../preload/bridge";
@@ -12,7 +9,7 @@ import { answer } from "./answer";
 
 export type Connection = ServerConnection;
 
-/** The rep's server, or null when client.json is missing or unreadable (Atlas isn't set up). */
+/** The user's server, or null when client.json is missing or unreadable (Atlas isn't set up). */
 export function readConnection(path = CLIENT_FILE): Connection | null {
   const raw = readClientFile(path);
   if (!raw) return null;
@@ -26,7 +23,6 @@ export function readConnection(path = CLIENT_FILE): Connection | null {
   };
 }
 
-/** client.json's fields, or null when it is missing or not an object of fields. */
 function readClientFile(path: string): Record<string, unknown> | null {
   let raw: unknown;
   try {
@@ -37,10 +33,8 @@ function readClientFile(path: string): Record<string, unknown> | null {
   return isRecord(raw) ? raw : null;
 }
 
-/** client.json's place, for a module that reads or saves it through this one's functions. */
 export const CLIENT_FILE = join(atlasHome(), "client.json");
 
-/** Where a computer that was never set up signs in. */
 export const DEFAULT_SERVER_URL = "https://atlas.esoteria.ai";
 
 /** The server this computer signs in to: the one client.json names, signed out or not, else
@@ -98,13 +92,10 @@ export function forgetToken(path = CLIENT_FILE): void {
   renameSync(path + ".next", path);
 }
 
-/** The same server over ws:// or wss://. */
 export function socketUrl(connection: Connection, path: string): string {
   return connection.serverUrl.replace(/^http/, "ws") + path;
 }
 
-/** window.atlas.connection (preload/edges/connection.ts): read on every ask, so a reconnect picks
- * up an edited client.json. */
 export function answerConnection(): void {
   answer(connectionEdge, { connection: () => readConnection() });
 }

@@ -68,8 +68,6 @@ export function bindCapsule(
   });
 }
 
-/** A notice's key, pressed (FIX-SPEC-PILL P8): the System Settings page that fixes it, or Atlas's
- * window (on the card that needs a click). */
 function carryOutNoticeAct(act: NoticeAct): void {
   if (act.does === "mic-settings") void shell.openExternal(micSettingsUrl(process.platform));
   else if (act.does === "sound-settings")

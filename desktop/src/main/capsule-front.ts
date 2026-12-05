@@ -1,18 +1,12 @@
-// A click on the capsule leaves the app the user was in at the front. Electron's panel window lets
-// a click make Atlas the active app at its mouse-up, telling main nothing
-// (.scratch/capsule-click-activates-atlas/issues/01-a-click-on-the-sheet-makes-atlas-the-active-app.md),
-// so main watches the front app for a moment after the click and gives the front back.
+// A click on the capsule leaves the app the user was in at the front: Electron's panel window lets a
+// click make Atlas the active app at its mouse-up, telling main nothing, so main gives the front back.
 import type { CapsuleAction } from "../preload/bridge";
 import type { Helper } from "./helper/commands";
 
-/** How often the front app is read after a click, and how many reads before giving up (~600 ms;
- * macOS activated Atlas 5 to 126 ms after the mouse-up in the issue's runs). */
+// macOS makes Atlas the active app 5 to 126 ms after the mouse-up, so the front is read for ~600 ms.
 const POLL_MS = 25;
 const POLLS = 24;
 
-/** Whether a capsule key takes the user somewhere else on purpose (Atlas's window, System
- * Settings): after it, the front stays where that put it. Every action is named, so a new one
- * decides. */
 const TAKES_THE_USER_ELSEWHERE: Record<CapsuleAction["kind"], boolean> = {
   "open-in-atlas": true,
   "open-approvals": true,
@@ -38,8 +32,6 @@ const TAKES_THE_USER_ELSEWHERE: Record<CapsuleAction["kind"], boolean> = {
   "pointer-up": false,
 };
 
-/** Between clicks; a button down with the front app being read; the front app watched after the
- * button came up, `polls` reads left. */
 type Watch =
   | { kind: "idle" }
   | { kind: "pressed"; front: Promise<number | null> }

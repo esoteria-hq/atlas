@@ -1,12 +1,5 @@
-// What this computer remembers about itself, beside client.json: whether onboarding finished, which
-// permissions were last seen allowed (to notice one macOS takes away), the folders the user was
-// asked for (`folders_asked`), and the keys the user chose
-// here (`src/shared/keys.ts`; keys depend on this computer's keyboard), where the main window
-// was (`window-bounds.ts`), and whether Atlas already set itself to open at login once
-// (`open-at-login.ts`). Kept in
-// ~/.atlas/desktop-state.json; a missing or unreadable file is a computer that hasn't onboarded,
-// and a key it can't read is the default key. Each write keeps what it doesn't own and swaps a
-// whole new file in.
+// What this computer remembers about itself in ~/.atlas/desktop-state.json: a missing or unreadable
+// file is a computer that hasn't onboarded, and a key it can't read is the default.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { GRANT_KEYS, type GrantKey, MAC_FOLDERS, type MacFolder } from "../preload/bridge";
@@ -38,9 +31,7 @@ function readRaw(path: string): Record<string, unknown> {
   return isRecord(raw) ? raw : {};
 }
 
-/** Saves by swapping a whole new file in, never rewriting it in place: a reader meanwhile (a
- * relaunch while the closing app saves its window, live 2026-11-06) sees the old file or the new
- * one, never an empty one it would take for a computer that hasn't onboarded. */
+// Swapped in whole: a reader meanwhile sees the old file or the new, never an empty one.
 function writeRaw(path: string, change: Record<string, unknown>): void {
   mkdirSync(dirname(path), { recursive: true });
   const next = `${path}.${process.pid}.tmp`;
@@ -79,7 +70,7 @@ export function writeKeyChoices(choices: KeyChoices, path = PATH): void {
   writeRaw(path, { keys: keptKeyChoices(choices) });
 }
 
-/** Whether a press makes its sounds (FIX-SPEC-PILL P14): on unless the user switched them off. */
+/** Whether a press makes its sounds: on unless the user switched them off. */
 export const readSounds = (path = PATH): boolean => readRaw(path)["sounds"] !== false;
 
 export function writeSounds(on: boolean, path = PATH): void {
@@ -94,8 +85,8 @@ export function writeCapsuleInRecordings(on: boolean, path = PATH): void {
   writeRaw(path, { capsule_in_recordings: on });
 }
 
-/** How many presses the capsule has taught the gesture on (FIX-SPEC-PILL P11): it teaches the
- * first three that heard words. */
+/** How many presses the capsule has taught the gesture on: it teaches the first three that heard
+ * words. */
 export const readPressesTaught = (path = PATH): number => {
   const taught = readRaw(path)["presses_taught"];
   return isFiniteNumber(taught) && taught > 0 ? Math.floor(taught) : 0;
@@ -119,7 +110,7 @@ export function pressesTaught(path = PATH): { taught(): number; count(): void } 
   };
 }
 
-/** How many answers have said how to ask more (FIX-SPEC-PILL P22): the first three do. */
+/** How many answers have said how to ask more: the first three do. */
 export const readAnswersTaught = (path = PATH): number => {
   const taught = readRaw(path)["answers_taught"];
   return isFiniteNumber(taught) && taught > 0 ? Math.floor(taught) : 0;
@@ -151,7 +142,6 @@ export function writeOpenAtLoginSet(path = PATH): void {
   writeRaw(path, { open_at_login_set: true });
 }
 
-/** The main window's last size and place, or null when none was saved or it can't be read. */
 export function readWindowBounds(path = PATH): WindowBounds | null {
   const saved = readRaw(path)["window"];
   if (!isRecord(saved)) return null;
