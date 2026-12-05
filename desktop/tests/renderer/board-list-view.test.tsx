@@ -50,16 +50,17 @@ describe("the list view", () => {
     expect(closed).toBe(1);
   });
 
-  it("draws each row as the engine reads it, numbered as the list numbers it", async () => {
+  it("draws each row as the engine reads it, numbered 1 to N past a row the list dropped", async () => {
     const reads = answering();
     drawView({ engine: reads.engine });
     const rows = within(await sheet())
       .getAllByRole("row")
       .slice(1);
+    // The engine's rows are 1, 2 and 4: its third was dropped, and the sheet skips no number.
     expect(rows.map((row) => within(row).getByRole("rowheader").textContent)).toEqual([
       "1",
       "2",
-      "4",
+      "3",
     ]);
     expect(rows[1]).toHaveTextContent("Tom OkaforGlobextom@globex.example");
     expect(reads.asked).toEqual(["prospect_list.rows"]);
