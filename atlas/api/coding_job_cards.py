@@ -60,20 +60,15 @@ if TYPE_CHECKING:
     from atlas.api.live_sessions import LiveSessions
     from atlas.api.ws import RpcConnection
 
-# The states Stop still ends.
 _UNDER_WAY = frozenset({"waiting", "starting", "working"})
-# A Repository as GitHub names it; anything else a job's `repo` holds is a new project's folder.
 _REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 NEW_PROJECT = "New project"
-# Atlas's own Work branch, named by the job's id: never shown as the job's branch.
 _ATLAS_BRANCH = re.compile(r"^atlas/job-[0-9a-f]+$")
 _SHOWN_KINDS: dict[str, CodingJobArtifactKind] = {"image": "image", "video": "video"}
-# Why a job's steps can't be read now, by where it runs.
 _STEPS_ON_THE_MAC = (
     "Atlas can't reach your Mac to read its steps right now; they stay in the job's folder there."
 )
 _STEPS_OUT_OF_REACH = "Atlas can't reach the cloud computer to read its steps right now."
-# How long the job's Mac has to answer a read of its steps; the view reads again while it runs.
 _READ_S = 10
 
 
@@ -101,13 +96,10 @@ def view(session_id: str, job: Job, database: sqlite3.Connection) -> CodingJobCa
 
 
 def _project(job: Job) -> str:
-    """Its Repository, or its Project folder by its name (never the folder's path), else a new
-    project."""
     return job.repo if job.folder is not None or _REPOSITORY.match(job.repo) else NEW_PROJECT
 
 
 def _pull_request(database: sqlite3.Connection, job: Job) -> CodingJobPullRequest | None:
-    """Its pull request and that request's state as GitHub last told it, else as it opened."""
     url = job.result.pr_url if job.result else None
     if url is None:
         return None
@@ -117,7 +109,6 @@ def _pull_request(database: sqlite3.Connection, job: Job) -> CodingJobPullReques
 
 
 def _artifact(database: sqlite3.Connection, job: Job, each: Artifact) -> CodingJobArtifact:
-    """A file the job saved; a cloud computer job's with the chat's copy Atlas kept at its end."""
     session = _session_of(database, job) if job.place != MAC else None
     copy = published_files.newest_from(database, session, each.path) if session else None
     return CodingJobArtifact(
@@ -215,8 +206,6 @@ _ROLES = ("user", "assistant")
 
 
 async def _transcript_on_the_mac(connection: RpcConnection, job: Job) -> dict[str, Any] | str:
-    """The job's transcript as its Mac answers it (`coding.transcript`), a read; else why it
-    can't be read now."""
     try:
         answered = await connection.devices.ask(
             mac_coding_jobs.COMMANDS,
@@ -234,8 +223,6 @@ async def _transcript_on_the_mac(connection: RpcConnection, job: Job) -> dict[st
 async def _transcript_on_the_cloud_computer(
     connection: RpcConnection, job: Job
 ) -> dict[str, Any] | str:
-    """The job's transcript as the cloud computer keeps it, read as the task the job runs as
-    without claiming it; else why it can't be read now."""
     computer = whole_cloud_computer(connection.accounts.cloud_computer)
     agent = driver(job.agent, computer) if computer is not None else None
     runs_as = tasks.find(connection.database, job.runs_as)
@@ -279,11 +266,6 @@ def stop_the_chats(connection: RpcConnection, session_id: str) -> bool:
 
 
 async def _cancel_on_the_cloud_computer(connection: RpcConnection, job: Job) -> None:
-    """Cancel the job on the cloud computer as the task it runs as, which it needn't claim, and
-    keep the end its answer shows as any read of it is kept (`coding_job_notices.kept`): one that
-    finished done just before has its work pushed and its pull request opened. When GitHub can't
-    take that now, the end is left to the next recovery pass. CloudComputerError when the cancel
-    can't reach the job."""
     computer = whole_cloud_computer(connection.accounts.cloud_computer)
     agent = driver(job.agent, computer) if computer is not None else None
     task = tasks.find(connection.database, job.runs_as)

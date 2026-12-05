@@ -1,7 +1,4 @@
-"""What a file document says about itself, for its card (.scratch/home-today-output/issues/04):
-the title inside it (a Markdown file's first heading, a web page's `<title>`, an Office file's own
-title) and its first sentence, read from its first bytes. A kept file never changes but a Doc's,
-whose digest then changes, so each is read once."""
+"""What a file document says about itself for its card: its own title and its first sentence."""
 
 import html
 import io
@@ -17,29 +14,22 @@ from atlas.integrations.mail_text import html_to_text
 from atlas.store import published_files
 from atlas.store.briefs import plain
 
-# How much of a text file is read for its title and first sentence.
 _HEAD_BYTES = 16_384
-# The largest Office file opened for its own title.
 _MOST_OFFICE_BYTES = 8 * 1_048_576
 # The longest line a card shows; the card clamps it further.
 MOST_LINE = 180
-# A stop that may end a sentence: one with a space or the line's end after it.
 _STOP = re.compile(r"[.!?](?=\s|$)")
-# Words a full stop ends without ending the sentence ("Mr. Patel", "Acme Inc. signed").
 _TITLES = {"mr", "mrs", "ms", "mx", "dr", "prof", "st", "jr", "sr", "vs", "etc", "inc", "ltd"}
 _OPEN_OFFICE = {".docx", ".xlsx", ".pptx"}
 _MARKDOWN = {".md", ".markdown"}
 _WEB_PAGES = {".html", ".htm"}
 _HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
 _TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
-# A line that is only a greeting: "Hi Priya,", "Hello team!", "Good morning".
 _GREETING = re.compile(
     r"^(hi|hello|hey|dear|greetings|good (morning|afternoon|evening))\b[^.?]{0,40}[,!:]?$",
     re.IGNORECASE,
 )
-# A line that is no sentence: a table row, a fence, a rule, a picture or a comment.
 _NOT_WORDS = re.compile(r"^(\||```|~~~|-{3,}|\*{3,}|_{3,}|!\[|<!--)")
-# Fewer words than this is a label ("Points table"), not a sentence.
 _FEWEST_WORDS = 4
 _CORE_TITLE = "{http://purl.org/dc/elements/1.1/}title"
 
@@ -92,7 +82,6 @@ def _read(database: sqlite3.Connection, file: published_files.PublishedFile) -> 
 
 
 def _first_heading(lines: list[str]) -> str:
-    """The words of the first Markdown heading in `lines`; empty for none."""
     return next(
         (
             words
@@ -104,7 +93,6 @@ def _first_heading(lines: list[str]) -> str:
 
 
 def _office_title(database: sqlite3.Connection, file: published_files.PublishedFile) -> str:
-    """An Office file's own title (its core properties), when it is small enough to open."""
     if file.size > _MOST_OFFICE_BYTES:
         return ""
     with zipfile.ZipFile(io.BytesIO(published_files.whole(database, file))) as office:
@@ -116,8 +104,6 @@ def _office_title(database: sqlite3.Connection, file: published_files.PublishedF
 
 
 def _first_sentence(lines: list[str], title: str) -> str:
-    """The first sentence of the first line that is words: never a heading, a greeting, the
-    title again or a label."""
     for line in lines:
         stripped = line.strip()
         if not stripped or _HEADING.match(stripped) or _NOT_WORDS.match(stripped):
@@ -136,9 +122,6 @@ def _one_line(words: str) -> str:
 
 
 def _sentence_ends(words: str) -> Iterator[int]:
-    """Where each sentence in `words` ends, in order: after a stop with a space or the line's end
-    after it, but not the full stop of a title or abbreviation ("Mr.", "e.g.", "U.S.") or an
-    initial ("J. Smith")."""
     for stop in _STOP.finditer(words):
         before = words[: stop.start()].split()
         word = before[-1].lower() if before else ""
@@ -159,7 +142,6 @@ def card_line(words: str) -> str:
     ends = [end for end in _sentence_ends(words) if end <= MOST_LINE]
     if ends and len(words[: ends[-1]].split()) >= _FEWEST_WORDS:
         return words[: ends[-1]]
-    # Room for the "…"; the word the cut falls inside is left out whole.
     cut = words[: MOST_LINE - 1]
     if not words[MOST_LINE - 1].isspace() and " " in cut:
         cut = cut.rsplit(" ", 1)[0]

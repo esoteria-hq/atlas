@@ -1,7 +1,4 @@
-"""Bounded non-mutating checks that a routine's trigger can start it: the app event's account and
-coverage, a custom webhook's verified delivery, a GitHub routine's picked Repository, and the
-pages and feeds a schedule watches, with every schedule's runs at least 5 minutes apart and a
-watching schedule's at least 15."""
+"""Bounded non-mutating checks that a routine's trigger can start it."""
 
 import time
 from contextlib import suppress
@@ -87,7 +84,6 @@ def _check_linear_binding(connection: Connection, trigger: EventTrigger) -> None
 def _check_event(connection: Connection, trigger: EventTrigger, *, enabled: bool) -> None:
     from atlas.api.source_handlers import describe
 
-    # Only the apps that tell Atlas of a change can start a routine when something changes.
     if trigger.source not in EVENT_PRODUCTS:
         raise ValueError(
             "That app doesn't tell Atlas of changes, so this routine can't start when it "
@@ -131,8 +127,6 @@ def _check_event(connection: Connection, trigger: EventTrigger, *, enabled: bool
 
 
 def _check_github(connection: Connection, trigger: GitHubTrigger) -> None:
-    """A GitHub routine watches a Repository the user picked, through a connected GitHub account:
-    events from any other never reach Atlas (`api.github_events`)."""
     account = (
         connections.find_connection(connection.database, trigger.connection_id)
         if trigger.connection_id
@@ -153,8 +147,6 @@ def _check_watches(connection: Connection, trigger: ScheduleTrigger) -> None:
 
 
 def _check_polling(trigger: ScheduleTrigger) -> None:
-    """A schedule's runs fall at least 5 minutes apart, and a schedule that watches pages or feeds
-    runs at least `research_poll_seconds` apart."""
     zone = clock_zone(trigger.timezone)
     previous = next_run(trigger.cron, zone, time.time())  # noqa: TID251 - written before the clock rule
     for _ in range(64):

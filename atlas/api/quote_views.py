@@ -1,11 +1,4 @@
-"""A Sales quote as the Quote card shows it (`SalesQuote`), from its card's stored payload: each
-line in the rep's words, what a campaign Atlas runs sends and its footer, the Atlas mailboxes it
-buys and for how many months (and once bought, how many are ready to send), for a renewal
-quote when the mailboxes it renews end and until when it keeps them, while it waits
-the rep's
-Atlas balance as it stands now and why Pay is held back (gone stale, Atlas's lookups paused, more
-than the balance or no longer covered by it, or more than the Profile's Blitz share has left this
-month), and once it has settled its receipt, with when its Atlas mailboxes end."""
+"""A Sales quote as the Quote card shows it (`SalesQuote`)."""
 
 from typing import Any, cast
 
@@ -64,8 +57,6 @@ def quote_of(card: Card, paying: PayingNow, ready: Readiness | None = None) -> S
 
 
 def _sending(payload: dict[str, Any], sends: dict[str, Any]) -> QuoteSending:
-    """From the rep's mailbox, or from Atlas mailboxes (how many: those the quote buys, or the
-    rep's own it names)."""
     atlas = bool(sends.get("atlas_mailboxes"))
     return QuoteSending(
         mailbox=None if atlas else str(sends["mailbox"]),

@@ -1,12 +1,4 @@
-"""Settings › What Atlas brings you over /ws (ws.HANDLERS takes them from BRINGING_ANSWERS): the
-user's one place for what Atlas brings them unasked (.scratch/proactivity-lessons/spec.md, The
-page). Each part saves through the code the user's word in chat goes through: the level and the
-hours and number as config.yaml lines (`SetWritingFirst`'s `writing_first.write`), the standing
-checks in HEARTBEAT.md (`UpdateStandingChecks`' `add_check`), and a lesson's Remove, Correct and
-Undo through LESSONS.md's one writer, by the page. Lines are stored about "the user" and shown
-said to them (`addressing.as_you`); the user's words for a line are read back from the second
-person (`in_its_voice`). The Preferences are only read here: What Atlas knows changes them. Every
-change answers the whole page; one Atlas doesn't take is refused with why, in the page's words."""
+"""Settings › What Atlas brings you over /ws: the user's one place for what Atlas brings them."""
 
 from __future__ import annotations
 
@@ -54,7 +46,6 @@ if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
 _WEEK = timedelta(days=7)
-# What a lesson change Atlas didn't make says on the page; the writer's own words name its file.
 _SAID: dict[Refusal, str] = {
     "unreadable": "Atlas can't read what it noticed right now, so nothing changed.",
     "outside": "Atlas can't read what it noticed right now, so nothing changed.",
@@ -153,7 +144,6 @@ def _edit(change: Remove | Correct, now: datetime, forgotten: _Forgotten) -> Les
 def _change_lessons(
     connection: RpcConnection, change: Callable[[datetime, _Forgotten], Lessons]
 ) -> None:
-    """Make `change` as the user on the page, or refuse it in the page's words."""
     try:
         change(connection.accounts.clock(), update_lessons.forgotten_in(connection.database))
     except LessonsRefused as refused:
@@ -187,8 +177,6 @@ def _preferences() -> list[str] | None:
 
 
 def _lessons(today: date) -> list[BringingLesson] | None:
-    """What I noticed: the lines runs read, a lapsed one left out as they leave it out
-    (`lessons.live`) though no review has removed it yet; None when the file can't be read."""
     try:
         found = lessons.read()
     except LessonsRefused:
@@ -219,7 +207,6 @@ def _week(connection: RpcConnection, now: datetime) -> WeekNumbers:
 
 
 def _changes(since: datetime) -> list[LessonChange]:
-    """This week's changes, newest first; none when the log can't be read."""
     try:
         log = lessons.history()
     except LessonsRefused:

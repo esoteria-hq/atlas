@@ -1,6 +1,5 @@
-"""Connections as Settings sees them (connection.list), one as the rep sees it, and removing one
-(connection.remove). The Atlas-supplied Instantly workspace is Atlas's, not the rep's: never listed,
-never removed."""
+"""Connections as Settings sees them (connection.list), one as the user sees it, and removing one
+(connection.remove)."""
 
 import logging
 import sqlite3
@@ -57,7 +56,7 @@ def connection_list(
 
 
 def connection_view(connection: Connection) -> ConnectionView:
-    """A connection as the rep sees it: no token, ever."""
+    """A connection as the user sees it: no token, ever."""
     return ConnectionView(
         id=connection.id,
         provider=cast(Provider | KeyProvider, connection.provider),

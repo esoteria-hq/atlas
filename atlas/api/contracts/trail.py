@@ -24,15 +24,14 @@ type TrailLinkTo = Literal[
     "document", "file", "session", "meeting", "memory", "routines", "person", "card", "settings"
 ]
 
-# Whose say-so it went on (.scratch/approvals-auto-review/issues/07): the user's click (`yes`),
-# spoken approve or typed "send it" while its draft card showed (`typed`) on a card, the user's
-# own request (an answer, or work nothing checked), one of their routines (by `name`), Atlas alone
-# (its own reading), the hourly round that started a Wake-up (`round`, its reason as `name`), the
-# hourly tidy-up that started one to redo a card out of date (`tidy_up`, what changed as `name`),
-# or, for work that went with no card, one of the user's Auto Review rules (its sentence as `name`),
-# their Always allow on the account's action (the account as `name`), Auto Review, or the user's
-# Allow once on an Auto Review card for a call of its kind earlier in the same request
-# (`allowed_once`).
+# Whose say-so it went on: the user's click (`yes`), spoken approve or typed "send it" while its
+# draft card showed (`typed`) on a card, the user's own request (an answer, or work nothing
+# checked), one of their routines (by `name`), Atlas alone (its own reading), the hourly round that
+# started a Wake-up (`round`, its reason as `name`), the hourly tidy-up that started one to redo a
+# card out of date (`tidy_up`, what changed as `name`), or, for work that went with no card, one of
+# the user's Auto Review rules (its sentence as `name`), their Always allow on the account's action
+# (the account as `name`), Auto Review, or the user's Allow once on an Auto Review card for a call
+# of its kind earlier in the same request (`allowed_once`).
 type TrailByKind = Literal[
     "yes",
     "spoken",
@@ -120,7 +119,7 @@ class TrailRecord(BaseModel):
     when it went out, null otherwise (a card with no deal behind it carries none). `answer`: one
     of the month line's answers, a card that went with no Grow or Save figure, counted by
     worth.tally the same way; a chat reply is no record.
-    `seen`: the rep has seen it on What Atlas did (rows older than a week count as seen).
+    `seen`: the user has seen it on What Atlas did (rows older than a week count as seen).
     `opens`: where a card that went shows in its app; null for anything else.
     `went_without_card`: work that went with no card of its own (a rule, Always allow, Auto
     Review, an Allow once earlier in the request, or the user's request let it go) and reached
@@ -277,7 +276,7 @@ class DismissedCard(BaseModel):
     # The card's heading as it read when dismissed.
     heading: str
     dismissed_at: float
-    # Why Atlas withdrew this Atlas card itself, in Atlas's words; null when the rep dismissed it.
+    # Why Atlas withdrew this Atlas card itself, in Atlas's words; null when the user dismissed it.
     withdrawn_reason: str | None = None
 
 
@@ -313,7 +312,7 @@ class TrailUndoResult(BaseModel):
 
 class TrailBringBackParams(Keyed):
     """Bring a dismissed card back: an Atlas card returns to Home with the approval cards its
-    Dismiss took along; an approval card waits for the rep's yes again (refused, saying why, when
+    Dismiss took along; an approval card waits for the user's yes again (refused, saying why, when
     its work was stopped or changed since, or what it held was let go: a website's page, a Link
     purchase)."""
 

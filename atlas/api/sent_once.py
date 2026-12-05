@@ -24,7 +24,6 @@ from atlas.store import sessions as stored
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
-# A message by its session and the desktop's id for it.
 type _Sent = tuple[str, str]
 
 

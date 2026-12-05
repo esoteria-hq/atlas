@@ -1,10 +1,4 @@
-"""A Canvas's page: a version drawn by the kit's runtime, both inline, as the desktop's sealed
-frame draws it (desktop/src/main/canvas-frames.ts), served under a policy that sandboxes the page
-to scripts alone (an origin of its own, no forms, no popups) and loads nothing from anywhere, so
-it reaches no network. A share's page frames one at the Canvas's newest version
-(.scratch/files-and-documents/issues/21); the website's side pane frames one at `/canvases/<file
-id>`, the version that file is, behind the user's sign-in as every engine path is (16). Either
-carries the values its live sources last held, and reads nothing (.scratch/live-pages/issues/01)."""
+"""A Canvas's page, served sandboxed to scripts alone so it reaches no network."""
 
 import base64
 import html

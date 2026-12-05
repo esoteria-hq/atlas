@@ -1,12 +1,4 @@
-"""Every connector this Atlas knows, in the order the Connectors page lists them: each native
-connector as its entry has it (`atlas.native_connectors`) and each app of the apps table
-(`atlas.apps`) after them on its shelf unless it is switched off, with, for a key connector, where
-to find the key and the settings its drawer asks for; and the Connectors list (connector.list):
-each with whether this server offers it and the user's connections under it, and for an app not
-connected whose signed-in site the user had in front on their Mac on enough days lately, why it
-is worth connecting (Glances, counted by code: once a user day, an hour after the last count once
-more Glances were kept, and at once when a counted Glance is gone or the last count found none;
-never on each look at the page)."""
+"""Every connector this Atlas knows, in the Connectors page's order, and connector.list."""
 
 import sqlite3
 from collections.abc import Mapping
@@ -65,7 +57,7 @@ class Connector:
     key_help: KeyHelp | None = None
     # What its key drawer asks besides the key, kept as the connection's settings.
     settings: tuple[ConnectorSetting, ...] = ()
-    # Whether only an admin may connect it, so the rep can send their admin an admin link.
+    # Whether only an admin may connect it, so the user can send their admin an admin link.
     admin_invite: bool = False
 
     @property
@@ -95,7 +87,6 @@ def _settings(settings: tuple[AppSetting, ...]) -> tuple[ConnectorSetting, ...]:
 
 
 def _native_connector(connector: NativeConnector, tile: Tile) -> Connector:
-    """A native connector as its tile shows it, from its entry (`atlas.native_connectors`)."""
     return Connector(
         id=cast(Provider | KeyProvider, connector.id),
         name=tile.name or connector.name,
@@ -109,8 +100,6 @@ def _native_connector(connector: NativeConnector, tile: Tile) -> Connector:
     )
 
 
-# A new native connector is its entry in `atlas.native_connectors` and its provider in
-# `atlas.integrations.providers`; an app of the apps table is its entry there alone.
 _OWN: tuple[Connector, ...] = tuple(
     _native_connector(connector, connector.tile)
     for connector in NATIVE_CONNECTORS
@@ -119,8 +108,6 @@ _OWN: tuple[Connector, ...] = tuple(
 
 
 def _app_connector(app: App) -> Connector:
-    """An app of the apps table as its tile shows it. Raises ValueError for one whose id the
-    wire's list of providers it connects by (a key's, else a sign-in's) doesn't name."""
     takes_a_key = app.connects_by == "key"
     if app.id not in get_args((KeyProvider if takes_a_key else Provider).__value__):
         listed = "key providers" if takes_a_key else "sign-in providers"
@@ -148,7 +135,6 @@ def connectors() -> tuple[Connector, ...]:
     return tuple(in_page_order((*_OWN, *the_apps), lambda connector: connector.shelf))
 
 
-# Picks the tile's model by how it connects, refusing an id of another kind.
 _CONNECTOR_VIEW: TypeAdapter[ConnectorView] = TypeAdapter(ConnectorView)
 
 
@@ -210,16 +196,12 @@ def _own_app(
 @dataclass(frozen=True)
 class _Counted:
     day: str
-    # The `seq` of the last Glance kept when counted (0 when none was), and how many times Glances
-    # had been deleted then.
     last_kept: int
     deletes: int
     at: float
     days: Mapping[str, int]
 
     def stands(self, database: sqlite3.Connection, day: str, now: float) -> bool:
-        """Whether the count still stands: the same day of the user's, no Glance deleted since,
-        and none kept since, unless it counted some and `RECOUNT_AFTER` hasn't passed."""
         if self.day != day or glances.deletes() != self.deletes:
             return False
         if glances.last_kept(database) == self.last_kept:
@@ -227,17 +209,12 @@ class _Counted:
         return self.last_kept > 0 and now - self.at < RECOUNT_AFTER
 
 
-# The last count of each database's Glances, by its file.
 _COUNTED: dict[str, _Counted] = {}
 
 
 def app_days(database: sqlite3.Connection, *, now: float) -> Mapping[str, int]:
     """On how many days of the last `WHY_WINDOW_DAYS` the user had each app's signed-in site in
-    front (`glances.app_days`), as last counted: counted again on a new day of the user's, at
-    once when a Glance it counted is gone (a Forget, Forget everything) so a why never outlives
-    its Glances, at once when Glances were kept after a count of none (a new or freshly seeded
-    profile), and else once `RECOUNT_AFTER` has passed since the last count when Glances were
-    kept since."""
+    front (`glances.app_days`), as last counted."""
     where = str(database.execute("PRAGMA database_list").fetchone()[2])
     day = datetime.fromtimestamp(now, rep_timezone() or UTC).date().isoformat()
     counted = _COUNTED.get(where)
@@ -250,7 +227,6 @@ def app_days(database: sqlite3.Connection, *, now: float) -> Mapping[str, int]:
 
 
 def _why(days: int) -> str:
-    """Said under the app's name on its tile, in two lines of a narrow tile at most."""
     return f"Open on {days} days in the past month."
 
 
@@ -262,13 +238,9 @@ def connector_view(
     why: str | None = None,
     own_app: OwnAppView | OwnAppTokenView | None = None,
 ) -> ConnectorView:
-    """`connector`'s tile, with the user's `connections` to it, on a server that can sign in to it
-    or not (`signs_in`: its client ID and secret are in the key file, or the user saved their
-    `own_app`). A sign-in connector is offered only where the server can sign in to it; a key
-    connector always is, and so is one taking either (Stripe, Linear), as a key connector where the
-    server can't sign in to it and offers no own app (Esoteria's Stripe App isn't in the key
-    file). An admin link goes through
-    Esoteria's app alone: the user's own app returns to their own computer."""
+    """`connector`'s tile, with the user's `connections` to it. A sign-in connector is offered only
+    where the server can sign in to it (`signs_in`); a key connector always is, and so is one taking
+    either."""
     connects_by: ConnectsBy = (
         "key"
         if connector.connects_by == "sign_in_or_key" and not signs_in and own_app is None

@@ -1,7 +1,6 @@
 """The approval desk's side of a yes that failed on Atlas's own work (`store.failed_yeses`): each
 card the desk publishes is read for it (`kept`), and on every pass each due try begins, carried out
-as the user's Try again is with their decision kept (`try_due`). A try is a checked send's alone,
-whose Try again looks before it sends, so it never sends twice."""
+as the user's Try again is with their decision kept (`try_due`)."""
 
 import logging
 import sqlite3
@@ -52,8 +51,6 @@ def try_due(database: sqlite3.Connection, desk: Desk, now: float) -> None:
 
 
 def _begin(database: sqlite3.Connection, card_id: str, now: float) -> Card:
-    """The failed card back to `sending` with Atlas's try claimed, together or not at all,
-    checked as any yes is. Raises approvals.CardRefused."""
     try:
         action_reviews.check(database, card_id, now=now)
     except AuthorityChanged as error:

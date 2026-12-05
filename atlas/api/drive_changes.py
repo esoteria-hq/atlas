@@ -1,9 +1,8 @@
 """What changed in a Drive document since Atlas last read it: the words taken out and put in, each
 with a few words around it, against the text the newest kept observation of the file holds
-(`observations.last_kept`), and who changed it last. The Decision model reads these in place of the
-whole document, so a typo fixed reads as one word changed and a new ask as the words added; a
-document Atlas keeps no complete text of reads whole, as the first time it saw it (ESO-242,
-docs/adr/2026-11-01-jev-decides-which-ambient-events-wake-atlas.md)."""
+(`observations.last_kept`), and who changed it last.
+
+See docs/adr/2026-11-01-jev-decides-which-ambient-events-wake-atlas.md."""
 
 import difflib
 import json
@@ -15,9 +14,7 @@ from atlas.api import drive_comments
 from atlas.harness.rep_time import on_rep_clock_at
 from atlas.store import observations
 
-# The words shown on each side of an edit.
 _AROUND = 6
-# The most edits kept, and the most characters of what one took out or put in.
 _MOST_EDITS = 8
 _MOST_CHARS = 300
 
@@ -111,8 +108,6 @@ def _around(edit: Edit, middle: str) -> str:
 
 
 def _edits(old: str, new: str) -> list[Edit]:
-    """The runs of words that differ, word by word, so spacing and line breaks alone change
-    nothing."""
     was, now = old.split(), new.split()
     matcher = difflib.SequenceMatcher(None, was, now, autojunk=False)
     return [
@@ -133,7 +128,6 @@ def _capped(words: list[str]) -> str:
 
 
 def _text(context: dict[str, object]) -> str | None:
-    """The document's whole text as a read kept it; None when it was cut short or unreadable."""
     resource = context.get("current_resource")
     if not isinstance(resource, dict):
         return None

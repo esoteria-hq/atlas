@@ -155,7 +155,7 @@ class Conversation(BaseModel):
     chat_id: str
     name: str
     group: bool
-    # Everyone in it besides the rep, by phone number or email.
+    # Everyone in it besides the user, by phone number or email.
     people: list[str]
     # The service it goes over. A Mac running an older Atlas leaves it out.
     service: ImessageService | None = Field(default=None, exclude_if=_unsaid)

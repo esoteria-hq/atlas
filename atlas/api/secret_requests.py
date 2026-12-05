@@ -132,8 +132,6 @@ def _publish_answer(
 def _waiting(
     connection: RpcConnection, request_id: str
 ) -> tuple[secret_requests.SecretRequest, tasks.Task]:
-    """The waiting request and the work waiting on it; refused when either no longer waits, and
-    the request, if it still waited, ends."""
     request = secret_requests.find(connection.database, request_id)
     if request is None or request.state != "waiting":
         raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_LONGER)
@@ -148,7 +146,6 @@ def _waiting(
 def _waiting_on(
     database: sqlite3.Connection, request: secret_requests.SecretRequest
 ) -> tasks.Task | None:
-    """The task waiting on `request`: still waiting on the answer, its latest step the ask."""
     task = tasks.find(database, request.task_id) if request.task_id else None
     if (
         task is None
@@ -184,7 +181,6 @@ def _carry_on(
     told: str,
     now: float,
 ) -> Run | None:
-    """Record the answer and resume intent in the same transaction as the card decision."""
     database = connection.database
     if task.parent_id is None and task.trigger == "chat" and not session.running:
         claimed = resume_answer(connection, session.id)

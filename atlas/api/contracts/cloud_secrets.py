@@ -1,8 +1,8 @@
 """Secrets for the cloud computer's commands on the wire: Settings' methods (secret.list,
 secret.save, secret.delete) and the Secret request card's (secret_request.list, .submit, .dismiss)
-with its `secret_request.card` event. A secret's value crosses the wire only into the engine, on
-the user's own save or Submit; no answer or event ever holds it
-(docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md)."""
+with its `secret_request.card` event.
+
+See docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md."""
 
 from typing import Annotated, Literal
 

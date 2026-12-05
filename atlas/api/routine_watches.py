@@ -1,9 +1,4 @@
-"""Each kind of source a schedule may watch (`ScheduleTrigger.watches`: a public page, a feed, a
-Hacker News story or topic, a mailbox, a topic across the web), in one table, `WATCH_KINDS`: how
-a run reads it into the snapshot it compares run to run (`routine_monitoring.prepare`), how the
-change message names it, what stops a read under way, and the check a save makes that it can be
-read (`routine_readiness`). A new kind is its model in `contracts.routines`, a row here and its
-name in `tools.routines.TRIGGER_TYPES`."""
+"""Each kind of source a schedule may watch, in one table (`WATCH_KINDS`)."""
 
 import asyncio
 import ipaddress
@@ -36,7 +31,6 @@ from atlas.tools.untrusted import carries_a_secret
 
 type Watch = dict[str, Any]
 
-# The most a source's snapshot may hold, in characters.
 _LARGEST_SNAPSHOT = 256000
 
 
@@ -84,7 +78,6 @@ def _sized(snapshot: str) -> str:
 
 
 async def _page_snapshot(reading: Reading, watch: Watch) -> str:
-    """A watched page's text, its spacing evened out."""
     if reading.web is None:
         raise ValueError("Set up web reading before this monitor can check its source.")
     pages = await asyncio.wait_for(reading.web.extract([str(watch["url"])], fresh=True), timeout=35)
@@ -117,7 +110,6 @@ def _page_ready(_: Connection, watch: Watch) -> None:
 
 
 async def _hacker_news_snapshot(reading: Reading, watch: Watch) -> str:
-    """A Hacker News story's or topic's evidence as Hacker News answers it."""
     source = HackerNewsWatch.model_validate(watch)
     providers = reading.providers
     if not config.public_research_enabled("hacker_news") or providers is None:
@@ -159,8 +151,6 @@ def _hacker_news_stopped() -> str | None:
 
 
 async def _feed_snapshot(reading: Reading, watch: Watch) -> str:
-    """A public feed's title and entries, read on the cloud computer, which answers an unchanged
-    feed with the entries it kept."""
     identity, task, database = str(watch["feed_id"]), reading.task, reading.database
     computer = whole_cloud_computer(reading.computer)
     if computer is None:
@@ -225,17 +215,12 @@ def _feed_ready(connection: Connection, watch: Watch) -> None:
         raise ValueError("Set up the cloud computer before watching a public feed.")
 
 
-# How many of a mailbox's newest messages from whom a mail watch watches it compares, and how many
-# of its newest threads it looks through for them: a reply the user makes in an older thread moves
-# that thread up, so more are looked through than kept.
 _NEWEST_MAIL = 5
 _THREADS_LOOKED_THROUGH = 2 * _NEWEST_MAIL
 
 
 @dataclass(frozen=True)
 class _Received:
-    """A message the mailbox received from whom a mail watch watches, as its snapshot holds it."""
-
     thread: str
     subject: str
     sender: str
@@ -243,11 +228,6 @@ class _Received:
 
 
 async def _mail_snapshot(reading: Reading, watch: Watch) -> str:
-    """A watched mailbox's newest messages received from anyone the watch's `sent_by` names (any
-    sender when it names none), newest first: each one's thread, subject, sender and date, so new
-    mail in a new thread or an old one is a change, and mail the user sends (Atlas's sends from
-    their mailbox among it) is none. The sender is matched by code, as an event routine's
-    `sent_by` is (`event_ownership.sent_by_matches`)."""
     source = MailWatch.model_validate(watch)
     providers = reading.providers
     using = Using(reading.database, providers, reading.clock) if providers is not None else None
@@ -288,9 +268,6 @@ async def _mail_snapshot(reading: Reading, watch: Watch) -> str:
 async def _newest_received(
     reach: Reach, thread: ThreadSummary, watched: Callable[[str], bool]
 ) -> _Received | None:
-    """The thread's newest message from whom the watch watches, None when it holds none. The
-    thread's summary names its newest message; only when someone else sent that one (the user's
-    reply, say) is the thread read for an earlier one."""
     if watched(thread.sender):
         return _Received(thread.thread_id, thread.subject, thread.sender, thread.date)
     messages = (await mail.read_thread(reach, thread.thread_id)).sent()
@@ -330,7 +307,6 @@ def _mail_ready(connection: Connection, watch: Watch) -> None:
 
 
 async def _web_snapshot(reading: Reading, watch: Watch) -> str:
-    """The newest findings of the watch's Perplexity monitor (`web_watch.snapshot`)."""
     monitors = reading.providers.web_monitors if reading.providers is not None else None
     if monitors is None:
         raise ValueError("Set up web watching before this routine can check the web.")

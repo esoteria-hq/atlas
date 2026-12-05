@@ -449,7 +449,7 @@ class RoutineView(BaseModel):
     documents: dict[str, str] = Field(default_factory=dict[str, str])
     # What each of its runs said, by the run's task id: its card's heading and words.
     run_words: dict[str, RoutineRunWords] = Field(default_factory=dict[str, RoutineRunWords])
-    # What the cards its runs proposed and that went out this month (the rep's) are worth: one
+    # What the cards its runs proposed and that went out this month (the user's) are worth: one
     # figure per book and currency, as worth.tally counts them; empty when none had a deal.
     worth: list[MonthFigure] = Field(default_factory=list[MonthFigure])
 
@@ -598,10 +598,10 @@ class RoutineSuggestionView(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     name: str
-    # What it does and when it runs, in the rep's words.
+    # What it does and when it runs, in the user's words.
     what: str
     cadence: str
-    # What Atlas found in the rep's work that earned it, in one sentence.
+    # What Atlas found in the user's work that earned it, in one sentence.
     evidence: str
     # The built-in routine Add switches on instead of saving a new one ("brief:pre").
     turns_on: str | None = None

@@ -1,12 +1,4 @@
-"""A connector page's actions over /ws (ws.HANDLERS takes them from PERMISSION_LEVEL_ANSWERS):
-each connected account's actions (`atlas.tools.connector_actions`) with the permission level the
-user set on each (`atlas.store.permission_levels`), read and changed only by the user's own
-request; and an email or Slack draft card's menu (`draft_mode`): Send without a draft from now
-on (`approval.drafts_off`), which turns that account's drafts off, and the Allow automatically
-rule for exactly its recipients (`approval.save_send_rule`), saved at once as from a draft card
-(the menu now sends it with the Send instead: `approval_cards`), and that rule's sentence for the
-recipients the user typed (`approval.send_rule`), read only, so the card shows what will be
-saved."""
+"""A connector page's actions and permission levels over /ws, and a draft card's menu."""
 
 from __future__ import annotations
 
@@ -59,8 +51,6 @@ async def set_level(
     connection: RpcConnection, params: PermissionLevelSetParams
 ) -> PermissionLevelsView:
     actions = await _actions(connection, params.connection_id)
-    # A page that still shows an Atlas tool's old name sets the tool it is now; an app's own
-    # action keeps its id, though Atlas once had a tool by that name (GitHub's delete_file).
     action = next((a for a in actions if a.id == params.action), None) or next(
         (a for a in actions if a.id == own_action(params.action)), None
     )

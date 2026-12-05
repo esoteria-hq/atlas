@@ -1,9 +1,6 @@
 """The Account's invite link as the gateway answers it, not the engine.
 
-`GET /account/invite`
-(docs/adr/2026-11-25-an-invite-link-gives-a-free-week-that-starts-in-the-app.md). The gateway may
-not import `atlas.api`, so it answers plain JSON these models check
-(`tests/gateway/test_account_invite.py`)."""
+See docs/adr/2026-11-25-an-invite-link-gives-a-free-week-that-starts-in-the-app.md."""
 
 from pydantic import BaseModel, ConfigDict
 

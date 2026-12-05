@@ -1,7 +1,7 @@
 """The rep's own methods: the rep as Account shows them (rep.get, rep.rename, rep.forget_device),
-their business address (rep.business_address, rep.save_business_address), and Privacy's two doors:
-every session the rep had with Atlas and its memory of them, exported (rep.export) or forgotten
-(rep.forget)."""
+their business address (`rep.business_address`, `rep.save_business_address`), and Privacy's
+two doors: every session the user had with Atlas and its memory of them, exported (`rep.export`)
+or forgotten (`rep.forget`)."""
 
 from typing import Literal
 
@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from atlas.api.contracts.device import DevicePlatform
 from atlas.api.contracts.request_keys import Keyed
 
-# The connections whose mailbox is the rep's.
+# The connections whose mailbox is the user's.
 type MailProvider = Literal["google", "microsoft"]
 
 
@@ -161,11 +161,11 @@ class ExportedSession(BaseModel):
 
 class ExportedMemory(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Who the rep is (USER.md's entries).
+    # Who the user is (USER.md's entries).
     about_you: list[str]
-    # Atlas's notes on the rep's world (MEMORY.md's entries).
+    # Atlas's notes on the user's world (MEMORY.md's entries).
     notes: list[str]
-    # How the rep writes, learned from mail they sent; null until it is.
+    # How the user writes, learned from mail they sent; null until it is.
     your_voice: str | None
 
 
@@ -222,7 +222,7 @@ class RepForgetResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # How many sessions were deleted.
     sessions: int
-    # Whether Atlas held any memory of the rep to forget.
+    # Whether Atlas held any memory of the user to forget.
     memory: bool
     # How many people who asked not to be written to, or whom the user left out, Atlas still
     # keeps, by their address alone and Left out, so it never writes to them.

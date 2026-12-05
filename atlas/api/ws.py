@@ -176,7 +176,7 @@ class Accounts:
     # None on a server with no model key: the Fix box then says it couldn't read the words.
     side_model: SideModel | None
     recordings: RecordingProcessor
-    # The rep's cloud computer, for screen.open (None when the profile has none).
+    # The user's cloud computer, for screen.open (None when the profile has none).
     cloud_computer: CloudComputer | None = None
     teaching: TeachingProcessor | None = None
     # The apps that tell Atlas of a change; None where nothing is set up (tests, a Mac).
@@ -192,12 +192,12 @@ class RpcConnection:
     sessions: LiveSessions
     database: sqlite3.Connection
     accounts: Accounts
-    # The rep's Macs on the device line: the LLM wiki's reading line says which it waits for.
+    # The user's Macs on the device line: the LLM wiki's reading line says which it waits for.
     devices: Devices
     followers: RolodexFollowers
     # The engine's background loops, which Forget everything stops while it runs.
     loops: BackgroundLoops
-    # Where the rep's browser reaches this engine: the sign-in's return address starts with it.
+    # Where the user's browser reaches this engine: the sign-in's return address starts with it.
     public_url: str
     outbox: Outbox
     attached: set[LiveSession] = field(default_factory=set[LiveSession])
@@ -230,8 +230,6 @@ async def _prompt_submit(
 
 
 def _model_words(connection: RpcConnection, params: PromptSubmitParams) -> str | None:
-    """The message as the model reads it when it carries more than its words: what Atlas's
-    window showed as the user spoke, and the part of a Canvas they clicked; None for words alone."""
     heard = as_heard(connection.database, params.text, params.on_screen)
     selected = as_selected(connection.database, heard or params.text, params.canvas_selection)
     return selected or heard
@@ -242,9 +240,6 @@ async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> Prom
     if session is None:
         raise RpcError(RpcErrorCode.SESSION_NOT_FOUND, f"No open session {params.session_id!r}.")
     _refuse_other_sources(connection, session.id)
-    # Messages are taken in the order their submits came, though one waits for its pictures to
-    # be prepared; anything sent while Atlas works joins the turn, and one ready only once the
-    # run has ended starts the next, before any message sent after it.
     async with session.arriving:
         files = await message_files.carried(connection, session.id, params.file_ids)
         if not session.running:
@@ -278,7 +273,6 @@ def _start_run(
     params: PromptSubmitParams,
     files: message_files.FilesOnMessage,
 ) -> PromptSubmitResult:
-    """The user's message, its files prepared, starts a run in the session, which has none going."""
     if params.truncate_before_message_id is not None:
         comebacks.cut_away(
             connection.database,
@@ -367,8 +361,6 @@ async def _session_interrupt(
         connection.devices,
         connection.accounts.clock().timestamp(),
     )
-    # A run that took the Stop told its chat already; otherwise the window that asked hears where
-    # the turn stands now.
     connection.sessions.tell_turn(params.session_id, fresh=not interrupted)
     return SessionInterruptResult(
         status="interrupted" if interrupted or stopping or jobs_stopped else "not_running"
@@ -582,8 +574,6 @@ async def _approval_picture(
 
 
 def _stored_chat_session(connection: RpcConnection, session_id: str) -> str:
-    """The id of a stored chat session; 4004 for any other id. Compose, job and event sessions
-    belong to their own runners, never to chat."""
     found = stored.find_session(connection.database, session_id)
     if found is None or found.source != "chat":
         raise _not_found(session_id)
@@ -591,15 +581,12 @@ def _stored_chat_session(connection: RpcConnection, session_id: str) -> str:
 
 
 def _refuse_other_sources(connection: RpcConnection, session_id: str) -> None:
-    """4004 for a live session stored under another source (a Compose session). One not stored
-    yet is a chat session: only session.create makes a session before its first message."""
     found = stored.find_session(connection.database, session_id)
     if found is not None and found.source != "chat":
         raise _not_found(session_id)
 
 
 def _publish_after_answer(connection: RpcConnection, session_id: str, payload: BaseModel) -> None:
-    # The handler's answer is queued when it returns; this runs on the loop's next turn, after.
     asyncio.get_running_loop().call_soon(connection.sessions.publish, session_id, payload)
 
 
@@ -607,10 +594,6 @@ def _not_found(session_id: str) -> RpcError:
     return RpcError(RpcErrorCode.SESSION_NOT_FOUND, f"No session {session_id!r}.")
 
 
-# A handler never awaits after it attaches a client or starts a run, so its answer is queued
-# before any event that follows. A correction awaits the run taking it, and the Fix box
-# (person.amend) its model call, each in its own task, so nothing else on the socket waits.
-# The methods ws.py answers itself; every other area's are in area_handlers.AREA_ANSWERS.
 _ANSWERS = (
     answered_by(PING, _ping),
     answered_by(PROMPT_SUBMIT, _prompt_submit),
@@ -678,9 +661,6 @@ def websocket_router(
         )
         sessions.connect(connection.outbox)
         writer = asyncio.create_task(_write(socket, connection.outbox))
-        # Each request is answered in its own task, started at once (eagerly), so a request that
-        # doesn't wait is answered before the next frame is read, as if inline, and a correction
-        # waiting for a compression holds up no ping or stop.
         answering: set[asyncio.Task[None]] = set()
         loop = asyncio.get_running_loop()
         try:
@@ -698,7 +678,6 @@ def websocket_router(
             connection.detach_all()
             followers.leave(connection.outbox)
             sessions.disconnect(connection.outbox)
-            # An overflowed outbox's writer is closing the socket; let it finish.
             if not connection.outbox.overflowed:
                 writer.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -708,19 +687,14 @@ def websocket_router(
 
 
 def _socket_address(socket: WebSocket) -> str:
-    """The HTTP(S) address the app reached this engine at directly, with no gateway naming a public
-    one: a self-hosted Atlas's or a developer's."""
     scheme = "https" if socket.url.scheme == "wss" else "http"
     return f"{scheme}://{socket.url.netloc}"
 
 
-# "Try again later": the client fell too far behind; it reconnects and replays what it missed.
 _TOO_FAR_BEHIND = 1013
 
 
 async def _write(socket: WebSocket, outbox: Outbox) -> None:
-    """Sends the outbox's frames until it overflows; a window closed meanwhile ends it quietly,
-    since what it missed is replayed when the desktop reconnects."""
     with contextlib.suppress(WebSocketDisconnect):
         while (frame := await outbox.next_frame()) is not None:
             await socket.send_text(frame)
@@ -758,7 +732,6 @@ async def _answer(connection: RpcConnection, text: str) -> RpcSuccess | RpcFailu
     request_id, method = request.id, request.method
 
     async def carry_out() -> RpcSuccess | RpcFailure:
-        """The handler's answer, or the refusal it raised; raises `Broke` when it broke."""
         try:
             result = await handler(connection, params)
         except RpcError as error:

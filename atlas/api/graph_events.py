@@ -56,7 +56,6 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
                 or not item.lifecycleEvent
                 and canonical_resource(binding, item.resource or "", item.tenantId) is None
             ):
-                # One item that isn't this binding's refuses the whole batch: it names which.
                 return refused(
                     "another subscription or resource",
                     403,
@@ -82,7 +81,6 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
                 if binding.product == "mail" and observations.noticed(
                     database, "graph.mail", account.id, resource, by_reader=True
                 ):
-                    # The reader already kept this message: the notice is the same change.
                     continue
                 version = graph_notice_identity.version(
                     database, account.id, key, resource, item, now
@@ -112,7 +110,6 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
                 if echo:
                     observations.cancel(database, receipt.observation, why="Atlas's own send")
                 elif binding.product == "mail" and not receipt.duplicate:
-                    # New mail may answer offered times: the offers job reads it now.
                     jobs.set_due_now(database, offers.JOB, now=now)
                 duplicates += int(receipt.duplicate)
         return JSONResponse(
@@ -124,7 +121,7 @@ def _transcripts_lapsed(
     database: sqlite3.Connection, account_id: str, binding: Binding, event: str, now: float
 ) -> None:
     """Transcripts only come by notice: those Graph didn't send while its notices lapsed are not
-    read, a Gap no read recovers."""
+    read."""
     if binding.product != "transcripts" or event not in {"missed", "subscriptionRemoved"}:
         return
     gaps.record(

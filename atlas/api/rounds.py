@@ -1,15 +1,6 @@
-"""Start Atlas's rounds through the rep's own day (`proactivity.rounds`), on the rep's saved time
-zone, none before one is saved: one round a slot (its occurrence the slot's moment), only the
-current slot after downtime, none while the last round is still at work or proactivity is off,
-the day's first round only once that day's morning brief went, ended without one or had its
-window pass, and the day's last told it closes the day. A slot that doesn't run says why
-(`rounds.skipped`), and slots that passed while Atlas wasn't running are recorded as missed.
-Once a slot's round is done, its later passes read nothing more (`Rounds`). An Open item's Next
-check needs no round: it starts its own Wake-up when it comes due (`proactive.next_check_wakes`).
-The hours the user lets Atlas write first (`config.writing_first`) stop neither: a round brings
-no card, and the notice of a card a check or a Wake-up brings waits for the hours itself
-(`store.notifications.claim`;
-docs/adr/2026-11-09-the-users-word-on-writing-first-is-a-setting.md)."""
+"""Start Atlas's rounds through the user's own day (`proactivity.rounds`).
+
+See docs/adr/2026-11-09-the-users-word-on-writing-first-is-a-setting.md."""
 
 import sqlite3
 import uuid
@@ -26,7 +17,6 @@ from atlas.store import briefs, coordinator_reports, rounds, routines, tasks
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
 
-# The most of the morning brief the day's first round reads in its message.
 _BRIEF_CHARS = 6000
 
 
@@ -47,8 +37,6 @@ class Rounds:
         settings = config.proactivity_settings()
         zone = config.rep_timezone()
         if zone is None:
-            # The user's day isn't known yet (a new profile before the desktop saved its zone):
-            # a slot on any other clock would fall at an hour of someone else's day.
             return
         local = datetime.fromtimestamp(now, zone)
         slot = _slot(settings.rounds, local)
@@ -77,8 +65,6 @@ def _round(
     slot: datetime,
     now: float,
 ) -> bool:
-    """Start the slot's round when it is due, recorded with its task so a slot is done once;
-    whether the slot has had its round."""
     occurrence = "round:" + slot.astimezone(UTC).isoformat()
     if rounds.done(database, occurrence):
         return True
@@ -86,7 +72,6 @@ def _round(
         _skipped(database, slot, "the last Round is still at work", now)
         return False
     if coordinator_reports.working(database):
-        # The Coordinator is deciding on reports; its round starts once it is done, this slot.
         return False
     if not round_messages.has_anything(database):
         _skipped(database, slot, "nothing for the round to go over", now)
@@ -135,8 +120,6 @@ def _skipped(database: sqlite3.Connection, slot: datetime, reason: str, now: flo
 def _missed(
     database: sqlite3.Connection, settings: RoundSettings, current: datetime, now: float
 ) -> None:
-    """Today's slots between the last one known (ran, skipped or missed) and `current`: they
-    passed while Atlas wasn't running. With none known today (a new profile), nothing is."""
     every = timedelta(minutes=settings.every_minutes)
     start = _day(current) + timedelta(hours=settings.day_start_hour)
     latest = rounds.latest_slot(database, since=start.timestamp(), until=current.timestamp())
@@ -152,7 +135,6 @@ def _missed(
 
 
 def _slot(settings: RoundSettings, local: datetime) -> datetime | None:
-    """The round slot `local` falls in, on the rep's wall clock; None outside the rep's day."""
     start = _day(local) + timedelta(hours=settings.day_start_hour)
     if not start <= local < _end(settings, local):
         return None
@@ -174,8 +156,6 @@ def _day(local: datetime) -> datetime:
 
 @dataclass(frozen=True)
 class _Brief:
-    """The day's morning brief as the day's first round waits on it."""
-
     # Whether the morning brief is on, and when today's is due.
     on: bool
     due_at: float
@@ -186,8 +166,6 @@ class _Brief:
 
 
 def _todays_brief(database: sqlite3.Connection, slot: datetime) -> _Brief | None:
-    """The rep's morning brief for the day `slot` falls in, read once a pass; None with no time
-    zone saved."""
     zone = config.rep_timezone()
     if zone is None:
         return None
@@ -206,8 +184,6 @@ def _todays_brief(database: sqlite3.Connection, slot: datetime) -> _Brief | None
 
 
 def _morning_settled(brief: _Brief | None, now: float) -> bool:
-    """Whether the day's morning brief went, or ended without one, or its window passed with it
-    still unsettled; true when it is off."""
     if brief is None or not brief.on or now > brief.due_at + MORNING_WINDOW:
         return True
     if not brief.found:
@@ -215,12 +191,10 @@ def _morning_settled(brief: _Brief | None, now: float) -> bool:
     task = brief.task
     if task is None or task.status in TASKS.group("stalled"):
         return True
-    # A finished brief is settled once delivered, which follows its run's end.
     return task.status == "completed" and (not task.result or bool(brief.body))
 
 
 def _morning(brief: _Brief | None) -> str | None:
-    """The day's morning brief as the user got it, for the day's first round."""
     if brief is None or not brief.body:
         return None
     cut = len(brief.body) > _BRIEF_CHARS

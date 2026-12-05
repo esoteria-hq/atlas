@@ -140,7 +140,6 @@ async def _gmail_watch(
             now,
             again_at=min(now + 86400, expiration - 3600),
         )
-        # A new watch reads what arrived before it existed; renewing one reads nothing.
         if not current:
             database.execute(
                 "UPDATE source_positions SET next_at=MIN(next_at,?) "
@@ -160,13 +159,11 @@ async def _resource(
         and position.next_at > now
         and not source_wakes.due(database, reach.connection.id, key)
     ):
-        # Nothing to read, but the channel that tells Atlas of the next change is kept up.
         if accepted.product in {"calendar", "drive"} and accepted.callback_url:
             await _keep_channel(reach, route, accepted, resource, position.marker, authorize)
         return
     generation = source_wakes.read(database, reach.connection.id, key)
     marker, cursor = (position.marker, position.cursor) if position else (None, None)
-    # Which page this pass reads, so a pass that ran out of time resumes it where it stopped.
     page_id = json.dumps([marker, cursor])
     if accepted.product == "calendar":
         page, next_marker, catchup = await google_calendar_pages.read(reach, resource, position)
@@ -183,8 +180,6 @@ async def _resource(
         # Chat and Meet don't tell Atlas of changes; nothing checks them.
         return
     authorize()
-    # A calendar's first read, every page of it, learns where each event stands and wakes nothing:
-    # the connection's own review already looked, and Atlas wakes for what changes after.
     quiet = accepted.product == "calendar" and (position is None or position.marker is None)
     if not await _read_items(
         reach, route, accepted, resource, authorize, read.items, (key, page_id), quiet
@@ -220,10 +215,6 @@ async def _resource(
 
 @dataclass(frozen=True)
 class _Page:
-    """One page a reader read: the items to look at, where the next page starts (None after the
-    last), the marker read from and the one to read from next, and what it passed over or
-    couldn't read, kept as the reader moves past it."""
-
     items: list[str]
     cursor: str | None
     marker: str | None
@@ -241,8 +232,7 @@ async def _drive_page(
     cursor: str | None,
 ) -> _Page:
     """A page of Drive's changes. When Google lets the change token expire, the changes since the
-    last read are gone with it: what was modified since is read instead, and the Gap is kept with
-    whether that covered it."""
+    last read are gone with it."""
     now = reach.now()
     if marker is None:
         marker = await reach.call(lambda token: google.drive_start(reach.http, token))
@@ -314,9 +304,6 @@ async def _read_items(
     place: tuple[str, str],
     quiet: bool,
 ) -> bool:
-    """Look at each item of the page, from where a pass that ran out of time stopped; whether the
-    page was finished. Out of this pass's time, it keeps how far it got: the wake stays due, so
-    the next pass reads the same page from there instead of starting it over."""
     database, now = reach.using.database, reach.now()
     key, page_id = place
     resume_key = key + ":resume"
@@ -362,8 +349,6 @@ async def _observe(
         if accepted.product == "drive"
         else drive_comments.UNREAD
     )
-    # The newest comment joins the fingerprint, so a comment that changes nothing else in the file
-    # is still a change (ESO-243).
     if comments.read_to is not None:
         current["comments_read_to"] = comments.read_to
     authorize()
@@ -382,8 +367,6 @@ async def _observe(
         if was := google_calendar_wakes.previous_start(reach, route, resource, item, current):
             earlier["previous_start"] = was
         google_calendar_wakes.remember(reach, route, resource, item, current, version)
-    # A series' version is kept beside each occurrence's, so an occurrence never read before (past
-    # the first read's window) is known when its series is.
     events = dict.fromkeys([item, change.event] if change else [item])
     keys = [position_key(route, resource) + ":item:" + event for event in events]
     known = [source_positions.find(database, reach.connection.id, key) for key in keys]
@@ -393,8 +376,6 @@ async def _observe(
         with transaction(database):
             _keep_versions(database, reach.connection.id, keys, version, now)
         return
-    # A document Atlas read before carries what changed since, so a typo fixed isn't read as the
-    # whole document again (ESO-242).
     if accepted.product == "drive" and (
         changed := drive_changes.since_last_read(database, reach.connection.id, item, current)
     ):
@@ -437,8 +418,6 @@ def _keep_versions(
 async def _calendar_change(
     reach: Reach, calendar: str, item: str, current: dict[str, Any]
 ) -> google_calendar_versions.CalendarChange:
-    """The change an event's read is; a cancelled occurrence reads its series too, as a whole
-    series cancelled is one change."""
     event = cast(dict[str, Any], current.get("current_resource") or {})
     series = event.get("recurringEventId")
     cancelled = False
@@ -457,8 +436,6 @@ async def _keep_channel(
     marker: str | None,
     authorize: Any,
 ) -> None:
-    """Keep the resource's notice channel up; one Google refused waits its back-off before it is
-    asked for again, rather than on every pass."""
     database, key = reach.using.database, "google-channel:" + route + ":" + resource
     held = source_positions.find(database, reach.connection.id, key)
     if held and held.problem and held.next_at > reach.now():

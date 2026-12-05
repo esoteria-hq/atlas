@@ -20,7 +20,7 @@ class MacFileReadParams(BaseModel):
 
 class MacFileReadResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Its name and its folder, as the rep sees them ("~/Work").
+    # Its name and its folder, as the user sees them ("~/Work").
     name: str
     folder: str
     # The whole file's size in bytes.

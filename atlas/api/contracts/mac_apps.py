@@ -1,10 +1,7 @@
 """What the userComputerUse Subagent asks of Apps on the user's computer over the device line: one
 app driven in the background through the Helper's `app-*` commands (desktop/native/contract.md,
 "Driving one app in the background"), each ask one command, its fields as the Helper takes them
-but a drag's (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md).
-
-A field left null is left out of the command. Points are pixels on the Helper's 1280×800 canvas.
-An aim is `element` with its `snapshot` (from the app's latest `apps.state`), or `x` and `y`."""
+but a drag's (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md)."""
 
 from typing import Annotated, Literal
 

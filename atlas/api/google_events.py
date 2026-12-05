@@ -128,7 +128,6 @@ def add_routes(
         duplicate = google_callbacks.receive(database, route, delivery, product, account.id, now)
         notices.taken(database, "gmail" if product == "mail" else binding.product, now=now)
         if product == "mail" and not duplicate:
-            # New mail may answer offered times: the offers job reads it now, not in 15 minutes.
             jobs.set_due_now(database, offers.JOB, now=now)
         return JSONResponse(
             GoogleEventReceipt(accepted=True, duplicate=duplicate).model_dump(),
@@ -143,7 +142,6 @@ async def _identity(
     *,
     now: float,
 ) -> google_push_auth.Verdict:
-    """Whether the push's bearer token is the Pub/Sub sender's the binding names."""
     bearer = request.headers.get("authorization", "").removeprefix("Bearer ")
     return await certificates.check(
         bearer, binding.callback_url or "", binding.service_account or "", now=now
@@ -151,8 +149,7 @@ async def _identity(
 
 
 def _deliver_again(route: str, cause: str) -> JSONResponse:
-    """A Gmail notice Atlas couldn't check: Atlas's own failure, never the sender's, so no
-    Rejected notice; any answer but a 2xx has Pub/Sub deliver it again later."""
+    """A Gmail notice Atlas couldn't check: any answer but a 2xx has Pub/Sub deliver it again."""
     logger.warning("google notice on route %s left for Pub/Sub to deliver again: %s", route, cause)
     return JSONResponse(
         GoogleEventUnchecked(

@@ -24,7 +24,7 @@ from atlas.store.proactive_lifecycles import WAKE_UPS
 
 logger = logging.getLogger(__name__)
 BATCH_THREADS = 4
-# Seconds between discovery's passes; tests shorten it, as they do the pass loop's.
+# Seconds between discovery's passes.
 LOOK_EVERY = 0.5
 
 
@@ -164,11 +164,9 @@ def _recover(using: Using) -> bool:
         if _source_stopped(using, batch, task, delivered):
             continue
         if task.status == "completed" and not delivered and account and account.problem:
-            # Its evidence could not be confirmed: retry, but not without end.
             discovery.unfinished(database, batch, now)
             continue
         if task.status == "stopped" and not delivered and account and account.problem:
-            # Fenced when its source access failed: nothing it read was investigated.
             with transaction(database):
                 discovery.release_batch(database, batch)
             continue
@@ -178,8 +176,7 @@ def _recover(using: Using) -> bool:
             or (task.status == "stopped" and not task.superseded)
             or _waits_on_the_user(task)
         ):
-            # A run waiting on the user's decision (its card) has done its batch's looking: the
-            # next batch goes on meanwhile
+            # A run waiting on the user's decision has done its batch's looking
             # (docs/adr/2026-11-11-first-discovery-keeps-what-a-batch-found.md).
             discovery.settle(database, batch)
         elif task.superseded:
@@ -228,13 +225,10 @@ def _recover(using: Using) -> bool:
     return active
 
 
-# The waits that are the user's decision on a card the run already made: its looking is done. A
-# limit (the model held, a budget, a provider out) leaves the batch unlooked-at, so it stays.
 _ON_THE_USERS_DECISION = frozenset(waits.of(kinds=("user",), meanings=("approval", "question")))
 
 
 def _waits_on_the_user(task: tasks.Task) -> bool:
-    """Whether the run waits on the user's yes or answer, not on its own work or a limit."""
     return (
         task.status == "waiting"
         and not task.superseded
@@ -285,8 +279,6 @@ def _admit(agent: Agent, using: Using, reach: Reach, threads: list[str]) -> None
             "VALUES(?,?,?)",
             (receipt.id, reach.connection.id, json.dumps(threads)),
         )
-        # A private batch no routine selects; routine-owned conversations are refused at
-        # publication (`owned_mail`). Admission records the batch's task itself.
         events.enqueue(agent, database, observation, now)
 
 

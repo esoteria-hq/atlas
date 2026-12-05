@@ -26,7 +26,7 @@ class CalendarOfferParams(Keyed, Wire):
     """Two or three times offered to at most ten guests (past ten, an email is a list send).
 
     `connection_id` is the account it goes from and books on (the selected calendar's when
-    absent); `title` names the meeting it books (by the guests when empty); `note` is the rep's
+    absent); `title` names the meeting it books (by the guests when empty); `note` is the user's
     own words for the email; `decides_for_group` is the guest who may choose the time for
     everyone (absent: every guest must agree)."""
 

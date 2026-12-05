@@ -1,9 +1,6 @@
-"""Keeps the name of the Account the user signed in to Atlas with, which the gateway names on each
-request it forwards with the profile's token (`bearer.named_account`), as the profile's sign-in
-name (`store.sign_in_name`), so Atlas names the user by it, proactive work included, until they type
-their own (`store.users_name`). Only a request carrying the profile's token names anyone: one that
-comes without it (a sign-in's return, an admin link, a share, an event delivery) names no one.
-docs/adr/2026-11-07-the-gateway-names-the-account-to-its-profile.md"""
+"""Keeps the name of the Account the user signed in to Atlas with, as the profile's sign-in name.
+
+See docs/adr/2026-11-07-the-gateway-names-the-account-to-its-profile.md."""
 
 import sqlite3
 

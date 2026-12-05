@@ -1,7 +1,5 @@
 """Settings → Auto-review's methods: the user's Auto Review rules, read (auto_review.read) and
-changed by the user's own request (auto_review.add_rule, edit_rule, remove_rule). Each change
-answers both lists as the engine now keeps them. Auto Review itself is always on: there is no
-switch."""
+changed by the user's own request (auto_review.add_rule, edit_rule, remove_rule)."""
 
 from typing import Literal
 

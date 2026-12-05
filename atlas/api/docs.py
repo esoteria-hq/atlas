@@ -1,6 +1,5 @@
-"""`doc.get` and `doc.save`: a Doc as its card opens it in the side pane, and the user's edit saved
-as its next version, refused when Atlas (or another window) saved since the version the edit was
-made from (.scratch/live-pages/issues/04)."""
+"""`doc.get` and `doc.save`: a Doc as its card opens it, and the user's edit saved as its next
+version, refused when another save came since the version the edit was made from."""
 
 import sqlite3
 from collections.abc import Callable

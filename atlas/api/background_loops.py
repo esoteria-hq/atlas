@@ -1,13 +1,7 @@
-"""The engine's long-lived background loops, each run under supervision: one that fails, or ends
-when it should go on (returning, or cancelled by anything but the engine stopping it), is logged
-and started again after a wait that doubles while it keeps failing; each says when it finishes a
-pass (`passed`), and one that hasn't for `STALLS_AFTER` reads stalled. `/health` reports every
-loop, and is not ok while one is restarting or stalled
-(docs/adr/2026-10-26-background-work-keeps-going-or-says-it-stopped.md). Forget everything
-stops them all while it runs (`paused`): each loop's run going is cancelled where it waits, so
-nothing it read before is kept after, and none starts again until it has finished
-(docs/adr/2026-11-09-forget-everything-holds-new-work.md); the one-off tasks it stops
-(`one_offs`, `atlas.one_off_tasks`) stop with them."""
+"""The engine's long-lived background loops, each restarted with backoff when it fails or ends.
+
+See docs/adr/2026-10-26-background-work-keeps-going-or-says-it-stopped.md and
+docs/adr/2026-11-09-forget-everything-holds-new-work.md."""
 
 import asyncio
 import contextvars
@@ -24,13 +18,13 @@ from atlas.one_off_tasks import OneOffTasks
 logger = logging.getLogger(__name__)
 
 # Seconds a failed loop waits before it starts again the first time; each failure in a row doubles
-# it, up to `LONGEST_RESTART_WAIT`. Tests shorten it.
+# it, up to `LONGEST_RESTART_WAIT`.
 FIRST_RESTART_WAIT = 1.0
 # The longest a loop failing again and again waits between starts, in seconds. A loop that ran this
 # long before it failed is starting a new run of failures, so it waits `FIRST_RESTART_WAIT` again.
 LONGEST_RESTART_WAIT = 300.0
 # Seconds without a pass after which a loop reads stalled: well past the longest pass any loop
-# makes, whose every call out of the engine is bounded by a timeout of its own. Tests shorten it.
+# makes.
 STALLS_AFTER = 15 * 60.0
 # Seconds `paused` waits for the loops' runs it cancelled to end, on the event loop's clock: well
 # past any loop's unwinding, which only a loop that swallows its cancellation outlasts.
@@ -40,21 +34,15 @@ STOPS_WITHIN = 30.0
 @dataclass
 class _Loop:
     name: str
-    # Whether it says when it finishes a pass; one that doesn't never reads stalled.
     passes: bool
-    # Seconds without a pass before it reads stalled; None: `STALLS_AFTER`.
     stalls_after: float | None
-    # Whether Forget everything's pause stops it.
     pauses: bool
-    # When it last passed or started, on the monotonic clock.
     last_pass: float
     restarting: bool = False
     restarts: int = 0
     # How it last stopped when it should have gone on; None until it does.
     failure: LoopFailure | None = None
-    # Its run going, while one is.
     running: asyncio.Task[None] | None = None
-    # The work its passes handed to tasks of their own (`part_of_pass`), still going.
     parts: set[asyncio.Task[Any]] = field(default_factory=set[asyncio.Task[Any]])
 
 
@@ -91,7 +79,6 @@ class BackgroundLoops:
     def __init__(self) -> None:
         self._loops: dict[str, _Loop] = {}
         self.one_offs = OneOffTasks()
-        # Clear while `paused`: no loop's run starts.
         self._going = asyncio.Event()
         self._going.set()
 
@@ -117,16 +104,11 @@ class BackgroundLoops:
 
     @asynccontextmanager
     async def paused(self) -> AsyncGenerator[None]:
-        """Every loop stopped until this ends: its run going cancelled, waited out, and no run of
-        any loop, one started meanwhile included, begun until then; each then starts again as
-        after a restart, with no wait and no failure counted. The work a pass handed to tasks of its
-        own (`part_of_pass`) is cancelled with it, and so is each one-off task Forget everything
-        stops (`OneOffTasks.hold`), one started meanwhile included; a card's action writing the
-        user's data (`OneOffTasks.writing`) has that write waited for, not cancelled, and not the
-        rest of its task. A loop must already
-        survive being cancelled at any wait, as the engine stops it that way; one whose run still
-        goes on, or a card's action still writing, `STOPS_WITHIN` seconds later raises
-        `NotStopped`, the loops going again, before anything ran under the pause."""
+        """Every loop stopped until this ends: its run cancelled and waited out, and no run begun
+        until then; each then starts again as after a restart. The work a pass handed to tasks of
+        its own and each one-off task Forget everything stops are cancelled too; a card's action
+        writing the user's data has that write waited for. Raises `NotStopped`, the loops going
+        again, when a run still goes `STOPS_WITHIN` seconds later."""
         self._going.clear()
         try:
             await self._stop_runs(self.one_offs.hold())
@@ -168,18 +150,15 @@ class BackgroundLoops:
         ]
 
     async def _supervise(self, loop: _Loop, run: Callable[[], Awaitable[None]]) -> None:
-        # Tasks the loop starts inherit it; a loop of their own, supervised, sets its own.
         _current.set(loop)
         streak = 0
         try:
             while True:
-                # Woken by one pause's end, a second may have begun before this ran.
                 while loop.pauses and not self._going.is_set():
                     await self._going.wait()
                 # real clock: how long a run lasted, which its restart backoff reads
                 started = time.monotonic()
                 loop.restarting, loop.last_pass = False, started
-                # A task of its own, so `paused` can cancel the run without stopping the loop.
                 loop.running = asyncio.create_task(_awaited(run))
                 try:
                     await loop.running
@@ -187,9 +166,9 @@ class BackgroundLoops:
                     logger.error("the %s loop ended; starting it again", loop.name)
                 except asyncio.CancelledError:
                     if _being_cancelled():
-                        raise  # the engine is stopping it
+                        raise
                     if loop.pauses and not self._going.is_set():
-                        continue  # paused: it starts again once the pause ends
+                        continue
                     loop.failure = LoopFailure(how="cancelled")
                     logger.exception("the %s loop was cancelled; starting it again", loop.name)
                 except Exception as error:
@@ -211,8 +190,6 @@ async def _awaited(run: Callable[[], Awaitable[None]]) -> None:
 
 
 def _being_cancelled() -> bool:
-    """Whether someone cancelled the running task (stopping it), rather than a CancelledError
-    rising from something it awaited."""
     task = asyncio.current_task()
     return task is not None and task.cancelling() > 0
 

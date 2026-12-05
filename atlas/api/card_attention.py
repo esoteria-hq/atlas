@@ -57,7 +57,7 @@ class DeskAccounts(RoutineAccounts, Protocol):
 
 
 class DeskConnection(Connection, Protocol):
-    """A connection whose accounts take the rep's decisions on approval cards."""
+    """A connection whose accounts take the user's decisions on approval cards."""
 
     @property
     def accounts(self) -> DeskAccounts: ...
@@ -101,8 +101,6 @@ async def attention(
 
 
 def _track_less(connection: RpcConnection, params: ExecutionAttentionParams, now: float) -> bool:
-    """Pause or Stop tracking the card's Open item: its checks stop, and only the user resumes
-    it; the card itself stays. ValueError for a card no item owns."""
     database = connection.database
     card = execution_cards.find(database, params.task_id)
     item = open_items.get(database, card.open_item_id) if card and card.open_item_id else None
@@ -123,7 +121,6 @@ def _track_less(connection: RpcConnection, params: ExecutionAttentionParams, now
             task_id="",
             now=now,
         )
-        # Its check pauses or stops with it; only the user resumes it.
         for (routine_id,) in database.execute(
             "SELECT routine_id FROM open_item_checks WHERE item_id=?", (item.id,)
         ).fetchall():
@@ -134,8 +131,6 @@ def _track_less(connection: RpcConnection, params: ExecutionAttentionParams, now
 def _own_work(
     database: sqlite3.Connection, card: DismissedCardKind, card_id: str
 ) -> execution_cards.Card:
-    """The Atlas card of Atlas's own work behind the card (itself, or the work that proposed an
-    approval card); ValueError saying why for a chat's card or one of work the user asked for."""
     task = action_reviews.task_for(database, card_id) if card == "approval" else None
     task_id = card_id if card == "atlas" else task.id if task else None
     if task_id is None or execution_cards.owning_card(database, task_id) is None:
@@ -147,10 +142,6 @@ def _own_work(
 
 
 def _stop_bringing(connection: RpcConnection, headings: Iterable[str]) -> bool:
-    """Stop bringing these: a rule in MEMORY.md's Preferences for each heading, in the user's
-    name, that later runs and the Decision model read; True once every rule is there, said now or
-    before, False when memory refused any (full, a Vault value in a heading, the Vault shut, the
-    threat scan), having added none."""
     at = datetime.fromtimestamp(connection.accounts.clock().timestamp(), UTC)
     try:
         rep_word.add_lines(
@@ -187,8 +178,6 @@ async def dismiss_reason(
 def _dismissed_own(
     database: sqlite3.Connection, card: DismissedCardKind, card_id: str
 ) -> execution_cards.Card:
-    """The Atlas card of Atlas's own work behind a card the user dismissed; ValueError saying why
-    it takes no reason."""
     dismissal = card_dismissals.find(database, card_id)
     if dismissal is None or dismissal.card != card:
         raise ValueError("This card isn't dismissed, so it takes no reason.")
@@ -200,8 +189,6 @@ def _dismissed_own(
 async def _chat_question(
     connection: RpcConnection, params: ExecutionAttentionParams, now: float
 ) -> ExecutionAttentionResult:
-    """Not now and Dismiss on a chat's question card (its run waiting for the answer, no Atlas
-    card of its own): set aside until 8am, or the run stopped, the card staying in its reply."""
     from atlas.api import task_methods
     from atlas.api.contracts.tasks import TaskContinueParams
 
@@ -227,7 +214,6 @@ async def _chat_question(
 def _check_question(
     database: sqlite3.Connection, params: ExecutionAttentionParams, *, required: bool = False
 ) -> None:
-    """An old question's controls cannot hide or stop a later ask, including a helper's ask."""
     target = params.question_task_id or params.task_id
     question = execution_attention.question_id(database, target)
     if params.question_task_id:
@@ -250,8 +236,6 @@ def _check_question(
 
 
 async def _stop_what_holds(connection: RpcConnection, card_id: str) -> None:
-    """Dismiss on a stuck card, or one whose work waits for the rep's answer, is their Stop of
-    that work first (`task.stop`), the Open items it follows kept."""
     from atlas.api import task_methods
     from atlas.api.contracts.tasks import TaskContinueParams
 
@@ -296,7 +280,6 @@ async def bring_back(
         try:
             desk.bring_back(card_id)
         except CardRefused:
-            # The result is back; an approval card that can't wait again stays dismissed.
             card_dismissals.forget(database, card_id)
     return TrailBringBackResult(accepted=True, brought=brought.kind)
 

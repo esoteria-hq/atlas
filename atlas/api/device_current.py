@@ -160,8 +160,6 @@ async def ensure_file_scope(devices: Devices, watch: Watch, authorize: Callable[
             watch.resource.endswith("/"),
         )
     except Refused as error:
-        # An exact file disappearing still needs an evidence receipt; a folder has no readable
-        # child scope while absent. Neither event implies an unfinished outcome was completed.
         if error.code != "not_found" or watch.resource.endswith("/"):
             raise
 

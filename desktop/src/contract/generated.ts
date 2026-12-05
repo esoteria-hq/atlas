@@ -1152,7 +1152,7 @@ export interface ArtifactDriveResult {
   refused?: "no_drive" | "file_missing" | "place_failed" | null;
 }
 
-// atlas.api.contracts.atlas_balance: The rep's Atlas balance on the wire (`balance.read`), in exact millionths of a dollar.
+// atlas.api.contracts.atlas_balance: The user's Atlas balance on the wire (`balance.read`), in exact millionths of a dollar.
 
 export type BalanceEntryKind = "grant" | "hold" | "charge" | "release";
 
@@ -1701,7 +1701,7 @@ export interface CampaignListResult {
   campaigns: CampaignView[];
 }
 
-// atlas.api.contracts.canvases: Canvases as the side pane shows them (.scratch/files-and-documents/issues/16), with the values
+// atlas.api.contracts.canvases: Canvases as the side pane shows them, with the values of their live sources and the pictures
 
 export type CanvasSourceKind = "connector" | "routine";
 

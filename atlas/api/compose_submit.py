@@ -1,4 +1,4 @@
-"""`compose.submit`: a Compose press run in the rep's Compose session, with what was in front;
+"""`compose.submit`: a Compose press run in the user's Compose session, with what was in front;
 `compose.app_act`: the words of a press over Atlas's own window read as a say phrase showing there
 or a verb on its lit card."""
 

@@ -1,8 +1,4 @@
-"""Graph mail catch-up across the user's folders, excluding junk, deleted mail and drafts.
-
-These positions belong to proactivity; the Rolodex retains its own Inbox/Sent positions.
-Folder discovery happens only during a notice or a startup catch-up, never on a timer.
-"""
+"""Graph mail catch-up across the user's folders, excluding junk, deleted mail and drafts."""
 
 import json
 from dataclasses import dataclass
@@ -58,7 +54,6 @@ class Ignored:
     thread: str = ""
 
 
-# What each excluded folder's mail is, read as Passed over.
 _REASON_OF = {"junkemail": "junk", "deleteditems": "trash", "drafts": "draft"}
 
 
@@ -110,7 +105,6 @@ def _ignored(reason: str, message: dict[str, Any]) -> Ignored:
 
 
 async def _excluded(reach: Reach) -> dict[str, str]:
-    """Each excluded folder's id, with its well-known name."""
     return {
         str((await _get(reach, "/me/mailFolders/" + name, {"$select": "id"}))["id"]): name
         for name in _EXCLUDED

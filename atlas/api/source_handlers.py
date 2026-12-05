@@ -41,7 +41,6 @@ from atlas.store.connections import Connection, list_connections
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
-# Each account-wide check in turn; a later one that applies replaces an earlier one's health.
 _ACCOUNT_HEALTH: tuple[Callable[[sqlite3.Connection, Connection, float], Health | None], ...] = (
     slack_source_health.describe,
     github_source_health.describe,
@@ -104,8 +103,6 @@ def describe(
         account_products = _account_products(account)
         for product in account_products:
             product_state, product_reason, product_observed = state, reason, observed
-            # Gmail and Outlook are monitoring only while their app's notices say so: a read
-            # of the mailbox alone never tells Atlas of new mail.
             for result in (
                 google_source_health.describe(database, account, product, now),
                 graph_source_health.describe(database, account, product, now),
@@ -114,7 +111,6 @@ def describe(
                     product_state, product_reason, product_observed, pending = result
             setting_up = source_positions.find(database, account.id, "instant:" + account.provider)
             if setting_up and setting_up.problem:
-                # The app couldn't be set up to tell Atlas of a change (instant_sources).
                 product_state, product_reason = "needs_setup", setting_up.problem
             if not config.proactivity_settings().enabled:
                 product_state, product_reason = "paused", "Proactive observation is paused."
@@ -159,8 +155,6 @@ _ANY_PLATFORM = {"obsidian"}
 
 
 def _devices(database: sqlite3.Connection, device_lines: Devices | None) -> list[SourceHealth]:
-    """A Device row per source the rep selected there: before a selection there is nothing
-    to monitor, so no row stands in for setup the rep can't do from Settings."""
     selected = {(w.device_id, w.connector) for w in device_watches.listed(database) if w.enabled}
     result: list[SourceHealth] = []
     for device in devices.listed(database):

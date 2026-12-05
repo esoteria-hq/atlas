@@ -1,7 +1,4 @@
-"""Settings → Auto-review over /ws (ws.HANDLERS takes them from AUTO_REVIEW_ANSWERS): the user's
-Auto Review rules (`atlas.store.auto_review_rules`), read and changed only by the
-user's own request, so a rule saved here always says it came from Settings, and its words, added or
-edited here, are the user's own (`USER_TYPED`)."""
+"""Settings → Auto-review over /ws: the user's Auto Review rules, changed only by the user."""
 
 from __future__ import annotations
 

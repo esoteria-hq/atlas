@@ -1,6 +1,4 @@
-"""GET /health: the running release, and whether each of the engine's background loops is going.
-It answers 200 whenever the token is good, `ok` false while a loop is restarting or stalled: the
-desktop and the server read any other status as unreachable or signed out."""
+"""GET /health: the running release, and whether each of the engine's background loops is going."""
 
 from typing import Literal
 

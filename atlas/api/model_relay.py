@@ -1,28 +1,6 @@
 """The model relay: the OpenAI-compatible Responses endpoint Atlas's coding agent calls from the
 cloud computer, reaching it through the gateway (`atlas.model_relay_route`), so the cloud computer
-never holds a model key.
-
-A call carries its coding job's token (`store.coding_job_tokens`); a wrong, revoked or lapsed one
-gets nothing. It may offer the model plain function tools only, which the coding agent runs on its
-own side; the API's own tools (searching the web, running code, reaching an MCP server or a
-computer) would act on Atlas's key, so a call naming one is refused with nothing sent. It goes to
-the model and key a run's call would take (`OpenAITransport.relayed`): the user's own key from
-Settings › Model while it works, else models.yaml's `model` (as the engine started with it:
-changing the default moves coding jobs with it) on the key file's key; on a subscription with no
-key it is refused, saying a coding job still needs one. It goes at a run's reasoning effort,
-nothing stored at the API, with each API's own needs (DeepSeek's thought leading each assistant
-turn, its anonymous user id). The call is reserved against the job's task before it goes, so a
-stopped task, a spending cap or, on Atlas's key, a used-up Model allowance refuses it, and is
-traced, naming its coding job, and its usage recorded (`coding_job`) as a run's calls are; the
-engine copies a coding
-job's calls to Langfuse as one trace (`proactive.trace_copy`). Only streamed calls are relayed;
-the stream goes back as the API sent it.
-
-A job on the user's own Anthropic or OpenRouter key, whose coding agent speaks that provider's
-Messages API (on the Mac), calls the Messages door instead (`/v1/messages`): each call is passed
-through on that key and its model (`OpenAITransport.relayed_messages`), with only plain tools,
-reserved, traced and recorded the same way, at no cost to Esoteria.
-"""
+never holds a model key."""
 
 import json
 import logging
@@ -70,8 +48,6 @@ from atlas.store.usage import Usage, record_usage
 
 logger = logging.getLogger(__name__)
 
-# What of the coding agent's request goes on to the model; the rest (its model's name, `store`,
-# its own reasoning and cache settings) is Atlas's to set.
 _PASSED = (
     "input",
     "instructions",
@@ -88,9 +64,7 @@ _DEFAULT_ANSWER = 32_000
 # What a plain function tool may say: the Responses API's function tool, nothing that reaches
 # past the coding agent.
 _FUNCTION_TOOL = frozenset({"type", "name", "description", "parameters", "strict"})
-# The tool choices that name no tool.
 _CHOICES = frozenset({"auto", "none", "required"})
-# What of a Messages API request goes on to the provider; its model is the user's.
 _MESSAGES_PASSED = (
     "messages",
     "system",
@@ -150,8 +124,6 @@ class _Relay:
     async def _asked(
         self, named: str, request: Request, needs: str
     ) -> tuple[Holder, dict[str, Any]] | Response:
-        """The job's token holder and its streamed JSON request holding `needs`; else the
-        refusal."""
         if named != self._profile:
             return _refused(404, "There is no model relay here.")
         token = presented_token(request.scope)
@@ -213,7 +185,6 @@ class _Relay:
     def _reserved(
         self, held: Holder, estimate: float
     ) -> tuple[allowances.ExecutionAllowance, str] | None | Response:
-        """The call's hold on the job's task's allowance; the refusal when it takes no more."""
         scope = allowances.execution_allowance.set(
             allowances.ExecutionAllowance(self._database, held.task_id)
         )
@@ -241,7 +212,6 @@ class _Relay:
         code: str | None,
         said: str,
     ) -> Response:
-        """A call the API refused before it streamed: its hold let go, its Trace failed."""
         allowances.settle(reservation, 0.0 if status is not None and status < 500 else None)
         traces.ended(
             traced,
@@ -295,8 +265,6 @@ class _Relay:
 
 
 def _estimate(route: RelayModel, body: dict[str, Any]) -> float:
-    """The most the call may cost: its input at about three characters a token, uncached, and
-    its whole answer and reasoning room."""
     answer = body.get("max_output_tokens") or _DEFAULT_ANSWER
     return route.price.bill(
         input_tokens=len(json.dumps(body.get("input"))) // 3,
@@ -308,7 +276,6 @@ def _estimate(route: RelayModel, body: dict[str, Any]) -> float:
 
 
 def _usage(route: RelayModel, reported: ResponseUsage | None, created_at: float | None) -> Usage:
-    """The call's usage, priced as the transport prices a run's (`OpenAITransport._usage`)."""
     if reported is None:
         return Usage()
     details = getattr(reported, "input_tokens_details", None)
@@ -326,9 +293,6 @@ def _usage(route: RelayModel, reported: ResponseUsage | None, created_at: float 
 
 
 class _Call:
-    """One relayed call's stream: each event sent on as it came, and, once it ends, its
-    reservation settled, its Trace finished and its usage recorded."""
-
     def __init__(
         self,
         relay: _Relay,
@@ -370,7 +334,6 @@ class _Call:
             status, failure = "failed", (None, error.code, str(error))
             logger.warning("a coding job's model call failed as it streamed: %s", error)
         finally:
-            # A job that hangs up mid-answer leaves the stream here: closed on this loop.
             await close_stream(events)
             allowances.settle(self._reservation, actual)
             traces.ended(
@@ -387,9 +350,6 @@ class _Call:
 
 
 class _MessagesCall:
-    """One call through the Messages door: each event sent on as the provider sent it, and, once
-    it ends, its reservation settled, its Trace finished and its usage recorded."""
-
     def __init__(
         self,
         relay: _Relay,
@@ -454,8 +414,6 @@ class _MessagesCall:
 
 
 def _plain_tools(asked: dict[str, object]) -> bool:
-    """Whether every tool a Messages call offers is the coding agent's own, and the one it may
-    force names no other."""
     tools = asked.get("tools", [])
     if not isinstance(tools, list):
         return False
@@ -469,7 +427,6 @@ def _plain_tools(asked: dict[str, object]) -> bool:
 
 
 def _plain_functions(asked: dict[str, object]) -> bool:
-    """Whether every tool the call offers, and the one it may force, is a plain function."""
     tools = asked.get("tools", [])
     if not isinstance(tools, list):
         return False
@@ -484,11 +441,6 @@ def _plain_functions(asked: dict[str, object]) -> bool:
 
 
 def _thought_leading_each_turn(items: list[Any]) -> list[Any]:
-    """`items` with a placeholder thought leading each assistant turn that doesn't open with one,
-    ahead of its words and calls, as the harness sends its own (reasoning, message, calls):
-    DeepSeek's thinking mode refuses an assistant turn sent back without its reasoning, whether
-    it called a tool or only said something, and OpenCode keeps none it can resend
-    (`ModelApi.reasoning_with_calls`)."""
     sent: list[Any] = []
     in_turn = False
     for position, item in enumerate(items):
@@ -506,9 +458,6 @@ def _thought_leading_each_turn(items: list[Any]) -> list[Any]:
 
 
 def _passed_on(status: int | None) -> tuple[int, str]:
-    """What the coding agent is told of an API's refusal: the API's own 4xx as it was, but a key
-    or account the server must fix as unavailable (never as the job's token refused), and any
-    other failure as a bad gateway."""
     if status in (401, 402, 403):
         return 503, "Atlas's model can't be called right now."
     if status is not None and 400 <= status < 500:

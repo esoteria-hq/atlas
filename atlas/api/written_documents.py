@@ -1,9 +1,4 @@
-"""Everything Atlas wrote for the user, as Documents lists it (`.scratch/documents/spec.md`): brief
-editions, the documents Atlas made in the user's chats, the reports their routines made and the
-documents work Atlas started on its own made (each with what its Subagents and the user's
-discussions of its card made), and the Canvases among them, one list newest first, each for its
-window. A file is listed only once it reached the user (`published_files.delivered`); a draft made
-on the way is no document. A document that leaves the list is never deleted; it still opens."""
+"""Everything Atlas wrote for the user, as Documents lists it."""
 
 import sqlite3
 from datetime import UTC, date, datetime, timedelta, tzinfo
@@ -25,17 +20,11 @@ from atlas.store import (
     published_files,
 )
 
-# A file is a document when it is one of these: PDF, Office, Markdown or text (a CSV table too), or
-# a web page; or when it is a Canvas. Pictures, media and other data files stay where they were
-# made.
 _DOCUMENT_ENDINGS = {
     *(".pdf", ".md", ".markdown", ".txt", ".csv", ".tsv", ".html", ".htm"),
     *(".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp"),
 }
-# How many days a kind is listed; a meeting's brief or write-up is listed until the day after its
-# meeting instead.
 _DAYS = {"morning": 7, "pre": 7, "post": 7, "routine": 7, "atlas": 7, "document": 30}
-# How many of a brief's sources the list carries; the reader has them all.
 _LISTED_SOURCES = 3
 
 
@@ -96,7 +85,6 @@ def _sources(
     zone: tzinfo | None,
     most: int | None = None,
 ) -> dict[str, Any]:
-    """A brief's sources, at most `most` of them, and how many more there are."""
     found = brief_sources.of_task(database, str(doc["task_id"]), zone)
     shown = found if most is None else found[:most]
     return {
@@ -106,9 +94,6 @@ def _sources(
 
 
 def _brief_heading(doc: dict[str, Any]) -> str:
-    """A brief's heading without the kind its card's top line already says: "Globex renewal call",
-    not "Post-meeting brief: Globex renewal call". One that names nothing but its kind (a morning
-    brief) keeps it, for the card to head by its day. The stored title is kept."""
     title = str(doc["title"])
     kind = TITLES.get(doc["kind"], "")
     rest = title[len(kind) :].lstrip(" :") if kind and title.startswith(kind + ":") else ""
@@ -116,10 +101,6 @@ def _brief_heading(doc: dict[str, Any]) -> str:
 
 
 def _kept_back(database: sqlite3.Connection, doc: dict[str, Any]) -> bool:
-    """A pre-meeting brief the Coordinator dropped, or whose run said it brings nothing new, is no
-    document (live 2026-11-08 to 11-10 four dropped briefs of a daily catch-up stayed unread in
-    Documents); one it hasn't decided on yet is listed, so a busy Coordinator never keeps a brief
-    from the user before the meeting. It still opens from its meeting."""
     return doc["kind"] == "pre" and coordinator_reports.dropped(database, str(doc["task_id"]))
 
 
@@ -133,11 +114,6 @@ def _brief_listed(doc: dict[str, Any], today: date, zone: tzinfo | None) -> bool
 def _made(
     database: sqlite3.Connection, zone: tzinfo | None, file_id: str | None = None
 ) -> list[DocumentSummary]:
-    """The file documents that reached the user (`published_files.delivered`: never a draft
-    made on the way), without a window, or just `file_id`: the chats' documents, read from when
-    the chat sent them (the user asked for them and saw them come), and the routines' reports and
-    Atlas's own work's documents, unread until opened; newest first, a Canvas once, at its newest
-    version, wherever each version was made."""
     sent = published_files.delivered(database)
     chats = [
         _document(
@@ -204,8 +180,6 @@ def _document(
             ),
             "for_date": _local(datetime.fromtimestamp(file.created_at, UTC), zone).isoformat(),
             "created_at": file.created_at,
-            # A routine's report, or a document of Atlas's own work, belongs to its run, whose
-            # card Home shows instead of both.
             "task_id": made.run_task_id or file.task_id,
             "made_in": made.made_in,
             "read_at": read_at,
@@ -217,8 +191,6 @@ def _document(
 
 
 def _own_title(database: sqlite3.Connection, file: published_files.PublishedFile) -> str:
-    """The title Atlas gave the file it made: a Doc's or a Canvas's as it is now, or the one
-    WriteDocument printed on it."""
     if file.kind == "canvas":
         version = canvases.of_file(database, file.id)
         found_canvas = canvases.find(database, version.canvas_id) if version else None

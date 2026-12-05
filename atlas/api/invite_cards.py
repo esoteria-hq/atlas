@@ -1,8 +1,6 @@
-"""Find a time's invite under the floor: said through Compose, an invite the floor holds (more
-than `floor.MANY_PEOPLE` guests) sends nothing and waits as a calendar card on Needs you, which
-the user decides as any other (decision 2026-11-03, `.scratch/verification-2026-11-03/spec.md`;
-`docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md`). A pressed invite is the
-user's click on the form that lists every guest, and goes at once (`calendar.create`)."""
+"""Find a time's invite under the floor: one the floor holds waits as a calendar card.
+
+See docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md."""
 
 from datetime import UTC
 
@@ -18,7 +16,6 @@ from atlas.tools.action_decision.floor import clear_of_floor
 
 
 def _payload(params: CalendarCreateParams, account: str) -> JsonObject:
-    """The new event as `EditCalendarEvent` proposes one."""
     return {
         "action": "create",
         "calendar_id": account,
@@ -33,7 +30,6 @@ def _payload(params: CalendarCreateParams, account: str) -> JsonObject:
         "location": params.location,
         "description": params.agenda,
         "notify": True,
-        # The zone the card's times are named in, as EditCalendarEvent names it.
         "zone": str(config.rep_timezone() or UTC),
     }
 

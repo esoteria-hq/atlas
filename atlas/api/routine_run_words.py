@@ -33,8 +33,6 @@ def documents_of(connection: sqlite3.Connection, task_ids: list[str]) -> dict[st
     }
 
 
-# How much of a finished run's words a list asked for their start carries: more than its row's
-# two lines and its card's one line show.
 _START = 280
 
 

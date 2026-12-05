@@ -1,8 +1,6 @@
 """The user's Project folders over the device line (`coding.projects`, under Commands;
 `desktop/src/main/project-folders/`): the git projects in their home folder on their Mac, each
-with its name, path, current branch and the GitHub repository its `origin` names. The Mac finds
-them by a bounded walk of the home folder and reads each one's git files as text, never running
-git in it, and never sends a remote's address, which can hold a sign-in."""
+with its name, path, current branch and the GitHub repository its `origin` names."""
 
 from typing import Annotated, Literal
 

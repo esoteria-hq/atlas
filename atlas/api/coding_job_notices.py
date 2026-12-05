@@ -1,13 +1,6 @@
 """Following the coding jobs tasks launched, as background commands are followed, by the same
 reading pass (`command_notices.read_each`): each job's receipt is read by its id until it ends,
-keeping how it ended for its run to be told (`store.coding_jobs`). A receipt is read only while
-the cloud computer is awake, never waking it, and without claiming the task that launched the job
-(the coding routes keep a job's receipt readable past its task's lease). A job done in a picked
-Repository has its Work branch pushed and its pull request opened by the server before its end is
-kept, so the run is told the pull request's address (`connections.coding_job_github.settle`). A
-read, a push or a pull request that fails for any reason is tried again on the next pass, the
-other jobs read meanwhile; a job still unread past its time limit and allowance is taken as ended,
-its outcome unknown."""
+keeping how it ended for its run to be told (`store.coding_jobs`)."""
 
 import sqlite3
 from datetime import UTC, datetime

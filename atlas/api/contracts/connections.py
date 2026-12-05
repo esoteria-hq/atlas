@@ -1,10 +1,4 @@
-"""Connections on the WebSocket: connection.start, .invite, .add_key, .update, .list and .remove.
-
-connection.start begins a sign-in, given what its connector asks before it (the address of an app
-at the rep's own address); connection.invite makes an admin link for the rep's finance admin to
-sign in with instead; connection.add_key connects with a key the rep pasted;
-connection.update changes a connection's settings.
-"""
+"""Connections on the WebSocket: connection.start, .invite, .add_key, .update, .list and .remove."""
 
 from typing import Literal
 
@@ -12,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.request_keys import Keyed
 
-# A provider the rep signs in to; an app of the apps table (`atlas.apps`) that signs in joins it.
+# A provider the user signs in to; an app of the apps table (`atlas.apps`) that signs in joins it.
 type Provider = Literal[
     "dataverse",
     "zoho_books",
@@ -76,7 +70,7 @@ type Provider = Literal[
     "quickbooks",
     "xero",
 ]
-# A provider the rep connects with a key they paste; an app of the apps table connected with a key
+# A provider the user connects with a key they paste; an app of the apps table connected with a key
 # joins it, and those taking a sign-in or a key (Stripe, Linear) are here too.
 type KeyProvider = Literal[
     "exa",
@@ -118,7 +112,7 @@ class ConnectionStartParams(Keyed):
 
     provider: Provider
     # Answers to the connector's settings asked before its sign-in (`asked: "before_sign_in"`), by
-    # setting id: n8n's `address`, the rep's own n8n. Empty for every other provider.
+    # setting id: n8n's `address`, the user's own n8n. Empty for every other provider.
     settings: dict[str, str] = Field(default_factory=dict[str, str])
     # The email to sign in as (the Account's), so Google or Microsoft skips its account chooser
     # and shows only Allow; ignored by every other provider.
@@ -147,7 +141,7 @@ class ConnectionStartResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     url: str
-    # The host that page is on, for an app at the rep's own address (n8n), which the desktop opens
+    # The host that page is on, for an app at the user's own address (n8n), which the desktop opens
     # for this one sign-in; null for every other provider, whose sign-in hosts it knows.
     sign_in_host: str | None
     # The code to type at `url`; null for every sign-in that comes back to Atlas.
@@ -196,7 +190,7 @@ class CrmAccount(BaseModel):
     # The provider's own id for it: HubSpot's portal id (12345678), a Salesforce org's id. The
     # Mac's Glances match it with a page's address (desktop/src/main/glances/app-accounts.ts).
     id: str
-    # As the rep knows it: HubSpot's account domain, such as northwind.io; a Salesforce org's or
+    # As the user knows it: HubSpot's account domain, such as northwind.io; a Salesforce org's or
     # Pipedrive company's name, such as Northwind.
     name: str
 
@@ -208,8 +202,8 @@ class ConnectionView(BaseModel):
 
     id: str
     provider: Provider | KeyProvider
-    # In Slack or Notion, the rep’s workspace email; in a CRM, the rep’s email there; for an app at
-    # the rep's own address that gives none (n8n), the host it is at; empty where the provider
+    # In Slack or Notion, the user’s workspace email; in a CRM, the user’s email there; for an app
+    # at the user's own address that gives none (n8n), the host it is at; empty where the provider
     # gives none (Instantly).
     address: str
     # The name the account goes by (an Instantly workspace's); empty when the provider gave none.
@@ -217,21 +211,21 @@ class ConnectionView(BaseModel):
     state: ConnectionState
     # The products the account let Atlas use, such as "Gmail" and "Calendar".
     products: list[str]
-    # Why it needs reconnecting, in the rep's words; null while connected.
+    # Why it needs reconnecting, in the user's words; null while connected.
     problem: str | None
     # The Slack or Notion workspace; null for any other provider.
     workspace: Workspace | None
     # The CRM account it is in; null for any other provider.
     crm_account: CrmAccount | None
-    # Answers the rep gave when connecting it, by setting id (the connector's `settings`), such
+    # Answers the user gave when connecting it, by setting id (the connector's `settings`), such
     # as Instantly's `crm_recording` or n8n's `address`; empty when it asks none or none was
     # answered yet.
     settings: dict[str, str]
-    # What the rep should know of it while it works, in their words, from its last connect: a
+    # What the user should know of it while it works, in their words, from its last connect: a
     # Clay research function Clay couldn't find; null when nothing.
     notice: str | None
     # Who signed in to make it through an admin link, as the provider reports them
-    # (finance@acme.com); null when the rep made it.
+    # (finance@acme.com); null when the user made it.
     connected_by: str | None
 
 
@@ -253,7 +247,7 @@ class SignInProblem(BaseModel):
 class ConnectionListResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # In the order the rep first made them; the first with email is their default for new emails.
+    # In the order the user first made them; the first with email is their default for new emails.
     connections: list[ConnectionView]
     # The providers this server can connect, in the Connectors page's order.
     providers: list[Provider]
@@ -276,7 +270,7 @@ class ConnectionAddKeyParams(Keyed):
 
     connector: KeyProvider
     secrets: dict[str, str] = Field(default_factory=dict, repr=False)
-    # The key as the rep pasted it.
+    # The key as the user pasted it.
     key: str
     # Answers to the connector's settings asked beside the key (`asked: "with_key"`), by setting
     # id; a setting left out takes its default.
@@ -286,7 +280,7 @@ class ConnectionAddKeyParams(Keyed):
 class SettingGuess(BaseModel):
     """Atlas's guess at a setting asked once the key is good: the drawer pre-fills it.
 
-    `because` says why, in the rep's words.
+    `because` says why, in the user's words.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -313,7 +307,7 @@ class ConnectionAddKeyResult(BaseModel):
 
     # Null when refused.
     connection: ConnectionView | None
-    # Why the key wasn't taken, in the rep's words; null once connected.
+    # Why the key wasn't taken, in the user's words; null once connected.
     refused: str | None
     # Atlas's guesses at the settings asked once the key is good (`asked: "after_key"`), by
     # setting id: Instantly's `crm_recording` is "yes" when its webhooks point at a CRM recorder.

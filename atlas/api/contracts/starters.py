@@ -1,8 +1,7 @@
 """The day's starters an empty new chat offers (`starters.today`;
-.scratch/personal-suggestions/spec.md, decision 6): up to two things from the user's day, each with
+see `atlas.api.day_starters`): up to two things from the user's day, each with
 the words that go in the chat box and where it came from, and up to four things to try, each a
-short label and the start of a sentence the user finishes. Atlas writes them ahead; the read only
-returns what is kept."""
+short label and the start of a sentence the user finishes."""
 
 from pydantic import BaseModel, ConfigDict
 

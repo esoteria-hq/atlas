@@ -1,19 +1,4 @@
-"""What later work does with an Open item's live cards
-(.scratch/proactive-rounds/issues/04-news-joins-a-card-stale-cards-withdrawn.md): news about what
-a card already asks joins it (`join`: that card's own work gets the news as Atlas's own message and
-carries on with it, so there is never a second card for one decision), and a card whose ask is
-already done or no longer applies is withdrawn (`withdraw`: its unfinished work stops, its pending
-reviews with it, and What Atlas did shows it withdrawn by Atlas with the reason, Bring back kept).
-A Wake-up the tidy-up started to redo a card the user is working on puts what changed on that card
-as a note instead of joining it, and one whose card replaced it lets go of its stopped work
-(`card_redos`). Only an item's live cards of Atlas's own work are named this way: never another
-item's, a brief, the user's own work or a card not in front of them; an item closed as merged
-names the item it was merged into, which its cards went to. `withdraw` also takes a draft still
-waiting for the user that Atlas's own earlier work proposed (live 2026-11-14: a Wake-up's email to
-Dana waited while the next Wake-up drafted a reply and could not take the first one back), named
-by its approval id with the item its card belongs to, and withdraws it as `one_reply` withdraws a
-replaced reply; a draft the user changed or has open in their editor stays, and every refusal
-says it still waits."""
+"""What later work does with an Open item's live cards: news joins one, a stale one is withdrawn."""
 
 import asyncio
 import json
@@ -46,34 +31,24 @@ from atlas.store.lifecycles import TASKS
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
 from atlas.tools.untrusted import carries_a_secret
 
-# The longest reason a withdrawn card shows.
 _REASON_CHARS = 500
 
 
 class CardAccounts(RunAccounts, Protocol):
-    """The rep's accounts, with the desk that withdraws an approval card."""
+    """The user's accounts, with the desk that withdraws an approval card."""
 
     @property
     def desk(self) -> ApprovalDesk: ...
 
 
 def join(agent: Agent, args: JsonObject, context: ToolContext) -> str:
-    """Hand the news in `args` (`card`, `open_item`, `text`, `evidence`, checked by
-    `PublishResultCard`) to that live card's own work, and keep this run's own card out of view.
-    Work that ended carries on in a new follow-up of the card's (its own session, trigger and
-    tools, its origin kept: `execution_cards.carries_on_card`), refused while the work queue is
-    full as any new work is; work still waiting on something but the user's decision (a stuck
-    card's fix) reads the news when it carries on. News never waits behind the user's decision:
-    a card waiting on it is refused (`one_card.Withdraw`), unless the user is working on it, when
-    the news goes on it as a note (`one_card.takes_a_note`,
-    docs/adr/2026-11-16-news-never-waits-behind-the-users-decision.md). Work still at work (a
-    task of it running or queued, a helper's too) carries on with it the same way, after: a
-    message can't go in the middle of a turn, so the follow-up waits at pickup until that work
-    ends (`open_item_runs`, docs/adr/2026-11-15-one-run-per-open-item.md). Work carrying on
-    decides again how the card arrives (`notifications.decide_again`). A refusal names the
-    move `one_card.where` takes
-    instead, the same one a refused result or question names, so the user never sees two cards
-    for one decision and the work is never sent back."""
+    """Hand the news in `args` to that live card's own work, and keep this run's own card out of
+    view. Work that ended carries on in a new follow-up of the card's; work still at work carries
+    on with it once its turn ends. A card waiting on the user's decision is refused, unless the
+    user is working on it, when the news goes on it as a note. A refusal names the move
+    `one_card.where` takes instead
+    (docs/adr/2026-11-16-news-never-waits-behind-the-users-decision.md,
+    docs/adr/2026-11-15-one-run-per-open-item.md)."""
     database, task = context.database, context.task
     assert task is not None
     own = execution_cards.owning_card(database, task.id)
@@ -120,8 +95,6 @@ def join(agent: Agent, args: JsonObject, context: ToolContext) -> str:
                     "now: record it on the Open item, and bring the item's check forward when it "
                     "needs work."
                 )
-            # Work still at work in that session stores its turn after this; a hidden opening
-            # moves after it when the follow-up starts (`task_openings.moved_after_overtaking`).
             carried = agent.admit(
                 occurrence.session_id,
                 news,
@@ -248,12 +221,8 @@ def _waiting_only_on(
     own: str | None,
     now: float,
 ) -> execution_cards.Card | None:
-    """The live card of the Open item `item_id` whose work waits on `draft` alone, so naming the
-    draft names that card and it goes with it: dismissing only the draft would wake that work to
-    redraft beside the work taking it back
-    (docs/adr/2026-11-16-news-never-waits-behind-the-users-decision.md). None when the draft no
-    longer waits or is the user's, or its card holds more, isn't in front of the user or is at
-    work."""
+    """The live card whose work waits on `draft` alone
+    (docs/adr/2026-11-16-news-never-waits-behind-the-users-decision.md)."""
     if draft.status != "pending" or thread_replies.theirs(draft, desk.editing):
         return None
     proposer = action_reviews.task_for(database, draft.id)
@@ -283,11 +252,6 @@ def _withdraw_draft(
     item_id: str,
     reason: str,
 ) -> str:
-    """Withdraw `draft`, a draft waiting for the user that Atlas's own earlier work proposed,
-    named with the Open item `item_id`, as `one_reply` withdraws a replaced reply: dismissed as
-    Atlas's, `reason` shown on it, and the work waiting on it hears so. Refused, the draft still
-    waiting, unless it is still a pending draft, of Atlas's own work (not a brief's), not the
-    user's (`thread_replies.theirs`) and its card belongs to `item_id` (`one_card.surviving`)."""
     refused = _draft_refusal(database, desk, draft, item_id)
     if refused is None:
         try:
@@ -308,7 +272,6 @@ def _withdraw_draft(
     )
 
 
-# How a refused withdrawal of a card that still waits ends.
 _STILL_WAITS = (
     " That card still waits for the user's decision: don't say it was withdrawn or replaced."
 )
@@ -317,8 +280,6 @@ _STILL_WAITS = (
 def _draft_refusal(
     database: sqlite3.Connection, desk: ApprovalDesk, draft: approvals.Card, item_id: str
 ) -> str | None:
-    """Why the waiting card `draft` can't be withdrawn from work on the Open item `item_id`;
-    None when it can."""
     if draft.status != "pending" or draft.kind not in card_kinds.in_family("draft"):
         return (
             "Only a draft still waiting for the user (an email, Slack message, text, invite or "
@@ -359,14 +320,10 @@ def _draft_refusal(
 
 
 def _running(database: sqlite3.Connection, card_id: str) -> bool:
-    """Whether any task of the card's own work (its occurrence, its follow-ups and their helpers)
-    is running right now."""
     return any(status == "running" for _, status, _ in execution_cards.family(database, card_id))
 
 
 def _at_work(database: sqlite3.Connection, card_id: str) -> bool:
-    """Whether the card's own work is at work, a message unable to go in the middle of its turn:
-    a task of it running or queued, or waiting on its helpers or a command."""
     return any(
         status in TASKS.group("going") or wait in waits.ON_ITS_WAY
         for _, status, wait in execution_cards.family(database, card_id)
@@ -374,7 +331,6 @@ def _at_work(database: sqlite3.Connection, card_id: str) -> bool:
 
 
 def _news(text: str, evidence: list[str]) -> str:
-    """The news as Atlas's own message to the card's work, never the user's words."""
     facts = "".join(f"\n- {fact}" for fact in evidence)
     return (
         "[Atlas's own note, not a message from the user] Later work found news about what this "
