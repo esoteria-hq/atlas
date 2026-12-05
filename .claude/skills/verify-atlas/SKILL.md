@@ -1,6 +1,7 @@
 ---
 name: verify-atlas
 description: Prove a change in the real Atlas. Starts a throwaway local engine and the built desktop app, drives a feature by role and name the way a user does, and saves screenshots and engine reads as proof. Use to run, verify, demo or screenshot Atlas, or to prove a desktop or engine change works beyond its tests.
+disable-model-invocation: true
 ---
 
 # Verify Atlas

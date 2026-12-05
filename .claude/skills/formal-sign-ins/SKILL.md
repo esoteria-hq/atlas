@@ -1,6 +1,7 @@
 ---
 name: formal-sign-ins
 description: "Check a change to how Atlas waits on the user at a sign-in against the TLA+ model in formal/sign_ins. Use when `scripts/formal.py covers` names it, or when asked whether the user's Stop, answer or typed password can be undone, misapplied or typed twice."
+disable-model-invocation: true
 ---
 
 # The sign-ins model

@@ -1,6 +1,7 @@
 ---
 name: formal-card-group-press
 description: "Check a change to how a card group's press wakes its chat against the TLA+ model in formal/card_group_press. Use when `scripts/formal.py covers` names it, or when asked whether a press can wake twice, early, or never."
+disable-model-invocation: true
 ---
 
 # The card group press model

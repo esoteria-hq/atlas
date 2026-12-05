@@ -1,6 +1,7 @@
 ---
 name: swarm
 description: Fan out several agents at once, collect their results and return one report. Use for "swarm this", verifying one change on several cases in parallel, races between approaches, and splitting an exploration.
+disable-model-invocation: true
 ---
 
 # Swarm

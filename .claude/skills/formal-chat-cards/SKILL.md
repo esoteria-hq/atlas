@@ -1,6 +1,7 @@
 ---
 name: formal-chat-cards
 description: "Check a change to how one chat card is decided, carried out, tried again and told to Atlas against the TLA+ model in formal/chat_cards. Use when `scripts/formal.py covers` names it, or when asked whether a card can send twice, go after a Deny, or leave Atlas untold."
+disable-model-invocation: true
 ---
 
 # The chat cards model

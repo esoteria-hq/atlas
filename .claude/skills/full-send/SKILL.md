@@ -1,6 +1,7 @@
 ---
 name: full-send
 description: Take a bug or feature, or a list of them, from the report to merged PRs with nobody watching. Use when the user says "full send".
+disable-model-invocation: true
 ---
 
 # Full send

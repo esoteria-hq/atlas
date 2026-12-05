@@ -1,6 +1,7 @@
 ---
 name: formal-task-runs
 description: "Check a change to how a task and its runs move against the TLA+ model in formal/task_runs. Use when `scripts/formal.py covers` names it, when adding a writer of tasks.status or runs.ending, or when asked whether the user's Stop can come undone, a run can be left going after a restart, or a run can keep holding work that waits."
+disable-model-invocation: true
 ---
 
 # The task and runs model

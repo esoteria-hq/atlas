@@ -1,6 +1,7 @@
 ---
 name: formal-chat-socket
 description: "Check a change to how a window follows a chat's events or how a press runs once against the TLA+ models in formal/chat_events and formal/request_keys. Use when `scripts/formal.py covers` names them, or when asked whether a window can miss, repeat or reorder an event, or a press run twice."
+disable-model-invocation: true
 ---
 
 # The chat socket models

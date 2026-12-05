@@ -1,6 +1,7 @@
 ---
 name: formal-money
 description: "Check a change to how Atlas pays for a purchase against the TLA+ model in formal/money. Use when `scripts/formal.py covers` names it, or when asked whether a purchase can be paid twice, without the user's yes, or again after an unknown outcome."
+disable-model-invocation: true
 ---
 
 # The money model

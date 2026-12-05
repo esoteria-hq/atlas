@@ -1,6 +1,7 @@
 ---
 name: formal-wake-ups
 description: "Check a change to Atlas's proactive work on an Open item (a Wake-up, a due Next check, its Comeback) against the TLA+ model in formal/wake_ups. Use when `scripts/formal.py covers` names it, or when asked whether one email can start two Wake-ups, two runs can work one item at once, or a due check can be lost or cut short."
+disable-model-invocation: true
 ---
 
 # The Wake-ups model

@@ -1,6 +1,7 @@
 ---
 name: formal-routines
 description: "Check a change to how a routine pauses, resumes, stops or starts its runs against the TLA+ model in formal/routines. Use when `scripts/formal.py covers` names it, or when asked whether a paused routine can still run, two runs can overlap, or a routine can show on and never run."
+disable-model-invocation: true
 ---
 
 # The routines model
