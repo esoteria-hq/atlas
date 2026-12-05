@@ -163,7 +163,7 @@ describe("using this computer's Atlas again", () => {
       clientHere: THIS_COMPUTER,
     });
 
-    expect(at.runs.useThisComputer()).toBe("switched");
+    expect(at.runs.switchToThisComputer()).toBe("switched");
 
     expect(at.client()).toEqual(THIS_COMPUTER);
     expect(at.clientHere()).toBeNull();
@@ -173,7 +173,7 @@ describe("using this computer's Atlas again", () => {
     const elsewhere = { server_url: "http://100.64.0.9:8700", token: "tok-123", self_hosted: true };
     const at = world({ client: elsewhere });
 
-    expect(at.runs.useThisComputer()).toBe("none-here");
+    expect(at.runs.switchToThisComputer()).toBe("none-here");
 
     expect(at.client()).toEqual(elsewhere);
   });

@@ -151,6 +151,14 @@ export function SignedOut() {
               );
             })}
           </div>
+          {canRunHere && (
+            <p className="m-0 text-faint text-ink-3">
+              Atlas already runs on another computer?{" "}
+              <Button variant="link" onClick={() => navigator.go("connectElsewhere")}>
+                Connect to it
+              </Button>
+            </p>
+          )}
           {!canRunHere && (
             <p className="m-0 max-w-[46ch] text-faint text-ink-3">
               Use your work account. Signing in only tells Atlas who you are; nothing is connected

@@ -1,0 +1,161 @@
+// Settings › Where Atlas runs and Welcome's Connect to Atlas on another computer
+// (docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md): the
+// computer Atlas runs on, a connect code that switches the app and reopens Atlas or says in plain
+// words why nothing changed, and Use this Mac back to the Atlas set up here, or setting one up.
+import { screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { AtlasBridge } from "../../src/preload/bridge";
+import type { AtlasPlace, Connected } from "../../src/shared/where-atlas-runs";
+import { eventually } from "./eventually";
+import { FakeSelfHosting } from "./fake-self-hosting";
+import { openMainWindow, settingsTo } from "./open-main-window";
+
+const MAC_MINI: AtlasPlace = {
+  on: "another-computer",
+  address: "http://100.64.0.9:8700",
+  computer: "Mac mini",
+  thisComputerToo: true,
+};
+
+function fakeWhere(place: AtlasPlace, connected: Connected = { ok: true }) {
+  return {
+    place: vi.fn(async () => place),
+    connect: vi.fn(async (_code: string) => connected),
+    switchToThisComputer: vi.fn(async (): Promise<"switched" | "none-here"> =>
+      place.on === "another-computer" && place.thisComputerToo ? "switched" : "none-here",
+    ),
+  } satisfies NonNullable<AtlasBridge["whereAtlasRuns"]>;
+}
+
+async function openWhere(place: AtlasPlace, connected?: Connected, platform = "darwin") {
+  const where = fakeWhere(place, connected);
+  const selfHosting = new FakeSelfHosting();
+  const page = await openMainWindow({
+    platform,
+    bridge: { whereAtlasRuns: where, selfHosting: selfHosting.bridge },
+  });
+  const reopen = vi.fn(async () => undefined);
+  window.atlas.signIn = { ...window.atlas.signIn, reopen };
+  await settingsTo(page.user, "Where Atlas runs");
+  await screen.findByRole("heading", { name: "Atlas runs on" });
+  return { ...page, where, reopen, selfHosting };
+}
+
+const section = (name: string) => screen.getByRole("region", { name });
+
+describe("Settings › Where Atlas runs", () => {
+  it("names this Mac and its address, and where the user's things live", async () => {
+    await openWhere({ on: "this-computer", address: "http://127.0.0.1:8700" });
+
+    const runsOn = section("Atlas runs on");
+    expect(runsOn).toHaveTextContent("This Mac");
+    expect(runsOn).toHaveTextContent("http://127.0.0.1:8700");
+    expect(runsOn).toHaveTextContent(
+      "Your chats, what Atlas knows and your connections live there.",
+    );
+    expect(section("Connect to another computer")).toHaveTextContent(
+      "A Mac mini, Linux box or server on your network or Tailscale. On it, run atlas connect and paste the code here.",
+    );
+    expect(screen.queryByRole("button", { name: "Use this Mac" })).toBeNull();
+  });
+
+  it("says This computer on Linux", async () => {
+    await openWhere({ on: "this-computer", address: "http://127.0.0.1:8700" }, undefined, "linux");
+
+    expect(section("Atlas runs on")).toHaveTextContent("This computer");
+  });
+
+  it("connects by a pasted code, then opens Atlas again on it", async () => {
+    const { user, where, reopen } = await openWhere({
+      on: "this-computer",
+      address: "http://127.0.0.1:8700",
+    });
+
+    await user.type(screen.getByLabelText("Paste the connect code"), "atlas1_abc");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+
+    expect(where.connect).toHaveBeenCalledWith("atlas1_abc");
+    await eventually(() => expect(reopen).toHaveBeenCalledTimes(1));
+  });
+
+  it.each<[Connected, string]>([
+    [
+      { ok: false, why: "not-a-code", address: null },
+      "That isn't a connect code. On the computer Atlas runs on, run atlas connect and paste the whole code it prints. Nothing changed.",
+    ],
+    [
+      { ok: false, why: "unreachable", address: "http://100.64.0.9:8700" },
+      "Atlas didn't answer at http://100.64.0.9:8700. Check that computer is on with Atlas running, and that this Mac can reach it on your network or Tailscale. Nothing changed.",
+    ],
+    [
+      { ok: false, why: "refused", address: "http://100.64.0.9:8700" },
+      "That Atlas didn't take this code. Run atlas connect there again and paste the new code. Nothing changed.",
+    ],
+  ])("says why a code changed nothing, and stays", async (connected, says) => {
+    const { user, reopen } = await openWhere(
+      { on: "this-computer", address: "http://127.0.0.1:8700" },
+      connected,
+    );
+
+    await user.type(screen.getByLabelText("Paste the connect code"), "nope");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(says);
+    expect(reopen).not.toHaveBeenCalled();
+  });
+
+  it("names another computer as its Atlas does, and Use this Mac goes back to the Atlas here", async () => {
+    const { user, where, reopen } = await openWhere(MAC_MINI);
+
+    expect(section("Atlas runs on")).toHaveTextContent("Mac mini");
+    const instead = section("Run Atlas on this Mac instead");
+    expect(instead).toHaveTextContent("Back to the Atlas on this Mac");
+    await user.click(within(instead).getByRole("button", { name: "Use this Mac" }));
+
+    expect(where.switchToThisComputer).toHaveBeenCalledTimes(1);
+    await eventually(() => expect(reopen).toHaveBeenCalledTimes(1));
+  });
+
+  it("with no Atlas set up here, Use this Mac sets one up", async () => {
+    const { user, reopen, selfHosting } = await openWhere({
+      ...MAC_MINI,
+      computer: null,
+      thisComputerToo: false,
+    });
+
+    expect(section("Atlas runs on")).toHaveTextContent(
+      "Another computerhttp://100.64.0.9:8700 · not answering right now",
+    );
+    await user.click(screen.getByRole("button", { name: "Use this Mac" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Setting up Atlas on this Mac" }),
+    ).toBeVisible();
+    expect(selfHosting.runs).toBe(1);
+    expect(reopen).not.toHaveBeenCalled();
+  });
+});
+
+describe("Welcome's Connect to Atlas on another computer", () => {
+  it("opens the code's box from Welcome and connects without setting this Mac up", async () => {
+    const where = fakeWhere({ on: "nowhere" });
+    const selfHosting = new FakeSelfHosting();
+    const { user } = await openMainWindow({
+      server: null,
+      platform: "darwin",
+      bridge: { whereAtlasRuns: where, selfHosting: selfHosting.bridge },
+    });
+    const reopen = vi.fn(async () => undefined);
+    window.atlas.signIn = { ...window.atlas.signIn, reopen };
+    await screen.findByRole("heading", { level: 1, name: "Welcome to Atlas" });
+
+    await user.click(screen.getByRole("button", { name: "Connect to it" }));
+    await screen.findByRole("heading", { level: 1, name: "Connect to Atlas on another computer" });
+    await user.type(screen.getByLabelText("Paste the connect code"), "atlas1_abc");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+
+    await eventually(() => expect(reopen).toHaveBeenCalledTimes(1));
+    expect(where.connect).toHaveBeenCalledWith("atlas1_abc");
+    expect(selfHosting.runs).toBe(0);
+  });
+});

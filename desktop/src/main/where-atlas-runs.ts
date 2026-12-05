@@ -131,7 +131,7 @@ export function whereAtlasRuns(ports: WhereAtlasRunsPorts) {
     },
     /** Puts this computer's own Atlas back as the one the app connects to; "none-here" when none
      * was set aside, and nothing changes (the window then sets Atlas up here). */
-    useThisComputer: (): "switched" | "none-here" => {
+    switchToThisComputer: (): "switched" | "none-here" => {
       if (!existsSync(ports.clientHereFile) || !readConnection(ports.clientHereFile))
         return "none-here";
       renameSync(ports.clientHereFile, ports.clientFile);
@@ -150,6 +150,6 @@ export function answerWhereAtlasRuns(): void {
   answer(whereAtlasRunsEdge, {
     place: () => runs.place(),
     connect: (_event, code: unknown) => runs.connect(typeof code === "string" ? code : ""),
-    useThisComputer: () => runs.useThisComputer(),
+    switchToThisComputer: () => runs.switchToThisComputer(),
   });
 }

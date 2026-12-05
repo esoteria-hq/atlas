@@ -15,7 +15,7 @@ declare module "../bridge" {
       connect(code: string): Promise<Connected>;
       /** Points the app at the Atlas set up on this computer again ("switched": reopen Atlas), or
        * says none is here ("none-here": set it up here). */
-      useThisComputer(): Promise<"switched" | "none-here">;
+      switchToThisComputer(): Promise<"switched" | "none-here">;
     };
   }
 }
@@ -23,5 +23,5 @@ declare module "../bridge" {
 export const whereAtlasRunsEdge = edge("whereAtlasRuns", {
   place: invoke("atlas:where-atlas-runs-place"),
   connect: invoke("atlas:where-atlas-runs-connect", 1),
-  useThisComputer: invoke("atlas:where-atlas-runs-use-this-computer"),
+  switchToThisComputer: invoke("atlas:where-atlas-runs-switch-to-this-computer"),
 });
