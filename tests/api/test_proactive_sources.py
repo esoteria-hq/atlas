@@ -34,7 +34,6 @@ def test_rep_can_see_which_apps_tell_atlas_without_confusing_them_with_connectio
     assert "No background monitoring" in sources["custom_mcp"]["reason"]
     tells = {provider for provider, source in sources.items() if source["transport"] == "push"}
     assert tells == {"google", "microsoft", "slack", "linear", "github"}
-    # Every other app, Mac apps included, tells Atlas nothing: no timer stands in for a notice.
     assert {source["transport"] for source in sources.values()} == {"push", "none"}
     assert all(source["reason"] for source in sources.values())
     assert result["connections"] == []

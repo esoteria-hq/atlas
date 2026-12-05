@@ -1,6 +1,4 @@
-"""What the tests of a coding job's Stop share (tests/api/test_ws_coding_job_stops_*.py): the
-own coding agents switched on, the Vault's key, a job launched in a chat, every way its task
-stops, and what the cloud computer and the Mac are asked as it does."""
+"""What the tests of a coding job's Stop share (tests/api/test_ws_coding_job_stops_*.py)."""
 
 import base64
 import time
@@ -78,7 +76,6 @@ def stop_by(
             rpc.call("task.stop", {"task_id": task})
         case _:
             assert path == "recovery", path
-            # As the engine stops a task itself: the store alone, nobody's press.
             with closing(connect()) as database:
                 tasks.stop(database, task, now=clock.now.timestamp())
                 database.commit()
@@ -161,15 +158,12 @@ def stops_on_the_cloud_computer(
     stop_by(path, rpc, fake_openai, clock, launched)
 
     [cancel, *_] = until_cancelled(fake_cloud_computer, job_id)
-    # Asked as the job's own task, which the cloud computer holds the job under.
     assert (cancel["session_id"], cancel["task_id"]) == (session, task)
     assert fake_cloud_computer.coding_jobs[job_id]["state"] == "stopped"
     [card] = rpc.call("coding_job.list", {"session_id": session})["cards"]
     assert card["state"] == "stopped"
     if agent == "atlas":
         assert relay_status(browser, start["model_relay"]["token"]) == 401
-    # Once it landed, later passes don't ask again (a press and a pass may both have sent it): a
-    # whole pass lets a send on its way land, and two more send nothing.
     upkeep_passes.wait()
     sent = len(cancels_asked(fake_cloud_computer, job_id))
     upkeep_passes.wait(more=3)

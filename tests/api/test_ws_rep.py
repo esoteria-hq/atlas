@@ -1,4 +1,5 @@
-"""The rep as Account knows them: their name, mailbox and the computers signed in to their Atlas."""
+"""The user as Account knows them: their name, mailbox and the computers signed in to their
+Atlas."""
 
 from fastapi.testclient import TestClient
 
@@ -22,8 +23,6 @@ def test_a_connected_mailbox_never_names_the_user_only_their_rename_does(
     }
     connect_google(rpc, browser, fake_google, "priya@acme.com", name="Priya Raman")
 
-    # Atlas names the user only from the account they signed in to it with; a connected app's
-    # account name is no source.
     assert rpc.call("rep.get")["name"] is None  # allow-word: rep
     assert rpc.call("rep.get")["mailbox"] == {"provider": "google", "address": "priya@acme.com"}
     assert rpc.call("rep.rename", {"name": "  Priya   R  "}) == {"name": "Priya R"}
@@ -31,8 +30,7 @@ def test_a_connected_mailbox_never_names_the_user_only_their_rename_does(
 
 
 def test_any_character_the_user_types_in_their_name_is_kept_and_atlas_reads_on(rpc: Rpc) -> None:
-    # Live 2026-11-13 (verify run 2026-11-13-05-25-28-90): a U+FFFF typed into Settings › Name
-    # left config.yaml unreadable, and every request reading the settings failed after it.
+    # A character YAML can't print (U+FFFF) once left config.yaml unreadable.
     name = "Dana ￿ Reyes 😀 “Dee”"
 
     assert rpc.call("rep.rename", {"name": name}) == {"name": name}
@@ -71,8 +69,6 @@ def test_atlas_knows_the_user_by_the_name_they_gave_never_a_mailbox_or_computers
 def test_atlas_knows_the_user_by_the_account_they_signed_in_with_until_they_type_a_name(
     client: TestClient, fake_openai: FakeOpenAI
 ) -> None:
-    # "Your user is {name}" comes from the signed-in account's full name, sent with each
-    # request; the gateway names the Account so, percent-encoded.
     fake_openai.reply("Hi.")
     fake_openai.reply("Hi again.")
 
@@ -92,8 +88,6 @@ def test_atlas_knows_the_user_by_the_account_they_signed_in_with_until_they_type
 def test_a_request_that_comes_without_the_token_never_names_the_user(
     rpc: Rpc, browser: TestClient
 ) -> None:
-    # A sign-in's return reaches the engine without the profile's token, so nothing it carries is
-    # the gateway's word.
     browser.get("/oauth/callback?code=c&state=forged", headers={"x-atlas-account-name": "Mallory"})
 
     assert rpc.call("rep.get")["name"] is None  # allow-word: rep

@@ -1,10 +1,4 @@
-"""How much Atlas brings, said in the user's chat (.scratch/proactivity-lessons/spec.md, The page):
-a general ask ("be quieter", "bring me less stuff", "be more proactive") is the level, set with
-SetWritingFirst, and never a Preference, since the Decision model reads every Preference as the
-user's rule and a general "bring less" there kept a buyer's email asleep (live, 2026-11-19). An ask
-about one topic, person or kind ("stop telling me about podcast invitations") is a Preference, and
-a Preference saved in the user's chat names the lessons it may override, to be removed in the same
-turn."""
+"""How much Atlas brings, said in the user's chat."""
 
 import json
 from datetime import UTC, date, datetime
@@ -22,7 +16,6 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
 PODCASTS = "Podcast invitations: bring them quietly; the user leaves them alone."
 SEEN = Evidence(date(2026, 11, 3), date(2026, 11, 19), 5, 0, 1, ("ec_1",))
 
-# The user's words and the Preference live DeepSeek saved for them, and more like them.
 GENERAL = [
     (
         "You're bringing me too much, be quieter",

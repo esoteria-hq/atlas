@@ -21,7 +21,6 @@ from tests.fakes.fake_openai import FakeOpenAI, Hold, Reasoning, ToolCall, Usage
 from tests.fakes.side_calls import is_title_call
 from tests.test_pictures import saved
 
-# The parts of a request body the SDK sends that say what the model was asked.
 ASKED = (
     "model",
     "instructions",
@@ -68,7 +67,6 @@ def test_each_run_call_is_recorded_exactly_as_openai_received_it(
     assert (first.status, second.status) == ("answered", "answered")
     assert first.output.tool_calls == [("call-1", "UpdateMemory", remember)]
     assert second.output.text == "Saved."
-    # 2,000 × $0.10/M + 10 × $0.50/M = $0.000205
     assert second.usage.cost_usd == 0.000205
     assert first.ended_at is not None and second.ended_at is not None
     assert first.started_at <= first.ended_at <= second.started_at <= second.ended_at
@@ -83,7 +81,6 @@ def test_a_title_side_call_is_traced_under_the_run_it_served(
     session_id = rpc.call("session.create")["session_id"]
 
     events = rpc.submit(session_id, "When does Acme renew?")
-    # The model's title lands beside the run, before or after its end.
     titles = [event for event in events if event["type"] == "session.title"] or [rpc.event()]
 
     assert titles[0]["payload"] == {"title": "Acme renewal"}
@@ -175,8 +172,6 @@ def test_a_prompt_rebuilt_later_leaves_the_earlier_calls_instructions_readable(
     fake_openai.reply("April.")
     session_id = rpc.call("session.create")["session_id"]
     rpc.submit(session_id, "When does Acme renew?")
-    # A new version of the main instructions rebuilds the session's prompt at its next run, with
-    # memory as it is then; the text it replaces is deleted from the session's frozen texts.
     write_entries(isolated_home, "USER.md", "Covers the Nordics.")
     monkeypatch.setattr(prompt, "fingerprint", lambda: "a-later-version")
 
@@ -229,8 +224,6 @@ def test_each_tool_call_is_traced_with_what_went_in_and_what_the_model_got_back(
     with closing(connect()) as database:
         [run] = runs.recent(database)
         saved, unknown = traces.tool_calls(database, run.id)
-    # What the tool gave back, without the engine's news the newest result carries (here the
-    # reminder to acknowledge the user, after two calls with no SendToUser).
     results = {
         item["call_id"]: json.dumps(
             {k: v for k, v in json.loads(item["output"]).items() if k != "atlas_news"},
@@ -301,12 +294,10 @@ def test_deleting_an_earlier_chat_keeps_the_texts_a_later_chats_trace_shares_wit
     with closing(connect()) as database:
         [run] = runs.recent(database)
         [call] = _run_calls(database, run.id)
-        # The same tools went with both chats' calls: the later chat's Trace still has them.
         assert _asked(traces.sent(database, call.id)) == _asked(fake_openai.requests[1])
 
 
 def test_every_call_a_chat_makes_carries_its_run(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    # Old Atlas's join keys were silently empty on every card for weeks (its ADR-1081).
     remember = {"action": "write", "section": "Notes", "fact": "Covers the Nordics."}
     fake_openai.reply('{"title": "Nordics"}', when=is_title_call)
     fake_openai.reply(ToolCall("UpdateMemory", remember, call_id="call-1"))

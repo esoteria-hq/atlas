@@ -84,7 +84,6 @@ async def test_whole_replay_preserves_routine_and_continuation_authority(
             assert note["user_directions"] == []
 
 
-# MEDIA lines are published only for a chat that names files so, one without SendToUser.
 @pytest.mark.usefixtures("streaming_chat")
 async def test_replay_does_not_automatically_publish_named_files(
     fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
@@ -126,8 +125,6 @@ async def test_a_resumed_answer_replays_the_history_at_that_runs_start(
     from tests.fakes.fake_openai import conversation
 
     with closing(connect()) as database:
-        # The test's clock, not the wall's: the answer is continued and claimed at NOW, so its
-        # runs are timed by NOW too; timed by the wall, the rerun broke once it passed NOW.
         agent = Agent(
             database,
             fake_openai.client(),

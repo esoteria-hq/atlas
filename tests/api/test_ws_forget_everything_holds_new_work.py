@@ -1,9 +1,4 @@
-"""Atlas starts no new work while Forget everything runs, and carries on once it's done: a routine's
-run and a chat coming partway through Forget everything wait, the chat told so, and first
-discovery's next look at a forgotten email, let come partway, comes only once it has finished,
-since every background loop is stopped meanwhile; so none keeps what it read, and then each runs
-as it would have (docs/adr/2026-11-09-forget-everything-holds-new-work.md). An answer held the
-same way: `test_ws_held_runs_keep_their_message.py`."""
+"""Atlas starts no new work while Forget everything runs, and carries on once it's done."""
 
 import asyncio
 import threading
@@ -35,12 +30,8 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.google_data import Mail
 from tests.waits import HANG_GUARD, until
 
-# What Sarah's email asked, which first discovery read before Forget everything and its next
-# look reads again.
 SARAH_ASKED = "Please send the Northwind order form by Friday"
-# What Dana's email said, which the routine's run reads.
 SAM = "Sam Lee is now CEO of Acme"
-# What Lee's email said, which the user's chat reads.
 PRIYA = "Priya Rao joined Globex as CFO"
 WORDS = (SARAH_ASKED, SAM, PRIYA)
 ASKED = "What did Lee tell me about Globex?"
@@ -49,9 +40,6 @@ SAYS = "Atlas will start on this once Forget everything has finished."
 
 @dataclass
 class Partway:
-    """Forget everything held after its last step until `go_on`; `reached` once it is, and what
-    each of `WORDS` was left in (table: rows) as it finished."""
-
     reached: threading.Event = field(default_factory=threading.Event)
     go_on: threading.Event = field(default_factory=threading.Event)
     left: dict[str, dict[str, int]] = field(default_factory=dict[str, dict[str, int]])
@@ -72,13 +60,11 @@ def partway(monkeypatch: pytest.MonkeyPatch) -> Iterator[Partway]:
         (*forget_everything.DECLARED, Step("partway", Phase.AFTER_EVERY_RUN, wait)),
     )
     yield held
-    # A test that fails partway lets Forget everything finish, so the engine can stop.
     held.go_on.set()
 
 
 @pytest.fixture
 def next_look(monkeypatch: pytest.MonkeyPatch) -> threading.Event:
-    """First discovery's look after its first waits until the test lets it come."""
     collect = first_discovery.collect
     let = threading.Event()
 
@@ -102,8 +88,6 @@ def app_options() -> dict[str, Any]:
 
 @pytest.fixture
 def other(client: TestClient) -> Iterator[Rpc]:
-    """A second window on the engine, for what happens while the first waits on Forget
-    everything."""
     with client.websocket_connect("/ws") as socket:
         yield Rpc(socket)
 
@@ -138,7 +122,6 @@ def _mail(google: FakeGoogle, clock: MovableClock) -> None:
 
 
 def _first_look(rpc: Rpc, browser: TestClient, google: FakeGoogle, model: FakeOpenAI) -> None:
-    """Connecting the mailbox starts first discovery, whose first look brings Sarah's ask."""
     model.fallback_reply(
         "No further independent supported finding remains.",
         when=lambda body: any(t["name"] == "PublishFirstDiscovery" for t in body.get("tools", [])),
@@ -165,8 +148,6 @@ def _first_look(rpc: Rpc, browser: TestClient, google: FakeGoogle, model: FakeOp
 
 
 def _routine(rpc: Rpc, model: FakeOpenAI) -> str:
-    """A weekly routine whose run reads Dana's email; its id."""
-
     def in_its_run(body: dict[str, Any]) -> bool:
         return "This run of Weekly news" in str(body.get("input"))
 
@@ -188,8 +169,6 @@ def _routine(rpc: Rpc, model: FakeOpenAI) -> str:
 
 
 def _chat(rpc: Rpc, model: FakeOpenAI) -> str:
-    """The user asks in a new chat what Lee said, which Atlas reads Lee's email for; the chat."""
-
     def in_the_chat(body: dict[str, Any]) -> bool:
         return ASKED in str(body.get("input"))
 
@@ -225,8 +204,6 @@ def test_work_that_comes_while_forget_everything_runs_waits_until_it_has_finishe
 
     forgetting = rpc.send("rep.forget")  # allow-word: rep - the method's name
     assert partway.reached.wait(HANG_GUARD)
-    # Partway through: first discovery's next look may come, the user runs the routine and asks
-    # in a new chat.
     next_look.set()
     run = str(other.call("routine.run", {"routine_id": routine})["task_id"])
     chat = _chat(other, fake_openai)
@@ -235,9 +212,7 @@ def test_work_that_comes_while_forget_everything_runs_waits_until_it_has_finishe
     partway.go_on.set()
     rpc.answer(forgetting)
 
-    # None read anything while Forget everything ran.
     assert partway.left == {words: {} for words in WORDS}
-    # Once it finished, each ran as it would have.
     assert settled(rpc, run)["task"]["status"] == "completed"
     _answered(rpc, chat)
     until(

@@ -1,13 +1,5 @@
-"""Every call Auto Review checks as it runs leaves a receipt once it ran (.scratch/approvals-auto-
-review/issues/07), over /ws with a scripted reviewer: typing and clicking on a website on the
-cloud computer (never a hover), a Subagent launch, a routine saved, a skill saved. Each names what
-let it go (Auto Review, the user's rule, their Allow on its card, or their Allow once on a call of
-its kind earlier in the request) on What Atlas did; one run's actions on a website are one line,
-not one per click. A page Atlas only opened, like its commands and deletes, is its own working and
-leaves no line. Only what acted on a website with no card of its own is one of Home's Results; a
-routine or skill saved and a Subagent launch are Atlas's own work, and aren't. A call that was
-blocked and never ran leaves none. An app change an Allow once earlier in the request let go says
-so too, never "you asked"."""
+"""Every call Auto Review checks as it runs leaves a receipt once it ran, over /ws with a
+scripted reviewer."""
 
 import json
 from typing import Any
@@ -71,7 +63,6 @@ def _chat(fake_openai: FakeOpenAI, rpc: Rpc, *calls: ToolCall, text: str) -> lis
 
 
 def _receipts(rpc: Rpc) -> list[Json]:
-    """What Atlas did beyond its answers, newest first."""
     records = rpc.call("trail.list", {"kind": "did"})["records"]
     return [record for record in records if not record["answer"]]
 
@@ -89,11 +80,8 @@ def test_one_runs_actions_on_a_website_are_one_receipt_naming_auto_review(
         ToolCall("ClickElement", {"ref": 21}),
     )
 
-    # The computerUse Subagent's actions are one receipt, beside the one for starting it.
     [receipt] = [r for r in _receipts(rpc) if not r["text"].startswith("Started on ")]
     assert receipt["text"] == "Acted on crm.test on the cloud computer"
-    # The typing and the click; opening the page is Atlas's working and the hover is never
-    # reviewed.
     assert receipt["detail"] == "2 steps"
     assert receipt["by"] == {"kind": "auto_review", "name": None}
     assert (receipt["out"], receipt["went_without_card"]) == (True, True)
@@ -102,8 +90,6 @@ def test_one_runs_actions_on_a_website_are_one_receipt_naming_auto_review(
 def test_pages_atlas_only_opened_leave_no_line_and_are_no_result(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Live 2026-11-07 three pages opened on github.com were "Acted on github.com on the cloud
-    # computer" on Home's Today's output, and counted as acting in the user's name.
     browse(fake_openai, rpc, "Read Priya's CRM record", ToolCall("OpenUrl", {"url": LEADS}))
 
     assert [r for r in _receipts(rpc) if not r["text"].startswith("Started on ")] == []
@@ -121,7 +107,6 @@ def test_a_routine_saved_under_the_users_rule_names_the_rule_and_is_no_result(
     [receipt] = _receipts(rpc)
     assert receipt["text"] == "Saved the routine “Acme pricing watch”"
     assert receipt["by"] == {"kind": "rule", "name": RULE}
-    # Setting up Atlas's own work, which nothing outside sees, is no Result on Home.
     assert (receipt["out"], receipt["went_without_card"]) == (False, False)
 
 
@@ -134,12 +119,9 @@ def test_a_skill_auto_review_allowed_is_no_result(fake_openai: FakeOpenAI, rpc: 
     )
 
     [receipt] = _receipts(rpc)
-    # The app never shows skills: Atlas learned how to do something.
     assert receipt["text"] == "Learned how to do “Pricing notes”"
     assert receipt["by"] == {"kind": "asked", "name": None}
     assert receipt["went_without_card"] is False
-    # Live run 2026-11-25-20-14-13-87321: its row opened the chat, not a receipt as the weekly
-    # review's own saves do; the receipt leads to the chat.
     assert receipt["done_for_you"] is True
     assert receipt["link"]["to"] == "session"
 
@@ -157,8 +139,6 @@ def test_a_skill_saved_by_a_name_in_words_keeps_its_hyphen(
     _chat(fake_openai, rpc, ToolCall("UpdateSkill", write), text="Save how I write one-pagers")
 
     [receipt] = _receipts(rpc)
-    # Live run 2026-11-26-05-23-21-7047: a chat's save read "one pager", the name's hyphen taken
-    # for a space between words.
     assert receipt["text"] == "Learned how to do “Renewal one-pager”"
 
 
@@ -174,7 +154,6 @@ def test_a_subagent_launch_has_its_receipt_but_isnt_a_result(
     _chat(fake_openai, rpc, ToolCall("Task", job), text="Find Acme's pricing page")
 
     [receipt] = [r for r in _receipts(rpc) if r["text"].startswith("Started on ")]
-    # Its words are the user's, never "Subagent" (live 2026-11-03).
     assert receipt["text"] == "Started on “Find Acme's pricing page”"
     assert receipt["by"] == {"kind": "asked", "name": None}
     assert receipt["went_without_card"] is False

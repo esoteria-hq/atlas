@@ -1,7 +1,4 @@
-"""The month at a glance on the engine: `worth.tally` says what the cards that went out in the
-rep's month are worth (each deal once, Grow and Save, never a currency added to another) and how
-many cards went with no money to point to, its answers. Routine potential now requires canonical
-financial research."""
+"""The month at a glance on the engine."""
 
 import json
 import time
@@ -38,12 +35,10 @@ def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
 
 @pytest.fixture(autouse=True)
 def pilot() -> None:
-    """Priya at Acme, on Acme's open pilot deal of $40,000 read from HubSpot."""
     write_pilot()
 
 
 def chat_card(fake_openai: FakeOpenAI, rpc: Rpc, email: Json = TO_PRIYA) -> Json:
-    """The email card a chat run proposed, waiting for the user's yes as the turn ends."""
     rpc.settle_review_turns()
     fake_openai.reply(ToolCall("email_send", email, call_id="call-1"))
     fake_openai.reply("Drafted it for your yes.")
@@ -55,7 +50,6 @@ def chat_card(fake_openai: FakeOpenAI, rpc: Rpc, email: Json = TO_PRIYA) -> Json
 
 
 def approve(rpc: Rpc, card: Json) -> None:
-    """The rep's yes, and the card going out."""
     rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
     status = "sending"
     while status in ("pending", "sending"):
@@ -66,7 +60,6 @@ def approve(rpc: Rpc, card: Json) -> None:
 
 
 def tally_once(rpc: Rpc, answers: int) -> Json:
-    """The month's tally once it counts `answers`."""
     deadline = time.monotonic() + HANG_GUARD
     while (tally := rpc.call("worth.tally"))["answers"] != answers:
         assert time.monotonic() < deadline, tally
@@ -74,15 +67,12 @@ def tally_once(rpc: Rpc, answers: int) -> Json:
     return tally
 
 
-# The user, 2026-11-06: "25 answers" counted every chat reply. An answer is a card's tag (no money
-# to point to), so the month's answers are the cards that went with no Grow or Save figure.
 def test_the_month_counts_what_went_out_and_the_cards_with_no_money_as_answers(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
     fake_openai.reply("Acme is at Proposal.")
     rpc.submit(rpc.call("session.create")["session_id"], "Where is Acme?")
     waiting = chat_card(fake_openai, rpc)
-    # A chat reply is no answer, and nothing has gone out yet.
     assert rpc.call("worth.tally") == {"month": "2026-10", "figures": [], "answers": 0}
 
     approve(rpc, waiting)
@@ -170,6 +160,6 @@ def test_a_routine_does_not_import_legacy_sent_deal_stakes_as_financial_value(
     assert listed == {routine["id"]: [], quiet["id"]: []}
     assert listing["worth"] == []
     assert rpc.call("financial.summary")["realized"] == []
-    assert rpc.call("worth.tally")["figures"] == [PILOT]  # Legacy compatibility only.
+    assert rpc.call("worth.tally")["figures"] == [PILOT]
     rpc.call("routine.set", {"routine_id": routine["id"], "enabled": False})
     assert rpc.call("routine.list")["worth"] == []

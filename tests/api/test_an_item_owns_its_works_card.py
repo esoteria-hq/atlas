@@ -1,9 +1,4 @@
-"""An Open item owns the card of Atlas's own work from the work's first write of it
-(.scratch/acts-ahead/issues/01-an-item-owns-its-works-card-from-the-first-write.md): a Wake-up
-that wrote its item and waits on a draft shows on the item's Live card line, so closing the item
-from other work takes the draft with it, and merging the item hands the card to the item it was
-merged into, where later work joins or withdraws it. A run's later writes to another item leave
-its card where it is, and the user's own work claims no card."""
+"""An Open item owns the card of Atlas's own work from the work's first write of it."""
 
 import json
 import time
@@ -42,7 +37,6 @@ NEWS = "Dana also wants the pricing sheet before Friday."
 
 
 def written(fake_openai: FakeOpenAI) -> list[str]:
-    """The Open items the runs' UpdateOpenItems calls wrote, by id, in the order first written."""
     found: list[str] = []
     for request in fake_openai.requests:
         for part in conversation(request):
@@ -70,8 +64,6 @@ def block(item: str) -> str:
 
 
 def waiting_wake_up(rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI) -> tuple[Json, str]:
-    """A Wake-up that wrote its Open item, then proposed a comment and waits on it with no card
-    published: (its card, its item)."""
     hold_what_reaches_people(fake_openai)
     ambient(rpc, browser)
     account = rpc.call("connection.list")["connections"][-1]["id"]
@@ -156,8 +148,6 @@ def test_closing_the_item_from_other_work_withdraws_its_waiting_draft(
 
 
 def merged(rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI) -> tuple[Json, str, str]:
-    """A waiting Wake-up's item closed by a later Wake-up as merged into another item: (the
-    waiting card, its first item, the item it was merged into)."""
     card, item = waiting_wake_up(rpc, browser, fake_openai)
     kept = an_open_item("northwind-order-form", "Dana needs the signed order form.")
     closing_it = {
@@ -277,7 +267,6 @@ def test_a_run_that_writes_a_second_item_keeps_its_card_on_its_first(
 
 
 def quiet_wake_up() -> str | None:
-    """The Wake-up that ended quietly, with no Open item, by its card's id."""
     with closing(connect()) as database:
         row = database.execute(
             "SELECT c.task_id FROM execution_cards c JOIN tasks t ON t.id=c.task_id "

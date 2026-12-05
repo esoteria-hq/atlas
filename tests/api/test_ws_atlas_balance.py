@@ -1,5 +1,6 @@
-"""The rep's Atlas balance over /ws (`balance.read`): the $1,000.00 testing grant on every Profile,
-new or migrated before the grant existed, and Atlas's own internal cost records never moving it."""
+"""The user's Atlas balance over /ws (`balance.read`): the $1,000.00 testing grant on every
+Profile, new or migrated before the grant existed, and Atlas's own internal cost records never
+moving it."""
 
 import shutil
 from collections.abc import Iterator
@@ -14,9 +15,8 @@ from atlas.store import db
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
-ONE_THOUSAND_DOLLARS = 1_000_000_000  # in millionths of a dollar
+ONE_THOUSAND_DOLLARS = 1_000_000_000
 
-# The first migration that knows the Atlas balance: a Profile migrated before it has none.
 BALANCE_ARRIVES = "202610151900"
 
 
@@ -35,7 +35,6 @@ def test_a_new_profile_starts_with_the_testing_grant(rpc: Rpc) -> None:
 
 @pytest.fixture
 def profile_before_the_balance(tmp_path: Path) -> Iterator[None]:
-    """This Profile's database as a release before the Atlas balance left it."""
     previous = tmp_path / "before-the-balance"
     previous.mkdir()
     for migration in db.MIGRATIONS.glob("*.sql"):

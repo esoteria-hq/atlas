@@ -1,8 +1,4 @@
-"""Every file Atlas makes is checked before the user gets it, however it was made: a Word,
-PowerPoint or PDF file published from the cloud computer is drawn and looked at and its text read
-back, as `WriteDocument`'s are; checks that fail or can't run leave it unfinished, never placed
-in the user's drive, and the result tells the model what failed
-(.scratch/files-and-documents/issues/04-every-file-atlas-makes-is-checked.md)."""
+"""Every file Atlas makes is checked before the user gets it, however it was made."""
 
 import io
 
@@ -49,7 +45,6 @@ def test_a_word_file_from_the_cloud_computer_is_drawn_looked_at_and_read_back(
 
     checks = result["verification"]
     assert isinstance(checks, dict)
-    # Nothing was asked of a file made in the terminal, so its content has nothing to match.
     assert (checks["structure"], checks["content"], checks["layout"]) == (
         "passed",
         "not_applicable",

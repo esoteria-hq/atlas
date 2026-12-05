@@ -64,7 +64,6 @@ def test_meeting_followup_can_redirect_work_without_handing_back_the_private_scr
     answer = ask_about_meeting(
         rpc, {"meeting_id": meeting_id, "text": "Use the meeting notes instead"}
     )
-    # The follow-up carries the meeting's own task on; no new one, and the Screen stays the user's.
     assert len([t for t in rpc.call("task.list")["tasks"] if not t["parent_id"]]) == 1
     assert answer["text"] == "I'll work from the meeting notes instead."
 

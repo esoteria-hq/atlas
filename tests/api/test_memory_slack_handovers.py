@@ -1,9 +1,4 @@
-"""The user's own Slack messages reach memory over /ws (.scratch/atlas-memory/spec.md, The Rolodex:
-the hand-over; docs/adr/2026-10-31-each-source-is-read-by-one-job.md): the day's Rolodex reading,
-which reads Slack, hands a lasting fact the user wrote there to the memory upkeep, and the next
-upkeep moves it in with the Slack message as its evidence and source. Code checks the message
-against what the reading already read, never reading Slack's history again: someone else's
-message, a quoted line and a shared message are refused, and so is a message it never read."""
+"""The user's own Slack messages reach memory over /ws."""
 
 import json
 import time
@@ -61,7 +56,6 @@ def link(channel_id: str, message_ts: str) -> str:
     return f"https://esoteria.slack.com/archives/{channel_id}/p{message_ts.replace('.', '')}"
 
 
-# The user's own message in #deals, Sam's, the user quoting Sam, and the user sharing Priya's.
 SAID, SAMS, QUOTING, SHARING = ts(10), ts(10, 5), ts(10, 10), ts(10, 15)
 DEALS = (
     PRIYA,
@@ -128,7 +122,6 @@ def _you_said(message_link: str, words: str, learning: str) -> ToolCall:
 
 
 def _answers(fake_openai: FakeOpenAI, tool: str) -> list[Json]:
-    """What each call of `tool` answered, in order."""
     calls: set[str] = set()
     answered: dict[str, Json] = {}
     for body in fake_openai.requests:
@@ -147,7 +140,6 @@ def _history_reads(fake_slack: FakeSlack) -> int:
 def _the_days_reading(
     fake_openai: FakeOpenAI, clock: MovableClock, *calls: ToolCall, day: int = 9
 ) -> list[Json]:
-    """The day's reading at 21:00 makes `calls`; what SubmitUserFact answered."""
     for call in calls:
         fake_openai.reply(call)
     fake_openai.reply("Read today's Slack.")
@@ -163,7 +155,6 @@ READ_DEALS = ToolCall("ReadSlackConversation", {"channel": "deals"})
 def _the_upkeep_moves_billing_in(
     fake_openai: FakeOpenAI, clock: MovableClock, home: Path, handed: str
 ) -> None:
-    """The 22:15 upkeep moves the handed-over line `handed` into Facts."""
     fake_openai.reply(
         {
             "learnings": [
@@ -206,7 +197,6 @@ def test_a_lasting_fact_the_user_wrote_in_slack_reaches_memory_facts_with_slack_
     )
 
     assert "error" not in told
-    # The reading read #deals once; the hand-over read no Slack history of its own.
     assert _history_reads(fake_slack) == 1
     [handed] = _daily(isolated_home)
     assert (handed["where"], handed["message_id"], handed["words"], handed["status"]) == (
@@ -277,11 +267,8 @@ def test_someone_elses_slack_message_a_quoted_line_and_a_shared_message_never_be
         fake_openai,
         clock,
         READ_DEALS,
-        # Sam's own message is his, not the user's.
         _you_said(link("C0DEALS", SAMS), "Our discount cap is 15%", "Discounts cap at 15%"),
-        # The user quoting Sam: the quote is still Sam's.
         _you_said(link("C0DEALS", QUOTING), "Our discount cap is 15%", "Discounts cap at 15%"),
-        # The user sharing Priya's message: what it shares is hers.
         _you_said(
             link("C0DEALS", SHARING),
             "you give every customer 40% off",
@@ -306,8 +293,7 @@ def test_a_slack_message_the_reading_never_read_is_refused_without_reading_slack
     clock: MovableClock,
     isolated_home: Path,
 ) -> None:
-    """The user did write it, but this reading never read it: code never reads Slack's history
-    to check, which Slack allows an app outside its Marketplace about once a minute."""
+    # Slack lets an app outside its Marketplace read history about once a minute.
     _slack_connected(rpc, browser, fake_slack)
 
     [told] = _the_days_reading(
@@ -415,7 +401,6 @@ def test_forget_takes_a_slack_line_out_and_the_reading_cannot_hand_it_over_again
     assert forgot["still_in"] == []
     assert lines_on_disk(isolated_home, "MEMORY.md") == []
     assert [line for line in _daily(isolated_home) if "annual" in json.dumps(line)] == []
-    # The next day's reading reads the same message again: the marked topic is refused.
     *_, told = _the_days_reading(fake_openai, clock, READ_DEALS, billing, day=10)
     assert "forget" in told["error"]
     assert _daily(isolated_home) == []

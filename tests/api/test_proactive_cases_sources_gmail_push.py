@@ -45,7 +45,6 @@ def test_a_gmail_push(
     from tests.fakes.google_data import Mail
 
     callback, sender = gmail_door(rpc, browser, fake_google, fake_openai, clock)
-    # Gmail's watch is set up and its first read done: from now on only a notice reads mail.
     wait_watches(fake_google, 1)
     nothing_on_its_way(rpc, fake_openai)
     if before.startswith("off"):

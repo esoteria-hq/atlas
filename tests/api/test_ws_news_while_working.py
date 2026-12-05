@@ -1,6 +1,5 @@
-"""What the user does while Atlas works reaches its next step once, written into the
-conversation (docs/adr/2026-10-22-the-conversation-is-written-once.md): engine-owned atlas_news
-on the newest tool result, never in the app's voice and never a note rebuilt on every call."""
+"""What the user does while Atlas works reaches its next step once, written into the conversation
+(docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
 
 import json
 import time

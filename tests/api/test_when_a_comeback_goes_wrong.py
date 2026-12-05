@@ -1,8 +1,4 @@
-"""When a Comeback goes wrong: Try again on the stuck card of a Comeback that failed twice comes
-back again in its chat; a run that lost its lease carries the same turn on, with no second; a chat
-deleted while its Comeback runs ends that turn and a later check falls back to a Wake-up; Forget
-everything takes the Comeback's row and turn with the rest
-(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+"""When a Comeback goes wrong."""
 
 from contextlib import closing
 from datetime import datetime
@@ -41,7 +37,6 @@ def clock() -> MovableClock:
 
 
 def _first_end(item: str, now: float) -> str:
-    """How the item's first inbox row (its Comeback's) ended, as the row's end says it."""
     with closing(connect()) as database:
         (row,) = database.execute(
             "SELECT id FROM proactive_observations WHERE source='atlas.check' "
@@ -132,8 +127,6 @@ def test_a_comeback_that_lost_its_lease_carries_the_same_turn_on(
 def test_a_chat_deleted_while_its_comeback_runs_hands_its_check_to_a_wake_up(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """With nobody setting a new check: the item's check is set again by itself, and the next
-    pass starts its Wake-up, whose card reaches Needs you."""
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
     stall = Hold()
@@ -163,7 +156,6 @@ def test_a_chat_deleted_while_its_comeback_runs_hands_its_check_to_a_wake_up(
 def test_a_chat_deleted_while_its_comeback_waits_for_a_place_hands_its_check_to_a_wake_up(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """The same as a running one: deleting the whole chat is no Stop of the item."""
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
     taken = one_place(rpc, fake_openai, clock)

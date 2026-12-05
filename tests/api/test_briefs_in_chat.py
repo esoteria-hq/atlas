@@ -26,7 +26,6 @@ def test_chat_requests_use_same_generation_and_retained_document(
     fake_openai.reply("Today: call Acme first.")
     fake_openai.reply("Your brief is ready.")
     session = rpc.call("session.create")["session_id"]
-    # No brief stands for today yet, so asking writes one.
     rpc.submit(session, "Give me a fresh morning brief")
     generated = tool_output(fake_openai, "make-brief")
     assert generated["body"] == "Today: call Acme first."
@@ -39,8 +38,6 @@ def test_chat_requests_use_same_generation_and_retained_document(
 def test_a_chat_asking_for_todays_brief_gets_the_one_written_not_another(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # Live 2026-10-22 "how is my day lined up today?" wrote a second morning brief beside the
-    # 6 am one.
     from tests.api.tool_runs import tool_output
     from tests.fakes.fake_openai import ToolCall
 
@@ -169,7 +166,6 @@ def test_a_chat_asking_for_todays_brief_while_it_waits_on_the_user_gets_that_one
     fake_openai.reply("Today: call Acme first.")
     first = rpc.call("brief.generate", {"kind": "morning"})
     wait_documents(rpc, 1)
-    # The 6 am brief waits on the user's answer to a question it asked.
     with closing(connect()) as database:
         database.execute("UPDATE briefs SET body='' WHERE id=?", (first["document_id"],))
         database.execute(
@@ -256,7 +252,6 @@ def test_a_chat_asking_for_a_meeting_recorded_again_gets_a_write_up_of_the_new_r
     [old] = wait_documents(rpc, 1)
     fake_openai.reply("The second take: pricing agreed.")
     record(b"audio again", 14, meeting_id)
-    # The new recording's own write-up lands first, as it does when Atlas writes it unasked.
     end = time.monotonic() + HANG_GUARD
     while time.monotonic() < end and not any(
         d["id"] != old["id"] for d in rpc.call("document.list")["documents"]

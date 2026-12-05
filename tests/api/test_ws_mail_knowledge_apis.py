@@ -60,7 +60,6 @@ class MailKnowledgeApis:
 
 
 def mail_knowledge_providers(vendor: MailKnowledgeApis) -> Providers:
-    """External HTTP boundary for the socket tests and throwaway app verification."""
     http = httpx.AsyncClient(transport=httpx.MockTransport(vendor.answer))
     return Providers(
         *(Provider(OAuthApp(p, p, "", "", "", "", ()), http) for p in ("agentmail", "glean"))
@@ -81,7 +80,6 @@ def mail_knowledge_engine(fake_openai: FakeOpenAI) -> Iterator[tuple[Rpc, MailKn
 
 
 def connect_mail(rpc: Rpc) -> Json:
-    """Connect an inbox-scoped key without demanding organization-wide permissions."""
     added = rpc.call(
         "connection.add_key",
         {
@@ -111,7 +109,6 @@ def test_mail_connection_verifies_only_the_selected_regional_inbox_and_loads_its
 
 
 def connect_glean(rpc: Rpc, tenant: str = "https://acme-be.glean.com") -> Json:
-    """Connect the token's authenticated self, including the provider's SSO fallback."""
     added = rpc.call(
         "connection.add_key",
         {"connector": "glean", "key": "user-key", "settings": {"tenant": tenant}},

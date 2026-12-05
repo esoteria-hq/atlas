@@ -1,7 +1,6 @@
 """The verify-atlas sample world's Link purchase (`seed-world.py --link`, under the productivity
-fixture's scripted Link) is one the engine's `link.purchases` job follows as it follows a real one:
-Link still waits for the user, so the card waits, an engine restart included, and its Cancel
-cancels the spend request in Link."""
+fixture's scripted Link) is one the engine's `link.purchases` job follows as it follows a real
+one."""
 
 import importlib.util
 import runpy
@@ -30,13 +29,11 @@ SKILL = Path(__file__).resolve().parents[2] / ".claude/skills/verify-atlas"
 
 @pytest.fixture
 def app_options() -> dict[str, Any]:
-    # The engine looks for its due jobs every hundredth of a second; the clock says when.
     return {"look_every": 0.01}
 
 
 @pytest.fixture
 def seeded_link(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
-    """The skill's `seeded_link.py`, the one seed-world.py imports beside it."""
     specification = importlib.util.spec_from_file_location("seeded_link", SKILL / "seeded_link.py")
     assert specification and specification.loader
     module = importlib.util.module_from_spec(specification)

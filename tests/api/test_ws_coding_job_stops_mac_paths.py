@@ -29,7 +29,6 @@ def test_every_way_a_task_stops_ends_a_claude_code_job_on_the_mac(
 
         stop_on_the_mac(path, rpc, fake_openai, clock, mac, (session, task["id"], job_id))
 
-        # Ended there once: no pass asks the Mac again.
         assert mac.asks_nothing_for(1.5), mac.strays
     [card] = rpc.call("coding_job.list", {"session_id": session})["cards"]
     assert card["state"] == "stopped"

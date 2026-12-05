@@ -1,7 +1,5 @@
-"""Linear's words are never the user's, and an event's wake never carries the trusted
-routine marker: a routine's run a Linear delivery started and a Wake-up Linear's news started
-count as woken by someone else's message, so each routine change they make waits on its Allow or
-Deny card (.scratch/coding-agents/issues/12-github-routines-and-babysit-this-pull-request.md)."""
+"""Linear's words are never the user's, and an event's wake never carries the trusted routine
+marker."""
 
 from pathlib import Path
 from typing import Any

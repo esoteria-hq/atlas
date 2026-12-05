@@ -1,7 +1,4 @@
-"""An email routine's filters and the sender's checks: an email failing them wakes no routine and
-reaches ambient work, one passing them by an aligned signature wakes it, an authenticated one still
-runs when only its about check fails, and a body that can't be read, or a message missing from its
-thread, keeps the sender's checks without judging the topic."""
+"""An email routine's filters and the sender's checks."""
 
 import time
 

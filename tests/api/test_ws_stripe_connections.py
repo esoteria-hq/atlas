@@ -1,9 +1,4 @@
-"""Connecting Stripe, one `stripe` provider two ways: a Stripe admin installs Esoteria's Stripe App
-in one click (Stripe Apps OAuth, the code exchanged with Esoteria's secret key from the key file,
-hour-long access refreshed with a refresh token Stripe rotates), or any rep pastes a restricted,
-agent-tagged key their admin made, tested with one read of the account it is for. Either way the
-connection is the Stripe account. Without Esoteria's app in the key file only the key is offered.
-Stripe is off until the profile switches it on."""
+"""Connecting Stripe, one `stripe` provider two ways."""
 
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -38,7 +33,6 @@ def add_key(rpc: Rpc, key: str = KEY) -> dict[str, object]:
 
 
 def install(rpc: Rpc, browser: TestClient, fake_stripe: FakeStripe) -> str:
-    """An admin of Acme's Stripe installs Esoteria's app: the page the browser comes back to."""
     url = rpc.call("connection.start", {"provider": "stripe"})["url"]
     return browser.get("/oauth/callback", params=fake_stripe.returned(url, ACME)).text
 
@@ -265,7 +259,6 @@ def test_removing_stripe_forgets_its_key(
 
 
 def _files_holding(home: Path, secret: bytes, outside: str | None = None) -> list[Path]:
-    """Every file under `home` holding `secret`, but those in the folder named `outside`."""
     return [
         path
         for path in home.rglob("*")

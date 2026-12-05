@@ -1,5 +1,5 @@
 """Connecting HubSpot: HubSpot's page asking for Atlas's scopes, the sign-in's return finding the
-rep's own HubSpot user, one connection per account and user, listing it with its account, and
+user's own HubSpot user, one connection per account and user, listing it with its account, and
 removing it (Atlas signed out at HubSpot first)."""
 
 import json
@@ -26,18 +26,15 @@ EVERY_HUBSPOT_SCOPE = {
 
 MAYA = HubSpotUser("301", 9001, "Maya@Northwind.io", "Maya", "Chen")
 JORDAN = HubSpotUser("302", 9002, "jordan@northwind.io", "Jordan", "Lee")
-# Unix seconds of the test clock (2026-10-09 15:00 UTC).
 NOW = 1_791_558_000.0
 
 
 def hubspot_query(rpc: Rpc) -> dict[str, str]:
-    """Press Connect HubSpot: the query on HubSpot's page's link."""
     url: str = rpc.call("connection.start", {"provider": "hubspot"})["url"]
     return dict(parse_qsl(urlsplit(url).query))
 
 
 def connect_hubspot(rpc: Rpc, browser: TestClient, fake: FakeHubSpot, user: HubSpotUser) -> str:
-    """Connect HubSpot as `user` through HubSpot's page; the page's text."""
     code = f"code-{user.owner_id}-{len(fake.requests)}"
     fake.accept_code(code, user)
     state = hubspot_query(rpc)["state"]

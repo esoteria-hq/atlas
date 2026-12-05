@@ -1,7 +1,4 @@
-"""The day's starters a new chat offers (`starters.today`): written ahead by one side call from what
-Atlas knows of the user and their day, read at once whatever the model is doing, each from-the-day
-starter shown only while the fact it rests on stands, at most one call every ten minutes, none
-kept when the call fails, and none after Forget everything."""
+"""The day's starters a new chat offers (`starters.today`)."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -79,7 +76,6 @@ def written(fake: FakeOpenAI, *from_day: Json, to_try: tuple[Json, ...] = ()) ->
 
 
 def read_once_written(rpc: Rpc) -> Json:
-    """The starters once Atlas has written them."""
     return until(lambda: (got := rpc.call("starters.today")) and not got["preparing"] and got)
 
 
@@ -99,7 +95,6 @@ def test_a_read_never_waits_and_two_reads_in_a_row_make_one_call(
         "again_in": None,
     }
     hold.wait_reached()
-    # Still writing: the second read waits on nothing and asks for nothing more.
     assert rpc.call("starters.today") == {
         "from_day": [],
         "to_try": [],
@@ -137,8 +132,6 @@ def test_the_call_reads_the_user_and_their_day_and_assumes_no_job(
 
 
 def test_the_starters_are_told_what_the_chips_are_of_someone_left_out() -> None:
-    """The review on 2026-11-19 (F5): the starters' prompt did not forbid a draft to someone Left
-    out, as the chips' does."""
     left_out = "Never suggest a draft or message to someone Left out: Atlas drafts nothing to them."
 
     assert left_out in " ".join(CHIPS.split())
@@ -160,7 +153,7 @@ def test_a_meeting_that_starts_takes_its_starter_and_ten_minutes_pass_before_the
     written(fake_openai, PREP, to_try=(INVESTOR_UPDATE,))
     read_once_written(rpc)
 
-    clock.now = NOW + timedelta(minutes=6)  # the meeting has started
+    clock.now = NOW + timedelta(minutes=6)
 
     assert rpc.call("starters.today") == {
         "from_day": [],
@@ -187,8 +180,6 @@ def test_a_meeting_that_starts_takes_its_starter_and_ten_minutes_pass_before_the
 def test_a_new_memory_line_asks_again_after_a_minute_not_ten(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock, isolated_home: Path
 ) -> None:
-    """Live 2026-11-18 a new user's first read kept empty starters, and once their memory filled
-    the new chat showed the fixed lines for ten minutes."""
     written(fake_openai, PREP)
     read_once_written(rpc)
 
@@ -206,8 +197,6 @@ def test_a_new_memory_line_asks_again_after_a_minute_not_ten(
 def test_a_read_says_when_starters_it_is_owed_may_be_written(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock, isolated_home: Path
 ) -> None:
-    """Live 2026-11-18 a new chat opened within a minute of a new memory line showed the fixed
-    lines, read nothing again, and showed Atlas's starters only on the next visit."""
     written(fake_openai, PREP)
     assert read_once_written(rpc)["again_in"] is None
 
@@ -321,10 +310,6 @@ def test_a_waiting_draft_decided_takes_its_starter(
 def test_a_starter_on_a_chats_draft_says_that_chat_and_never_needs_you(
     rpc: Rpc, fake_openai: FakeOpenAI, database: sqlite3.Connection
 ) -> None:
-    """The verdict on `db1c5203` (finding 3): a draft Atlas wrote in a chat was a day line "in
-    Needs you", a starter said "Drafted and waiting in Needs you", and once Needs you was empty
-    it said "Nothing is stopping Atlas." and offered that starter. The empty Needs you says the
-    first starter, so none may say Needs you about a card Needs you does not show."""
     chat = "Introduce Luis Moreno to Dana"
     a_draft(database, "dana@keelmarine.com", "Email Dana Kim: Luis Moreno", chat=chat)
     terms = a_draft(database, "dana@keelmarine.com", "Email Dana Kim: Terms")

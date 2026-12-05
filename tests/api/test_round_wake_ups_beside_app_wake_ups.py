@@ -1,8 +1,4 @@
-"""A Wake-up the hourly round starts lives beside the Wake-ups an app's change starts: it starts
-after one working the thread its Open item names (the email thread the item's tools gave, however
-the round typed what it read), and the round is refused a start while the Decision model's Wake-up
-works the item it only guessed (.scratch/round-starts-wake-ups/spec.md, "One way a Wake-up
-starts"; docs/adr/2026-11-15-one-run-per-open-item.md)."""
+"""A Wake-up the hourly round starts lives beside the Wake-ups an app's change starts."""
 
 import time
 from contextlib import closing
@@ -39,8 +35,6 @@ from tests.waits import quiet_for
 
 @pytest.fixture(autouse=True)
 def a_standing_check() -> None:
-    """A round goes over apps that can't tell Atlas of changes and standing checks; give it one,
-    so these rounds have something to do."""
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
@@ -48,7 +42,6 @@ def a_standing_check() -> None:
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(at(3))
 
 
@@ -68,12 +61,10 @@ def app_options(decision_model: FakeTypeSafe) -> dict[str, Any]:
 
 
 def noticed(body: dict[str, Any]) -> bool:
-    """The Wake-up an app's change started (the Decision model's), not one a round started."""
     return is_wake_up(body) and "A change Atlas noticed" in first_message(body)
 
 
 def mail_item(account: str) -> str:
-    """An Open item about the customer's email thread, as a chat's tools named it."""
     with closing(connect()) as database:
         return open_items.add(
             database,
@@ -105,8 +96,6 @@ def an_email_wake_up(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> tuple[str, Hold]:
-    """Google connected, and the customer's email on its thread started a Wake-up that is still
-    working: the account and the hold on that Wake-up."""
     config.save_rep_timezone("UTC")
     fake_openai.reply("Connected account reviewed privately; no useful result.")
     account = connect_google(rpc, browser, fake_google, "user@acme.com")
@@ -137,7 +126,6 @@ def test_a_rounds_wake_up_starts_after_an_email_wake_up_working_its_items_thread
     account, working = an_email_wake_up(rpc, browser, fake_google, fake_openai, clock)
     item = mail_item(account)
     before = len(wake_ups())
-    # What the round read, as it typed it: the message, not the thread its item names.
     read = {"connection_id": account, "product": "Gmail", "record": "message-the-round-read"}
     fake_openai.reply(
         start(item, "The customer is still waiting on the invoice.", read), when=is_round

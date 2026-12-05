@@ -1,9 +1,4 @@
-"""Follow-up changes to a Google Drive file Atlas made: in a later chat the same Sheet, Doc or
-Slides file is found and edited through the Google editing, keeping what the rep typed into it, with
-no card; Docs and Slides edits carry the revision they were worked out from, so a clash with the
-rep's own edit is read again and redone; a moved file is edited where it is; a trashed one is never
-restored, and the change goes into a new Drive file made from the last version Atlas has
-(.scratch/drive-files/issues/09-follow-ups-edit-the-same-google-file.md)."""
+"""Follow-up changes to a Google Drive file Atlas made."""
 
 import json
 from typing import Any
@@ -20,7 +15,6 @@ from tests.fakes.fake_openai import FakeOpenAI, Matcher, ToolCall, conversation
 from tests.fakes.google_data import FOLDER, GOOGLE_DOC, GOOGLE_SHEET, GOOGLE_SLIDES, DriveFile
 from tests.fakes.side_calls import is_side_call
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 type Json = dict[str, Any]
@@ -40,7 +34,6 @@ def placed_as(fake_google: FakeGoogle, google_type: str) -> list[DriveFile]:
 
 
 def close_dates(file_id: str) -> Json:
-    """The model's call adding a close-date column to the Sheet `file_id`."""
     return {
         "method": "sheets.spreadsheets.values.update",
         "parameters": {"spreadsheetId": file_id, "range": "Deals!C1:C2", "valueInputOption": "RAW"},
@@ -57,7 +50,6 @@ def test_a_follow_up_in_a_later_chat_edits_the_same_sheet_keeping_what_the_rep_t
     [sheet] = placed_as(fake_google, GOOGLE_SHEET)
     assert made["drive_file"]["file_id"] == sheet.file_id
     assert "RunGoogleMethod" in made["drive_message"]
-    # The rep typed a new amount into the Sheet in their browser.
     sheet.sheets["Deals"][1][1] = "150"
 
     found = run_tool(fake_openai, rpc, "SearchConnectedFiles", {"name": "Q4 pipeline"}).result
@@ -157,9 +149,6 @@ def test_a_new_version_within_the_same_work_never_goes_into_a_sheet_the_rep_tras
 
 
 def trashing_the_sheet_once(fake_google: FakeGoogle, call_id: str) -> Matcher:
-    """Matches the run's request after the call `call_id` answered, the rep having trashed the
-    Sheet it made in the meantime."""
-
     def answered(body: Json) -> bool:
         if is_side_call(body) or not any(
             item.get("call_id") == call_id and item["type"] == "function_call_output"
@@ -219,7 +208,6 @@ def test_a_doc_or_slides_follow_up_redoes_its_edit_after_the_rep_s_own(
     run_tool(fake_openai, rpc, "WriteDocument", made)
     [file] = placed_as(fake_google, google_type)
     words, slides = file.text, file.slides
-    # The rep edited it in their browser after Atlas last read it, at rev-1.
     file.text += "\nRep's note"
     file.slides += 1
     file.revision += 1
@@ -336,7 +324,6 @@ def test_a_new_version_document_edit_makes_in_the_same_work_looks_for_the_doc_on
 
 
 def output_of(body: Json, call_id: str) -> Json:
-    """What the call `call_id` gave back, as the request `body` carries it."""
     return json.loads(
         next(
             item["output"]
@@ -347,7 +334,6 @@ def output_of(body: Json, call_id: str) -> Json:
 
 
 def lookups_of(fake_google: FakeGoogle, since: int, sheets: list[DriveFile]) -> list[object]:
-    """Each time Atlas looked for one of `sheets` in the drive after the first `since` requests."""
     paths = {f"/drive/v3/files/{sheet.file_id}" for sheet in sheets}
     return [r for r in fake_google.requests[since:] if r.method == "GET" and r.url.path in paths]
 

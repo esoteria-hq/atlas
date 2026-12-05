@@ -1,8 +1,5 @@
 """Proof suite, the Round: each row is data, run through the whole engine on a moved clock
-(`tests/api/proactive_cases_round_tables.py`). No round comes before the user's time zone is known,
-with proactivity off, or with nothing to go over; the user's day start, day end and spacing move the
-rounds; and the day's last round closes the day (`docs/guides/engine/config.md`,
-`proactivity.rounds`)."""
+(`tests/api/proactive_cases_round_tables.py`)."""
 
 import pytest
 

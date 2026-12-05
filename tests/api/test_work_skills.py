@@ -1,6 +1,6 @@
-"""The work skills (ticket 11 in .scratch/skills-upgrade/issues/):
-in a real run `email-management` and `documents` load by name, a documents reference loads by its
-file_path, and the lines the developer decided are false about Atlas never reach the model."""
+"""The work skills: in a real run `email-management` and `documents` load by name, a documents
+reference loads by its file_path, and the lines the developer decided are false about Atlas never
+reach the model."""
 
 from tests.api.rpc import Rpc
 from tests.api.tool_runs import run_tool

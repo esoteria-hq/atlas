@@ -1,7 +1,4 @@
-"""A routine's run manages routines with the `routine` tool, its own included: it ends, reschedules,
-pauses or changes its own routine and sets up follow-ups for its goal, with no card, under the
-same skill-read and 5-minute rules as chat
-(.scratch/routines-rework/issues/06-runs-manage-routines.md)."""
+"""A routine's run manages routines with the `routine` tool, its own included."""
 
 import time
 from datetime import timedelta
@@ -59,8 +56,6 @@ def test_a_timed_run_deletes_its_own_routine_once_finished_and_no_later_run_star
     clock.now += timedelta(days=2)
     time.sleep(0.5)
     assert len(fake_openai.requests) == asked
-    # No later run: no card but this run's. Two days on, this untouched result may itself have
-    # faded off Home at its working day's end (`card_liveness.faded`), so it may be gone too.
     listed_ids = {c["task"]["id"] for c in rpc.call("execution.list")["cards"]}
     assert listed_ids <= {card["task"]["id"]}
 
@@ -105,7 +100,6 @@ def test_a_run_seeing_a_sign_in_failure_repeat_pauses_its_routine_saying_what_to
 
 
 def follow_up(clock: MovableClock, **more: object) -> Json:
-    """A check the run sets up for its routine's goal, as the `routine` tool takes it."""
     return {
         "action": "create",
         "name": "Nudge Kofi",

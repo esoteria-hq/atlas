@@ -1,6 +1,5 @@
-"""A card holding one action asks a question naming the app and the change
-("Allow Atlas to update 3 HubSpot contacts?"); its summary stays the one line under it
-(`.scratch/card-parity/issues/02-one-card-layout.md`)."""
+"""A card holding one action asks a question naming the app and the change ("Allow Atlas to
+update 3 HubSpot contacts?"); its summary stays the one line under it."""
 
 from typing import Any
 
@@ -105,7 +104,6 @@ def _card(kind: CardKind, payload: dict[str, Any], summary: str) -> Card:
             _CAMPAIGN,
             "Allow Atlas to launch “Q4 renewals” to 412 people in Instantly?",
         ),
-        # Sent from the user's Atlas mailboxes, it names no supplier.
         (
             "instantly.send",
             {**_CAMPAIGN, "atlas_mailboxes": True},
@@ -124,7 +122,6 @@ def test_a_held_action_is_titled_with_a_question_naming_the_app_and_the_change(
 
 @pytest.mark.parametrize(("platform", "computer"), [(None, "Mac"), ("windows", "PC")])
 def test_a_commands_card_names_the_computer_once(platform: str | None, computer: str) -> None:
-    # On Windows it asked "Allow Atlas to run a command on your PC in PC?".
     files_computer.engine_reads_on(platform)
     command = {**_COMMENT, "tool": "RunComputerCommand", "arguments": {"command": "npm test"}}
 

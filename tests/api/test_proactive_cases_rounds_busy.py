@@ -1,7 +1,5 @@
 """Proof suite, the Round: each row is data, run through the whole engine on a moved clock
-(`tests/api/proactive_cases_round_tables.py`). A Wake-up the Round starts for an item or thread
-other work is running on is held at pickup until that work ends, ends there if its item closes, and
-waits through proactivity off or a full queue (docs/adr/2026-11-15-one-run-per-open-item.md)."""
+(`tests/api/proactive_cases_round_tables.py`)."""
 
 import pytest
 

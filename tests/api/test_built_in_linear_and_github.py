@@ -1,15 +1,4 @@
-"""A downloaded Atlas connecting Linear and GitHub through Esoteria's desktop apps built into it.
-
-Linear: Connect alone on the Connectors list, Linear's page with the built-in client, PKCE and the
-loopback return `http://localhost:<port>`, the return there connecting, and the exchange and every
-refresh sent by the client ID alone, never a secret.
-
-GitHub: Esoteria's OAuth app signs in by code (the device flow): Connect answers the code the user
-types on GitHub's page, and the engine asks GitHub, as often as it says, until the user has
-entered it (the connection lands), the code ran out or the user said no (each said as the sign-in's
-problem, with nothing connected). The token carries GitHub's OAuth scopes, so the connection lists
-the user's own repositories. Esoteria's hosted GitHub App wins over it.
-"""
+"""A downloaded Atlas connecting Linear and GitHub through Esoteria's desktop apps built into it."""
 
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
@@ -38,8 +27,6 @@ LINEAR_RETURN = "http://localhost:8700"
 
 
 class _Vendors(httpx.AsyncBaseTransport):
-    """Linear's and GitHub's fakes behind one client, by host."""
-
     def __init__(self, linear: Linear, github: FakeGitHub) -> None:
         self._linear = httpx.MockTransport(linear.answer)
         self._github = github
@@ -52,7 +39,6 @@ class _Vendors(httpx.AsyncBaseTransport):
 
 @pytest.fixture
 def built_in(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The Mac download's key file: Esoteria's desktop apps with Linear and GitHub."""
     monkeypatch.setenv("LINEAR_DESKTOP_CLIENT_ID", LINEAR_ID)
     monkeypatch.setenv("ATLAS_GITHUB_DESKTOP_CLIENT_ID", GITHUB_ID)
 
@@ -69,7 +55,6 @@ def github() -> FakeGitHub:
 
 @pytest.fixture
 def waits() -> list[float]:
-    """Each wait, in seconds, the engine made between asking GitHub."""
     return []
 
 

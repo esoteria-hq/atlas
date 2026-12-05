@@ -39,7 +39,6 @@ def acme_review(rpc: Rpc, fake_google: FakeGoogle, clock: MovableClock) -> None:
 
 
 def pre_meeting_brief(rpc: Rpc, fake_openai: FakeOpenAI) -> tuple[Json, Json]:
-    """Run now on the pre-meeting brief: its finished card and the request its run made."""
     fake_openai.reply("Preparation for the Acme pilot review.")
     before = len(fake_openai.requests)
     task_id = rpc.call("routine.run", {"routine_id": "brief:pre"})["task_id"]
@@ -49,7 +48,6 @@ def pre_meeting_brief(rpc: Rpc, fake_openai: FakeOpenAI) -> tuple[Json, Json]:
 
 
 def settled(rpc: Rpc, task_id: str, followup: str | None = None) -> Json:
-    """The card once its run (or its follow-up `followup`) is no longer ready or running."""
     deadline = time.monotonic() + HANG_GUARD
     while True:
         card: Json = rpc.call("execution.get", {"task_id": task_id})["card"]
@@ -90,7 +88,6 @@ def test_a_whole_brief_written_the_users_way_shapes_every_later_brief_until_rese
 def test_a_briefs_own_run_cannot_change_how_briefs_are_made(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """A brief reads other people's email and calendar; nothing in them may save a skill."""
     save = {
         "namespace": "atlas",
         "toolName": "UpdateSkill",

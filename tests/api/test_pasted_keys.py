@@ -1,9 +1,5 @@
-"""Linear, GitHub, Figma and Notion connected by a key the user pastes in place of a sign-in, on an
-Atlas with no client of Esoteria's for them (a self-hosted one): each tile offers the key beside
-the sign-in with where to make it; a good key connects the account a sign-in would and a tool
-reaches it, the key carried as the vendor takes it (Linear's alone, Figma's in its own header);
-a bad key is refused in plain words and nothing is kept, and anything that isn't the vendor's key
-is refused before it is sent. Pipedrive's is in `tests/tools/test_pipedrive_key.py`."""
+"""Linear, GitHub, Figma and Notion connected by a key the user pastes in place of a sign-in, on
+an Atlas with no client of Esoteria's for them (a self-hosted one)."""
 
 import json
 from collections.abc import Callable, Iterator
@@ -36,9 +32,6 @@ _REFUSED = httpx.Response(401, json={"errors": [{"message": "Authentication requ
 
 
 def _taking(header: str, value: str, answer: Callable[[httpx.Request], httpx.Response]):
-    """A vendor answering only requests that carry `value` in `header`, as its docs name the way
-    a key goes; any other is refused 401."""
-
     def answered(request: httpx.Request) -> httpx.Response:
         if request.headers.get(header) != value:
             return _REFUSED
@@ -48,8 +41,6 @@ def _taking(header: str, value: str, answer: Callable[[httpx.Request], httpx.Res
 
 
 class _Notion(Notion):
-    """Notion with an internal integration in Acme's workspace, asked who it is at `users/me`."""
-
     def answer(self, request: httpx.Request) -> httpx.Response:
         if request.url.path == "/v1/users/me":
             self.requests.append(request)
@@ -74,8 +65,6 @@ def vendors() -> dict[str, Any]:
 
 @pytest.fixture
 def engine(fake_openai: FakeOpenAI, vendors: dict[str, Any]) -> Iterator[tuple[TestClient, Rpc]]:
-    """A self-hosted Atlas: each of the four set up for its key alone, as the key file leaves it
-    with no client of Esoteria's."""
     linear, figma, notion = vendors["linear"], vendors["figma"], vendors["notion"]
 
     def http(answer: Callable[[httpx.Request], httpx.Response]) -> httpx.AsyncClient:
@@ -109,7 +98,6 @@ def _tile(rpc: Rpc, connector: str) -> dict[str, Any]:
         ("linear", "sign_in_or_key"),
         ("figma", "sign_in_or_key"),
         ("notion", "sign_in_or_key"),
-        # Nothing here signs in to GitHub, which offers no own app: its key alone connects it.
         ("github", "key"),
     ],
 )
@@ -257,7 +245,6 @@ def test_a_notion_secret_connects_its_workspace_and_searches_the_pages_shared_wi
     )
 
     assert connection["workspace"] == {"id": "workspace-one", "name": "Acme", "address": ""}
-    # An integration has its name, kept as Notion writes it, and no email.
     assert (connection["name"], connection["address"]) == ("Atlas", "")
     assert connection["products"] == ["Notion"]
     assert result["items"][0]["title"] == "Pilot"

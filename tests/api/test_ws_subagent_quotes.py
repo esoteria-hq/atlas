@@ -1,6 +1,5 @@
 """A Subagent of a task whose user paid a Sales quote may use Atlas's own lookups within it: its
-assignment names the quote's covered lookups and what is left of each, from the server's records.
-Without a paid quote the Subagent gets none of Atlas's lookups."""
+assignment names the quote's covered lookups and what is left of each, from the server's records."""
 
 from contextlib import closing
 
@@ -40,7 +39,6 @@ def _parent(body: Json) -> bool:
 
 
 def _offered(rpc: Rpc) -> set[str]:
-    """Every capability the Subagent's session may use: its permitted catalog."""
     [child] = [task for task in rpc.call("task.list")["tasks"] if task["parent_id"]]
     with closing(connect()) as database:
         catalog = frozen_tool_catalog(database, child["session_id"])

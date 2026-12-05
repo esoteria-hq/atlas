@@ -31,7 +31,6 @@ def _output(fake_openai: FakeOpenAI, call_id: str) -> Json:
 
 
 def _asked(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str, str]:
-    """A chat turn that asks CHOICE; its session, task and question."""
     fake_openai.reply(ToolCall("SendToUser", CHOICE, call_id="ask-1"))
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "What's going on with Northwind?")
@@ -64,7 +63,6 @@ def test_a_question_ends_the_turn_and_a_second_in_it_is_refused(
 
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     assert (task["status"], task["wait_reason"]) == ("waiting", "answer")
-    # The next call reads what each call answered: the second was never shown.
     question = rpc.call("task.questions", {"task_id": task["id"]})["question_id"]
     fake_openai.reply("Here's a check-in to Priya.")
     rpc.call("task.answer", {"task_id": task["id"], "question_id": question, "text": "Check in"})

@@ -1,8 +1,5 @@
-"""Proof suite, notices and when a card leaves (docs/guides/engine/proactive-work.md, "Notices for
-cards Atlas brought unasked" and "Every card leaves on its own"), the two-minute settle: a card
-Atlas brought unasked rings only once it has settled. Each row is data: what Atlas brings, each
-through a Linear change's Wake-up on the whole engine, the clock's moves, and what a Device's claim,
-Home and What Atlas did then show (`tests/api/proactive_cases_notices.py`)."""
+"""Proof suite, notices and when a card leaves (docs/guides/engine/proactive-work.md, "Notices
+for cards Atlas brought unasked" and "Every card leaves on its own"), the two-minute settle."""
 
 from datetime import timedelta
 
@@ -30,8 +27,6 @@ from tests.api.test_ws_linear import linear as linear
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 
-# The two-minute settle: a card Atlas brought unasked rings only once it has settled; the user's
-# own chat question doesn't wait.
 SETTLES = [
     *(
         Row(

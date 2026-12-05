@@ -1,7 +1,4 @@
-"""A calendar change wakes Atlas once for what a person would see changed: Google rewriting an
-event's etag and updated time wakes nothing, and a change to a repeating meeting wakes Atlas
-once, not once per occurrence (live 2026-10-25: Google touching one daily series made 730
-Wake-ups, twice)."""
+"""A calendar change wakes Atlas once for what a person would see changed."""
 
 import time
 from datetime import timedelta
@@ -39,7 +36,6 @@ def weekly_catch_up(clock: MovableClock, times: int = 30) -> Event:
 
 
 def read_again(rpc: Rpc, google: FakeGoogle, account: str, clock: MovableClock) -> None:
-    """The calendar's channel tells Atlas, and Atlas has read the calendar again."""
     reads = len([c for c in google.calls("www.googleapis.com") if c.url.path.endswith("/events")])
     calendar_tells_atlas(account, clock)
     deadline = time.monotonic() + HANG_GUARD
@@ -55,7 +51,6 @@ def read_again(rpc: Rpc, google: FakeGoogle, account: str, clock: MovableClock) 
 def connected(
     rpc: Rpc, browser: TestClient, google: FakeGoogle, model: FakeOpenAI, clock: MovableClock
 ) -> str:
-    """The calendar connected and its first read (which wakes nothing) finished."""
     account = configured(rpc, browser, google, model, "calendar", ["primary"])
     calendar_read(google)
     read_again(rpc, google, account, clock)

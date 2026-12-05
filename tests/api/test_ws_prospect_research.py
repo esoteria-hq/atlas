@@ -1,9 +1,4 @@
-"""Researching a prospect list in Clay from chat: `RunClayResearch` proposes a `credits.spend`
-card (Clay, how many companies, each company once, the estimate from the connection's credits per
-company and the rep's balance) and runs nothing; Approve starts Clay's runs of up to 100 companies
-without the model, keeps checking their results on the clock until they are done (resuming after
-a restart), writes each answer, why and source on every row of its company, and the outcome, with
-the credits spent as the balance's drop, reaches the session."""
+"""Researching a prospect list in Clay from chat."""
 
 import json
 from contextlib import closing
@@ -38,9 +33,6 @@ QUESTION = "Does this company buy carbon credits?"
 
 
 def found_list(companies: int, *, each: int = 2) -> Json:
-    """The list LIST of `each` heads of sustainability at each of `companies` companies, a
-    company's people next to each other, as Apollo's people search and bulk match leave it: each
-    company's web address known (people search alone gives only its name)."""
     people = [
         Prospect(
             name=f"Anna{n} Weber",
@@ -70,7 +62,6 @@ def found_list(companies: int, *, each: int = 2) -> Json:
 def connect_clay(
     rpc: Rpc, fake_clay: FakeClay, *, balance: float = 100, credits_per_company: str = "1"
 ) -> None:
-    """Rowan connects Acme Research's Clay with his key and his Atlas research function."""
     fake_clay.add_workspace("ws-acme", "Acme Research", key=KEY, user="u-rowan")
     fake_clay.add_function("ws-acme", FUNCTION)
     fake_clay.set_balance("ws-acme", balance)
@@ -79,7 +70,6 @@ def connect_clay(
 
 
 def propose(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json) -> tuple[str, list[Json]]:
-    """A chat run in which the model calls RunClayResearch once; the session and its events."""
     fake_openai.reply(ToolCall("RunClayResearch", arguments, call_id="call-1"))
     fake_openai.reply("It's waiting for your approval.")
     session_id = rpc.call("session.create")["session_id"]
@@ -87,7 +77,6 @@ def propose(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json) -> tuple[str, li
 
 
 def answer(company: int) -> Json:
-    """What the rep's research function finds about Werk `company`: Yes for the odd ones."""
     return {
         "answer": "Yes" if company % 2 else "No",
         "why": f"Werk {company} reports buying offsets.",
@@ -100,7 +89,6 @@ def answers(*companies: int) -> dict[str, Json]:
 
 
 def researched_rows(fake_openai: FakeOpenAI, rpc: Rpc, list_id: str) -> dict[int, Json]:
-    """Every row of the list as ReadProspectList reads it, by row number."""
     rows: dict[int, Json] = {}
     page = 1
     while True:
@@ -215,14 +203,12 @@ def test_approve_researches_in_runs_of_100_and_writes_each_answer_on_every_row_o
 
 
 def next_update(rpc: Rpc) -> Json:
-    """The next approval.update's card."""
     while (event := rpc.event())["type"] != "approval.update":
         pass
     return event["payload"]["card"]
 
 
 def research_runs(fake_clay: FakeClay) -> list[str]:
-    """The paths of every run start Clay received."""
     return [r.path for r in fake_clay.requests if r.method == "POST" and r.path.endswith("/run")]
 
 
@@ -317,7 +303,6 @@ def test_a_second_research_of_the_same_question_covers_only_the_companies_not_an
     _, events = propose(fake_openai, rpc, {"list": LIST, "question": QUESTION})
     decide(rpc, card_of(events), "approve")
     updates_until_settled(rpc)
-    # The first chat carries on once its research is done; it must not take the next replies.
     wait_calls(rpc, fake_openai, len(fake_openai.requests))
 
     _, again = propose(fake_openai, rpc, {"list": LIST, "question": QUESTION.upper()})
@@ -578,7 +563,6 @@ def test_the_outcome_reaches_the_session_that_proposed_it_with_its_next_message(
 
     rpc.submit(session_id, "How did it go?")
 
-    # A chat card that spends: its outcome wakes Atlas (`api/chat_wakes.py`).
     decided = woken_told(fake_openai.requests)
     assert f"Research “{LIST}” in Clay" in decided
     assert "approved after the user's edits (count now 2), and confirmed done" in decided

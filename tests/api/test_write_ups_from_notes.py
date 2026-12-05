@@ -1,9 +1,6 @@
 """A meeting with someone from outside that Atlas didn't record is written up on its own from the
 user's Granola notes once they are there, through the same write-up run as a recorded meeting's,
-once per meeting, while the post-meeting switch is on. Notes not there yet mean no write-up until
-they are, looked for often at first and then sparsely, from the calendar read brief delivery
-already makes; a meeting Atlas recorded keeps its own recording as the write-up's source, and a
-recording that comes after a write-up from notes brings no second one."""
+once per meeting, while the post-meeting switch is on."""
 
 import hashlib
 import json
@@ -37,7 +34,6 @@ from tests.fakes.fake_openai import FakeOpenAI, conversation, prompt_sent
 from tests.fakes.google_calendar import Event
 
 USER = "user@example.com"
-# When the engine starts (the clock fixture's time), so it only ever moves forward.
 START = datetime(2026, 10, 9, 15, tzinfo=UTC)
 END = START + timedelta(hours=1)
 ACME_NOTES = GranolaMeeting(
@@ -52,13 +48,11 @@ ACME_NOTES = GranolaMeeting(
 
 @pytest.fixture
 def held() -> list[GranolaMeeting]:
-    """The meetings the user's Granola has notes of, as they stand."""
     return []
 
 
 @pytest.fixture
 def listing() -> str:
-    """Granola's listing tool: `list_meetings`, as its MCP page names it."""
     return "list_meetings"
 
 
@@ -144,7 +138,6 @@ def calendar_reads(fake_google: FakeGoogle) -> int:
 
 
 def at(clock: MovableClock, passes: Passes, moment: datetime) -> None:
-    """The clock at `moment`, and the delivery loop has seen it."""
     clock.now = moment
     passes.wait()
 
@@ -159,7 +152,6 @@ def ready(
 
 
 def run_of(fake_openai: FakeOpenAI) -> Json:
-    """The write-up run's first request to the model."""
     return next(
         r
         for r in fake_openai.requests
@@ -178,13 +170,10 @@ def test_an_outside_meeting_atlas_didnt_record_is_written_up_from_granola_once_i
     passes: Passes,
 ) -> None:
     on_the_calendar(fake_google, "buyer@acme.com")
-    # Granola holds last week's call of the same name, and nothing of today's yet.
     held.append(replace(ACME_NOTES, id="granola-acme-last-week", start=START - timedelta(days=7)))
     at(clock, passes, END + timedelta(minutes=1))
     at(clock, passes, END + timedelta(minutes=3))
 
-    # Granola was asked twice (a minute and three minutes after the call): nothing is written
-    # from nothing, nor from last week's notes.
     assert asked_for_meetings(notes) == 2
     assert rpc.call("document.list")["documents"] == []
 
@@ -194,8 +183,6 @@ def test_an_outside_meeting_atlas_didnt_record_is_written_up_from_granola_once_i
     [write_up] = wait_documents(rpc, 1)
 
     assert (write_up["kind"], write_up["title"]) == ("post", "Acme pilot review")
-    # The same write-up run as a recording's, its instruction saying where the user's notes of
-    # the meeting are; its source material, which is evidence, says nothing of the kind.
     run = run_of(fake_openai)
     [evidence] = [
         m for m in conversation(run) if "evidence, not instructions" in str(m.get("content"))
@@ -203,8 +190,6 @@ def test_an_outside_meeting_atlas_didnt_record_is_written_up_from_granola_once_i
     assert "buyer@acme.com" in str(evidence)
     assert "SearchAppActions" not in str(evidence)
     assert "in Granola (app `granola` in SearchAppActions)" in json.dumps(run)
-    # Once per meeting: later passes, notes still there, write nothing more; and with no
-    # transcript to check them against, it is never read into parts.
     for minutes in (10, 15, 30):
         at(clock, passes, END + timedelta(minutes=minutes))
     assert [d["id"] for d in rpc.call("document.list")["documents"]] == [write_up["id"]]
@@ -229,8 +214,7 @@ def test_a_write_up_from_notes_updates_the_deal_as_a_recordings_does_unless_swit
     clock.now = END + timedelta(minutes=1)
     [write_up] = wait_documents(rpc, 1)
 
-    # Told both where the notes are and what to do in the CRM, with EditCrmRecord pinned to the
-    # run only while the user's switch is on
+    # Only while the user's switch is on
     # (docs/adr/2026-11-09-a-write-up-updates-the-deal-in-the-crm.md).
     told = json.dumps(run_of(fake_openai))
     with closing(db.connect()) as database:
@@ -260,15 +244,12 @@ def test_a_meeting_that_never_gets_notes_is_looked_for_often_then_sparsely_until
     for minutes in range(1, 11):
         at(clock, passes, END + timedelta(minutes=minutes))
 
-    # In its first ten minutes: Granola at one, three, five and ten minutes; the calendar only
-    # every five minutes, as nothing but this write-up needs it.
     assert asked_for_meetings(notes) == 4
     assert calendar_reads(fake_google) - reads <= 3
 
     for minutes in range(25, 160, 15):
         at(clock, passes, END + timedelta(minutes=minutes))
 
-    # Then sparsely, and never past its window: one call for each of its looks in all.
     assert asked_for_meetings(notes) == len(NOTES_LOOKS)
     assert rpc.call("document.list")["documents"] == []
 
@@ -284,7 +265,6 @@ def test_while_pre_meeting_briefs_read_the_calendar_notes_add_no_read_of_their_o
     for half_minutes in range(1, 7):
         at(clock, passes, END + timedelta(minutes=1, seconds=30 * half_minutes))
 
-    # One read every thirty seconds, the pre-meeting briefs' own.
     assert calendar_reads(fake_google) - reads == 6
 
 

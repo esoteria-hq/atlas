@@ -1,7 +1,4 @@
-"""What a chat run is offered here: the chat toolset's tools whose check passes. No test names a
-cloud computer or sets a Tavily key unless it means to, so the browser and web tools are offered
-only where a test asks; and no test connects Reddit, so its news tools stay in the catalog rather
-than sent (`registry.unserved_sent`)."""
+"""What a chat run is offered here: the chat toolset's tools whose check passes."""
 
 from atlas.tools.registry import assemble_tools
 

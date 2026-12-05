@@ -1,7 +1,5 @@
 """The engine copies this profile's Traces to the user's own Langfuse itself, no other process
-needed: switched on with `atlas langfuse set`, a chat's run arrives there within a copy; switched
-off with `atlas langfuse off`, the next chat's stays in the profile. The engine takes up either
-as it runs, with no restart."""
+needed."""
 
 import io
 from contextlib import closing
@@ -41,7 +39,6 @@ def _langfuse(monkeypatch: pytest.MonkeyPatch, *argv: str, keys: str = "") -> No
 
 
 def _chat(fake_openai: FakeOpenAI, rpc: Rpc, text: str) -> str:
-    """The id of the run a new chat's message makes."""
     fake_openai.reply(ToolCall("SendToUser", {"content": "Noted.", "end_turn": True}))
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, text)

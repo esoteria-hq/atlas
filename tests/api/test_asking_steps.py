@@ -1,6 +1,5 @@
-"""The step a run records when Atlas asks the rep something (a question, a Connect card) says what
-Atlas did in the rep's words, never the instruction its result gives the model. A chat never
-shows it (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md); its Trace keeps it."""
+"""The step a run records when Atlas asks the user something (a question, a Connect card) says
+what Atlas did in the user's words, never the instruction its result gives the model."""
 
 from tests.api.rpc import Rpc
 from tests.api.tool_runs import steps

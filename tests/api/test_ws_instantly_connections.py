@@ -1,8 +1,4 @@
-"""Connecting Instantly with a key: the Connectors list says where the key is and what Atlas will
-ask once it is good; Atlas tests the key with one read and keeps it only when it works, refusing a
-wrong key or a plan without API access in plain words; the workspace is the account; webhooks
-pointing at a CRM recorder pre-fill the CRM-recording question, whose answer is the connection's
-setting; and removing it forgets the key."""
+"""Connecting Instantly with a key."""
 
 from pathlib import Path
 from typing import Any
@@ -19,7 +15,6 @@ KEY = "inst-key-acme-0123456789"
 
 @pytest.fixture
 def acme(fake_instantly: FakeInstantly) -> FakeInstantly:
-    """Priya's Instantly workspace, Acme Outbound, with a key she made for Atlas."""
     fake_instantly.add_workspace("ws-acme", "Acme Outbound", key=KEY)
     return fake_instantly
 

@@ -1,7 +1,4 @@
-"""Google Docs, Sheets and Slides through any product: a big answer trimmed to the fields asked for,
-the tips each app needs, a new file only the rep can see made and filled with no card, an edit by
-position that must name the revision it was worked out from, and an approved change that tells
-the model what it made."""
+"""Google Docs, Sheets and Slides through any product."""
 
 import json
 from typing import Any
@@ -35,8 +32,6 @@ def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
 def run_calls(
     fake_openai: FakeOpenAI, rpc: Rpc, *calls: ToolCall
 ) -> tuple[dict[str, Json], list[Json]]:
-    """A chat run in which the model makes `calls` one after another: each call's output by its
-    id, and the run's events."""
     for call in calls:
         fake_openai.reply(call)
     fake_openai.reply("Done.")
@@ -81,7 +76,6 @@ def cards(events: list[Json]) -> list[Json]:
 
 
 def approve(rpc: Rpc, card: Json) -> Json:
-    """Approve the card; the card once it is settled."""
     rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
     while (event := rpc.event())["payload"].get("card", {}).get("status") in (None, "sending"):
         pass
@@ -233,8 +227,6 @@ def edit_sheet(body: Json) -> ToolCall:
 def run_on_always_allow(
     fake_openai: FakeOpenAI, rpc: Rpc, connection_id: str, tool_call: ToolCall
 ) -> list[Json]:
-    """A chat run making `tool_call` with Other Google requests on Always allow: its events, with
-    any card it makes left undecided."""
     rpc.call(
         "permission_levels.set",
         {"connection_id": connection_id, "action": "google_api_call", "level": "always_allow"},

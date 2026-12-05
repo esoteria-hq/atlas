@@ -1,8 +1,4 @@
-"""A Round never reads the user's money apps: it doesn't list them among the apps it goes over, a
-money app alone gives it nothing to go over, it is offered no money tool, and a read of one in a
-Round's work, its Subagents' included, is refused before the app hears of it. Only the user
-asking, or a routine they set up, reads them
-(docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
+"""A Round never reads the user's money apps."""
 
 import json
 from datetime import UTC, datetime
@@ -30,7 +26,6 @@ READ = {
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(datetime(2026, 10, 9, 3, 0, tzinfo=UTC))
 
 
@@ -40,7 +35,6 @@ def app_options() -> dict[str, Any]:
 
 
 def tool_output(fake: FakeOpenAI, call_id: str) -> dict[str, Any]:
-    """What the tool call `call_id` gave back to the model."""
     for body in fake.requests:
         for part in body["input"]:
             if part.get("type") == "function_call_output" and part.get("call_id") == call_id:
@@ -75,8 +69,6 @@ def test_a_round_never_lists_a_money_app_and_its_read_never_reaches_it(
     [opening] = wait_rounds(fake_openai, 1)
     wait_until(lambda: answered(fake_openai, "read"))
 
-    # Brex is the only app connected, so the round lists none to go over, and it isn't offered
-    # the money tools: a call of one runs nothing.
     assert "Connected apps" not in opening and "Brex: never looked at" not in opening
     assert "error" in tool_output(fake_openai, "list")
     assert "error" in tool_output(fake_openai, "read")
@@ -114,7 +106,6 @@ def test_a_rounds_subagent_never_reads_a_money_app_either(
     wait_rounds(fake_openai, 1)
     wait_until(lambda: answered(fake_openai, "child-read"))
 
-    # A Round's Subagent finds its tools in the Round's catalog, which has no money tool.
     assert (
         "not in this execution's permitted catalog"
         in tool_output(fake_openai, "child-read")["error"]

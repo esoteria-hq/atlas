@@ -119,7 +119,6 @@ def test_ci_failing_on_a_routines_job_after_its_run_ended_starts_a_run_that_repl
     fake_openai.reply("CI failed on the logout fix; I sent the fix to its coding job.")
 
     deliver(browser, route, "check_run", check_run(), delivery="ci-1")
-    # A routine's runs start at least five minutes apart.
     clock.now += timedelta(minutes=6)
 
     [_, second] = eventually(lambda: routine_runs(rpc), lambda found: len(found) == 2)
@@ -128,7 +127,6 @@ def test_ci_failing_on_a_routines_job_after_its_run_ended_starts_a_run_that_repl
         lambda: [r.body for r in fake_cloud_computer.requests if r.path == "/coding/reply"], bool
     )
     assert (sent["job_id"], sent["text"]) == (job_id, FIX)
-    # The routine's next run took the ended job over from the run that launched it.
     assert (sent["from_task_id"], sent["from_session_id"]) == (first["id"], first["session_id"])
     assert sent["session_id"] != first["session_id"]
     note = eventually(
@@ -136,7 +134,6 @@ def test_ci_failing_on_a_routines_job_after_its_run_ended_starts_a_run_that_repl
         bool,
     )[0]
     assert job_id in note and "without asking" in note
-    # The run sent the follow-up and waits on the job again, as after a launch.
     eventually(
         lambda: [t for t in routine_runs(rpc) if t["id"] == second["id"]],
         lambda found: found[0]["wait_reason"] == "coding-job",
@@ -189,8 +186,6 @@ def test_a_run_github_started_changes_its_routine_only_once_the_user_allows_it(
 
     deliver(browser, route, "issues", assigned(sender="dana"), delivery="a-1")
 
-    # GitHub's words are never the user's: the change waits on a card, as another person's
-    # message would make it.
     card = held_change(rpc)
     assert card["yes_word"] == "Allow"
     assert one_routine(rpc, routine)["enabled"] is True
@@ -219,7 +214,6 @@ def test_the_routines_follow_up_run_replies_to_its_job_at_once_and_its_routine_c
     clock.now += timedelta(minutes=6)
 
     card = held_change(rpc)
-    # Following up the run's own coding job needs no card: only the routine change waits.
     [sent] = eventually(
         lambda: [r.body for r in fake_cloud_computer.requests if r.path == "/coding/reply"], bool
     )

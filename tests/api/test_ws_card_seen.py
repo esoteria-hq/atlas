@@ -1,6 +1,6 @@
 """Seen over /ws: card.seen keeps when each card the desktop reports first came on screen, an
 Atlas card by its task id and an approval card by its id, and a report sent again changes
-nothing (.scratch/proactivity-lessons/spec.md, The Cards log)."""
+nothing."""
 
 from contextlib import closing
 from datetime import timedelta

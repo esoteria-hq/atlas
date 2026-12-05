@@ -1,6 +1,4 @@
-"""A recording the rep sends in chat: up to 200 MB, heard the first time Atlas reads it (one
-channel, its real media type), the transcript kept with the file for the chat and gone with it,
-and never a meeting (.scratch/working-files/issues/10-audio-files-become-transcripts.md)."""
+"""A recording the user sends in chat."""
 
 import base64
 import json
@@ -32,11 +30,8 @@ CALL = Transcript(
 
 
 class FakeTranscriber:
-    """Hears whatever it's sent as `transcript`, recording each recording and its media type."""
-
     def __init__(self) -> None:
         self.heard: list[tuple[bytes, str]] = []
-        # What each recording was named by in Deepgram's log line.
         self.about: list[str | None] = []
         self.transcript = CALL
         self.failing: str | None = None
@@ -62,7 +57,6 @@ def app_options(transcriber: FakeTranscriber) -> dict[str, Any]:
 
 
 def reads(fake_openai: FakeOpenAI) -> dict[str, Json]:
-    """Every ReadMessageFile result the model was sent, by its call's id."""
     return {
         item["call_id"]: json.loads(item["output"])
         for item in conversation(fake_openai.requests[-1])
@@ -71,7 +65,6 @@ def reads(fake_openai: FakeOpenAI) -> dict[str, Json]:
 
 
 def ask_twice(fake_openai: FakeOpenAI, rpc: Rpc, session: str, file_id: str) -> dict[str, Json]:
-    """The rep sends the recording and asks; Atlas reads it, then reads it again a turn later."""
     fake_openai.reply(ToolCall("ReadMessageFile", {"file_id": file_id}, call_id="read-1"))
     fake_openai.reply("They said the price is too high.")
     send(rpc, session, "What did they object to?", [file_id])
@@ -92,7 +85,6 @@ def test_a_recording_is_heard_once_with_its_media_type_and_read_as_who_said_what
     read = ask_twice(fake_openai, rpc, session, call)
 
     assert transcriber.heard == [(audio, "audio/mp4")]
-    # Its listening line names the file by its id, never its contents.
     assert transcriber.about == [call]
     named = json.dumps(conversation(fake_openai.requests[0]))
     assert "Acme call.m4a (Audio, 1 KB" in named

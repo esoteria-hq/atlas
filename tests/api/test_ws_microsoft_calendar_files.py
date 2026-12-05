@@ -126,7 +126,6 @@ def test_an_outlook_calendar_with_more_events_than_atlas_lists_says_some_are_mis
     fake_openai.reply("Done.")
     rpc.submit(rpc.call("session.create")["session_id"], "What's on Friday?")
 
-    # Over 40,000 bytes, the model gets its start and where the whole is saved; the whole says it.
     with closing(open_database()) as database:
         (stored,) = database.execute(
             "SELECT content FROM messages WHERE tool_call_id='list'"
@@ -308,7 +307,6 @@ def test_an_outlook_event_is_made_in_a_zone_microsoft_takes_that_keeps_the_reps_
 def test_an_outlook_event_is_made_in_utc_where_no_zone_microsoft_takes_keeps_the_reps_clock(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_microsoft: FakeMicrosoft
 ) -> None:
-    # Lord Howe Island is half an hour off Sydney in winter and on it in summer.
     config.save_rep_timezone("Australia/Lord_Howe")
 
     run_tool(
@@ -534,8 +532,6 @@ def test_an_outlook_email_can_carry_a_onedrive_file(
 
 
 def email_raj_a_file(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:
-    """A chat run in which the model proposes emailing Raj OneDrive file i1; the card, approved
-    and settled."""
     result, _events = run_tool(
         fake_openai,
         rpc,
@@ -557,7 +553,7 @@ def email_raj_a_file(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:
 def test_a_file_over_3_mb_goes_out_through_outlook_in_pieces(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_microsoft: FakeMicrosoft
 ) -> None:
-    deck = bytes(range(256)) * (5 * 1024 * 4)  # 5 MB, every byte in its place
+    deck = bytes(range(256)) * (5 * 1024 * 4)
     fake_microsoft.drive(OUTLOOK).add(OneDriveFile("i1", "Deck.pptx", deck))
 
     settled = email_raj_a_file(fake_openai, rpc)

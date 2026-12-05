@@ -1,8 +1,4 @@
-"""Settings › Model's "Use my Claude subscription": choosing it checks, with the smallest real turn
-on the user's own Claude Code, that it is installed and signed in, and says plainly what is missing
-when it isn't; a token from `claude setup-token` is kept sealed and signs each turn in; the chats
-then run on Claude, and saving a key or stopping switches them back
-(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
+"""Settings › Model's "Use my Claude subscription"."""
 
 import base64
 import json
@@ -35,8 +31,6 @@ def vault_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def fake_claude(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeClaude]:
-    """The user's own Claude Code installed on the engine's PATH, played by the fake SDK client;
-    config.yaml chooses no model, so only Settings can."""
     folder = tmp_path / "bin"
     folder.mkdir()
     program = folder / "claude"
@@ -74,7 +68,6 @@ def _checking(call: Session) -> bool:
 
 
 def _checked(fake: FakeClaude) -> None:
-    """Script the sign-in check's one-word answer."""
     fake.answer("OK", when=_checking)
 
 
@@ -119,9 +112,6 @@ def test_choosing_it_with_claude_code_signed_in_runs_the_chats_on_it(
 def test_choosing_it_ends_the_wait_for_a_key_at_once(
     monkeypatch: pytest.MonkeyPatch, fake_claude: FakeClaude
 ) -> None:
-    # A first launch's "Use it" on a Self-hosted Atlas with no AI yet: the line saying a key is
-    # needed goes as the plan is chosen, and the chat held for a key goes on on Claude, with no
-    # wait for the model's next try (ESO-619).
     with keyless_engine(monkeypatch) as rpc:
         session = rpc.call("session.create")["session_id"]
         rpc.submit(session, "Who is Dana?")
@@ -145,7 +135,6 @@ def test_with_no_claude_code_installed_the_words_say_install_it(
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
-    # This machine's own /usr/local/bin or /opt/homebrew/bin may hold a real one.
     monkeypatch.setattr(
         claude_subscription,
         "INSTALL_PLACES",

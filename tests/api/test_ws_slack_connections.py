@@ -1,7 +1,4 @@
-"""Connecting a Slack workspace: Slack's page asking for user scopes only, the sign-in's return,
-one connection per workspace and member, listing, removing (with a refreshed token once the old
-one ran out), a workspace that needs reconnecting and connecting it again, and what the model is
-told."""
+"""Connecting a Slack workspace."""
 
 import base64
 import json
@@ -48,29 +45,23 @@ EVERY_SLACK_SCOPE = {
     "files:write",
     "chat:write",
     "im:write",
-    # Opening a new group DM to send in it.
     "mpim:write",
-    # Reacting to a message, and setting the user's status.
     "reactions:write",
     "users.profile:write",
 }
 
 ACME = SlackWorkspace("T0ACME", "Acme", "acme")
 PRIYA = SlackMember("U0PRIYA", "Priya@Acme.com", real_name="Priya Rao", display_name="Priya")
-# Unix seconds of the test clock (2026-10-09 15:00 UTC).
 NOW = 1_791_558_000.0
 
 
 def slack_call_refused(fake_openai: FakeOpenAI, rpc: Rpc) -> str | None:
-    """Chat looks the rep up in Slack (`FindSlackPeopleAndChannels`): what the tool was refused
-    with; None when Slack answered."""
     return run_tool(fake_openai, rpc, "FindSlackPeopleAndChannels", {"person": "U0PRIYA"}).get(
         "error"
     )
 
 
 def listed(rpc: Rpc) -> list[tuple[str, str, str | None]]:
-    """Each connection as (address, name, workspace's name)."""
     return [
         (c["address"], c["name"], c["workspace"] and c["workspace"]["name"])
         for c in rpc.call("connection.list")["connections"]

@@ -1,6 +1,5 @@
-"""After an approved card goes, it links to what it did in its own app, wherever the provider gives
-a way there: the sent email in its thread, the calendar event (`atlas/approvals/result_links.py`;
-the CRM record and a tool's item are `tests/approvals/test_result_links.py`'s)."""
+"""After an approved card goes, it links to what it did in its own app, wherever the provider
+gives a way there."""
 
 import json
 from typing import Any
@@ -23,13 +22,10 @@ _TO_PRIYA = {"to": ["priya@acme.com"], "subject": "Contract", "body": "Hi Priya,
 
 @pytest.fixture(autouse=True)
 def nobody_asked(fake_openai: FakeOpenAI) -> None:
-    """Auto Review holds each invitation and comment here on its card, which these tests read
-    (`test_ws_sends_now.py`: one the user asked for goes after review)."""
     hold_what_reaches_people(fake_openai)
 
 
 def _approved(rpc: Rpc, fake_openai: FakeOpenAI, tool: str, arguments: Json) -> Json:
-    """A chat card the model proposed with `tool`, approved: the card once it settled."""
     fake_openai.reply(ToolCall(tool, arguments, call_id="call-1"))
     fake_openai.reply("Done.")
     session = rpc.call("session.create")["session_id"]

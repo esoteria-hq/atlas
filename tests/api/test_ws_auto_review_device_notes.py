@@ -1,8 +1,6 @@
 """A note Atlas writes on the user's own computer goes there at once through its card, so Auto
 Review checks it first, as it reviews the device tools and Atlas the user's files
-(`EditMacFiles`): a block keeps the note off the computer and tells Atlas how to ask for it. And a
-Vault entry's "When to use" line, which picks the login Atlas fills, is reviewed whenever Atlas
-writes it."""
+(`EditMacFiles`)."""
 
 import base64
 
@@ -37,8 +35,6 @@ def test_a_note_in_notes_is_reviewed_and_a_blocked_one_never_reaches_the_mac(
 def test_a_vault_logins_when_to_use_line_is_reviewed_and_a_blocked_change_keeps_it(
     rpc: Rpc, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The Vault hint review: the line becomes the user's own rule for which login to fill,
-    so a page or an email must not get Atlas to rewrite it unchecked."""
     monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
     saved = rpc.call(
         "vault.save_login",

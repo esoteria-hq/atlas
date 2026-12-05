@@ -1,6 +1,5 @@
 """Proof suite, the Round: each row is data, run through the whole engine on a moved clock
-(`tests/api/proactive_cases_round_tables.py`). A round may not set a Next check to now, and the next
-round hears how each Wake-up it started ended (docs/adr/2026-11-05-the-round-starts-wake-ups.md)."""
+(`tests/api/proactive_cases_round_tables.py`)."""
 
 import pytest
 

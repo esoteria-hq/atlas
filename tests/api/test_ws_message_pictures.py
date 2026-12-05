@@ -1,7 +1,4 @@
-"""Pictures the rep sends, as the model sees them: any common kind (an iPhone's HEIC, a TIFF, a
-BMP) turned into one it takes, every one shrunk to fit 2048 pixels on its long side, and a look at
-one later with words written for the rep's own pictures
-(.scratch/working-files/issues/08-pictures-of-any-common-kind-sized-for-the-model.md)."""
+"""Pictures the user sends, as the model sees them."""
 
 import base64
 import io
@@ -25,7 +22,6 @@ WHOLE = 1024 * 1024
 
 
 def seen(image_url: str) -> tuple[str, Image.Image]:
-    """The media type and the picture a data URL sent to the model holds."""
     header, data = image_url.split(",", 1)
     assert header.startswith("data:") and header.endswith(";base64")
     media_type = header.removeprefix("data:").removesuffix(";base64")

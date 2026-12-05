@@ -1,9 +1,4 @@
-"""A downloaded Atlas connecting Slack through Esoteria's desktop app built into it: Connect alone
-on the Connectors list; Slack's page with the built-in client, PKCE and Atlas's user scopes,
-returning to Esoteria's https page, which sends the browser on to the engine's port the state
-carries; the exchange by the client ID and PKCE's verifier with no secret; a token that never
-expires, whose tools work; the user's own token taking over a workspace and Connect staying once
-it is removed; and Esoteria's hosted client winning over the built-in one."""
+"""A downloaded Atlas connecting Slack through Esoteria's desktop app built into it."""
 
 import json
 import re
@@ -39,7 +34,6 @@ STATE = re.compile(r"v1\.[a-z][a-z0-9-]*\.[0-9a-f]{64}\.8700")
 
 @pytest.fixture
 def built_in(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The Mac download's key file: Esoteria's desktop app with Slack."""
     monkeypatch.setenv("SLACK_DESKTOP_CLIENT_ID", DESKTOP_CLIENT_ID)
 
 
@@ -83,8 +77,6 @@ def _consent(rpc: Rpc) -> tuple[str, dict[str, str]]:
 
 
 def _bounce(client: TestClient, code: str, state: str) -> tuple[int, str]:
-    """What Esoteria's page does with Slack's return: the browser sent on to the engine's root
-    with the same code and state. Its status and words."""
     with browser_beside(client) as browser:
         page = browser.get("/", params={"code": code, "state": state})
     return page.status_code, page.text

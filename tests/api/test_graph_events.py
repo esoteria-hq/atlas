@@ -67,7 +67,6 @@ def configured(rpc: Rpc, browser: TestClient, microsoft: FakeMicrosoft, model: F
 
 
 def graph_tells_atlas(account: str, clock: MovableClock) -> None:
-    """The subscription's notice as its route hands it on: the resource is read now."""
     from contextlib import closing
 
     from atlas.store import db, source_wakes
@@ -225,7 +224,6 @@ def test_onedrive_notices_in_the_forms_graph_sends_are_accepted(
     configured(rpc, browser, fake_microsoft, fake_openai)
     binding_path = paths.credentials_dir() / ("graph-event-" + ROUTE + ".json")
     binding = json.loads(binding_path.read_text())
-    # A personal account: no company tenant.
     binding.update(
         product="drive",
         resource="drives/drive-one/root",
@@ -304,7 +302,6 @@ def test_graph_mail_reads_current_rep_sent_message_without_inventing_a_reply_wai
 
 
 def atlas_sent(account: str, message_id: str) -> None:
-    """A successful email.send receipt for `message_id`: the mail is Atlas's own send."""
     from contextlib import closing
 
     from atlas.store import db
@@ -672,7 +669,6 @@ def test_a_quiet_subscription_is_renewed_before_it_lapses_without_any_notice(
             for entry in rpc.call("source.list")["connections"]
         )
 
-    # The first read has finished: editing the binding mid-read would rightly end that read.
     deadline = time.monotonic() + HANG_GUARD
     while not first_read_done():
         assert time.monotonic() < deadline
@@ -685,7 +681,6 @@ def test_a_quiet_subscription_is_renewed_before_it_lapses_without_any_notice(
     )
     binding_path = paths.credentials_dir() / ("graph-event-" + ROUTE + ".json")
     binding = json.loads(binding_path.read_text())
-    # Within its last day, with no change and no notice.
     binding["expires_at"] = clock().timestamp() + 3600
     binding_path.write_text(json.dumps(binding))
     deadline = time.monotonic() + HANG_GUARD

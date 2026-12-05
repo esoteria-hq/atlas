@@ -1,8 +1,4 @@
-"""Settings › What Atlas brings you over /ws (.scratch/proactivity-lessons/spec.md, The page): one
-read for the whole page, and each change saved where the user's word in chat saves it: the level
-and the hours and number in config.yaml, the standing checks in HEARTBEAT.md, a lesson's Remove,
-Correct and Undo in LESSONS.md and its log, by the user on the page. Every change answers the page
-as it now reads; one Atlas doesn't take is refused with why, in words."""
+"""Settings › What Atlas brings you over /ws."""
 
 from datetime import UTC, date, datetime, timedelta
 
@@ -80,7 +76,6 @@ def test_this_weeks_number_counts_the_cards_atlas_brought_from_the_cards_log(rpc
     seen(left, "atlas", at=NOW + 60)
     renewal = wake_up("renewal")
     went = draft(renewal)
-    # Ended, so the engine's recovery doesn't try to run the recorded work.
     ended(renewal)
     seen(went, "approval", at=NOW + 60)
     sent(went, at=NOW + 120)

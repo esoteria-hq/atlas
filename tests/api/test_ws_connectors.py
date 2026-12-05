@@ -1,5 +1,5 @@
 """The Connectors list: every connector this Atlas knows, whether this server offers it, and the
-rep's connections under each with where they stand."""
+user's connections under each with where they stand."""
 
 from dataclasses import replace
 from typing import Any, get_args
@@ -24,7 +24,6 @@ type Json = dict[str, Any]
 
 
 def listed_on_a_server(fake_openai: FakeOpenAI) -> list[Json]:
-    """The Connectors list of a server built from its key file."""
     with (
         rep_client(create_app(openai=fake_openai.client())) as client,
         client.websocket_connect("/ws") as socket,
@@ -34,7 +33,6 @@ def listed_on_a_server(fake_openai: FakeOpenAI) -> list[Json]:
 
 @pytest.fixture
 def on_a_full_server(fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch) -> list[Json]:
-    """The Connectors list of a server whose key file holds every client."""
     hold_clients(monkeypatch)
     return listed_on_a_server(fake_openai)
 
@@ -44,8 +42,6 @@ def by_id(connectors: list[Json], connector_id: str) -> Json:
 
 
 def with_no_why(tile: Json) -> Json:
-    """`tile` without its `why`, which a profile with no Glances never has
-    (tests/api/test_connector_whys.py)."""
     assert tile["why"] is None
     return {key: value for key, value in tile.items() if key != "why"}
 
@@ -57,14 +53,11 @@ def test_a_server_holding_every_client_offers_every_connector_on_its_shelf(
         ("hubspot", "crm", "sign_in", True),
         ("salesforce", "crm", "sign_in", True),
         ("pipedrive", "crm", "sign_in_or_key", True),
-        # The apps table's, on each shelf after Atlas's own.
         ("attio", "crm", "sign_in", True),
         ("close", "crm", "sign_in", True),
         ("folk", "crm", "sign_in", True),
         ("streak", "crm", "sign_in", True),
-        # Through its API, with Esoteria's Copper app, whose client the key file holds.
         ("copper", "crm", "sign_in", True),
-        # Through its API, with the rep's key and login email.
         ("nutshell", "crm", "key", True),
         ("dataverse", "crm", "sign_in", True),
         ("zoho_crm", "crm", "sign_in", True),
@@ -74,11 +67,9 @@ def test_a_server_holding_every_client_offers_every_connector_on_its_shelf(
         ("rocketreach", "find_people", "sign_in", True),
         ("anymailfinder", "find_people", "sign_in", True),
         ("findymail", "find_people", "sign_in", True),
-        # Through its MCP server, with the rep's key as its bearer.
         ("signalhire", "find_people", "key", True),
         ("tomba", "find_people", "sign_in", True),
         ("icypeas", "find_people", "key", True),
-        # Reddit is offered only once config.yaml records its reviewed commercial access.
         ("reddit", "research", "sign_in", False),
         ("xquik", "research", "key", True),
         ("x_official", "research", "key", True),
@@ -98,7 +89,6 @@ def test_a_server_holding_every_client_offers_every_connector_on_its_shelf(
         ("twilio", "outreach", "key", True),
         ("whatsapp_business", "outreach", "key", True),
         ("n8n", "automation", "sign_in", True),
-        # The finance apps switched on by default; the others wait for Esoteria's approvals.
         ("xero", "finance", "sign_in", True),
         ("brex", "finance", "sign_in", True),
         ("mercury", "finance", "sign_in", True),
@@ -107,14 +97,12 @@ def test_a_server_holding_every_client_offers_every_connector_on_its_shelf(
         ("zoho_books", "finance", "sign_in", True),
         ("google", "mail_and_calendar", "sign_in", True),
         ("microsoft", "mail_and_calendar", "sign_in", True),
-        # The apps reached through their own MCP servers, on each shelf after Atlas's own; two
-        # are switched off until their vendors let Atlas in (Intercom, Fireflies).
+        # Apps on their own MCP servers; Intercom and Fireflies stay off until their vendors let
+        # Atlas in.
         ("calendly", "mail_and_calendar", "sign_in", True),
         ("slack", "chat", "sign_in", True),
         ("figma", "docs", "sign_in_or_key", True),
         ("notion", "docs", "sign_in_or_key", True),
-        # Dropbox, Canva and Asana sign in as Esoteria's apps there, whose clients the key file
-        # holds.
         ("dropbox", "docs", "sign_in", True),
         ("gamma", "docs", "sign_in", True),
         ("canva", "docs", "sign_in", True),
@@ -146,7 +134,6 @@ def test_streak_and_store_leads_say_the_plan_their_mcp_servers_need(
 def test_every_connector_says_what_it_is_for_in_a_line_of_its_own(
     on_a_full_server: list[Json],
 ) -> None:
-    # Its tile's line (old Atlas's row `sub`): short, its own words, never what it reads again.
     for connector in on_a_full_server:
         what = connector["what"]
         assert what.strip() and len(what) <= 60, connector["id"]
@@ -175,7 +162,6 @@ def test_n8n_at_the_reps_own_address_asks_that_address_before_its_sign_in(
     assert [setting["asked"] for setting in n8n["settings"]] == ["before_sign_in"]
 
 
-# What Apollo's, the finance apps', Google's, Microsoft's and Slack's tiles say on a full server.
 SAY_WHAT_ATLAS_READS: list[Json] = [
     {
         "id": "apollo",
@@ -321,18 +307,14 @@ def test_a_connector_whose_client_secret_is_missing_is_listed_as_not_offered_her
     assert [(c["id"], c["offered"]) for c in connectors] == [
         ("hubspot", False),
         ("salesforce", False),
-        # Linear, GitHub, Figma, Pipedrive and Notion take a key the user pastes instead.
         ("pipedrive", True),
-        # Apollo and the apps that sign in through their MCP servers need no client of
-        # Esoteria's: each profile registers itself there.
+        # Their MCP servers let each profile register itself: no client of Esoteria's.
         ("attio", True),
         ("close", True),
         ("folk", True),
         ("streak", True),
-        # Copper signs in through the app Esoteria registers with it: unavailable until the key
-        # file holds its client.
+        # Copper signs in only through the app Esoteria registers with it.
         ("copper", False),
-        # A key connector needs nothing in the key file.
         ("nutshell", True),
         ("dataverse", False),
         ("zoho_crm", False),
@@ -364,7 +346,6 @@ def test_a_connector_whose_client_secret_is_missing_is_listed_as_not_offered_her
         ("agentmail", True),
         ("twilio", True),
         ("whatsapp_business", True),
-        # n8n, signing in at the rep's own address, needs nothing in the key file either.
         ("n8n", True),
         # Xero signs in only as Esoteria's Xero app.
         ("xero", False),
@@ -380,8 +361,7 @@ def test_a_connector_whose_client_secret_is_missing_is_listed_as_not_offered_her
         ("slack", False),
         ("figma", True),
         ("notion", True),
-        # Dropbox's MCP server registers only clients it trusts: unavailable until the key file
-        # holds the one Esoteria registers there.
+        # Dropbox's MCP server registers only clients it trusts.
         ("dropbox", False),
         ("gamma", True),
         # So does Canva's, at the address for clients made in its Developer Portal.
@@ -389,8 +369,7 @@ def test_a_connector_whose_client_secret_is_missing_is_listed_as_not_offered_her
         ("miro", True),
         ("glean", True),
         ("atlassian", True),
-        # Asana's MCP server registers no clients: unavailable until the key file holds the one
-        # Esoteria registers there.
+        # Asana's MCP server registers no clients.
         ("asana", False),
         ("monday", True),
         ("clickup", True),

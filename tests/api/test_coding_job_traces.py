@@ -1,7 +1,5 @@
 """A coding job's model calls through the model relay reach the user's Langfuse as one trace of
-their own: named for the coding job, the profile as its user, the launching chat as its session,
-the job and the run that launched it in its metadata; calls made later join that trace, and no
-span Langfuse accepted is ever sent again."""
+their own."""
 
 import asyncio
 import json
@@ -31,7 +29,6 @@ type Json = dict[str, Any]
 
 @pytest.fixture
 def fake_langfuse(monkeypatch: pytest.MonkeyPatch) -> FakeLangfuse:
-    """Langfuse configured for the profile, before the engine starts."""
     settings = paths.config_file()
     kept = settings.read_text() if settings.exists() else ""
     settings.write_text(f"{kept}\nlangfuse:\n  address: {ADDRESS}\n")
@@ -47,7 +44,6 @@ def database() -> Iterator[sqlite3.Connection]:
 
 
 def launched(database: sqlite3.Connection, clock: MovableClock) -> tuple[str, str, str]:
-    """A chat whose run launched coding job `job-7`; (session, task, launching run)."""
     now = clock().timestamp()
     create_session(database, "chat-7", source="chat", model="gpt-6-luna", now=now)
     message_id = add_message(database, "chat-7", Message("user", "Fix the login bug"), now=now)
@@ -87,7 +83,6 @@ def launched(database: sqlite3.Connection, clock: MovableClock) -> tuple[str, st
         )
     finally:
         runs.current.reset(token)
-    # The launching turn is over: the engine has nothing of the chat's to run.
     tasks.finish(database, task, "completed", now=now)
     coding_jobs.started(
         database,
@@ -118,7 +113,6 @@ def _relay(browser: TestClient, token: str, said: str) -> None:
 
 
 def _looks(fake_langfuse: FakeLangfuse, clock: MovableClock) -> None:
-    """One look of the worker, which copies what waits for Langfuse once its jobs are done."""
     copy = trace_copy.copier(http=fake_langfuse.client)
     with closing(connect()) as database:
         asyncio.run(Worker(database, Providers(), clock, kinds={}, after_look=[copy]).look())
@@ -184,7 +178,6 @@ def test_a_coding_jobs_later_calls_join_its_trace_and_nothing_is_sent_twice(
     fake_openai.reply("Reading app.py.")
     _relay(browser, token, "Find the login bug")
     _looks(fake_langfuse, clock)
-    # Langfuse is away for the next copy: the new call waits, and goes alone once it is back.
     fake_openai.reply("Fixed.")
     _relay(browser, token, "Fix it")
     fake_langfuse.down = True
@@ -226,7 +219,6 @@ def test_deleting_the_chat_that_launched_a_coding_job_deletes_its_calls_here_and
     _relay(browser, token, "Find the login bug")
     _looks(fake_langfuse, clock)
     [trace_id] = fake_langfuse.traces()
-    # A call made since, not yet copied, must never be.
     fake_openai.reply("Fixed.")
     _relay(browser, token, "Fix it")
 

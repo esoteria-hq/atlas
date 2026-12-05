@@ -50,7 +50,6 @@ def test_a_turn_opened_with_calls_and_no_acknowledgement_is_told_to_acknowledge(
     events = rpc.submit(rpc.call("session.create")["session_id"], "How is Acme doing?")
 
     calls = [body for body in fake_openai.requests if _chat(body)]
-    # Told on the second call's result, which every later call still carries, once.
     assert [_told(body, START_OF_TURN_ACK) for body in calls] == [False, False, True, True]
     assert json.dumps(calls[-1]["input"], ensure_ascii=False).count(START_OF_TURN_ACK) == 1
     assert _sent(events) == ["Checking Acme now.", "Acme is on track."]

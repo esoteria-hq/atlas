@@ -89,7 +89,6 @@ def test_business_workflow_personal_replacement_does_not_merge_the_default(
     (root / "SKILL.md").write_text(custom)
     loaded = run_tool(fake_openai, rpc, "Skill", {"name": "cold-outreach"}).result
     assert loaded["id"] == "personal:cold-outreach"
-    # Its body, without the frontmatter, as Skill returns it.
     assert loaded["content"] == "Use my short method only."
     (root / "SKILL.md").write_text("Unavailable personal workflow")
     refused = run_tool(fake_openai, rpc, "Skill", {"name": "cold-outreach"}).result
@@ -107,14 +106,11 @@ def test_the_rep_s_own_skills_are_listed_beside_every_bundled_skill_while_the_bu
     from atlas.tools.skill_guides import connector_guides
     from atlas.tools.toolsets import tools_in
 
-    # A Subagent-only skill (slides-executor) is listed only in a Subagent's prompt, never a chat's.
     bundled = {
         skill.name
         for skill in catalog(frozenset(tools_in("chat")))
         if skill.origin == "bundled" and not skill.subagent_only
     }
-    # Every connector connected, so every connector guide is on the menu too. Only the 2% budget
-    # decides what the menu holds, not a count: 100 short skills of the user's fit beside them.
     connected = set(connector_guides().values())
     for number in range(100):
         root = paths.skills_dir() / f"my-workflow-{number}"

@@ -1,8 +1,4 @@
-"""Work the Round started never reads the user's money apps either: a Wake-up the Round started for
-an Open item, a routine the Round set up and the research on the money a card of theirs is worth
-are refused a read before the app hears of it, while a Wake-up an app's change woke, and research
-on a card of the user's own, keep their money reads, as the user's chat does
-(docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
+"""Work the Round started never reads the user's money apps either."""
 
 import json
 import time
@@ -52,7 +48,6 @@ def at(hour: int, minute: int = 0) -> datetime:
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(at(3))
 
 
@@ -81,8 +76,6 @@ def _until(holds: Callable[[], bool]) -> None:
 def _a_round_with_brex(
     rpc: Rpc, browser: TestClient, fake_brex: FakeBrex, fake_openai: FakeOpenAI
 ) -> int:
-    """Brex connected and a standing check for the round: the Brex calls made so far. Atlas's
-    review of the new connection has ended by then, so it leaves no card of its own."""
     config.save_rep_timezone("UTC")
     heartbeat_file.add("Tell me if a big customer goes quiet")
     fake_openai.reply("Connected account reviewed privately; no useful result.")
@@ -293,7 +286,6 @@ def test_a_routine_the_round_set_up_reads_a_money_app_once_the_user_renames_it_a
 
     assert "error" not in tool_output(fake_openai, "edited-read")
     assert len(fake_brex.tool_calls) > calls
-    # The rename changed nothing else: the routine is still Atlas's follow-up of the Round's work.
     with closing(connect()) as database:
         kept = routines.made_by(database, made["id"])
     assert kept is not None and kept.origin == "atlas_initiated" and kept.continues_task_id
@@ -307,8 +299,6 @@ def test_news_an_apps_change_hands_to_the_rounds_card_never_reads_a_money_app(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    """A Wake-up a Gmail change woke hands its news to the card of a Wake-up the Round started
-    (`item_cards.join`): the card's work carries on with it, and that is still the Round's."""
     calls = _a_round_with_brex(rpc, browser, fake_brex, fake_openai)
     fake_openai.reply("Connected account reviewed privately; no useful result.")
     account = connect_google(rpc, browser, fake_google, "user@acme.com")
@@ -361,7 +351,6 @@ def test_news_an_apps_change_hands_to_the_rounds_card_never_reads_a_money_app(
 
 
 def _research_reads_brex(fake_openai: FakeOpenAI, card: dict[str, Any]) -> None:
-    """The research on what `card` is worth reads Brex, then gives its findings."""
     fake_openai.reply(
         ToolCall("RunFinanceRead", READ, call_id="research-read"),
         isolated=True,
@@ -380,7 +369,6 @@ def _research_reads_brex(fake_openai: FakeOpenAI, card: dict[str, Any]) -> None:
 
 
 def _research_output(fake: FakeOpenAI) -> dict[str, Any] | None:
-    """What the research's Brex read gave back, once it has."""
     for body in fake.isolated_requests:
         for part in body["input"]:
             if part.get("type") == "function_call_output" and part["call_id"] == "research-read":

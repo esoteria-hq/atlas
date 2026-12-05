@@ -1,6 +1,5 @@
-"""Cards that stay tied to their meeting or the rep's request belong to no Open item, even with
-the rep's items open: a brief's card, and the review card of something the rep asked for in chat
-(`test_cards_belong_to_open_items.py` has the cards of Atlas's own work)."""
+"""Cards that stay tied to their meeting or the user's request belong to no Open item, even with
+the user's items open."""
 
 from contextlib import closing
 from typing import Any

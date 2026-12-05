@@ -1,4 +1,4 @@
-"""Routines on retired change sources pause visibly until the rep chooses replacement timing."""
+"""Routines on retired change sources pause visibly until the user chooses replacement timing."""
 
 import json
 import time
@@ -83,7 +83,6 @@ def test_choosing_a_set_time_settles_the_retired_source_card(fake_openai: FakeOp
                 "name": "Prepare Acme's next step",
                 "instruction": "Prepare Acme's next step every Monday.",
                 "trigger": {"kind": "schedule", "cron": "0 9 * * 1", "timezone": "UTC"},
-                # An edit keeps the routine off unless it says to switch it on.
                 "enabled": True,
             },
         )["routine"]

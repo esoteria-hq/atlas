@@ -1,6 +1,4 @@
-"""Find a time never ends silently: a reply that picks no time, a picked time already past, a
-thread Atlas can't read for a day and 14 days with no pick each make one stuck card for the offer,
-saying what the rep can do; a later pick or a thread read again takes it off."""
+"""Find a time never ends silently."""
 
 import time
 from datetime import timedelta

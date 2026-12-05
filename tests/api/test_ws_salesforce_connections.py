@@ -1,7 +1,7 @@
-"""Connecting Salesforce: Salesforce's login page with PKCE, the sign-in's return finding the rep's
-own Salesforce user and the org's instance, one connection per org and user, an org whose plan has
-no API access refused with words that point to the CSV upload, and removing it (Atlas signed out
-at Salesforce first)."""
+"""Connecting Salesforce: Salesforce's login page with PKCE, the sign-in's return finding the
+user's own Salesforce user and the org's instance, one connection per org and user, an org whose
+plan has no API access refused with words that point to the CSV upload, and removing it (Atlas
+signed out at Salesforce first)."""
 
 import json
 from contextlib import closing
@@ -25,12 +25,10 @@ from tests.fakes.fake_salesforce import (
 
 MAYA = SalesforceUser("005NW00000MAYA0AAA", "Maya@Northwind.io", "Maya", "Chen")
 ACCESS_1 = f"{NORTHWIND.id}!salesforce-access-1"
-# Unix seconds of the test clock (2026-10-09 15:00 UTC).
 NOW = 1_791_558_000.0
 
 
 def salesforce_query(rpc: Rpc) -> dict[str, str]:
-    """Press Connect Salesforce: the query on Salesforce's login page's link."""
     url: str = rpc.call("connection.start", {"provider": "salesforce"})["url"]
     return dict(parse_qsl(urlsplit(url).query))
 
@@ -61,7 +59,6 @@ def test_connect_salesforce_opens_salesforces_login_page_with_pkce(rpc: Rpc) -> 
 def connect_salesforce(
     rpc: Rpc, browser: TestClient, fake: FakeSalesforce, user: SalesforceUser
 ) -> str:
-    """Connect Salesforce as `user` through Salesforce's login page; the page's text."""
     code = f"code-{user.id}-{len(fake.requests)}"
     query = salesforce_query(rpc)
     fake.accept_code(code, user, challenge=query["code_challenge"])

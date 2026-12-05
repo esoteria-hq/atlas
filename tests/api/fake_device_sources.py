@@ -24,8 +24,6 @@ class DeviceSources(MacFolders):
         self.vault_id = "vault-one"
         self.refused: str | None = None
         self.links: dict[str, str] = {}
-        # Folders files.read and files.list name where they really are, as Desktop or Documents
-        # kept in iCloud Drive: `~/Desktop` -> `~/Library/Mobile Documents/.../Desktop`.
         self.read_places: dict[str, str] = {}
 
     def shown(self, path: str) -> str:

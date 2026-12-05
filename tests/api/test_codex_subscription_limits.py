@@ -1,8 +1,4 @@
-"""Work on the user's ChatGPT subscription when their plan reaches its Codex usage limit: work
-nobody is waiting on (a routine's run, a Subagent) waits for the plan to reset, when Codex says it
-does, and carries on by itself once it has, each step done once; the user's own chat turn still
-ends saying the plan is at its limit, and Auto Review at the limit still fails safe into its card
-(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
+"""Work on the user's ChatGPT subscription when their plan reaches its Codex usage limit."""
 
 import time
 from datetime import timedelta

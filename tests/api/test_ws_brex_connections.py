@@ -1,8 +1,7 @@
-"""Connecting Brex: the profile registers itself with Brex's sign-in server, Brex's page asked for
-with PKCE and only the scopes Atlas's Brex actions need, the sign-in's return reading who signed
-in through Brex's MCP server, one connection per Brex user; Brex on the Finance shelf, gone from
-it and refused when the profile switches Brex off; removing it signs Atlas out there. A sign-in
-server whose issuer ends in a slash, or whose page address already has a query, still works."""
+"""Connecting Brex: the profile registers itself with Brex's sign-in server, Brex's page asked
+for with PKCE and only the scopes Atlas's Brex actions need, the sign-in's return reading who
+signed in through Brex's MCP server, one connection per Brex user; Brex on the Finance shelf,
+gone from it and refused when the profile switches Brex off; removing it signs Atlas out there."""
 
 import json
 from pathlib import Path
@@ -25,9 +24,6 @@ from tests.fakes.fake_brex import (
 
 PRIYA = BrexUser("bu-priya", "Priya@Acme.com", "Priya", "Rao")
 RETURN = "http://testserver/oauth/callback"
-# What Atlas's Brex actions need: who signed in, cards, card expenses (reading them, and the
-# memo, attendees and receipts on a card), limits, trips and the business accounts. Never card
-# management or bills.
 ATLAS_SCOPES = {
     "openid",
     "offline_access",
@@ -40,7 +36,6 @@ ATLAS_SCOPES = {
     "travel.trips.readonly",
     "accounts.cash.readonly",
 }
-# Unix seconds of the test clock (2026-10-09 15:00 UTC).
 NOW = 1_791_558_000.0
 
 

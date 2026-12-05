@@ -1,6 +1,5 @@
 """The chat knows the user's own addresses (`store.own_addresses`) from its first request, beside
-their name: asked who one of them is, it has the answer in front of it, finding the user's own
-details before treating an address as anyone else's."""
+their name."""
 
 import json
 from collections.abc import Iterator
@@ -49,8 +48,6 @@ def test_a_chat_is_told_the_users_own_addresses_and_no_one_elses(
 
     [asked] = [r for r in fake_openai.requests if f"Who is {SECOND}?" in json.dumps(r["input"])]
     prompt = str(asked["instructions"])
-    # The connected account's address and the Vault's "Me" are the user's, said with who the
-    # user is; the Vault's other contacts are not.
     user = next(line for line in prompt.splitlines() if "Their own email addresses" in line)
     assert "dana@example.com" in user and SECOND in user
     assert "asha@example.com" not in prompt

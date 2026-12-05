@@ -1,9 +1,7 @@
 """A rule saved from a draft card, over /ws: an email or Slack draft
 card offers an Allow automatically rule for exactly its recipients ("Send emails from
-rowan@example.com to sam@acme.com without a draft card"); the user's click saves it, kept as saved
-from a draft card, listed in Settings' Custom Rules, where Remove revokes it. The card itself still
-waits for the user's Send, and the floor still keeps a later send to the same person on its card
-when it carries a link to a private file."""
+rowan@example.com to sam@acme.com without a draft card"); the user's click saves it, kept as
+saved from a draft card, listed in Settings' Custom Rules, where Remove revokes it."""
 
 from contextlib import closing
 from dataclasses import replace
@@ -69,8 +67,7 @@ def test_an_email_draft_card_offers_a_rule_for_exactly_its_recipients(
 def test_a_draft_card_naming_someone_by_no_address_offers_no_rule(
     fake_openai: FakeOpenAI, rpc: Rpc, to: list[str]
 ) -> None:
-    """A rule names people by address: a name may be one a mail service widens to a list, so a
-    draft naming one offers no rule, and saving one is refused."""
+    """A mail service may widen a name to a list, so a rule names people by address."""
     card = _email(fake_openai, rpc, {**TO_SAM, "to": to})
 
     assert card["draft_rule"] is None
@@ -96,7 +93,6 @@ def test_saving_it_keeps_the_rule_from_the_draft_card_and_the_card_still_waits(
     )
     assert rpc.call("auto_review.read")["ask_first"] == []
     assert fake_google.sent(ACCOUNT) == []
-    # Pressed again, nothing more is saved.
     rpc.call("approval.save_send_rule", {"approval_id": card["id"]})
     assert len(_allow_automatically(rpc)) == 1
 
@@ -104,7 +100,6 @@ def test_saving_it_keeps_the_rule_from_the_draft_card_and_the_card_still_waits(
 def test_a_keyed_save_of_the_rule_is_answered_before_its_update(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Fix brief 2026-11-16 (item 6): under its request key the card's update went out first.
     card = _email(fake_openai, rpc)
     rpc.received()
 
@@ -146,7 +141,6 @@ def test_a_slack_draft_card_offers_a_rule_for_its_channel(
     expected = f"Send Slack messages from {card['account']} to #deals without a draft card"
     assert card["draft_rule"] == expected
     assert [r["text"] for r in _allow_automatically(rpc)] == [expected]
-    # The rule covers that conversation, not any other a label reads the same for.
     with closing(connect()) as database:
         kept = approvals.find_card(database, card["id"])
         assert kept is not None

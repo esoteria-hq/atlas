@@ -23,7 +23,6 @@ def test_a_result_seen_past_the_first_two_hundred_names_what_atlas_did(
     assert until(named_since(rpc, "trail"))
     settled(rpc)
 
-    # Home reads every page of the unseen Results (`home-results.ts`), so it draws the oldest.
     pages = [rpc.call("trail.list", {"unseen_results": True})]
     while pages[-1]["next"] is not None:
         pages.append(rpc.call("trail.list", {"unseen_results": True, "before": pages[-1]["next"]}))

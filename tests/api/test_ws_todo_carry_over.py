@@ -1,7 +1,4 @@
-"""The To-do list continues across a session (Hermes's `_hydrate_todo_store`, commit 517b5e1): a new
-Task in a session starts from the session's newest list, done items included, with a revision of
-its own (docs/adr/2026-10-14-to-do-lists-continue-across-a-session.md). Hermes's restore cases
-(`tests/agent/test_run_agent.py`: no list in history, the newest list wins) as socket scenarios."""
+"""The To-do list continues across a session (Hermes's `_hydrate_todo_store`, commit 517b5e1)."""
 
 from tests.api.rpc import Json, Rpc
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note
@@ -27,7 +24,6 @@ def _items(rpc: Rpc, task: Json) -> list[tuple[str, str]]:
 
 
 def _tasks(rpc: Rpc, session_id: str, *asked: str) -> list[Json]:
-    """The session's Tasks, one for each message the rep `asked`, in that order."""
     tasks: list[Json] = rpc.call("task.list", {"session_id": session_id})["tasks"]
     return [next(task for task in tasks if task["instruction"] == text) for text in asked]
 

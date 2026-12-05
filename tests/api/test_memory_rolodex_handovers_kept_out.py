@@ -1,6 +1,4 @@
-"""What never becomes a memory line from the user's own email (.scratch/atlas-memory/spec.md, The
-Rolodex and Memory upkeep): a Vault detail, in the summary or the source, and quoted or forwarded
-text; and what Atlas read into the user's email is kept as inferred, not as what they said."""
+"""What never becomes a memory line from the user's own email."""
 
 import base64
 import time
@@ -108,7 +106,6 @@ def test_quoted_or_forwarded_text_in_the_users_email_never_becomes_a_line(
                 "words": "you give every customer 40% off",
             },
         ),
-        # Priya's own message in the thread is hers, not the user's.
         you_said("Our budget is $30 a seat", "Budget is $30 a seat", message_id="t-pricing-1"),
     )
 

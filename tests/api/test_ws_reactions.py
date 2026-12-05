@@ -1,8 +1,4 @@
-"""Atlas reacts to one of the user's messages with an emoji, a tapback: each user message a
-chat's run sees starts with its address, ReactToMessage names it by that, the same emoji again
-takes the reaction off, one of Atlas's own messages takes none, and with end_turn a reaction added
-is the whole reply (one taken off isn't). The chat shows it as a pill on the user's message, kept
-in its history."""
+"""Atlas reacts to one of the user's messages with an emoji, a tapback."""
 
 import json
 import re
@@ -19,7 +15,6 @@ def react(address: str, emoji: str = "👍", **more: object) -> ToolCall:
 
 
 def next_message_id() -> int:
-    """The id the next stored message takes: the user's next message, scripted for ahead."""
     with closing(connect()) as database:
         return database.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM messages").fetchone()[0]
 
@@ -86,7 +81,6 @@ def test_reacting_again_with_the_same_emoji_takes_it_off_and_the_turn_goes_on(
 
     assert reactions(events) == [{"message_id": first, "emoji": None}]
     assert [rep["reaction"] for rep in rep_messages(rpc, session)] == [None, None]
-    # Taking a reaction off is no reply, so end_turn doesn't end the turn: Atlas answers.
     [sent] = [event["payload"] for event in events if event["type"] == "message.sent"]
     assert sent["content"] == "Want to rebook?"
     [result] = [
@@ -133,7 +127,6 @@ def test_a_reaction_on_a_message_sent_while_atlas_worked_shows_on_it(
 
 
 def _react_to_the_newest(body: Json) -> Json:
-    """ReactToMessage's arguments reacting to the newest user message the call reads."""
     addresses = re.findall(r"\[(t\d+u)\]", json.dumps(body["input"]))
     return {"message_address": addresses[-1], "emoji": "❤️", "end_turn": True}
 

@@ -1,6 +1,6 @@
 """The engine's own Device answers files.changed, files.scope and files.read from the folders on
 the computer it runs on, as a Mac answers them (tests/api/fake_mac_files.py is that model), with
-Filter 1 and the off-limits places applied. Every folder here is a temporary stand-in home."""
+Filter 1 and the off-limits places applied."""
 
 import base64
 import hashlib
@@ -23,7 +23,6 @@ pytestmark = pytest.mark.anyio
 type Json = dict[str, Any]
 
 LIMITS = {"most_bytes": 20 * 1024 * 1024, "most_pages": 250}
-# 2026-10-09 15:00 UTC.
 T = 1_791_558_000.0
 
 
@@ -167,7 +166,6 @@ async def test_documents_mounted_in_atlas_own_folder_are_listed(
 async def test_documents_mounted_where_the_image_names_them_are_listed_and_read(
     home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Docker's image mounts them outside its volume and names the folder in ATLAS_DOCUMENTS.
     mounted = tmp_path / "documents"
     monkeypatch.setenv("ATLAS_DOCUMENTS", str(mounted))
     put(mounted, "Acme/brief.md", "Acme renews in March")
@@ -352,7 +350,6 @@ ORDINARY = {
 def open_folder(
     request: pytest.FixtureRequest, home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[Path, str]:
-    """An open folder and how the engine names it: Docker's /documents, or ~/Documents."""
     if request.param == "documents":
         return home / "Documents", "~/Documents"
     mounted = tmp_path / "documents"

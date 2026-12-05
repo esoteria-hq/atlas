@@ -1,11 +1,5 @@
-"""One run per Open item at a time (.scratch/one-inbox/issues/01-one-run-per-open-item.md):
-however Atlas's own work on one Open item starts, only one of its tasks runs at a time, and the
-next is held at pickup until that run ends. A change whose source an open item already cites is
-that item's from its admission; two changes on one thread still go one after another; work on
-different items, and the user's chat, never wait. A run holds every item it reaches (reads,
-withdraws a card of, writes), so work it wakes waits for it, and a run that reaches an item
-another run is working on waits for that run (live 2026-11-14, runs A, B, E and F); so does one
-that drafts on a thread another run is working (live 2026-11-15, `-69140`)."""
+"""One run per Open item at a time: however Atlas's own work on one Open item starts, only one of
+its tasks runs at a time, and the next is held at pickup until that run ends."""
 
 import json
 import time
@@ -52,7 +46,6 @@ ORDER_FORM: Body = {
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round or brief to do.
     return MovableClock(datetime(2026, 10, 9, 3, tzinfo=UTC))
 
 
@@ -71,7 +64,6 @@ def connected(
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
 ) -> str:
-    """Google connected and its first review done: the account."""
     config.save_rep_timezone("UTC")
     fake_openai.reply("Connected account reviewed privately; no useful result.")
     account = connect_google(rpc, browser, fake_google, "user@acme.com")
@@ -80,7 +72,6 @@ def connected(
 
 
 def an_item_citing(account: str, *threads: str) -> str:
-    """An open item about the Northwind pilot, citing these email threads, by id."""
     with closing(connect()) as database:
         return open_items.add(
             database,
@@ -118,8 +109,6 @@ def arrives(
 
 
 def about(subject: str) -> Callable[[Body], bool]:
-    """A request of the Wake-up the email with this subject started."""
-
     def matches(body: Body) -> bool:
         said = conversation(body)
         return bool(said) and subject in str(said[0].get("content", ""))
@@ -132,15 +121,12 @@ def requests_of(fake_openai: FakeOpenAI, subject: str) -> list[int]:
 
 
 def settled_requests(fake_openai: FakeOpenAI, subject: str) -> list[int]:
-    """Requests after the engine has had a chance to take up every due run."""
     assert fake_openai.settle is not None
     fake_openai.settle()
     return requests_of(fake_openai, subject)
 
 
 def wake_ups_on(thread: str) -> list[tuple[str, str | None]]:
-    """The status of each task an email on `thread` started, oldest first, with its card's Open
-    item."""
     with closing(connect()) as database:
         return [
             (str(row[0]), row[1])
@@ -155,7 +141,6 @@ def wake_ups_on(thread: str) -> list[tuple[str, str | None]]:
 
 
 def wake_up_on(thread: str) -> tuple[str, str | None] | None:
-    """The status of the task the first email on `thread` started, and its card's Open item."""
     found = wake_ups_on(thread)
     return found[0] if found else None
 
@@ -210,7 +195,6 @@ def test_two_emails_on_one_thread_run_one_after_another(
         first.release()
 
     signed = until(lambda: requests_of(fake_openai, SIGNED))
-    # The second one's first look reads the whole thread, the first email in it.
     dana = set(requests_of(fake_openai, DANA)) - set(signed)
     assert max(dana) < min(signed)
 
@@ -239,7 +223,6 @@ def test_work_on_different_open_items_runs_side_by_side(
 
 
 def output_of(fake_openai: FakeOpenAI, call_id: str) -> Body:
-    """What the call `call_id` gave the model, once a request carries it."""
     return json.loads(
         until(
             lambda: next(
@@ -256,8 +239,6 @@ def output_of(fake_openai: FakeOpenAI, call_id: str) -> Body:
 
 
 def waiting_on_a_draft(thread: str) -> str:
-    """The first Wake-up on `thread`, done, now waiting on a reply to Dana it drafted: the
-    draft's approval id."""
     with closing(connect()) as database:
         [task_id] = database.execute(
             "SELECT o.task_id FROM proactive_observations o "
@@ -450,7 +431,6 @@ def test_a_run_waiting_on_a_busy_model_still_holds_its_thread(
 
 
 def a_reply_on(thread: str, call_id: str = "reply") -> ToolCall:
-    """A Wake-up's draft of a reply on the email thread `thread`, made through the tool catalog."""
     reply = {
         "platform": "email",
         "account": "user@acme.com",

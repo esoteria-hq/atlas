@@ -1,6 +1,5 @@
-"""Proof suite, sources: the user's own signed webhooks: a delivery signed or not, fresh or stale,
-sent again, and after its secret is rotated. Each row is what is delivered, what it is heard as, the
-rows kept and the runs started (docs/specs/2026-10-15-atlas-event-workflows.md)."""
+"""Proof suite, sources: the user's own signed webhooks: a delivery signed or not, fresh or
+stale, sent again, and after its secret is rotated."""
 
 import pytest
 from fastapi.testclient import TestClient

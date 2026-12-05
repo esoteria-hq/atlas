@@ -11,8 +11,7 @@ from tests.api.rpc import Json, Rpc
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent, task_note
 from tests.waits import HANG_GUARD
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -55,7 +54,6 @@ def test_general_child_works_without_polling_then_returns_its_result(
     assert next(t for t in listed if t["id"] == delegated["id"])["result"] == "Renewal is annual."
     assert next(t for t in listed if t["id"] == parent["id"])["status"] == "completed"
     child_request = next(r for r in fake_openai.requests if "Your assignment:" in prompt_sent(r))
-    # An executor gets its type's work tools, never the browser, memory or more Subagents.
     names = {tool["name"] for tool in child_request["tools"]}
     assert "ReadEmailThread" in names
     assert not names & {"ClickElement", "UpdateMemory", "AskUserQuestion", "Task", "routine"}
@@ -68,8 +66,6 @@ def test_general_child_works_without_polling_then_returns_its_result(
 def test_a_subagent_gets_the_command_tools_only_with_a_computer_to_run_them(
     fake_openai: FakeOpenAI, rpc: Rpc, switched_on: tuple[str, ...] | None, mac: bool
 ) -> None:
-    # Issue 74: with no cloud computer and no Mac, knowledgeWork helpers still made a failing Shell
-    # call first. Shell (and AwaitShell) go to a helper only where a command can run.
     from contextlib import closing
 
     from atlas.store import devices
@@ -219,7 +215,6 @@ def test_parent_sees_why_delegated_research_is_waiting(fake_openai: FakeOpenAI, 
     parent_hold.release()
     rpc.events_until_complete(session_id=session)
 
-    # The parent reads why in its CheckSubagent step's own result.
     [status] = [
         json.loads(item["output"])
         for item in conversation(fake_openai.requests[-1])
@@ -282,7 +277,6 @@ def test_default_child_capabilities_are_narrowed_without_requiring_a_tools_argum
     offered = {tool["name"] for tool in request["tools"]}
     assert "GetDynamicTools" in offered
     assert "CallDynamicTool" in offered
-    # As an executor, it reads memory and never changes it.
     assert "RecallMemory" in offered and "UpdateMemory" not in offered
     assert "llm_wiki_write" not in offered
     assert not any(name.startswith("subagent_") for name in offered)
@@ -324,7 +318,7 @@ def test_child_cannot_use_discovery_to_change_profile_memory(
     fake_openai.reply("The helper finished.")
     rpc.submit(rpc.call("session.create")["session_id"], "Delegate reading my deals")
     answered.release()
-    rpc.events_until_complete()  # The parent wakes once the child has reported.
+    rpc.events_until_complete()
     calls = [r for r in fake_openai.requests if "Your assignment:" in prompt_sent(r)]
     result = json.loads(conversation(calls[-1])[-1]["output"])
     assert result["category"] == "not_permitted"
@@ -462,7 +456,6 @@ def test_parent_and_child_keep_scope_and_results_through_compaction_and_quanta(
     assert all(task["checkpoint_generation"] >= 1 for task in listed)
     assert len([body for body in fake_openai.side_requests if is_compression_call(body)]) >= 2
     child_calls = [body for body in fake_openai.requests if child(body)]
-    # Every quantum keeps the executor's own tools: its work, never memory or the browser.
     assert all(
         "SearchPastChats" in {tool["name"] for tool in body.get("tools", [])}
         and not {tool["name"] for tool in body.get("tools", [])} & {"UpdateMemory", "ClickElement"}

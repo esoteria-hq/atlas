@@ -1,6 +1,4 @@
-"""How far the Rolodex's first fill has got, as rolodex.pages tells the app: how far back it has
-read, how many people are left, and a fill a lost sign-in stopped partway, by its app and, when
-the user has two of it, its account."""
+"""How far the Rolodex's first fill has got, as rolodex.pages tells the app."""
 
 from contextlib import closing
 
@@ -35,8 +33,6 @@ def _from(address: str, name: str, at: float) -> rolodex_envelopes.Item:
 def test_the_first_fill_says_how_far_back_it_has_read_then_how_many_people_are_left(
     rpc: Rpc,
 ) -> None:
-    """Once the mail is read back, how far back stays the window's start; the people on it are
-    what moves (.scratch/verification-2026-11-03/issues/33-rolodex-progress-line.md)."""
     now = 1_793_000_000.0
     with closing(connect()) as database:
         mail = save_connection(
@@ -80,8 +76,6 @@ def test_the_first_fill_says_how_far_back_it_has_read_then_how_many_people_are_l
 
 
 def test_the_first_fill_goes_on_while_a_reading_holds_the_last_people(rpc: Rpc) -> None:
-    """Seen in the real app 2026-11-16: with a mailbox just connected and its one batch of seven
-    people being read, the Rolodex said the first fill was done and showed its empty page."""
     now = 1_793_000_000.0
     with closing(connect()) as database:
         mail = save_connection(
@@ -120,9 +114,6 @@ def test_the_first_fill_goes_on_while_a_reading_holds_the_last_people(rpc: Rpc) 
 def test_a_first_fill_cut_off_by_a_lost_sign_in_says_it_stopped_and_why_until_reconnected(
     rpc: Rpc,
 ) -> None:
-    """Seen in the real app 2026-11-30: the Google sign-in was lost while two people on a mailbox
-    just connected were still to read, and the Rolodex read the first fill as done and showed its
-    empty welcome. It stopped partway, for Google, until Google is connected again."""
     now = 1_793_000_000.0
     with closing(connect()) as database:
         mail = save_connection(

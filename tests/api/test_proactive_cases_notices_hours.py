@@ -1,8 +1,6 @@
-"""Proof suite, notices and when a card leaves (docs/guides/engine/proactive-work.md, "Notices for
-cards Atlas brought unasked" and "Every card leaves on its own"), the user's hours for Atlas writing
-first. Each row is data: what Atlas brings, each through a Linear change's Wake-up on the whole
-engine, the clock's moves, and what a Device's claim, Home and What Atlas did then show
-(`tests/api/proactive_cases_notices.py`)."""
+"""Proof suite, notices and when a card leaves (docs/guides/engine/proactive-work.md, "Notices
+for cards Atlas brought unasked" and "Every card leaves on its own"), the user's hours for Atlas
+writing first."""
 
 from datetime import timedelta
 
@@ -33,8 +31,6 @@ from tests.api.test_ws_linear import linear as linear
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 
-# The user's hours for Atlas writing first hold every notice Atlas raised, urgent too, until they
-# open; the user's own chat question is theirs.
 NY_7AM = utc(10, 11)
 HOURS = [
     Row("inside-the-hours-it-rings", (Card("a"), Claim(("a",))), hours=hours(9, 17)),

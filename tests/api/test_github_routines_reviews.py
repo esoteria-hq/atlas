@@ -1,8 +1,5 @@
 """Routines GitHub starts: a `github` trigger names one picked Repository and its events, and
-each kept delivery that matches starts the routine's run once. Here the pull request's reviews
-(approved, changes requested, commented), a comment, an inline review comment, a review thread
-resolved or unresolved, and CI passed or failed; its own events are in
-tests/api/test_github_routines_events.py."""
+each kept delivery that matches starts the routine's run once."""
 
 import pytest
 from fastapi.testclient import TestClient

@@ -1,11 +1,4 @@
-"""An Atlas-run campaign from Atlas mailboxes, at the engine's socket with the fake Instantly: one
-Quote card covers the people, their work emails, research and writing (free) and the Atlas
-mailboxes, and says the mailboxes send it; after Pay and start Atlas buys the mailboxes, finds,
-writes each person's sequence and launches it through the Instantly campaign path in the rep's
-Atlas-supplied workspace, the mailboxes its only sending accounts, with no other card, once
-Instantly lists every one of them ready; the footer is in the campaign's body before it is made;
-replies and bounces come back from that workspace alone, never another Profile's; and the quote
-settles as the campaign launches."""
+"""An Atlas-run campaign from Atlas mailboxes, at the engine's socket with the fake Instantly."""
 
 import json
 import time
@@ -46,7 +39,6 @@ from tests.waits import HANG_GUARD
 
 ATLAS = "ws-atlas-dana"
 CAMPAIGNS = "/api/v2/campaigns"
-# Instantly's pre-warmed domains for sale, two mailboxes each: the quote buys the first two.
 FOR_SALE = {
     "reachacme.com": ["sam", "alex"],
     "tryreach.com": ["jo", "kim"],
@@ -99,10 +91,6 @@ def switched_on(
     rpc: Rpc,
     browser: TestClient,
 ) -> None:
-    """The server holds Esoteria's Blitz key and its price list with mailboxes (a cent a find); the
-    Profile has its Atlas-supplied workspace, where Instantly has pre-warmed domains for sale;
-    Blitz knows each person's email, the rep's business address is saved, and code launches what a
-    paid quote covers."""
     monkeypatch.setenv(KEY_NAME, KEY)
     price_list("0.01", mailboxes=True)
     save_address(rpc)
@@ -114,10 +102,6 @@ def switched_on(
 
 
 def campaign(fake_openai: FakeOpenAI, *, plan: Json | None = None) -> None:
-    """Script the paid task: find the people's emails, plan the campaign (no sender named: its
-    quote's Atlas mailboxes send it), write both emails of each person's sequence, then launch it
-    with LaunchCampaign (call "launch"), each call taking the ids the model read from the one
-    before; the reply after the launch is the caller's."""
     planned: Json = {
         "name": "Heads of sales",
         "mode": "send",
@@ -164,9 +148,6 @@ def campaign(fake_openai: FakeOpenAI, *, plan: Json | None = None) -> None:
 
 
 def run_campaign(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, Json]:
-    """The rep asks, Atlas quotes the campaign and the rep presses Pay and start: the task buys the
-    mailboxes, then carries on finding, planning, writing and launching, then replies. The session
-    and the Quote card."""
     session_id, card = propose(fake_openai, rpc, QUOTE, ASK)
     campaign(fake_openai)
     fake_openai.reply("Launched.", when=after("launch"))
@@ -176,12 +157,10 @@ def run_campaign(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, Json]:
 
 
 def made_campaigns(fake_instantly: FakeInstantly) -> list[Any]:
-    """Each campaign Atlas asked Instantly to make."""
     return [r for r in fake_instantly.requests if (r.method, r.path) == ("POST", CAMPAIGNS)]
 
 
 def activated(fake_instantly: FakeInstantly) -> list[Any]:
-    """Each campaign Atlas asked Instantly to start sending."""
     return [r for r in fake_instantly.requests if r.path.endswith("/activate")]
 
 
@@ -221,7 +200,6 @@ def test_the_footer_is_in_the_instantly_campaign_body_before_the_campaign_is_mad
 
 
 def card_update(rpc: Rpc, card_id: str, matching: Callable[[Json], bool]) -> Json:
-    """The next approval.update of the card that `matching` holds for."""
     while True:
         event = rpc.event()
         card = event["payload"].get("card") if event["type"] == "approval.update" else None
@@ -230,12 +208,10 @@ def card_update(rpc: Rpc, card_id: str, matching: Callable[[Json], bool]) -> Jso
 
 
 def carrying_on(body: Json) -> bool:
-    """The run the task's wake starts once its Atlas mailboxes are ready."""
     return bool(body.get("tools")) and "ready to send now" in task_note(body)
 
 
 def readiness_looks(fake_instantly: FakeInstantly) -> int:
-    """How often Atlas has read the Atlas-supplied workspace's sending accounts."""
     return sum(
         (r.method, r.path, r.key) == ("GET", "/api/v2/accounts", ATLAS_KEY)
         for r in fake_instantly.requests
@@ -243,7 +219,6 @@ def readiness_looks(fake_instantly: FakeInstantly) -> int:
 
 
 def looked_again(fake_instantly: FakeInstantly, clock: MovableClock) -> None:
-    """A minute on, the recovery look reads the workspace's sending accounts once more."""
     before = readiness_looks(fake_instantly)
     clock.now += timedelta(seconds=61)
     deadline = time.monotonic() + HANG_GUARD
@@ -253,7 +228,6 @@ def looked_again(fake_instantly: FakeInstantly, clock: MovableClock) -> None:
 
 
 def states(rpc: Rpc) -> dict[str, str]:
-    """Each Atlas mailbox's state, by its address."""
     return {m["address"]: m["state"] for m in rpc.call("atlas_mailbox.list")["mailboxes"]}
 
 
@@ -300,7 +274,6 @@ def test_atlas_launches_only_once_every_mailbox_is_ready_and_the_card_says_they_
 
 
 def launched_id(fake_instantly: FakeInstantly) -> str:
-    """The id of the Instantly campaign Atlas launched."""
     [started] = activated(fake_instantly)
     return str(started.path.split("/")[-2])
 
@@ -349,7 +322,6 @@ def test_the_campaign_never_touches_the_reps_own_instantly_or_another_profiles_w
     fake_instantly.add_workspace("ws-acme", "Acme Outbound", key=ACME_KEY)
     fake_instantly.add_account("ws-acme", "priya@acme-mail.com")
     connect_instantly(rpc, fake_instantly)
-    # Another Profile's Atlas-supplied workspace in Esoteria's account, with its own mailbox.
     fake_instantly.add_workspace("ws-atlas-sam", "Atlas · Sam", key=SAM_KEY)
     fake_instantly.add_account("ws-atlas-sam", "lee@reachnow.org")
     fake_instantly.requests.clear()
@@ -367,7 +339,6 @@ def test_the_campaign_never_touches_the_reps_own_instantly_or_another_profiles_w
 
 
 DOLLAR = 1_000_000
-# A month after the engine's clock (2026-10-09 15:00 UTC): when a month's Atlas mailboxes end.
 A_MONTH_ON = 1_794_236_400.0
 
 
@@ -455,7 +426,6 @@ def test_the_quote_settles_as_the_campaign_launches_with_the_mailboxes_end_date(
         ("mailboxes", 4, 4),
         ("domains", 2, 2),
     ]
-    # Three emails at a cent each, 4 mailboxes for a month and 2 domains for a year.
     charged = 30_000 + 40 * DOLLAR + 30 * DOLLAR
     assert (receipt["charged_micro_usd"], receipt["returned_micro_usd"]) == (charged, 0)
     assert receipt["balance_micro_usd"] == GRANT - charged
@@ -469,7 +439,7 @@ def test_without_the_business_address_nothing_is_made_so_no_email_goes_without_i
     fake_openai: FakeOpenAI, rpc: Rpc, fake_instantly: FakeInstantly
 ) -> None:
     session_id, card = propose(fake_openai, rpc, QUOTE, ASK)
-    price_list("0.01", mailboxes=True)  # config.yaml loses the address after the quote
+    price_list("0.01", mailboxes=True)
     campaign(fake_openai)
     fake_openai.reply("Stopped.", when=after("launch"))
 
@@ -495,7 +465,6 @@ def test_the_campaigns_sending_from_given_atlas_mailboxes_can_be_found(
 
 
 def revising(body: Json) -> bool:
-    """The side call that rewrites a card in the rep's words."""
     return prompt_sent(body) == REVISING
 
 
@@ -535,7 +504,6 @@ def test_change_in_words_changes_the_sequence_and_the_mailboxes_but_they_still_s
 
 
 def steps_shown(rpc: Rpc, session_id: str) -> list[Json]:
-    """The steps of the session's task as the rep's app shows them."""
     listed = rpc.call("task.list", {"session_id": session_id})["tasks"]
     return [step for task in listed for step in task["steps"]]
 

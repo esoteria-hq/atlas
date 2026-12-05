@@ -1,6 +1,6 @@
-"""Every run of work Atlas started itself reads LESSONS.md in its first Task note, after the user's
-Preferences, as what Atlas noticed and not the user's rules; the user's chat and a routine's run
-don't (.scratch/proactivity-lessons/spec.md, How Atlas reads the lessons)."""
+"""Every run of work Atlas started itself reads LESSONS.md in its first Task note, after the
+user's Preferences, as what Atlas noticed and not the user's rules; the user's chat and a
+routine's run don't."""
 
 import json
 import time
@@ -21,7 +21,6 @@ from tests.fakes.fake_openai import FakeOpenAI, prompt_sent, task_note
 from tests.waits import HANG_GUARD
 
 LESSON = "The user leaves CI failure mail from GitHub alone."
-# The Linear engine runs on the wall clock, and a line past 35 days lapses.
 TODAY = datetime.now(UTC).date()
 SINCE = TODAY - timedelta(days=16)
 PREFERENCE = "Bring the user anything from Acme at once."
@@ -152,7 +151,6 @@ def test_a_wake_up_is_told_the_quiet_bar_even_with_no_lesson(
     note = task_note(fake_openai.requests[0])
     assert BAR["quiet"] in note
     assert READING in note, "quiet is offered, so the run is told where its reasons rank"
-    # Live on Quiet, panel invitations still rang 2 of 2: the bar says what clearly needs them.
     assert (
         "a buyer or a deal, money, an Open item with a deadline, something they asked Atlas to "
         "watch, or a decision only they can make that can't wait until they next open Atlas" in note
@@ -172,8 +170,6 @@ def test_balanced_tells_a_wake_up_nothing_and_the_chat_is_never_told_the_bar(
     rpc.submit(rpc.call("session.create")["session_id"], "What's on today?")
 
     sent = [json.dumps(each, ensure_ascii=False) for each in fake_openai.requests]
-    # Live 2026-11-19: with no lesson, a Wake-up still brought a podcast invitation quietly
-    # against the user's Preference asking for them, reasoning from past behaviour.
     note = task_note(fake_openai.requests[0])
     assert READING in note
     assert "A Preference asking for a kind of card outranks any lesson" in READING

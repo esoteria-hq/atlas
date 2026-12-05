@@ -46,8 +46,6 @@ def test_an_assessment_stays_on_the_new_app_never_asks_and_finishes(
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
 ) -> None:
-    """Linear's Connection assessments on 2026-10-22 ran 90 steps through Mac files, skills and
-    the web, and one asked a question and waited six hours."""
     fake_openai.reply("Nothing in the new account needs the user now.")
     connect_google(rpc, browser, fake_google, "rep@acme.com")
     wait_calls(rpc, fake_openai, 1)
@@ -109,8 +107,6 @@ def test_initial_assessment_still_surfaces_a_concrete_source_access_failure(
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
 ) -> None:
-    """Late: the assessment reaches the model after the 5 s this test once waited for it
-    (2026-11-08, six workers)."""
     fake_openai.late(late, when=lambda body: "Mainly look at this account" in str(body["input"]))
     hold = Hold()
     fake_openai.reply(hold, ToolCall("SearchEmailThreads", {"query": "in:anywhere"}))

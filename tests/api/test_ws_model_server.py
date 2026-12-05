@@ -1,8 +1,4 @@
-"""Settings › Model's own model server through the engine: the address is checked as typed, the
-server is checked before anything is kept (the model listed, a tool call answered, a window big
-enough), what fails is said plainly and kept nowhere, what Atlas can't do on the model is said
-beside it, and the chat then answers on it. Only an Atlas the user runs themselves offers it, takes
-it or calls it: on Esoteria's server an address would reach Esoteria's own network."""
+"""Settings › Model's own model server through the engine."""
 
 import base64
 import json
@@ -241,10 +237,6 @@ _OPEN_TO_DO = {
 def _turn_with_a_switch(
     first: FakeOpenAI, then: FakeOpenAI, switch: Callable[[], None], *, slim: bool
 ) -> None:
-    """A chat turn on `first` during which `switch` runs, as the user saving or removing a model
-    server in Settings while the chat works; its later calls go out on `first` or `then`. It
-    answers with its to-do list open, so the To-do reminder writes the Task note again."""
-
     def to_do(_: Json) -> Json:
         switch()
         if slim:
@@ -309,7 +301,6 @@ def test_a_full_chat_is_told_of_a_new_skill_after_a_model_server_is_saved_mid_tu
 
 @pytest.fixture
 def hosted(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A profile the gateway serves on Esoteria's server, as `atlas serve --profile` names it."""
     monkeypatch.setattr(config_profile, "_served_as", "dana")
 
 

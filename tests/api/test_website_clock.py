@@ -1,4 +1,4 @@
-"""`rep.clock`: the website says the zone its browser's clock is in, and the rep's time zone
+"""`rep.clock`: the website says the zone its browser's clock is in, and the user's time zone
 moves only when that browser's own zone changes, as a computer's does on the device line
 (docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md)."""
 

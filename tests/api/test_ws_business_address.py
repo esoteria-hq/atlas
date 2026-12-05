@@ -1,6 +1,4 @@
-"""The rep's business address: the company name and postal address every email of a campaign Atlas
-runs ends with, read and saved over the wire, and asked for once in chat, on
-the first quote that sends, then kept."""
+"""The user's business address."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -35,8 +33,7 @@ def test_the_business_address_is_unset_until_the_rep_saves_it(rpc: Rpc) -> None:
 
 
 def test_any_character_typed_in_the_address_is_kept_and_atlas_reads_on(rpc: Rpc) -> None:
-    # As with the user's name (test_ws_rep.py): a character YAML can't print, typed here, once
-    # left config.yaml unreadable.
+    # A character YAML can't print (U+FFFF) once left config.yaml unreadable.
     expected = {"company": "Acme ￿ Inc", "address": "1 Main St 😀, “Springfield”"}
 
     assert rpc.call("rep.save_business_address", expected) == expected

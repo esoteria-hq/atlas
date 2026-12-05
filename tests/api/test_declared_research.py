@@ -31,8 +31,6 @@ def test_a_selected_research_change_starts_from_the_pages_text_and_keeps_its_car
     identifier = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
     assert completed(rpc, identifier)["status"] == "completed"
     request = str(fake_openai.requests[0]["input"])
-    # The run starts from the page's current text, with what it said before, as Atlas's own
-    # account of the change; how to use it is the routine's own instructions, not the page data.
     assert f"{url} changed between" in request
     assert "Acme raised new funding" in request
     assert "No funding announcement." in request

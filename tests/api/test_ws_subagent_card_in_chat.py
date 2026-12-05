@@ -1,7 +1,5 @@
-"""A computerUse Subagent's website card shows in the chat that started it, as a helper passes its
-approval cards up to the chat:
-its request goes out on the chat's session, the one the chat page follows, and the chat's history
-places it under the Task call that started the Subagent."""
+"""A computerUse Subagent's website card shows in the chat that started it, as a helper passes
+its approval cards up to the chat."""
 
 import pytest
 
@@ -11,7 +9,7 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.reviewer import hold_what_reaches_people
 
-# Observed through the step events a run without SendToUser streams, as `test_ws_browser_send`.
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 

@@ -1,7 +1,7 @@
-"""A text carries files: each pinned before the card, which shows it and lets the rep take it off;
-after Send each is staged on the conversation's Mac in 1 MiB chunks into Atlas's folder in
+"""A text carries files: each pinned before the card, which shows it and lets the user take it
+off; after Send each is staged on the conversation's Mac in 1 MiB chunks into Atlas's folder in
 Messages' attachments, then the words and each staged file go, and a file the Mac can't confirm
-leaves the card unknown, never sent again. An SMS conversation takes pictures only."""
+leaves the card unknown, never sent again."""
 
 import base64
 import json
@@ -35,7 +35,6 @@ NEWEST = {
     "text": "Can you send the one-pager?",
 }
 MIB = 1024 * 1024
-# Past one chunk, so it is staged in two.
 ONE_PAGER = b"%PDF-1.7 " + bytes(range(256)) * (6 * 1024)
 PHOTO = PIXEL
 ATTACHMENTS = "/Users/rowan/Library/Messages/Attachments/Atlas"
@@ -52,8 +51,6 @@ def proposed(
     conversation: Json = WITH_PRIYA,
     newest: Json = NEWEST,
 ) -> list[Json]:
-    """The rep sent `files` in a new chat and Atlas called imessage_send with them (and `text`)
-    to Priya, the Mac answering with `conversation` and its `newest` text: the run's events."""
     session = rpc.call("session.create")["session_id"]
     ids = [upload(rpc, session, name, content, media, chunk=MIB) for name, content, media in files]
     called: Json = {"person": PRIYA, "files": [{"message_file_id": each} for each in ids]}
@@ -71,8 +68,6 @@ def proposed(
 
 
 def staged_then_sent(mac: FakeMac) -> tuple[dict[str, bytes], list[Json], Json]:
-    """Answer each imessage.stage ask as the Mac would, until the imessage.send ask: the bytes
-    staged at each path, each stage ask's params, and the send ask."""
     staged: dict[str, bytes] = {}
     stages: list[Json] = []
     while (ask := mac.next_ask())["method"] == "imessage.stage":
@@ -234,7 +229,6 @@ def test_taking_the_only_file_off_a_text_without_words_is_refused(
     ("conversation", "newest"),
     [
         ({**WITH_PRIYA, "service": "SMS"}, NEWEST),
-        # A Mac on an older Atlas doesn't say the conversation's service: its newest text does.
         (WITH_PRIYA, {**NEWEST, "service": "SMS"}),
     ],
     ids=["said", "from-the-newest-text"],

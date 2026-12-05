@@ -27,8 +27,6 @@ def _chat(fake_openai: FakeOpenAI, rpc: Rpc, ask: str, *, writes: bool) -> str:
 
 
 def _projects_before_they_were_dropped() -> None:
-    """Projects as the release before left them: two routines sharing only the Nightly Project,
-    and one with two Projects."""
     with closing(connect()) as database:
         database.executemany(
             "INSERT INTO projects (id, name, created_at) VALUES (?, ?, ?)",
@@ -110,7 +108,6 @@ def test_a_cloud_computer_on_the_older_release_is_not_sent_the_list_again_while_
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     name_cloud_computer()
-    # The release before the home folder has no such route.
     fake_cloud_computer.refuse_next("/home/move-in", 404, "Not Found")
 
     _chat(fake_openai, rpc, "Build a lead list", writes=True)
@@ -127,8 +124,6 @@ def test_a_cloud_computer_on_the_older_release_is_sent_the_list_again_once_it_wa
     fake_cloud_computer.refuse_next("/home/move-in", 404, "Not Found")
     _chat(fake_openai, rpc, "Build a lead list", writes=True)
 
-    # It slept, and wakes on the new release for the next ask, which its own wake counts; the
-    # ask after it is sent the list before it works.
     fake_cloud_computer.now += 3600
     fake_cloud_computer.broker.answers(Waking("starting"))
     _chat(fake_openai, rpc, "Refresh the list", writes=True)

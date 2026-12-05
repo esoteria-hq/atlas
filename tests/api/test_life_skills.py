@@ -1,6 +1,6 @@
-"""The travel, home, money, health and media skills (ticket 13 in .scratch/skills-upgrade/issues/):
-in a real run `flight-tracking` loads by name with its monitoring on Atlas's routines and Open
-items, and a step Atlas lacks reaches the model marked."""
+"""The travel, home, money, health and media skills: in a real run `flight-tracking` loads by
+name with its monitoring on Atlas's routines and Open items, and a step Atlas lacks reaches the
+model marked."""
 
 from tests.api.rpc import Rpc
 from tests.api.tool_runs import run_tool

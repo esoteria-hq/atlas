@@ -1,7 +1,4 @@
-"""A Rolodex page's overview written ahead of its first open: whoever writes a page, the engine's
-`rolodex_overviews` work writes its overview soon after, and at start for every page that has no
-fresh one, so the app opens the page with it already there; a call that failed for a page's words
-isn't made again for the same words (docs/adr/2026-11-17-atlas-writes-a-pages-overview-ahead.md)."""
+"""A Rolodex page's overview written ahead of its first open."""
 
 import json
 from collections.abc import Callable, Generator
@@ -86,7 +83,6 @@ def app_options() -> dict[str, Any]:
 
 @contextmanager
 def engine(fake_openai: FakeOpenAI, clock: MovableClock) -> Generator[TestClient]:
-    """An engine on the test's home that writes overviews ahead, until the block ends."""
     app = create_app(
         openai=fake_openai.client(),
         clock=clock,
@@ -143,15 +139,12 @@ def test_a_page_with_nothing_beyond_its_heading_does_not_hold_up_the_next_page(
 def test_a_page_with_nothing_beyond_its_heading_is_not_asked_again_after_a_restart(
     fake_openai: FakeOpenAI, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ESO-544: each engine start asked again about every page with nothing beyond its heading,
-    nine calls a start on the seeded Rolodex."""
     write([Change(SASHA, SASHA_PAGE)], by="atlas", why="reading")
     nothing: Json = {"who": "", "standing": [], "next": None, "sections": []}
     fake_openai.reply(json.dumps(nothing), when=_about("Sasha"))
     with engine(fake_openai, clock):
         until(lambda: _overview_written(SASHA))
 
-    # A new process: nothing asked about yet in it.
     monkeypatch.setattr(rolodex_overviews, "_asked", set[tuple[str, str, str]]())
     with engine(fake_openai, clock) as client:
         assert quiet_for(0.5, lambda: len(_calls_about(fake_openai, "Sasha")) > 1)

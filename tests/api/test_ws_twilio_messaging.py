@@ -68,7 +68,6 @@ class TwilioApi:
 
 
 def twilio_providers(vendor: TwilioApi) -> Providers:
-    """Use an independent HTTP boundary for setup and actual selected-account execution."""
     return Providers(
         Provider(
             OAuthApp("twilio", "Twilio", "", "", "", "", ()),
@@ -92,7 +91,6 @@ def twilio_engine(fake_openai: FakeOpenAI) -> Iterator[tuple[Rpc, TwilioApi]]:
 
 
 def connect_twilio(rpc: Rpc) -> Json:
-    """Verify an account API key, its SMS number and a separate private webhook Auth Token."""
     added = rpc.call(
         "connection.add_key",
         {
@@ -192,7 +190,6 @@ def test_twilio_wrong_private_auth_token_never_persists_a_connected_account(
 
 
 def sms(**changes: object) -> Json:
-    """An independent provider message response in the selected SMS account and number."""
     return {
         "sid": MESSAGE,
         "account_sid": ACCOUNT,

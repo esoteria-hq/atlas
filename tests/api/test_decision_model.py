@@ -1,10 +1,4 @@
-"""The Decision model decides which ambient app changes wake Atlas (.scratch/proactivity/spec.md):
-any yes question at 0.3 or more wakes it unless a stop question reaches 0.7; "nothing to act on"
-never stops a change about an open item; a failed decision wakes Atlas; it reads the change's
-words, the open items, the user's rules and their standing checks (HEARTBEAT.md); its wake starts
-the Wake-up with no Coordinator run between; and Promotions mail reaches it, marked as filed there
-(docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md,
-docs/adr/2026-11-11-automated-mail-wakes-atlas-only-when-asked.md)."""
+"""The Decision model decides which ambient app changes wake Atlas."""
 
 import json
 import time
@@ -74,7 +68,6 @@ def test_one_yes_question_wakes_atlas(
     before = len(fake_openai.requests)
     assert deliver(browser, clock, payload("Buyer")).status_code == 202
     wait_calls(rpc, fake_openai, before + 1)
-    # Its wake is the decision: the Wake-up starts, and the Coordinator never sees the change.
     assert "Buyer" in str(fake_openai.requests[-1]["input"])
     assert not any(is_coordinator_call(body) for body in fake_openai.side_requests)
 
@@ -212,9 +205,6 @@ def test_the_decision_models_verdict_that_the_change_ends_its_item_reaches_the_w
     clock: MovableClock,
     decision_model: FakeTypeSafe,
 ) -> None:
-    """Live runs 2026-11-15-19-19-48-5244 and 2026-11-15-20-14-43-79265: the Decision model
-    scored ends_item 0.95 for PR #512's merge against the watch on it, and the Wake-up heard only
-    which item it guessed."""
     warm(rpc, browser, fake_slack, fake_openai, clock)
     decision_model.item = an_open_item("pr-512", "Watch PR #512 until it merges.")
     decision_model.yes = {"ends_item": 0.95}
@@ -339,9 +329,6 @@ def test_the_decision_model_reads_why_a_service_says_it_sent_the_email(
     header: str,
     reason: str,
 ) -> None:
-    # Live 2026-11-16 (evals/noise, inbox-day): GitHub's CI mail comes under a person's name,
-    # and Jev scored it automated 0.68 in two runs, just under the stop; GitHub's own reason for
-    # sending it is the evidence that settles it.
     fake_openai.reply("Connected account reviewed privately; no useful result.")
     account = connect_google(rpc, browser, fake_google, "user@acme.com")
     wait_calls(rpc, fake_openai, 1)
@@ -397,9 +384,6 @@ def test_the_decision_model_reads_the_users_own_words_for_an_item_they_asked_for
     clock: MovableClock,
     decision_model: FakeTypeSafe,
 ) -> None:
-    # Live 2026-11-16 (evals/noise, pr-watch): the chat kept the watch as the pull request's title,
-    # its ask ("tell me when its CI fails") left out, and Jev guessed 0.45-0.52 that the user asked
-    # to hear of a passed check; told the user's words, it scores 0.06-0.10.
     from tests.api.test_automated_mail import asked_by_the_user
 
     fake_openai.reply("Connected account reviewed privately; no useful result.")
@@ -427,9 +411,6 @@ def test_the_decision_model_reads_the_users_own_words_for_an_item_they_asked_for
 
 
 def test_a_bare_thank_you_is_asked_as_nothing_new() -> None:
-    # evals/noise thanks-nothing-to-do on the real Decision model (2026-11-25): "Thanks!" scored
-    # nothing_new 0.66-0.75 against the 0.7 stop and ask_or_promise 0.24-0.35 against the 0.3 yes,
-    # and woke Atlas 5 times in 32.
     from atlas.api import ambient_decision
     from atlas.integrations.typesafe import Noul
 

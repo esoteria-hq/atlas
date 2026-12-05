@@ -1,6 +1,5 @@
 """A card's outcome wakes its chat once: a second wake for an outcome Atlas already heard starts
-no turn (formal/chat_cards, ToldOnce). Two looks for one send can both end in a wake after a
-restart: the start-up look's and `_execute`'s after a Try again."""
+no turn (formal/chat_cards, ToldOnce)."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -87,7 +86,6 @@ def test_a_second_wake_for_an_outcome_atlas_heard_starts_no_turn(
     card = _sent_in_a_chat(database)
     chat_wakes.wake(agent, database, [card], now=NOW)
     [woken] = _turns(database)
-    # The woken turn ran and ended, having heard the send.
     database.execute("UPDATE tasks SET status='completed' WHERE id=?", (woken,))
     database.commit()
 

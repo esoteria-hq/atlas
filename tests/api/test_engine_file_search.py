@@ -1,6 +1,6 @@
 """The engine's own Device answers files.search (names, and words inside the files) and
 files.list for chat, from the folders on the computer it runs on, never where keys are kept and
-within its bounds. Every folder here is a temporary stand-in home."""
+within its bounds."""
 
 import io
 import os

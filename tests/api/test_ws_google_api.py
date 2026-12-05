@@ -180,7 +180,6 @@ def test_requested_google_change_executes_the_exact_request(
 def test_a_google_change_is_named_on_what_atlas_did_by_its_own_summary(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    # Live 2026-10-20 a new Google Doc and its edits each read "Ask Google".
     fake_google.answer(
         "POST", "docs.googleapis.com", "/v1/documents", {"documentId": "doc-1", "title": "Plan"}
     )
@@ -231,7 +230,6 @@ def test_google_request_receipt_survives_a_followup(
         },
     )
     assert result["result_id"] == "task-1"
-    # The card's Allow then woke Atlas in a turn of its own (`api/chat_wakes.py`).
     [task] = [t for t in rpc.call("task.list")["tasks"] if t["instruction"] == "Do it in Google"]
     assert task["steps"][0]["status"] == "completed"
 
@@ -345,9 +343,8 @@ def test_trashing_is_refused_like_deleting(
     assert "approval.request" not in [e["type"] for e in events]
 
 
-# Live 2026-11-19 (run 2026-11-19-12-33-17-6275) a Wake-up proposed a reply to Dana's comment on a
-# document Atlas didn't make: with drive.readonly and drive.file Google refuses it, so the card
-# could only fail after the user approved it.
+# Google refuses a reply to a comment on a file Atlas didn't make under drive.readonly and
+# drive.file.
 @pytest.mark.parametrize(
     ("method", "parameters"),
     [

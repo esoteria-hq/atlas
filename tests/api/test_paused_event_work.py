@@ -1,5 +1,5 @@
-"""Event work paused with its routine waits on the rep's own choice: its card never says it needs
-them, and Continue can't resume it until the routine is resumed."""
+"""Event work paused with its routine waits on the user's own choice: its card never says it
+needs them, and Continue can't resume it until the routine is resumed."""
 
 import time
 
@@ -27,7 +27,6 @@ def _paused_work(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> tuple[Json, Json]:
-    """An event routine and its work, paused by the rep while Atlas was on it."""
     account = warm(rpc, browser, fake_slack, fake_openai, clock)
     routine = event_routine(rpc, account, "Invoice")
     held = Hold()

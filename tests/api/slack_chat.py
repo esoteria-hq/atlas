@@ -1,4 +1,4 @@
-"""Connecting the pretend Slack's workspaces the way the rep does (Connect Slack, then the
+"""Connecting the pretend Slack's workspaces the way the user does (Connect Slack, then the
 sign-in's return), and a chat run in which the model calls one tool."""
 
 import json
@@ -66,7 +66,6 @@ def run_tool(fake_openai: FakeOpenAI, rpc: Rpc, name: str, arguments: Json) -> J
 
         card = card_of(events)
         if card["kind"] == "tool.action":
-            # The chat turn ended with the card: its yes runs it without another run.
             decide(rpc, card, "approve")
             done = updates_until_settled(rpc)[-1]
             return (

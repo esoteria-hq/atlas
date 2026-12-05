@@ -1,7 +1,5 @@
 """Atlas mailboxes slow to get ready never wait silently, at the engine's socket with the fake
-Instantly and the movable clock: still not all ready a day after Atlas bought them, Atlas tells the
-rep once in the chat that bought them (no notification: no card waits on them), and keeps
-looking until every one is ready, nothing sent from them meanwhile."""
+Instantly and the movable clock."""
 
 import time
 from collections.abc import Callable
@@ -21,7 +19,6 @@ from tests.fakes.fake_instantly import FakeInstantly
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.waits import HANG_GUARD
 
-# What Atlas says once its mailboxes are still getting ready a day after it bought them.
 SLOW = (
     "Your 6 Atlas mailboxes are taking longer than usual to get ready: 2 of 6 are ready a day"
     " after Atlas bought them. Atlas keeps checking, and nothing is sent from them until every one"
@@ -31,8 +28,6 @@ SLOW = (
 
 @pytest.fixture(autouse=True)
 def switched_on(monkeypatch: pytest.MonkeyPatch, fake_instantly: FakeInstantly) -> None:
-    """Atlas's lookups and mailboxes are on; the Profile has its Atlas-supplied workspace, where
-    Instantly has pre-warmed domains for sale."""
     monkeypatch.setenv(KEY_NAME, BLITZ_KEY)
     price_list(mailboxes=True)
     give_workspace(fake_instantly)
@@ -41,7 +36,6 @@ def switched_on(monkeypatch: pytest.MonkeyPatch, fake_instantly: FakeInstantly) 
 
 
 def said(rpc: Rpc, session_id: str) -> str:
-    """The last thing said in the chat."""
     return str(rpc.call("session.history", {"session_id": session_id})["messages"][-1]["text"])
 
 
@@ -72,7 +66,6 @@ def test_mailboxes_not_ready_a_day_after_the_order_are_told_once_and_still_looke
     again = notices(rpc)
 
     assert early == "Your mailboxes are on their way."
-    # Only a card that needs the rep notifies: this is said in the chat alone.
     assert told == []
     assert again == []
     assert sorted(states(rpc).values()) == ["ordered"] * 4 + ["ready"] * 2

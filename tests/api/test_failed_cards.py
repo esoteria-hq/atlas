@@ -1,7 +1,4 @@
-"""A card whose yes failed with nothing gone never vanishes: it stays in front of the rep as a stuck
-card (`stuck` on the card, in `approval.list`) with the problem in words, Try again (`try_again`,
-the same approved action run once more) and Dismiss; a card whose outcome is unknown keeps its
-"did it go through?" question instead (`.scratch/card-system/spec.md` decision 1)."""
+"""A card whose yes failed with nothing gone never vanishes."""
 
 import asyncio
 import threading
@@ -20,8 +17,6 @@ from tests.waits import HANG_GUARD, until
 
 type Json = dict[str, Any]
 
-# Credits to spend through an Apollo the rep no longer has connected: approving it fails, and
-# nothing is spent.
 APOLLO: Json = {
     "work": "apollo.emails",
     "app": "Apollo",
@@ -37,7 +32,6 @@ APOLLO: Json = {
 
 
 def _apollo_card(rpc: Rpc) -> str:
-    """A credits card with no work behind it, as the sample world seeds one."""
     with closing(connect()) as database:
         session = uuid.uuid4().hex
         sessions.create_session(database, session, source="chat", model="gpt", now=1.0)
@@ -79,8 +73,6 @@ def test_a_yes_that_failed_with_nothing_gone_stays_as_a_stuck_card_and_try_again
 
 
 def test_every_try_again_on_a_card_that_failed_again_runs_it_again(rpc: Rpc) -> None:
-    """Each press carries its own decision id, as the window's does: a later Try again is a new
-    attempt, never answered as the first one was."""
     card_id = _apollo_card(rpc)
     _failed(rpc, card_id, "approve")
 
@@ -174,7 +166,6 @@ def test_spoken_retry_cannot_authorize_a_click_only_card(rpc: Rpc) -> None:
 
 
 def test_not_now_sets_a_stuck_card_aside_until_the_morning_still_stuck(rpc: Rpc) -> None:
-    # Home and Needs you give every card Not now, a stuck one too.
     card_id = _apollo_card(rpc)
     _failed(rpc, card_id, "approve")
 

@@ -1,7 +1,4 @@
-"""pages.changed and connections.changed: a client first hears every page the engine follows,
-so it reads those once and then waits to be told; a new card, document or connection names its
-page (live 2026-11-06: Calendar said no calendar was connected after Google was), and nothing
-changed tells nothing."""
+"""pages.changed and connections.changed."""
 
 from contextlib import closing
 
@@ -85,7 +82,6 @@ def test_a_new_document_tells_the_client_to_read_documents_again(
 def test_a_brief_whose_run_ended_names_documents_with_no_brief_delivery(
     rpc: Rpc, clock: MovableClock
 ) -> None:
-    # This engine runs no briefs, so nothing but the look publishes what the run wrote.
     rpc.event()
     identity = brief("morning", for_date=clock.now.date().isoformat(), at=clock.now, body="")
     settled(rpc)

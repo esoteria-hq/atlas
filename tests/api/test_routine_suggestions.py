@@ -1,7 +1,4 @@
-"""Routines Atlas suggests, on the engine: routine.suggestions reads them with what Atlas found in
-the user's work (the Rolodex's pages, the calendar Atlas read); routine.suggestion_add saves one
-as the user's routine, as any routine is saved (or switches the built-in it stands for back
-on); dismiss hides one and restore brings it back."""
+"""Routines Atlas suggests, on the engine."""
 
 import re
 import sqlite3
@@ -22,7 +19,6 @@ DAY = 86_400.0
 
 @contextmanager
 def maya() -> Generator[sqlite3.Connection]:
-    """The profile's database, with Maya's Gmail connected: she is the rep."""
     with closing(connect()) as database:
         save_connection(
             database, provider="google", address="maya@northwind.io", name="Maya", scopes=(), now=0
@@ -32,7 +28,6 @@ def maya() -> Generator[sqlite3.Connection]:
 
 @pytest.fixture
 def gone_cold() -> None:
-    """Elena, a client on the open Contoso renewal, has been quiet 14 days."""
     keep(
         person(
             "Elena Ruiz",
@@ -92,7 +87,6 @@ def test_add_saves_the_suggestion_as_the_reps_routine_and_it_is_no_longer_offere
     )
     assert routine["id"] in {r["id"] for r in rpc.call("routine.list")["routines"]}
     assert "deals-gone-cold" not in offered(rpc)
-    # The money goes first: biggest deal first, each amount shown as potential Grow.
     assert "Order them by the deal's amount in the Rolodex" in routine["instruction"]
     assert "potential Grow" in routine["instruction"]
     assert "starting with the biggest" in routine["instruction"]
@@ -115,8 +109,6 @@ def test_add_saves_the_suggestion_as_the_reps_routine_and_it_is_no_longer_offere
 def test_add_saves_four_fields_whose_instruction_ends_with_who_gets_it_and_nothing_new(
     rpc: Rpc, suggestion_id: str
 ) -> None:
-    """Each suggestion's routine is written by the writing-routines recipe: the goal with no tool
-    named, then who gets the result and where, then what happens when nothing is new."""
     added = rpc.call("routine.suggestion_add", {"suggestion_id": suggestion_id})["routine"]
 
     routine = next(r for r in rpc.call("routine.list")["routines"] if r["id"] == added["id"])

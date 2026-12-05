@@ -1,5 +1,5 @@
-"""Each computer's Execution setting, "Execution on this Mac" on a Mac: Ask every time until
-the user changes it, then Always allow or Never allow (.scratch/mac-run-and-change/issues/01)."""
+"""Each computer's Execution setting, "Execution on this Mac" on a Mac: Ask every time until the
+user changes it, then Always allow or Never allow."""
 
 import pytest
 from fastapi.testclient import TestClient

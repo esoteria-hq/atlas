@@ -1,4 +1,4 @@
-"""When an execution card needs the rep: while its work waits on them, or while an approval card
+"""When an execution card needs the user: while its work waits on them, or while an approval card
 its work prepared waits for their yes, never for a pause they chose."""
 
 from contextlib import closing

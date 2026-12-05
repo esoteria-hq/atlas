@@ -1,6 +1,4 @@
-"""Reading Instantly from chat: `ListInstantlyCampaigns` lists the workspace's campaigns with their
-numbers, or shows one campaign's sequence, sending accounts and schedule; `ListInstantlyReplies`
-reads the replies, newest first, with the person and their words as plain text."""
+"""Reading Instantly from chat."""
 
 import json
 from typing import Any
@@ -18,7 +16,6 @@ type Json = dict[str, Any]
 
 @pytest.fixture
 def acme(fake_instantly: FakeInstantly) -> FakeInstantly:
-    """Priya's Instantly workspace, Acme Outbound."""
     fake_instantly.add_workspace("ws-acme", "Acme Outbound", key=ACME_KEY)
     return fake_instantly
 

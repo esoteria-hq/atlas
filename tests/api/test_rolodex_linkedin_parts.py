@@ -1,6 +1,4 @@
-"""LinkedIn's connections file in parts over /ws (`rolodex.upload_linkedin` with `continues`): a
-part that lands after a reading read the parts before it waits on its own, says how many
-connections it added, and the Connectors page still counts the whole file."""
+"""LinkedIn's connections file in parts over /ws (`rolodex.upload_linkedin` with `continues`)."""
 
 from datetime import timedelta
 

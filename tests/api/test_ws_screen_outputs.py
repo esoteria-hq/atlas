@@ -24,8 +24,6 @@ def test_requested_screenshot_is_published_without_model_image_history(
 def test_a_screenshot_for_further_work_stays_on_the_computer_unpublished(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # Sweep prompt D02: five full-page screenshots were for one PDF, and publishing each as its
-    # own download was refused as not what the user asked for.
     name_cloud_computer()
     fake_cloud_computer.file("downloads/screen-test.jpg", b"screen-output")
     result = run_tool(fake_openai, rpc, "Screenshot", {"whole_page": True, "publish": False})
@@ -38,7 +36,6 @@ def test_a_screenshot_for_further_work_stays_on_the_computer_unpublished(
 def test_the_page_in_front_is_saved_as_a_pdf_download(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # Sweep prompt A06 (2026-10-21): "make a PDF of this page" had no tool of its own.
     name_cloud_computer()
     fake_cloud_computer.file("downloads/page-test.pdf", b"%PDF-1.7 page")
     result = run_tool(fake_openai, rpc, "SavePageAsPdf", {"landscape": True})

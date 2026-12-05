@@ -1,9 +1,4 @@
-"""Follow-up changes to an Excel Drive file Atlas made in OneDrive: the same workbook is edited
-through Graph's workbook ranges, keeping what the rep typed into it, with no card while only the
-rep sees it; each edit names the workbook's eTag it was worked out from, so a clash with the rep's
-own edit is read again and redone; a workbook the rep shared, or one Atlas didn't make, still gets
-a card; a deleted one is never looked for, and the change goes into a new Drive file
-(.scratch/drive-files/issues/10-follow-ups-edit-the-same-excel-file.md)."""
+"""Follow-up changes to an Excel Drive file Atlas made in OneDrive."""
 
 from typing import Any
 
@@ -18,7 +13,6 @@ from tests.fakes.documents import xlsx_with
 from tests.fakes.fake_microsoft import FakeMicrosoft, OneDriveFile
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 type Json = dict[str, Any]
@@ -29,7 +23,6 @@ PIPELINE: Json = {
     "save_to_drive": True,
     "sheets": [{"name": "Deals", "rows": [["Account", "Amount"], ["Acme", 120]]}],
 }
-# What the rep made of the workbook in Excel on the web.
 EDITED: dict[str, list[list[object]]] = {"Deals": [["Account", "Amount"], ["Acme", 150]]}
 
 
@@ -38,7 +31,6 @@ def workbooks(fake_microsoft: FakeMicrosoft) -> list[OneDriveFile]:
 
 
 def close_dates(workbook: OneDriveFile, etag: str) -> Json:
-    """The model's call adding a close-date column to `workbook`, worked out from `etag`."""
     return {
         "method": "drives.items.workbook.worksheets.UpdateRange",
         "parameters": {
@@ -83,7 +75,6 @@ def test_an_edit_worked_out_before_the_rep_s_own_is_read_again_and_redone(
     run_tool(fake_openai, rpc, "WriteDocument", PIPELINE)
     [workbook] = workbooks(fake_microsoft)
     read_before = workbook.etag
-    # The rep edited it in Excel on the web after Atlas read it.
     workbook.content = xlsx_with(EDITED)
     rep_edited = workbook.etag
     item = {"drive-id": workbook.drive_id, "driveItem-id": workbook.item_id, "$select": "eTag"}

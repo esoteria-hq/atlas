@@ -1,7 +1,4 @@
-"""Forget everything's stop of the engine's loops (`BackgroundLoops.paused`): no run of any loop
-begins while a pause holds, two pauses back to back included; the work a pass handed to a task
-of its own stops with it; and a loop that won't stop turns the pause away rather than hang it
-(docs/adr/2026-11-09-forget-everything-holds-new-work.md)."""
+"""Forget everything's stop of the engine's loops (`BackgroundLoops.paused`)."""
 
 import asyncio
 
@@ -20,7 +17,6 @@ def anyio_backend() -> str:
 
 
 async def _turns(count: int = 20) -> None:
-    """Let every task the event loop has ready run, `count` times over."""
     for _ in range(count):
         await asyncio.sleep(0)
 
@@ -82,7 +78,7 @@ async def test_a_loop_that_wont_stop_turns_the_pause_away_and_the_loops_go_on(
                 await let_go.wait()
             except asyncio.CancelledError:
                 continue
-        await asyncio.Event().wait()  # let go: a loop that stops when told
+        await asyncio.Event().wait()
 
     async def other() -> None:
         others.append("began")
@@ -128,7 +124,6 @@ async def test_forget_everything_stops_the_one_off_tasks_that_read_and_starts_ag
         assert again == []
     await one_offs.aclose()
 
-    # The overview, started during the pause, never began; each cut off starts again after it.
     assert began == ["transcript", "card_action"]
     assert again == ["t", "o"]
     assert action.cancelled()
@@ -144,11 +139,9 @@ async def test_forget_everything_waits_only_for_a_card_action_writing_the_users_
         async with one_offs.writing():
             await let_go.wait()
             wrote.append("before")
-        # A later look at whether it went: it writes nothing, so nothing waits for it.
         await asyncio.Event().wait()
 
     async def waits_on_a_run() -> None:
-        # An Allow carried on once the run that made the card ends: it writes nothing meanwhile.
         await asyncio.Event().wait()
 
     writing = one_offs.spawn("card_action", writes())
@@ -156,7 +149,6 @@ async def test_forget_everything_waits_only_for_a_card_action_writing_the_users_
     await _turns()
     asyncio.get_running_loop().call_later(0.05, let_go.set)
     async with loops.paused():
-        # The write ended before anything ran under the pause; the waits go on untouched.
         assert wrote == ["before"] and not writing.done()
         assert not waiting.done()
         late = one_offs.spawn("card_action", writes())

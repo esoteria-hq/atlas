@@ -1,4 +1,4 @@
-"""Connecting the fake Google's and Microsoft's accounts the way the rep does: Connect, then the
+"""Connecting the fake Google's and Microsoft's accounts the way the user does: Connect, then the
 sign-in's return."""
 
 from urllib.parse import parse_qsl, urlsplit

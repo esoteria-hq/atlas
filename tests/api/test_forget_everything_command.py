@@ -1,9 +1,5 @@
 """`atlas forget-everything [--next-tester]`, run with the profile's engine and worker stopped
-(`profilectl reset`): the Forget everything the app's button runs, and with `--next-tester` Atlas's
-own past work and every brief and file it made too, so Home, Needs you, What Atlas did and
-Documents show nothing of it, after which brief delivery writes today's brief and an upcoming
-meeting's brief afresh, never a stuck one for what was deleted, and the user's routines run
-again. It refuses while the engine runs, and running it again ends the same."""
+(`profilectl reset`)."""
 
 import asyncio
 import sqlite3
@@ -46,7 +42,6 @@ from tests.fakes.google_calendar import Event
 from tests.waits import until
 
 WINGTIP = "Wingtip is hiring 40 sales reps"  # allow-word: reps - a live Finding's words
-# 06:01 in Kolkata: a minute into the morning brief's window.
 MORNING = datetime(2026, 10, 10, 0, 31, tzinfo=UTC)
 MEETING = Event(
     "acme", "Acme renewal", MORNING + timedelta(minutes=40), MORNING + timedelta(hours=1)
@@ -54,9 +49,6 @@ MEETING = Event(
 
 
 class Engine:
-    """The profile's engine on the test's fakes, started and stopped as its units are; each run
-    has clients of its own, as each process closes its own when it stops."""
-
     def __init__(
         self, fake_openai: FakeOpenAI, fake_google: FakeGoogle, clock: MovableClock
     ) -> None:
@@ -90,14 +82,12 @@ def engine(fake_openai: FakeOpenAI, fake_google: FakeGoogle, clock: MovableClock
 
 
 def briefs_written() -> dict[str, str]:
-    """Each brief written so far, by its kind: its id."""
     with closing(connect()) as database:
         rows = database.execute("SELECT kind, id FROM briefs WHERE body<>''").fetchall()
     return {kind: identity for kind, identity in rows}
 
 
 def try_again_cards() -> list[str]:
-    """The tasks waiting on the user's Try again: a brief Atlas couldn't write."""
     with closing(connect()) as database:
         rows = database.execute("SELECT id FROM tasks WHERE wait_reason='try-again'").fetchall()
     return [identity for (identity,) in rows]
@@ -106,9 +96,6 @@ def try_again_cards() -> list[str]:
 def a_week_of_work(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, clock: MovableClock
 ) -> str:
-    """A chat, a routine's run, the morning brief Atlas waited for and a meeting's brief, the
-    files Atlas made (a chat's report, a Canvas, a Doc and a routine's report, which the user
-    opened), and Atlas's own past work (`atlas_s_own_past_work`); the id of the routine it ran."""
     connect_google(rpc, browser, fake_google, "jordan@example.com")
     fake_google.calendar("jordan@example.com").add(MEETING)
     until(morning_slots_awaited)
@@ -133,12 +120,8 @@ def a_week_of_work(
 
 
 def atlas_s_own_past_work(at: datetime) -> str:
-    """A Finding from Atlas's own check (Home's Today's output), a run of the user's routine with
-    its card, one of its runs that expired with Atlas's finished work, an email draft Atlas saved
-    and an invite it sent (What Atlas did); the routine's id."""
     now = at.timestamp()
     friday = routine("Friday report", at)
-    # One transaction: a task the engine saw half written would be taken up as new work.
     with closing(connect()) as database, transaction(database):
         check = begun(database, "event", "Look into Wingtip", now)
         database.execute(
@@ -184,7 +167,6 @@ def begun(database: Any, source: sessions.Source, title: str, now: float) -> tas
 
 
 def what_the_user_sees(rpc: Rpc) -> dict[str, dict[str, str]]:
-    """The cards on Home and Needs you, What Atlas did and Documents, each by id: its words."""
     return {
         "cards": {card["id"]: card["title"] for card in rpc.call("execution.list")["cards"]},
         "what Atlas did": {

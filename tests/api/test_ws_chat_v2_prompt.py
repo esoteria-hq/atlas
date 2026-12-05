@@ -1,6 +1,4 @@
-"""What a chat sends the model over /ws: v2's prompt (its sections in order, none of the old
-ones), exactly the 24 always-sent tools with the rest in the catalog, the per-turn blocks filled
-for the user, and a session frozen under an older version rebuilt to v2 at its next run."""
+"""What a chat sends the model over /ws."""
 
 import json
 import re
@@ -48,8 +46,7 @@ ALWAYS_SENT = {
     "ReadEmailThread",
     "ListCalendarEvents",
     "DraftExternalMessage",
-    # The news tool that needs nothing switched on or connected
-    # (docs/adr/2026-11-07-a-chat-sends-its-news-tools.md).
+    # Needs nothing switched on (docs/adr/2026-11-07-a-chat-sends-its-news-tools.md).
     "ReadFeed",
 }
 
@@ -85,14 +82,11 @@ def test_a_chat_request_carries_exactly_the_24_always_sent_tools(
     rpc.submit(rpc.call("session.create")["session_id"], "Hi")
 
     request = fake_openai.requests[-1]
-    # No search key here, so no web tools; Reddit not connected, so none of its; Hacker News
-    # starts on (docs/adr/2026-11-07-hacker-news-starts-on.md), so its two.
+    # Hacker News's two tools (docs/adr/2026-11-07-hacker-news-starts-on.md).
     assert len(_sent_tools(request)) == 24
     assert set(_sent_tools(request)) == ALWAYS_SENT | HACKER_NEWS
     listed = catalog_tools(prompt_sent(request))
     assert {"AskToConnect", "TodoWrite", "ReadTranscript"} <= listed
-    # With no mail account connected, the mail tools aren't listed: only the connectors
-    # installed are.
     assert "SaveEmailDraft" not in listed
     assert not listed & ALWAYS_SENT
 
@@ -100,7 +94,6 @@ def test_a_chat_request_carries_exactly_the_24_always_sent_tools(
 def test_with_no_name_set_the_chat_is_told_never_to_guess_one(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # D1 bug 13: with no name in Account, Atlas called the user by their Mac's name.
     fake_openai.reply("Hello")
 
     rpc.submit(rpc.call("session.create")["session_id"], "Hi")
@@ -138,11 +131,9 @@ def test_the_per_turn_blocks_are_filled_for_the_user(
     rpc.submit(rpc.call("session.create")["session_id"], "Hi")
 
     instructions = prompt_sent(fake_openai.requests[-1])
-    # The name and the zone, each said once; no <user_info> block holds them again.
     assert "<user_info>" not in instructions
     assert "Your user is Dana Reyes;" in instructions
     assert "## Time\nThe user lives in Europe/Berlin" in instructions
-    # Neither <task> nor the routines are in the prompt: the routines come in the Task note.
     assert "<task>" not in instructions and "<automation_status>\n" not in instructions
     assert "Morning pipeline" in task_note(fake_openai.requests[-1])
     assert "- about-atlas: " in _block(instructions, "agent_skills")
@@ -158,7 +149,6 @@ def test_a_session_frozen_under_an_older_version_is_rebuilt_to_v2_at_its_next_ru
     fake_openai.reply("Hello")
     rpc.submit(session, "Hi")
     with closing(connect()) as database:
-        # As a release before v2 left it: the old chat prompt, every tool defined.
         tools = frozen_tools(database, session)
         catalog = frozen_tool_catalog(database, session)
         freeze_tools(database, session, catalog)
@@ -202,7 +192,6 @@ def test_a_routine_saved_elsewhere_mid_chat_reaches_the_next_turn(
     rpc.submit(session, "And now?")
     deleted = fake_openai.requests[-1]
 
-    # A reminder, never in the prompt: sent when it differs from the last one heard.
     assert "routines are in the latest <automation_status> reminder" in prompt_sent(first)
     assert "<automation_status>\n" not in prompt_sent(first)
     assert "<automation_status>" not in task_note(first)
@@ -221,5 +210,4 @@ def test_a_routine_saved_elsewhere_mid_chat_reaches_the_next_turn(
         f"{header}- Morning pipeline ({routine['id']}) [paused]: schedule 0 8 * * 1-5; never run\n"
         "</automation_status>"
     ) in task_note(paused)
-    # The routine went, after the chat heard of it.
     assert f"{header}No current routines.\n</automation_status>" in task_note(deleted)

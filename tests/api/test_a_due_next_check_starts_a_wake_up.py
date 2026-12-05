@@ -1,7 +1,4 @@
-"""An Open item's Next check is its one timer: when it comes due, Atlas writes one Wake-up inbox
-row for it and works the item in an ordinary Wake-up whose card goes straight to the user, with
-no hidden check routine and no Coordinator between
-(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
+"""An Open item's Next check is its one timer."""
 
 import time
 from collections.abc import Callable
@@ -48,9 +45,6 @@ def wait_until(holds: Callable[[], bool]) -> None:
 
 
 def tracked(fake: FakeOpenAI, rpc: Rpc, goal: str, check_at: float) -> str:
-    """An item the user asked Atlas to follow in a document's ask box, its Next check at
-    `check_at`: their request, with no chat of theirs to come back to (a chat's item comes back
-    there, `test_a_due_check_comes_back_in_its_chat`)."""
     session = rpc.call("session.create")["session_id"]
     item = _asked_in(fake, rpc, session, goal, check_at)
     into_an_ask_box(session)
@@ -128,8 +122,6 @@ def test_a_due_next_check_starts_one_wake_up_whose_card_goes_straight_to_the_use
 def test_a_check_finishing_the_users_request_keeps_its_authority(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """The item was the user's ask in a document's ask box, so its check finishes that request
-    with the user's words as its directions; Atlas's own item's check is Atlas's own."""
     config.save_rep_timezone("UTC")
     item = tracked(fake_openai, rpc, "acme", at(9).timestamp())
     fake_openai.reply("Nothing changed.", when=is_check)
@@ -167,7 +159,6 @@ def test_a_quiet_check_leaves_the_item_waiting_for_news(
 def test_a_check_that_fails_tries_again_later_backing_off(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """15 minutes after the first failure, 30 after the second."""
     config.save_rep_timezone("UTC")
     item = tracked(fake_openai, rpc, "acme", at(9).timestamp())
     fake_openai.fail(400, "invalid_request_error")
@@ -185,8 +176,6 @@ def test_a_check_that_fails_tries_again_later_backing_off(
 def test_a_check_that_fails_and_tries_again_shows_the_user_nothing(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """Its own retry is the next step, so nothing waits on the user: no stuck card on Needs you
-    for each failure, and none left behind once a retry ends quietly."""
     config.save_rep_timezone("UTC")
     item = tracked(fake_openai, rpc, "acme", at(9).timestamp())
     fake_openai.fail(400, "invalid_request_error")
@@ -207,9 +196,6 @@ def test_a_check_that_fails_and_tries_again_shows_the_user_nothing(
 def test_a_check_that_keeps_failing_tells_the_user_once(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """The first failure stays quiet; when it repeats the item gets one stuck card, which a third
-    failure leaves as it is; its Try again checks the item now, and that quiet check takes the
-    card away."""
     config.save_rep_timezone("UTC")
     item = tracked(fake_openai, rpc, "acme", at(9).timestamp())
 
@@ -245,8 +231,6 @@ def test_a_check_that_keeps_failing_tells_the_user_once(
 def test_a_check_whose_run_lost_its_lease_runs_again_and_ends_once(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """The engine stalled past the run's 60-second lease mid-check: its task is given back and
-    taken up again, so the same check finishes, with one card, one row and one end."""
     config.save_rep_timezone("UTC")
     item = tracked(fake_openai, rpc, "acme", at(9).timestamp())
     stall = Hold()

@@ -1,6 +1,5 @@
 """With no cloud computer in the profile, the engine is given none, and a tool that runs on one
-stays offered and answers what to do instead, never an error about inspecting it
-(.scratch/verification-2026-11-03/issues/11-tools-without-cloud-computer.md)."""
+stays offered and answers what to do instead, never an error about inspecting it."""
 
 from typing import Any
 
@@ -12,8 +11,6 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_s
 
 
 class _NoCloudComputer:
-    """What the engine is given when config.yaml names no cloud computer."""
-
     def client(self) -> None:
         return None
 

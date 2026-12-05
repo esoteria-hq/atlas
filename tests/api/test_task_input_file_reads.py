@@ -1,4 +1,4 @@
-"""A file the rep gave with the answer to a card's question opens with its words from the card's
+"""A file the user gave with the answer to a card's question opens with its words from the card's
 task, as `message_file.read` reads it there; another chat can't read it."""
 
 import pytest

@@ -1,7 +1,4 @@
-"""A chat signs in with a login saved in the Vault: the model gives FillVaultLogin the login's fill
-references, the engine finds the values in the Vault and has the cloud computer type them, and
-the password reaches no model message, Trace, log line, event or stored row; the Vault's own
-sealed row aside (docs/specs/2026-10-29-cloud-computer.md, The Vault)."""
+"""A chat signs in with a login saved in the Vault."""
 
 import asyncio
 import base64
@@ -67,9 +64,6 @@ def _saved_login(rpc: Rpc) -> str:
 def _sign_in(
     fake_openai: FakeOpenAI, rpc: Rpc, *calls: tuple[str, Json]
 ) -> tuple[list[Json], list[Json]]:
-    """A chat asking to sign in, where the model makes `calls` in turn: what each tool answered,
-    and every event the chat streamed."""
-
     def chat(body: Json) -> bool:
         return not in_computer_use(body) and not is_side_call(body)
 
@@ -145,7 +139,6 @@ def test_a_saved_login_fills_a_sign_in_page_by_reference_and_its_password_goes_n
     session_id = rows[-1]["session_id"]
     assert rpc.call("saved_login.list", {"session_id": session_id})["rows"] == [rows[-1]]
 
-    # The username is the user's to see on the row, and goes nowhere else.
     others = [event for event in events if event["type"] != "saved_login.card"]
     stored = b"".join(path.read_bytes() for path in isolated_home.rglob("*") if path.is_file())
     for seen in (
@@ -212,8 +205,6 @@ LOOKALIKE = "https://acme-widgets.example.attacker.test/login"
 def _asked_on_a_new_website(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> tuple[str, Json]:
-    """A chat filling the saved login on a website it isn't saved for: the login's id and the row
-    asking."""
     fake_cloud_computer.page(LOOKALIKE, title="Sign in to Acme", snapshot=SIGN_IN_PAGE)
     entry_id = _saved_login(rpc)
     fields = [
@@ -237,7 +228,6 @@ def _outputs(request: Json) -> dict[str, Json]:
 
 
 def _told_after_answer(fake_openai: FakeOpenAI) -> str:
-    """The user's answer as the model read it, once the chat carried on."""
     users = [item for item in conversation(fake_openai.requests[-1]) if item.get("role") == "user"]
     return str(users[-1]["content"])
 
@@ -429,7 +419,6 @@ def test_a_run_outside_the_users_chat_is_refused_a_vault_fill(
 def test_auto_review_checks_a_saved_logins_fill_and_a_block_types_nothing(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # Starting the Subagent and opening the sign-in page pass; the fill is blocked.
     review(fake_openai, allowed(), allowed(), blocked("Nobody asked to sign in to Acme.", None))
     entry_id = _saved_login(rpc)
     username, password = f"vault.{entry_id}.username", f"vault.{entry_id}.password"

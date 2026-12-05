@@ -1,7 +1,4 @@
-"""A draft through an app the user hasn't connected puts up that app's Connect card itself: the
-chat waits on it like any Connect card, and Not now carries the same work on (A34: an email asked
-for with no mailbox got a prose offer instead). When the user named no app and several this
-server offers fit (Gmail or Outlook), no card goes up: Atlas asks which first."""
+"""A draft through an app the user hasn't connected puts up that app's Connect card itself."""
 
 import pytest
 
@@ -24,7 +21,6 @@ def _cards(events: list[Json]) -> list[Json]:
 
 
 def _draft(rpc: Rpc, fake_openai: FakeOpenAI, draft: Json, asked: str) -> tuple[str, list[Json]]:
-    """A chat where the user asks `asked` and the model drafts `draft`: its session and events."""
     fake_openai.reply(ToolCall("DraftExternalMessage", draft, call_id="draft"))
     fake_openai.reply("Over to you.")
     session = rpc.call("session.create")["session_id"]
@@ -44,7 +40,6 @@ def _asks_with_its_card(
     )
     [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
     assert (waiting["status"], waiting["wait_reason"]) == ("waiting", "answer")
-    # The card is the ask: Not now carries the same work on.
     fake_openai.reply("I'll keep the draft here for you to paste.")
     rpc.call("connect_card.not_now", {"card_id": card["id"]})
     rpc.events_until_complete(session_id=session)

@@ -1,6 +1,5 @@
 """Every Round slot of the user's day is accounted for: it ran, or it was skipped (and why), or
-it was missed while Atlas wasn't running. A Round that ends without its note says so, and an Open
-item check a Round set going names that Round."""
+it was missed while Atlas wasn't running."""
 
 import asyncio
 from contextlib import closing
@@ -29,8 +28,6 @@ from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 
 @pytest.fixture(autouse=True)
 def a_standing_check() -> None:
-    """A round goes over apps that can't tell Atlas of changes and standing checks; give it one,
-    so these rounds have something to do."""
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
@@ -38,7 +35,6 @@ def a_standing_check() -> None:
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(datetime(2026, 10, 9, 3, 0, tzinfo=UTC))
 
 
@@ -48,7 +44,6 @@ def app_options() -> dict[str, Any]:
 
 
 def _skipped(day: int = 9) -> dict[str, tuple[str, str]]:
-    """Each slot of the day that didn't run: its hour, whether skipped or missed, and why."""
     with closing(connect()) as database:
         return {
             f"{int((slot.slot_at % 86400) // 3600):02d}:00": (slot.state, slot.reason)
@@ -73,7 +68,6 @@ def test_a_slot_with_proactivity_off_is_skipped_saying_so(
 def test_no_slot_is_taken_before_the_users_time_zone_is_known(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    # 14:02 UTC is inside a UTC day but 19:32 in Kolkata, the user's zone the desktop saves next.
     clock.now = at(14, 2)
     quiet()
 
@@ -85,7 +79,6 @@ def test_no_slot_is_taken_before_the_users_time_zone_is_known(
     wait_rounds(fake_openai, 1)
     with closing(connect()) as database:
         last = rounds.last(database)
-    # The user's own 19:00 slot, never a UTC 14:00 one.
     assert last is not None and last.occurrence == "round:2026-10-09T13:30:00+00:00"
     assert _skipped() == {}
 

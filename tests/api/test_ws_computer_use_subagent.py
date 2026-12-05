@@ -1,7 +1,6 @@
-"""A computerUse Subagent drives the browser of the task that started it, one at a time, with
-the computerUse instructions: it reports a human step blocked, and never hands the user
-the screen itself. A helper's own hand-over a profile kept from before (`helpers_hand_over`)
-hands the user that task's Screen."""
+"""A computerUse Subagent drives the browser of the task that started it, one at a time, with the
+computerUse instructions: it reports a human step blocked, and never hands the user the screen
+itself."""
 
 import time
 
@@ -16,9 +15,7 @@ from tests.fakes.side_calls import is_side_call
 from tests.outside_words import outside_words
 from tests.waits import HANG_GUARD
 
-# Field labels, never values.
 LABEL_NEVER_VALUE = "name the site/step and each field's visible label, never its value"
-# "Quote the host's reason as written."
 REFUSAL_AS_WRITTEN = (
     "If a tool refused, quote its reason as written, never a cause it didn't give, such as who "
     "filled a field or when."
@@ -79,7 +76,6 @@ def test_a_computeruse_subagent_drives_its_parents_browser_with_its_own_instruct
         "## Working fast",
         "Every tool call costs a model step of a few seconds",
         "## Workflow",
-        # The helper doesn't hand over: the chat does.
         "You can't talk to the user or hand off the screen.",
         "stop and say so clearly in your final report",
         "so the parent can take the next step",
@@ -89,14 +85,8 @@ def test_a_computeruse_subagent_drives_its_parents_browser_with_its_own_instruct
     assert "RequestTakeOver" not in prompt_sent(told)
     assert outside_words(prompt_sent(told)) == []
     assert "`Status: done`, `Status: partial` or `Status: blocked`" in prompt_sent(told)
-    # The helper names a human step's fields by label, both where it stops at the step
-    # and where it reports the step blocked: a read never shows a password box's value.
     assert prompt_sent(told).count(LABEL_NEVER_VALUE) == 2, "a field's value can reach a report"
-    # The page view shows a password box as empty or as filled with its value hidden, so a
-    # report may say which: the helper has no rule against it.
     assert "empty or filled" not in prompt_sent(told), "a report can't say a box is empty"
-    # Live run 2026-11-17-08-07-23-65301 (c2): a report called the filled-password refusal an
-    # Auto Review check and blamed browser autofill for a field the page's own script filled.
     assert REFUSAL_AS_WRITTEN in prompt_sent(told), "a report can guess a refusal's cause"
     names = {tool["name"] for tool in told["tools"]}
     assert {"OpenUrl", "ClickElement", "Shell"} <= names
@@ -202,7 +192,6 @@ def test_a_computeruse_subagent_lets_go_of_its_parents_browser_when_it_ends(
     answered.release()
     told.wait_reached()
 
-    # Let go of when the Subagent ends, not only once its parent next runs.
     deadline = time.monotonic() + HANG_GUARD
     while not [r for r in fake_cloud_computer.requests if r.path == "/browser/release"]:
         assert time.monotonic() < deadline, "the Subagent's run never let go of the browser"

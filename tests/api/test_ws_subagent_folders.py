@@ -13,12 +13,10 @@ from tests.waits import HANG_GUARD
 
 
 def _assigned(job: str) -> Matcher:
-    """Matches the requests of the Subagent assigned `job`."""
     return lambda body: "Your assignment:" in prompt_sent(body) and job in prompt_sent(body)
 
 
 def _chat(body: Json) -> bool:
-    """Whether the request is the chat's own turn, not a Subagent's or a side call."""
     return not is_side_call(body) and "Your assignment:" not in prompt_sent(body)
 
 

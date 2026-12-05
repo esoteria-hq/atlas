@@ -1,7 +1,6 @@
 """A change in the user's apps that no routine owns starts its Wake-up as soon as the Decision
 model lets it through, with nothing waiting for the Coordinator, and the changes on one thread
-start one Wake-up at a time (docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md). Linear
-tells Atlas through its own webhook, which takes the same way."""
+start one Wake-up at a time (docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md)."""
 
 import time
 from collections.abc import Callable
@@ -47,7 +46,6 @@ def _until(check: Callable[[], bool]) -> None:
 
 
 def _wake_ups() -> list[str]:
-    """The Wake-up runs started, as Admins' trace lists them."""
     with closing(connect()) as database:
         return [run.id for run in runs.recent(database, trigger="event", limit=20)]
 

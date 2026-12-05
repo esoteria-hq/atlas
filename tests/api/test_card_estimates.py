@@ -28,7 +28,6 @@ ESTIMATE = {
     "how": "40 seats × $1,000 a year",
     "source": "Wingtip's careers page, 40 sales roles posted this week",
 }
-# What the work read: the seat count and the seat price the arithmetic uses.
 EVIDENCE = ["Wingtip posted 40 sales roles this week.", "The plan is $1,000 a seat a year."]
 
 

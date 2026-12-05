@@ -1,9 +1,4 @@
-"""The model a coding job on the user's Mac thinks with, as the user's chats do: on their own
-Anthropic or OpenRouter key the job's coding agent is told to speak that provider's Messages API
-through the model relay, else the Responses API. On their Claude subscription with no AI key it
-can't think at all: Atlas's coding agent calls the model itself, which the subscription can't
-serve, so the launch is refused before anything starts, in plain words saying a coding job still
-needs a key; no card is shown, no relay token is made and the Mac is asked nothing."""
+"""The model a coding job on the user's Mac thinks with, as the user's chats do."""
 
 import base64
 import json
@@ -39,7 +34,6 @@ LAUNCH = {
 
 @pytest.fixture
 def on_the_claude_plan(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """The key file holds no model key and config.yaml runs the chats on the Claude plan."""
     for name in ("OPENAI_API_KEY", "MOONSHOT_API_KEY", "DEEPSEEK_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     config.save_line("model", "claude-subscription")
@@ -91,7 +85,6 @@ def vault_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def on_an_anthropic_key() -> Iterator[FakeProviders]:
-    """The user's own Anthropic key saved in Settings › Model, which their chats run on."""
     fake = FakeProviders(keys={CLAUDE_KEY}, fallback=("Started it on your Mac.",))
     own_model.use_http(fake)
     with closing(connect()) as database:

@@ -1,6 +1,6 @@
 """Busy and slow providers: Atlas waits as asked (or on a ladder that crosses a minute) and tries
 again, gives up in plain words, says so when a provider never answers, and Stop works while a
-request is slow. Waits are recorded, never slept."""
+request is slow."""
 
 import base64
 import json
@@ -18,8 +18,7 @@ from tests.fakes.fake_microsoft import FakeMicrosoft, OneDriveFile, OutlookMail
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.google_data import Mail
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 

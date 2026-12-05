@@ -1,8 +1,4 @@
-"""Which due checks of the user's chats come back, and how many at once: two items of one chat take
-one turn at a time there, the first told of the other; two chats each get their own; an item
-paused, stopped or closed brings nothing, and one whose goal's end date passed ends with its
-deadline card as before, with no Comeback
-(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+"""Which due checks of the user's chats come back, and how many at once."""
 
 import json
 from contextlib import closing
@@ -37,7 +33,6 @@ def clock() -> MovableClock:
 
 
 def _dinner(fake: FakeOpenAI, rpc: Rpc, session: str) -> str:
-    """A second item the chat opened, due with the hotel's."""
     dinner = {
         "action": "add",
         "goal_key": "lisbon-dinner",

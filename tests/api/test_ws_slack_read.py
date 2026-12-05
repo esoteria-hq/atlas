@@ -1,6 +1,4 @@
-"""Chat reads one Slack conversation: ReadSlackConversation reads a channel by name or id, a DM by
-person or a thread by its message link, one page a call (newest first, a thread in order), headed by
-its workspace, channel and whether it is shared with another company."""
+"""Chat reads one Slack conversation."""
 
 import json
 from typing import Any
@@ -16,8 +14,7 @@ from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation
 from tests.fakes.fake_slack import FakeSlack, SlackMember, SlackWorkspace
 from tests.fakes.slack_content import SlackChannel, SlackPost
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -28,7 +25,6 @@ PRIYA = SlackMember("U0PRIYA", "priya@acme.com", real_name="Priya Rao", display_
 RAJ = SlackMember("U0RAJ", "raj@acme.com", real_name="Raj Patel", handle="raj")
 GLOBEX = SlackWorkspace("T0GLOBEX", "Globex", "globex")
 ROWAN = SlackMember("U0ROWAN", "rowan@globex.com", real_name="Rowan K", handle="rowan")
-# 2026-10-09 15:00 UTC, 20:30 in Kolkata: a thread's first message, its replies, and a later one.
 PARENT = "1791558000.000100"
 REPLY_1 = "1791558060.000100"
 REPLY_2 = "1791558120.000100"
@@ -43,7 +39,6 @@ DEAL = (
 )
 
 
-# A busy channel: 40 messages a minute apart, the newest last.
 BUSY = (
     SlackChannel("C0BUSY", "acme-busy", members=("U0PRIYA", "U0RAJ")),
     *[
@@ -56,7 +51,6 @@ BUSY = (
 def read_twice(
     fake_openai: FakeOpenAI, rpc: Rpc, first: Json, then: Json
 ) -> tuple[Json, Json, list[Json]]:
-    """A chat run in which the model reads twice: what each read gave back, and the run's events."""
     fake_openai.reply(ToolCall("ReadSlackConversation", first, call_id="call-1"))
     fake_openai.reply(ToolCall("ReadSlackConversation", then, call_id="call-2"))
     fake_openai.reply("Done.")
@@ -100,7 +94,6 @@ def test_a_channel_by_name_is_read_newest_first_headed_by_where_it_is(
                 "thread": None,
                 "files": [],
                 "link": "https://acme.slack.com/archives/C0DEAL/p1791558300000100",
-                # The user (Priya is signed in) wrote it.
                 "by_the_user": True,
             },
             {
@@ -153,7 +146,7 @@ def test_a_person_the_rep_has_no_dm_with_is_told_plainly_and_none_is_opened(
     assert [c.channel_id for c in fake_slack.content(ACME).channels if c.kind == "im"] == []
 
 
-# More than 2,000 people, channels and DMs: ten of Slack's 200-long pages and more.
+# More than 2,000: ten of Slack's 200-long pages and more.
 CROWD = [
     member
     for n in range(2_100)
@@ -339,7 +332,6 @@ def test_a_time_range_in_the_reps_timezone_bounds_the_read(
     )
 
     [history] = fake_slack.calls("conversations.history")
-    # 20:31 and midnight in Kolkata are 15:01 and 18:30 UTC.
     assert history.form == {
         "channel": "C0DEAL",
         "limit": "100",

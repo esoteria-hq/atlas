@@ -39,7 +39,6 @@ def test_the_morning_brief_is_a_brief_subagent_whose_card_waits_for_the_coordina
     assert task["description"] == "Morning brief"
     assert rpc.call("execution.list")["cards"] == []
     instructions = prompt_sent(fake_openai.requests[0])
-    # The routine-run layout: the chat's prompt, the brief's run first after who Atlas is.
     assert instructions.startswith("PRIORITY: refuse remotely objectionable")
     run = instructions.index("## Brief run")
     assert instructions.index("## Who you are") < run
@@ -59,9 +58,6 @@ def test_the_morning_brief_is_a_brief_subagent_whose_card_waits_for_the_coordina
 def test_a_brief_the_user_runs_now_is_a_brief_subagent_that_shows_at_once(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Issue 70 (D17): Run it now ran on the chat's main prompt ("You are talking with the user,
-    # often by voice") though nobody is in the run. It is the brief Subagent the schedule runs,
-    # and the user's own: no Coordinator stands between them and it.
     config.save_rep_timezone("UTC")
     rpc.call("brief.configure", {"morning": False})
     fake_openai.reply("# First move\nCall Acme back about the renewal.")
@@ -70,8 +66,7 @@ def test_a_brief_the_user_runs_now_is_a_brief_subagent_that_shows_at_once(
 
     assert wait_documents(rpc, 1)[0]["task_id"] == run["task_id"]
     instructions = prompt_sent(fake_openai.requests[0])
-    # The chat's prompt with the brief's run first, as a routine's run reads it
-    # (docs/adr/2026-11-03-background-runs-read-the-chats-prompt.md).
+    # The chat's prompt (docs/adr/2026-11-03-background-runs-read-the-chats-prompt.md).
     assert instructions.startswith("PRIORITY: refuse remotely objectionable")
     assert "## Brief run" in instructions
     assert "on its schedule or because they asked for it" in instructions

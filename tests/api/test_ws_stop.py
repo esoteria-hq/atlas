@@ -17,18 +17,15 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Hold, Reasoning, ToolCall, conversation
 from tests.fakes.side_calls import is_title_call
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
-# The tests' clock (tests/api/conftest.py), which stamps each tool step.
 STEP_AT = datetime(2026, 10, 9, 15, 0, tzinfo=UTC).timestamp()
 NOT_RUN = "Not run: you stopped Atlas."
 
 
 def _stop(rpc: Rpc, session_id: str) -> list[Json]:
-    """Stop the session's run; returns the events after the answer, through message.complete."""
     result = rpc.call("session.interrupt", {"session_id": session_id})
     assert result == {"status": "interrupted"}
     return rpc.events_until_complete()
@@ -55,7 +52,6 @@ def test_a_stop_mid_reply_ends_the_run_at_once_with_what_atlas_wrote(
 
 
 def _interrupted(text: str, *, usage: Json = NO_USAGE, acted: bool = False) -> Json:
-    """A chat run's ending once the user stopped it, with what it wrote by then."""
     return {
         "status": "interrupted",
         "text": text,
@@ -77,13 +73,12 @@ def _history(rpc: Rpc, session_id: str) -> list[Json]:
 
 
 def _stopped_mid_reply(fake_openai: FakeOpenAI, rpc: Rpc, *parts: str) -> str:
-    """A session whose one reply wrote `parts`, then was stopped."""
     hold = Hold()
     fake_openai.reply(*parts, hold, "never sent")
     session_id = rpc.call("session.create")["session_id"]
     rpc.call("prompt.submit", {"session_id": session_id, "text": "When does Acme renew?"})
     hold.wait_reached()
-    for _ in parts:  # a delta per part
+    for _ in parts:
         rpc.event()
     _stop(rpc, session_id)
     return session_id
@@ -94,7 +89,6 @@ def test_the_stopped_reply_stays_in_the_history_marked_interrupted(
 ) -> None:
     session_id = _stopped_mid_reply(fake_openai, rpc, "Acme renews ", "in ")
 
-    # A computer that opens the session afterwards sees the same.
     with client.websocket_connect("/ws") as other:
         history = _history(Rpc(other), session_id)
 
@@ -254,7 +248,6 @@ def test_calls_the_stopped_model_call_had_made_are_kept_with_their_reasoning_and
     fake_openai.reply("Which first?")
     rpc.submit(session_id, "Go on")
     sent = conversation(fake_openai.requests[-1])
-    # Sent as a finished reply is: its reasoning in order, its words, its calls, their results.
     assert [_item(item) for item in sent[1:-1]] == [
         ("reasoning", "enc-1"),
         ("reasoning", "enc-2"),
@@ -264,7 +257,6 @@ def test_calls_the_stopped_model_call_had_made_are_kept_with_their_reasoning_and
         ("function_call_output", "call-1"),
         ("function_call_output", "call-2"),
     ]
-    # What comes next after a stop is said once, with the first call it kept from running.
     assert [item["output"] for item in sent if "output" in item] == [
         CANCELLED,
         "[Stopped by the user: UpdateMemory did not run.]",
@@ -311,7 +303,6 @@ def test_a_stop_that_lands_after_the_call_finished_counts_its_usage_and_runs_non
     )
     session_id = rpc.call("session.create")["session_id"]
     rpc.call("prompt.submit", {"session_id": session_id, "text": "Remember my region"})
-    # The whole reply and its usage have arrived; the stream is still closing.
     closing.wait_reached()
     assert rpc.event()["type"] == "message.delta"
 
@@ -364,7 +355,6 @@ def test_a_stop_that_lands_after_the_call_finished_counts_its_usage_and_runs_non
 
 
 def _item(sent: Json) -> tuple[str, str]:
-    """An input item in short: its type, and its words, call id or encrypted reasoning."""
     match sent:
         case {"type": "reasoning", "encrypted_content": str() as encrypted}:
             return "reasoning", encrypted
@@ -398,7 +388,6 @@ def test_a_stop_before_atlas_wrote_anything_still_shows_a_stopped_reply(
     )
     fake_openai.reply("March 3.")
     rpc.submit(session_id, "Go on")
-    # The cut call's reasoning is never resent: only a finished reply's reasoning is.
     assert [item["role"] for item in conversation(fake_openai.requests[-1])] == ["user", "user"]
 
 
@@ -437,7 +426,6 @@ def test_after_a_restart_a_stored_session_has_no_run_to_stop(
 
 @contextmanager
 def _engine(fake_openai: FakeOpenAI, clock: MovableClock) -> Generator[Rpc]:
-    """One run of the engine on the test's ATLAS_HOME, with one client socket."""
     with (
         rep_client(create_app(openai=fake_openai.client(), clock=clock)) as client,
         client.websocket_connect("/ws") as socket,

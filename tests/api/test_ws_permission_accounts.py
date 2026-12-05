@@ -224,10 +224,6 @@ def test_instantly_permission_recognizes_the_workspaces_name(
     assert not fake_instantly.requests
 
 
-# A call's account is found once, before it runs (`call_targets`): the level that applies, the
-# account its card names (Auto Review's account line) and the account it acts through are one.
-
-
 def _cards(events: list[Json]) -> list[Json]:
     return [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
 
@@ -256,7 +252,6 @@ def test_a_slack_message_waits_in_the_workspace_whose_level_holds_it_found_once(
 
     [card] = _cards(events)
     assert (card["status"], card["slack"]["workspace_address"]) == ("pending", "second.slack.com")
-    # The channel is looked for once in each workspace, never again as the card is made.
     looked = [r.team_id for r in fake_slack.requests if r.url.path == "/api/conversations.list"]
     assert sorted(looked) == sorted([ESOTERIA.team_id, SECOND.team_id])
     assert not any(r.url.path == "/api/chat.postMessage" for r in fake_slack.requests)
@@ -273,7 +268,6 @@ def test_a_slack_reaction_is_reviewed_and_held_in_the_workspace_its_message_is_i
     from tests.fakes.reviewer import proposed, reviewed
 
     first, second = _slack_accounts(rpc, browser, fake_slack)
-    # Needs approval on one workspace; the other is left to Auto Review.
     _levels(
         rpc, "ReactToSlackMessage", (second if held_in == "second" else first, "needs_approval")
     )

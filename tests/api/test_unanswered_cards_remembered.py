@@ -1,8 +1,4 @@
-"""An unanswered card is remembered on its Open item (.scratch/card-lifecycle/spec.md,
-"Unanswered is remembered on the item"), through the engine with a fake clock: a question, a
-ready-to-approve card and a stuck card that leave Home at their end time each leave a line on their
-item's Decisions asked in OPEN_ITEMS.md, saying what was asked, when, and when it went unanswered.
-The item stays open and nothing is taken as the user's answer."""
+"""An unanswered card is remembered on its Open item, through the engine with a fake clock."""
 
 import json
 import time
@@ -20,8 +16,6 @@ from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
 from tests.waits import HANG_GUARD
 
-# The test clock's 15:00 UTC on 9 October is 11:00 in New York, whose working day ends at 20:00:
-# midnight UTC.
 END = datetime(2026, 10, 10, 0, 0, tzinfo=UTC)
 
 
@@ -34,9 +28,6 @@ def proactivity_off() -> None:
 def a_card(
     clock: MovableClock, waits_on: str, *, deadline: datetime | None = None
 ) -> tuple[str, str]:
-    """An Atlas card on an open item, in front of the user since now, its work waiting on them for
-    `waits_on`; a question's work asked it as AskUserQuestion does, its item's Decisions asked
-    line written: (card, item)."""
     now = clock.now.timestamp()
     with closing(connect()) as database, transaction(database):
         item = open_items.add(
@@ -103,7 +94,6 @@ def listed(rpc: Rpc) -> list[str]:
 
 
 def gone(rpc: Rpc, card: str) -> None:
-    """Wait for the end-time tick's next pass to take `card` off Home."""
     deadline = time.monotonic() + HANG_GUARD
     while card in listed(rpc):
         assert time.monotonic() < deadline, "the card is still on Home"
@@ -111,7 +101,6 @@ def gone(rpc: Rpc, card: str) -> None:
 
 
 def decisions_asked(item: str) -> str:
-    """The item's Decisions asked line in OPEN_ITEMS.md as it is on disk."""
     block = paths.open_items_file().read_text().split(f"(id: {item})", 1)[1]
     return next(line for line in block.splitlines() if line.startswith("- Decisions asked: "))
 

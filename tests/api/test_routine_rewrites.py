@@ -1,6 +1,5 @@
 """Routines saved before the routine rework are rewritten once into the four fields, by the
-writing-routines skill with the side model, as the engine runs: through the normal save, keeping
-when each runs, while built-in briefs, deleted routines and routines saved since are left alone."""
+writing-routines skill with the side model, as the engine runs."""
 
 import json
 import sqlite3
@@ -31,7 +30,6 @@ DIGEST = "Every Monday read my deals and tell me which moved"
 WATCH = "Watch my inbox for replies from Kofi about the pilot"
 GONE = "An old routine the user deleted"
 FOLLOW_UP = "Every morning check whether Kofi replied about the pilot and nudge me if not"
-# The side model never answers this one's rewrite (the fake refuses an unscripted call).
 STUCK = "Every morning check the Acme renewal"
 
 
@@ -43,7 +41,6 @@ def _rewriting(old_instruction: str) -> Callable[[dict[str, Any]], bool]:
 
 
 def _rewritten(**fields: object) -> str:
-    """The rewrite's answer in the strict shape it asks for, `fields` over a schedule of nothing."""
     answer: dict[str, object] = {
         "name": "A routine",
         "instruction": "Do the work.",
@@ -58,9 +55,6 @@ def _rewritten(**fields: object) -> str:
 
 @pytest.fixture
 def saved_before_the_rework(tmp_path: Path, fake_openai: FakeOpenAI) -> Iterator[None]:
-    """A profile migrated before routines were listed for rewriting: the built-in briefs, a weekly
-    digest, a paused inbox watch on Maya's Gmail, a check the side model fails to rewrite and a
-    deleted routine, the side model's rewrites scripted."""
     old = tmp_path / "old-migrations"
     old.mkdir()
     for source in MIGRATIONS.iterdir():
@@ -93,7 +87,6 @@ def saved_before_the_rework(tmp_path: Path, fake_openai: FakeOpenAI) -> Iterator
                 "The list comes to me as this routine's result. When no deal moved, finish"
                 " quietly without telling me."
             ),
-            # Not the time the user saved: a rewrite never moves when a routine runs.
             schedule="0 7 * * *",
         ),
         when=_rewriting(DIGEST),
@@ -132,8 +125,6 @@ def saved_before_the_rework(tmp_path: Path, fake_openai: FakeOpenAI) -> Iterator
 
 
 def _atlas_follows_up(database: sqlite3.Connection, routine_id: str) -> None:
-    """Make the routine Atlas's own follow-up of the user's pilot, ending only once Kofi
-    replied."""
     database.execute(
         "INSERT INTO routine_automation(routine_id,subject,reason,goal,scope_json,match_key,"
         "completion_condition,state) VALUES(?,?,?,?,'{}','pilot',?,'active')",
@@ -177,7 +168,6 @@ def _save(
 
 @pytest.fixture
 def app_options(saved_before_the_rework: None, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """The engine starts on the profile saved before the rework, looking for rewrites often."""
     monkeypatch.setattr(routine_rewrites, "LOOK_EVERY", 0.05)
     return {"run_briefs": False}
 
@@ -207,10 +197,8 @@ def test_a_routine_saved_before_the_rework_is_rewritten_into_the_four_fields_kee
         "research_poll_seconds": 900,
     }
     assert (digest["enabled"], digest["ends_at"], digest["revision"]) == (True, None, 2)
-    # The model wrote it by the writing-routines skill, from the routine as it was saved.
     asked = next(body for body in _rewrites(fake_openai) if DIGEST in str(body["input"]))
     assert "End the saved instruction with a plain-words line" in prompt_sent(asked)
-    # Its cost is the rewrite's own, apart from the Routines page's sentence reading.
     with closing(connect()) as database:
         assert calls_of(database, "routine_rewrite")
         assert calls_of(database, "routine_reading") == []
@@ -241,7 +229,6 @@ def test_rewriting_again_changes_nothing_and_leaves_briefs_and_deleted_routines(
     passes = Passes(monkeypatch, "atlas.api.routine_rewrites.rewrite_waiting")
     for _ in ("digest", "watch", "fresh"):
         fake_openai.reply(_rewritten(name="Rewritten twice"), when=not_stuck)
-    # A routine saved now was written by the skill, so is never rewritten.
     fresh = rpc.call(
         "routine.save",
         {

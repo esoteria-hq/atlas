@@ -83,7 +83,6 @@ def test_slack_restart_recovers_an_unreceived_message_once_then_never_polls(
         assert len(fake_openai.requests) == 3
 
 
-# A message posted while the engine was down, and the thread a reply to it joins.
 _SAID = "Buyer approved the renewal during the restart."
 _ROOT = "1791558000.000100"
 
@@ -97,8 +96,6 @@ def _posted_while_down(
     author: str = "U2",
     decider: FakeTypeSafe | None = None,
 ) -> str:
-    """Connect Slack and stop the engine, then post `_SAID` as Slack's delivery of it fails:
-    the message's timestamp."""
     with (
         rep_client(slack_engine(fake_slack, fake_openai, clock, decider)) as browser,
         browser.websocket_connect("/ws") as socket,
@@ -116,7 +113,6 @@ def _posted_while_down(
 
 
 def _retried(stamp: str, *, threaded: bool, author: str = "U2") -> bytes:
-    """Slack's retry of the delivery that failed during the restart."""
     retried = json.loads(payload("FailedDuringRestart"))
     retried["event"].update({"ts": stamp, "event_ts": stamp, "text": _SAID, "user": author})
     if threaded:
@@ -125,7 +121,6 @@ def _retried(stamp: str, *, threaded: bool, author: str = "U2") -> bytes:
 
 
 def _kept(event_id: str) -> tuple[str | None, dict[str, Any]]:
-    """Why the change Slack's delivery `event_id` brought was closed, and what it keeps."""
     with closing(db.connect()) as database:
         row = database.execute(
             "SELECT closed_reason,context_json FROM proactive_observations WHERE version=?",
@@ -143,10 +138,7 @@ def test_a_message_the_catch_up_found_wakes_atlas_once_when_slack_delivers_it_la
     threaded: bool,
     author: str,
 ) -> None:
-    """Slack retries a delivery that failed during a restart: the catch-up's Wake-up has read that
-    message, so the retry starts no second one. It is still kept as the message it is (its own
-    time, words and author, for routine filters and `atlas trace why`), and the user's own reply
-    in it shows they answered."""
+    """Slack retries a delivery that failed during a restart."""
     stamp = _posted_while_down(fake_slack, fake_openai, clock, threaded=threaded, author=author)
     fake_openai.reply("The renewal change was assessed quietly.")
     with (
@@ -182,8 +174,6 @@ def test_a_message_the_catch_up_found_wakes_atlas_once_when_slack_delivers_it_la
 def test_a_message_the_catch_up_judged_without_its_words_wakes_atlas_when_slack_delivers_it(
     fake_slack: FakeSlack, fake_openai: FakeOpenAI, clock: MovableClock, threaded: bool
 ) -> None:
-    """The catch-up's change carries no words, so a Decision model that wakes only on the words
-    leaves it asleep: Slack's retry, which carries them, is then the message's one Wake-up."""
     decider = FakeTypeSafe(yes={"buyer": 0.9}, needs=_SAID)
     stamp = _posted_while_down(fake_slack, fake_openai, clock, threaded=threaded, decider=decider)
     with (
@@ -205,8 +195,6 @@ def test_a_message_the_catch_up_judged_without_its_words_wakes_atlas_when_slack_
 def test_a_message_whose_catch_up_look_failed_wakes_atlas_when_slack_delivers_it(
     fake_slack: FakeSlack, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """The catch-up's Wake-up failed before it could read the conversation, so Slack's retry of
-    the message is a new look, not a duplicate of one that never happened."""
     stamp = _posted_while_down(fake_slack, fake_openai, clock, threaded=False)
     fake_openai.fail(400, "invalid_request_error")
     with (

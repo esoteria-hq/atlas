@@ -1,7 +1,4 @@
-"""Changes to an owned provider sequence keep its personalized drafts and progress: a tone
-correction updates the leads already there without resetting progress, corrections can return to
-earlier wording, an exclusion removes only the owned queued lead while paused and removing it never
-brings a recipient back, and confirmed recipient additions survive a later settings failure."""
+"""Changes to an owned provider sequence keep its personalized drafts and progress."""
 
 from atlas.store.prospects import Prospect
 from tests.api.campaign_sending_cases import requested

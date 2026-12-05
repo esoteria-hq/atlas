@@ -1,5 +1,5 @@
-"""The rep's thumbs on a reply over /ws: reply.rate keeps it with the reply, session.history shows
-it, and a message with no reply of the rep's to rate is refused."""
+"""The user's thumbs on a reply over /ws: reply.rate keeps it with the reply, session.history
+shows it, and a message with no reply of the user's to rate is refused."""
 
 from contextlib import closing
 
@@ -17,7 +17,6 @@ def _history(rpc: Rpc, session_id: str) -> list[Json]:
 
 
 def _asked(fake_openai: FakeOpenAI, rpc: Rpc, *questions: str) -> tuple[str, list[int]]:
-    """A chat session where the rep asked `questions`, each answered; with their messages' ids."""
     session_id: str = rpc.call("session.create")["session_id"]
     for question in questions:
         fake_openai.reply(f"About {question}.")
@@ -52,7 +51,6 @@ def test_a_rating_lands_on_the_reply_to_that_message_and_changes_and_comes_off(
     assert down == ["down", None]
     assert cleared == {"rating": None}
     assert _ratings(rpc, session_id) == [None, None]
-    # The rep's messages never carry one.
     assert {m["rating"] for m in _history(rpc, session_id) if m["role"] == "rep"} == {None}
 
 

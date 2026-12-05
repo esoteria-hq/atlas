@@ -1,8 +1,6 @@
 """While the user's Mac is away (asleep, or Atlas not open on it), no run is offered a tool that
 needs it, and each run's Task note says the Mac is offline; once it is back on the line, its runs
-are offered those tools again and the note says nothing of it. Live, background runs called
-SearchComputerFiles and ListComputerFolder 53 times in two hours against a sleeping Mac
-(2026-11-17)."""
+are offered those tools again and the note says nothing of it."""
 
 import json
 from typing import Any
@@ -24,14 +22,12 @@ LOOK_FOR_MAC_TOOLS = ToolCall("GetDynamicTools", {"namespace": "computer"}, call
 
 
 def notes_sent(body: Json) -> str:
-    """The Task notes and other developer words a request carried."""
     return "\n".join(
         str(item.get("content")) for item in body["input"] if item.get("role") == "developer"
     )
 
 
 def tools_found(fake_openai: FakeOpenAI) -> set[str]:
-    """The tools the run's look for the Mac's tools listed (another tool's words may name one)."""
     output = next(
         json.loads(item["output"])
         for body in fake_openai.requests
@@ -42,8 +38,6 @@ def tools_found(fake_openai: FakeOpenAI) -> set[str]:
 
 
 def a_chat_looks(fake_openai: FakeOpenAI, rpc: Rpc, namespace: str = "computer") -> Json:
-    """A chat whose model looks for the Mac's tools in `namespace` (the Files tools', else the
-    Mac's apps' `mac`): its first request."""
     before = len(fake_openai.requests)
     fake_openai.reply(ToolCall("GetDynamicTools", {"namespace": namespace}, call_id="look"))
     fake_openai.reply("Done.")
@@ -91,8 +85,6 @@ def _a_subagent(body: Json) -> bool:
 
 
 def _a_subagent_looks(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:
-    """A chat hands a Subagent a look through the user's files, and the Subagent looks for the
-    Mac's tools: its first request."""
     start = {
         "subagent_type": "executor",
         "description": "Acme MSA",
@@ -134,8 +126,6 @@ def test_a_subagent_while_the_mac_is_on_the_line_finds_its_tools(
 
 
 def _back_mid_run(client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, call: ToolCall) -> Json:
-    """A chat starts while the Mac is away; the Mac comes back before the model's first call,
-    `call`, which the Mac answers with no files: what the call gave back to the model."""
     with mac_on_the_line(client, "mac_files"):
         pass
     started = Hold()

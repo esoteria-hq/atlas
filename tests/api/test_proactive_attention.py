@@ -22,7 +22,6 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.reviewer import hold_what_reaches_people
 from tests.waits import HANG_GUARD
 
-# The test clock's 15:00 UTC on 9 October; with no time zone set, the rep's next 8am is UTC's.
 _NEXT_MORNING = datetime(2026, 10, 10, 8, 0, tzinfo=UTC)
 
 

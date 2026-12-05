@@ -1,9 +1,4 @@
-"""Reading QuickBooks at once in chat: "has Acme paid?" answered from its invoices, customers found
-by name, the company, items in the company's home currency, a payment, and the profit and loss and
-aged receivables reports, every amount in Atlas's money; the actions listed are Atlas's own
-QuickBooks catalogue, and an ask off it or to move money is refused before QuickBooks hears of it.
-Requests keep within QuickBooks' limits for the company across runs, and a busy answer is waited
-out for the minute QuickBooks asks."""
+"""Reading QuickBooks at once in chat."""
 
 from typing import Any
 
@@ -43,7 +38,6 @@ OPEN: Json = {**PAID, "Id": "131", "DocNumber": "1038", "TxnDate": "2026-10-01",
 
 @pytest.fixture(autouse=True)
 def esoteria(rpc: Rpc, browser: TestClient, fake_quickbooks: FakeQuickBooks) -> FakeQuickBooks:
-    """Esoteria's QuickBooks, connected by its admin, billing Acme in Canadian dollars."""
     switch_finance(quickbooks=True)
     fake_quickbooks.add_company(ESOTERIA)
     fake_quickbooks.add_user(MAYA, admin_of=ESOTERIA.realm)
@@ -66,7 +60,6 @@ def read(fake_openai: FakeOpenAI, rpc: Rpc, action: str, arguments: Json) -> Jso
 
 
 def asked(fake: FakeQuickBooks) -> Json:
-    """The query of the last read QuickBooks was asked."""
     return fake.reads[-1].query
 
 
@@ -272,7 +265,6 @@ def test_an_ask_off_atlas_quickbooks_list_or_to_move_money_is_refused_before_it_
 def test_reads_across_runs_keep_within_ten_requests_a_second_for_the_company(
     fake_openai: FakeOpenAI, rpc: Rpc, esoteria: FakeQuickBooks, waits: Waits
 ) -> None:
-    # Each items search is two requests: the eleventh waits for the first to be a second old.
     for _ in range(6):
         read(fake_openai, rpc, "items_search", {})
 

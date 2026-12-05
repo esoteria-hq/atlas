@@ -15,7 +15,6 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 
 def steps(*calls: tuple[str, Json]) -> list[ToolCall]:
-    """`calls` as the Subagent's model steps, `call-<n>` each."""
     return [
         ToolCall(name, arguments, call_id=f"call-{n}") for n, (name, arguments) in enumerate(calls)
     ]

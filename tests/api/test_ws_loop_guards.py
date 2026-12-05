@@ -1,7 +1,5 @@
-"""Hermes's loop guardrails (`agent/tool_guardrails.py`, commit 517b5e1) through the engine socket:
-a repeat is noted, refused past its limit without running, and only calling a refused call again
-pauses the Task (docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md). The cases
-port Hermes's `tests/agent/test_tool_guardrails.py` and `test_tool_call_guardrail_runtime.py`."""
+"""Hermes's loop guardrails (`agent/tool_guardrails.py`, commit 517b5e1) through the engine
+socket."""
 
 import json
 from pathlib import Path
@@ -36,7 +34,6 @@ def test_other_public_pages_do_not_reset_a_repeated_failed_navigation(
         for number, url in enumerate(urls)
     ]
 
-    # The browsing is the computerUse Subagent's, which the chat waits for.
     session_id = browse(
         fake_openai,
         rpc,
@@ -262,7 +259,6 @@ def test_checking_on_subagents_is_honest_waiting_never_counted(
 
 @pytest.fixture
 def web(monkeypatch: pytest.MonkeyPatch, isolated_home: Path) -> None:
-    """A Tavily key on the server, so chat offers WebSearch, and a cap of two searches a run."""
     monkeypatch.setenv(KEY_NAME, KEY)
     (isolated_home / "config.yaml").write_text(
         "execution:\n  web_searches_per_run: 2\n  iterations: 4\n"
@@ -270,12 +266,9 @@ def web(monkeypatch: pytest.MonkeyPatch, isolated_home: Path) -> None:
 
 
 def _answered_without_tools(request: Json) -> bool:
-    """The call was made with no tool it may call: Atlas's closing answer."""
     return request.get("tool_choice") == "none" or not request.get("tools")
 
 
-# The user, 2026-11-06: a helper researching bookstores reached the cap and paused as stalled,
-# waiting on the user, with most of the answer already found. Hermes stops searching and answers.
 @pytest.mark.usefixtures("web")
 def test_at_the_search_cap_atlas_stops_searching_and_answers_from_what_it_found(
     fake_openai: FakeOpenAI, rpc: Rpc
@@ -289,7 +282,6 @@ def test_at_the_search_cap_atlas_stops_searching_and_answers_from_what_it_found(
     rpc.submit(session_id, "Who runs sales at Acme?")
 
     assert not tool_result(fake_openai, 1).startswith('{"error"')
-    # Its error alone: the result also carries the run's news (a silence reminder).
     assert json.loads(tool_result(fake_openai, 2))["error"] == SEARCHES_SPENT
     assert _answered_without_tools(fake_openai.requests[-1])
     task = current_task(rpc, session_id)
@@ -303,8 +295,6 @@ SEARCHES_SPENT = (
 )
 
 
-# Live 2026-11-06: four searches asked for in one step past the cap paused the task at once, the
-# later three counted as "searching again" before the model could see the first refusal.
 @pytest.mark.usefixtures("web")
 def test_searches_refused_together_in_one_step_never_pause_the_task(
     fake_openai: FakeOpenAI, rpc: Rpc

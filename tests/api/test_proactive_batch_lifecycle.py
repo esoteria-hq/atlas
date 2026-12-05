@@ -56,7 +56,6 @@ def test_rep_created_outcome_can_publish_a_useful_result_on_its_later_check(
     )
     fake_openai.reply("The claim follow-through is tracked.")
     if surface == "ask_box":
-        # A chat's item comes back to that chat instead (test_a_due_check_comes_back_in_its_chat).
         session = rpc.call("session.create")["session_id"]
         rpc.submit(session, "Prepare the claim and follow it through.")
         into_an_ask_box(session)
@@ -97,7 +96,6 @@ def test_rep_created_outcome_can_publish_a_useful_result_on_its_later_check(
 
 
 def seed_scope_promise() -> str:
-    """Priya's page holds the user's promise to send the scope; its name."""
     scope = {
         "who": "user",
         "what": "Send scope",
@@ -190,7 +188,6 @@ def test_obsolete_promise_question_does_not_cancel_the_advanced_outcome_check(
             )
         )
         fake_openai.reply("The renewed source stage was tracked quietly.")
-        # The reading that read the user's "I sent the scope" takes it off Priya's page.
         keep(person("Priya Shah", "priya@acme.com"))
         deadline = time.monotonic() + HANG_GUARD
         while len(fake_openai.requests) < 4 or any(

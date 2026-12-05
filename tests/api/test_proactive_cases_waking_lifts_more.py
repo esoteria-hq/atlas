@@ -1,9 +1,8 @@
-"""Proof suite, waking: which email wakes Atlas and which it leaves asleep, by the Decision model's
-answers (docs/adr/2026-11-01-jev-decides-which-ambient-events-wake-atlas.md,
+"""Proof suite, waking: which email wakes Atlas and which it leaves asleep, by the Decision
+model's answers (docs/adr/2026-11-01-jev-decides-which-ambient-events-wake-atlas.md,
 docs/adr/2026-11-11-automated-mail-wakes-atlas-only-when-asked.md): the nothing_to_act_on and
-nothing_new stops hold unless a yes that lifts each is sure enough, and two stops need both lifted.
-Each row is one email through Gmail's notice, the Decision model's scores, and the row it leaves in
-the Wake-up inbox (`tests/api/proactive_cases_waking.py`)."""
+nothing_new stops hold unless a yes that lifts each is sure enough, and two stops need both
+lifted."""
 
 import pytest
 from fastapi.testclient import TestClient
