@@ -1,6 +1,7 @@
 // How the app pushes the branch a coding job on this Mac ended on and opens its pull request, with
 // the user's own sign-in, from a bare copy outside the job's box so no hook the job planted runs with
-// it (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+// it (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
+// docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

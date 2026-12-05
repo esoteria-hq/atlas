@@ -1,5 +1,7 @@
 // Where passwords and sign-ins are kept on this Mac, and where macOS or a shell runs what it finds:
-// off-limits to Files and unreadable to Commands' box
+// off-limits to Files whatever the user asks
+// (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md; allow-word: rep) and
+// unreadable to Commands' box
 // (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md). Checked where a
 // path really is and by /System/Volumes/Data's spelling of it; macOS compares names without case.
 import { realpathSync } from "node:fs";

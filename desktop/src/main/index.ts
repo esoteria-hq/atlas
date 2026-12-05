@@ -127,6 +127,7 @@ if (!packageSmoke()) {
   keepMainAlive(process, (line) => console.error(line));
   app.on("web-contents-created", (_event, contents) => logWindow(log, contents));
   guardEveryWindow();
+  // Electron keys its one-instance lock on userData, so a test profile gets a lock of its own.
   if (process.env["ATLAS_HOME"]) app.setPath("userData", join(atlasHome(), "desktop-data"));
   if (app.requestSingleInstanceLock()) startAtlas();
   else app.quit();
@@ -204,6 +205,7 @@ function startAtlas(): void {
     startup.watch(mainWindow);
     answerClipboard(mainWindow, clipboard);
     const started: { helper?: Helper; glances?: Glances } = {};
+    // Held until quit: Electron collects a tray nothing references, and its icon vanishes.
     const deviceLine = startDeviceLine({
       helper: {
         request: (request) =>
@@ -636,6 +638,7 @@ function pauseOnSleep(dictate: Dictate, compose: Compose, capsule: CapsuleWindow
   capsule.onRendererGone = pause;
 }
 
+// Windows' helper speaks physical pixels; a Mac's speaks Electron's points already.
 function windowsPoints(): PixelPoints | null {
   if (process.platform !== "win32") return null;
   return {
