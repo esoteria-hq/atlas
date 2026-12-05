@@ -46,25 +46,25 @@ function made(
 }
 
 describe("open at login", () => {
-  it("is switched on at the first start of an installed Atlas", () => {
+  it("is switched on at the first start of an installed Atlas", async () => {
     const system = fakeSystem();
-    made(system).setDefaultOnce();
+    await made(system).setDefaultOnce();
     expect(system.isOn()).toBe(true);
   });
 
-  it("is never switched on again once the user turned it off", () => {
+  it("is never switched on again once the user turned it off", async () => {
     const system = fakeSystem();
     const path = statePath();
-    made(system, { path }).setDefaultOnce();
+    await made(system, { path }).setDefaultOnce();
     made(system, { path }).set(false);
-    made(system, { path }).setDefaultOnce();
+    await made(system, { path }).setDefaultOnce();
     expect(system.isOn()).toBe(false);
   });
 
-  it("leaves the computer's login items alone in development or a test profile", () => {
+  it("leaves the computer's login items alone in development or a test profile", async () => {
     const system = fakeSystem();
     const login = made(system, { installed: false });
-    login.setDefaultOnce();
+    await login.setDefaultOnce();
     expect(login.read()).toBeNull();
     expect(login.set(true)).toBeNull();
     expect(system.writes).toEqual([]);
@@ -80,10 +80,10 @@ describe("open at login", () => {
     expect(system.isOn()).toBe(false);
   });
 
-  it("on Windows registers a mark, so a start at login can be told from the user's own", () => {
+  it("on Windows registers a mark, so a start at login can be told from the user's own", async () => {
     const system = fakeSystem();
     const login = made(system, { platform: "win32" });
-    login.setDefaultOnce();
+    await login.setDefaultOnce();
     expect(system.writes).toEqual([{ openAtLogin: true, args: [OPENED_AT_LOGIN] }]);
     expect(login.read()).toBe(true);
     expect(made(system, { platform: "win32", argv: ["Atlas.exe"] }).openedAtLogin()).toBe(false);
@@ -111,7 +111,7 @@ describe("open at login", () => {
       writeFileSync(path, JSON.stringify({ open_at_login_set: true }));
       chmodSync(path, 0o000);
       const system = fakeSystem();
-      let once: Promise<void> | void;
+      let once: Promise<void>;
       try {
         once = made(system, { path }).setDefaultOnce();
         await new Promise((resolve) => setTimeout(resolve, 600));

@@ -17,31 +17,32 @@ function capsuleTold() {
 }
 
 describe("show the capsule in recordings", () => {
-  it("is off where the user never chose, and the capsule is told so at start", () => {
+  it("is off where the user never chose, and the capsule is told so at start", async () => {
     const { told, capsule } = capsuleTold();
     const recordings = capsuleRecordings({ capsule, path: fresh() });
-    expect(recordings.read()).toBe(false);
+    expect(await recordings.read()).toBe(false);
     expect(told).toEqual([false]);
   });
 
-  it("keeps the user's choice across a relaunch, beside what else this computer remembers", () => {
+  it("keeps the user's choice across a relaunch, beside what else this computer remembers", async () => {
     const path = fresh();
     writeDesktopState({ onboarded: true, grantsSeen: ["mic"] }, path);
     const { told, capsule } = capsuleTold();
     const recordings = capsuleRecordings({ capsule, path });
+    expect(await recordings.read()).toBe(false);
     expect(recordings.set(true)).toBe(true);
     expect(told).toEqual([false, true]);
 
     const relaunched = capsuleTold();
-    expect(capsuleRecordings({ capsule: relaunched.capsule, path }).read()).toBe(true);
+    expect(await capsuleRecordings({ capsule: relaunched.capsule, path }).read()).toBe(true);
     expect(relaunched.told).toEqual([true]);
-    expect(readDesktopState(path)).toEqual({ onboarded: true, grantsSeen: ["mic"] });
+    expect(await readDesktopState(path)).toEqual({ onboarded: true, grantsSeen: ["mic"] });
 
     expect(recordings.set(false)).toBe(false);
-    expect(capsuleRecordings({ capsule: capsuleTold().capsule, path }).read()).toBe(false);
+    expect(await capsuleRecordings({ capsule: capsuleTold().capsule, path }).read()).toBe(false);
   });
 
-  it("a choice it can't save leaves the capsule as it was and answers what is kept", () => {
+  it("a choice it can't save leaves the capsule as it was and answers what is kept", async () => {
     const { told, capsule } = capsuleTold();
     const aFile = join(mkdtempSync(join(tmpdir(), "atlas-recordings-")), "a-file");
     writeFileSync(aFile, "");
@@ -49,6 +50,7 @@ describe("show the capsule in recordings", () => {
       capsule,
       path: join(aFile, "no-such-folder", "state.json"),
     });
+    expect(await recordings.read()).toBe(false);
     expect(recordings.set(true)).toBe(false);
     expect(told).toEqual([false]);
   });
@@ -89,8 +91,9 @@ describe("show the capsule in recordings", () => {
       } finally {
         chmodSync(path, 0o600);
       }
-      expect(await recordings.read()).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 500));
       expect(told).toEqual([true]);
+      expect(await recordings.read()).toBe(true);
     },
   );
 });

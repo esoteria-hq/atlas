@@ -60,20 +60,20 @@ const readsOfKept = (path: string): Promise<unknown[]> =>
   ]);
 
 describe("the desktop's own state", () => {
-  it("a computer with nothing remembered hasn't onboarded", () => {
-    expect(readDesktopState(fresh())).toEqual({ onboarded: false, grantsSeen: [] });
+  it("a computer with nothing remembered hasn't onboarded", async () => {
+    expect(await readDesktopState(fresh())).toEqual({ onboarded: false, grantsSeen: [] });
   });
 
-  it("keeps onboarding finished and the permissions seen, across a relaunch", () => {
+  it("keeps onboarding finished and the permissions seen, across a relaunch", async () => {
     const path = fresh();
     writeDesktopState({ onboarded: true, grantsSeen: ["mic", "accessibility"] }, path);
-    expect(readDesktopState(path)).toEqual({
+    expect(await readDesktopState(path)).toEqual({
       onboarded: true,
       grantsSeen: ["mic", "accessibility"],
     });
   });
 
-  it("keeps the folders the user was asked for, beside what else it remembers", () => {
+  it("keeps the folders the user was asked for, beside what else it remembers", async () => {
     const path = fresh();
     writeDesktopState({ onboarded: true, grantsSeen: ["mic"] }, path);
     expect(readFoldersAsked(path)).toEqual([]);
@@ -81,7 +81,7 @@ describe("the desktop's own state", () => {
     writeFoldersAsked(["downloads", "desktop"], path);
 
     expect(readFoldersAsked(path)).toEqual(["desktop", "downloads"]);
-    expect(readDesktopState(path)).toEqual({ onboarded: true, grantsSeen: ["mic"] });
+    expect(await readDesktopState(path)).toEqual({ onboarded: true, grantsSeen: ["mic"] });
   });
 
   // Live 2026-11-06: a relaunch read the file while the closing app rewrote it in place, found it
@@ -90,7 +90,7 @@ describe("the desktop's own state", () => {
   // Windows can't replace a file this handle holds; a save there waits for it (the next test).
   it.skipIf(process.platform === "win32")(
     "a save never rewrites the file in place, so a read meanwhile sees it whole",
-    () => {
+    async () => {
       const path = fresh();
       writeDesktopState({ onboarded: true, grantsSeen: ["mic"] }, path);
       const before = openSync(path, "r");
@@ -104,7 +104,7 @@ describe("the desktop's own state", () => {
       } finally {
         closeSync(before);
       }
-      expect(readDesktopState(path)).toEqual({
+      expect(await readDesktopState(path)).toEqual({
         onboarded: true,
         grantsSeen: ["mic", "accessibility"],
       });
@@ -130,7 +130,7 @@ describe("the desktop's own state", () => {
     writeDesktopState({ onboarded: true, grantsSeen: ["mic", "accessibility"] }, path);
 
     await done;
-    expect(readDesktopState(path)).toEqual({
+    expect(await readDesktopState(path)).toEqual({
       onboarded: true,
       grantsSeen: ["mic", "accessibility"],
     });
@@ -266,10 +266,11 @@ describe("the desktop's own state", () => {
   );
 
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-    "a read of the keys from a file it can't read gives none, not the defaults",
+    "a read of the keys from a file this launch could never read gives none, not the defaults",
     () => {
       const path = fresh();
-      writeKeyChoices({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" }, path);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, JSON.stringify({ keys: { compose_mode: "tap" } }));
       chmodSync(path, 0o000);
       try {
         expect(readKeyChoices(path)).toBeNull();
@@ -298,21 +299,21 @@ describe("the desktop's own state", () => {
     },
   );
 
-  it("an unreadable file, or a permission it doesn't know, counts for nothing", () => {
+  it("an unreadable file, or a permission it doesn't know, counts for nothing", async () => {
     const path = fresh();
     writeDesktopState({ onboarded: true, grantsSeen: [] }, path);
     writeFileSync(path, JSON.stringify({ onboarded: "yes", grants_seen: ["mic", "camera"] }));
-    expect(readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: ["mic"] });
+    expect(await readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: ["mic"] });
     writeFileSync(path, "{ not json");
-    expect(readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: [] });
+    expect(await readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: [] });
   });
 
-  it("a file that is not an object of fields counts for nothing, and the next write replaces it", () => {
+  it("a file that is not an object of fields counts for nothing, and the next write replaces it", async () => {
     const path = fresh();
     writeDesktopState({ onboarded: false, grantsSeen: [] }, path);
     for (const contents of ["[true]", "null", "7"]) {
       writeFileSync(path, contents);
-      expect(readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: [] });
+      expect(await readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: [] });
       expect(readKeyChoices(path)).toEqual(THIS_COMPUTERS_KEYS);
     }
     writeFileSync(path, JSON.stringify(["mic"]));
@@ -323,7 +324,7 @@ describe("the desktop's own state", () => {
     });
   });
 
-  it("keeps the keys the rep chose, which onboarding's own writes leave alone", () => {
+  it("keeps the keys the rep chose, which onboarding's own writes leave alone", async () => {
     const path = fresh();
     expect(readKeyChoices(path)).toEqual(THIS_COMPUTERS_KEYS);
     const chosen: KeyChoices = {
@@ -335,7 +336,7 @@ describe("the desktop's own state", () => {
     writeKeyChoices(chosen, path);
     writeDesktopState({ onboarded: true, grantsSeen: ["mic"] }, path);
     expect(readKeyChoices(path)).toEqual(chosen);
-    expect(readDesktopState(path)).toEqual({ onboarded: true, grantsSeen: ["mic"] });
+    expect(await readDesktopState(path)).toEqual({ onboarded: true, grantsSeen: ["mic"] });
   });
 
   it("a key it can't read is the default key", () => {
@@ -378,7 +379,8 @@ describe("the presses taught", () => {
     "a press counts on the count the file holds, never on one it couldn't read",
     () => {
       const path = fresh();
-      writePressesTaught(2, path);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, JSON.stringify({ presses_taught: 2 }));
       chmodSync(path, 0o000);
       const presses = pressesTaught(path);
       try {

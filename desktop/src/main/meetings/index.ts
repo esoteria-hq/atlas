@@ -87,7 +87,10 @@ class MeetingRuntime {
       void this.outbox.recover().then(() => this.outbox.replay());
     }, 5000);
     void this.outbox.recover().then(() => this.outbox.replay());
-    if (process.platform === "darwin" && readDesktopState().onboarded) void ensureDiarizerModel();
+    if (process.platform === "darwin")
+      void readDesktopState().then(({ onboarded }) => {
+        if (onboarded) void ensureDiarizerModel();
+      });
     this.installIpc();
     this.installLifecycle();
   }
@@ -133,7 +136,8 @@ class MeetingRuntime {
   }
 
   private async capture(meeting: Meeting | null): Promise<MeetingTake> {
-    if (!readDesktopState().onboarded) throw new Error("Finish setting up Atlas before recording.");
+    if (!(await readDesktopState()).onboarded)
+      throw new Error("Finish setting up Atlas before recording.");
     const live: LiveMeeting = {
       recording_id: randomUUID(),
       meeting_id: meeting?.id ?? null,
@@ -145,7 +149,7 @@ class MeetingRuntime {
       binary: helperPath(),
       path: this.outbox.audio(live.recording_id),
       microphones: nativeMicrophones(
-        recordingMicrophones({ preferences: readAudioPreferences(), meeting: true }),
+        recordingMicrophones({ preferences: await readAudioPreferences(), meeting: true }),
       ),
     }).catch((error: unknown) => {
       this.outbox.release(live.recording_id);
@@ -181,9 +185,10 @@ class MeetingRuntime {
   }
 
   private async poll(): Promise<void> {
-    if (this.reading || this.quitting || !readDesktopState().onboarded) return;
+    if (this.reading || this.quitting) return;
     this.reading = true;
     try {
+      if (!(await readDesktopState()).onboarded) return;
       const server = readConnection();
       if (server?.token !== this.dialed?.token || server?.serverUrl !== this.dialed?.serverUrl) {
         this.engine.close();

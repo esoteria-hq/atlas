@@ -4,9 +4,11 @@
 // here (`src/shared/keys.ts`; keys depend on this computer's keyboard), where the main window
 // was (`window-bounds.ts`), and whether Atlas already set itself to open at login once
 // (`open-at-login.ts`). Kept in
-// ~/.atlas/desktop-state.json; a missing or unreadable file is a computer that hasn't onboarded,
-// and a key it can't read is the default key. Each write keeps what it doesn't own and swaps a
-// whole new file in, and never replaces a file it can't read.
+// ~/.atlas/desktop-state.json; a missing file is a computer that hasn't onboarded, and a key it
+// can't read is the default key. A file that is there but can't be read (another program holding
+// it, on Windows) is none of these: a read answers what this launch last read or saved, or waits
+// for the file. Each write keeps what it doesn't own and swaps a whole new file in, and never
+// replaces a file it can't read.
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { GRANT_KEYS, type GrantKey, MAC_FOLDERS, type MacFolder } from "../preload/bridge";
@@ -28,16 +30,6 @@ export interface DesktopState {
 const PATH = join(atlasHome(), "desktop-state.json");
 const KEYS = new Set<string>(GRANT_KEYS);
 
-function readRaw(path: string): Record<string, unknown> {
-  let raw: unknown;
-  try {
-    raw = readJson(readFileSync(path, "utf8"));
-  } catch {
-    return {};
-  }
-  return isRecord(raw) ? raw : {};
-}
-
 /** The fields a save keeps: none when there is no file or it holds no fields, and a throw when the
  * file is there but can't be read, so a save never writes over what it couldn't read. */
 function fieldsToKeep(path: string): Record<string, unknown> {
@@ -45,7 +37,7 @@ function fieldsToKeep(path: string): Record<string, unknown> {
   try {
     text = readFileSync(path, "utf8");
   } catch (error) {
-    if (errorCode(error) === "ENOENT") return {};
+    if (["ENOENT", "ENOTDIR"].includes(String(errorCode(error)))) return {};
     throw error;
   }
   let raw: unknown;
@@ -57,15 +49,37 @@ function fieldsToKeep(path: string): Record<string, unknown> {
   return isRecord(raw) ? raw : {};
 }
 
-/** The file's fields, or null when it is there but can't be read now (another program holding it,
- * on Windows): what a caller keeps for the whole launch is read again later, never taken from
- * the defaults it would read as. */
-function readableFields(path: string): Record<string, unknown> | null {
+/** Each file's fields as this launch last read or saved them. */
+const lastKnown = new Map<string, Record<string, unknown>>();
+
+/** The file's fields: read now, else as this launch last read or saved them, else null while it
+ * has been there but unreadable since launch (another program holding it, on Windows). What a
+ * caller keeps for the whole launch is read again later, never taken from the defaults it would
+ * read as. */
+function knownFields(path: string): Record<string, unknown> | null {
   try {
-    return fieldsToKeep(path);
+    const fields = fieldsToKeep(path);
+    lastKnown.set(path, fields);
+    return fields;
   } catch {
-    return null;
+    return lastKnown.get(path) ?? null;
   }
+}
+
+/** How often a read waiting for the file tries it again. */
+const UNREAD_TRY_MS = 250;
+
+/** The file's fields once known: at once, or when another program lets go of a file this launch
+ * hasn't read yet. A setting is never answered from its default meanwhile. */
+async function savedFields(path: string): Promise<Record<string, unknown>> {
+  let fields = knownFields(path);
+  if (fields) return fields;
+  console.warn(`[desktop-state] waiting for ${path}, which can't be read now`);
+  while (!fields) {
+    await new Promise((resolve) => setTimeout(resolve, UNREAD_TRY_MS));
+    fields = knownFields(path);
+  }
+  return fields;
 }
 
 /** Saves by swapping a whole new file in, never rewriting it in place: a reader meanwhile (a
@@ -77,8 +91,10 @@ function writeRaw(path: string, change: Record<string, unknown>): void {
   const next = `${path}.${process.pid}.tmp`;
   try {
     whileHeld(() => {
-      writeFileSync(next, JSON.stringify({ ...fieldsToKeep(path), ...change }, null, 2));
+      const fields = { ...fieldsToKeep(path), ...change };
+      writeFileSync(next, JSON.stringify(fields, null, 2));
       renameSync(next, path);
+      lastKnown.set(path, fields);
     });
   } catch (error) {
     rmSync(next, { force: true });
@@ -112,8 +128,8 @@ function whileHeld(save: () => void): void {
   }
 }
 
-export function readDesktopState(path = PATH): DesktopState {
-  const raw = readRaw(path);
+export async function readDesktopState(path = PATH): Promise<DesktopState> {
+  const raw = await savedFields(path);
   const seen = Array.isArray(raw["grants_seen"]) ? raw["grants_seen"] : [];
   return {
     onboarded: raw["onboarded"] === true,
@@ -128,7 +144,7 @@ export function writeDesktopState(state: DesktopState, path = PATH): void {
 /** The folders the user's own press asked macOS for: macOS prompts once a folder, so one asked
  * before opens, or refuses, without a prompt ever after. */
 export function readFoldersAsked(path = PATH): MacFolder[] {
-  const asked = readRaw(path)["folders_asked"];
+  const asked = knownFields(path)?.["folders_asked"];
   return MAC_FOLDERS.filter((folder) => Array.isArray(asked) && asked.includes(folder));
 }
 
@@ -138,7 +154,7 @@ export function writeFoldersAsked(folders: readonly MacFolder[], path = PATH): v
 
 /** The keys the user chose, or null when the file can't be read now. */
 export function readKeyChoices(path = PATH): KeyChoices | null {
-  const fields = readableFields(path);
+  const fields = knownFields(path);
   return fields && keyChoicesOf(fields["keys"], process.platform);
 }
 
@@ -147,15 +163,16 @@ export function writeKeyChoices(choices: KeyChoices, path = PATH): void {
 }
 
 /** Whether a press makes its sounds (FIX-SPEC-PILL P14): on unless the user switched them off. */
-export const readSounds = (path = PATH): boolean => readRaw(path)["sounds"] !== false;
+export const readSounds = async (path = PATH): Promise<boolean> =>
+  (await savedFields(path))["sounds"] !== false;
 
 export function writeSounds(on: boolean, path = PATH): void {
   writeRaw(path, { sounds: on });
 }
 
 /** Whether screen recordings show the capsule: off unless the user switched it on. */
-export const readCapsuleInRecordings = (path = PATH): boolean =>
-  readRaw(path)["capsule_in_recordings"] === true;
+export const readCapsuleInRecordings = async (path = PATH): Promise<boolean> =>
+  (await savedFields(path))["capsule_in_recordings"] === true;
 
 export function writeCapsuleInRecordings(on: boolean, path = PATH): void {
   writeRaw(path, { capsule_in_recordings: on });
@@ -166,7 +183,8 @@ const countOf = (taught: unknown): number =>
 
 /** How many presses the capsule has taught the gesture on (FIX-SPEC-PILL P11): it teaches the
  * first three that heard words. */
-export const readPressesTaught = (path = PATH): number => countOf(readRaw(path)["presses_taught"]);
+export const readPressesTaught = (path = PATH): number =>
+  countOf(knownFields(path)?.["presses_taught"]);
 
 export function writePressesTaught(count: number, path = PATH): void {
   writeRaw(path, { presses_taught: count });
@@ -179,7 +197,7 @@ function taughtCount(path: string, field: string): { taught(): number; count(): 
   let taught: number | null = null;
   const now = (): number | null => {
     if (taught !== null) return taught;
-    const fields = readableFields(path);
+    const fields = knownFields(path);
     return fields && (taught = countOf(fields[field]));
   };
   return {
@@ -205,16 +223,17 @@ export const pressesTaught = (path = PATH) => taughtCount(path, "presses_taught"
 export const answersTaught = (path = PATH) => taughtCount(path, "answers_taught");
 
 /** Whether Atlas already switched open at login on here, the once it does it by itself. */
-export const readOpenAtLoginSet = (path = PATH): boolean =>
-  readRaw(path)["open_at_login_set"] === true;
+export const readOpenAtLoginSet = async (path = PATH): Promise<boolean> =>
+  (await savedFields(path))["open_at_login_set"] === true;
 
 export function writeOpenAtLoginSet(path = PATH): void {
   writeRaw(path, { open_at_login_set: true });
 }
 
-/** The main window's last size and place, or null when none was saved or it can't be read. */
+/** The main window's last size and place, or null when none was saved or it can't be read: the
+ * window opens now, in its default place, rather than wait for the file. */
 export function readWindowBounds(path = PATH): WindowBounds | null {
-  const saved = readRaw(path)["window"];
+  const saved = knownFields(path)?.["window"];
   if (!isRecord(saved)) return null;
   const { x, y, width, height, maximized, full_screen } = saved;
   if (!isFiniteNumber(x) || !isFiniteNumber(y)) return null;
@@ -228,8 +247,8 @@ export function writeWindowBounds(bounds: WindowBounds, path = PATH): void {
   writeRaw(path, { window: { x, y, width, height, maximized, full_screen: fullScreen } });
 }
 
-export const readAudioPreferences = (path = PATH): AudioPreferences =>
-  audioPreferences(readRaw(path)["audio"]) ?? DEFAULT_AUDIO;
+export const readAudioPreferences = async (path = PATH): Promise<AudioPreferences> =>
+  audioPreferences((await savedFields(path))["audio"]) ?? DEFAULT_AUDIO;
 
 export function writeAudioPreferences({
   preferences,
