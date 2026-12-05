@@ -45,7 +45,8 @@ export function PlanSetUpThere({
   const words = PLAN_WORDS[name];
   const [token, setToken] = useState("");
   const state = program?.state;
-  const pasted = name === "claude" && state === "signed-out" && token.trim() !== "";
+  const tokenBox = state === "signed-out" ? words.signInThere.token : undefined;
+  const pasted = tokenBox !== undefined && token.trim() !== "";
   const installAt: RowAt = state === undefined ? "later" : state === "missing" ? "now" : "done";
   const signInAt: RowAt = state === "signed-in" ? "done" : state === "signed-out" ? "now" : "later";
   const there = (command: string) => (
@@ -93,22 +94,20 @@ export function PlanSetUpThere({
             signInAt === "now" && program ? (
               <>
                 {there(program.sign_in)}
-                {name === "claude"
-                  ? "Then sign in with your Claude plan, and paste the token it prints here."
-                  : "Then open the page it shows, here or on any computer, and enter its code."}
+                {words.signInThere.then}
               </>
             ) : undefined
           }
         />
       </ol>
-      {name === "claude" && state === "signed-out" && (
+      {tokenBox !== undefined && (
         <input
           aria-label="Sign-in token"
           className={`${FIELD} max-w-[480px]`}
           type="password"
           autoComplete="off"
           spellCheck={false}
-          placeholder="Paste the token from claude setup-token"
+          placeholder={tokenBox}
           value={token}
           disabled={using}
           onChange={(event) => setToken(event.target.value)}

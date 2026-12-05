@@ -33,8 +33,8 @@ export function useEngineHere(): boolean | undefined {
   return useQuery(engineHereQuery()).data;
 }
 
-/** Where Atlas runs, as main says it (Settings › Where Atlas runs reads the same query); null in
- * the website, which has no main. */
+/** Where Atlas runs, as main says it, for Settings › Where Atlas runs and the name of the
+ * computer it runs on; null in the website, which has no main. */
 export const atlasPlaceQuery = () =>
   queryOptions({
     queryKey: ["where-atlas-runs"],
