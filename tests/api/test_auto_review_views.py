@@ -134,13 +134,13 @@ def test_the_newly_checked_tools_say_what_they_do_and_where(
     [
         (
             None,
-            "RunMacCommand",
+            "RunComputerCommand",
             {"command": "echo hi > ~/Documents/hi.txt", "cwd": "~", "device_id": "mac-1"},
             "Allow Atlas to run a command on your Mac?",
         ),
         (
             "windows",
-            "RunMacCommand",
+            "RunComputerCommand",
             {"command": "echo hi > hi.txt", "device_id": "pc-1"},
             "Allow Atlas to run a command on your PC?",
         ),
@@ -199,7 +199,7 @@ def test_work_on_the_users_computer_says_what_it_does_there(
 def test_a_command_on_the_users_computer_shows_the_command_and_its_folder_never_an_id() -> None:
     # Its card once listed "Device id cc2a6055-…" and "Cwd ~" under the command.
     arguments = {"command": "echo hi > hi.txt", "cwd": "~/code/billing", "timeout": 60}
-    card = _card("RunMacCommand", {**arguments, "device_id": "cc2a6055-f7cd"})
+    card = _card("RunComputerCommand", {**arguments, "device_id": "cc2a6055-f7cd"})
 
     block = auto_review_block(card)
 

@@ -59,7 +59,7 @@ _DOES = {
 }
 # Work on a computer whose own card already says what it does there ("Run a command on your PC",
 # "Start a coding job on your Mac"), which the title says in the same words.
-_AS_ITS_CARD_SAYS = frozenset({"RunMacCommand", "CodingAgent"})
+_AS_ITS_CARD_SAYS = frozenset({"RunComputerCommand", "CodingAgent"})
 
 
 def auto_review_block(card: Card) -> AutoReviewBlock | None:
