@@ -183,6 +183,8 @@ def test_dump_writes_the_transcript_and_a_finished_jobs_is_written_already(
     # Only the read tools may read it: Shell in the jobs' folder is refused, and the cloud run
     # spent 3 refused Shell calls following "or Shell" here (run 2026-11-12-21-48-16-18994).
     assert "Read" in dumped["message"] and "Shell" not in dumped["message"]
+    # How to read it is the cloud computer's own: SearchFiles reaches it, its last line the end.
+    assert "SearchFiles" in dumped["message"] and "negative offset" in dumped["message"]
     said = fake_cloud_computer.content(path)
     assert said is not None
     assert json.loads(said.decode().splitlines()[0])["text"].startswith(FIX)
