@@ -24,6 +24,9 @@ export const MAKE_WORDS = {
   earlier: "Earlier",
   versions: "Versions",
   details: "Details",
+  // The picture viewer's own words (app/files/PictureViewer.tsx).
+  openingPicture: "Opening the picture",
+  pictureFailed: "Atlas couldn't open this picture.",
   close: "Close",
   askedFor: "Asked for",
   madeFrom: "Made from",

@@ -1,16 +1,19 @@
 // An opened piece on Make (FIX-SPEC-R6 S13): in place of the gallery, the box above it asking what
-// to change; its versions in a column when it has two or more; three keys at most with Download
-// the one black key; one light and one printed invitation; Delete in two presses; Escape back to
-// the same tile.
+// to change; a plain sheet on the paper ground with its details beside it, and its versions above
+// them when it has two or more; three keys at most with Download the one black key; one printed
+// invitation; Delete in two presses; Escape back to the same tile.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MAKING_EVERY_MS } from "../../src/renderer/app/make/MakePage";
 import { FakeEngine } from "./fake-engine";
+import { engineDoes } from "./open-session";
 import { makeBox, openMake, publish, sentIn, tiles } from "./make-world";
 
 afterEach(() => vi.useRealTimers());
 
 const opened = () => document.querySelector<HTMLElement>("[data-piece-open]");
+const details = () =>
+  within(opened() as HTMLElement).getByRole("complementary", { name: "Details" });
 
 async function makeTwoVersions(engine: FakeEngine) {
   const window = await openMake(engine);
@@ -54,8 +57,10 @@ it("opens a tile in place and Escape brings focus back to that tile", async () =
   expect(screen.getByRole("textbox", { name: "Say what to change" })).toBeVisible();
   // One version: no column.
   expect(screen.queryByRole("region", { name: "Versions" })).toBeNull();
-  // The light, and the page's one printed invitation.
-  expect(document.querySelectorAll(".dotlight")).toHaveLength(1);
+  expect(opened()?.querySelector(".dotlight")).toBeNull();
+  expect(within(details()).getByText("Dunes.png")).toBeVisible();
+  expect(within(details()).getByText("Image")).toBeVisible();
+  expect(within(opened() as HTMLElement).queryByRole("button", { name: "Details" })).toBeNull();
   expect(document.querySelectorAll("[data-card-say]")).toHaveLength(1);
   expect(
     screen.getByLabelText("Say what to change", { selector: "[data-card-say]" }),
@@ -100,6 +105,7 @@ it("numbers a made piece's versions, shows the newest, and names an older one in
   await waitFor(() => expect(tiles()).toHaveLength(1));
   await user.click(tiles()[0] as HTMLElement);
   const versions = await screen.findByRole("region", { name: "Versions" });
+  expect(details().contains(versions)).toBe(true);
   const keys = within(versions).getAllByRole("button");
   expect(keys.map((key) => key.getAttribute("aria-label"))).toEqual([
     "Version 2, Acme v2.pptx",
@@ -115,9 +121,29 @@ it("numbers a made piece's versions, shows the newest, and names an older one in
   await waitFor(() =>
     expect(sentIn(engine, run.sessionId).at(-1)).toBe("About Acme v1.pptx: make it warmer"),
   );
-  // Details: what was asked.
-  await user.click(within(opened() as HTMLElement).getByRole("button", { name: "Details" }));
-  expect(within(opened() as HTMLElement).getByText("the Acme renewal")).toBeVisible();
+  expect(within(details()).getByText("the Acme renewal")).toBeVisible();
+});
+
+it("breathes in the sheet until the picture's bytes arrive, then shows the picture", async () => {
+  const engine = new FakeEngine();
+  publish(engine, { name: "Harbour.png" });
+  const read = engine.handlers["artifact.read"];
+  const held: (() => void)[] = [];
+  engine.handlers["artifact.read"] = (params, exchange) => {
+    held.push(() => read(params, exchange));
+  };
+  const { user } = await openMake(engine);
+  await waitFor(() => expect(tiles()).toHaveLength(1));
+  await user.click(tiles()[0] as HTMLElement);
+  const waiting = within(opened() as HTMLElement).getByRole("status", {
+    name: "Opening the picture",
+  });
+  expect(waiting.querySelectorAll(".animate-skeleton").length).toBeGreaterThan(0);
+  expect(opened()?.querySelector("[data-piece-picture]")).toBeNull();
+  engine.handlers["artifact.read"] = read;
+  await engineDoes(() => held.splice(0).forEach((answer) => answer()));
+  await waitFor(() => expect(opened()?.querySelector("[data-piece-picture]")).not.toBeNull());
+  expect(waiting).not.toBeInTheDocument();
 });
 
 it("deletes only on a second press within 4 s, and the key's words come back after", async () => {

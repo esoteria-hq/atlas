@@ -1,11 +1,10 @@
 // An opened piece (FIX-SPEC-R6 S13; REDESIGN-R6 5.4), in place of the gallery with the box above:
-// the piece at the left in its own viewer, as large as fits with 32 px around it; its versions in
-// a 240 px column at the right when it has two or more; under it R5's three-key foot, More at the
+// the piece as a plain sheet on the paper ground at the left, as large as fits; at the right its
+// details, under its versions when it has two or more; under them R5's three-key foot, More at the
 // left (Open the chat, Save to Drive, Delete) and Download as the one black key, which ⌘Return
-// presses. The piece is the lit thing: it wears the light, and beside its keys prints the page's
-// one invitation, to say what to change. Delete takes two presses in place, 4 s apart at most; no
-// dialog, and no Undo, since the engine keeps no deleted file. Escape closes it (Rule B), and so does
-// the Close key in the frame's corner.
+// presses, and beside the keys the page's one invitation, to say what to change. Delete takes two
+// presses in place, 4 s apart at most; no dialog, and no Undo, since the engine keeps no deleted
+// file. Escape closes it (Rule B), and so does the Close key in the ground's corner.
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -30,14 +29,16 @@ import { attempt } from "../../lib/attempt";
 import { useNavigator } from "../../store/nav";
 import { bringOpenedIntoView } from "../../lib/scroll-into-view";
 import { useReach } from "../../store/reach";
+import { cn } from "../../lib/utils";
 import { FileBody } from "../files/FileView";
 import { downloadFile, isCanvas } from "../files/download";
 import { refusedWords } from "../files/FileKeys";
 import { DRIVE } from "../files/DriveFileKey";
-import { sizeOf } from "../files/file-words";
+import { fileWord, sizeOf } from "../files/file-words";
 import { usePicture } from "../files/PictureViewer";
 import { viewedPicture } from "../files/viewed-pictures";
 import { CloseKey } from "./CloseKey";
+import { KIND_MARK } from "./kinds";
 import { MAKE_WORDS } from "./make-words";
 import type { Piece } from "./pieces";
 import { Versions } from "./Versions";
@@ -94,20 +95,27 @@ export function PieceView({
           {shown.name}
         </h2>
         <div className="flex gap-6 max-[760px]:flex-col">
-          <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div
+            aria-current="true"
+            data-piece-frame=""
+            className="relative flex min-w-0 flex-1 justify-center rounded-sheet bg-paper p-8"
+          >
+            {/* In the ground's corner, inside its 32 px margin, clear of the sheet. */}
+            <CloseKey onClose={onClose} className="absolute top-1 right-1 z-10" />
             <div
-              aria-current="true"
-              data-piece-frame=""
-              className="dotlight min-w-0 rounded-[14px] bg-paper-2 p-8 shadow-(--shadow-line)"
+              className={cn(
+                "min-w-0 max-w-full rounded-paper bg-paper-2 p-6 shadow-(--shadow-line)",
+                shown.kind !== "image" && "w-full",
+              )}
             >
-              {/* In the frame's corner, inside its 32 px margin, clear of the piece. */}
-              <CloseKey onClose={onClose} className="absolute top-1 right-1 z-10" />
               {piece.kind === "canvas" && canvas ? canvas : <Shown file={shown} />}
             </div>
-            {piece.versions.length < 2 && <Details piece={piece} file={shown} />}
           </div>
-          {piece.versions.length > 1 && (
-            <div className="flex w-[240px] flex-none flex-col gap-6 max-[760px]:w-full">
+          <aside
+            aria-label={MAKE_WORDS.details}
+            className="flex w-[240px] flex-none flex-col gap-6 max-[760px]:w-full"
+          >
+            {piece.versions.length > 1 && (
               <Versions
                 versions={piece.versions}
                 kind={piece.kind}
@@ -115,9 +123,9 @@ export function PieceView({
                 onSelect={onSelect}
                 changing={changing}
               />
-              <Details piece={piece} file={shown} />
-            </div>
-          )}
+            )}
+            <Details piece={piece} file={shown} />
+          </aside>
         </div>
         <div data-piece-foot="">
           <Foot file={shown} piece={piece} onDeleted={onDeleted} />
@@ -136,30 +144,41 @@ function Shown({ file }: { file: ArtifactView }) {
 
 function Picture({ file }: { file: ArtifactView }) {
   const sources = useSources();
-  const { attach, bytes } = usePicture(
+  const { attach, bytes, failed } = usePicture(
     viewedPicture(sources, { id: file.id, name: file.name, mediaType: file.media_type }),
   );
   return (
     <span className="flex min-h-[240px] items-center justify-center">
-      {bytes && (
+      {bytes ? (
         <img
           ref={attach}
           alt={file.name}
           data-piece-picture=""
-          // F2: as large as fits with room under it for Details and the foot (Download and the
-          // printed invitation) at 1280x800 and up; the live session found 320 px too little.
+          // F2: as large as fits with room under it for the foot (Download and the printed
+          // invitation) at 1280x800 and up; the live session found 320 px too little.
           className="max-h-[calc(100dvh-400px)] max-w-full object-contain"
         />
+      ) : failed ? (
+        <span role="status" className="text-meta text-ink-3">
+          {MAKE_WORDS.pictureFailed}
+        </span>
+      ) : (
+        <span
+          role="status"
+          aria-label={MAKE_WORDS.openingPicture}
+          className="flex w-[360px] max-w-full flex-col gap-3"
+        >
+          <i className="block h-[200px] animate-skeleton rounded-paper bg-paper-3 motion-reduce:animate-none" />
+          <i className="block h-3 w-[58%] animate-skeleton rounded-[6px] bg-paper-3 motion-reduce:animate-none" />
+        </span>
       )}
     </span>
   );
 }
 
-/** R8's Details fold: what was asked, and for a picture its ratio and what it was made from; for
- * a piece made elsewhere, the file's name, kind and size. */
+/** What the shown version is and its size, then what was asked and, for a picture, its ratio and
+ * what it was made from; for a piece made elsewhere, the file's name. */
 function Details({ piece, file }: { piece: Piece; file: ArtifactView }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
   const made = piece.made;
   const rows: [string, string][] = made
     ? [
@@ -169,35 +188,25 @@ function Details({ piece, file }: { piece: Piece; file: ArtifactView }) {
           ? [[MAKE_WORDS.madeFrom, made.files.join(", ")] as [string, string]]
           : []),
       ]
-    : [
-        ["Name", file.name],
-        ["Kind", file.kind],
-        ["Size", sizeOf(file.size)],
-      ];
+    : [["Name", file.name]];
   return (
-    <div className="flex flex-col gap-2">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
-        className="flex h-[30px] items-center gap-1 self-start text-meta text-ink-3 hover:text-ink-2"
-      >
-        {MAKE_WORDS.details}
-        <Icon
-          name="down"
-          size="s"
-          className={open ? "rotate-180 motion-reduce:transition-none" : undefined}
-        />
-      </button>
-      <dl
-        id={id}
-        hidden={!open}
-        className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-meta"
-      >
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center gap-2.5">
+        <span className="flex size-9 flex-none items-center justify-center rounded-paper bg-paper-3 text-ink-2">
+          <Icon name={KIND_MARK[piece.kind]} size="s" />
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="font-medium text-ink">{fileWord(file.name)}</span>
+          <span className="text-meta text-ink-3">{sizeOf(file.size)}</span>
+        </span>
+      </div>
+      <dl className="m-0 flex flex-col">
         {rows.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt className="text-ink-3">{label}</dt>
+          <div
+            key={label}
+            className="flex flex-col gap-0.5 border-t border-hair-2 py-3 first:border-t-0 first:pt-0"
+          >
+            <dt className="text-faint font-medium text-ink-3">{label}</dt>
             <dd className="m-0 text-ink [overflow-wrap:anywhere]">{value}</dd>
           </div>
         ))}
