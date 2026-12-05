@@ -1,5 +1,7 @@
 # Subagent prompts: what each says and why
 
+Prompt modules: `subagent_prompt.py`, `subagent_prompt_text.py`, `subagent_type_text.py`, `background_run_text.py`.
+
 What every Subagent type's prompt says (`subagent_prompt.py`, words in `subagent_prompt_text.py`,
 `subagent_type_text.py` and `background_run_text.py`), and why: executor, executor-readonly,
 knowledgeWork, computerUse, userComputerUse, watchVideo, videoReview and routineRun. brief,

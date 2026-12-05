@@ -7,7 +7,8 @@ Older files break both in places, so a change fails only when it makes a file, f
 cross its limit or grow further past it, adds a line that says "rep", adds words a user reads that
 name the server's insides (`user_facing_words`), adds a lint suppression that doesn't name its
 rule and say why (`suppressions`), adds a comment excusing a stopgap that names no record of why
-it stays (`workaround_comments`), or edits or deletes a migration the base holds. It also fails a
+it stays (`workaround_comments`), changes a prompt's words without recording them in its sources
+file (`prompt_sources`), or edits or deletes a migration the base holds. It also fails a
 change that raises the total of desktop/page-effects.json or leaves a line there for a file that
 is gone, so page code's effects only go down. The base is where this branch left `origin/main`
 (CI's PR checkout, fetched two deep, uses the merge commit's first parent); uncommitted and
@@ -24,6 +25,7 @@ import sys
 from pathlib import Path
 from typing import cast
 
+import prompt_sources
 import suppressions
 import user_facing_words
 import workaround_comments
@@ -315,6 +317,7 @@ def problems(root: Path, base: str | None = None) -> list[str] | None:
         + user_facing_words.problems(root, added)
         + suppressions.problems(root, code)
         + workaround_comments.problems(root, code)
+        + prompt_sources.problems(root, added, changed | set(added))
         + _migration_problems(repo, base, changed)
         + _page_effect_problems(repo, base)
     )
