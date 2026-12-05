@@ -28,21 +28,21 @@ const READ_AT = 1_794_000_000;
 const PICTURE: FinancePicture = {
   cash: {
     amounts: [
-      { currency: "USD", amount_minor: 7_312_500 },
-      { currency: "EUR", amount_minor: 90_000 },
+      { currency: "USD", amount_minor: 7_312_500, apps: ["Stripe"] },
+      { currency: "EUR", amount_minor: 90_000, apps: ["Stripe"] },
     ],
     apps: ["Stripe"],
   },
   owed_to_you: {
     amounts: [
-      { currency: "USD", amount_minor: 850_050 },
-      { currency: "JPY", amount_minor: 120_000 },
+      { currency: "USD", amount_minor: 850_050, apps: ["QuickBooks", "Xero"] },
+      { currency: "JPY", amount_minor: 120_000, apps: ["Xero"] },
     ],
-    apps: ["Stripe", "QuickBooks"],
+    apps: ["QuickBooks", "Xero"],
   },
   overdue: {
-    amounts: [{ currency: "USD", amount_minor: 650_050 }],
-    apps: ["Stripe", "QuickBooks"],
+    amounts: [{ currency: "USD", amount_minor: 650_050, apps: ["QuickBooks", "Xero"] }],
+    apps: ["QuickBooks", "Xero"],
   },
   spent_this_month: { amounts: [], apps: ["QuickBooks"] },
   read_at: READ_AT,
@@ -121,7 +121,7 @@ describe("the money picture (finance.picture)", () => {
       "Overdue, $6,500.50",
       "Spent this month, None",
     ]);
-    const read = `Read ${clockOf(new Date(READ_AT * 1000))} from Stripe and QuickBooks`;
+    const read = `Read ${clockOf(new Date(READ_AT * 1000))} from QuickBooks and Xero`;
     expect(tiles()[2]).toHaveAccessibleDescription(read);
     expect(within(must(tiles()[2])).getByText(read)).toBeInTheDocument();
     expect(tiles()[0]).toHaveAccessibleDescription(/ from Stripe$/);
@@ -130,6 +130,13 @@ describe("the money picture (finance.picture)", () => {
     // Read together, said together: every figure at once, never cut to a row behind `All N`.
     expect(screen.queryByRole("button", { name: /^All \d+$/ })).toBeNull();
     expect(container.querySelector("[data-picture-failed]")).toBeNull();
+  });
+
+  it("names on each amount only the apps that gave its currency", () => {
+    board({ state: "read", picture: PICTURE, again: false });
+    expect(
+      screen.getByRole("button", { name: "Owed to you, ¥120,000" }),
+    ).toHaveAccessibleDescription(`Read ${clockOf(new Date(READ_AT * 1000))} from Xero`);
   });
 
   it("leaves out a figure no app answered for, and names an app that didn't answer", () => {

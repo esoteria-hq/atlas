@@ -249,6 +249,37 @@ def test_xeros_unpaid_sales_invoices_are_owed_and_overdue_from_the_day_after_the
     assert picture["failed"] == []
 
 
+def test_each_amount_names_the_apps_that_gave_its_currency(
+    rpc: Rpc, browser: TestClient, fake_xero: FakeXero
+) -> None:
+    switch_finance(stripe=True, quickbooks=True, xero=True)
+    books = Organisation("e5e5e5e5-0000-4000-8000-0000000e5o72", "Esoteria Pty", currency="AUD")
+    maya = XeroUser("xero-maya", "maya@example.com", "Maya", "Patel")
+    fake_xero.add_organisation(books)
+    fake_xero.add_user(maya, books.tenant_id)
+    for number, currency, owed in (("1", "AUD", 1500.5), ("2", "USD", 300)):
+        fake_xero.add(books.tenant_id, "Invoices", {
+            "InvoiceID": f"1a1a1a1a-0000-4000-8000-00000000001{number}",
+            "Type": "ACCREC", "Status": "AUTHORISED", "CurrencyCode": currency,
+            "AmountDue": owed, "DueDateString": "2026-11-30T00:00:00",
+        })  # fmt: skip
+    url = rpc.call("connection.start", {"provider": "xero"})["url"]
+    browser.get("/oauth/callback", params=fake_xero.returned(url, maya, books))
+
+    picture = rpc.call("finance.picture")
+
+    assert picture["owed_to_you"]["amounts"] == [
+        {
+            "currency": "USD",
+            "amount_minor": 150050 + 200000 + 30000,
+            "apps": ["QuickBooks", "Xero"],
+        },
+        {"currency": "AUD", "amount_minor": 150050, "apps": ["Xero"]},
+    ]
+    assert picture["owed_to_you"]["apps"] == ["QuickBooks", "Xero"]
+    assert [a["apps"] for a in picture["cash"]["amounts"]] == [["Stripe"], ["Stripe"]]
+
+
 def test_only_the_users_ask_reaches_the_picture_never_the_engines_own_work() -> None:
     root = Path(atlas.__file__).parent
     reaching = sorted(

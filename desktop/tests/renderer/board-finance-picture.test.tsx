@@ -16,8 +16,14 @@ afterEach(() => {
 });
 
 const PICTURE: FinancePicture = {
-  cash: { amounts: [{ currency: "USD", amount_minor: 7_312_500 }], apps: ["Stripe"] },
-  owed_to_you: { amounts: [{ currency: "USD", amount_minor: 500_000 }], apps: ["Stripe"] },
+  cash: {
+    amounts: [{ currency: "USD", amount_minor: 7_312_500, apps: ["Stripe"] }],
+    apps: ["Stripe"],
+  },
+  owed_to_you: {
+    amounts: [{ currency: "USD", amount_minor: 500_000, apps: ["Stripe"] }],
+    apps: ["Stripe"],
+  },
   overdue: { amounts: [], apps: ["Stripe"] },
   spent_this_month: { amounts: [], apps: [] },
   read_at: 1_794_000_000,
