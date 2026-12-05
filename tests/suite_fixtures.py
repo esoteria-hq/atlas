@@ -309,13 +309,10 @@ def logging_levels_restored() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def quick_recovery_passes(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The engine's pass loop passes every 50 ms, not every half second: each task a test
-    starts would otherwise wait for the next pass, and that waiting was most of the suite's time.
-    So do the loops that carry an app's change to its Wake-up or routine (reading it, admitting
-    it, Linear's and GitHub's deliveries, first mail discovery): each change a test makes waited
-    out a tick of each, half a second to a second, and a proactive case spent most of its time
-    asleep. The cloud computer's upkeep passes every half second, not every ten."""
-    monkeypatch.setattr(engine_work, "PASS_EVERY", 0.05)
+    """Run the test engine's pass loop every 20 ms so tasks spend less time waiting to start.
+    App observers and deliveries tick every 50 ms, including first mail discovery,
+    Linear, and GitHub. Cloud computer upkeep ticks every half second."""
+    monkeypatch.setattr(engine_work, "PASS_EVERY", 0.02)
     for loop in (source_observers, linear_events, github_routines, first_discovery):
         monkeypatch.setattr(loop, "LOOK_EVERY", 0.05)
     monkeypatch.setattr(task_recovery, "UPKEEP_EVERY", 0.5)
