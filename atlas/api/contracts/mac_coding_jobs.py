@@ -6,7 +6,8 @@ user's own checkout: a picked Repository is cloned there, and a Project folder's
 a side copy (a git worktree) of the project; the app pushes and opens the pull request with the
 user's own sign-in on the Mac
 (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md); the engine reads how a
-working job stands with `coding.status`, and its messages and steps with `coding.transcript`."""
+working job stands with `coding.status`, its messages and steps with `coding.transcript`, and what
+is on its pull request, through the user's own `gh`, with `coding.pull_request`."""
 
 from typing import Annotated, Literal
 
@@ -297,3 +298,97 @@ class CodingDumpResult(BaseModel):
     # Where the transcript was written on the Mac (`~/…`), and its size.
     path: str
     bytes: int
+
+
+class CodingPullRequestParams(BaseModel):
+    """What is on the pull request the job's last push opened, read with the user's own `gh` on
+    the Mac, outside the job's box: for a pull request whose GitHub news doesn't reach Atlas (a
+    Repository the user didn't pick). Refused as `not_found` for a job the Mac doesn't have or one
+    that opened no pull request, and as `failed` when `gh` can't read it now (not there, signed
+    out, GitHub not answering)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+
+
+# How a pull request stands, as GitHub says.
+type PullRequestState = Literal["open", "draft", "merged", "closed"]
+# How a submitted review went; a review still pending is the reviewer's own and isn't read.
+type PullRequestReviewState = Literal["approved", "changes_requested", "commented", "dismissed"]
+# How a check ended when it failed, as a check run's conclusion names it; a commit status that
+# failed or errored is a `failure`.
+type FailedCheckConclusion = Literal["failure", "timed_out", "startup_failure"]
+# What GitHub calls each thing on a pull request, stable across reads: a comment's or review's
+# own id, a check's name and the commit it ran on.
+type PullRequestItemId = Annotated[str, Field(min_length=1, max_length=300)]
+
+
+class PullRequestComment(BaseModel):
+    """A comment on the pull request's conversation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["comment"]
+    id: PullRequestItemId
+    login: str
+    body: str
+    url: str | None = None
+
+
+class PullRequestReview(BaseModel):
+    """A review submitted on the pull request, with its words (none for a review that only
+    carries comments on lines)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["review"]
+    id: PullRequestItemId
+    login: str
+    state: PullRequestReviewState
+    body: str
+    url: str | None = None
+
+
+class PullRequestReviewComment(BaseModel):
+    """A comment on a line of the pull request's changes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["review_comment"]
+    id: PullRequestItemId
+    login: str
+    path: str
+    line: int | None = None
+    body: str
+    url: str | None = None
+
+
+class PullRequestFailedCheck(BaseModel):
+    """A check that failed on the pull request's head commit (`head_sha`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["failed_check"]
+    id: PullRequestItemId
+    name: str
+    conclusion: FailedCheckConclusion
+    head_sha: str
+    url: str | None = None
+
+
+type PullRequestItem = Annotated[
+    PullRequestComment | PullRequestReview | PullRequestReviewComment | PullRequestFailedCheck,
+    Field(discriminator="kind"),
+]
+
+
+class CodingPullRequestResult(BaseModel):
+    """The job's pull request as `gh` read it: its state, and everything on it now, oldest first,
+    as plain words with no sign-in in them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    state: PullRequestState
+    items: list[PullRequestItem] = Field(default_factory=list[PullRequestItem])

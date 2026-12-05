@@ -88,6 +88,9 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "coding.remove": "mac_commands",
   // A read of the user's Project folders, which a coding job on this Mac starts from.
   "coding.projects": "mac_commands",
+  // A read of a coding job's pull request with the user's own gh, for news GitHub sends no webhook
+  // of (a Repository the user didn't pick).
+  "coding.pull_request": "mac_commands",
   "apps.list": "mac_apps",
   "apps.resolve": "mac_apps",
   "apps.permissions": "mac_apps",
