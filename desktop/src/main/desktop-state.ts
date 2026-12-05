@@ -6,8 +6,8 @@
 // (`open-at-login.ts`). Kept in
 // ~/.atlas/desktop-state.json; a missing or unreadable file is a computer that hasn't onboarded,
 // and a key it can't read is the default key. Each write keeps what it doesn't own and swaps a
-// whole new file in.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+// whole new file in, and never replaces a file it can't read.
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { GRANT_KEYS, type GrantKey, MAC_FOLDERS, type MacFolder } from "../preload/bridge";
 import { type KeyChoices, keyChoicesOf, keptKeyChoices } from "../shared/keys";
@@ -38,33 +38,65 @@ function readRaw(path: string): Record<string, unknown> {
   return isRecord(raw) ? raw : {};
 }
 
+/** The fields a save keeps: none when there is no file or it holds no fields, and a throw when the
+ * file is there but can't be read, so a save never writes over what it couldn't read. */
+function fieldsToKeep(path: string): Record<string, unknown> {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") return {};
+    throw error;
+  }
+  let raw: unknown;
+  try {
+    raw = readJson(text);
+  } catch {
+    return {};
+  }
+  return isRecord(raw) ? raw : {};
+}
+
 /** Saves by swapping a whole new file in, never rewriting it in place: a reader meanwhile (a
  * relaunch while the closing app saves its window, live 2026-11-06) sees the old file or the new
- * one, never an empty one it would take for a computer that hasn't onboarded. */
+ * one, never an empty one it would take for a computer that hasn't onboarded. A save that fails
+ * leaves the file as it was and says so in the log. */
 function writeRaw(path: string, change: Record<string, unknown>): void {
   mkdirSync(dirname(path), { recursive: true });
   const next = `${path}.${process.pid}.tmp`;
-  writeFileSync(next, JSON.stringify({ ...readRaw(path), ...change }, null, 2));
-  swapIn(next, path);
+  try {
+    whileHeld(() => {
+      writeFileSync(next, JSON.stringify({ ...fieldsToKeep(path), ...change }, null, 2));
+      renameSync(next, path);
+    });
+  } catch (error) {
+    rmSync(next, { force: true });
+    console.warn(
+      `[desktop-state] couldn't save ${Object.keys(change).join(", ")}; the file is unchanged: ${String(error)}`,
+    );
+    throw error;
+  }
 }
 
 /** How long a save waits for another program to let go of the file, and between tries. */
-const SWAP_GIVE_UP_MS = 1_000;
-const SWAP_TRY_MS = 20;
+const HELD_GIVE_UP_MS = 500;
+const HELD_TRY_MS = 50;
 const PAUSE = new Int32Array(new SharedArrayBuffer(4));
 
-/** Windows refuses to replace a file another program has open, even for a moment (Atlas
- * relaunching and reading it, a virus scanner), where a Mac or Linux swaps it in under the reader:
- * there the swap is tried again until the reader lets go, for a second at most. */
-function swapIn(next: string, path: string): void {
-  for (let waited = 0; ; waited += SWAP_TRY_MS) {
+/** Windows refuses to read or replace a file another program has open, even for a moment (Atlas
+ * relaunching and reading it, a virus scanner), where a Mac or Linux reads it and swaps a new one
+ * in under the reader: there the save is tried again until the program lets go, for half a second
+ * at most, which the main process waits out. */
+function whileHeld(save: () => void): void {
+  const giveUp = Date.now() + HELD_GIVE_UP_MS;
+  for (;;) {
     try {
-      renameSync(next, path);
+      save();
       return;
     } catch (error) {
       const held = ["EPERM", "EACCES", "EBUSY"].includes(String(errorCode(error)));
-      if (process.platform !== "win32" || !held || waited >= SWAP_GIVE_UP_MS) throw error;
-      Atomics.wait(PAUSE, 0, 0, SWAP_TRY_MS);
+      if (process.platform !== "win32" || !held || Date.now() >= giveUp) throw error;
+      Atomics.wait(PAUSE, 0, 0, HELD_TRY_MS);
     }
   }
 }
