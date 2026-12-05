@@ -39,6 +39,10 @@ NOT_SHOWN = (
     " Atlas reads a Google Doc, Sheet or Slides file the user names (ReadConnectedFile); to send"
     " one, put its link in the message."
 )
+NOT_FOUND = (
+    "Google Drive has no file by this link or id that the user's account can open: it doesn't"
+    " exist, or it isn't shared with them. Check the link with the user."
+)
 
 
 def run_tool(fake_openai: FakeOpenAI, rpc: Rpc, name: str, arguments: Json) -> Json:
@@ -150,6 +154,33 @@ def test_an_account_that_granted_all_of_drive_earlier_still_reads_its_own_files(
     assert [each["file_id"] for each in found["files"]] == ["contract"]
     assert found["message"] == "Found 1 file."
     assert "Net 30" in result["text"]
+
+
+@pytest.mark.parametrize(
+    "missing",
+    ["gone", "https://drive.google.com/file/d/gone/view"],
+)
+def test_an_account_that_granted_all_of_drive_is_told_a_file_isnt_there_or_shared(
+    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, missing: str
+) -> None:
+    connect_google(rpc, browser, fake_google, USER, scopes=[*GOOGLE_SCOPES, ALL_OF_DRIVE])
+
+    result = read(fake_openai, rpc, missing)
+    attached = run_tool(
+        fake_openai,
+        rpc,
+        "email_send",
+        {
+            "to": ["priya@acme.com"],
+            "subject": "Plan",
+            "body": "Attached.",
+            "attachments": [{"file_id": missing}],
+        },
+    )
+
+    assert result == {"error": NOT_FOUND}
+    assert attached == {"error": NOT_FOUND}
+    assert fake_google.sent(USER) == []
 
 
 @pytest.mark.usefixtures("connected")
