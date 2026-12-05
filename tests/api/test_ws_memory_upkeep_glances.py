@@ -85,8 +85,8 @@ def _daily(home: Path) -> list[Json]:
     ]
 
 
-def _send(client: TestClient, rpc: Rpc, *glances: Json) -> None:
-    with mac_on_the_line(client, "mac_glances"):
+def _send(client: TestClient, rpc: Rpc, *glances: Json, platform: str = "macos") -> None:
+    with mac_on_the_line(client, "mac_glances", platform=platform):
         rpc.call("desktop.glances", {"device_id": "mac-1", "glances": list(glances)})
 
 
@@ -217,6 +217,19 @@ def test_what_atlas_knows_says_a_glance_learning_came_from_what_the_user_wrote_o
     ]
 
 
+def test_what_atlas_did_names_the_pc_a_glance_learning_came_from_on_windows(
+    fake_openai: FakeOpenAI, client: TestClient, rpc: Rpc, clock: MovableClock, isolated_home: Path
+) -> None:
+    upkeep_checked(clock)
+    _send(client, rpc, WHATSAPP, platform="windows")
+    _learned_from_whatsapp(fake_openai, clock, isolated_home)
+
+    records = rpc.call("trail.list", {})["records"]
+    assert [r["detail"] for r in records if r["id"].startswith("memory:")] == [
+        "From what you wrote on your PC in WhatsApp"
+    ]
+
+
 def test_a_line_learned_from_a_glance_stays_after_the_glance_is_pruned(
     fake_openai: FakeOpenAI, client: TestClient, rpc: Rpc, clock: MovableClock, isolated_home: Path
 ) -> None:
@@ -239,6 +252,10 @@ def test_a_line_learned_from_a_glance_stays_after_the_glance_is_pruned(
     )
     [fact] = rpc.call("memory.files")["business"]["lines"]
     assert fact["source"]["kind"] == "glance"
+    records = rpc.call("trail.list", {})["records"]
+    assert [r["detail"] for r in records if r["id"].startswith("memory:")] == [
+        "From what you wrote on your computer in WhatsApp"
+    ], "with the Glance gone, the engine can't tell which computer it was taken on"
 
 
 def test_a_pages_claim_and_what_others_wrote_about_the_user_never_reach_memory_heard_or_the_rolodex(
