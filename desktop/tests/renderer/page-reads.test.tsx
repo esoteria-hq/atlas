@@ -1,11 +1,11 @@
 // Pages that open at once.
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { FakePeople } from "./fake-people";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { memoryShelf } from "./memory-shelf";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, signIn } from "./open-main-window";
 
 const PRIYA = pageOf(
   entryOf({ path: "people/priya-shah.md", name: "Priya Shah", tab: "clients" }),
@@ -700,5 +700,27 @@ describe("the page copy in the window", () => {
     await waitFor(() => expect(reopen).toHaveBeenCalled());
 
     expect(shelf.reads.size).toBe(0);
+  });
+
+  it("is forgotten when the user was signed out elsewhere", async () => {
+    const shelf = memoryShelf();
+    const engine = engineWithPriya();
+    const { user } = await openMainWindow({ engine, pageCopy: shelf });
+    await railTo(user, "Rolodex");
+    await screen.findByRole("button", { name: /Priya Shah/ });
+    await written();
+    await waitFor(() => expect(holdsRolodex(shelf)).toBe(true));
+
+    signIn.verdict = "signed-out";
+    onTestFinished(() => {
+      signIn.verdict = "signed-in";
+    });
+    engine.refusing = true;
+    await act(async () => engine.drop());
+
+    expect(
+      await screen.findByRole("heading", { name: "This computer is signed out." }),
+    ).toBeVisible();
+    await waitFor(() => expect(shelf.reads.size).toBe(0));
   });
 });
