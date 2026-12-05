@@ -40,6 +40,7 @@ from atlas.integrations.calendar_types import (
 from atlas.integrations.contact_types import PeopleFound
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.file_types import FileItem
+from atlas.integrations.google import all_of_drive
 from atlas.integrations.mail_types import (
     Attachment,
     DraftInMail,
@@ -397,6 +398,12 @@ _NOT_SHOWN = (
     " Atlas reads a Google Doc, Sheet or Slides file the user names (ReadConnectedFile); to send"
     " one, put its link in the message."
 )
+# An account connected earlier granted all of Drive, which shows Atlas every file the user can
+# open, so a file Drive doesn't show isn't there or isn't theirs.
+_NOT_FOUND = (
+    "Google Drive has no file by this link or id that the user's account can open: it doesn't"
+    " exist, or it isn't shared with them. Check the link with the user."
+)
 
 
 class _Drive:
@@ -414,7 +421,8 @@ class _Drive:
         except ProviderError as error:
             if error.kind != "not_found":
                 raise
-            raise ProviderError("not_found", _NOT_SHOWN) from error
+            refusal = _NOT_FOUND if all_of_drive(line.scopes) else _NOT_SHOWN
+            raise ProviderError("not_found", refusal) from error
 
     async def readable(self, line: Line, file_id: str) -> FileItem:
         """The file Drive shows Atlas, else the Doc, Sheet or Slides file its own app reads."""
@@ -426,7 +434,8 @@ class _Drive:
                 raise
         found = await line.call(lambda token: google_documents.item(http, token, file_id))
         if found is None:
-            raise ProviderError("not_found", _CANT_OPEN)
+            refusal = _NOT_FOUND if all_of_drive(line.scopes) else _CANT_OPEN
+            raise ProviderError("not_found", refusal)
         return found
 
     async def download(self, line: Line, file_id: str) -> bytes:
