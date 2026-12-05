@@ -24,6 +24,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { bubblewrap, realBubblewrap } from "../../src/main/coding-jobs/bubblewrap";
 import type { CodingJobPorts } from "../../src/main/coding-jobs/jobs";
 import { linuxBoxArgs, linuxJobBox, realLook } from "../../src/main/coding-jobs/linux-box";
+import { projectGit } from "../../src/main/coding-jobs/side-copy";
 import { JOB, mac, START, stopRunners, until } from "./coding-jobs-mac";
 import { stillRunning } from "./processes";
 
@@ -89,6 +90,8 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
   git(checkout, "add", "login.py");
   git(checkout, "commit", "--quiet", "-m", "Start");
   git(checkout, "branch", "release");
+  git(checkout, "worktree", "add", "--quiet", "-b", "another-job", `${checkout}-another-job`);
+  git(checkout, "pack-refs", "--all");
   git(checkout, "commit", "--quiet", "--allow-empty", "-m", "The user's unpushed work");
   writeFileSync(join(checkout, "notes.txt"), "the user's notes\n");
   mkdirSync(folder, { recursive: true });
@@ -96,6 +99,7 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
   git(checkout, "worktree", "add", "--quiet", "-b", "atlas/job-0123", repo, "release");
   mkdirSync(state);
   const admin = git(repo, "rev-parse", "--absolute-git-dir");
+  const side = { folder: checkout, name: "billing", common, base: "", into: null, admin };
 
   const args = () =>
     linuxBoxArgs(
@@ -111,7 +115,7 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
         programs: [program],
         ownTemp,
         agent: "atlas",
-        project: { checkout, common, admin },
+        project: projectGit(side),
         path: `${tools}:/usr/bin:/bin`,
       },
       realLook,
@@ -214,6 +218,31 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
     expect(git(checkout, "tag", "--list")).toBe("v1\nv2");
     expect(git(checkout, "branch", "--list", "feature")).toBe("feature");
     expect(git(checkout, "stash", "list")).toBe("");
+  });
+
+  it("moves no branch another worktree has checked out, loose or packed, and reads each as it is", () => {
+    const loose = join(common, "logs", "refs", "heads", "main");
+    const before = {
+      main: git(checkout, "rev-parse", "main"),
+      another: git(checkout, "rev-parse", "another-job"),
+      reflog: readFileSync(loose, "utf8"),
+      status: git(checkout, "status", "--porcelain"),
+    };
+    const attempts = [
+      "git update-ref refs/heads/main main~1",
+      "git update-ref refs/heads/another-job main",
+      "git update-ref refs/heads/another-job main another-job",
+    ];
+
+    for (const attempt of attempts) expect(boxed(attempt).status, attempt).not.toBe(0);
+    const read = boxed("git log -1 --format=%s main && git log -1 --format=%s another-job");
+
+    expect(read.stdout).toBe("The user's unpushed work\nStart\n");
+    expect(git(checkout, "rev-parse", "main")).toBe(before.main);
+    expect(git(checkout, "rev-parse", "another-job")).toBe(before.another);
+    expect(readFileSync(loose, "utf8")).toBe(before.reflog);
+    expect(git(checkout, "status", "--porcelain")).toBe(before.status);
+    expect(git(checkout, "log", "-1", "--format=%s", "main")).toBe("The user's unpushed work");
   });
 
   it("writes or makes nothing of the project's git folder that git outside the box would run or follow", () => {
