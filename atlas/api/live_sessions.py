@@ -186,7 +186,7 @@ class LiveSession:
         self._published = published
         self._run: asyncio.Task[None] | None = None
         self._control: RunControl | None = None
-        self.arriving = asyncio.Lock()
+        self.arrival_order = asyncio.Lock()
         self._inflight: InflightReply | None = None
         self._quiet = False
         self._permission_waits: set[str] = set()
